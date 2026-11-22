@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "**QA Results**\n\n1) **Color palette — PASS.** Dashboard mock uses only emerald greens and stone/gray tones. No purple, violet, amber, or orange detected in the sidebar, stat cards, bar chart, or avatar rows.\n\n2) **Headline/CTA hierarchy — PASS.** Large emerald headline (\"down to the payslip\"), clear supporting paragraph, primary filled green CTA (\"Get started free\") with secondary outlined CTA (\"See the product\"), and muted microcopy below. Clean, single-CTA emphasis.\n\n3) **Layout defects — PASS with minor notes:**\n   - Headline is partially cut at the top of the capture (\"down to the payslip\" appears mid-sentence — the first line of the headline may be cropped above the fold). If the full headline is intended to be visible, the hero starts too high / screenshot is clipped.\n   - Faint gray smudges near \"Features\" and \"FAQ\" in the nav look like leftover artifacts/shadows — worth checking.\n   - Stat card #1 shows a slightly wider gap under \"15\" vs. others — trivial, likely just label spacing.\n   - Dev-tools badge bottom-left ignored per instructions.\n\n**Verdict:** PASS overall, with the headline clipping at the top being the main item to verify in the full-page version.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1795369507,
+  "id": "20261123014501adc769926f72404e",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261123014501adc769926f72404e",
+  "usage": {
+    "completion_tokens": 276,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1816,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2092
+  }
+}

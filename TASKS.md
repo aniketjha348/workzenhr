@@ -4,6 +4,19 @@ Execution log mapped to the 7-phase roadmap. All items marked **[done]** were im
 run through `bun run lint` (clean), and verified end-to-end in a real browser
 (see IMPLEMENTATION_ROADMAP.md for the acceptance criteria table).
 
+## Brand & Design QA pass (latest session)
+
+- [done] Full rebrand Meridian HR → **WorkZenHR**: ensō+W LogoMark / two-tone wordmark (`logo.tsx`),
+  favicon (`public/logo.svg`), page metadata + JSON-LD, marketing copy, auth and platform surfaces
+- [done] Database re-seeded under the new identity: `admin@workzenhr.io` (SuperAdmin@123),
+  `support@…`, `finance@…`; global settings `brandName: WorkZenHR`, `rootDomain: workzenhr.io`
+- [done] Landing-page deep audit (design-director review, VLM-assisted visual QA) with fixes:
+  solution cards get distinct semantic icons (was 4× identical); footer/sidebar group headers
+  raised stone-400 → stone-500 (WCAG AA contrast); hero dashboard mock recolored to strict
+  emerald+stone single-accent discipline (was violet/amber); dark-CTA secondary button contrast
+  bumped; mobile menu made session-aware ("Open workspace" when authenticated, matching desktop);
+  shared `PageHeader` h1 `truncate` → `text-balance` (long org names no longer clipped on mobile)
+
 ## Phase 1 — Foundation **[done]**
 
 - [done] Repository inspection, dependency + convention audit
@@ -87,3 +100,16 @@ run through `bun run lint` (clean), and verified end-to-end in a real browser
 | Slug spoof `?tenantSlug=acme` + header spoof | 403 |
 | Employee → org payroll runs | 403 |
 | Unauthenticated tenant API | 401 |
+
+## Rebrand verification log (Agent Browser + VLM visual QA, this deployment)
+
+| Flow | Result |
+| --- | --- |
+| Landing renders WorkZenHR logo/wordmark, title, JSON-LD, 12 sections, a11y tree headings | pass |
+| FAQ accordion expand; nav smooth-scroll to #pricing with scroll-mt offset | pass |
+| Platform login `admin@workzenhr.io` → #/admin dashboard (charts, activity), header "WorkZenHR Platform · admin.workzenhr.io" | pass |
+| Tenant login `owner@acme.com` → #/app, header "Acme Industries Pvt. Ltd. · acme.workzenhr.io", live stats (15 employees, 91% attendance 14d) | pass |
+| Mobile 390px: no horizontal overflow; menu opens, session-aware CTA, navigates to #/app | pass |
+| Sticky-footer architecture (min-h-screen flex-col + mt-auto) + safe-area inset | pass |
+| `bun run lint` after all edits; dev.log clean (all API 200, tenant-scoped Prisma queries) | pass |
+| VLM design QA of full landing capture — hero mock single-accent discipline, hierarchy, dark CTA, footer | pass |

@@ -6,8 +6,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button"
 import {
   Users, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target, Smartphone, BarChart3,
-  ArrowRight, ArrowUp, Check, ShieldCheck, Zap, Globe, Building2, Clock, FileText, Bell, LockKeyhole,
-  Menu, X, ChevronRight,
+  ArrowRight, ArrowUp, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole,
+  Menu, X, ChevronRight, Cpu, Factory, Briefcase, Store,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
@@ -51,10 +51,10 @@ const BENEFITS = [
 ]
 
 const SOLUTIONS = [
-  { icon: Building2, title: "Technology & SaaS", desc: "Fast-moving teams with distributed locations, contractors and probation tracking." },
-  { icon: Building2, title: "Manufacturing", desc: "Shifts, attendance discipline and overtime rules with audit trails for corrections." },
-  { icon: Building2, title: "Professional services", desc: "Utilization-focused org charts, delegated approvals and client-ready reporting." },
-  { icon: Building2, title: "Retail & multi-branch", desc: "Branch-level directories, holiday calendars per state, consolidated headcount reporting." },
+  { icon: Cpu, title: "Technology & SaaS", desc: "Fast-moving teams with distributed locations, contractors and probation tracking." },
+  { icon: Factory, title: "Manufacturing", desc: "Shifts, attendance discipline and overtime rules with audit trails for corrections." },
+  { icon: Briefcase, title: "Professional services", desc: "Utilization-focused org charts, delegated approvals and client-ready reporting." },
+  { icon: Store, title: "Retail & multi-branch", desc: "Branch-level directories, holiday calendars per state, consolidated headcount reporting." },
 ]
 
 const STEPS = [
@@ -136,8 +136,8 @@ function DashboardMock() {
             {[
               { l: "Total employees", v: "15", t: "text-stone-900" },
               { l: "Present today", v: "11", t: "text-emerald-700" },
-              { l: "On leave", v: "2", t: "text-violet-700" },
-              { l: "Pending approvals", v: "3", t: "text-amber-700" },
+              { l: "On leave", v: "2", t: "text-stone-900" },
+              { l: "Pending approvals", v: "3", t: "text-stone-900" },
             ].map((s) => (
               <div key={s.l} className="rounded-lg border border-stone-100 p-3">
                 <div className="h-1.5 w-16 rounded bg-stone-200" />
@@ -161,12 +161,12 @@ function DashboardMock() {
               <div className="h-2 w-20 rounded bg-stone-300" />
               {[1, 2, 3].map((i) => (
                 <div key={i} className="flex items-center gap-2.5 rounded-md border border-stone-50 p-2">
-                  <span className="h-7 w-7 shrink-0 rounded-full" style={{ background: ["#0d9488", "#b45309", "#7c3aed"][i - 1] + "22", border: `1px solid ${["#0d9488", "#b45309", "#7c3aed"][i - 1]}44` }} />
+                  <span className="h-7 w-7 shrink-0 rounded-full" style={{ background: ["#047857", "#0f766e", "#57534e"][i - 1] + "1a", border: `1px solid ${["#047857", "#0f766e", "#57534e"][i - 1]}40` }} />
                   <div className="flex-1">
                     <div className="h-1.5 w-20 rounded bg-stone-300" />
                     <div className="mt-1 h-1.5 w-14 rounded bg-stone-100" />
                   </div>
-                  <div className="h-4 w-12 rounded-full bg-amber-100" />
+                  <div className="h-4 w-12 rounded-full bg-stone-200" />
                 </div>
               ))}
             </div>
@@ -230,8 +230,16 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               <button type="button" key={s.id} onClick={() => go(s.id)} className="block w-full rounded-md px-3 py-2.5 text-left text-sm text-stone-700 hover:bg-stone-100">{s.label}</button>
             ))}
             <div className="mt-2 flex gap-2 border-t border-stone-100 pt-3">
-              <Button variant="outline" size="sm" className="flex-1" onClick={() => { setMenuOpen(false); navigate("/login") }}>Log in</Button>
-              <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate("/signup") }}>Start free trial</Button>
+              {session?.authenticated ? (
+                <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate(session.surface === "platform" ? "/admin" : "/app") }}>
+                  Open workspace <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" size="sm" className="flex-1" onClick={() => { setMenuOpen(false); navigate("/login") }}>Log in</Button>
+                  <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate("/signup") }}>Start free trial</Button>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -523,7 +531,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               <Button size="lg" onClick={() => navigate("/signup")} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-500">
                 Create your workspace <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <Button size="lg" variant="outline" onClick={() => navigate("/login")} className="h-11 border-stone-600 bg-transparent px-6 text-[15px] text-stone-200 hover:bg-stone-800 hover:text-white">
+              <Button size="lg" variant="outline" onClick={() => navigate("/login")} className="h-11 border-stone-500 bg-transparent px-6 text-[15px] text-stone-200 hover:bg-stone-800 hover:text-white">
                 Log in to an existing workspace
               </Button>
             </motion.div>
@@ -546,7 +554,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               { h: "Workspace", links: [["Log in", "/login"], ["Start free trial", "/signup"], ["Platform administration", "/admin"]] },
             ].map((col) => (
               <div key={col.h}>
-                <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">{col.h}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{col.h}</p>
                 <ul className="mt-3 space-y-2">
                   {col.links.map(([label, target]) => (
                     <li key={label}>
@@ -563,7 +571,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </div>
             ))}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">Trust</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Trust</p>
               <ul className="mt-3 space-y-2.5 text-sm text-stone-600">
                 {[
                   { icon: LockKeyhole, label: "Tenant-isolated data" },

@@ -158,7 +158,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
               <div key={g} className="mb-3">
-                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400">{g}</p>
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500">{g}</p>
                 {visibleNav.filter((n) => n.group === g).map((item) => (
                   <button
                     key={item.key}
