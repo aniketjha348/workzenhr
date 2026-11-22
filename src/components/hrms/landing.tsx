@@ -1,17 +1,19 @@
 "use client"
 // Marketing website — premium minimalist SaaS design (Linear/Stripe-inspired):
 // white canvas, stone neutrals, single emerald accent, restrained motion.
-import { motion } from "framer-motion"
+import { motion, useReducedMotion } from "framer-motion"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import {
   Users, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target, Smartphone, BarChart3,
-  ArrowRight, Check, ShieldCheck, Zap, Globe, Building2, Clock, FileText, Bell, LockKeyhole,
+  ArrowRight, ArrowUp, Check, ShieldCheck, Zap, Globe, Building2, Clock, FileText, Bell, LockKeyhole,
   Menu, X, ChevronRight,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import type { Session } from "@/components/hrms/app-root"
+import { WorkZenLogo } from "@/components/hrms/logo"
+import { FAQS } from "@/lib/marketing-content"
 
 const fadeUp = {
   initial: { opacity: 0, y: 14 },
@@ -20,23 +22,11 @@ const fadeUp = {
   transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
 }
 
-function Logo({ onClick }: { onClick?: () => void }) {
-  return (
-    <button onClick={onClick} className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-md" aria-label="Meridian HR home">
-      <span className="relative flex h-7 w-7 items-center justify-center rounded-[7px] bg-emerald-700 text-white">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-          <circle cx="8" cy="8" r="6.4" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M8 1.6v12.8M3.2 8h9.6M4.4 3.9c1.7 1 2.6 2.5 2.6 4.1s-.9 3.1-2.6 4.1M11.6 3.9c-1.7 1-2.6 2.5-2.6 4.1s.9 3.1 2.6 4.1" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-        </svg>
-      </span>
-      <span className="text-[15px] font-semibold tracking-tight text-stone-900">Meridian HR</span>
-    </button>
-  )
-}
 
 const NAV_SECTIONS = [
   { id: "features", label: "Features" },
   { id: "product", label: "Product" },
+  { id: "how", label: "How it works" },
   { id: "solutions", label: "Solutions" },
   { id: "pricing", label: "Pricing" },
   { id: "faq", label: "FAQ" },
@@ -65,6 +55,12 @@ const SOLUTIONS = [
   { icon: Building2, title: "Manufacturing", desc: "Shifts, attendance discipline and overtime rules with audit trails for corrections." },
   { icon: Building2, title: "Professional services", desc: "Utilization-focused org charts, delegated approvals and client-ready reporting." },
   { icon: Building2, title: "Retail & multi-branch", desc: "Branch-level directories, holiday calendars per state, consolidated headcount reporting." },
+]
+
+const STEPS = [
+  { title: "Create your workspace", desc: "Sign up, pick your subdomain and plan. Provisioning runs in a single transaction — leave types, statutory payroll rules, shifts and settings arrive pre-configured." },
+  { title: "Invite your team", desc: "Add employees and grant one of eight roles — from owner to employee self-service. Invited users receive a temporary password they change at first login." },
+  { title: "Run HR on autopilot", desc: "Mark attendance, approve leave, compute payroll from versioned EPF/ESI/PT/TDS rules and publish payslips straight to employee self-service." },
 ]
 
 const INTEGRATIONS = [
@@ -103,24 +99,17 @@ const PLANS = [
   },
 ]
 
-const FAQS = [
-  { q: "How does multi-tenancy work?", a: "Each organization gets an isolated workspace addressed as {slug}.meridianhr.io. Tenant identity is resolved server-side from your authenticated session — never from URLs or client-supplied IDs — and every database record carries a tenant scope with tenant-aware unique constraints." },
-  { q: "Is the payroll engine compliant with Indian regulations?", a: "The engine implements EPF, ESIC, professional tax and TDS as versioned, tenant-level configuration rather than hardcoded rates. Default configs ship with current FY values, and the product requires a payroll compliance review before production go-live since slabs change every fiscal year." },
-  { q: "Can employees see each other's salary data?", a: "No. Payroll visibility is a separate permission from general HR access. Employees can only view their own payslips through self-service, and roles like managers or recruiters have no payroll access at all." },
-  { q: "What happens during provisioning?", a: "Creating an organization provisions the tenant, initializes configuration (leave types, statutory rules, shifts), creates the owner account and sends a verification email — all inside a single database transaction so failures never leave a half-created workspace." },
-  { q: "How do invitations work?", a: "Owners and HR admins invite employees by email with a role. Invited users receive a temporary password that must be changed at first login, and sessions are invalidated on suspension or password reset." },
-  { q: "Can we export our data?", a: "Yes — the employee directory, attendance and reports export to CSV directly from the UI, and all data lives in a standard relational schema you fully own." },
-]
+
 
 // ---------- hero dashboard mock (pure HTML, no images) ----------
 function DashboardMock() {
   return (
-    <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-12px_rgba(0,0,0,0.12)]">
+    <div aria-hidden="true" className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-12px_rgba(0,0,0,0.12)]">
       <div className="flex items-center gap-1.5 border-b border-stone-100 bg-stone-50/60 px-4 py-2.5">
         <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
         <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
         <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
-        <span className="ml-3 hidden rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-400 sm:block">acme.meridianhr.io</span>
+        <span className="ml-3 hidden rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-400 sm:block">acme.workzenhr.io</span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-[180px_1fr]">
         <div className="hidden border-r border-stone-100 p-3 md:block">
@@ -191,6 +180,9 @@ function DashboardMock() {
 export default function LandingPage({ navigate, session }: { navigate: (to: string) => void; session: Session | null }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  // Deep-audit a11y: honor prefers-reduced-motion by dropping entrance animations
+  const prefersReducedMotion = useReducedMotion()
+  const fade = prefersReducedMotion ? {} : fadeUp
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -200,18 +192,18 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
 
   const go = (id: string) => {
     setMenuOpen(false)
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
+    document.getElementById(id)?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth" })
   }
 
   return (
-    <div className="min-h-screen bg-white text-stone-900">
+    <div className="flex min-h-screen flex-col bg-white text-stone-900">
       {/* navbar */}
       <header className={cn("sticky top-0 z-40 border-b transition-colors", scrolled ? "border-stone-200 bg-white/90 backdrop-blur" : "border-transparent bg-white")}>
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Logo onClick={() => navigate("/")} />
+          <WorkZenLogo onClick={() => navigate("/")} />
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV_SECTIONS.map((s) => (
-              <button key={s.id} onClick={() => go(s.id)} className="rounded-md px-3 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+              <button type="button" key={s.id} onClick={() => go(s.id)} className="rounded-md px-3 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                 {s.label}
               </button>
             ))}
@@ -228,14 +220,14 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </>
             )}
           </div>
-          <button className="rounded-md p-2 md:hidden" onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}>
+          <button type="button" className="rounded-md p-2 text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:hidden" onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}>
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
         {menuOpen && (
           <div className="border-t border-stone-200 bg-white px-4 py-3 md:hidden">
             {NAV_SECTIONS.map((s) => (
-              <button key={s.id} onClick={() => go(s.id)} className="block w-full rounded-md px-3 py-2.5 text-left text-sm text-stone-700 hover:bg-stone-100">{s.label}</button>
+              <button type="button" key={s.id} onClick={() => go(s.id)} className="block w-full rounded-md px-3 py-2.5 text-left text-sm text-stone-700 hover:bg-stone-100">{s.label}</button>
             ))}
             <div className="mt-2 flex gap-2 border-t border-stone-100 pt-3">
               <Button variant="outline" size="sm" className="flex-1" onClick={() => { setMenuOpen(false); navigate("/login") }}>Log in</Button>
@@ -247,9 +239,9 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
 
       <main>
         {/* hero */}
-        <section className="relative">
+        <section id="top" className="relative">
           <div className="mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-6 sm:pt-28">
-            <motion.div {...fadeUp} className="mx-auto max-w-3xl text-center">
+            <motion.div {...fade} className="mx-auto max-w-3xl text-center">
               <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-600">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                 Multi-tenant HRMS · organization-isolated workspaces
@@ -259,7 +251,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                 <span className="text-emerald-700">down to the payslip</span>
               </h1>
               <p className="mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
-                Meridian HR gives every organization its own secure workspace for employees, attendance,
+                WorkZenHR gives every organization its own secure workspace for employees, attendance,
                 leave, Indian payroll, recruitment and performance — with self-service your team actually enjoys using.
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -270,9 +262,9 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   See the product
                 </Button>
               </div>
-              <p className="mt-4 text-xs text-stone-400">Free Starter plan · No credit card · Provisioned in under a minute</p>
+              <p className="mt-4 text-xs text-stone-500">Free Starter plan · No credit card · Provisioned in under a minute</p>
             </motion.div>
-            <motion.div {...fadeUp} className="mx-auto mt-14 max-w-5xl">
+            <motion.div {...fade} className="mx-auto mt-14 max-w-5xl">
               <DashboardMock />
             </motion.div>
           </div>
@@ -281,31 +273,31 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         {/* trusted by */}
         <section className="border-y border-stone-100 bg-stone-50/60">
           <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-            <motion.p {...fadeUp} className="text-center text-xs font-medium uppercase tracking-wider text-stone-400">
-              Workspaces running on Meridian HR
+            <motion.p {...fade} className="text-center text-xs font-medium uppercase tracking-wider text-stone-500">
+              Workspaces running on WorkZenHR
             </motion.p>
-            <motion.div {...fadeUp} className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+            <motion.div {...fade} className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
               {["Acme Industries", "Technova Labs", "Northwind Trading"].map((name) => (
-                <span key={name} className="text-[15px] font-semibold tracking-tight text-stone-400">{name}</span>
+                <span key={name} className="text-[15px] font-semibold tracking-tight text-stone-500">{name}</span>
               ))}
-              <span className="text-[13px] font-medium text-stone-400">+ your organization</span>
+              <span className="text-[13px] font-medium text-stone-500">+ your organization</span>
             </motion.div>
-            <motion.p {...fadeUp} className="mt-3 text-center text-[11px] text-stone-400">
+            <motion.p {...fade} className="mt-3 text-center text-[11px] text-stone-500">
               Demo workspaces included in this deployment — sign up to add yours.
             </motion.p>
           </div>
         </section>
 
         {/* features */}
-        <section id="features" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <motion.div {...fadeUp} className="max-w-2xl">
+        <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+          <motion.div {...fade} className="max-w-2xl">
             <p className="text-sm font-semibold text-emerald-700">Features</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Every module your HR team runs on, one system</h2>
             <p className="mt-3 text-stone-600">From the first offer letter to every month-end payroll — with permissions that keep sensitive data exactly where it belongs.</p>
           </motion.div>
           <div className="mt-12 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f, i) => (
-              <motion.div key={f.title} {...fadeUp} transition={{ ...fadeUp.transition, delay: (i % 4) * 0.06 }}>
+              <motion.div key={f.title} {...fade} transition={{ ...fade.transition, delay: (i % 4) * 0.06 }}>
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-stone-200 bg-white text-emerald-700 shadow-sm">
                   <f.icon className="h-5 w-5" />
                 </div>
@@ -317,10 +309,10 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* product preview */}
-        <section id="product" className="border-y border-stone-100 bg-stone-50/60">
+        <section id="product" className="scroll-mt-20 border-y border-stone-100 bg-stone-50/60">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <div className="grid items-center gap-12 lg:grid-cols-2">
-              <motion.div {...fadeUp}>
+              <motion.div {...fade}>
                 <p className="text-sm font-semibold text-emerald-700">Product</p>
                 <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Designed for HR teams, loved by employees</h2>
                 <p className="mt-4 text-stone-600">A calm, focused interface over serious machinery: tenant-isolated data, versioned payroll rules, granular role permissions and complete audit trails on every mutation.</p>
@@ -333,7 +325,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                     "Audit logs for platform and workspace actions",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-3 text-sm text-stone-700">
-                      <span className="mt-0.5 flex h-4.5 w-4.5 h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
+                      <span className="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
                         <Check className="h-3 w-3" />
                       </span>
                       {item}
@@ -341,7 +333,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   ))}
                 </ul>
               </motion.div>
-              <motion.div {...fadeUp} className="space-y-4">
+              <motion.div {...fade} className="space-y-4">
                 {[
                   { icon: Clock, t: "Daily attendance sheet", d: "One screen to mark, review and correct the whole organization's day." },
                   { icon: FileText, t: "Payslip generation", d: "Compute, approve and publish — employees download from self-service instantly." },
@@ -349,7 +341,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                 ].map((item) => (
                   <div key={item.t} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><item.icon className="h-4.5 w-4.5 h-5 w-5" /></span>
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><item.icon className="h-5 w-5" /></span>
                       <div>
                         <p className="text-sm font-semibold">{item.t}</p>
                         <p className="text-sm text-stone-600">{item.d}</p>
@@ -368,15 +360,36 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
           </div>
         </section>
 
+        {/* how it works */}
+        <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+          <motion.div {...fade} className="max-w-2xl">
+            <p className="text-sm font-semibold text-emerald-700">How it works</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">From signup to salary day, without the busywork</h2>
+            <p className="mt-3 text-stone-600">Three steps and you are live — every step below maps to a real, working flow in this deployment.</p>
+          </motion.div>
+          <div className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+            <div aria-hidden="true" className="absolute inset-x-0 top-5 hidden border-t border-dashed border-stone-200 md:block" />
+            {STEPS.map((s, i) => (
+              <motion.div key={s.title} {...fade} transition={{ ...fade.transition, delay: i * 0.08 }} className="relative">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-sm font-semibold tabular-nums text-emerald-800 ring-8 ring-white">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <h3 className="mt-4 text-[15px] font-semibold">{s.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{s.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
         {/* benefits */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <motion.div {...fadeUp} className="max-w-2xl">
-            <p className="text-sm font-semibold text-emerald-700">Why Meridian</p>
+          <motion.div {...fade} className="max-w-2xl">
+            <p className="text-sm font-semibold text-emerald-700">Why WorkZenHR</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Built like infrastructure, not like a spreadsheet</h2>
           </motion.div>
           <div className="mt-12 grid gap-8 sm:grid-cols-2">
             {BENEFITS.map((b) => (
-              <motion.div key={b.title} {...fadeUp} className="flex gap-4">
+              <motion.div key={b.title} {...fade} className="flex gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700">
                   <b.icon className="h-5 w-5" />
                 </span>
@@ -390,15 +403,15 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* solutions */}
-        <section id="solutions" className="border-y border-stone-100 bg-stone-50/60">
+        <section id="solutions" className="scroll-mt-20 border-y border-stone-100 bg-stone-50/60">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <motion.div {...fadeUp} className="max-w-2xl">
+            <motion.div {...fade} className="max-w-2xl">
               <p className="text-sm font-semibold text-emerald-700">Solutions</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Tuned for how your industry actually works</h2>
             </motion.div>
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {SOLUTIONS.map((s) => (
-                <motion.div key={s.title} {...fadeUp} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                <motion.div key={s.title} {...fade} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
                   <s.icon className="h-5 w-5 text-emerald-700" />
                   <h3 className="mt-3 text-[15px] font-semibold">{s.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{s.desc}</p>
@@ -410,13 +423,13 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
 
         {/* integrations */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <motion.div {...fadeUp} className="max-w-2xl">
+          <motion.div {...fade} className="max-w-2xl">
             <p className="text-sm font-semibold text-emerald-700">Integrations</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Connects with your stack</h2>
           </motion.div>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {INTEGRATIONS.map((it) => (
-              <motion.div key={it.name} {...fadeUp} className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+              <motion.div key={it.name} {...fade} className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
                 <div>
                   <p className="text-sm font-semibold">{it.name}</p>
                   <p className="mt-1 text-sm text-stone-600">{it.desc}</p>
@@ -428,9 +441,9 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* pricing */}
-        <section id="pricing" className="border-y border-stone-100 bg-stone-50/60">
+        <section id="pricing" className="scroll-mt-20 border-y border-stone-100 bg-stone-50/60">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+            <motion.div {...fade} className="mx-auto max-w-2xl text-center">
               <p className="text-sm font-semibold text-emerald-700">Pricing</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Simple plans that grow with your team</h2>
               <p className="mt-3 text-stone-600">Start free. Upgrade when you need payroll, recruitment and analytics. Annual billing gives you two months free.</p>
@@ -439,7 +452,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               {PLANS.map((p) => (
                 <motion.div
                   key={p.code}
-                  {...fadeUp}
+                  {...fade}
                   className={cn(
                     "relative flex flex-col rounded-xl border bg-white p-6 shadow-sm",
                     p.popular ? "border-emerald-600 ring-1 ring-emerald-600" : "border-stone-200",
@@ -473,19 +486,19 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                 </motion.div>
               ))}
             </div>
-            <motion.p {...fadeUp} className="mt-6 text-center text-xs text-stone-400">
+            <motion.p {...fade} className="mt-6 text-center text-xs text-stone-500">
               Prices in INR, exclusive of GST. Enterprise supports custom domains and SSO.
             </motion.p>
           </div>
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
-          <motion.div {...fadeUp} className="text-center">
+        <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6">
+          <motion.div {...fade} className="text-center">
             <p className="text-sm font-semibold text-emerald-700">FAQ</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions, answered</h2>
           </motion.div>
-          <motion.div {...fadeUp} className="mt-10">
+          <motion.div {...fade} className="mt-10">
             <Accordion type="single" collapsible className="w-full">
               {FAQS.map((f, i) => (
                 <AccordionItem key={i} value={`q-${i}`}>
@@ -500,13 +513,13 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         {/* final CTA */}
         <section className="border-t border-stone-100 bg-stone-900">
           <div className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
-            <motion.h2 {...fadeUp} className="mx-auto max-w-2xl text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            <motion.h2 {...fade} className="mx-auto max-w-2xl text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               Your HR, organized by tomorrow morning
             </motion.h2>
-            <motion.p {...fadeUp} className="mx-auto mt-4 max-w-xl text-stone-300">
-              Create your organization, pick your workspace address and invite your team. Meridian handles the rest.
+            <motion.p {...fade} className="mx-auto mt-4 max-w-xl text-stone-300">
+              Create your organization, pick your workspace address and invite your team. WorkZenHR handles the rest.
             </motion.p>
-            <motion.div {...fadeUp} className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <motion.div {...fade} className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button size="lg" onClick={() => navigate("/signup")} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-500">
                 Create your workspace <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -518,21 +531,19 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
       </main>
 
-      {/* footer (sticks to bottom, pushed down naturally on long pages) */}
-      <footer className="border-t border-stone-100 bg-white">
+      {/* footer (sticks to bottom via mt-auto; pushed down naturally on long pages) */}
+      <footer className="mt-auto border-t border-stone-100 bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-5">
             <div className="col-span-2 lg:col-span-2">
-              <Logo onClick={() => navigate("/")} />
+              <WorkZenLogo onClick={() => navigate("/")} />
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-stone-500">
-                The modern multi-tenant HRMS platform. Employees, attendance, leave, payroll, recruitment and performance — isolated per organization.
+                The multi-tenant HRMS platform that keeps HR calm — employees, attendance, leave, payroll, recruitment and performance, isolated per organization.
               </p>
             </div>
             {[
-              { h: "Product", links: [["Features", "features"], ["How it works", "product"], ["Pricing", "pricing"], ["FAQ", "faq"]] },
-              { h: "Platform", links: [["Log in", "/login"], ["Start free trial", "/signup"], ["Platform administration", "/admin"]] },
-              { h: "Resources", links: [["Documentation", "/docs-placeholder"], ["API reference", "/docs-placeholder"], ["Security overview", "/docs-placeholder"], ["Status", "/docs-placeholder"]] },
-              { h: "Company", links: [["About", "/about-placeholder"], ["Contact", "/contact-placeholder"], ["Privacy", "/legal-placeholder"], ["Terms", "/legal-placeholder"]] },
+              { h: "Product", links: [["Features", "features"], ["How it works", "how"], ["Pricing", "pricing"], ["FAQ", "faq"]] },
+              { h: "Workspace", links: [["Log in", "/login"], ["Start free trial", "/signup"], ["Platform administration", "/admin"]] },
             ].map((col) => (
               <div key={col.h}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">{col.h}</p>
@@ -540,8 +551,9 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   {col.links.map(([label, target]) => (
                     <li key={label}>
                       <button
+                        type="button"
                         onClick={() => (target.startsWith("/") ? navigate(target) : go(target))}
-                        className="text-sm text-stone-600 transition-colors hover:text-stone-900"
+                        className="rounded-sm text-sm text-stone-600 transition-colors hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                       >
                         {label}
                       </button>
@@ -550,12 +562,34 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                 </ul>
               </div>
             ))}
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">Trust</p>
+              <ul className="mt-3 space-y-2.5 text-sm text-stone-600">
+                {[
+                  { icon: LockKeyhole, label: "Tenant-isolated data" },
+                  { icon: ShieldCheck, label: "8-role permissions" },
+                  { icon: FileText, label: "Audit trail on every change" },
+                  { icon: Globe, label: "India statutory payroll" },
+                ].map((t) => (
+                  <li key={t.label} className="flex items-center gap-2">
+                    <t.icon className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                    {t.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
           <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-stone-100 pt-6 sm:flex-row">
-            <p className="text-xs text-stone-400">© {new Date().getFullYear()} Meridian HR. A multi-tenant HRMS SaaS platform.</p>
-            <div className="flex items-center gap-4 text-xs text-stone-400">
-              <span className="inline-flex items-center gap-1.5"><LockKeyhole className="h-3.5 w-3.5" /> Tenant-isolated workspaces</span>
+            <p className="text-xs text-stone-500">© {new Date().getFullYear()} WorkZenHR · A multi-tenant HRMS SaaS platform</p>
+            <div className="flex items-center gap-4 text-xs text-stone-500">
               <span>India · GST-ready invoicing</span>
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" })}
+                className="inline-flex items-center gap-1 rounded-sm transition-colors hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> Back to top
+              </button>
             </div>
           </div>
         </div>

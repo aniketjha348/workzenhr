@@ -7,6 +7,7 @@ const patchSchema = z.object({ name: z.string().min(1).max(60).optional(), date:
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const ctx = await requireTenant(req, "leave:manage")
   const { id } = await params
+  const body = await parseBody(req, patchSchema)
   const holiday = await db.holiday.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!holiday) throw new ApiError(404, "Holiday not found")
   await db.holiday.update({ where: { id }, data: body })

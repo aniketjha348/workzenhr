@@ -9,5 +9,5 @@ export const GET = route(async (_req, { params }: { params: Promise<{ slug: stri
   const validationError = validateSlug(normalized)
   if (validationError) return ok({ available: false, error: validationError })
   const available = await isSlugAvailable(normalized)
-  return ok({ available, error: available ? null : `"${normalized}" is already taken`, subdomain: `${normalized}.meridianhr.io` })
+  return ok({ available, error: available ? null : `"${normalized}" is already taken`, subdomain: `${normalized}.workzenhr.io` })
 })

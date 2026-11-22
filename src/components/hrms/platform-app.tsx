@@ -8,12 +8,13 @@ import { Spinner } from "@/components/hrms/spinner"
 import { useApi, mutate } from "@/lib/client/api"
 import { compactMoney, fmtDate, fmtDateTime, money, periodLabel } from "@/lib/client/format"
 import { PageHeader, StatCard, StatusBadge, DataTable, EmptyState, ErrorState, LoadingRows, ConfirmDialog, type Column } from "@/components/hrms/primitives"
+import { LogoMark } from "@/components/hrms/logo"
 import { TenantListPage, TenantDetailPage, CreateTenantDialog } from "@/components/hrms/platform-tenants"
 import { SubscriptionsPage, PlansPage, PaymentsPage } from "@/components/hrms/platform-billing"
 import { PlatformUsersPage, AuditLogsPage, PlatformSettingsPage, MonitoringPage } from "@/components/hrms/platform-admin"
 import {
   LayoutDashboard, Building2, CreditCard, ReceiptIndianRupee, Layers, UsersRound, ScrollText, Settings, Activity,
-  TrendingUp, Users, CircleCheck, CirclePause, Wallet, Menu, X, LogOut, Globe, Plus,
+  TrendingUp, Users, CircleCheck, CirclePause, Wallet, Menu, X, LogOut, Plus,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
@@ -66,12 +67,12 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-stone-900 text-white">
-                <Globe className="h-4 w-4" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-emerald-700 text-white">
+                <LogoMark className="h-[18px] w-[18px]" />
               </span>
               <div className="leading-tight">
-                <p className="text-sm font-semibold">Meridian HR — Platform</p>
-                <p className="text-[11px] text-stone-500">admin.meridianhr.io</p>
+                <p className="text-sm font-semibold">WorkZenHR <span className="font-normal text-stone-400">Platform</span></p>
+                <p className="text-[11px] text-stone-500">admin.workzenhr.io</p>
               </div>
             </div>
           </div>
@@ -156,11 +157,11 @@ function OverviewPage({ go }: { go: (r: string) => void }) {
     <div className="space-y-5">
       <PageHeader
         title="Platform dashboard"
-        description="Health of the Meridian HR SaaS business — organizations, subscriptions and revenue."
+        description="Health of the WorkZenHR SaaS business — organizations, subscriptions and revenue."
         actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => go("tenants")}><Plus className="mr-1.5 h-4 w-4" />New organization</Button>}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} icon={<Building2 className="h-4.5 w-4.5 h-5 w-5" />} />
+        <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} icon={<Building2 className="h-5 w-5" />} />
         <StatCard label="Active / Trialing" value={`${s.active} / ${s.trialing}`} sub={`${s.suspended} suspended · ${s.pastDue} past due`} icon={<CircleCheck className="h-5 w-5" />} tone="positive" />
         <StatCard label="Total employees" value={s.totalEmployees.toLocaleString("en-IN")} sub="Across all workspaces" icon={<Users className="h-5 w-5" />} />
         <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)}`} icon={<Wallet className="h-5 w-5" />} tone="positive" />

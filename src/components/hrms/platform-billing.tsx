@@ -43,7 +43,7 @@ export function SubscriptionsPage() {
   }
 
   const columns: Column<SubRow>[] = [
-    { key: "tenant", header: "Organization", sortValue: (r) => r.tenant.name, render: (r) => <div><p className="font-medium">{r.tenant.name}</p><p className="text-xs text-stone-400">{r.tenant.slug}.meridianhr.io</p></div> },
+    { key: "tenant", header: "Organization", sortValue: (r) => r.tenant.name, render: (r) => <div><p className="font-medium">{r.tenant.name}</p><p className="text-xs text-stone-400">{r.tenant.slug}.workzenhr.io</p></div> },
     { key: "plan", header: "Plan", render: (r) => <div><p className="text-sm">{r.plan.name}</p><p className="text-xs text-stone-400">{money(r.plan.priceMonthly)}/emp/mo · {r.billingCycle.toLowerCase()}</p></div> },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "renews", header: "Renews / Trial ends", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.renewsAt || r.trialEndsAt) || "—"}</span> },

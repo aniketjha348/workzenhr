@@ -1,4 +1,4 @@
-# TASKS.md — Meridian HR Multi-Tenant HRMS SaaS
+# TASKS.md — WorkZenHR Multi-Tenant HRMS SaaS
 
 Execution log mapped to the 7-phase roadmap. All items marked **[done]** were implemented,
 run through `bun run lint` (clean), and verified end-to-end in a real browser

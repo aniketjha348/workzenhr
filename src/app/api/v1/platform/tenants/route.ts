@@ -69,5 +69,5 @@ export const POST = route(async (req) => {
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.created", {
     entityType: "Tenant", entityId: result.tenantId, tenantSlug: result.slug, meta: { planCode: body.planCode },
   })
-  return ok({ ok: true, ...result, message: `Workspace provisioned at ${result.slug}.meridianhr.io` }, 201)
+  return ok({ ok: true, ...result, message: `Workspace provisioned at ${result.slug}.workzenhr.io` }, 201)
 })

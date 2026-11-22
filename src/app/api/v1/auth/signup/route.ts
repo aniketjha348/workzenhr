@@ -40,7 +40,7 @@ export const POST = route(async (req) => {
   const res = NextResponse.json({
     ok: true,
     slug: result.slug,
-    workspaceUrl: `${result.slug}.meridianhr.io`,
+    workspaceUrl: `${result.slug}.workzenhr.io`,
     message: "Workspace provisioned. Verification email sent (simulated in sandbox).",
   })
   if (login.ok) {

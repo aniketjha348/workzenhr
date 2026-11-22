@@ -1,8 +1,8 @@
-# Meridian HR — Architecture
+# WorkZenHR — Architecture
 
 ## 1. Overview
 
-Meridian HR is a **modular monolith** built on Next.js 16 (App Router, TypeScript).
+WorkZenHR is a **modular monolith** built on Next.js 16 (App Router, TypeScript).
 One deployable application serves the marketing site, the platform super-admin
 console, and every tenant HRMS workspace. Domain logic lives in focused server
 modules (`src/lib/server/*`, `src/lib/payroll-engine.ts`, `src/lib/rbac.ts`),
@@ -154,8 +154,8 @@ duplicate check plus the P2002 mapping to a friendly 409).
 
 ```
 Internet
-  |-- meridianhr.io            (marketing + app shell)
-  |-- *.meridianhr.io          (tenant workspaces, wildcard DNS)
+  |-- workzenhr.io            (marketing + app shell)
+  |-- *.workzenhr.io          (tenant workspaces, wildcard DNS)
   |        |
   |        v
   |   Caddy / Nginx (automatic wildcard TLS, HTTP->HTTPS, gzip/brotli)
@@ -202,7 +202,7 @@ simulated email/payment behavior rather than shipping live keys.
 |---|---|---|---|---|
 | Database | SQLite file (`db/custom.db`) | PostgreSQL + RLS | Zero-setup persistence in the constrained runtime; schema written portable | Swap `DATABASE_URL`, `prisma migrate`, enable RLS policies (DATABASE_DESIGN.md) |
 | Background jobs | In-process, synchronous (payroll runs inside the request) | Redis + BullMQ workers | No broker available in sandbox; volumes are demo-scale | Move run processing into a queue consumer; API returns `202 processing` |
-| Tenant hostnames | Hash routing (`#/app/*`) inside one origin | `{tenant}.meridianhr.io` + wildcard DNS/TLS; custom domains | Sandbox gateway exposes a single URL | Middleware hostname resolution (MULTI_TENANCY.md); no API changes — tenant context already comes from the session |
+| Tenant hostnames | Hash routing (`#/app/*`) inside one origin | `{tenant}.workzenhr.io` + wildcard DNS/TLS; custom domains | Sandbox gateway exposes a single URL | Middleware hostname resolution (MULTI_TENANCY.md); no API changes — tenant context already comes from the session |
 | Email | Simulated (invite/temp passwords surfaced in API responses) | Real SMTP + templates | No outbound mail in sandbox | Wire provider into provisioning/invite/leave/payroll notification points |
 | Payments | Manual payment recording (provider abstraction ready) | Razorpay live keys + webhooks | Demo environment | Implement webhook route; keep Payment model unchanged |
 | Storage | Local `db/storage/<tenantId>/` | S3-compatible signed URLs | Sandbox filesystem is durable enough for demo | Swap the document download stream for signed-URL redirect |

@@ -7,6 +7,7 @@ const patchSchema = z.object({ name: z.string().min(1).max(50).optional(), start
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const ctx = await requireTenant(req, "org:manage")
   const { id } = await params
+  const body = await parseBody(req, patchSchema)
   const shift = await db.shift.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!shift) throw new ApiError(404, "Shift not found")
   await db.shift.update({ where: { id }, data: body })

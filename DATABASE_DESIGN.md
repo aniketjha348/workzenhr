@@ -1,4 +1,4 @@
-# Meridian HR — Database Design
+# WorkZenHR — Database Design
 
 Prisma schema: `prisma/schema.prisma` (~30 models). Runtime in the sandbox is
 SQLite (`db/custom.db`); the schema is written to be PostgreSQL-portable.

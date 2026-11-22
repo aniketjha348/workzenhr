@@ -16,19 +16,25 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Meridian HR — The modern HR platform for growing companies",
-    template: "%s · Meridian HR",
+    default: "WorkZenHR — The modern HR platform for growing companies",
+    template: "%s · WorkZenHR",
   },
   description:
     "Multi-tenant HRMS SaaS: employee records, attendance, leave, Indian payroll (EPF/ESI/PT/TDS), recruitment, performance and employee self-service — with organization-level isolation.",
-  keywords: ["HRMS", "HR software", "payroll", "attendance", "leave management", "recruitment", "SaaS", "multi-tenant"],
-  authors: [{ name: "Meridian HR" }],
+  keywords: ["WorkZenHR", "HRMS", "HR software", "payroll", "attendance", "leave management", "recruitment", "SaaS", "multi-tenant"],
+  authors: [{ name: "WorkZenHR" }],
   icons: { icon: "/logo.svg" },
+  robots: { index: true, follow: true },
   openGraph: {
-    title: "Meridian HR — The modern HR platform for growing companies",
+    title: "WorkZenHR — The modern HR platform for growing companies",
     description: "One platform for employees, attendance, leave, payroll, recruitment and performance.",
-    siteName: "Meridian HR",
+    siteName: "WorkZenHR",
     type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "WorkZenHR — The modern HR platform for growing companies",
+    description: "Employees, attendance, leave, Indian payroll, recruitment and performance — isolated per organization.",
   },
 }
 

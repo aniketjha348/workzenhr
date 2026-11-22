@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Meridian HR — Multi-tenant HRMS SaaS
+// WorkZenHR — Multi-tenant HRMS SaaS
 // Shared database, shared schema, tenant isolation by tenantId on every
 // tenant-owned record + tenant-aware composite uniques/indexes.
 //

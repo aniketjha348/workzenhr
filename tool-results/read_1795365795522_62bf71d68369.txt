@@ -1,0 +1,566 @@
+     1→"use client"
+     2→// Marketing website — premium minimalist SaaS design (Linear/Stripe-inspired):
+     3→// white canvas, stone neutrals, single emerald accent, restrained motion.
+     4→import { motion } from "framer-motion"
+     5→import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+     6→import { Button } from "@/components/ui/button"
+     7→import {
+     8→  Users, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target, Smartphone, BarChart3,
+     9→  ArrowRight, Check, ShieldCheck, Zap, Globe, Building2, Clock, FileText, Bell, LockKeyhole,
+    10→  Menu, X, ChevronRight,
+    11→} from "lucide-react"
+    12→import { useEffect, useState } from "react"
+    13→import { cn } from "@/lib/utils"
+    14→import type { Session } from "@/components/hrms/app-root"
+    15→
+    16→const fadeUp = {
+    17→  initial: { opacity: 0, y: 14 },
+    18→  whileInView: { opacity: 1, y: 0 },
+    19→  viewport: { once: true, margin: "-60px" },
+    20→  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
+    21→}
+    22→
+    23→function Logo({ onClick }: { onClick?: () => void }) {
+    24→  return (
+    25→    <button onClick={onClick} className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-md" aria-label="Meridian HR home">
+    26→      <span className="relative flex h-7 w-7 items-center justify-center rounded-[7px] bg-emerald-700 text-white">
+    27→        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+    28→          <circle cx="8" cy="8" r="6.4" stroke="currentColor" strokeWidth="1.4" />
+    29→          <path d="M8 1.6v12.8M3.2 8h9.6M4.4 3.9c1.7 1 2.6 2.5 2.6 4.1s-.9 3.1-2.6 4.1M11.6 3.9c-1.7 1-2.6 2.5-2.6 4.1s.9 3.1 2.6 4.1" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+    30→        </svg>
+    31→      </span>
+    32→      <span className="text-[15px] font-semibold tracking-tight text-stone-900">Meridian HR</span>
+    33→    </button>
+    34→  )
+    35→}
+    36→
+    37→const NAV_SECTIONS = [
+    38→  { id: "features", label: "Features" },
+    39→  { id: "product", label: "Product" },
+    40→  { id: "solutions", label: "Solutions" },
+    41→  { id: "pricing", label: "Pricing" },
+    42→  { id: "faq", label: "FAQ" },
+    43→]
+    44→
+    45→const FEATURES = [
+    46→  { icon: Users, title: "Employee management", desc: "Single source of truth for every profile — org structure, documents, emergency contacts and history." },
+    47→  { icon: CalendarCheck, title: "Attendance", desc: "Daily attendance, self check-in with late/overtime tracking, corrections and shift-ready architecture." },
+    48→  { icon: PlaneTakeoff, title: "Leave management", desc: "Configurable leave types, balances, approval workflows and a team-wide holiday calendar." },
+    49→  { icon: Wallet, title: "Payroll (India-ready)", desc: "Versioned statutory rules for EPF, ESIC, PT and TDS — computed, approved and published as payslips." },
+    50→  { icon: UserSearch, title: "Recruitment ATS", desc: "Job openings, candidate pipelines, interview scheduling and structured feedback." },
+    51→  { icon: Target, title: "Performance", desc: "Review cycles, self and manager ratings, goals with progress tracking." },
+    52→  { icon: Smartphone, title: "Employee self-service", desc: "Personal dashboard for attendance, leave, payslips, announcements and documents." },
+    53→  { icon: BarChart3, title: "Reports & analytics", desc: "Headcount, attendance, leave, attrition and payroll reports — exportable to CSV." },
+    54→]
+    55→
+    56→const BENEFITS = [
+    57→  { icon: LockKeyhole, title: "Isolated by design", desc: "Every workspace is provisioned on its own subdomain with server-side tenant resolution. Data is scoped at the database layer — never by client filtering." },
+    58→  { icon: Zap, title: "Operational from day one", desc: "New workspaces arrive pre-configured: leave types, statutory payroll rules, shifts and holiday calendars." },
+    59→  { icon: ShieldCheck, title: "Permissions that mean it", desc: "Eight default roles with granular module permissions. Payroll is invisible to everyone without explicit rights — including managers." },
+    60→  { icon: Globe, title: "India-ready compliance", desc: "Payroll rules are versioned configuration, not code. Update EPF or PT slabs the day the notification arrives — no release required." },
+    61→]
+    62→
+    63→const SOLUTIONS = [
+    64→  { icon: Building2, title: "Technology & SaaS", desc: "Fast-moving teams with distributed locations, contractors and probation tracking." },
+    65→  { icon: Building2, title: "Manufacturing", desc: "Shifts, attendance discipline and overtime rules with audit trails for corrections." },
+    66→  { icon: Building2, title: "Professional services", desc: "Utilization-focused org charts, delegated approvals and client-ready reporting." },
+    67→  { icon: Building2, title: "Retail & multi-branch", desc: "Branch-level directories, holiday calendars per state, consolidated headcount reporting." },
+    68→]
+    69→
+    70→const INTEGRATIONS = [
+    71→  { name: "Razorpay", desc: "Subscription billing abstraction with Indian payment rails", tag: "Configurable" },
+    72→  { name: "SMTP email", desc: "Transactional email for invites, approvals and payslip alerts", tag: "Configurable" },
+    73→  { name: "S3-compatible storage", desc: "Signed-URL document storage abstraction", tag: "Pluggable" },
+    74→  { name: "Biometric devices", desc: "Attendance source-of-truth adapters (planned architecture)", tag: "Roadmap" },
+    75→  { name: "GPS check-in", desc: "Field-attendance extension point in the attendance engine", tag: "Roadmap" },
+    76→  { name: "REST API", desc: "Versioned /api/v1 endpoints with scoped access", tag: "Available" },
+    77→]
+    78→
+    79→const PLANS = [
+    80→  {
+    81→    code: "STARTER", name: "Starter", price: 0, unit: "forever", max: "Up to 10 employees",
+    82→    desc: "Get your team organized with core HR, attendance and leave.",
+    83→    features: ["Core HR & employee records", "Attendance & leave management", "Employee self-service", "Holidays & announcements", "Community support"],
+    84→    cta: "Start free",
+    85→  },
+    86→  {
+    87→    code: "PROFESSIONAL", name: "Professional", price: 249, unit: "per employee / month", max: "Unlimited employees",
+    88→    desc: "Everything in Starter plus payroll, shifts and standard reporting.",
+    89→    features: ["Everything in Starter", "Payroll engine & payslips", "EPF / ESIC / PT / TDS rules", "Shifts & overtime", "Standard reports & CSV export", "Email support"],
+    90→    cta: "Start 14-day trial", popular: true,
+    91→  },
+    92→  {
+    93→    code: "BUSINESS", name: "Business", price: 449, unit: "per employee / month", max: "Unlimited employees",
+    94→    desc: "Advanced HR operations: recruitment, performance and documents.",
+    95→    features: ["Everything in Professional", "Recruitment & applicant tracking", "Performance reviews & goals", "Document vault with access control", "Advanced analytics", "Priority support"],
+    96→    cta: "Start 14-day trial",
+    97→  },
+    98→  {
+    99→    code: "ENTERPRISE", name: "Enterprise", price: 699, unit: "per employee / month", max: "Unlimited employees",
+   100→    desc: "For large organizations with advanced security and control needs.",
+   101→    features: ["Everything in Business", "SSO & SCIM provisioning", "Custom domain mapping", "Audit exports & DPA", "Dedicated success manager", "99.9% uptime SLA"],
+   102→    cta: "Talk to us",
+   103→  },
+   104→]
+   105→
+   106→const FAQS = [
+   107→  { q: "How does multi-tenancy work?", a: "Each organization gets an isolated workspace addressed as {slug}.meridianhr.io. Tenant identity is resolved server-side from your authenticated session — never from URLs or client-supplied IDs — and every database record carries a tenant scope with tenant-aware unique constraints." },
+   108→  { q: "Is the payroll engine compliant with Indian regulations?", a: "The engine implements EPF, ESIC, professional tax and TDS as versioned, tenant-level configuration rather than hardcoded rates. Default configs ship with current FY values, and the product requires a payroll compliance review before production go-live since slabs change every fiscal year." },
+   109→  { q: "Can employees see each other's salary data?", a: "No. Payroll visibility is a separate permission from general HR access. Employees can only view their own payslips through self-service, and roles like managers or recruiters have no payroll access at all." },
+   110→  { q: "What happens during provisioning?", a: "Creating an organization provisions the tenant, initializes configuration (leave types, statutory rules, shifts), creates the owner account and sends a verification email — all inside a single database transaction so failures never leave a half-created workspace." },
+   111→  { q: "How do invitations work?", a: "Owners and HR admins invite employees by email with a role. Invited users receive a temporary password that must be changed at first login, and sessions are invalidated on suspension or password reset." },
+   112→  { q: "Can we export our data?", a: "Yes — the employee directory, attendance and reports export to CSV directly from the UI, and all data lives in a standard relational schema you fully own." },
+   113→]
+   114→
+   115→// ---------- hero dashboard mock (pure HTML, no images) ----------
+   116→function DashboardMock() {
+   117→  return (
+   118→    <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-12px_rgba(0,0,0,0.12)]">
+   119→      <div className="flex items-center gap-1.5 border-b border-stone-100 bg-stone-50/60 px-4 py-2.5">
+   120→        <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
+   121→        <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
+   122→        <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
+   123→        <span className="ml-3 hidden rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-400 sm:block">acme.meridianhr.io</span>
+   124→      </div>
+   125→      <div className="grid grid-cols-1 md:grid-cols-[180px_1fr]">
+   126→        <div className="hidden border-r border-stone-100 p-3 md:block">
+   127→          <div className="mb-3 flex items-center gap-2 px-2">
+   128→            <span className="h-6 w-6 rounded-md bg-emerald-700" />
+   129→            <div className="h-2.5 w-20 rounded bg-stone-200" />
+   130→          </div>
+   131→          {["Dashboard", "Employees", "Attendance", "Leave", "Payroll", "Recruitment", "Reports"].map((item, i) => (
+   132→            <div key={item} className={cn("mb-1 flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12px]", i === 0 ? "bg-emerald-50 font-medium text-emerald-800" : "text-stone-500")}>
+   133→              <span className={cn("h-2 w-2 rounded-full", i === 0 ? "bg-emerald-600" : "bg-stone-300")} />
+   134→              {item}
+   135→            </div>
+   136→          ))}
+   137→        </div>
+   138→        <div className="p-4 sm:p-5">
+   139→          <div className="flex items-center justify-between">
+   140→            <div>
+   141→              <div className="h-3 w-28 rounded bg-stone-300" />
+   142→              <div className="mt-1.5 h-2 w-40 rounded bg-stone-100" />
+   143→            </div>
+   144→            <div className="h-7 w-20 rounded-md bg-emerald-600" />
+   145→          </div>
+   146→          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+   147→            {[
+   148→              { l: "Total employees", v: "15", t: "text-stone-900" },
+   149→              { l: "Present today", v: "11", t: "text-emerald-700" },
+   150→              { l: "On leave", v: "2", t: "text-violet-700" },
+   151→              { l: "Pending approvals", v: "3", t: "text-amber-700" },
+   152→            ].map((s) => (
+   153→              <div key={s.l} className="rounded-lg border border-stone-100 p-3">
+   154→                <div className="h-1.5 w-16 rounded bg-stone-200" />
+   155→                <div className={cn("mt-2 text-xl font-semibold tabular-nums", s.t)}>{s.v}</div>
+   156→              </div>
+   157→            ))}
+   158→          </div>
+   159→          <div className="mt-4 grid gap-3 lg:grid-cols-5">
+   160→            <div className="rounded-lg border border-stone-100 p-3 lg:col-span-3">
+   161→              <div className="mb-3 flex items-center justify-between">
+   162→                <div className="h-2 w-24 rounded bg-stone-300" />
+   163→                <div className="h-5 w-14 rounded bg-stone-100" />
+   164→              </div>
+   165→              <div className="flex h-24 items-end gap-1.5">
+   166→                {[42, 58, 45, 70, 62, 78, 55, 82, 68, 74, 60, 88, 72, 64].map((h, i) => (
+   167→                  <div key={i} className="flex-1 rounded-sm bg-emerald-600/80" style={{ height: `${h}%`, opacity: 0.35 + (i % 3) * 0.22 }} />
+   168→                ))}
+   169→              </div>
+   170→            </div>
+   171→            <div className="space-y-2 rounded-lg border border-stone-100 p-3 lg:col-span-2">
+   172→              <div className="h-2 w-20 rounded bg-stone-300" />
+   173→              {[1, 2, 3].map((i) => (
+   174→                <div key={i} className="flex items-center gap-2.5 rounded-md border border-stone-50 p-2">
+   175→                  <span className="h-7 w-7 shrink-0 rounded-full" style={{ background: ["#0d9488", "#b45309", "#7c3aed"][i - 1] + "22", border: `1px solid ${["#0d9488", "#b45309", "#7c3aed"][i - 1]}44` }} />
+   176→                  <div className="flex-1">
+   177→                    <div className="h-1.5 w-20 rounded bg-stone-300" />
+   178→                    <div className="mt-1 h-1.5 w-14 rounded bg-stone-100" />
+   179→                  </div>
+   180→                  <div className="h-4 w-12 rounded-full bg-amber-100" />
+   181→                </div>
+   182→              ))}
+   183→            </div>
+   184→          </div>
+   185→        </div>
+   186→      </div>
+   187→    </div>
+   188→  )
+   189→}
+   190→
+   191→export default function LandingPage({ navigate, session }: { navigate: (to: string) => void; session: Session | null }) {
+   192→  const [menuOpen, setMenuOpen] = useState(false)
+   193→  const [scrolled, setScrolled] = useState(false)
+   194→
+   195→  useEffect(() => {
+   196→    const onScroll = () => setScrolled(window.scrollY > 8)
+   197→    window.addEventListener("scroll", onScroll, { passive: true })
+   198→    return () => window.removeEventListener("scroll", onScroll)
+   199→  }, [])
+   200→
+   201→  const go = (id: string) => {
+   202→    setMenuOpen(false)
+   203→    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
+   204→  }
+   205→
+   206→  return (
+   207→    <div className="min-h-screen bg-white text-stone-900">
+   208→      {/* navbar */}
+   209→      <header className={cn("sticky top-0 z-40 border-b transition-colors", scrolled ? "border-stone-200 bg-white/90 backdrop-blur" : "border-transparent bg-white")}>
+   210→        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+   211→          <Logo onClick={() => navigate("/")} />
+   212→          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+   213→            {NAV_SECTIONS.map((s) => (
+   214→              <button key={s.id} onClick={() => go(s.id)} className="rounded-md px-3 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+   215→                {s.label}
+   216→              </button>
+   217→            ))}
+   218→          </nav>
+   219→          <div className="hidden items-center gap-2 md:flex">
+   220→            {session?.authenticated ? (
+   221→              <Button size="sm" onClick={() => navigate(session.surface === "platform" ? "/admin" : "/app")} className="bg-emerald-700 hover:bg-emerald-800">
+   222→                Open workspace <ChevronRight className="ml-1 h-4 w-4" />
+   223→              </Button>
+   224→            ) : (
+   225→              <>
+   226→                <Button variant="ghost" size="sm" onClick={() => navigate("/login")} className="text-stone-700 hover:text-stone-900">Log in</Button>
+   227→                <Button size="sm" onClick={() => navigate("/signup")} className="bg-emerald-700 hover:bg-emerald-800">Start free trial</Button>
+   228→              </>
+   229→            )}
+   230→          </div>
+   231→          <button className="rounded-md p-2 md:hidden" onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}>
+   232→            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+   233→          </button>
+   234→        </div>
+   235→        {menuOpen && (
+   236→          <div className="border-t border-stone-200 bg-white px-4 py-3 md:hidden">
+   237→            {NAV_SECTIONS.map((s) => (
+   238→              <button key={s.id} onClick={() => go(s.id)} className="block w-full rounded-md px-3 py-2.5 text-left text-sm text-stone-700 hover:bg-stone-100">{s.label}</button>
+   239→            ))}
+   240→            <div className="mt-2 flex gap-2 border-t border-stone-100 pt-3">
+   241→              <Button variant="outline" size="sm" className="flex-1" onClick={() => { setMenuOpen(false); navigate("/login") }}>Log in</Button>
+   242→              <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate("/signup") }}>Start free trial</Button>
+   243→            </div>
+   244→          </div>
+   245→        )}
+   246→      </header>
+   247→
+   248→      <main>
+   249→        {/* hero */}
+   250→        <section className="relative">
+   251→          <div className="mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-6 sm:pt-28">
+   252→            <motion.div {...fadeUp} className="mx-auto max-w-3xl text-center">
+   253→              <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-600">
+   254→                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+   255→                Multi-tenant HRMS · organization-isolated workspaces
+   256→              </span>
+   257→              <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-stone-900 sm:text-6xl">
+   258→                HR operations that run themselves —{" "}
+   259→                <span className="text-emerald-700">down to the payslip</span>
+   260→              </h1>
+   261→              <p className="mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
+   262→                Meridian HR gives every organization its own secure workspace for employees, attendance,
+   263→                leave, Indian payroll, recruitment and performance — with self-service your team actually enjoys using.
+   264→              </p>
+   265→              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+   266→                <Button size="lg" onClick={() => navigate("/signup")} className="h-11 bg-emerald-700 px-6 text-[15px] hover:bg-emerald-800">
+   267→                  Get started free <ArrowRight className="ml-2 h-4 w-4" />
+   268→                </Button>
+   269→                <Button size="lg" variant="outline" onClick={() => go("product")} className="h-11 border-stone-300 px-6 text-[15px] text-stone-700 hover:bg-stone-50">
+   270→                  See the product
+   271→                </Button>
+   272→              </div>
+   273→              <p className="mt-4 text-xs text-stone-400">Free Starter plan · No credit card · Provisioned in under a minute</p>
+   274→            </motion.div>
+   275→            <motion.div {...fadeUp} className="mx-auto mt-14 max-w-5xl">
+   276→              <DashboardMock />
+   277→            </motion.div>
+   278→          </div>
+   279→        </section>
+   280→
+   281→        {/* trusted by */}
+   282→        <section className="border-y border-stone-100 bg-stone-50/60">
+   283→          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+   284→            <motion.p {...fadeUp} className="text-center text-xs font-medium uppercase tracking-wider text-stone-400">
+   285→              Workspaces running on Meridian HR
+   286→            </motion.p>
+   287→            <motion.div {...fadeUp} className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+   288→              {["Acme Industries", "Technova Labs", "Northwind Trading"].map((name) => (
+   289→                <span key={name} className="text-[15px] font-semibold tracking-tight text-stone-400">{name}</span>
+   290→              ))}
+   291→              <span className="text-[13px] font-medium text-stone-400">+ your organization</span>
+   292→            </motion.div>
+   293→            <motion.p {...fadeUp} className="mt-3 text-center text-[11px] text-stone-400">
+   294→              Demo workspaces included in this deployment — sign up to add yours.
+   295→            </motion.p>
+   296→          </div>
+   297→        </section>
+   298→
+   299→        {/* features */}
+   300→        <section id="features" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+   301→          <motion.div {...fadeUp} className="max-w-2xl">
+   302→            <p className="text-sm font-semibold text-emerald-700">Features</p>
+   303→            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Every module your HR team runs on, one system</h2>
+   304→            <p className="mt-3 text-stone-600">From the first offer letter to every month-end payroll — with permissions that keep sensitive data exactly where it belongs.</p>
+   305→          </motion.div>
+   306→          <div className="mt-12 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+   307→            {FEATURES.map((f, i) => (
+   308→              <motion.div key={f.title} {...fadeUp} transition={{ ...fadeUp.transition, delay: (i % 4) * 0.06 }}>
+   309→                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-stone-200 bg-white text-emerald-700 shadow-sm">
+   310→                  <f.icon className="h-5 w-5" />
+   311→                </div>
+   312→                <h3 className="mt-4 text-[15px] font-semibold">{f.title}</h3>
+   313→                <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{f.desc}</p>
+   314→              </motion.div>
+   315→            ))}
+   316→          </div>
+   317→        </section>
+   318→
+   319→        {/* product preview */}
+   320→        <section id="product" className="border-y border-stone-100 bg-stone-50/60">
+   321→          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+   322→            <div className="grid items-center gap-12 lg:grid-cols-2">
+   323→              <motion.div {...fadeUp}>
+   324→                <p className="text-sm font-semibold text-emerald-700">Product</p>
+   325→                <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Designed for HR teams, loved by employees</h2>
+   326→                <p className="mt-4 text-stone-600">A calm, focused interface over serious machinery: tenant-isolated data, versioned payroll rules, granular role permissions and complete audit trails on every mutation.</p>
+   327→                <ul className="mt-6 space-y-3">
+   328→                  {[
+   329→                    "Workspace-per-organization with server-side tenant resolution",
+   330→                    "Role-based access across 8 default roles and every module",
+   331→                    "Attendance engine extensible to biometric and GPS sources",
+   332→                    "Payslips published straight to employee self-service",
+   333→                    "Audit logs for platform and workspace actions",
+   334→                  ].map((item) => (
+   335→                    <li key={item} className="flex items-start gap-3 text-sm text-stone-700">
+   336→                      <span className="mt-0.5 flex h-4.5 w-4.5 h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
+   337→                        <Check className="h-3 w-3" />
+   338→                      </span>
+   339→                      {item}
+   340→                    </li>
+   341→                  ))}
+   342→                </ul>
+   343→              </motion.div>
+   344→              <motion.div {...fadeUp} className="space-y-4">
+   345→                {[
+   346→                  { icon: Clock, t: "Daily attendance sheet", d: "One screen to mark, review and correct the whole organization's day." },
+   347→                  { icon: FileText, t: "Payslip generation", d: "Compute, approve and publish — employees download from self-service instantly." },
+   348→                  { icon: Bell, t: "Notification center", d: "Approvals, expiring documents and payroll events reach the right people." },
+   349→                ].map((item) => (
+   350→                  <div key={item.t} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+   351→                    <div className="flex items-center gap-3">
+   352→                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><item.icon className="h-4.5 w-4.5 h-5 w-5" /></span>
+   353→                      <div>
+   354→                        <p className="text-sm font-semibold">{item.t}</p>
+   355→                        <p className="text-sm text-stone-600">{item.d}</p>
+   356→                      </div>
+   357→                    </div>
+   358→                  </div>
+   359→                ))}
+   360→                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
+   361→                  <div className="flex items-center gap-3">
+   362→                    <ShieldCheck className="h-5 w-5 text-emerald-700" />
+   363→                    <p className="text-sm font-medium text-emerald-900">Cross-tenant isolation is enforced server-side and verified — one workspace can never read another&apos;s data.</p>
+   364→                  </div>
+   365→                </div>
+   366→              </motion.div>
+   367→            </div>
+   368→          </div>
+   369→        </section>
+   370→
+   371→        {/* benefits */}
+   372→        <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+   373→          <motion.div {...fadeUp} className="max-w-2xl">
+   374→            <p className="text-sm font-semibold text-emerald-700">Why Meridian</p>
+   375→            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Built like infrastructure, not like a spreadsheet</h2>
+   376→          </motion.div>
+   377→          <div className="mt-12 grid gap-8 sm:grid-cols-2">
+   378→            {BENEFITS.map((b) => (
+   379→              <motion.div key={b.title} {...fadeUp} className="flex gap-4">
+   380→                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700">
+   381→                  <b.icon className="h-5 w-5" />
+   382→                </span>
+   383→                <div>
+   384→                  <h3 className="text-[15px] font-semibold">{b.title}</h3>
+   385→                  <p className="mt-1 text-sm leading-relaxed text-stone-600">{b.desc}</p>
+   386→                </div>
+   387→              </motion.div>
+   388→            ))}
+   389→          </div>
+   390→        </section>
+   391→
+   392→        {/* solutions */}
+   393→        <section id="solutions" className="border-y border-stone-100 bg-stone-50/60">
+   394→          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+   395→            <motion.div {...fadeUp} className="max-w-2xl">
+   396→              <p className="text-sm font-semibold text-emerald-700">Solutions</p>
+   397→              <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Tuned for how your industry actually works</h2>
+   398→            </motion.div>
+   399→            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+   400→              {SOLUTIONS.map((s) => (
+   401→                <motion.div key={s.title} {...fadeUp} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+   402→                  <s.icon className="h-5 w-5 text-emerald-700" />
+   403→                  <h3 className="mt-3 text-[15px] font-semibold">{s.title}</h3>
+   404→                  <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{s.desc}</p>
+   405→                </motion.div>
+   406→              ))}
+   407→            </div>
+   408→          </div>
+   409→        </section>
+   410→
+   411→        {/* integrations */}
+   412→        <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+   413→          <motion.div {...fadeUp} className="max-w-2xl">
+   414→            <p className="text-sm font-semibold text-emerald-700">Integrations</p>
+   415→            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Connects with your stack</h2>
+   416→          </motion.div>
+   417→          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   418→            {INTEGRATIONS.map((it) => (
+   419→              <motion.div key={it.name} {...fadeUp} className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+   420→                <div>
+   421→                  <p className="text-sm font-semibold">{it.name}</p>
+   422→                  <p className="mt-1 text-sm text-stone-600">{it.desc}</p>
+   423→                </div>
+   424→                <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-stone-500">{it.tag}</span>
+   425→              </motion.div>
+   426→            ))}
+   427→          </div>
+   428→        </section>
+   429→
+   430→        {/* pricing */}
+   431→        <section id="pricing" className="border-y border-stone-100 bg-stone-50/60">
+   432→          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+   433→            <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+   434→              <p className="text-sm font-semibold text-emerald-700">Pricing</p>
+   435→              <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Simple plans that grow with your team</h2>
+   436→              <p className="mt-3 text-stone-600">Start free. Upgrade when you need payroll, recruitment and analytics. Annual billing gives you two months free.</p>
+   437→            </motion.div>
+   438→            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+   439→              {PLANS.map((p) => (
+   440→                <motion.div
+   441→                  key={p.code}
+   442→                  {...fadeUp}
+   443→                  className={cn(
+   444→                    "relative flex flex-col rounded-xl border bg-white p-6 shadow-sm",
+   445→                    p.popular ? "border-emerald-600 ring-1 ring-emerald-600" : "border-stone-200",
+   446→                  )}
+   447→                >
+   448→                  {p.popular && (
+   449→                    <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[11px] font-medium text-white">Most popular</span>
+   450→                  )}
+   451→                  <h3 className="text-sm font-semibold text-stone-900">{p.name}</h3>
+   452→                  <div className="mt-3 flex items-baseline gap-1">
+   453→                    <span className="text-3xl font-semibold tracking-tight">{p.price === 0 ? "Free" : `₹${p.price}`}</span>
+   454→                    {p.price > 0 && <span className="text-xs text-stone-500">/employee/mo</span>}
+   455→                  </div>
+   456→                  <p className="mt-1 text-xs text-stone-500">{p.max}</p>
+   457→                  <p className="mt-3 text-sm leading-relaxed text-stone-600">{p.desc}</p>
+   458→                  <ul className="mt-5 flex-1 space-y-2.5">
+   459→                    {p.features.map((f) => (
+   460→                      <li key={f} className="flex items-start gap-2.5 text-[13px] text-stone-700">
+   461→                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+   462→                        {f}
+   463→                      </li>
+   464→                    ))}
+   465→                  </ul>
+   466→                  <Button
+   467→                    className={cn("mt-6 w-full", p.popular ? "bg-emerald-700 hover:bg-emerald-800" : "border-stone-300 bg-white text-stone-800 hover:bg-stone-50")}
+   468→                    variant={p.popular ? "default" : "outline"}
+   469→                    onClick={() => navigate(`/signup?plan=${p.code}`)}
+   470→                  >
+   471→                    {p.cta}
+   472→                  </Button>
+   473→                </motion.div>
+   474→              ))}
+   475→            </div>
+   476→            <motion.p {...fadeUp} className="mt-6 text-center text-xs text-stone-400">
+   477→              Prices in INR, exclusive of GST. Enterprise supports custom domains and SSO.
+   478→            </motion.p>
+   479→          </div>
+   480→        </section>
+   481→
+   482→        {/* FAQ */}
+   483→        <section id="faq" className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
+   484→          <motion.div {...fadeUp} className="text-center">
+   485→            <p className="text-sm font-semibold text-emerald-700">FAQ</p>
+   486→            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions, answered</h2>
+   487→          </motion.div>
+   488→          <motion.div {...fadeUp} className="mt-10">
+   489→            <Accordion type="single" collapsible className="w-full">
+   490→              {FAQS.map((f, i) => (
+   491→                <AccordionItem key={i} value={`q-${i}`}>
+   492→                  <AccordionTrigger className="text-left text-[15px] font-medium hover:no-underline">{f.q}</AccordionTrigger>
+   493→                  <AccordionContent className="text-sm leading-relaxed text-stone-600">{f.a}</AccordionContent>
+   494→                </AccordionItem>
+   495→              ))}
+   496→            </Accordion>
+   497→          </motion.div>
+   498→        </section>
+   499→
+   500→        {/* final CTA */}
+   501→        <section className="border-t border-stone-100 bg-stone-900">
+   502→          <div className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
+   503→            <motion.h2 {...fadeUp} className="mx-auto max-w-2xl text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+   504→              Your HR, organized by tomorrow morning
+   505→            </motion.h2>
+   506→            <motion.p {...fadeUp} className="mx-auto mt-4 max-w-xl text-stone-300">
+   507→              Create your organization, pick your workspace address and invite your team. Meridian handles the rest.
+   508→            </motion.p>
+   509→            <motion.div {...fadeUp} className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+   510→              <Button size="lg" onClick={() => navigate("/signup")} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-500">
+   511→                Create your workspace <ArrowRight className="ml-2 h-4 w-4" />
+   512→              </Button>
+   513→              <Button size="lg" variant="outline" onClick={() => navigate("/login")} className="h-11 border-stone-600 bg-transparent px-6 text-[15px] text-stone-200 hover:bg-stone-800 hover:text-white">
+   514→                Log in to an existing workspace
+   515→              </Button>
+   516→            </motion.div>
+   517→          </div>
+   518→        </section>
+   519→      </main>
+   520→
+   521→      {/* footer (sticks to bottom, pushed down naturally on long pages) */}
+   522→      <footer className="border-t border-stone-100 bg-white">
+   523→        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+   524→          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-5">
+   525→            <div className="col-span-2 lg:col-span-2">
+   526→              <Logo onClick={() => navigate("/")} />
+   527→              <p className="mt-3 max-w-xs text-sm leading-relaxed text-stone-500">
+   528→                The modern multi-tenant HRMS platform. Employees, attendance, leave, payroll, recruitment and performance — isolated per organization.
+   529→              </p>
+   530→            </div>
+   531→            {[
+   532→              { h: "Product", links: [["Features", "features"], ["How it works", "product"], ["Pricing", "pricing"], ["FAQ", "faq"]] },
+   533→              { h: "Platform", links: [["Log in", "/login"], ["Start free trial", "/signup"], ["Platform administration", "/admin"]] },
+   534→              { h: "Resources", links: [["Documentation", "/docs-placeholder"], ["API reference", "/docs-placeholder"], ["Security overview", "/docs-placeholder"], ["Status", "/docs-placeholder"]] },
+   535→              { h: "Company", links: [["About", "/about-placeholder"], ["Contact", "/contact-placeholder"], ["Privacy", "/legal-placeholder"], ["Terms", "/legal-placeholder"]] },
+   536→            ].map((col) => (
+   537→              <div key={col.h}>
+   538→                <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">{col.h}</p>
+   539→                <ul className="mt-3 space-y-2">
+   540→                  {col.links.map(([label, target]) => (
+   541→                    <li key={label}>
+   542→                      <button
+   543→                        onClick={() => (target.startsWith("/") ? navigate(target) : go(target))}
+   544→                        className="text-sm text-stone-600 transition-colors hover:text-stone-900"
+   545→                      >
+   546→                        {label}
+   547→                      </button>
+   548→                    </li>
+   549→                  ))}
+   550→                </ul>
+   551→              </div>
+   552→            ))}
+   553→          </div>
+   554→          <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-stone-100 pt-6 sm:flex-row">
+   555→            <p className="text-xs text-stone-400">© {new Date().getFullYear()} Meridian HR. A multi-tenant HRMS SaaS platform.</p>
+   556→            <div className="flex items-center gap-4 text-xs text-stone-400">
+   557→              <span className="inline-flex items-center gap-1.5"><LockKeyhole className="h-3.5 w-3.5" /> Tenant-isolated workspaces</span>
+   558→              <span>India · GST-ready invoicing</span>
+   559→            </div>
+   560→          </div>
+   561→        </div>
+   562→      </footer>
+   563→    </div>
+   564→  )
+   565→}
+   566→

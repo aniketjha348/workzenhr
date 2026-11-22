@@ -1,4 +1,4 @@
-# Meridian HR — UI Design System
+# WorkZenHR — UI Design System
 
 Applies to all three surfaces (marketing, platform console, tenant HRMS).
 Reference implementation: `src/components/hrms/primitives.tsx`,

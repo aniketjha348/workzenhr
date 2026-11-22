@@ -1,12 +1,12 @@
-# Meridian HR — Product Requirements Document (PRD)
+# WorkZenHR — Product Requirements Document (PRD)
 
-Product: Meridian HR — multi-tenant HRMS SaaS platform (India-first payroll and compliance)
+Product: WorkZenHR — multi-tenant HRMS SaaS platform (India-first payroll and compliance)
 Status: Implemented in sandbox (see "Implementation status" per section)
 Version: 1.0
 
 ## 1. Vision
 
-Meridian HR gives small and mid-sized organizations a complete HR back office in one
+WorkZenHR gives small and mid-sized organizations a complete HR back office in one
 workspace: employee records, attendance, leave, statutory payroll, recruitment,
 performance, and employee self-service. The same codebase operates two businesses:
 the HRMS product sold to tenant organizations, and the SaaS platform that owns,
@@ -27,7 +27,7 @@ configurable per tenant.
    plus Employee Self-Service (ESS) for every employee.
 
 In the sandbox all three surfaces are hash-routed inside a single Next.js page;
-production maps them to `meridianhr.io`, `{tenant}.meridianhr.io`, and an internal
+production maps them to `workzenhr.io`, `{tenant}.workzenhr.io`, and an internal
 admin host (see MULTI_TENANCY.md).
 
 ## 3. Personas

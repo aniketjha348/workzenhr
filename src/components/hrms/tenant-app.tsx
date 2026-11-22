@@ -100,7 +100,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
               </span>
               <div className="leading-tight">
                 <p className="max-w-[180px] truncate text-sm font-semibold sm:max-w-none">{tenant.name}</p>
-                <p className="text-[11px] text-stone-500">{tenant.slug}.meridianhr.io</p>
+                <p className="text-[11px] text-stone-500">{tenant.slug}.workzenhr.io</p>
               </div>
             </button>
           </div>
@@ -109,7 +109,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
             {/* notifications */}
             <div className="relative">
               <button className="relative rounded-md p-2 hover:bg-stone-100" onClick={() => setNotifOpen((v) => !v)} aria-label="Notifications">
-                <Bell className="h-4.5 w-4.5 h-5 w-5 text-stone-600" />
+                <Bell className="h-5 w-5 text-stone-600" />
                 {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold text-white">{unread}</span>}
               </button>
               {notifOpen && (

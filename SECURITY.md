@@ -1,4 +1,4 @@
-# Meridian HR — Security
+# WorkZenHR — Security
 
 ## 1. Trust Boundaries and Threat Model
 

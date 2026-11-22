@@ -7,6 +7,7 @@ const patchSchema = z.object({ name: z.string().min(1).max(60).optional(), annua
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const ctx = await requireTenant(req, "leave:manage")
   const { id } = await params
+  const body = await parseBody(req, patchSchema)
   const lt = await db.leaveType.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!lt) throw new ApiError(404, "Leave type not found")
   await db.leaveType.update({ where: { id }, data: body })

@@ -6,7 +6,7 @@ import { db } from "@/lib/db"
 import { hashPassword } from "./passwords"
 import { ApiError } from "./api"
 
-const RESERVED_SLUGS = new Set(["www", "admin", "api", "app", "platform", "support", "mail", "blog", "status", "docs", "help", "auth", "cdn", "assets", "static", "demo", "test", "root", "meridianhr"])
+const RESERVED_SLUGS = new Set(["www", "admin", "api", "app", "platform", "support", "mail", "blog", "status", "docs", "help", "auth", "cdn", "assets", "static", "demo", "test", "root", "workzenhr"])
 
 export function slugify(input: string): string {
   return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30)
@@ -117,7 +117,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
         await tx.payrollRule.create({ data: { tenantId: tenant.id, key, name: def.name, category: "STATUTORY", config: JSON.stringify(def.config), version: 1, effectiveFrom: `${FISCAL_YEAR}-04-01`, isActive: true } })
       }
       await tx.announcement.create({
-        data: { tenantId: tenant.id, title: `Welcome to ${input.name} on Meridian HR`, body: "Your workspace is ready. Complete company setup, invite your HR team and employees to get started.", priority: "NORMAL", audience: "ALL", publishedAt: new Date(), createdBy: input.ownerEmail.toLowerCase() },
+        data: { tenantId: tenant.id, title: `Welcome to ${input.name} on WorkZenHR`, body: "Your workspace is ready. Complete company setup, invite your HR team and employees to get started.", priority: "NORMAL", audience: "ALL", publishedAt: new Date(), createdBy: input.ownerEmail.toLowerCase() },
       })
       await tx.tenantAuditLog.create({ data: { tenantId: tenant.id, actorEmail: input.ownerEmail.toLowerCase(), actorRole: "OWNER", action: "workspace.provisioned", entityType: "Tenant", entityId: tenant.id } })
       return tenant

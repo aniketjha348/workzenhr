@@ -121,7 +121,7 @@
   }
 }
 
-/* Brand primary — refined emerald for the Meridian HR design system */
+/* Brand primary — refined emerald for the WorkZenHR design system */
 :root {
   --primary: oklch(0.508 0.118 165);
   --primary-foreground: oklch(0.985 0 0);

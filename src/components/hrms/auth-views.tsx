@@ -9,10 +9,10 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Building2, Check, Loader2, LockKeyhole, Mail, User, Globe, ShieldCheck } from "lucide-react"
+import { Building2, Check, Loader2, LockKeyhole, Mail, User, ShieldCheck } from "lucide-react"
 import { api, ApiClientError, mutate } from "@/lib/client/api"
-import { useSessionStore, type Session } from "@/components/hrms/app-root"
-import { Logo } from "@/components/hrms/landing"
+import { useSessionStore } from "@/components/hrms/app-root"
+import { WorkZenLogo } from "@/components/hrms/logo"
 import { cn } from "@/lib/utils"
 
 function AuthShell({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
@@ -20,12 +20,7 @@ function AuthShell({ children, footer }: { children: React.ReactNode; footer?: R
     <div className="flex min-h-screen flex-col bg-stone-50">
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6">
-          <a href="#/" className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-emerald-700 text-white">
-              <Globe className="h-4 w-4" />
-            </span>
-            <span className="text-[15px] font-semibold tracking-tight text-stone-900">Meridian HR</span>
-          </a>
+          <WorkZenLogo onClick={() => { window.location.hash = "/" }} />
         </div>
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-10">
@@ -33,16 +28,16 @@ function AuthShell({ children, footer }: { children: React.ReactNode; footer?: R
           {children}
         </div>
       </main>
-      <footer className="py-6 text-center text-xs text-stone-400">{footer || "© Meridian HR — multi-tenant HRMS"}</footer>
+      <footer className="py-6 text-center text-xs text-stone-400">{footer || "© WorkZenHR — multi-tenant HRMS"}</footer>
     </div>
   )
 }
 
 const DEMO_ACCOUNTS = {
   platform: [
-    { email: "admin@meridianhr.io", label: "Super Admin", password: "SuperAdmin@123" },
-    { email: "support@meridianhr.io", label: "Support Agent", password: "Support@123" },
-    { email: "finance@meridianhr.io", label: "Finance", password: "Finance@123" },
+    { email: "admin@workzenhr.io", label: "Super Admin", password: "SuperAdmin@123" },
+    { email: "support@workzenhr.io", label: "Support Agent", password: "Support@123" },
+    { email: "finance@workzenhr.io", label: "Finance", password: "Finance@123" },
   ],
   tenant: [
     { email: "owner@acme.com", label: "Acme · Owner", password: "Acme@123", workspace: "acme" },
@@ -108,7 +103,7 @@ export function LoginView({ navigate, mode }: { navigate: (to: string) => void; 
                   <Label htmlFor="workspace">Workspace subdomain <span className="text-stone-400">(optional)</span></Label>
                   <div className="flex items-center">
                     <Input id="workspace" value={workspace} onChange={(e) => setWorkspace(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="acme" className="h-10 rounded-r-none border-stone-200" />
-                    <span className="flex h-10 items-center rounded-r-md border border-l-0 border-stone-200 bg-stone-50 px-3 text-sm text-stone-500">.meridianhr.io</span>
+                    <span className="flex h-10 items-center rounded-r-md border border-l-0 border-stone-200 bg-stone-50 px-3 text-sm text-stone-500">.workzenhr.io</span>
                   </div>
                 </div>
               </TabsContent>
@@ -252,7 +247,7 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
                   placeholder="acme"
                   className={cn("h-10 rounded-r-none border-stone-200", slugState.available === false && "border-rose-300 focus-visible:ring-rose-400")}
                 />
-                <span className="flex h-10 items-center rounded-r-md border border-l-0 border-stone-200 bg-stone-50 px-3 text-sm text-stone-500">.meridianhr.io</span>
+                <span className="flex h-10 items-center rounded-r-md border border-l-0 border-stone-200 bg-stone-50 px-3 text-sm text-stone-500">.workzenhr.io</span>
               </div>
               <div className="min-h-[20px] text-xs" aria-live="polite">
                 {slugState.checking && <span className="text-stone-400">Checking availability…</span>}

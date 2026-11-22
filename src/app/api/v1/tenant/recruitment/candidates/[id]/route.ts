@@ -14,6 +14,7 @@ const patchSchema = z.object({
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const ctx = await requireTenant(req, "recruitment:manage")
   const { id } = await params
+  const body = await parseBody(req, patchSchema)
   const candidate = await db.candidate.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!candidate) throw new ApiError(404, "Candidate not found")
   await db.candidate.update({ where: { id }, data: body })

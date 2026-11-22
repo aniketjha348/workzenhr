@@ -1,4 +1,4 @@
-# Meridian HR — Multi-Tenancy Design
+# WorkZenHR — Multi-Tenancy Design
 
 ## 1. Tenancy Model
 
@@ -26,7 +26,7 @@ isolation gap versus schema-per-tenant is closed with four enforcement layers
 ## 2. Tenant Identity
 
 - `Tenant.slug` is the human-facing identity (`acme`, `technova`, `northwind` in
-  the demo seed) and becomes `{slug}.meridianhr.io` in production.
+  the demo seed) and becomes `{slug}.workzenhr.io` in production.
 - `Tenant.customDomain` is reserved for vanity domains (path in section 6).
 - Internally, every row references the opaque `Tenant.id` (cuid); slugs are
   never stored on tenant-owned rows (only the platform audit log references
@@ -41,7 +41,7 @@ implementation (`src/lib/server/provisioning.ts`).
 1. **Slug validation**: `^[a-z0-9][a-z0-9-]{1,29}$`, no consecutive hyphens,
    max 30 chars. Reserved subdomains rejected: www, admin, api, app, platform,
    support, mail, blog, status, docs, help, auth, cdn, assets, static, demo,
-   test, root, meridianhr.
+   test, root, workzenhr.
 2. **Availability check**: unique lookup on `Tenant.slug`; the UI also calls
    `GET /api/v1/auth/slugs/[slug]` for live feedback.
 3. **Plan validation**: plan code must exist and be active.
@@ -121,10 +121,10 @@ Isolation is enforced in depth, so a single missed check does not leak data:
 
 ## 6. Production Subdomain Architecture
 
-- **DNS**: wildcard record `*.meridianhr.io` -> load balancer / Caddy. The apex
-  (`meridianhr.io`) serves marketing + login; each tenant workspace resolves as
-  `{tenant}.meridianhr.io`.
-- **TLS**: wildcard certificate `*.meridianhr.io`, provisioned and renewed
+- **DNS**: wildcard record `*.workzenhr.io` -> load balancer / Caddy. The apex
+  (`workzenhr.io`) serves marketing + login; each tenant workspace resolves as
+  `{tenant}.workzenhr.io`.
+- **TLS**: wildcard certificate `*.workzenhr.io`, provisioned and renewed
   automatically by Caddy (or certbot + Nginx). Custom domains use per-host
   certificates (Caddy handles issuance via ACME automatically).
 - **Resolution middleware** (Next.js `middleware.ts`, replaces hash routing):
@@ -133,12 +133,12 @@ Isolation is enforced in depth, so a single missed check does not leak data:
 // middleware.ts — resolve tenant from hostname, keep API auth session-based
 import { NextRequest, NextResponse } from "next/server"
 
-const RESERVED = new Set(["www", "app", "admin", "api", "auth", "meridianhr"])
+const RESERVED = new Set(["www", "app", "admin", "api", "auth", "workzenhr"])
 
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "")
     .split(":")[0].toLowerCase()
-  const sub = host.endsWith(".meridianhr.io") ? host.slice(0, -".meridianhr.io".length) : null
+  const sub = host.endsWith(".workzenhr.io") ? host.slice(0, -".workzenhr.io".length) : null
 
   const res = NextResponse.next()
   if (sub && !RESERVED.has(sub)) {
@@ -160,7 +160,7 @@ export function middleware(req: NextRequest) {
 - **Routing map**: apex hosts the marketing page + platform console (platform
   console can additionally be locked to an internal host or VPN); tenant hosts
   render the tenant HRMS surface directly (`app` root instead of `#/app`).
-- **Custom domain path**: tenant adds `CNAME {custom-domain} -> tenants.meridianhr.io`;
+- **Custom domain path**: tenant adds `CNAME {custom-domain} -> tenants.workzenhr.io`;
   admin records the domain on the Tenant row; TLS issued per-domain by Caddy;
   middleware matches host against `Tenant.customDomain` with the same
   session-based authorization (no trust in the hostname itself).

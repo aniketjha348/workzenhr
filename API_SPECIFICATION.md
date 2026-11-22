@@ -1,4 +1,4 @@
-# Meridian HR — API Specification
+# WorkZenHR — API Specification
 
 Base URL: `/api/v1`. All endpoints exchange JSON; the session cookie
 (`mhr_session`, httpOnly, SameSite=Lax, 7-day TTL) authenticates every request.

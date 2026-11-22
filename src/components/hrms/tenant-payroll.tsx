@@ -361,7 +361,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
         <div className="flex items-start justify-between border-b border-stone-100 pb-5">
           <div>
             <p className="text-lg font-semibold text-stone-900">{data.org.name}</p>
-            <p className="text-xs text-stone-400">{data.org.slug}.meridianhr.io · Payslip for {periodLabel(p.payrollRun.period)}</p>
+            <p className="text-xs text-stone-400">{data.org.slug}.workzenhr.io · Payslip for {periodLabel(p.payrollRun.period)}</p>
           </div>
           <div className="text-right">
             <StatusPill status={p.payrollRun.status} />
@@ -407,7 +407,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
           <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed">{JSON.stringify(p.taxBreakup, null, 2)}</pre>
         </details>
 
-        <p className="mt-4 flex items-center gap-1.5 text-[11px] text-stone-400"><FileText className="h-3 w-3" />System-generated payslip · computed from versioned statutory rules · {new Date().getFullYear()} Meridian HR</p>
+        <p className="mt-4 flex items-center gap-1.5 text-[11px] text-stone-400"><FileText className="h-3 w-3" />System-generated payslip · computed from versioned statutory rules · {new Date().getFullYear()} WorkZenHR</p>
       </div>
     </div>
   )

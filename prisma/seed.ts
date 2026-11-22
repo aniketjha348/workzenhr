@@ -70,7 +70,7 @@ interface EmpSeed {
 }
 
 async function main() {
-  console.log("Seeding Meridian HR platform…")
+  console.log("Seeding WorkZenHR platform…")
   const storageRoot = join(process.cwd(), "db", "storage")
   mkdirSync(storageRoot, { recursive: true })
 
@@ -80,10 +80,10 @@ async function main() {
     create: {
       id: "global",
       data: JSON.stringify({
-        brandName: "Meridian HR",
-        supportEmail: "support@meridianhr.io",
-        rootDomain: "meridianhr.io",
-        email: { provider: "SMTP", fromAddress: "no-reply@meridianhr.io", configured: true },
+        brandName: "WorkZenHR",
+        supportEmail: "support@workzenhr.io",
+        rootDomain: "workzenhr.io",
+        email: { provider: "SMTP", fromAddress: "no-reply@workzenhr.io", configured: true },
         notifications: { leaveRequests: true, payrollEvents: true, announcements: true },
         featureFlags: { ess: true, recruitment: true, performance: true, documents: true, payrollIndia: true },
         maintenanceMode: false,
@@ -91,10 +91,10 @@ async function main() {
     },
     update: {
       data: JSON.stringify({
-        brandName: "Meridian HR",
-        supportEmail: "support@meridianhr.io",
-        rootDomain: "meridianhr.io",
-        email: { provider: "SMTP", fromAddress: "no-reply@meridianhr.io", configured: true },
+        brandName: "WorkZenHR",
+        supportEmail: "support@workzenhr.io",
+        rootDomain: "workzenhr.io",
+        email: { provider: "SMTP", fromAddress: "no-reply@workzenhr.io", configured: true },
         notifications: { leaveRequests: true, payrollEvents: true, announcements: true },
         featureFlags: { ess: true, recruitment: true, performance: true, documents: true, payrollIndia: true },
         maintenanceMode: false,
@@ -117,20 +117,23 @@ async function main() {
 
   // ---------------- Platform users ----------------
   await db.platformUser.upsert({
-    where: { email: "admin@meridianhr.io" },
-    create: { email: "admin@meridianhr.io", name: "Ishaan Verma", passwordHash: hashPassword("SuperAdmin@123"), role: "SUPER_ADMIN", status: "ACTIVE" },
+    where: { email: "admin@workzenhr.io" },
+    create: { email: "admin@workzenhr.io", name: "Ishaan Verma", passwordHash: hashPassword("SuperAdmin@123"), role: "SUPER_ADMIN", status: "ACTIVE" },
     update: { passwordHash: hashPassword("SuperAdmin@123") },
   })
   await db.platformUser.upsert({
-    where: { email: "support@meridianhr.io" },
-    create: { email: "support@meridianhr.io", name: "Farah Khan", passwordHash: hashPassword("Support@123"), role: "SUPPORT", status: "ACTIVE" },
+    where: { email: "support@workzenhr.io" },
+    create: { email: "support@workzenhr.io", name: "Farah Khan", passwordHash: hashPassword("Support@123"), role: "SUPPORT", status: "ACTIVE" },
     update: { passwordHash: hashPassword("Support@123") },
   })
   await db.platformUser.upsert({
-    where: { email: "finance@meridianhr.io" },
-    create: { email: "finance@meridianhr.io", name: "Nikhil Bose", passwordHash: hashPassword("Finance@123"), role: "FINANCE", status: "ACTIVE" },
+    where: { email: "finance@workzenhr.io" },
+    create: { email: "finance@workzenhr.io", name: "Nikhil Bose", passwordHash: hashPassword("Finance@123"), role: "FINANCE", status: "ACTIVE" },
     update: { passwordHash: hashPassword("Finance@123") },
   })
+
+  // remove platform users left over from the previous brand domain (rebrand cleanup)
+  await db.platformUser.deleteMany({ where: { email: { endsWith: "@meridianhr.io" } } })
 
   // wipe previous data (idempotent reseed) — children before parents
   await db.platformAuditLog.deleteMany()
@@ -193,12 +196,12 @@ async function main() {
       data: {
         tenantId: acme.id, subscriptionId: acmeSub.id, invoiceNumber: `INV-2025-${String(100 + (7 - i)).padStart(4, "0")}`,
         amount, status: "PAID", provider: "RAZORPAY", reference: `pay_${Math.floor(rand() * 1e9).toString(36)}`,
-        description: `Meridian HR Professional — monthly subscription (${15} seats)`, paidAt: d(-30 * i + 3), createdAt: d(-30 * i),
+        description: `WorkZenHR Professional — monthly subscription (${15} seats)`, paidAt: d(-30 * i + 3), createdAt: d(-30 * i),
       },
     })
   }
-  await audit("admin@meridianhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", acme.slug, "acme")
-  await audit("finance@meridianhr.io", "FINANCE", "subscription.assigned", "Subscription", acmeSub.id, "acme")
+  await audit("admin@workzenhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", acme.slug, "acme")
+  await audit("finance@workzenhr.io", "FINANCE", "subscription.assigned", "Subscription", acmeSub.id, "acme")
 
   // departments & designations
   const deptDefs = [
@@ -602,8 +605,8 @@ async function main() {
   const techSub = await db.subscription.create({
     data: { tenantId: tech.id, planId: plans.PROFESSIONAL, status: "TRIALING", billingCycle: "MONTHLY", startedAt: d(-5), trialEndsAt: d(9) },
   })
-  await audit("admin@meridianhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", tech.slug, "technova")
-  await audit("admin@meridianhr.io", "SUPER_ADMIN", "subscription.assigned", "Subscription", techSub.id, "technova")
+  await audit("admin@workzenhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", tech.slug, "technova")
+  await audit("admin@workzenhr.io", "SUPER_ADMIN", "subscription.assigned", "Subscription", techSub.id, "technova")
 
   const techDept = await db.department.create({ data: { tenantId: tech.id, name: "Product", description: "Product and engineering" } })
   for (const t of ["Founder", "Engineer", "Designer"]) await db.designation.create({ data: { tenantId: tech.id, title: t, level: t === "Founder" ? 10 : 4 } })
@@ -645,7 +648,7 @@ async function main() {
   }
   await db.leaveRequest.create({ data: { tenantId: tech.id, employeeId: techEmps[4].id, leaveTypeId: techLT.id, startDate: fmt(d(3)), endDate: fmt(d(3)), days: 1, status: "PENDING", reason: "Doctor appointment" } })
   await db.holiday.create({ data: { tenantId: tech.id, name: "Independence Day", date: `${year}-08-15`, type: "PUBLIC" } })
-  await db.announcement.create({ data: { tenantId: tech.id, title: "Welcome to Technova on Meridian HR", body: "Your workspace is ready. Invite your team and complete company setup.", priority: "NORMAL", audience: "ALL", publishedAt: d(-5), createdBy: "owner@technova.com" } })
+  await db.announcement.create({ data: { tenantId: tech.id, title: "Welcome to Technova on WorkZenHR", body: "Your workspace is ready. Invite your team and complete company setup.", priority: "NORMAL", audience: "ALL", publishedAt: d(-5), createdBy: "owner@technova.com" } })
 
   // =====================================================================
   // TENANT 3 — Northwind Trading (suspended, past-due billing)
@@ -660,11 +663,11 @@ async function main() {
   const nwDept = await db.department.create({ data: { tenantId: nw.id, name: "General" } })
   await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E001", firstName: "Daniel", lastName: "D'Souza", email: "owner@northwind.com", joiningDate: fmt(d(-420)), departmentId: nwDept.id } })
   await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E002", firstName: "Maria", lastName: "Lobo", email: "maria@northwind.com", joiningDate: fmt(d(-380)), departmentId: nwDept.id } })
-  await audit("admin@meridianhr.io", "SUPER_ADMIN", "tenant.suspended", "Tenant", nw.slug, "northwind")
-  await audit("finance@meridianhr.io", "FINANCE", "payment.failed", "Payment", "INV-2025-0103", "northwind")
+  await audit("admin@workzenhr.io", "SUPER_ADMIN", "tenant.suspended", "Tenant", nw.slug, "northwind")
+  await audit("finance@workzenhr.io", "FINANCE", "payment.failed", "Payment", "INV-2025-0103", "northwind")
 
   console.log("Seed complete.")
-  console.log("Platform admin:   admin@meridianhr.io / SuperAdmin@123")
+  console.log("Platform admin:   admin@workzenhr.io / SuperAdmin@123")
   console.log("Tenant (Acme):    owner@acme.com | hr@acme.com | payroll@acme.com | recruiter@acme.com | employee@acme.com | manager@acme.com — password: Acme@123")
   console.log("Tenant (Technova): owner@technova.com — password: Technova@123")
 }
