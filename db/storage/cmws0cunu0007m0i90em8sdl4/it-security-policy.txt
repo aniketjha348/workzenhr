@@ -1,0 +1,5 @@
+ACME INDUSTRIES — IT SECURITY POLICY
+
+Password hygiene, device policy, VPN usage, incident reporting.
+
+(Seeded demo document)

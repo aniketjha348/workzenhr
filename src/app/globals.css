@@ -120,3 +120,37 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Brand primary — refined emerald for the Meridian HR design system */
+:root {
+  --primary: oklch(0.508 0.118 165);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.508 0.118 165);
+}
+
+/* Custom scrollbars for long lists (max-h-96 overflow-y-auto etc.) */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d3d1 transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #a8a29e;
+}
+
+/* Restrained print styles for payslips */
+@media print {
+  body * { visibility: hidden; }
+  .rounded-xl, .rounded-xl * { visibility: visible; }
+  .rounded-xl { position: absolute; left: 0; top: 0; width: 100%; border: none !important; }
+}

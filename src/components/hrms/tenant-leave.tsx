@@ -1,0 +1,224 @@
+"use client"
+// Leave management — requests inbox, apply, balances, holidays view
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { fmtDate } from "@/lib/client/format"
+import { PageHeader, StatCard, DataTable, EmployeeAvatar, ConfirmDialog, LoadingRows, type Column } from "@/components/hrms/primitives"
+import { StatusPill } from "@/components/hrms/tenant-app"
+import { PlaneTakeoff, Plus, Loader2, CalendarDays, CheckCircle2, XCircle } from "lucide-react"
+
+interface LeaveReqRow {
+  id: string; startDate: string; endDate: string; days: number; reason: string | null; status: string; decisionNote: string | null
+  employee: { id: string; firstName: string; lastName: string; employeeCode: string; department: { name: string } | null }
+  leaveType: { id: string; name: string; code: string; paid: boolean }
+}
+
+export function LeavePage({ role, employeeId }: { role: string; employeeId: string | null }) {
+  const canApprove = ["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(role)
+  const { data, loading, error, refresh } = useApi<{ total: number; requests: LeaveReqRow[]; isEmployeeScope: boolean }>("/api/v1/tenant/leave-requests?pageSize=100")
+  const { data: balances, refresh: refreshBalances } = useApi<{ balances: Array<{ id: string; entitled: number; used: number; employee: { id: string; firstName: string; lastName: string }; leaveType: { name: string; code: string } }> }>("/api/v1/tenant/leave-balances")
+  const { data: types } = useApi<{ leaveTypes: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }> }>("/api/v1/tenant/leave-types")
+  const { data: holidays } = useApi<{ holidays: Array<{ id: string; name: string; date: string; type: string }> }>("/api/v1/tenant/holidays?year=" + new Date().getFullYear())
+  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }> }>(canApprove ? "/api/v1/tenant/employees?pageSize=200" : null)
+
+  const [applyOpen, setApplyOpen] = useState(false)
+  const [decision, setDecision] = useState<{ row: LeaveReqRow; action: "approve" | "reject" } | null>(null)
+  const [note, setNote] = useState("")
+  const [working, setWorking] = useState(false)
+
+  const apply = async (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string }) => {
+    try {
+      const res = await mutate<{ message: string }>("/api/v1/tenant/leave-requests", "POST", payload)
+      toast.success(res.message)
+      setApplyOpen(false)
+      refresh(); refreshBalances()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    }
+  }
+
+  const decide = async () => {
+    if (!decision) return
+    setWorking(true)
+    try {
+      const res = await mutate<{ message: string }>(`/api/v1/tenant/leave-requests/${decision.row.id}`, "PATCH", { action: decision.action, note: note || undefined })
+      toast.success(res.message)
+      setDecision(null); setNote("")
+      refresh(); refreshBalances()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const columns: Column<LeaveReqRow>[] = [
+    {
+      key: "employee", header: data?.isEmployeeScope ? "Leave" : "Employee", sortValue: (r) => r.employee.firstName,
+      render: (r) => data?.isEmployeeScope ? (
+        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-400">{fmtDate(r.startDate)} → {fmtDate(r.endDate)}</p></div>
+      ) : (
+        <div className="flex items-center gap-2.5">
+          <EmployeeAvatar name={`${r.employee.firstName} ${r.employee.lastName}`} id={r.employee.employeeCode} size="sm" />
+          <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-400">{r.employee.employeeCode}{r.employee.department ? ` · ${r.employee.department.name}` : ""}</p></div>
+        </div>
+      ),
+    },
+    { key: "type", header: "Type", render: (r) => <div><p className="text-sm">{r.leaveType.code}</p><p className="text-xs text-stone-400">{r.leaveType.paid ? "paid" : "unpaid"}</p></div> },
+    { key: "days", header: "Days", sortValue: (r) => r.days, render: (r) => <span className="tabular-nums">{r.days}</span> },
+    { key: "dates", header: "Dates", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.startDate)} → {fmtDate(r.endDate)}</span> },
+    { key: "reason", header: "Reason", hideOnMobile: true, render: (r) => <span className="line-clamp-1 max-w-[180px] text-xs text-stone-500">{r.reason || "—"}</span> },
+    { key: "status", header: "Status", sortValue: (r) => r.status, render: (r) => <StatusPill status={r.status} /> },
+    {
+      key: "actions", header: "", render: (r) => (
+        <div className="flex justify-end gap-1.5">
+          {r.status === "PENDING" && canApprove && (
+            <>
+              <Button size="sm" className="h-7 bg-emerald-700 px-2 text-xs hover:bg-emerald-800" onClick={() => { setDecision({ row: r, action: "approve" }); setNote("") }}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Approve</Button>
+              <Button size="sm" variant="outline" className="h-7 border-rose-200 px-2 text-xs text-rose-600" onClick={() => { setDecision({ row: r, action: "reject" }); setNote("") }}><XCircle className="mr-1 h-3.5 w-3.5" />Reject</Button>
+            </>
+          )}
+          {(r.status === "PENDING" || r.status === "APPROVED") && (data?.isEmployeeScope || role === "OWNER") && (
+            <Button size="sm" variant="outline" className="h-7 border-stone-200 px-2 text-xs" onClick={async () => {
+              try { await mutate(`/api/v1/tenant/leave-requests/${r.id}`, "PATCH", { action: "cancel" }); toast.success("Cancelled"); refresh() }
+              catch (e) { toast.error(e instanceof Error ? e.message : "Failed") }
+            }}>Cancel</Button>
+          )}
+        </div>
+      ),
+      className: "text-right",
+    },
+  ]
+
+  const myBalances = balances?.balances.filter((b) => employeeId && b.employee.id === employeeId) || (data?.isEmployeeScope ? balances?.balances || [] : [])
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Leave management"
+        description={data?.isEmployeeScope ? "Your leave requests and balances." : "Requests, approvals, balances and the holiday calendar."}
+        breadcrumbs={["Time", "Leave"]}
+        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setApplyOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Apply for leave</Button>}
+      />
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatCard label="Pending" value={(data?.requests || []).filter((r) => r.status === "PENDING").length} tone="warning" icon={<PlaneTakeoff className="h-5 w-5" />} />
+        <StatCard label="Approved" value={(data?.requests || []).filter((r) => r.status === "APPROVED").length} tone="positive" />
+        <StatCard label="Rejected" value={(data?.requests || []).filter((r) => r.status === "REJECTED").length} tone="danger" />
+        <StatCard label="My balance" value={myBalances.reduce((s, b) => s + Math.max(0, b.entitled - b.used), 0)} sub="total days remaining" />
+      </div>
+
+      {myBalances.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {myBalances.map((b) => {
+            const rem = Math.max(0, b.entitled - b.used)
+            return (
+              <div key={b.id} className="rounded-lg border border-stone-200 bg-white p-4">
+                <p className="text-xs text-stone-400">{b.leaveType.name}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{rem}<span className="text-sm font-normal text-stone-400"> / {b.entitled} days</span></p>
+                <div className="mt-2 h-1.5 rounded-full bg-stone-100"><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${b.entitled ? (b.used / b.entitled) * 100 : 0}%` }} /></div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <DataTable
+        columns={columns} rows={data?.requests || []} loading={loading} error={error} onRetry={refresh} pageSize={10}
+        searchKeys={(r) => `${r.employee.firstName} ${r.employee.lastName} ${r.leaveType.name} ${r.status}`}
+        filters={[{ key: "status", label: "status", options: ["PENDING", "APPROVED", "REJECTED", "CANCELLED"].map((s) => ({ value: s, label: s.toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) })) }]}
+        emptyTitle="No leave requests" emptyDescription="Requests appear here as employees apply."
+      />
+
+      <ApplyLeaveDialog
+        open={applyOpen} onOpenChange={setApplyOpen}
+        types={types?.leaveTypes || []} employees={empList?.employees || []} canFileForOthers={canApprove} onApply={apply}
+      />
+
+      <Dialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{decision?.action === "approve" ? "Approve leave" : "Reject leave"}</DialogTitle>
+          </DialogHeader>
+          {decision && (
+            <div className="space-y-3 py-1 text-sm">
+              <div className="rounded-md bg-stone-50 p-3 ring-1 ring-inset ring-stone-200">
+                <p className="font-medium">{decision.row.employee.firstName} {decision.row.employee.lastName} · {decision.row.leaveType.name}</p>
+                <p className="mt-0.5 text-xs text-stone-500">{decision.row.days} day(s) · {fmtDate(decision.row.startDate)} → {fmtDate(decision.row.endDate)}</p>
+                {decision.row.reason && <p className="mt-1 text-xs text-stone-500">Reason: {decision.row.reason}</p>}
+              </div>
+              <div className="space-y-1"><Label>Note to employee (optional)</Label><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" /></div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDecision(null)} disabled={working}>Cancel</Button>
+            <Button onClick={decide} disabled={working} className={decision?.action === "approve" ? "bg-emerald-700 hover:bg-emerald-800" : "bg-rose-600 hover:bg-rose-700"}>
+              {working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{decision?.action === "approve" ? "Approve" : "Reject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function ApplyLeaveDialog({ open, onOpenChange, types, employees, canFileForOthers, onApply }: {
+  open: boolean; onOpenChange: (v: boolean) => void
+  types: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }>
+  employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>
+  canFileForOthers: boolean
+  onApply: (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string }) => void
+}) {
+  const [form, setForm] = useState({ employeeId: "", leaveTypeId: "", startDate: "", endDate: "", reason: "" })
+
+  const submit = () => {
+    if (!form.leaveTypeId || !form.startDate || !form.endDate) return
+    onApply({ employeeId: form.employeeId || undefined, leaveTypeId: form.leaveTypeId, startDate: form.startDate, endDate: form.endDate, reason: form.reason || undefined })
+    setForm({ employeeId: "", leaveTypeId: "", startDate: "", endDate: "", reason: "" })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Apply for leave</DialogTitle></DialogHeader>
+        <div className="grid gap-3.5 py-1">
+          {canFileForOthers && (
+            <div className="space-y-1">
+              <Label>Employee <span className="text-stone-400">(you, unless selected)</span></Label>
+              <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
+                <SelectTrigger className="border-stone-200"><SelectValue placeholder="Myself" /></SelectTrigger>
+                <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
+          <div className="space-y-1">
+            <Label>Leave type</Label>
+            <Select value={form.leaveTypeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, leaveTypeId: v }))}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select type" /></SelectTrigger>
+              <SelectContent>{types.map((t) => <SelectItem key={t.id} value={t.id}>{t.name} ({t.annualDays}d/yr{t.paid ? "" : ", unpaid"})</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1"><Label>From *</Label><Input type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>To *</Label><Input type="date" value={form.endDate} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} className="border-stone-200" /></div>
+          </div>
+          <div className="space-y-1"><Label>Reason</Label><Textarea rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} className="border-stone-200" placeholder="Optional" /></div>
+          <p className="text-xs text-stone-400"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />Weekends are excluded from the day count automatically. Paid leave is checked against your balance.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={submit} disabled={!form.leaveTypeId || !form.startDate || !form.endDate} className="bg-emerald-700 hover:bg-emerald-800">Submit request</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+void LoadingRows

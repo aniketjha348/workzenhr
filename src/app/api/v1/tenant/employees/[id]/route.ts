@@ -1,0 +1,110 @@
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+
+const patchSchema = z.object({
+  firstName: z.string().min(1).max(50).optional(),
+  lastName: z.string().min(1).max(50).optional(),
+  email: z.string().email().optional().nullable(),
+  phone: z.string().max(20).optional().nullable(),
+  dob: z.string().optional().nullable(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional().nullable(),
+  address: z.string().max(300).optional().nullable(),
+  bloodGroup: z.string().max(5).optional().nullable(),
+  maritalStatus: z.string().max(20).optional().nullable(),
+  departmentId: z.string().optional().nullable(),
+  designationId: z.string().optional().nullable(),
+  managerId: z.string().optional().nullable(),
+  joiningDate: z.string().optional(),
+  employmentStatus: z.enum(["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"]).optional(),
+  employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"]).optional(),
+  workLocation: z.string().max(60).optional().nullable(),
+  emergencyContact: z.object({ name: z.string().optional(), relation: z.string().optional(), phone: z.string().optional() }).optional(),
+  historyEntry: z.object({ title: z.string().min(1).max(80), detail: z.string().max(200).optional() }).optional(),
+})
+
+async function getTenantEmployee(tid: string, id: string) {
+  const emp = await db.employee.findFirst({ where: { id, tenantId: tid, deletedAt: null } })
+  if (!emp) throw new ApiError(404, "Employee not found")
+  return emp
+}
+
+export const GET = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
+  const ctx = await requireTenant(req, "employees:read")
+  const { id } = await params
+  const tid = ctx.tenant.id
+  const emp = await getTenantEmployee(tid, id)
+
+  const [reports, department, designation, manager, salary, payslips, goals, reviews, leaveRequests] = await Promise.all([
+    db.employee.findMany({ where: { tenantId: tid, managerId: id, deletedAt: null }, select: { id: true, firstName: true, lastName: true, employeeCode: true, designation: { select: { title: true } } } }),
+    emp.departmentId ? db.department.findFirst({ where: { id: emp.departmentId, tenantId: tid } }) : null,
+    emp.designationId ? db.designation.findFirst({ where: { id: emp.designationId, tenantId: tid } }) : null,
+    emp.managerId ? db.employee.findFirst({ where: { id: emp.managerId, tenantId: tid }, select: { id: true, firstName: true, lastName: true, employeeCode: true, designation: { select: { title: true } } } }) : null,
+    // salary structures are restricted: only payroll roles and owner see amounts
+    canSeePayroll(ctx) ? db.salaryStructure.findFirst({ where: { employeeId: id, tenantId: tid, isActive: true }, orderBy: { effectiveFrom: "desc" } }) : null,
+    canSeePayroll(ctx) ? db.payslip.findMany({ where: { employeeId: id, tenantId: tid }, orderBy: { generatedAt: "desc" }, take: 6, include: { payrollRun: { select: { period: true, status: true } } } }) : [],
+    db.goal.findMany({ where: { employeeId: id, tenantId: tid }, orderBy: { updatedAt: "desc" } }),
+    db.performanceReview.findMany({ where: { employeeId: id, tenantId: tid }, orderBy: { createdAt: "desc" } }),
+    db.leaveRequest.findMany({ where: { employeeId: id, tenantId: tid }, include: { leaveType: { select: { name: true, code: true } } }, orderBy: { createdAt: "desc" }, take: 8 }),
+  ])
+
+  const balances = await db.leaveBalance.findMany({ where: { employeeId: id, tenantId: tid, year: new Date().getFullYear() }, include: { leaveType: { select: { name: true, code: true } } } })
+  const attStats = await db.attendanceRecord.groupBy({ by: ["status"], where: { tenantId: tid, employeeId: id, date: { gte: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) } }, _count: { _all: true } })
+
+  return ok({
+    employee: { ...emp, emergencyContact: emp.emergencyContact ? JSON.parse(emp.emergencyContact) : null, assets: emp.assets ? JSON.parse(emp.assets) : [] },
+    department, designation, manager, reports,
+    salary: salary ? { ...salary, components: JSON.parse(salary.components) } : null,
+    payslips, goals, reviews, leaveRequests,
+    balances, attStats: attStats.map((a) => ({ status: a.status, count: a._count._all })),
+  })
+})
+
+function canSeePayroll(ctx: { user: { role: string } }): boolean {
+  return ["OWNER", "PAYROLL_ADMIN", "HR_ADMIN"].includes(ctx.user.role)
+}
+
+export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
+  const ctx = await requireTenant(req, "employees:write")
+  const { id } = await params
+  const tid = ctx.tenant.id
+  const emp = await getTenantEmployee(tid, id)
+  const body = await parseBody(req, patchSchema)
+
+  for (const [field, model] of [["departmentId", db.department], ["designationId", db.designation], ["managerId", db.employee]] as const) {
+    const v = body[field]
+    if (v) {
+      const rec = await (model as { findFirst: (a: unknown) => Promise<unknown> }).findFirst({ where: { id: v, tenantId: tid } })
+      if (!rec) throw new ApiError(422, `Invalid reference: ${field}`)
+    }
+  }
+  if (body.managerId === id) throw new ApiError(422, "An employee cannot be their own manager")
+
+  const { historyEntry, ...rest } = body
+  const history = emp.assets ? JSON.parse(emp.assets) as Array<Record<string, unknown>> : []
+  if (historyEntry) history.push({ date: new Date().toISOString(), title: historyEntry.title, detail: historyEntry.detail || `Updated by ${ctx.user.name}` })
+
+  await db.employee.update({
+    where: { id },
+    data: {
+      ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v === undefined ? undefined : v])),
+      emergencyContact: body.emergencyContact ? JSON.stringify(body.emergencyContact) : undefined,
+      assets: JSON.stringify(history),
+    },
+  })
+  await auditTenant(tid, ctx.user, "employee.updated", { entityType: "Employee", entityId: id, meta: { code: emp.employeeCode } })
+  return ok({ ok: true })
+})
+
+export const DELETE = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
+  const ctx = await requireTenant(req, "employees:delete")
+  const { id } = await params
+  const tid = ctx.tenant.id
+  const emp = await getTenantEmployee(tid, id)
+  const hasReports = await db.employee.count({ where: { tenantId: tid, managerId: id, deletedAt: null } })
+  if (hasReports > 0) throw new ApiError(409, "Reassign this employee's direct reports before deleting")
+  await db.employee.update({ where: { id }, data: { deletedAt: new Date(), employmentStatus: "EXITED" } })
+  await db.tenantUser.updateMany({ where: { employeeId: id, tenantId: tid }, data: { status: "SUSPENDED" } })
+  await auditTenant(tid, ctx.user, "employee.deleted", { entityType: "Employee", entityId: id, meta: { code: emp.employeeCode } })
+  return ok({ ok: true, message: `${emp.firstName} ${emp.lastName} marked as exited (soft-deleted).` })
+})

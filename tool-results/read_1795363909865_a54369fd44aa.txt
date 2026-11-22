@@ -1,0 +1,675 @@
+     1→// ---------------------------------------------------------------------------
+     2→// Seed: platform owner, plans, and demo tenants with rich data.
+     3→// Run: bun prisma/seed.ts
+     4→// ---------------------------------------------------------------------------
+     5→import { PrismaClient } from "@prisma/client"
+     6→import { hashPassword } from "../src/lib/server/passwords"
+     7→import { computePayslip } from "../src/lib/payroll-engine"
+     8→import { mkdirSync, writeFileSync } from "fs"
+     9→import { join } from "path"
+    10→
+    11→const db = new PrismaClient()
+    12→
+    13→// deterministic pseudo-random
+    14→function rng(seed: number) {
+    15→  let s = seed >>> 0
+    16→  return () => {
+    17→    s = (s * 1664525 + 1013904223) >>> 0
+    18→    return s / 4294967296
+    19→  }
+    20→}
+    21→const rand = rng(20250707)
+    22→const pick = <T>(arr: T[]): T => arr[Math.floor(rand() * arr.length)]
+    23→
+    24→// date helpers (local-time based, sandbox timezone)
+    25→const DAY = 86400000
+    26→const today = new Date()
+    27→today.setHours(0, 0, 0, 0)
+    28→const d = (offsetDays: number) => new Date(today.getTime() + offsetDays * DAY)
+    29→const fmt = (dt: Date) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`
+    30→const iso = (dt: Date) => dt.toISOString()
+    31→const monthKey = (offsetMonths: number) => {
+    32→  const dt = new Date(today.getFullYear(), today.getMonth() + offsetMonths, 1)
+    33→  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`
+    34→}
+    35→const isWeekend = (dt: Date) => dt.getDay() === 0 || dt.getDay() === 6
+    36→
+    37→// Default statutory rule configs (FY 2025-26 India — configurable, versioned)
+    38→const STATUTORY = {
+    39→  EPF: { enabled: true, employeeRate: 12, employerRate: 12, wageCeiling: 15000, note: "12% of basic, wage ceiling 15,000" },
+    40→  ESI: { enabled: true, employeeRate: 0.75, employerRate: 3.25, grossCeiling: 21000, note: "Applicable when gross <= 21,000" },
+    41→  PT: {
+    42→    enabled: true,
+    43→    slabs: [
+    44→      { min: 0, max: 10000, amount: 0 },
+    45→      { min: 10000, max: 12000, amount: 150 },
+    46→      { min: 12000, max: Infinity, amount: 200 },
+    47→    ],
+    48→    note: "State slab (default). Configure per state before production.",
+    49→  },
+    50→  TDS: {
+    51→    enabled: true,
+    52→    regime: "NEW",
+    53→    standardDeduction: 75000,
+    54→    slabs: [
+    55→      { from: 0, to: 400000, rate: 0 },
+    56→      { from: 400000, to: 800000, rate: 5 },
+    57→      { from: 800000, to: 1200000, rate: 10 },
+    58→      { from: 1200000, to: 1600000, rate: 15 },
+    59→      { from: 1600000, to: 2000000, rate: 20 },
+    60→      { from: 2000000, to: 2400000, rate: 25 },
+    61→      { from: 2400000, to: Infinity, rate: 30 },
+    62→    ],
+    63→    note: "Simplified: annual gross - std deduction - annual EPF. Add 80C/HRA exemptions before production use.",
+    64→  },
+    65→}
+    66→
+    67→interface EmpSeed {
+    68→  first: string; last: string; designation: string; dept: string; managerLast?: string
+    69→  joinYearsAgo: number; dob: string; gross: number; gender: string; loc: string
+    70→}
+    71→
+    72→async function main() {
+    73→  console.log("Seeding Meridian HR platform…")
+    74→  const storageRoot = join(process.cwd(), "db", "storage")
+    75→  mkdirSync(storageRoot, { recursive: true })
+    76→
+    77→  // ---------------- Global setting ----------------
+    78→  await db.globalSetting.upsert({
+    79→    where: { id: "global" },
+    80→    create: {
+    81→      id: "global",
+    82→      data: JSON.stringify({
+    83→        brandName: "Meridian HR",
+    84→        supportEmail: "support@meridianhr.io",
+    85→        rootDomain: "meridianhr.io",
+    86→        email: { provider: "SMTP", fromAddress: "no-reply@meridianhr.io", configured: true },
+    87→        notifications: { leaveRequests: true, payrollEvents: true, announcements: true },
+    88→        featureFlags: { ess: true, recruitment: true, performance: true, documents: true, payrollIndia: true },
+    89→        maintenanceMode: false,
+    90→      }),
+    91→    },
+    92→    update: {
+    93→      data: JSON.stringify({
+    94→        brandName: "Meridian HR",
+    95→        supportEmail: "support@meridianhr.io",
+    96→        rootDomain: "meridianhr.io",
+    97→        email: { provider: "SMTP", fromAddress: "no-reply@meridianhr.io", configured: true },
+    98→        notifications: { leaveRequests: true, payrollEvents: true, announcements: true },
+    99→        featureFlags: { ess: true, recruitment: true, performance: true, documents: true, payrollIndia: true },
+   100→        maintenanceMode: false,
+   101→      }),
+   102→    },
+   103→  })
+   104→
+   105→  // ---------------- Plans ----------------
+   106→  const planData = [
+   107→    { code: "STARTER", name: "Starter", description: "Get your team organized with core HR, attendance and leave — free forever.", priceMonthly: 0, priceAnnual: 0, maxEmployees: 10, trialDays: 0, sortOrder: 1, features: ["Core HR & employee records", "Attendance & leave management", "Employee self-service", "Holidays & announcements", "Community support"] },
+   108→    { code: "PROFESSIONAL", name: "Professional", description: "Everything in Starter plus payroll, shifts and standard reporting.", priceMonthly: 249, priceAnnual: 2490, maxEmployees: 0, trialDays: 14, sortOrder: 2, features: ["Everything in Starter", "Payroll engine & payslips (PF/ESI/PT/TDS)", "Configurable salary structures", "Shifts & overtime policies", "Standard reports & CSV export", "Email support"] },
+   109→    { code: "BUSINESS", name: "Business", description: "Advanced HR operations: recruitment ATS, performance and documents.", priceMonthly: 449, priceAnnual: 4490, maxEmployees: 0, trialDays: 14, sortOrder: 3, features: ["Everything in Professional", "Recruitment & applicant tracking", "Performance reviews, goals & OKRs", "Document vault with access control", "Advanced analytics", "Priority support"] },
+   110→    { code: "ENTERPRISE", name: "Enterprise", description: "For large organizations with advanced security and control needs.", priceMonthly: 699, priceAnnual: 6990, maxEmployees: 0, trialDays: 0, sortOrder: 4, features: ["Everything in Business", "SSO & SCIM provisioning", "Custom domain mapping", "Audit log exports & DPA", "Dedicated success manager", "99.9% uptime SLA"] },
+   111→  ]
+   112→  const plans: Record<string, string> = {}
+   113→  for (const p of planData) {
+   114→    const row = await db.plan.upsert({ where: { code: p.code }, create: { ...p, features: JSON.stringify(p.features) }, update: { ...p, features: JSON.stringify(p.features) } })
+   115→    plans[p.code] = row.id
+   116→  }
+   117→
+   118→  // ---------------- Platform users ----------------
+   119→  await db.platformUser.upsert({
+   120→    where: { email: "admin@meridianhr.io" },
+   121→    create: { email: "admin@meridianhr.io", name: "Ishaan Verma", passwordHash: hashPassword("SuperAdmin@123"), role: "SUPER_ADMIN", status: "ACTIVE" },
+   122→    update: { passwordHash: hashPassword("SuperAdmin@123") },
+   123→  })
+   124→  await db.platformUser.upsert({
+   125→    where: { email: "support@meridianhr.io" },
+   126→    create: { email: "support@meridianhr.io", name: "Farah Khan", passwordHash: hashPassword("Support@123"), role: "SUPPORT", status: "ACTIVE" },
+   127→    update: { passwordHash: hashPassword("Support@123") },
+   128→  })
+   129→  await db.platformUser.upsert({
+   130→    where: { email: "finance@meridianhr.io" },
+   131→    create: { email: "finance@meridianhr.io", name: "Nikhil Bose", passwordHash: hashPassword("Finance@123"), role: "FINANCE", status: "ACTIVE" },
+   132→    update: { passwordHash: hashPassword("Finance@123") },
+   133→  })
+   134→
+   135→  // wipe previous data (idempotent reseed) — children before parents
+   136→  await db.platformAuditLog.deleteMany()
+   137→  await db.payment.deleteMany()
+   138→  await db.subscription.deleteMany()
+   139→  await db.interview.deleteMany()
+   140→  await db.application.deleteMany()
+   141→  await db.candidate.deleteMany()
+   142→  await db.jobOpening.deleteMany()
+   143→  await db.performanceReview.deleteMany()
+   144→  await db.goal.deleteMany()
+   145→  await db.announcement.deleteMany()
+   146→  await db.documentFile.deleteMany()
+   147→  await db.notificationMsg.deleteMany()
+   148→  await db.tenantAuditLog.deleteMany()
+   149→  await db.tenantSetting.deleteMany()
+   150→  await db.payslip.deleteMany()
+   151→  await db.payrollRun.deleteMany()
+   152→  await db.salaryStructure.deleteMany()
+   153→  await db.payrollRule.deleteMany()
+   154→  await db.leaveRequest.deleteMany()
+   155→  await db.leaveBalance.deleteMany()
+   156→  await db.leaveType.deleteMany()
+   157→  await db.holiday.deleteMany()
+   158→  await db.attendanceRecord.deleteMany()
+   159→  await db.shift.deleteMany()
+   160→  await db.authSession.deleteMany()
+   161→  await db.tenantUser.deleteMany()
+   162→  await db.employee.deleteMany()
+   163→  await db.designation.deleteMany()
+   164→  await db.department.deleteMany()
+   165→  await db.tenant.deleteMany()
+   166→
+   167→  const audit = (actorEmail: string, actorRole: string, action: string, entityType?: string, entityId?: string, tenantSlug?: string) =>
+   168→    db.platformAuditLog.create({ data: { actorEmail, actorRole, action, entityType, entityId, tenantSlug } })
+   169→
+   170→  // =====================================================================
+   171→  // TENANT 1 — Acme Industries (rich demo data)
+   172→  // =====================================================================
+   173→  const acme = await db.tenant.create({
+   174→    data: {
+   175→      slug: "acme", name: "Acme Industries Pvt. Ltd.", status: "ACTIVE",
+   176→      ownerName: "Aarav Mehta", ownerEmail: "owner@acme.com",
+   177→      branding: JSON.stringify({ logoText: "Acme Industries", accent: "emerald" }),
+   178→      provisionedAt: d(-185), createdAt: d(-185),
+   179→      settings: JSON.stringify({ setupComplete: true }),
+   180→    },
+   181→  })
+   182→  await db.tenantSetting.create({ data: { tenantId: acme.id, data: JSON.stringify({ workHoursPerDay: 8, weekStart: "MONDAY", workDays: ["MON", "TUE", "WED", "THU", "FRI"], fiscalYearStart: "APRIL", address: "9th Floor, Prestige Tech Park, Bengaluru 560103", employeeCodePrefix: "ACME" }) } })
+   183→
+   184→  const acmeSub = await db.subscription.create({
+   185→    data: {
+   186→      tenantId: acme.id, planId: plans.PROFESSIONAL, status: "ACTIVE", billingCycle: "MONTHLY",
+   187→      startedAt: d(-183), renewsAt: d(20),
+   188→    },
+   189→  })
+   190→  for (let i = 6; i >= 1; i--) {
+   191→    const amount = 249 * 15
+   192→    await db.payment.create({
+   193→      data: {
+   194→        tenantId: acme.id, subscriptionId: acmeSub.id, invoiceNumber: `INV-2025-${String(100 + (7 - i)).padStart(4, "0")}`,
+   195→        amount, status: "PAID", provider: "RAZORPAY", reference: `pay_${Math.floor(rand() * 1e9).toString(36)}`,
+   196→        description: `Meridian HR Professional — monthly subscription (${15} seats)`, paidAt: d(-30 * i + 3), createdAt: d(-30 * i),
+   197→      },
+   198→    })
+   199→  }
+   200→  await audit("admin@meridianhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", acme.slug, "acme")
+   201→  await audit("finance@meridianhr.io", "FINANCE", "subscription.assigned", "Subscription", acmeSub.id, "acme")
+   202→
+   203→  // departments & designations
+   204→  const deptDefs = [
+   205→    { name: "Engineering", description: "Product engineering, platform and QA" },
+   206→    { name: "Sales", description: "Revenue, partnerships and growth" },
+   207→    { name: "People", description: "HR operations and talent" },
+   208→    { name: "Finance", description: "Accounting, payroll and compliance" },
+   209→    { name: "Design", description: "Product design and brand" },
+   210→    { name: "Operations", description: "IT, facilities and support" },
+   211→  ]
+   212→  const depts: Record<string, string> = {}
+   213→  for (const dd of deptDefs) {
+   214→    const row = await db.department.create({ data: { tenantId: acme.id, ...dd } })
+   215→    depts[dd.name] = row.id
+   216→  }
+   217→  const desigDefs = [
+   218→    { title: "Chief Executive Officer", level: 10 }, { title: "Chief Technology Officer", level: 10 },
+   219→    { title: "Engineering Manager", level: 7 }, { title: "Senior Software Engineer", level: 6 },
+   220→    { title: "Software Engineer", level: 4 }, { title: "QA Engineer", level: 4 },
+   221→    { title: "Sales Manager", level: 7 }, { title: "Account Executive", level: 4 },
+   222→    { title: "HR Manager", level: 7 }, { title: "HR Executive", level: 4 },
+   223→    { title: "Finance Manager", level: 7 }, { title: "Accountant", level: 4 },
+   224→    { title: "Product Designer", level: 5 }, { title: "IT Support Engineer", level: 3 },
+   225→  ]
+   226→  const desigs: Record<string, string> = {}
+   227→  for (const dd of desigDefs) {
+   228→    const row = await db.designation.create({ data: { tenantId: acme.id, ...dd, departmentId: dd.title.includes("CEO") ? null : null } })
+   229→    desigs[dd.title] = row.id
+   230→  }
+   231→
+   232→  // employees
+   233→  const empDefs: EmpSeed[] = [
+   234→    { first: "Aarav", last: "Mehta", designation: "Chief Executive Officer", dept: "Engineering", joinYearsAgo: 6.5, dob: "1984-03-14", gross: 240000, gender: "MALE", loc: "Bengaluru" },
+   235→    { first: "Rohan", last: "Sharma", designation: "Chief Technology Officer", dept: "Engineering", managerLast: "Mehta", joinYearsAgo: 5.8, dob: "1986-07-02", gross: 195000, gender: "MALE", loc: "Bengaluru" },
+   236→    { first: "Kavya", last: "Nair", designation: "Engineering Manager", dept: "Engineering", managerLast: "Sharma", joinYearsAgo: 4.2, dob: "1990-09-21", gross: 145000, gender: "FEMALE", loc: "Bengaluru" },
+   237→    { first: "Arjun", last: "Reddy", designation: "Senior Software Engineer", dept: "Engineering", managerLast: "Nair", joinYearsAgo: 3.4, dob: "1992-01-30", gross: 92000, gender: "MALE", loc: "Bengaluru" },
+   238→    { first: "Priya", last: "Iyer", designation: "Senior Software Engineer", dept: "Engineering", managerLast: "Nair", joinYearsAgo: 2.9, dob: "1993-05-11", gross: 88000, gender: "FEMALE", loc: "Pune" },
+   239→    { first: "Vikram", last: "Singh", designation: "Software Engineer", dept: "Engineering", managerLast: "Nair", joinYearsAgo: 1.4, dob: "1996-11-08", gross: 52000, gender: "MALE", loc: "Bengaluru" },
+   240→    { first: "Ananya", last: "Das", designation: "Software Engineer", dept: "Engineering", managerLast: "Nair", joinYearsAgo: 0.8, dob: "1997-08-19", gross: 48000, gender: "FEMALE", loc: "Remote" },
+   241→    { first: "Dev", last: "Patel", designation: "QA Engineer", dept: "Engineering", managerLast: "Nair", joinYearsAgo: 2.1, dob: "1994-02-27", gross: 56000, gender: "MALE", loc: "Ahmedabad" },
+   242→    { first: "Neha", last: "Kulkarni", designation: "Sales Manager", dept: "Sales", managerLast: "Mehta", joinYearsAgo: 3.8, dob: "1988-12-05", gross: 118000, gender: "FEMALE", loc: "Mumbai" },
+   243→    { first: "Karthik", last: "Menon", designation: "Account Executive", dept: "Sales", managerLast: "Kulkarni", joinYearsAgo: 1.9, dob: "1993-06-23", gross: 64000, gender: "MALE", loc: "Mumbai" },
+   244→    { first: "Sneha", last: "Joshi", designation: "HR Manager", dept: "People", managerLast: "Mehta", joinYearsAgo: 4.6, dob: "1989-04-17", gross: 105000, gender: "FEMALE", loc: "Bengaluru" },
+   245→    { first: "Meera", last: "Pillai", designation: "HR Executive", dept: "People", managerLast: "Joshi", joinYearsAgo: 1.2, dob: "1995-10-02", gross: 44000, gender: "FEMALE", loc: "Bengaluru" },
+   246→    { first: "Rajesh", last: "Kumar", designation: "Finance Manager", dept: "Finance", managerLast: "Mehta", joinYearsAgo: 5.1, dob: "1985-09-30", gross: 132000, gender: "MALE", loc: "Bengaluru" },
+   247→    { first: "Sanjay", last: "Gupta", designation: "Accountant", dept: "Finance", managerLast: "Kumar", joinYearsAgo: 2.6, dob: "1991-07-15", gross: 58000, gender: "MALE", loc: "Delhi" },
+   248→    { first: "Divya", last: "Rao", designation: "Product Designer", dept: "Design", managerLast: "Sharma", joinYearsAgo: 2.3, dob: "1994-03-09", gross: 78000, gender: "FEMALE", loc: "Bengaluru" },
+   249→  ]
+   250→  const emps: Record<string, string> = {} // lastName -> id
+   251→  const empList: { id: string; lastName: string; gross: number; dept: string }[] = []
+   252→  let codeN = 1
+   253→  for (const e of empDefs) {
+   254→    const joining = new Date(today.getFullYear(), today.getMonth() - Math.round(e.joinYearsAgo * 12) + 2, 12)
+   255→    const row = await db.employee.create({
+   256→      data: {
+   257→        tenantId: acme.id, employeeCode: `ACME-E${String(codeN++).padStart(3, "0")}`,
+   258→        firstName: e.first, lastName: e.last, email: `${e.first.toLowerCase()}.${e.last.toLowerCase()}@acme.com`,
+   259→        phone: `+91 9${Math.floor(rand() * 9e8 + 1e8)}`, dob: e.dob, gender: e.gender,
+   260→        departmentId: depts[e.dept], designationId: desigs[e.designation],
+   261→        joiningDate: fmt(joining), employmentStatus: "ACTIVE", employmentType: "FULL_TIME",
+   262→        workLocation: e.loc, address: pick(["Indiranagar, Bengaluru", "Koramangala, Bengaluru", "Powai, Mumbai", "Kalyani Nagar, Pune"]),
+   263→        bloodGroup: pick(["A+", "B+", "O+", "AB+"]), maritalStatus: pick(["Single", "Married"]),
+   264→        emergencyContact: JSON.stringify({ name: pick(["Spouse", "Parent", "Sibling"]), relation: pick(["Spouse", "Father", "Mother", "Sibling"]), phone: `+91 8${Math.floor(rand() * 9e8 + 1e8)}` }),
+   265→      },
+   266→    })
+   267→    emps[e.last] = row.id
+   268→    empList.push({ id: row.id, lastName: e.last, gross: e.gross, dept: e.dept })
+   269→  }
+   270→  // set managers + department heads
+   271→  for (const e of empDefs) {
+   272→    if (e.managerLast) await db.employee.update({ where: { id: emps[e.last] }, data: { managerId: emps[e.managerLast] } })
+   273→  }
+   274→  await db.department.updateMany({ where: { tenantId: acme.id, name: "Engineering" }, data: { headId: emps["Sharma"] } })
+   275→  await db.department.updateMany({ where: { tenantId: acme.id, name: "Sales" }, data: { headId: emps["Kulkarni"] } })
+   276→  await db.department.updateMany({ where: { tenantId: acme.id, name: "People" }, data: { headId: emps["Joshi"] } })
+   277→  await db.department.updateMany({ where: { tenantId: acme.id, name: "Finance" }, data: { headId: emps["Kumar"] } })
+   278→  await db.department.updateMany({ where: { tenantId: acme.id, name: "Design" }, data: { headId: emps["Rao"] } })
+   279→
+   280→  // tenant users (workspace accounts)
+   281→  const userDefs = [
+   282→    { email: "owner@acme.com", name: "Aarav Mehta", role: "OWNER", emp: "Mehta" },
+   283→    { email: "hr@acme.com", name: "Sneha Joshi", role: "HR_ADMIN", emp: "Joshi" },
+   284→    { email: "payroll@acme.com", name: "Rajesh Kumar", role: "PAYROLL_ADMIN", emp: "Kumar" },
+   285→    { email: "recruiter@acme.com", name: "Meera Pillai", role: "RECRUITER", emp: "Pillai" },
+   286→    { email: "employee@acme.com", name: "Vikram Singh", role: "EMPLOYEE", emp: "Singh" },
+   287→    { email: "manager@acme.com", name: "Kavya Nair", role: "DEPT_MANAGER", emp: "Nair" },
+   288→  ]
+   289→  const pw = hashPassword("Acme@123")
+   290→  for (const u of userDefs) {
+   291→    await db.tenantUser.create({ data: { tenantId: acme.id, email: u.email, name: u.name, passwordHash: pw, role: u.role, status: "ACTIVE", employeeId: emps[u.emp] } })
+   292→  }
+   293→
+   294→  // shifts
+   295→  for (const s of [
+   296→    { name: "General (9–6)", startTime: "09:00", endTime: "18:00", breakMinutes: 45, graceMinutes: 15 },
+   297→    { name: "Early (7–4)", startTime: "07:00", endTime: "16:00", breakMinutes: 45, graceMinutes: 15 },
+   298→    { name: "Late (11–8)", startTime: "11:00", endTime: "20:00", breakMinutes: 45, graceMinutes: 15 },
+   299→  ]) await db.shift.create({ data: { tenantId: acme.id, ...s } })
+   300→
+   301→  // leave types + balances
+   302→  const ltDefs = [
+   303→    { code: "EL", name: "Earned / Privileged Leave", annualDays: 15, paid: true },
+   304→    { code: "CL", name: "Casual Leave", annualDays: 12, paid: true },
+   305→    { code: "SL", name: "Sick Leave", annualDays: 10, paid: true },
+   306→    { code: "LWP", name: "Leave Without Pay", annualDays: 0, paid: false },
+   307→  ]
+   308→  const lts: Record<string, string> = {}
+   309→  for (const lt of ltDefs) {
+   310→    const row = await db.leaveType.create({ data: { tenantId: acme.id, ...lt } })
+   311→    lts[lt.code] = row.id
+   312→  }
+   313→  const year = today.getFullYear()
+   314→  for (const el of empList) {
+   315→    for (const lt of ltDefs.filter((l) => l.code !== "LWP")) {
+   316→      await db.leaveBalance.create({ data: { tenantId: acme.id, employeeId: el.id, leaveTypeId: lts[lt.code], year, entitled: lt.annualDays, used: 0 } })
+   317→    }
+   318→  }
+   319→
+   320→  // attendance (last 24 days)
+   321→  const active = empList.filter((e) => e.lastName !== "Mehta")
+   322→  for (let off = -24; off <= 0; off++) {
+   323→    const dt = d(off)
+   324→    if (isWeekend(dt)) continue
+   325→    const dateStr = fmt(dt)
+   326→    for (let i = 0; i < active.length; i++) {
+   327→      const el = active[i]
+   328→      const r = rand()
+   329→      let status = "PRESENT", checkIn: string | null = null, checkOut: string | null = null, late = 0
+   330→      if (r < 0.06) status = "ABSENT"
+   331→      else if (r < 0.11) status = "LEAVE"
+   332→      else {
+   333→        const h = 8 + (rand() < 0.09 ? 1 : rand() * 0.5) // 8:00–8:30 or ~9+
+   334→        const hh = Math.floor(h), mm = Math.floor((h % 1) * 60)
+   335→        late = hh >= 9 && mm > 15 ? (hh - 9) * 60 + (mm - 15) : 0
+   336→        if (late > 0) status = "LATE"
+   337→        checkIn = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`
+   338→        if (off < 0 || i < 10) checkOut = `17:${String(45 + Math.floor(rand() * 14)).padStart(2, "0")}`
+   339→      }
+   340→      await db.attendanceRecord.create({
+   341→        data: {
+   342→          tenantId: acme.id, employeeId: el.id, date: dateStr, status,
+   343→          checkInAt: checkIn, checkOutAt: checkOut,
+   344→          workedMinutes: checkIn && checkOut ? 8 * 60 + Math.floor(rand() * 40) : null,
+   345→          lateMinutes: late || null, overtimeMinutes: rand() < 0.08 ? 45 : null,
+   346→        },
+   347→      })
+   348→    }
+   349→  }
+   350→  // today: one employee on approved leave
+   351→  await db.attendanceRecord.updateMany({ where: { tenantId: acme.id, date: fmt(today), employeeId: emps["Reddy"] }, data: { status: "LEAVE", checkInAt: null, checkOutAt: null } })
+   352→
+   353→  // leave requests
+   354→  const lrDefs = [
+   355→    { last: "Reddy", code: "CL", start: -1, end: 2, days: 3, status: "APPROVED", approver: "Joshi", reason: "Family function out of town", decide: -3 },
+   356→    { last: "Patel", code: "SL", start: -12, end: -11, days: 2, status: "APPROVED", approver: "Joshi", reason: "Fever", decide: -13 },
+   357→    { last: "Iyer", code: "EL", start: -20, end: -13, days: 6, status: "APPROVED", approver: "Nair", reason: "Annual vacation", decide: -25 },
+   358→    { last: "Singh", code: "CL", start: 4, end: 5, days: 2, status: "PENDING", reason: "Personal errand — bank work" },
+   359→    { last: "Das", code: "SL", start: 7, end: 8, days: 2, status: "PENDING", reason: "Medical checkup" },
+   360→    { last: "Menon", code: "EL", start: 14, end: 21, days: 6, status: "PENDING", reason: "Trip to Kerala" },
+   361→    { last: "Patel", code: "CL", start: 9, end: 9, days: 1, status: "PENDING", reason: "Family event" },
+   362→    { last: "Gupta", code: "SL", start: -6, end: -6, days: 1, status: "REJECTED", approver: "Kumar", reason: "Mild fever", note: "Insufficient balance — apply as LWP", decide: -5 },
+   363→    { last: "Kulkarni", code: "CL", start: -9, end: -9, days: 1, status: "CANCELLED", reason: "Later cancelled" },
+   364→  ]
+   365→  for (const lr of lrDefs) {
+   366→    const empId = emps[lr.last]
+   367→    await db.leaveRequest.create({
+   368→      data: {
+   369→        tenantId: acme.id, employeeId: empId, leaveTypeId: lts[lr.code],
+   370→        startDate: fmt(d(lr.start)), endDate: fmt(d(lr.end)), days: lr.days, reason: lr.reason,
+   371→        status: lr.status, approverId: lr.approver ? emps[lr.approver] : null,
+   372→        decisionNote: lr.note, decidedAt: lr.decide != null ? d(lr.decide) : null,
+   373→        createdAt: d(lr.start - 6),
+   374→      },
+   375→    })
+   376→    if (lr.status === "APPROVED") {
+   377→      await db.leaveBalance.updateMany({
+   378→        where: { tenantId: acme.id, employeeId: empId, leaveTypeId: lts[lr.code], year },
+   379→        data: { used: { increment: lr.days } },
+   380→      })
+   381→    }
+   382→  }
+   383→
+   384→  // holidays
+   385→  const holDefs = [
+   386→    { name: "Republic Day", date: `${year}-01-26`, type: "PUBLIC" },
+   387→    { name: "Holi", date: `${year + (today.getMonth() > 2 ? 1 : 0)}-03-14`, type: "PUBLIC" },
+   388→    { name: "Good Friday", date: `${year}-04-18`, type: "PUBLIC" },
+   389→    { name: "Independence Day", date: `${year}-08-15`, type: "PUBLIC" },
+   390→    { name: "Gandhi Jayanti", date: `${year}-10-02`, type: "PUBLIC" },
+   391→    { name: "Diwali Break", date: `${year}-10-21`, type: "PUBLIC" },
+   392→    { name: "Christmas", date: `${year}-12-25`, type: "PUBLIC" },
+   393→    { name: "Foundation Day", date: `${year}-06-12`, type: "COMPANY" },
+   394→    { name: "Wellness Day", date: `${year}-09-05`, type: "OPTIONAL" },
+   395→  ]
+   396→  for (const h of holDefs) await db.holiday.create({ data: { tenantId: acme.id, ...h } })
+   397→
+   398→  // salary structures + payroll rules + payroll runs
+   399→  for (const [key, cfg] of Object.entries(STATUTORY)) {
+   400→    await db.payrollRule.create({
+   401→      data: {
+   402→        tenantId: acme.id, key, name: ({ EPF: "Provident Fund", ESI: "ESIC", PT: "Professional Tax", TDS: "Income Tax (TDS)" } as Record<string, string>)[key],
+   403→        category: "STATUTORY", config: JSON.stringify(cfg), version: 1, effectiveFrom: `${year}-04-01`, isActive: true,
+   404→      },
+   405→    })
+   406→  }
+   407→  for (const el of empList) {
+   408→    const e = empDefs.find((x) => x.last === el.lastName)!
+   409→    await db.salaryStructure.create({
+   410→      data: {
+   411→        tenantId: acme.id, employeeId: el.id, effectiveFrom: `${year}-04-01`,
+   412→        grossMonthly: e.gross, basicPercent: e.gross > 100000 ? 45 : 50, hraPercent: e.gross > 100000 ? 18 : 20,
+   413→        components: JSON.stringify([]),
+   414→      },
+   415→    })
+   416→  }
+   417→  const rulesMap: Record<string, unknown> = {}
+   418→  for (const [k, v] of Object.entries(STATUTORY)) rulesMap[k] = v
+   419→
+   420→  async function createPayrollRun(periodOffset: number, status: string, processedBy: string, approvedBy?: string) {
+   421→    const period = monthKey(periodOffset)
+   422→    const run = await db.payrollRun.create({
+   423→      data: {
+   424→        tenantId: acme.id, period, status, processedBy, approvedBy,
+   425→        processedAt: d(-3 + periodOffset * 30), approvedAt: status !== "DRAFT" ? d(-1 + periodOffset * 30) : null,
+   426→        paidAt: status === "PAID" ? d(periodOffset * 30 + 5) : null,
+   427→      },
+   428→    })
+   429→    let tg = 0, td = 0, tn = 0
+   430→    for (const el of empList) {
+   431→      const e = empDefs.find((x) => x.last === el.lastName)!
+   432→      const calc = computePayslip({ grossMonthly: e.gross, basicPercent: e.gross > 100000 ? 45 : 50, hraPercent: e.gross > 100000 ? 18 : 20, components: [] }, rulesMap)
+   433→      await db.payslip.create({
+   434→        data: {
+   435→          tenantId: acme.id, payrollRunId: run.id, employeeId: el.id,
+   436→          gross: calc.gross, totalEarnings: calc.totalEarnings, totalDeductions: calc.totalDeductions, netPay: calc.netPay,
+   437→          earnings: JSON.stringify(calc.earnings), deductions: JSON.stringify(calc.deductions), taxBreakup: JSON.stringify(calc.taxBreakup),
+   438→        },
+   439→      })
+   440→      tg += calc.gross; td += calc.totalDeductions; tn += calc.netPay
+   441→    }
+   442→    await db.payrollRun.update({ where: { id: run.id }, data: { employeeCount: empList.length, totalGross: tg, totalDeductions: td, totalNet: tn } })
+   443→    return run
+   444→  }
+   445→  await createPayrollRun(-2, "PAID", "payroll@acme.com", "owner@acme.com")
+   446→  await createPayrollRun(-1, "PAID", "payroll@acme.com", "owner@acme.com")
+   447→  await createPayrollRun(0, "DRAFT", "payroll@acme.com")
+   448→
+   449→  // recruitment
+   450→  const jobDefs = [
+   451→    { title: "Senior Frontend Engineer", dept: "Engineering", loc: "Bengaluru", openings: 2, min: 70000, max: 95000, status: "OPEN", desc: "Own our design-system and dashboard experience. React, TypeScript, Next.js." },
+   452→    { title: "Backend Engineer (Go)", dept: "Engineering", loc: "Remote (India)", openings: 1, min: 65000, max: 85000, status: "OPEN", desc: "Build high-throughput payroll calculation pipelines." },
+   453→    { title: "Product Designer", dept: "Design", loc: "Bengaluru", openings: 1, min: 55000, max: 72000, status: "OPEN", desc: "Craft premium, accessible HR workflows end-to-end." },
+   454→    { title: "Enterprise Account Executive", dept: "Sales", loc: "Mumbai", openings: 3, min: 60000, max: 90000, status: "OPEN", desc: "Mid-market and enterprise SaaS sales." },
+   455→    { title: "QA Automation Engineer", dept: "Engineering", loc: "Ahmedabad", openings: 1, min: 45000, max: 60000, status: "ON_HOLD", desc: "Playwright-based test automation." },
+   456→  ]
+   457→  const jobs: string[] = []
+   458→  for (const j of jobDefs) {
+   459→    const { dept, loc, min, max, desc, ...rest } = j
+   460→    const row = await db.jobOpening.create({ data: { tenantId: acme.id, ...rest, location: loc, minSalary: min, maxSalary: max, description: desc, departmentId: depts[dept], hiringManagerId: dept === "Engineering" ? emps["Nair"] : dept === "Sales" ? emps["Kulkarni"] : emps["Sharma"] } })
+   461→    jobs.push(row.id)
+   462→  }
+   463→  const candDefs = [
+   464→    ["Nikhil", "Agarwal", "APPLIED"], ["Ritika", "Saxena", "APPLIED"], ["Imran", "Sheikh", "APPLIED"], ["Ayesha", "Malik", "APPLIED"],
+   465→    ["Tarun", "Bhatia", "SCREENING"], ["Shreya", "Bansal", "SCREENING"], ["Aditya", "Chopra", "SCREENING"],
+   466→    ["Manasi", "Deshpande", "INTERVIEW"], ["Yash", "Trivedi", "INTERVIEW"], ["Pooja", "Arora", "INTERVIEW"],
+   467→    ["Rahul", "Sethi", "OFFER"], ["Gaurav", "Malhotra", "HIRED"], ["Naina", "Suri", "REJECTED"],
+   468→  ] as const
+   469→  const stageOf = (s: string) => s
+   470→  const candIds: Record<string, string> = {}
+   471→  for (let i = 0; i < candDefs.length; i++) {
+   472→    const [f, l, st] = candDefs[i]
+   473→    const email = `${f.toLowerCase()}.${l.toLowerCase()}@gmail.com`
+   474→    const c = await db.candidate.create({
+   475→      data: { tenantId: acme.id, firstName: f, lastName: l, email, phone: `+91 7${Math.floor(rand() * 9e8 + 1e8)}`, source: pick(["CAREER_PAGE", "REFERRAL", "LINKEDIN", "AGENCY"]), resumeName: `${f}_${l}_Resume.pdf` },
+   476→    })
+   477→    candIds[l] = c.id
+   478→    const jobIdx = i % 4
+   479→    const rating = st === "HIRED" ? 5 : st === "REJECTED" ? 2 : st === "OFFER" ? 4 : 4 - Math.floor(rand() * 2)
+   480→    const app = await db.application.create({
+   481→      data: { tenantId: acme.id, jobOpeningId: jobs[jobIdx], candidateId: c.id, stage: stageOf(st), rating, notes: st === "REJECTED" ? "Strong on tools, weak on system design." : null, appliedAt: d(-(10 + i * 3)) },
+   482→    })
+   483→    if (st === "INTERVIEW") {
+   484→      await db.interview.create({
+   485→        data: { tenantId: acme.id, applicationId: app.id, round: 1, scheduledFor: iso(d(1 + Math.floor(rand() * 5))).replace(/Z.*/, "") + "T10:30", mode: "VIDEO", status: "SCHEDULED", interviewerId: emps["Nair"] },
+   486→      })
+   487→    }
+   488→    if (st === "HIRED" || st === "OFFER") {
+   489→      await db.interview.create({
+   490→        data: { tenantId: acme.id, applicationId: app.id, round: 2, scheduledFor: iso(d(-6)).replace(/T.*/, "") + "T15:00", mode: "ONSITE", status: "COMPLETED", interviewerId: emps["Nair"], rating: 4, feedback: "Excellent problem solving and communication. Recommend.", completedAt: d(-6) },
+   491→      })
+   492→    }
+   493→  }
+   494→
+   495→  // performance
+   496→  const reviewEmps = ["Reddy", "Iyer", "Singh", "Das", "Patel", "Menon", "Gupta", "Rao"]
+   497→  for (let i = 0; i < reviewEmps.length; i++) {
+   498→    const last = reviewEmps[i]
+   499→    const done = i < 3
+   500→    await db.performanceReview.create({
+   501→      data: {
+   502→        tenantId: acme.id, employeeId: emps[last], reviewerId: emps["Nair"], cycle: `FY${year}-H2`,
+   503→        status: done ? "COMPLETED" : "ACTIVE",
+   504→        selfRating: done ? 4 : null, managerRating: done ? [4, 5, 3][i] : null, overallRating: done ? [4, 5, 3][i] : null,
+   505→        strengths: done ? "Consistent delivery, strong ownership." : null,
+   506→        improvements: done ? "Delegate more; improve documentation habits." : null,
+   507→        summary: done ? "Solid half-year overall. Ready for larger scope." : null,
+   508→        dueDate: fmt(d(done ? -4 : 12)), completedAt: done ? d(-4) : null,
+   509→      },
+   510→    })
+   511→  }
+   512→  const goalDefs = [
+   513→    ["Reddy", "Ship design-system v2", 80, "ACTIVE"], ["Reddy", "Reduce p95 latency by 20%", 45, "ACTIVE"],
+   514→    ["Iyer", "Migrate billing to new ledger", 60, "ACTIVE"], ["Singh", "Close 40 support tickets/month", 72, "ACTIVE"],
+   515→    ["Das", "Launch employee onboarding flow", 95, "ACHIEVED"], ["Patel", "Automate regression suite", 55, "AT_RISK"],
+   516→    ["Menon", "Close ₹40L new ARR this quarter", 30, "ACTIVE"], ["Gupta", "Month-end close in 3 days", 40, "ACTIVE"],
+   517→    ["Rao", "Research ESS dashboard refresh", 88, "ACHIEVED"], ["Nair", "Hire 4 engineers", 25, "ACTIVE"],
+   518→  ] as const
+   519→  for (const [last, title, progress, status] of goalDefs) {
+   520→    await db.goal.create({
+   521→      data: { tenantId: acme.id, employeeId: emps[last], title, description: `Quarterly objective — ${title}`, progress, status, metric: "Completion %", dueDate: fmt(d(30)) },
+   522→    })
+   523→  }
+   524→
+   525→  // announcements
+   526→  const annDefs = [
+   527→    { title: "Quarterly town-hall on Friday", body: "Join us at 4 PM in the Atrium for the quarterly business review, roadmap preview and Q&A with the leadership team.", priority: "NORMAL", audience: "ALL", pub: -2 },
+   528→    { title: "New group medical policy live", body: "Our upgraded group medical insurance is effective from this month. Sum insured is now ₹7.5L per family. Policy documents are available in the Documents section.", priority: "HIGH", audience: "ALL", pub: -6 },
+   529→    { title: "Appraisal cycle opens next week", body: "The FY appraisal cycle opens Monday. Please complete self-reviews before the deadline. Managers will schedule 1:1s automatically.", priority: "HIGH", audience: "ALL", pub: -1 },
+   530→    { title: "Engineering offsite — team building", body: "Engineering team offsite confirmed for the last Friday of this month at Nandi Hills. Details from Kavya.", priority: "NORMAL", audience: "DEPARTMENT", dept: "Engineering", pub: -3 },
+   531→  ]
+   532→  for (const a of annDefs) {
+   533→    await db.announcement.create({
+   534→      data: { tenantId: acme.id, title: a.title, body: a.body, priority: a.priority, audience: a.audience, departmentId: a.dept ? depts[a.dept] : null, publishedAt: d(a.pub), createdBy: "hr@acme.com" },
+   535→    })
+   536→  }
+   537→
+   538→  // documents (3 with real files)
+   539→  const acmeStore = join(storageRoot, acme.id)
+   540→  mkdirSync(acmeStore, { recursive: true })
+   541→  const realDocs: Array<[string, string, string]> = [
+   542→    ["employee-handbook.txt", "ACME INDUSTRIES — EMPLOYEE HANDBOOK\n\n1. Welcome\n2. Code of conduct\n3. Working hours & leave policy\n4. Benefits\n5. Security & IT policy\n\n(Seeded demo document)", "Employee Handbook"],
+   543→    ["leave-policy.txt", "ACME INDUSTRIES — LEAVE POLICY\n\nEarned leave: 15 days\nCasual leave: 12 days\nSick leave: 10 days\nEncashment rules per offer letter.\n\n(Seeded demo document)", "Leave Policy"],
+   544→    ["it-security-policy.txt", "ACME INDUSTRIES — IT SECURITY POLICY\n\nPassword hygiene, device policy, VPN usage, incident reporting.\n\n(Seeded demo document)", "IT Security Policy"],
+   545→  ]
+   546→  for (const [fname, content, name] of realDocs) {
+   547→    writeFileSync(join(acmeStore, fname), content, "utf8")
+   548→    await db.documentFile.create({
+   549→      data: { tenantId: acme.id, name, category: "POLICY", fileName: fname, mimeType: "text/plain", sizeBytes: content.length, accessLevel: "SELF", uploadedBy: "hr@acme.com", issuedOn: fmt(d(-60)) },
+   550→    })
+   551→  }
+   552→  const docDefs = [
+   553→    { name: "Offer Letter — Vikram Singh", category: "OFFER_LETTER", emp: "Singh", access: "HR", issued: fmt(d(-510)) },
+   554→    { name: "Offer Letter — Ananya Das", category: "OFFER_LETTER", emp: "Das", access: "HR", issued: fmt(d(-300)) },
+   555→    { name: "Aadhaar — Vikram Singh", category: "ID_PROOF", emp: "Singh", access: "HR", issued: fmt(d(-510)) },
+   556→    { name: "PAN — Ananya Das", category: "ID_PROOF", emp: "Das", access: "HR", issued: fmt(d(-300)) },
+   557→    { name: "NDA — All Employees", category: "CONTRACT", access: "ADMIN_ONLY", issued: fmt(d(-700)) },
+   558→    { name: "Pending: Pan Card — Dev Patel", category: "ID_PROOF", emp: "Patel", access: "HR", expires: fmt(d(9)) },
+   559→  ] as Array<{ name: string; category: string; emp?: string; access: string; issued?: string; expires?: string }>
+   560→  for (const doc of docDefs) {
+   561→    await db.documentFile.create({
+   562→      data: { tenantId: acme.id, name: doc.name, category: doc.category, employeeId: doc.emp ? emps[doc.emp] : null, accessLevel: doc.access, issuedOn: doc.issued, expiresOn: doc.expires, uploadedBy: "hr@acme.com" },
+   563→    })
+   564→  }
+   565→
+   566→  // notifications (per user)
+   567→  const notifDefs = [
+   568→    { email: "manager@acme.com", title: "Leave request awaiting approval", body: "Vikram Singh applied for Casual Leave (2 days).", kind: "WARNING" },
+   569→    { email: "hr@acme.com", title: "Leave request awaiting approval", body: "Ananya Das applied for Sick Leave (2 days).", kind: "WARNING" },
+   570→    { email: "hr@acme.com", title: "Document expiring soon", body: "Pan Card — Dev Patel expires in 9 days.", kind: "WARNING" },
+   571→    { email: "owner@acme.com", title: "Payroll draft ready", body: `Payroll for ${monthKey(0)} is drafted and awaiting approval.`, kind: "INFO" },
+   572→    { email: "payroll@acme.com", title: "Payroll draft ready", body: `Payroll for ${monthKey(0)} is drafted and awaiting approval.`, kind: "INFO" },
+   573→    { email: "recruiter@acme.com", title: "Interviews this week", body: "3 interviews are scheduled for the Senior Frontend Engineer role.", kind: "INFO" },
+   574→    { email: "employee@acme.com", title: "Payslip published", body: `Your payslip for ${monthKey(-1)} is available in ESS → Payslips.`, kind: "SUCCESS", read: d(-1) },
+   575→    { email: "employee@acme.com", title: "New announcement", body: "Appraisal cycle opens next week.", kind: "INFO", read: d(-1) },
+   576→  ]
+   577→  for (const n of notifDefs) {
+   578→    const u = await db.tenantUser.findFirst({ where: { tenantId: acme.id, email: n.email } })
+   579→    if (u) await db.notificationMsg.create({ data: { tenantId: acme.id, tenantUserId: u.id, title: n.title, body: n.body, kind: n.kind, readAt: n.read ?? null, createdAt: d(-2) } })
+   580→  }
+   581→
+   582→  // tenant audit log samples
+   583→  const taud = [
+   584→    ["hr@acme.com", "HR_ADMIN", "employee.created", "Employee", emps["Das"]],
+   585→    ["hr@acme.com", "HR_ADMIN", "leave.approved", "LeaveRequest", null],
+   586→    ["payroll@acme.com", "PAYROLL_ADMIN", "payroll.processed", "PayrollRun", null],
+   587→    ["owner@acme.com", "OWNER", "payroll.approved", "PayrollRun", null],
+   588→    ["recruiter@acme.com", "RECRUITER", "candidate.stage_changed", "Application", null],
+   589→    ["hr@acme.com", "HR_ADMIN", "announcement.published", "Announcement", null],
+   590→  ]
+   591→  for (const [email, role, action, et, eid] of taud) {
+   592→    await db.tenantAuditLog.create({ data: { tenantId: acme.id, actorEmail: email, actorRole: role, action, entityType: et, entityId: eid, createdAt: d(-Math.floor(rand() * 20)) } })
+   593→  }
+   594→
+   595→  // =====================================================================
+   596→  // TENANT 2 — Technova Labs (trial, smaller)
+   597→  // =====================================================================
+   598→  const tech = await db.tenant.create({
+   599→    data: { slug: "technova", name: "Technova Labs", status: "TRIALING", ownerName: "Aditi Rao", ownerEmail: "owner@technova.com", provisionedAt: d(-5), createdAt: d(-5), branding: JSON.stringify({ logoText: "Technova Labs", accent: "emerald" }) },
+   600→  })
+   601→  await db.tenantSetting.create({ data: { tenantId: tech.id, data: JSON.stringify({ workHoursPerDay: 8, weekStart: "MONDAY", workDays: ["MON", "TUE", "WED", "THU", "FRI"], employeeCodePrefix: "TNV" }) } })
+   602→  const techSub = await db.subscription.create({
+   603→    data: { tenantId: tech.id, planId: plans.PROFESSIONAL, status: "TRIALING", billingCycle: "MONTHLY", startedAt: d(-5), trialEndsAt: d(9) },
+   604→  })
+   605→  await audit("admin@meridianhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", tech.slug, "technova")
+   606→  await audit("admin@meridianhr.io", "SUPER_ADMIN", "subscription.assigned", "Subscription", techSub.id, "technova")
+   607→
+   608→  const techDept = await db.department.create({ data: { tenantId: tech.id, name: "Product", description: "Product and engineering" } })
+   609→  for (const t of ["Founder", "Engineer", "Designer"]) await db.designation.create({ data: { tenantId: tech.id, title: t, level: t === "Founder" ? 10 : 4 } })
+   610→  const techEmps: Array<{ id: string; gross: number }> = []
+   611→  const techDefs = [
+   612→    { first: "Aditi", last: "Rao", desig: "Founder", gross: 120000 },
+   613→    { first: "Sameer", last: "Jain", desig: "Engineer", gross: 60000 },
+   614→    { first: "Lisa", last: "Fernandes", desig: "Designer", gross: 55000 },
+   615→    { first: "Omar", last: "Farooq", desig: "Engineer", gross: 52000 },
+   616→    { first: "Tara", last: "Shetty", desig: "Engineer", gross: 48000 },
+   617→  ]
+   618→  let tcode = 1
+   619→  for (const e of techDefs) {
+   620→    const desig = await db.designation.findFirst({ where: { tenantId: tech.id, title: e.desig } })
+   621→    const row = await db.employee.create({
+   622→      data: { tenantId: tech.id, employeeCode: `TNV-E${tcode++}`, firstName: e.first, lastName: e.last, email: `${e.first.toLowerCase()}@technova.com`, joiningDate: fmt(d(-90 - tcode * 10)), employmentStatus: "ACTIVE", departmentId: techDept.id, designationId: desig?.id },
+   623→    })
+   624→    techEmps.push({ id: row.id, gross: e.gross })
+   625→  }
+   626→  await db.tenantUser.create({ data: { tenantId: tech.id, email: "owner@technova.com", name: "Aditi Rao", passwordHash: hashPassword("Technova@123"), role: "OWNER", status: "ACTIVE", employeeId: techEmps[0].id } })
+   627→  await db.tenantUser.create({ data: { tenantId: tech.id, email: "hr@technova.com", name: "Sameer Jain", passwordHash: hashPassword("Technova@123"), role: "HR_ADMIN", status: "ACTIVE", employeeId: techEmps[1].id } })
+   628→  await db.tenantUser.create({ data: { tenantId: tech.id, email: "employee@technova.com", name: "Tara Shetty", passwordHash: hashPassword("Technova@123"), role: "EMPLOYEE", status: "ACTIVE", employeeId: techEmps[4].id } })
+   629→
+   630→  for (const [k, cfg] of Object.entries(STATUTORY)) {
+   631→    await db.payrollRule.create({ data: { tenantId: tech.id, key: k, name: k, category: "STATUTORY", config: JSON.stringify(cfg), version: 1, effectiveFrom: `${year}-04-01`, isActive: true } })
+   632→  }
+   633→  const techLT = await db.leaveType.create({ data: { tenantId: tech.id, code: "CL", name: "Casual Leave", annualDays: 12, paid: true } })
+   634→  await db.leaveType.create({ data: { tenantId: tech.id, code: "SL", name: "Sick Leave", annualDays: 10, paid: true } })
+   635→  for (const te of techEmps) await db.leaveBalance.create({ data: { tenantId: tech.id, employeeId: te.id, leaveTypeId: techLT.id, year, entitled: 12, used: 0 } })
+   636→  for (let off = -7; off <= 0; off++) {
+   637→    const dt = d(off)
+   638→    if (isWeekend(dt)) continue
+   639→    for (const te of techEmps) {
+   640→      const r = rand()
+   641→      await db.attendanceRecord.create({
+   642→        data: { tenantId: tech.id, employeeId: te.id, date: fmt(dt), status: r < 0.1 ? "LEAVE" : "PRESENT", checkInAt: r < 0.1 ? null : "09:0" + Math.floor(rand() * 9), checkOutAt: off < 0 ? "18:05" : null },
+   643→      })
+   644→    }
+   645→  }
+   646→  await db.leaveRequest.create({ data: { tenantId: tech.id, employeeId: techEmps[4].id, leaveTypeId: techLT.id, startDate: fmt(d(3)), endDate: fmt(d(3)), days: 1, status: "PENDING", reason: "Doctor appointment" } })
+   647→  await db.holiday.create({ data: { tenantId: tech.id, name: "Independence Day", date: `${year}-08-15`, type: "PUBLIC" } })
+   648→  await db.announcement.create({ data: { tenantId: tech.id, title: "Welcome to Technova on Meridian HR", body: "Your workspace is ready. Invite your team and complete company setup.", priority: "NORMAL", audience: "ALL", publishedAt: d(-5), createdBy: "owner@technova.com" } })
+   649→
+   650→  // =====================================================================
+   651→  // TENANT 3 — Northwind Trading (suspended, past-due billing)
+   652→  // =====================================================================
+   653→  const nw = await db.tenant.create({
+   654→    data: { slug: "northwind", name: "Northwind Trading Co.", status: "SUSPENDED", ownerName: "Daniel D'Souza", ownerEmail: "owner@northwind.com", provisionedAt: d(-420), createdAt: d(-420) },
+   655→  })
+   656→  const nwSub = await db.subscription.create({ data: { tenantId: nw.id, planId: plans.BUSINESS, status: "PAST_DUE", billingCycle: "ANNUAL", startedAt: d(-415), renewsAt: d(-12) } })
+   657→  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0900", amount: 449 * 2 * 12, status: "PAID", provider: "RAZORPAY", description: "Business plan — annual (2 seats)", paidAt: d(-410) } })
+   658→  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0903", amount: 449 * 2 * 12, status: "FAILED", provider: "RAZORPAY", description: "Business plan — annual renewal", failureReason: "Card declined — insufficient funds", createdAt: d(-12) } })
+   659→  await db.tenantUser.create({ data: { tenantId: nw.id, email: "owner@northwind.com", name: "Daniel D'Souza", passwordHash: hashPassword("Northwind@123"), role: "OWNER", status: "ACTIVE" } })
+   660→  const nwDept = await db.department.create({ data: { tenantId: nw.id, name: "General" } })
+   661→  await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E001", firstName: "Daniel", lastName: "D'Souza", email: "owner@northwind.com", joiningDate: fmt(d(-420)), departmentId: nwDept.id } })
+   662→  await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E002", firstName: "Maria", lastName: "Lobo", email: "maria@northwind.com", joiningDate: fmt(d(-380)), departmentId: nwDept.id } })
+   663→  await audit("admin@meridianhr.io", "SUPER_ADMIN", "tenant.suspended", "Tenant", nw.slug, "northwind")
+   664→  await audit("finance@meridianhr.io", "FINANCE", "payment.failed", "Payment", "INV-2025-0103", "northwind")
+   665→
+   666→  console.log("Seed complete.")
+   667→  console.log("Platform admin:   admin@meridianhr.io / SuperAdmin@123")
+   668→  console.log("Tenant (Acme):    owner@acme.com | hr@acme.com | payroll@acme.com | recruiter@acme.com | employee@acme.com | manager@acme.com — password: Acme@123")
+   669→  console.log("Tenant (Technova): owner@technova.com — password: Technova@123")
+   670→}
+   671→
+   672→main()
+   673→  .catch((e) => { console.error(e); process.exit(1) })
+   674→  .finally(() => db.$disconnect())
+   675→

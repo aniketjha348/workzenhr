@@ -1,0 +1,414 @@
+"use client"
+// Payroll — runs, salary structures, versioned statutory rules, payslip view
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { fmtDate, money, periodLabel } from "@/lib/client/format"
+import { PageHeader, StatCard, StatusBadge, DataTable, ConfirmDialog, EmptyState, LoadingRows, type Column } from "@/components/hrms/primitives"
+import { StatusPill } from "@/components/hrms/tenant-app"
+import { Wallet, Plus, Loader2, Printer, ArrowLeft, FileText, Landmark, ChevronRight } from "lucide-react"
+
+interface RunRow { id: string; period: string; status: string; employeeCount: number; totalGross: number; totalDeductions: number; totalNet: number; processedBy: string | null; approvedBy: string | null; processedAt: string | null; approvedAt: string | null; paidAt: string | null }
+
+export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string; employeeId: string | null; onOpenPayslip: (runId: string, payslipId: string) => void }) {
+  const isEmployee = role === "EMPLOYEE"
+  const canManage = role === "OWNER" || role === "PAYROLL_ADMIN"
+  const canApprove = role === "OWNER" || role === "HR_ADMIN"
+
+  const { data: runs, loading, error, refresh } = useApi<{ runs: RunRow[] }>(isEmployee ? null : "/api/v1/tenant/payroll/runs")
+  const { data: structures, refresh: refreshStructures } = useApi<{ structures: Array<{ id: string; employeeId: string; effectiveFrom: string; grossMonthly: number; basicPercent: number; hraPercent: number; components: Array<{ name: string; type: string; amount: number }>; employee: { firstName: string; lastName: string; employeeCode: string; department: { name: string } | null } }> }>(canManage ? "/api/v1/tenant/payroll/structures" : null)
+  const { data: rules, refresh: refreshRules } = useApi<{ rules: Array<{ id: string; key: string; name: string; version: number; effectiveFrom: string; config: Record<string, unknown> }> }>(canManage ? "/api/v1/tenant/payroll/rules" : null)
+  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }> }>(canManage ? "/api/v1/tenant/employees?pageSize=200" : null)
+
+  // employee payslips (ESS scope)
+  const { data: myPayslips } = useApi<{ payslips: Array<{ id: string; payrollRunId: string; netPay: number; payrollRun: { period: string; status: string } }> }>(isEmployee ? "/api/v1/tenant/ess" : null)
+
+  const [runDetail, setRunDetail] = useState<RunRow | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [structureOpen, setStructureOpen] = useState(false)
+  const [ruleEdit, setRuleEdit] = useState<{ key: string; name: string; config: Record<string, unknown> } | null>(null)
+  const [confirm, setConfirm] = useState<{ title: string; desc: string; run: () => Promise<void> } | null>(null)
+  const [working, setWorking] = useState(false)
+
+  if (isEmployee) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="My payslips" description="Payslips published by your organization after payroll approval." breadcrumbs={["Money", "Payroll"]} />
+        {myPayslips && myPayslips.payslips.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {myPayslips.payslips.map((p) => (
+              <button key={p.id} onClick={() => onOpenPayslip(p.payrollRunId, p.id)} className="group rounded-lg border border-stone-200 bg-white p-4 text-left transition-colors hover:border-emerald-400">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium">{periodLabel(p.payrollRun.period)}</p>
+                  <ChevronRight className="h-4 w-4 text-stone-300 group-hover:text-emerald-600" />
+                </div>
+                <p className="mt-2 text-xl font-semibold tabular-nums">{money(p.netPay)}</p>
+                <div className="mt-1"><StatusPill status={p.payrollRun.status} /></div>
+              </button>
+            ))}
+          </div>
+        ) : <EmptyState title="No payslips yet" description="Payslips appear here once your organization approves and publishes payroll." icon={<Wallet className="h-5 w-5" />} />}
+      </div>
+    )
+  }
+
+  const approveRun = async (r: RunRow) => {
+    setWorking(true)
+    try {
+      const res = await mutate<{ message: string }>(`/api/v1/tenant/payroll/runs/${r.id}`, "PATCH", { action: "approve" })
+      toast.success(res.message)
+      setRunDetail(null)
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const payRun = async (r: RunRow) => {
+    setWorking(true)
+    try {
+      const res = await mutate<{ message: string }>(`/api/v1/tenant/payroll/runs/${r.id}`, "PATCH", { action: "pay" })
+      toast.success(res.message)
+      setRunDetail(null)
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const columns: Column<RunRow>[] = [
+    { key: "period", header: "Period", sortValue: (r) => r.period, render: (r) => <span className="font-medium">{periodLabel(r.period)}</span> },
+    { key: "status", header: "Status", sortValue: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
+    { key: "employees", header: "Employees", sortValue: (r) => r.employeeCount, render: (r) => <span className="tabular-nums">{r.employeeCount}</span> },
+    { key: "gross", header: "Gross", sortValue: (r) => r.totalGross, render: (r) => <span className="tabular-nums">{money(r.totalGross)}</span> },
+    { key: "ded", header: "Deductions", sortValue: (r) => r.totalDeductions, hideOnMobile: true, render: (r) => <span className="tabular-nums text-rose-600">{money(r.totalDeductions)}</span> },
+    { key: "net", header: "Net payout", sortValue: (r) => r.totalNet, render: (r) => <span className="font-medium tabular-nums">{money(r.totalNet)}</span> },
+    { key: "open", header: "", render: () => <span className="text-xs font-medium text-emerald-700">Open →</span>, className: "text-right" },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Payroll"
+        description="Runs, salary structures and versioned statutory rules (EPF / ESIC / PT / TDS)."
+        breadcrumbs={["Money", "Payroll"]}
+        actions={canManage && <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setStructureOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Salary structure</Button>
+          <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New payroll run</Button>
+        </div>}
+      />
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatCard label="Runs" value={runs?.runs.length || 0} icon={<Wallet className="h-5 w-5" />} />
+        <StatCard label="Salary structures" value={structures?.structures.length ?? "—"} />
+        <StatCard label="Statutory rules" value={rules?.rules.length ?? "—"} sub="versioned, configurable" />
+        <StatCard label="Paid out (all runs)" value={money((runs?.runs || []).filter((r) => r.status === "PAID").reduce((s, r) => s + r.totalNet, 0))} tone="positive" />
+      </div>
+
+      <DataTable columns={columns} rows={runs?.runs || []} loading={loading} error={error} onRetry={refresh} onRowClick={setRunDetail} pageSize={10}
+        searchKeys={(r) => `${r.period} ${r.status}`} emptyTitle="No payroll runs" emptyDescription="Create your first run — payslips are computed from salary structures and statutory rules."
+        emptyAction={canManage ? <Button size="sm" onClick={() => setCreateOpen(true)}>New payroll run</Button> : undefined} />
+
+      {/* run detail */}
+      <RunDetailDialog run={runDetail} onOpenChange={(v) => !v && setRunDetail(null)} canManage={canManage} canApprove={canApprove}
+        onApprove={approveRun} onPay={payRun} working={working} onOpenPayslip={onOpenPayslip} />
+
+      {/* create run */}
+      <CreateRunDialog open={createOpen} onOpenChange={setCreateOpen} onDone={refresh} />
+
+      {/* structure create */}
+      <StructureDialog open={structureOpen} onOpenChange={setStructureOpen} employees={empList?.employees || []} onDone={refreshStructures} />
+
+      {/* rule editor */}
+      <RuleDialog edit={ruleEdit} onOpenChange={(v) => !v && setRuleEdit(null)} onDone={refreshRules} />
+
+      <ConfirmDialog open={!!confirm} onOpenChange={(v) => !v && setConfirm(null)} title={confirm?.title || ""} description={confirm?.desc} loading={working} onConfirm={async () => { if (confirm) { setWorking(true); await confirm.run(); setWorking(false); setConfirm(null) } }} />
+    </div>
+  )
+}
+
+function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onApprove, onPay, working, onOpenPayslip }: {
+  run: RunRow | null; onOpenChange: (v: boolean) => void; canManage: boolean; canApprove: boolean
+  onApprove: (r: RunRow) => void; onPay: (r: RunRow) => void; working: boolean
+  onOpenPayslip: (runId: string, payslipId: string) => void
+}) {
+  const { data, loading, error, refresh } = useApi<{
+    run: RunRow
+    payslips: Array<{ id: string; gross: number; totalEarnings: number; totalDeductions: number; netPay: number; employee: { id: string; firstName: string; lastName: string; employeeCode: string; department: { name: string } | null }; earnings: Array<{ name: string; amount: number }>; deductions: Array<{ name: string; amount: number }> }>
+  }>(run ? `/api/v1/tenant/payroll/runs/${run.id}` : null, [run?.id])
+
+  const columns: Column<NonNullable<typeof data>["payslips"][number]>[] = [
+    { key: "emp", header: "Employee", sortValue: (p) => p.employee.employeeCode, render: (p) => <div><p className="font-medium">{p.employee.firstName} {p.employee.lastName}</p><p className="text-xs text-stone-400">{p.employee.employeeCode}{p.employee.department ? ` · ${p.employee.department.name}` : ""}</p></div> },
+    { key: "gross", header: "Gross", sortValue: (p) => p.gross, render: (p) => <span className="tabular-nums">{money(p.gross)}</span> },
+    { key: "earn", header: "Earnings", hideOnMobile: true, render: (p) => <span className="tabular-nums">{money(p.totalEarnings)}</span> },
+    { key: "ded", header: "Deductions", hideOnMobile: true, render: (p) => <span className="tabular-nums text-rose-600">{money(p.totalDeductions)}</span> },
+    { key: "net", header: "Net pay", sortValue: (p) => p.netPay, render: (p) => <span className="font-medium tabular-nums">{money(p.netPay)}</span> },
+    { key: "view", header: "", render: (p) => <span className="text-xs font-medium text-emerald-700">Payslip →</span>, className: "text-right" },
+  ]
+
+  return (
+    <Dialog open={!!run} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        {run && data && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Payroll — {periodLabel(run.period)}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={data.run.status} />
+              <span className="text-sm text-stone-500">{data.run.employeeCount} employees · net {money(data.run.totalNet)}</span>
+              {data.run.processedBy && <span className="text-xs text-stone-400">processed by {data.run.processedBy}</span>}
+              {data.run.approvedBy && <span className="text-xs text-stone-400">approved by {data.run.approvedBy}</span>}
+            </div>
+            <div className="flex flex-wrap gap-2 py-1">
+              {canApprove && data.run.status === "DRAFT" && (
+                <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" disabled={working} onClick={() => onApprove(data.run)}>{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Approve run</Button>
+              )}
+              {canApprove && data.run.status === "APPROVED" && (
+                <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" disabled={working} onClick={() => onPay(data.run)}>{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Mark paid & publish payslips</Button>
+              )}
+              {data.run.status === "PAID" && <p className="rounded-md bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 ring-1 ring-inset ring-emerald-600/20">Paid — payslips are visible to employees in self-service.</p>}
+            </div>
+            {loading ? <LoadingRows rows={5} /> : error ? <EmptyState title={error} /> : (
+              <DataTable columns={columns} rows={data.payslips} pageSize={8} onRowClick={(p) => { onOpenChange(false); onOpenPayslip(run.id, p.id) }}
+                searchKeys={(p) => `${p.employee.firstName} ${p.employee.lastName} ${p.employee.employeeCode}`} />
+            )}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CreateRunDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
+  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7))
+  const [note, setNote] = useState("")
+  const [working, setWorking] = useState(false)
+
+  const submit = async () => {
+    setWorking(true)
+    try {
+      const res = await mutate<{ message: string }>("/api/v1/tenant/payroll/runs", "POST", { period, note: note || undefined })
+      toast.success(res.message)
+      onOpenChange(false)
+      onDone()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Create payroll run</DialogTitle></DialogHeader>
+        <div className="grid gap-3.5 py-1">
+          <div className="space-y-1"><Label>Period (month)</Label><Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label>Note</Label><Input value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" placeholder="Optional" /></div>
+          <p className="text-xs text-stone-400">The run is processed immediately: payslips are computed from each employee&apos;s active salary structure and the tenant&apos;s statutory rules. Approval is a separate step (separation of duties).</p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
+          <Button onClick={submit} disabled={working} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Process run</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function StructureDialog({ open, onOpenChange, employees, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>; onDone: () => void }) {
+  const [form, setForm] = useState({ employeeId: "", grossMonthly: "", basicPercent: "50", hraPercent: "20", effectiveFrom: new Date().toISOString().slice(0, 10), note: "" })
+  const [working, setWorking] = useState(false)
+
+  const submit = async () => {
+    setWorking(true)
+    try {
+      const res = await mutate<{ message: string }>("/api/v1/tenant/payroll/structures", "POST", {
+        employeeId: form.employeeId, grossMonthly: parseInt(form.grossMonthly) || 0,
+        basicPercent: parseInt(form.basicPercent) || 50, hraPercent: parseInt(form.hraPercent) || 20,
+        effectiveFrom: form.effectiveFrom, note: form.note || undefined, components: [],
+      })
+      toast.success(res.message)
+      onOpenChange(false)
+      onDone()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>New salary structure</DialogTitle></DialogHeader>
+        <div className="grid gap-3.5 py-1">
+          <div className="space-y-1">
+            <Label>Employee</Label>
+            <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select employee" /></SelectTrigger>
+              <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName} ({e.employeeCode})</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1"><Label>Gross ₹/mo</Label><Input type="number" value={form.grossMonthly} onChange={(e) => setForm((f) => ({ ...f, grossMonthly: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>Basic %</Label><Input type="number" value={form.basicPercent} onChange={(e) => setForm((f) => ({ ...f, basicPercent: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>HRA %</Label><Input type="number" value={form.hraPercent} onChange={(e) => setForm((f) => ({ ...f, hraPercent: e.target.value }))} className="border-stone-200" /></div>
+          </div>
+          <div className="space-y-1"><Label>Effective from</Label><Input type="date" value={form.effectiveFrom} onChange={(e) => setForm((f) => ({ ...f, effectiveFrom: e.target.value }))} className="border-stone-200" /></div>
+          <p className="text-xs text-stone-400">Conveyance (₹1,600) and medical (₹1,250) allowances are added automatically; the remainder becomes Special Allowance. Creating a new structure deactivates the previous one.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
+          <Button onClick={submit} disabled={working || !form.employeeId || !form.grossMonthly} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save structure</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function RuleDialog({ edit, onOpenChange, onDone }: { edit: { key: string; name: string; config: Record<string, unknown> } | null; onOpenChange: (v: boolean) => void; onDone: () => void }) {
+  const [configText, setConfigText] = useState("")
+  const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
+  const [working, setWorking] = useState(false)
+  const [lastKey, setLastKey] = useState<string | null>(null)
+  if (edit && edit.key !== lastKey) {
+    setLastKey(edit.key)
+    setConfigText(JSON.stringify(edit.config, null, 2))
+  }
+  if (!edit) return null
+
+  const save = async () => {
+    setWorking(true)
+    try {
+      const config = JSON.parse(configText)
+      const res = await mutate<{ message: string }>("/api/v1/tenant/payroll/rules", "POST", { key: edit.key, name: edit.name, config, effectiveFrom })
+      toast.success(res.message)
+      onOpenChange(false)
+      onDone()
+    } catch (e) {
+      if (e instanceof ApiClientError) toast.error(e.message)
+      else if (e instanceof SyntaxError) toast.error("Invalid JSON in configuration")
+      else toast.error("Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Landmark className="h-4 w-4 text-emerald-700" />Edit {edit.name} rules</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3.5 py-1">
+          <p className="text-xs text-stone-500">Saving creates a <strong>new version</strong> and deactivates older ones. Rates are never hardcoded in the engine — compliance changes are configuration changes. Get a payroll compliance review before production use.</p>
+          <div className="space-y-1"><Label>Configuration (JSON)</Label>
+            <textarea value={configText} onChange={(e) => setConfigText(e.target.value)} rows={10}
+              className="w-full rounded-md border border-stone-200 bg-stone-50 p-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" />
+          </div>
+          <div className="space-y-1"><Label>Effective from</Label><Input type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="border-stone-200" /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
+          <Button onClick={save} disabled={working} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save version</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------------- Payslip view (printable) ----------------
+interface PayslipData {
+  payslip: {
+    id: string; gross: number; totalEarnings: number; totalDeductions: number; netPay: number
+    earnings: Array<{ name: string; amount: number }>; deductions: Array<{ name: string; amount: number }>
+    taxBreakup: Record<string, Record<string, unknown>>
+    employee: { firstName: string; lastName: string; employeeCode: string; email: string | null; designation: { title: string } | null; department: { name: string } | null }
+    payrollRun: { period: string; status: string; paidAt: string | null }
+  }
+  org: { name: string; slug: string }
+}
+
+export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: string; payslipId: string; onBack: () => void; role: string }) {
+  const { data, loading, error } = useApi<PayslipData>(`/api/v1/tenant/payroll/runs/${runId}/payslips/${payslipId}`)
+  const isEmployee = role === "EMPLOYEE"
+
+  if (loading) return <LoadingRows rows={6} />
+  if (error || !data) return <div className="p-6"><EmptyState title={error || "Payslip unavailable"} description={isEmployee ? "You can only view your own payslips." : undefined} /></div>
+
+  const p = data.payslip
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex items-center justify-between print:hidden">
+        <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900"><ArrowLeft className="h-4 w-4" />Back</button>
+        <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" />Print / PDF</Button>
+      </div>
+
+      <div className="rounded-xl border border-stone-200 bg-white p-6 sm:p-8">
+        <div className="flex items-start justify-between border-b border-stone-100 pb-5">
+          <div>
+            <p className="text-lg font-semibold text-stone-900">{data.org.name}</p>
+            <p className="text-xs text-stone-400">{data.org.slug}.meridianhr.io · Payslip for {periodLabel(p.payrollRun.period)}</p>
+          </div>
+          <div className="text-right">
+            <StatusPill status={p.payrollRun.status} />
+            {p.payrollRun.paidAt && <p className="mt-1 text-[11px] text-stone-400">paid {fmtDate(p.payrollRun.paidAt)}</p>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 border-b border-stone-100 py-4 text-sm sm:grid-cols-4">
+          <div><p className="text-xs text-stone-400">Employee</p><p className="mt-0.5 font-medium">{p.employee.firstName} {p.employee.lastName}</p></div>
+          <div><p className="text-xs text-stone-400">Employee ID</p><p className="mt-0.5">{p.employee.employeeCode}</p></div>
+          <div><p className="text-xs text-stone-400">Designation</p><p className="mt-0.5">{p.employee.designation?.title || "—"}</p></div>
+          <div><p className="text-xs text-stone-400">Department</p><p className="mt-0.5">{p.employee.department?.name || "—"}</p></div>
+        </div>
+
+        <div className="grid gap-6 py-4 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-sm font-semibold text-stone-900">Earnings</p>
+            <ul className="divide-y divide-stone-100 text-sm">
+              {p.earnings.map((l) => <li key={l.name} className="flex justify-between py-1.5"><span className="text-stone-600">{l.name}</span><span className="tabular-nums">{money(l.amount)}</span></li>)}
+              <li className="flex justify-between pt-1.5 font-medium"><span>Total earnings</span><span className="tabular-nums">{money(p.totalEarnings)}</span></li>
+            </ul>
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold text-stone-900">Deductions</p>
+            <ul className="divide-y divide-stone-100 text-sm">
+              {p.deductions.map((l) => <li key={l.name} className="flex justify-between py-1.5"><span className="text-stone-600">{l.name}</span><span className="tabular-nums">{money(l.amount)}</span></li>)}
+              <li className="flex justify-between pt-1.5 font-medium"><span>Total deductions</span><span className="tabular-nums text-rose-700">{money(p.totalDeductions)}</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between rounded-lg bg-stone-900 px-5 py-4 text-white">
+          <div>
+            <p className="text-xs text-stone-300">Net pay</p>
+            <p className="text-xs text-stone-400">Gross {money(p.gross)} − deductions {money(p.totalDeductions)}</p>
+          </div>
+          <p className="text-2xl font-semibold tabular-nums">{money(p.netPay)}</p>
+        </div>
+
+        {/* statutory breakup */}
+        <details className="mt-4 rounded-lg border border-stone-100 bg-stone-50/60 p-3 text-xs text-stone-500">
+          <summary className="cursor-pointer font-medium text-stone-700">Statutory computation detail</summary>
+          <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed">{JSON.stringify(p.taxBreakup, null, 2)}</pre>
+        </details>
+
+        <p className="mt-4 flex items-center gap-1.5 text-[11px] text-stone-400"><FileText className="h-3 w-3" />System-generated payslip · computed from versioned statutory rules · {new Date().getFullYear()} Meridian HR</p>
+      </div>
+    </div>
+  )
+}

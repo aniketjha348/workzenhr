@@ -1,0 +1,118 @@
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { ok, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+
+const todayStr = () => new Date().toISOString().slice(0, 10)
+
+export const GET = route(async (req) => {
+  const ctx = await requireTenant(req, "attendance:read")
+  const tid = ctx.tenant.id
+  const url = new URL(req.url)
+  const date = url.searchParams.get("date") || todayStr()
+  const from = url.searchParams.get("from")
+  const to = url.searchParams.get("to")
+  const departmentId = url.searchParams.get("departmentId") || ""
+  const q = url.searchParams.get("q") || ""
+
+  const employeeWhere = { tenantId: tid, deletedAt: null, ...(departmentId ? { departmentId } : {}), ...(q ? { OR: [{ firstName: { contains: q } }, { lastName: { contains: q } }, { employeeCode: { contains: q } }] } : {}) }
+
+  if (from && to) {
+    // range report
+    const [records, employees] = await Promise.all([
+      db.attendanceRecord.findMany({ where: { tenantId: tid, date: { gte: from, lte: to } }, orderBy: { date: "desc" } }),
+      db.employee.findMany({ where: employeeWhere, select: { id: true, firstName: true, lastName: true, employeeCode: true, departmentId: true, employmentStatus: true } }),
+    ])
+    const recByEmp = new Map<string, typeof records>()
+    for (const r of records) {
+      const list = recByEmp.get(r.employeeId) || []
+      list.push(r); recByEmp.set(r.employeeId, list)
+    }
+    const summary = employees.map((e) => {
+      const recs = recByEmp.get(e.id) || []
+      return {
+        employee: e,
+        present: recs.filter((r) => r.status === "PRESENT" || r.status === "LATE").length,
+        late: recs.filter((r) => r.status === "LATE").length,
+        absent: recs.filter((r) => r.status === "ABSENT").length,
+        leave: recs.filter((r) => r.status === "LEAVE").length,
+        halfDay: recs.filter((r) => r.status === "HALF_DAY").length,
+        overtime: recs.reduce((s, r) => s + (r.overtimeMinutes || 0), 0),
+        marked: recs.length,
+      }
+    })
+    return ok({ mode: "range", from, to, summary })
+  }
+
+  // single-day attendance sheet
+  const [employees, records] = await Promise.all([
+    db.employee.findMany({ where: employeeWhere, orderBy: { employeeCode: "asc" }, include: { department: { select: { name: true } } } }),
+    db.attendanceRecord.findMany({ where: { tenantId: tid, date } }),
+  ])
+  const recMap = new Map(records.map((r) => [r.employeeId, r]))
+  const holiday = await db.holiday.findFirst({ where: { tenantId: tid, date } })
+  return ok({
+    mode: "day", date,
+    isHoliday: !!holiday, holidayName: holiday?.name ?? null,
+    rows: employees.map((e) => {
+      const r = recMap.get(e.id)
+      return {
+        employeeId: e.id, name: `${e.firstName} ${e.lastName}`, code: e.employeeCode,
+        department: e.department?.name || "—",
+        status: r?.status || "NOT_MARKED", checkInAt: r?.checkInAt || null, checkOutAt: r?.checkOutAt || null,
+        workedMinutes: r?.workedMinutes || null, lateMinutes: r?.lateMinutes || null, overtimeMinutes: r?.overtimeMinutes || null,
+        note: r?.note || null, recordId: r?.id || null,
+      }
+    }),
+    summary: {
+      present: records.filter((r) => r.status === "PRESENT" || r.status === "LATE").length,
+      absent: records.filter((r) => r.status === "ABSENT").length,
+      leave: records.filter((r) => r.status === "LEAVE").length,
+      notMarked: employees.length - records.length,
+    },
+  })
+})
+
+// bulk mark attendance for a day
+const bulkSchema = z.object({
+  date: z.string().min(8),
+  marks: z.array(z.object({
+    employeeId: z.string(),
+    status: z.enum(["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE", "HOLIDAY"]),
+    checkInAt: z.string().optional().nullable(),
+    checkOutAt: z.string().optional().nullable(),
+    note: z.string().max(200).optional().nullable(),
+  })).min(1),
+})
+
+export const POST = route(async (req) => {
+  const ctx = await requireTenant(req, "attendance:write")
+  const tid = ctx.tenant.id
+  const body = await parseBody(req, bulkSchema)
+  const validEmployees = await db.employee.findMany({ where: { tenantId: tid, deletedAt: null }, select: { id: true } })
+  const valid = new Set(validEmployees.map((e) => e.id))
+  let upserts = 0
+  for (const m of body.marks) {
+    if (!valid.has(m.employeeId)) continue // cross-tenant employee ids are ignored
+    const worked = m.checkInAt && m.checkOutAt ? minutesBetween(m.checkInAt, m.checkOutAt) : null
+    await db.attendanceRecord.upsert({
+      where: { tenantId_employeeId_date: { tenantId: tid, employeeId: m.employeeId, date: body.date } },
+      create: {
+        tenantId: tid, employeeId: m.employeeId, date: body.date,
+        status: m.status, checkInAt: m.checkInAt || null, checkOutAt: m.checkOutAt || null,
+        workedMinutes: worked, note: m.note || null,
+      },
+      update: { status: m.status, checkInAt: m.checkInAt || null, checkOutAt: m.checkOutAt || null, workedMinutes: worked, note: m.note || null, correctedBy: ctx.user.email },
+    })
+    upserts++
+  }
+  await auditTenant(tid, ctx.user, "attendance.marked", { entityType: "AttendanceRecord", meta: { date: body.date, count: upserts } })
+  return ok({ ok: true, updated: upserts })
+})
+
+function minutesBetween(a: string, b: string): number {
+  const [ah, am] = a.split(":").map(Number)
+  const [bh, bm] = b.split(":").map(Number)
+  let mins = (bh * 60 + bm) - (ah * 60 + am)
+  if (mins < 0) mins += 24 * 60
+  return mins
+}

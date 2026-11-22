@@ -1,0 +1,96 @@
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, notifyTenantUsers } from "@/lib/server/api"
+
+export const GET = route(async (req) => {
+  const ctx = await requireTenant(req, "leave:read")
+  const tid = ctx.tenant.id
+  const url = new URL(req.url)
+  const { page, pageSize, skip, take } = pageParams(url)
+  const status = url.searchParams.get("status") || ""
+  const mine = url.searchParams.get("mine") === "1"
+  const employeeId = url.searchParams.get("employeeId") || ""
+
+  // employees only ever see their own requests
+  const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
+  const where = {
+    tenantId: tid,
+    ...(status ? { status } : {}),
+    ...(mine || isEmployeeOnly ? { employeeId: ctx.user.employeeId || "none" } : {}),
+    ...(!mine && !isEmployeeOnly && employeeId ? { employeeId } : {}),
+  }
+  const [total, requests] = await Promise.all([
+    db.leaveRequest.count({ where }),
+    db.leaveRequest.findMany({
+      where, orderBy: { createdAt: "desc" }, skip, take,
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true, department: { select: { name: true } } } },
+        leaveType: { select: { id: true, name: true, code: true, paid: true } },
+      },
+    }),
+  ])
+  return ok({ total, page, pageSize, requests, isEmployeeScope: isEmployeeOnly || mine })
+})
+
+const createSchema = z.object({
+  employeeId: z.string().optional(), // HR may file on behalf of an employee
+  leaveTypeId: z.string().min(1),
+  startDate: z.string().min(8),
+  endDate: z.string().min(8),
+  reason: z.string().max(300).optional().nullable(),
+  halfDay: z.boolean().default(false),
+})
+
+export const POST = route(async (req) => {
+  const ctx = await requireTenant(req, "leave:request")
+  const tid = ctx.tenant.id
+  const body = await parseBody(req, createSchema)
+
+  // employee scope: always self. HR+ may file for others.
+  let employeeId = ctx.user.employeeId
+  if (body.employeeId && ctx.user.role !== "EMPLOYEE") employeeId = body.employeeId
+  if (!employeeId) throw new ApiError(422, "Your account is not linked to an employee profile", "NO_EMPLOYEE_PROFILE")
+
+  const employee = await db.employee.findFirst({ where: { id: employeeId, tenantId: tid, deletedAt: null } })
+  if (!employee) throw new ApiError(404, "Employee not found in this workspace")
+  const lt = await db.leaveType.findFirst({ where: { id: body.leaveTypeId, tenantId: tid } })
+  if (!lt) throw new ApiError(404, "Leave type not found")
+
+  if (body.endDate < body.startDate) throw new ApiError(422, "End date cannot be before start date")
+
+  // count calendar days excluding weekends (simple, documented policy)
+  const start = new Date(body.startDate)
+  const end = new Date(body.endDate)
+  let days = body.halfDay ? 0.5 : 0
+  for (let dt = new Date(start); dt <= end; dt.setDate(dt.getDate() + 1)) {
+    if (dt.getDay() !== 0 && dt.getDay() !== 6) days += body.halfDay ? 0 : 1
+  }
+  days = Math.round(days * 2) / 2
+  if (days <= 0) throw new ApiError(422, "Selected range contains no working days")
+
+  // balance check for paid types
+  const year = start.getFullYear()
+  const balance = await db.leaveBalance.findFirst({ where: { tenantId: tid, employeeId, leaveTypeId: lt.id, year } })
+  const used = balance?.used || 0
+  const entitled = (balance?.entitled || 0) + (balance?.carriedOver || 0)
+  if (lt.paid && days > entitled - used) {
+    throw new ApiError(409, `Insufficient ${lt.name} balance: ${entitled - used} day(s) remaining, requested ${days}.`)
+  }
+
+  const request = await db.leaveRequest.create({
+    data: {
+      tenantId: tid, employeeId, leaveTypeId: lt.id,
+      startDate: body.startDate, endDate: body.endDate, days,
+      reason: body.reason || null, status: "PENDING",
+    },
+  })
+  await auditTenant(tid, ctx.user, "leave.requested", { entityType: "LeaveRequest", entityId: request.id, meta: { employee: employee.employeeCode, days } })
+  await notifyTenantUsers(tid, {
+    toRoles: ["OWNER", "HR_ADMIN", "HR_MANAGER"],
+    title: "Leave request awaiting approval",
+    body: `${employee.firstName} ${employee.lastName} applied for ${lt.name} (${days} day(s)).`,
+    kind: "WARNING",
+    excludeEmail: ctx.user.email,
+  })
+  return ok({ ok: true, request, message: `Leave request submitted for ${days} day(s).` }, 201)
+})

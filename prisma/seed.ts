@@ -456,8 +456,8 @@ async function main() {
   ]
   const jobs: string[] = []
   for (const j of jobDefs) {
-    const { dept, ...rest } = j
-    const row = await db.jobOpening.create({ data: { tenantId: acme.id, ...rest, departmentId: depts[dept], hiringManagerId: dept === "Engineering" ? emps["Nair"] : dept === "Sales" ? emps["Kulkarni"] : emps["Sharma"] } })
+    const { dept, loc, min, max, desc, ...rest } = j
+    const row = await db.jobOpening.create({ data: { tenantId: acme.id, ...rest, location: loc, minSalary: min, maxSalary: max, description: desc, departmentId: depts[dept], hiringManagerId: dept === "Engineering" ? emps["Nair"] : dept === "Sales" ? emps["Kulkarni"] : emps["Sharma"] } })
     jobs.push(row.id)
   }
   const candDefs = [
@@ -654,8 +654,8 @@ async function main() {
     data: { slug: "northwind", name: "Northwind Trading Co.", status: "SUSPENDED", ownerName: "Daniel D'Souza", ownerEmail: "owner@northwind.com", provisionedAt: d(-420), createdAt: d(-420) },
   })
   const nwSub = await db.subscription.create({ data: { tenantId: nw.id, planId: plans.BUSINESS, status: "PAST_DUE", billingCycle: "ANNUAL", startedAt: d(-415), renewsAt: d(-12) } })
-  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0090", amount: 449 * 2 * 12, status: "PAID", provider: "RAZORPAY", description: "Business plan — annual (2 seats)", paidAt: d(-410) } })
-  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0103", amount: 449 * 2 * 12, status: "FAILED", provider: "RAZORPAY", description: "Business plan — annual renewal", failureReason: "Card declined — insufficient funds", createdAt: d(-12) } })
+  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0900", amount: 449 * 2 * 12, status: "PAID", provider: "RAZORPAY", description: "Business plan — annual (2 seats)", paidAt: d(-410) } })
+  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0903", amount: 449 * 2 * 12, status: "FAILED", provider: "RAZORPAY", description: "Business plan — annual renewal", failureReason: "Card declined — insufficient funds", createdAt: d(-12) } })
   await db.tenantUser.create({ data: { tenantId: nw.id, email: "owner@northwind.com", name: "Daniel D'Souza", passwordHash: hashPassword("Northwind@123"), role: "OWNER", status: "ACTIVE" } })
   const nwDept = await db.department.create({ data: { tenantId: nw.id, name: "General" } })
   await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E001", firstName: "Daniel", lastName: "D'Souza", email: "owner@northwind.com", joiningDate: fmt(d(-420)), departmentId: nwDept.id } })

@@ -1,0 +1,35 @@
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+import { notifyTenantUsers } from "@/lib/server/api"
+
+// attendance correction requests (HR approves)
+const schema = z.object({
+  status: z.enum(["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE"]).optional(),
+  checkInAt: z.string().optional().nullable(),
+  checkOutAt: z.string().optional().nullable(),
+  note: z.string().max(200).optional().nullable(),
+})
+
+export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
+  const ctx = await requireTenant(req, "attendance:write")
+  const { id } = await params
+  const tid = ctx.tenant.id
+  const rec = await db.attendanceRecord.findFirst({ where: { id, tenantId: tid } })
+  if (!rec) throw new ApiError(404, "Attendance record not found")
+  const body = await parseBody(req, schema)
+
+  const updated = await db.attendanceRecord.update({
+    where: { id },
+    data: {
+      ...(body.status ? { status: body.status } : {}),
+      ...(body.checkInAt !== undefined ? { checkInAt: body.checkInAt } : {}),
+      ...(body.checkOutAt !== undefined ? { checkOutAt: body.checkOutAt } : {}),
+      ...(body.note !== undefined ? { note: body.note } : {}),
+      correctedBy: ctx.user.email,
+    },
+  })
+  await auditTenant(tid, ctx.user, "attendance.corrected", { entityType: "AttendanceRecord", entityId: id, meta: { date: rec.date, employeeId: rec.employeeId } })
+  await notifyTenantUsers(tid, { toEmails: [ctx.user.email], title: "Attendance corrected", body: `Attendance for ${rec.date} was updated by ${ctx.user.name}.`, kind: "SUCCESS" })
+  return ok({ ok: true, record: updated })
+})
