@@ -8,7 +8,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button"
 import {
   Users, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target, Smartphone, BarChart3,
-  ArrowUp, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole,
+  ArrowUp, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole, Megaphone,
   Menu, X, Cpu, Factory, Briefcase, Store,
 } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
@@ -220,6 +220,73 @@ function DashboardMock() {
   )
 }
 
+// ---------- payslip artifact (compliance section) ----------
+// The one bold moment on the page: a real payslip computed exactly the way the
+// engine computes it — ceilings applied, employer share separated, version
+// stamp and audit line included. Every number reconciles with the statutory
+// rules shown further down (EPF 12% of ₹14,500 basic, ESIC stopped above the
+// ₹21,000 gross ceiling, PT ₹200, TDS nil under the rebate threshold).
+function PayslipMock() {
+  return (
+    <div aria-hidden="true" className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-16px_rgba(0,0,0,0.12)]">
+      <div className="flex flex-col gap-3 border-b border-stone-100 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-6">
+        <div>
+          <p className="text-[13px] font-medium text-stone-500">Payslip for October 2025</p>
+          <p className="mt-0.5 text-sm font-semibold text-stone-900">Ananya Sharma</p>
+          <p className="text-xs text-stone-500">Accounts Executive, Acme Industries</p>
+        </div>
+        <span className="self-start rounded-md bg-stone-100 px-2 py-1 text-[11px] font-medium text-stone-600 sm:shrink-0">Rule set v3, effective 1 Apr 2025</span>
+      </div>
+      <div className="grid sm:grid-cols-2 sm:divide-x sm:divide-stone-100">
+        <div className="px-5 py-4 sm:px-6">
+          <p className="text-xs font-medium text-stone-500">Earnings</p>
+          <dl className="mt-2.5 space-y-2">
+            <div className="flex items-start justify-between gap-4 text-[13px]"><dt className="text-stone-600">Basic</dt><dd className="tabular-nums text-stone-900">₹14,500</dd></div>
+            <div className="flex items-start justify-between gap-4 text-[13px]"><dt className="text-stone-600">HRA</dt><dd className="tabular-nums text-stone-900">₹7,250</dd></div>
+            <div className="flex items-start justify-between gap-4 text-[13px]"><dt className="text-stone-600">Special allowance</dt><dd className="tabular-nums text-stone-900">₹6,850</dd></div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-stone-100 pt-2 text-[13px]"><dt className="font-medium text-stone-900">Gross earnings</dt><dd className="font-semibold tabular-nums text-stone-900">₹28,600</dd></div>
+          </dl>
+        </div>
+        <div className="border-t border-stone-100 px-5 py-4 sm:border-t-0 sm:px-6">
+          <p className="text-xs font-medium text-stone-500">Deductions</p>
+          <dl className="mt-2.5 space-y-2">
+            <div className="flex items-start justify-between gap-4 text-[13px]">
+              <dt className="text-stone-600">EPF, employee share (12% of basic)</dt>
+              <dd className="shrink-0 tabular-nums text-stone-900">₹1,740</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4 text-[13px]">
+              <dt className="text-stone-600">ESIC<span className="block text-[11px] leading-snug text-stone-500">Gross is above the ₹21,000 ceiling</span></dt>
+              <dd className="shrink-0 tabular-nums text-stone-500">—</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4 text-[13px]">
+              <dt className="text-stone-600">Professional tax (Maharashtra)</dt>
+              <dd className="shrink-0 tabular-nums text-stone-900">₹200</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4 text-[13px]">
+              <dt className="text-stone-600">TDS, new regime<span className="block text-[11px] leading-snug text-stone-500">Annual income below the rebate threshold</span></dt>
+              <dd className="shrink-0 tabular-nums text-stone-500">₹0</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-stone-100 pt-2 text-[13px]">
+              <dt className="font-medium text-stone-900">Total deductions</dt>
+              <dd className="font-semibold tabular-nums text-stone-900">₹1,940</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <div className="border-t border-stone-200 px-5 py-4 sm:px-6">
+        <div className="flex items-baseline justify-between gap-4">
+          <p className="text-sm font-semibold text-stone-900">Net pay for October</p>
+          <p className="text-2xl font-semibold tabular-nums tracking-tight text-emerald-700">₹26,660</p>
+        </div>
+        <p className="mt-1.5 text-xs text-stone-500">The employer EPF of ₹1,740 is matched separately and paid to EPFO; it is never deducted from salary.</p>
+      </div>
+      <div className="border-t border-stone-100 bg-stone-50 px-5 py-3 sm:px-6">
+        <p className="text-[11px] leading-relaxed text-stone-500">Computed 31 Oct, 18:04 IST from rule set v3. Approved by Rohan Mehta (HR admin) and published to Ananya&apos;s self-service the same evening.</p>
+      </div>
+    </div>
+  )
+}
+
 export default function LandingPage({ navigate, session }: { navigate: (to: string) => void; session: Session | null }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -370,9 +437,9 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         <section id="product" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-              <div className="lg:col-span-5">
+              <div className="lg:order-2 lg:col-span-5">
                 <SectionLabel>Product</SectionLabel>
-                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Designed for HR teams, loved by employees</h2>
+                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Powerful for HR teams. Simple for everyone else.</h2>
                 <p className="mt-4 text-[15px] leading-relaxed text-stone-600">A calm, focused interface over serious machinery: tenant-isolated data, versioned payroll rules, granular role permissions and complete audit trails on every mutation.</p>
                 <ul className="mt-8 space-y-3 border-t border-stone-200 pt-6">
                   {[
@@ -389,7 +456,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   ))}
                 </ul>
               </div>
-              <div className="lg:col-span-7">
+              <div className="lg:order-1 lg:col-span-7">
                 <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
                   <div className="border-b border-stone-100 px-5 py-3.5">
                     <p className="text-[13px] font-medium text-stone-500">Inside the workspace</p>
@@ -399,6 +466,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                       { icon: Clock, t: "Daily attendance sheet", d: "One screen to mark, review and correct the whole organization's day." },
                       { icon: FileText, t: "Payslip generation", d: "Compute, approve and publish — employees download from self-service instantly." },
                       { icon: Bell, t: "Notification center", d: "Approvals, expiring documents and payroll events reach the right people." },
+                      { icon: Megaphone, t: "Announcements & documents", d: "Company-wide announcements and a document vault with per-role access." },
                     ].map((item) => (
                       <div key={item.t} className="flex items-start gap-4 px-5 py-4">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700">
@@ -482,20 +550,29 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
 
         {/* india compliance */}
         <section id="compliance" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
-          <div className="max-w-2xl">
-            <SectionLabel>India compliance</SectionLabel>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Statutory payroll that keeps up with the law</h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-stone-600">
-              EPF, ESIC, Professional Tax and TDS are <strong className="font-medium text-stone-800">versioned, effective-dated configuration</strong> — not
-              hardcoded rates. When a notification changes a slab, you update the rule the same day; every run is computed from the active version and printed
-              line-by-line on the payslip.
-            </p>
+          <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+            <div className="lg:col-span-5">
+              <SectionLabel>India compliance</SectionLabel>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Statutory payroll that keeps up with the law</h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-stone-600">
+                EPF, ESIC, Professional Tax and TDS are <strong className="font-medium text-stone-800">versioned, effective-dated configuration</strong> — not
+                hardcoded rates. When a notification changes a slab, you update the rule the same day; every run is computed from the active version and printed
+                line-by-line on the payslip.
+              </p>
+              <p className="mt-8 border-t border-stone-100 pt-4 text-xs leading-relaxed text-stone-500">
+                The payslip beside this text is a demo employee&apos;s October run, computed exactly the way the engine computes it. Watch where the rules bite:
+                EPF applies because basic sits inside the ₹15,000 ceiling, ESIC stops above ₹21,000 gross, and TDS lands at zero under the rebate threshold.
+              </p>
+            </div>
+            <div className="lg:col-span-7">
+              <PayslipMock />
+            </div>
           </div>
-          <div className="mt-12 border-t border-stone-200">
+          <div className="mt-16 border-t border-stone-200">
             {STATUTORY.map((s) => (
               <div key={s.code} className="grid gap-x-10 gap-y-3 border-b border-stone-100 py-6 lg:grid-cols-12">
                 <div className="lg:col-span-3">
-                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-800 ring-1 ring-emerald-600/20">{s.code}</span>
+                  <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600">{s.code}</span>
                   <h3 className="mt-2 text-[15px] font-semibold leading-snug text-stone-900">{s.name}</h3>
                 </div>
                 <ul className="space-y-1.5 lg:col-span-6">
@@ -507,11 +584,10 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </div>
             ))}
           </div>
-          <div className="mt-8 flex flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-8 rounded-lg border border-emerald-200 bg-emerald-50/60 p-5">
             <p className="text-sm leading-relaxed text-emerald-900">
-              Every payslip carries the full statutory breakup — employee and employer EPF, ESIC, PT and TDS — and every rule change is audit-logged with who changed it and when.
+              Every rule change is audit-logged with who changed it and when, and each payslip records the rule set version it was computed from.
             </p>
-            <span className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/20">GST-exclusive pricing, compliant invoicing</span>
           </div>
           <div className="mt-4">
             <p className="text-xs leading-relaxed text-stone-500">
@@ -546,8 +622,8 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="max-w-2xl">
               <SectionLabel>Pricing</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Simple plans that grow with your team</h2>
-              <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Start free. Upgrade when you need payroll, recruitment and analytics. Annual billing gives you two months free.</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Start free. Pay when payroll goes live.</h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Starter is free forever. Add payroll, recruitment and analytics when you need them; annual billing gives you two months free.</p>
             </div>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {PLANS.map((p) => (

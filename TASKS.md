@@ -290,3 +290,52 @@ generic chrome patterns the skill flags, not the committed identity.
 | Mobile 390px: scrollWidth 390 == viewport; footer bottom == 844 == viewport | pass |
 | dev.log: all 200s during flows; `bun run lint` clean | pass |
 | Compliance re-check: seed rules EPF 12%/₹15k, ESI 0.75/3.25%/₹21k, PT slabs, TDS slabs — config-driven | pass |
+
+## Landing page pass 3 — payslip artifact + rhythm + copy (this session)
+Per the frontend-design methodology: plan first, anti-generic review, then code,
+then screenshot self-review. Client-pinned stone+emerald/white direction kept.
+
+### Design plan (documented)
+- Palette unchanged: white canvas, stone-50 bands, stone-200 hairlines,
+  stone-600 secondary, emerald-700 sole accent, stone-900 final CTA band.
+- Boldness budget — ONE moment: the compliance section's new payslip artifact.
+  Everything else stays deliberately quiet.
+- Rhythm: product section flipped card-left/copy-right on lg (zigzag vs the
+  copy-left features and compliance sections).
+
+### Changes
+- [done] New PayslipMock artifact in compliance section: October payslip for a
+      demo employee computed exactly like the engine — Basic ₹14,500 (inside
+      EPF ceiling), EPF ₹1,740, ESIC "—" (gross above ₹21,000), PT ₹200,
+      TDS ₹0 (below rebate), net ₹26,660, employer EPF separated, rule-set
+      version stamp + audit line. Copy explains where the rules bite.
+- [done] Statutory code chips de-emeraldized to stone-100 (accent budget kept
+      for the payslip net-pay figure + compliance callout).
+- [done] Compliance banner rewritten to the audit-trail claim (artifact now
+      carries the statutory-breakup claim); redundant GST chip removed.
+- [done] Product section zigzag: card left / copy right on lg (order classes,
+      DOM keeps copy first for mobile reading order).
+- [done] Copy: "Designed for HR teams, loved by employees" (template cadence)
+      → "Powerful for HR teams. Simple for everyone else."; pricing h2
+      "Simple plans that grow with your team" (template phrase) → "Start free.
+      Pay when payroll goes live." with subcopy rewritten to match.
+- [done] Product workspace card gained a fourth row (Announcements & documents,
+      Megaphone icon) to resolve the dead-whitespace imbalance VLM flagged.
+
+### Fixes from VLM review rounds
+- [done] ESIC "—"/TDS "₹0" rows stone-400 → stone-500 (near-invisible before);
+      row alignment items-baseline → items-start for wrapped labels
+- [done] Payslip header stacks on mobile (badge below name block on 390px,
+      no crowding/orphan wraps); self-start badge on sm+
+- [done] Salary math verified by VLM: 14,500+7,250+6,850=28,600 gross;
+      1,740+200=1,940 deductions; net 26,660; EPF = 12% of 14,500 ✓
+
+### Verification (Agent Browser + VLM, this deployment)
+| Check | Result |
+| --- | --- |
+| Product section: card-left flip visible, 4 rows, bottoms align, no clipping | pass |
+| Payslip artifact: credible document, tabular right-aligned INR, math reconciles | pass |
+| Statutory table + callout: hairline rows, neutral chips, readable notes | pass |
+| Mobile 390px: payslip header stacks cleanly, no horizontal overflow (sw==cw==390) | pass |
+| Zero-value rows readable (stone-500), amounts edge-aligned | pass |
+| agent-browser errors/console clean; dev.log all 200s; bun lint clean | pass |
