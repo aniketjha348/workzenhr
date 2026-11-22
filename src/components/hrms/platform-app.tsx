@@ -135,7 +135,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
             {NAV_GROUPS.map((group) => (
               <div key={group.label ?? "overview"} className={group.label ? "mt-5" : undefined}>
                 {group.label && (
-                  <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-wide text-stone-500">{group.label}</p>
+                  <p className="mb-1 px-3 text-[11px] font-medium text-stone-500">{group.label}</p>
                 )}
                 {group.items.map((item) => {
                   const active = pageKey === item.key
@@ -158,7 +158,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
             ))}
           </nav>
           <div className="mx-3 mb-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">Signed in as</p>
+            <p className="text-[11px] font-medium text-stone-500">Signed in as</p>
             <p className="mt-1 truncate text-xs text-stone-700">{session?.user?.email}</p>
             <p className="truncate text-[11px] text-stone-500">{session?.user?.roleLabel}</p>
           </div>
@@ -209,9 +209,9 @@ function OverviewPage({ go }: { go: (r: string) => void }) {
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} />
-        <StatCard label="Live workspaces" value={s.active + s.trialing} sub={`${s.trialing} trialing · ${s.suspended} suspended · ${s.pastDue} past due`} />
+        <StatCard label="Live workspaces" value={s.active + s.trialing} sub={`${s.trialing} trialing, ${s.suspended} suspended, ${s.pastDue} past due`} />
         <StatCard label="Total employees" value={s.totalEmployees.toLocaleString("en-IN")} sub={`Across ${s.totalTenants} workspaces`} />
-        <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)} · ${s.totalEmployees.toLocaleString("en-IN")} seats`} />
+        <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)}, ${s.totalEmployees.toLocaleString("en-IN")} seats`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

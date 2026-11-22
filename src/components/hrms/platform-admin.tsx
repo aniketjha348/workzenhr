@@ -246,15 +246,15 @@ export function MonitoringPage() {
       <PageHeader title="Monitoring" description="System health, usage metrics and background job status." actions={<Button variant="outline" size="sm" className="border-stone-200 text-stone-700" onClick={refresh}>Refresh</Button>} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="rounded-lg border border-stone-200 bg-white p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">Overall status</p>
+          <p className="text-[13px] font-medium text-muted-foreground">Overall status</p>
           <p className={`mt-2 flex items-center gap-1.5 text-xl font-semibold tracking-tight ${data.health.status === "operational" ? "text-emerald-700" : "text-amber-700"}`}>
             <span className={`h-2 w-2 rounded-full ${data.health.status === "operational" ? "bg-emerald-600" : "bg-amber-600"}`} />
             {data.health.status}
           </p>
         </div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">Uptime</p><p className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{Math.floor(data.health.uptimeSeconds / 60)}m {data.health.uptimeSeconds % 60}s</p></div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">Active sessions</p><p className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{data.metrics.sessions}</p></div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">Memory / Node</p><p className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{data.metrics.memoryMB} MB · {data.metrics.nodeVersion.replace("v", "")}</p></div>
+        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-[13px] font-medium text-muted-foreground">Uptime</p><p className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{Math.floor(data.health.uptimeSeconds / 60)}m {data.health.uptimeSeconds % 60}s</p></div>
+        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-[13px] font-medium text-muted-foreground">Active sessions</p><p className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{data.metrics.sessions}</p></div>
+        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-[13px] font-medium text-muted-foreground">Memory</p><p className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{data.metrics.memoryMB} MB, Node {data.metrics.nodeVersion.replace("v", "")}</p></div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

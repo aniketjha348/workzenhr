@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Building2, Check, Loader2, LockKeyhole, Mail, User, ShieldCheck, ArrowRight, Globe, AlertTriangle, Eye, EyeOff } from "lucide-react"
+import { Building2, Check, Loader2, LockKeyhole, Mail, User, AlertTriangle, Eye, EyeOff } from "lucide-react"
 import { api, ApiClientError, mutate } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { WorkZenLogo } from "@/components/hrms/logo"
@@ -26,7 +26,6 @@ function AuthShell({ children, footer }: { children: React.ReactNode; footer?: R
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <WorkZenLogo onClick={() => { window.location.hash = "/" }} />
-          <p className="hidden text-xs text-stone-400 sm:block">{ROOT_DOMAIN} — multi-tenant HRMS</p>
         </div>
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-10">
@@ -117,7 +116,7 @@ export function WorkspaceFinderView({ navigate }: { navigate: (to: string) => vo
               <div className="min-h-[20px] text-xs" aria-live="polite">
                 {state.checking && slug && <span className="text-stone-400">Looking up {slug}.{ROOT_DOMAIN}…</span>}
                 {!state.checking && state.exists && (
-                  <span className="inline-flex items-center gap-1 text-emerald-700"><Check className="h-3.5 w-3.5" />{state.workspaceName} · {slug}.{ROOT_DOMAIN}</span>
+                  <span className="inline-flex items-center gap-1 text-emerald-700"><Check className="h-3.5 w-3.5" />{state.workspaceName}, {slug}.{ROOT_DOMAIN}</span>
                 )}
                 {!state.checking && slug && state.exists === false && (
                   <span className="text-stone-500">No workspace named “{slug}” yet. <button type="button" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="font-medium text-emerald-700 hover:underline">Start your free trial</button></span>
@@ -125,7 +124,7 @@ export function WorkspaceFinderView({ navigate }: { navigate: (to: string) => vo
               </div>
             </div>
             <Button type="submit" disabled={!state.exists} className="h-10 w-full bg-emerald-700 hover:bg-emerald-800">
-              Continue to sign in <ArrowRight className="ml-2 h-4 w-4" />
+              Continue to sign in
             </Button>
           </form>
 
@@ -135,7 +134,6 @@ export function WorkspaceFinderView({ navigate }: { navigate: (to: string) => vo
               {DEMO_HOSTS.map((d) => (
                 <button key={d.slug} onClick={() => navigate(hostUrl(tenantHost(d.slug), "/login"))} className="flex w-full items-center justify-between rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-left text-xs text-stone-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50">
                   <span><span className="font-medium text-stone-800">{d.name}</span><span className="ml-2 text-stone-400">{tenantHost(d.slug)}</span></span>
-                  <ArrowRight className="h-3.5 w-3.5 text-stone-400" />
                 </button>
               ))}
             </div>
@@ -143,8 +141,8 @@ export function WorkspaceFinderView({ navigate }: { navigate: (to: string) => vo
 
           <p className="mt-4 text-center text-sm text-stone-500">
             Platform administrator?{" "}
-            <button onClick={() => navigate(hostUrl(ADMIN_HOST, "/login"))} className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline">
-              Sign in at {ADMIN_HOST} <ShieldCheck className="h-3.5 w-3.5" />
+            <button onClick={() => navigate(hostUrl(ADMIN_HOST, "/login"))} className="font-medium text-emerald-700 hover:underline">
+              Sign in at {ADMIN_HOST}
             </button>
           </p>
         </CardContent>
@@ -214,17 +212,15 @@ export function LoginView({ navigate, mode, workspaceSlug }: { navigate: (to: st
           {isTenant ? (
             <>
               <CardTitle className="text-lg">Sign in to {workspaceName || `${workspaceSlug}.${ROOT_DOMAIN}`}</CardTitle>
-              <CardDescription className="flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-stone-400" />
-                {workspaceSlug}.{ROOT_DOMAIN} · a WorkZenHR workspace
+              <CardDescription>
+                Only {workspaceName || "this workspace"}&apos;s accounts can sign in on this address.
               </CardDescription>
             </>
           ) : (
             <>
               <CardTitle className="text-lg">Platform administration</CardTitle>
-              <CardDescription className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-stone-400" />
-                {ADMIN_HOST} · authorized personnel only — all access is audit-logged
+              <CardDescription>
+                Authorized personnel only. Every sign-in attempt is audit-logged.
               </CardDescription>
             </>
           )}

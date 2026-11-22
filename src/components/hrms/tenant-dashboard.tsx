@@ -64,12 +64,12 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
     <div className="space-y-5">
       <PageHeader
         title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"} — ${data.org.name}`}
-        description={`${t.total} employees · ${t.attendanceRate}% attendance (14d) · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`}
+        description={`${t.total} employees, ${t.attendanceRate}% attendance over the last 14 days`}
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total employees" value={t.total} sub={`${t.attendanceRate}% attendance (14d)`} onClick={() => go("employees")} />
-        <StatCard label="Present today" value={t.present} sub={t.total > 0 && t.present === 0 && t.absent === 0 ? <span className="font-medium text-emerald-700 underline-offset-2 hover:underline">{t.notMarked} to mark — open attendance</span> : `${t.absent} absent · ${t.notMarked} not marked`} onClick={() => go("attendance")} />
+        <StatCard label="Present today" value={t.present} sub={t.total > 0 && t.present === 0 && t.absent === 0 ? <span className="font-medium text-emerald-700 underline-offset-2 hover:underline">{t.notMarked} to mark — open attendance</span> : `${t.absent} absent, ${t.notMarked} not marked`} onClick={() => go("attendance")} />
         <StatCard label="On leave today" value={t.onLeave} sub="Approved leave spanning today" onClick={() => go("leave")} />
         <StatCard label="Pending approvals" value={data.pendingApprovals.leaves} sub={<span className="font-medium text-emerald-700 underline-offset-2 hover:underline">{data.pendingApprovals.interviews} interviews scheduled — review</span>} onClick={() => go("leave")} />
       </div>
@@ -113,7 +113,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
                   <EmployeeAvatar name={`${r.employee.firstName} ${r.employee.lastName}`} id={r.employee.employeeCode} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{r.employee.firstName} {r.employee.lastName}</p>
-                    <p className="text-xs tabular-nums text-stone-500">{r.leaveType.code} · {r.days}d from {fmtDate(r.startDate)}</p>
+                    <p className="text-xs tabular-nums text-stone-500">{r.leaveType.code}, {r.days}d from {fmtDate(r.startDate)}</p>
                   </div>
                 </li>
               ))}
@@ -132,7 +132,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
                 <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-stone-900">{b.name}</p>
-                    <p className="text-xs text-stone-500">{b.code} · {b.department || "—"}</p>
+                    <p className="text-xs text-stone-500">{b.code}, {b.department || "—"}</p>
                   </div>
                   <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-stone-600">{b.inDays === 0 ? "today" : `in ${b.inDays}d`}</span>
                 </li>
@@ -147,7 +147,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-stone-900">{a.name}</p>
-                    <p className="text-xs tabular-nums text-stone-500">{a.years} {a.years === 1 ? "year" : "years"} · {a.code}</p>
+                    <p className="text-xs tabular-nums text-stone-500">{a.years} {a.years === 1 ? "year" : "years"}, {a.code}</p>
                   </div>
                   <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-stone-600">in {a.inDays}d</span>
                 </li>

@@ -1,12 +1,15 @@
 "use client"
-// Marketing website — premium minimalist SaaS design (Linear/Stripe-inspired):
-// white canvas, stone neutrals, single emerald accent, CSS-only scroll reveals.
+// Marketing website — premium minimalist design (Linear/Stripe-inspired):
+// white canvas, stone neutrals, single emerald accent. One orchestrated
+// load-reveal in the hero; everything below the fold is deliberately still.
+// No tracked-out caps eyebrows, no decorative arrows on CTAs, no middle-dot
+// meta strings — sentence-case labels and plain sentences carry the chrome.
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import {
   Users, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target, Smartphone, BarChart3,
-  ArrowRight, ArrowUp, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole,
-  Menu, X, ChevronRight, Cpu, Factory, Briefcase, Store,
+  ArrowUp, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole,
+  Menu, X, Cpu, Factory, Briefcase, Store,
 } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
@@ -16,14 +19,11 @@ import { Reveal } from "@/components/hrms/primitives"
 import { FAQS } from "@/lib/marketing-content"
 import { ADMIN_HOST, WWW_HOST, hostUrl, tenantHost } from "@/lib/host"
 
-// Eyebrow label above section headings — numbered marker + uppercase micro label.
-function Eyebrow({ index, children }: { index?: string; children: ReactNode }) {
-  return (
-    <p className="flex items-baseline gap-2.5 text-xs font-medium uppercase tracking-widest text-stone-500">
-      {index && <span className="tabular-nums text-emerald-700">{index}</span>}
-      <span>{children}</span>
-    </p>
-  )
+// Section label above headings — sentence case, quiet, wayfinding only.
+// (No tracked-out caps, no section numbers: the sections aren't sequences,
+// and numbered/caps eyebrows are the default chrome this design avoids.)
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <p className="text-[13px] font-medium text-stone-500">{children}</p>
 }
 
 
@@ -158,7 +158,7 @@ function DashboardMock() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold text-stone-900">October at a glance</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Updated 09:41 · IST</p>
+              <p className="mt-0.5 text-[11px] text-stone-500">Updated 09:41 IST</p>
             </div>
             <div className="h-7 w-20 rounded-md bg-emerald-600" />
           </div>
@@ -170,7 +170,7 @@ function DashboardMock() {
               { l: "Pending approvals", v: "3", t: "text-stone-900" },
             ].map((s) => (
               <div key={s.l} className="rounded-lg border border-stone-100 p-3">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-stone-500">{s.l}</p>
+                <p className="text-[11px] font-medium text-stone-500">{s.l}</p>
                 <p className={cn("mt-1.5 text-xl font-semibold tabular-nums", s.t)}>{s.v}</p>
               </div>
             ))}
@@ -178,7 +178,7 @@ function DashboardMock() {
           <div className="mt-4 grid gap-3 lg:grid-cols-5">
             <div className="rounded-lg border border-stone-100 p-3 lg:col-span-3">
               <div className="mb-3 flex items-center justify-between">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-stone-500">Attendance · last 14 days</p>
+                <p className="text-[11px] font-medium text-stone-500">Attendance (last 14 days)</p>
                 <span className="text-[10px] tabular-nums text-stone-500">84.6%</span>
               </div>
               <div className="flex h-24 items-end gap-1.5">
@@ -186,7 +186,7 @@ function DashboardMock() {
                   <div key={i} className={cn("flex-1 rounded-sm", i === 13 ? "bg-emerald-600" : "bg-stone-300")} style={{ height: `${h}%` }} />
                 ))}
               </div>
-              <div className="mt-1.5 flex justify-between border-t border-stone-100 pt-1.5 text-[9px] font-medium uppercase tracking-wider text-stone-400">
+              <div className="mt-1.5 flex justify-between border-t border-stone-100 pt-1.5 text-[9px] font-medium text-stone-400">
                 <span className="tabular-nums">Mon 7</span>
                 <span className="tabular-nums">Wed 9</span>
                 <span className="tabular-nums">Fri 11</span>
@@ -194,10 +194,10 @@ function DashboardMock() {
               </div>
             </div>
             <div className="rounded-lg border border-stone-100 p-3 lg:col-span-2">
-              <p className="text-[10px] font-medium uppercase tracking-wider text-stone-500">Payroll · October</p>
+              <p className="text-[11px] font-medium text-stone-500">Payroll (October)</p>
               <dl className="mt-2 space-y-1.5">
                 {[
-                  ["EPF — employee", "₹27,600"],
+                  ["EPF employee share", "₹27,600"],
                   ["ESIC", "₹4,120"],
                   ["Professional tax", "₹2,400"],
                   ["TDS", "₹18,908"],
@@ -255,7 +255,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
           <div className="hidden items-center gap-2 md:flex">
             {session?.authenticated ? (
               <Button size="sm" onClick={() => navigate(session.surface === "platform" ? hostUrl(ADMIN_HOST) : hostUrl(tenantHost(session.tenant?.slug || "")))} className="bg-emerald-700 hover:bg-emerald-800">
-                Open workspace <ChevronRight className="ml-1 h-4 w-4" />
+                Open workspace
               </Button>
             ) : (
               <>
@@ -276,7 +276,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
             <div className="mt-2 flex gap-2 border-t border-stone-100 pt-3">
               {session?.authenticated ? (
                 <Button size="sm" className="h-11 flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate(session.surface === "platform" ? hostUrl(ADMIN_HOST) : hostUrl(tenantHost(session.tenant?.slug || ""))) }}>
-                  Open workspace <ChevronRight className="ml-1 h-4 w-4" />
+                  Open workspace
                 </Button>
               ) : (
                 <>
@@ -294,12 +294,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         <section id="top" className="relative">
           <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 sm:pt-28">
             <Reveal className="max-w-3xl">
-              <p className="text-xs font-medium uppercase tracking-widest text-emerald-700">
-                Multi-tenant HRMS · organization-isolated workspaces
+              <p className="text-sm font-medium text-stone-500">
+                Multi-tenant HRMS for Indian organizations
               </p>
               <h1 className="mt-5 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-stone-900 sm:text-6xl">
-                HR operations that run themselves —{" "}
-                <span className="text-emerald-700">down to the payslip</span>
+                HR operations that run themselves, right down to the payslip.
               </h1>
               <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
                 WorkZenHR gives every organization its own secure workspace for employees, attendance,
@@ -307,13 +306,13 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-700 px-6 text-[15px] hover:bg-emerald-800">
-                  Get started free <ArrowRight className="ml-2 h-4 w-4" />
+                  Get started free
                 </Button>
                 <Button size="lg" variant="outline" onClick={() => go("product")} className="h-11 border-stone-300 px-6 text-[15px] text-stone-700 hover:bg-stone-50">
                   See the product
                 </Button>
               </div>
-              <p className="mt-5 text-xs text-stone-500">Free Starter plan · No credit card · Provisioned in under a minute</p>
+              <p className="mt-5 text-xs text-stone-500">Free Starter plan, no credit card. Workspaces provision in under a minute.</p>
             </Reveal>
             <Reveal delayMs={80} className="mt-16">
               <DashboardMock />
@@ -324,8 +323,8 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         {/* trusted by */}
         <section className="border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-            <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs font-medium uppercase tracking-widest text-stone-500">Workspaces running on WorkZenHR</p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[13px] font-medium text-stone-500">Workspaces running on WorkZenHR</p>
               <div className="flex flex-col items-start gap-2 sm:items-end">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   {["Acme Industries", "Technova Labs", "Northwind Trading"].map((name, i) => (
@@ -338,30 +337,30 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                 </div>
                 <p className="text-xs text-stone-500">Demo workspaces included in this deployment — sign up to add yours.</p>
               </div>
-            </Reveal>
+            </div>
           </div>
         </section>
 
         {/* features */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-            <Reveal className="lg:col-span-5">
-              <Eyebrow index="01">Features</Eyebrow>
+            <div className="lg:col-span-5">
+              <SectionLabel>Features</SectionLabel>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Every module your HR team runs on, one system</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">From the first offer letter to every month-end payroll — with permissions that keep sensitive data exactly where it belongs.</p>
               <p className="mt-8 border-t border-stone-100 pt-4 text-xs leading-relaxed text-stone-500">
                 Eight modules, one workspace. Core HR, attendance and leave run on every plan; payroll, recruitment and performance unlock as you grow.
               </p>
-            </Reveal>
+            </div>
             <div className="grid gap-x-10 sm:grid-cols-2 lg:col-span-7">
-              {FEATURES.map((f, i) => (
-                <Reveal key={f.title} delayMs={(i % 2) * 40} className="border-t border-stone-200 py-5">
+              {FEATURES.map((f) => (
+                <div key={f.title} className="border-t border-stone-200 py-5">
                   <div className="flex items-center gap-2.5">
                     <f.icon className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                     <h3 className="text-[15px] font-semibold text-stone-900">{f.title}</h3>
                   </div>
                   <p className="mt-2 text-[13px] leading-relaxed text-stone-600">{f.desc}</p>
-                </Reveal>
+                </div>
               ))}
             </div>
           </div>
@@ -371,8 +370,8 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         <section id="product" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-              <Reveal className="lg:col-span-5">
-                <Eyebrow index="02">Product</Eyebrow>
+              <div className="lg:col-span-5">
+                <SectionLabel>Product</SectionLabel>
                 <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Designed for HR teams, loved by employees</h2>
                 <p className="mt-4 text-[15px] leading-relaxed text-stone-600">A calm, focused interface over serious machinery: tenant-isolated data, versioned payroll rules, granular role permissions and complete audit trails on every mutation.</p>
                 <ul className="mt-8 space-y-3 border-t border-stone-200 pt-6">
@@ -389,11 +388,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                     </li>
                   ))}
                 </ul>
-              </Reveal>
-              <Reveal delayMs={80} className="lg:col-span-7">
+              </div>
+              <div className="lg:col-span-7">
                 <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
                   <div className="border-b border-stone-100 px-5 py-3.5">
-                    <p className="text-xs font-medium uppercase tracking-widest text-stone-500">Inside the workspace</p>
+                    <p className="text-[13px] font-medium text-stone-500">Inside the workspace</p>
                   </div>
                   <div className="divide-y divide-stone-100">
                     {[
@@ -417,25 +416,25 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                     <p className="text-[13px] leading-relaxed text-emerald-900">Cross-tenant isolation is enforced server-side and verified — one workspace can never read another&apos;s data.</p>
                   </div>
                 </div>
-              </Reveal>
+              </div>
             </div>
           </div>
         </section>
 
         {/* how it works */}
         <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
-          <Reveal className="max-w-2xl">
-            <Eyebrow index="03">How it works</Eyebrow>
+          <div className="max-w-2xl">
+            <SectionLabel>How it works</SectionLabel>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">From signup to salary day, without the busywork</h2>
             <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Three steps and you are live — every step below maps to a real, working flow in this deployment.</p>
-          </Reveal>
+          </div>
           <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
             {STEPS.map((s, i) => (
-              <Reveal key={s.title} delayMs={i * 40}>
-                <span className="text-sm font-semibold tabular-nums text-emerald-700">{String(i + 1).padStart(2, "0")}</span>
+              <div key={s.title}>
+                <span className="text-base font-semibold tabular-nums text-emerald-700" aria-hidden="true">{i + 1}.</span>
                 <h3 className="mt-3 text-[15px] font-semibold text-stone-900">{s.title}</h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-stone-600">{s.desc}</p>
-              </Reveal>
+              </div>
             ))}
           </div>
         </section>
@@ -443,20 +442,20 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         {/* benefits */}
         <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-            <Reveal className="lg:col-span-4">
-              <Eyebrow index="04">Why WorkZenHR</Eyebrow>
+            <div className="lg:col-span-4">
+              <SectionLabel>Why WorkZenHR</SectionLabel>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Built like infrastructure, not like a spreadsheet</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">The properties that carry across every module — isolation, sane defaults, real permissions, and compliance you can audit.</p>
-            </Reveal>
+            </div>
             <div className="lg:col-span-8">
-              {BENEFITS.map((b, i) => (
-                <Reveal key={b.title} delayMs={i * 40} className="flex gap-4 border-t border-stone-200 py-6">
+              {BENEFITS.map((b) => (
+                <div key={b.title} className="flex gap-4 border-t border-stone-200 py-6">
                   <b.icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-700" aria-hidden="true" />
                   <div>
                     <h3 className="text-[15px] font-semibold text-stone-900">{b.title}</h3>
                     <p className="mt-1 text-[13px] leading-relaxed text-stone-600">{b.desc}</p>
                   </div>
-                </Reveal>
+                </div>
               ))}
             </div>
           </div>
@@ -465,17 +464,17 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         {/* solutions */}
         <section id="solutions" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <Reveal className="max-w-2xl">
-              <Eyebrow index="05">Solutions</Eyebrow>
+            <div className="max-w-2xl">
+              <SectionLabel>Solutions</SectionLabel>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Tuned for how your industry actually works</h2>
-            </Reveal>
+            </div>
             <div className="mt-12 grid gap-x-12 sm:grid-cols-2">
-              {SOLUTIONS.map((s, i) => (
-                <Reveal key={s.title} delayMs={(i % 4) * 40} className="border-t border-stone-300 py-6">
+              {SOLUTIONS.map((s) => (
+                <div key={s.title} className="border-t border-stone-300 py-6">
                   <s.icon className="h-4 w-4 text-stone-700" aria-hidden="true" />
                   <h3 className="mt-3 text-[15px] font-semibold text-stone-900">{s.title}</h3>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-stone-600">{s.desc}</p>
-                </Reveal>
+                </div>
               ))}
             </div>
           </div>
@@ -483,18 +482,18 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
 
         {/* india compliance */}
         <section id="compliance" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
-          <Reveal className="max-w-2xl">
-            <Eyebrow index="06">India compliance</Eyebrow>
+          <div className="max-w-2xl">
+            <SectionLabel>India compliance</SectionLabel>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Statutory payroll that keeps up with the law</h2>
             <p className="mt-4 text-[15px] leading-relaxed text-stone-600">
               EPF, ESIC, Professional Tax and TDS are <strong className="font-medium text-stone-800">versioned, effective-dated configuration</strong> — not
               hardcoded rates. When a notification changes a slab, you update the rule the same day; every run is computed from the active version and printed
               line-by-line on the payslip.
             </p>
-          </Reveal>
+          </div>
           <div className="mt-12 border-t border-stone-200">
-            {STATUTORY.map((s, i) => (
-              <Reveal key={s.code} delayMs={i * 40} className="grid gap-x-10 gap-y-3 border-b border-stone-100 py-6 lg:grid-cols-12">
+            {STATUTORY.map((s) => (
+              <div key={s.code} className="grid gap-x-10 gap-y-3 border-b border-stone-100 py-6 lg:grid-cols-12">
                 <div className="lg:col-span-3">
                   <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-800 ring-1 ring-emerald-600/20">{s.code}</span>
                   <h3 className="mt-2 text-[15px] font-semibold leading-snug text-stone-900">{s.name}</h3>
@@ -505,29 +504,29 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   ))}
                 </ul>
                 <p className="text-xs leading-relaxed text-stone-500 lg:col-span-3">{s.note}</p>
-              </Reveal>
+              </div>
             ))}
           </div>
-          <Reveal className="mt-8 flex flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-8 flex flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm leading-relaxed text-emerald-900">
               Every payslip carries the full statutory breakup — employee and employer EPF, ESIC, PT and TDS — and every rule change is audit-logged with who changed it and when.
             </p>
-            <span className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/20">GST-exclusive pricing · compliant invoicing</span>
-          </Reveal>
-          <Reveal className="mt-4">
+            <span className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/20">GST-exclusive pricing, compliant invoicing</span>
+          </div>
+          <div className="mt-4">
             <p className="text-xs leading-relaxed text-stone-500">
               Compliance note: default slabs ship with FY 2025-26 values. Payroll requires a compliance review before production go-live — slabs change every fiscal year and PT varies by state.
             </p>
-          </Reveal>
+          </div>
         </section>
 
         {/* integrations */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <Reveal className="max-w-2xl">
-            <Eyebrow index="07">Integrations</Eyebrow>
+          <div className="max-w-2xl">
+            <SectionLabel>Integrations</SectionLabel>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Connects with your stack</h2>
-          </Reveal>
-          <Reveal delayMs={80} className="mt-12 border-t border-stone-200">
+          </div>
+          <div className="mt-12 border-t border-stone-200">
             <ul className="divide-y divide-stone-100">
               {INTEGRATIONS.map((it) => (
                 <li key={it.name} className="flex flex-col gap-1 py-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8">
@@ -535,26 +534,25 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                     <p className="text-sm font-semibold text-stone-900">{it.name}</p>
                     <p className="mt-0.5 text-[13px] text-stone-600">{it.desc}</p>
                   </div>
-                  <span className={cn("shrink-0 text-[11px] font-medium uppercase tracking-widest sm:text-right", it.tag === "Available" ? "text-emerald-700" : "text-stone-500")}>{it.tag}</span>
+                  <span className={cn("shrink-0 text-xs font-medium sm:text-right", it.tag === "Available" ? "text-emerald-700" : "text-stone-500")}>{it.tag}</span>
                 </li>
               ))}
             </ul>
-          </Reveal>
+          </div>
         </section>
 
         {/* pricing */}
         <section id="pricing" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <Reveal className="max-w-2xl">
-              <Eyebrow index="08">Pricing</Eyebrow>
+            <div className="max-w-2xl">
+              <SectionLabel>Pricing</SectionLabel>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Simple plans that grow with your team</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Start free. Upgrade when you need payroll, recruitment and analytics. Annual billing gives you two months free.</p>
-            </Reveal>
+            </div>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {PLANS.map((p, i) => (
-                <Reveal
+              {PLANS.map((p) => (
+                <div
                   key={p.code}
-                  delayMs={i * 40}
                   className={cn(
                     "flex flex-col rounded-lg border bg-white p-6 shadow-sm",
                     p.popular ? "border-emerald-600 ring-1 ring-emerald-600" : "border-stone-200",
@@ -585,23 +583,23 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   >
                     {p.cta}
                   </Button>
-                </Reveal>
+                </div>
               ))}
             </div>
-            <Reveal className="mt-6">
+            <div className="mt-6">
               <p className="text-xs text-stone-500">Prices in INR, exclusive of GST. Enterprise supports custom domains and SSO.</p>
-            </Reveal>
+            </div>
           </div>
         </section>
 
         {/* FAQ */}
         <section id="faq" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
-            <Reveal className="lg:col-span-4">
-              <Eyebrow index="09">FAQ</Eyebrow>
+            <div className="lg:col-span-4">
+              <SectionLabel>FAQ</SectionLabel>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Questions, answered</h2>
-            </Reveal>
-            <Reveal delayMs={80} className="lg:col-span-8">
+            </div>
+            <div className="lg:col-span-8">
               <Accordion type="single" collapsible className="w-full">
                 {FAQS.map((f, i) => (
                   <AccordionItem key={i} value={`q-${i}`} className="border-b-stone-200">
@@ -610,7 +608,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   </AccordionItem>
                 ))}
               </Accordion>
-            </Reveal>
+            </div>
           </div>
         </section>
 
@@ -618,22 +616,22 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         <section className="border-t border-stone-100 bg-stone-900">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-              <Reveal className="max-w-2xl">
-                <h2 className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  Your HR, organized by tomorrow morning
-                </h2>
-                <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-300">
-                  Create your organization, pick your workspace address and invite your team. WorkZenHR handles the rest.
-                </p>
-              </Reveal>
-              <Reveal delayMs={80} className="flex flex-col gap-3 sm:flex-row">
-                <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-700">
-                  Create your workspace <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
+            <div className="max-w-2xl">
+              <h2 className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                Your HR, organized by tomorrow morning
+              </h2>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-300">
+                Create your organization, pick your workspace address and invite your team. WorkZenHR handles the rest.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-700">
+                Create your workspace
+              </Button>
                 <Button size="lg" variant="outline" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="h-11 border-stone-600 bg-transparent px-6 text-[15px] text-stone-100 hover:bg-stone-800 hover:text-white">
                   Log in to an existing workspace
                 </Button>
-              </Reveal>
+              </div>
             </div>
           </div>
         </section>
@@ -654,7 +652,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               { h: "Workspace", links: [["Log in", hostUrl(WWW_HOST, "/login")], ["Start free trial", hostUrl(WWW_HOST, "/signup")], ["Platform administration", hostUrl(ADMIN_HOST, "/login")]] },
             ].map((col) => (
               <div key={col.h}>
-                <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">{col.h}</p>
+                <p className="text-[13px] font-semibold text-stone-700">{col.h}</p>
                 <ul className="mt-3 space-y-2">
                   {col.links.map(([label, target]) => (
                     <li key={label}>
@@ -671,7 +669,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </div>
             ))}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">Trust</p>
+              <p className="text-[13px] font-semibold text-stone-700">Trust</p>
               <ul className="mt-3 space-y-2.5 text-sm text-stone-600">
                 {[
                   { icon: LockKeyhole, label: "Tenant-isolated data" },
@@ -688,9 +686,9 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
             </div>
           </div>
           <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-stone-100 pt-6 sm:flex-row">
-            <p className="text-xs text-stone-500">© {new Date().getFullYear()} WorkZenHR · A multi-tenant HRMS SaaS platform</p>
+            <p className="text-xs text-stone-500">© {new Date().getFullYear()} WorkZenHR. A multi-tenant HRMS for Indian organizations.</p>
             <div className="flex items-center gap-4 text-xs text-stone-500">
-              <span>India · GST-ready invoicing</span>
+              <span>GST-ready invoicing for Indian payroll</span>
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" })}

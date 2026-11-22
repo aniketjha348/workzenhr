@@ -225,3 +225,68 @@ access) and the tokens/components can be synced in a follow-up pass.
 | VLM QA tenant dashboard: FAIL → fixes → PASS (icon tiles removed, palette clean, chart value labels) | pass |
 | VLM QA platform dashboard: FAIL → fixes → PASS (clear stats, labeled charts, no overlays) | pass |
 | dev.log: all 200s, per-request compile 3–5ms warm, Prisma tenant-scoped | pass |
+
+## Frontend-design calibration pass (latest session)
+
+Applied the frontend-design skill's tell list to all three surfaces. Palette
+(white + stone + single emerald) and type system kept — the pass removed the
+generic chrome patterns the skill flags, not the committed identity.
+
+### Landing (de-telled)
+- [done] Numbered eyebrows 01–09 removed — sections are not sequences (skill:
+      numbered markers only for real sequences); numerals survive solely in
+      "How it works" steps as plain `1.` sequence markers
+- [done] ALL-CAPS tracked eyebrows → sentence-case `SectionLabel` (13px,
+      stone-500, no letter-spacing) across all 9 sections, trusted-by strip,
+      footer column headers, "Inside the workspace" panel
+- [done] Hero: caps eyebrow → sentence-case "Multi-tenant HRMS for Indian
+      organizations"; h1 accent-span + em-dash fragment removed → uniform
+      "HR operations that run themselves, right down to the payslip."
+- [done] Middle-dot meta strings → plain sentences (hero chips line,
+      compliance chip, footer copyright + region line, mock timestamps)
+- [done] Decorative →/› removed from all CTAs and nav buttons ("Get started
+      free", "Create your workspace", "Open workspace"); `Back to top` keeps
+      its direction icon (functional)
+- [done] Scattered fade-up entrances removed — one orchestrated hero moment
+      (copy, then mock 80ms later); every below-fold section is deliberately
+      still; also eliminates VLM blank-band false positives
+- [done] Hero product mock de-capped to match the real product's StatCard
+      vocabulary ("Employees", "Attendance (last 14 days)", "Payroll
+      (October)", "EPF employee share")
+
+### Auth surfaces
+- [done] `{ROOT_DOMAIN} — multi-tenant HRMS` em-dash fragment removed from
+      auth header (quiet chrome)
+- [done] Tenant sign-in description now states the security model: "Only
+      Acme's accounts can sign in on this address"; platform sign-in:
+      "Authorized personnel only. Every sign-in attempt is audit-logged."
+- [done] Finder result + arrows: `Continue to sign in →` arrow removed,
+      demo-row arrows removed, `Sign in at admin…` icon removed, result row
+      comma-joined
+
+### Tenant + platform surfaces
+- [done] Sidebar group labels de-capped in both shells (consistent 11px
+      stone-500 sentence case; was inconsistent tracking-widest vs wide)
+- [done] Platform Monitoring stat cards normalized to StatCard vocabulary
+      (13px sentence-case labels; "Memory: 1687 MB, Node 24.22.3")
+- [done] Narrative/stat metadata dot-joins → commas (tenant dashboard header
+      description + stat subs, platform overview stat subs, ESS punch line +
+      header description, leave balances rows, payslip header + footer note)
+- [done] Dense table-cell separators (e.g. "EMP009 · Sales") intentionally
+      kept — data separators inside a real data UI, not marketing meta chrome
+- [done] Metadata title made subject-true: "WorkZenHR — HR and payroll for
+      Indian organizations" (OG/Twitter synced)
+
+### Verification (Agent Browser, this deployment)
+| Check | Result |
+| --- | --- |
+| Landing hero: sentence-case label, uniform h1, arrow-free CTAs, mock sentence-case | pass |
+| Compliance section: hairline statutory table intact (EPF/ESIC/PT/TDS), no caps/numbers | pass |
+| Footer: sentence-case headers, sentence copyright, dark CTA arrow-free | pass |
+| Finder → acme host → tenant login (email+password only, scoped copy) | pass |
+| Tenant dashboard: de-capped groups, comma metas, chart + approvals intact | pass |
+| Platform login → console: comma stat subs, "Signed in as" clean, charts | pass |
+| Monitoring: StatCard-vocabulary cards ("Memory: 1687 MB, Node 24.22.3") | pass |
+| Mobile 390px: scrollWidth 390 == viewport; footer bottom == 844 == viewport | pass |
+| dev.log: all 200s during flows; `bun run lint` clean | pass |
+| Compliance re-check: seed rules EPF 12%/₹15k, ESI 0.75/3.25%/₹21k, PT slabs, TDS slabs — config-driven | pass |

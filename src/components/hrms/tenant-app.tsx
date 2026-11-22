@@ -191,7 +191,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
               <div key={g} className="mb-4">
-                <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-widest text-stone-500">{g}</p>
+                <p className="px-3 pb-1.5 text-[11px] font-medium text-stone-500">{g}</p>
                 {visibleNav.filter((n) => n.group === g).map((item) => (
                   <button
                     key={item.key}
@@ -291,11 +291,11 @@ function EssDashboard({ go }: { go: (r: string) => void }) {
       {/* greeting + punch actions */}
       <PageHeader
         title={`Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, ${e.firstName}`}
-        description={`${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${e.designation?.title || "—"} · ${e.department?.name || "—"}${e.manager ? ` · Reports to ${e.manager.firstName} ${e.manager.lastName}` : ""}`}
+        description={`${e.designation?.title || "—"}, ${e.department?.name || "—"}${e.manager ? `, reporting to ${e.manager.firstName} ${e.manager.lastName}` : ""}`}
         actions={(
           <div className="flex flex-col items-start gap-2 sm:items-end">
             <p className="text-[13px] tabular-nums text-stone-500">
-              {t?.checkInAt ? `Checked in ${t.checkInAt}` : "Not checked in"}{t?.checkOutAt ? ` · out ${t.checkOutAt}` : clockedIn ? " · on the clock" : ""}
+              {t?.checkInAt ? `Checked in ${t.checkInAt}` : "Not checked in"}{t?.checkOutAt ? `, out ${t.checkOutAt}` : clockedIn ? ", on the clock" : ""}
             </p>
             {!t?.checkInAt && <Button onClick={() => punch("check-in")} disabled={busy} className="bg-emerald-700 hover:bg-emerald-800">Check in</Button>}
             {clockedIn && <Button variant="outline" onClick={() => punch("check-out")} disabled={busy} className="border-stone-300">Check out</Button>}
@@ -340,7 +340,7 @@ function EssDashboard({ go }: { go: (r: string) => void }) {
             {data.leaveRequests.slice(0, 3).map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="truncate text-sm">{r.leaveType.name} · <span className="tabular-nums">{r.days}d</span></p>
+                  <p className="truncate text-sm">{r.leaveType.name}, <span className="tabular-nums">{r.days}d</span></p>
                   <p className="text-xs text-stone-500">from {fmtDate(r.startDate)}</p>
                 </div>
                 <StatusPill status={r.status} />

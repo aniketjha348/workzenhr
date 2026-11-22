@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "WorkZenHR — The modern HR platform for growing companies",
+    default: "WorkZenHR — HR and payroll for Indian organizations",
     template: "%s · WorkZenHR",
   },
   description:
@@ -26,14 +26,14 @@ export const metadata: Metadata = {
   icons: { icon: "/logo.svg" },
   robots: { index: true, follow: true },
   openGraph: {
-    title: "WorkZenHR — The modern HR platform for growing companies",
+    title: "WorkZenHR — HR and payroll for Indian organizations",
     description: "One platform for employees, attendance, leave, payroll, recruitment and performance.",
     siteName: "WorkZenHR",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "WorkZenHR — The modern HR platform for growing companies",
+    title: "WorkZenHR — HR and payroll for Indian organizations",
     description: "Employees, attendance, leave, Indian payroll, recruitment and performance — isolated per organization.",
   },
 }
