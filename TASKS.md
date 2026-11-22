@@ -161,3 +161,67 @@ zero logic changes.
 | Platform logout → admin host login; tenant logout → tenant host login | pass |
 | VLM QA of finder / tenant login / compliance section → fixes applied (password placeholder, visibility toggle, card title min-height) | pass |
 | `bun run lint` clean; dev.log: all API 200s, no runtime errors | pass |
+
+## Design-craft + build-speed pass (latest session)
+
+Goal: "no AI-slop UI from landing to tenant to platform admin" + fastest possible
+build/serve for autoscaling, with Figma as reference where accessible.
+
+**Figma status:** plugin is connected (account reachable), but no team_id or file
+key is accessible via the available tools, so no design file could be pulled.
+The design pass was executed directly against a Linear/Stripe-grade design
+system (single emerald accent + stone neutrals, editorial typography, hairline
+rhythm, tabular numerals). To pull a Figma file, share the file URL (or team
+access) and the tokens/components can be synced in a follow-up pass.
+
+### Performance / build-speed (code-splitting + config)
+- [done] Surface-level code-splitting in `app-root.tsx`: Landing / auth views /
+      PlatformApp / TenantApp are lazy chunks — a marketing visitor never
+      downloads or compiles the tenant workspace or platform console
+      (verified: resource list on `/` contains only the landing chunk; no
+      tenant/platform/recharts chunks, zero framer-motion)
+- [done] Page-level code-splitting inside both shells: every tenant HRMS module
+      and every platform admin page is its own lazy chunk (first-visit compile
+      + stream-in with skeleton fallback)
+- [done] framer-motion removed from the marketing critical path entirely —
+      replaced by a CSS-only `Reveal` primitive (IntersectionObserver +
+      `motion-reduce` support) in `primitives.tsx`
+- [done] `next.config.ts`: `optimizePackageImports` for lucide-react/recharts/
+      date-fns (barrel tree-shaking), `devIndicators: false` (no dev bubble),
+      `poweredByHeader: false`; `output: "standalone"` already set for the
+      fastest autoscaler cold start; Turbopack dev confirmed in log
+- [done] Toasts moved to bottom-right (no longer occlude header controls)
+
+### De-AI-slop design pass (3 parallel subagents + orchestrator fixes)
+- [done] Landing: de-centered editorial hero with concrete Indian-payroll
+      product mock (EPF/ESIC/PT/TDS → net pay in tabular ₹), numbered eyebrow
+      system (01–09), asymmetric 5/7 + 4/8 grids, hairline spec tables for
+      compliance/integrations, flat product panel, FAQ hairlines, plain
+      editorial numerals in How-it-works, date-labeled hero chart axis,
+      glassmorphism navbar removed
+- [done] Tenant shell + dashboard: white canvas, stone-100 hairline lists,
+      domain-specific sidebar groups, ESS dashboard on PageHeader/StatCard
+      primitives, engineered department chart (value labels, baseline,
+      stone-100 grid, emerald-600 bars), action-link stat subs, specific
+      header description (headcount · attendance · date)
+- [done] Platform console: grouped sidebar nav, emerald active state,
+      engineered charts (value labels, domain from 0, compact-money axis),
+      plan-distribution meters, changelog-style audit rows, de-generified
+      feature-flag labels, KPI subs as deltas/links, pluralization fix
+- [done] Palette normalization end-to-end: avatar fills restricted to
+      emerald/stone shades; status badges mapped to emerald/amber/rose/stone
+      only (sky/violet/teal/orange eliminated from format.ts)
+
+### Verification log (Agent Browser + VLM visual QA, this deployment)
+| Check | Result |
+| --- | --- |
+| Landing renders, 12 sections + compliance intact, no page errors | pass |
+| Marketing `/` resource audit: only landing chunk loaded, zero framer-motion | pass |
+| Tenant login → dashboard → Employees/Payroll/Recruitment lazy chunks | pass |
+| Platform login → dashboard → Organizations/Platform users/Monitoring chunks | pass |
+| Mobile 390px: no horizontal overflow; sticky footer on short page (footer bottom == viewport bottom) | pass |
+| `bun run lint` clean after all edits | pass |
+| VLM QA landing: VERDICT PASS (single-accent discipline, editorial craft, no slop patterns) | pass |
+| VLM QA tenant dashboard: FAIL → fixes → PASS (icon tiles removed, palette clean, chart value labels) | pass |
+| VLM QA platform dashboard: FAIL → fixes → PASS (clear stats, labeled charts, no overlays) | pass |
+| dev.log: all 200s, per-request compile 3–5ms warm, Prisma tenant-scoped | pass |

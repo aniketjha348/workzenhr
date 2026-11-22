@@ -38,7 +38,10 @@ export function initials(name: string): string {
   return name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()
 }
 
-const AVATAR_COLORS = ["bg-emerald-600", "bg-teal-600", "bg-cyan-700", "bg-amber-600", "bg-rose-600", "bg-violet-600", "bg-stone-600"]
+// Avatar fills stay inside the sanctioned palette families (emerald / stone
+// shades only — no reds, ambers, teals or off-palette hues) so people chips
+// read as a designed system rather than random pastel noise.
+const AVATAR_COLORS = ["bg-emerald-600", "bg-emerald-800", "bg-stone-600", "bg-stone-800"]
 export function avatarColor(seed: string): string {
   let h = 0
   for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 9973
@@ -50,33 +53,33 @@ export const STATUS_COLORS: Record<string, string> = {
   TRIALING: "bg-amber-50 text-amber-700 ring-amber-600/20",
   SUSPENDED: "bg-rose-50 text-rose-700 ring-rose-600/20",
   DELETED: "bg-stone-100 text-stone-500 ring-stone-400/20",
-  PAST_DUE: "bg-orange-50 text-orange-700 ring-orange-600/20",
+  PAST_DUE: "bg-amber-50 text-amber-700 ring-amber-600/20",
   CANCELLED: "bg-stone-100 text-stone-500 ring-stone-400/20",
   PENDING: "bg-amber-50 text-amber-700 ring-amber-600/20",
   APPROVED: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   REJECTED: "bg-rose-50 text-rose-700 ring-rose-600/20",
-  DRAFT: "bg-sky-50 text-sky-700 ring-sky-600/20",
+  DRAFT: "bg-stone-100 text-stone-600 ring-stone-400/20",
   PAID: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   COMPLETED: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  SCHEDULED: "bg-sky-50 text-sky-700 ring-sky-600/20",
+  SCHEDULED: "bg-stone-100 text-stone-600 ring-stone-400/20",
   OPEN: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   ON_HOLD: "bg-amber-50 text-amber-700 ring-amber-600/20",
   CLOSED: "bg-stone-100 text-stone-500 ring-stone-400/20",
   HIRED: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  OFFER: "bg-violet-50 text-violet-700 ring-violet-600/20",
-  INTERVIEW: "bg-sky-50 text-sky-700 ring-sky-600/20",
-  SCREENING: "bg-teal-50 text-teal-700 ring-teal-600/20",
+  OFFER: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  INTERVIEW: "bg-stone-100 text-stone-600 ring-stone-400/20",
+  SCREENING: "bg-stone-100 text-stone-600 ring-stone-400/20",
   APPLIED: "bg-stone-100 text-stone-600 ring-stone-400/20",
   REJECTED_APP: "bg-rose-50 text-rose-700 ring-rose-600/20",
   PRESENT: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   LATE: "bg-amber-50 text-amber-700 ring-amber-600/20",
   ABSENT: "bg-rose-50 text-rose-700 ring-rose-600/20",
-  LEAVE: "bg-violet-50 text-violet-700 ring-violet-600/20",
-  HALF_DAY: "bg-orange-50 text-orange-700 ring-orange-600/20",
+  LEAVE: "bg-stone-100 text-stone-600 ring-stone-400/20",
+  HALF_DAY: "bg-amber-50 text-amber-700 ring-amber-600/20",
   NOT_MARKED: "bg-stone-100 text-stone-500 ring-stone-400/20",
   ACHIEVED: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   AT_RISK: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  INVITED: "bg-sky-50 text-sky-700 ring-sky-600/20",
+  INVITED: "bg-amber-50 text-amber-700 ring-amber-600/20",
   FAILED: "bg-rose-50 text-rose-700 ring-rose-600/20",
   URGENT: "bg-rose-50 text-rose-700 ring-rose-600/20",
   HIGH: "bg-amber-50 text-amber-700 ring-amber-600/20",

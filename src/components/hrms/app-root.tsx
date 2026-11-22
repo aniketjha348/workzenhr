@@ -74,11 +74,28 @@ export function useHashRoute(): [string, (to: string) => void] {
 }
 
 // ---------------- app root ----------------
-import LandingPage from "@/components/hrms/landing"
-import { LoginView, SignupView, WorkspaceFinderView } from "@/components/hrms/auth-views"
-import PlatformApp from "@/components/hrms/platform-app"
-import TenantApp from "@/components/hrms/tenant-app"
+// Surface chunks are code-split: a marketing visitor never downloads or
+// compiles the tenant workspace or platform console (Recharts, tables and
+// all their weight live in their own chunks), and each surface bootstraps
+// independently — the single biggest win for first paint, dev compile time
+// per surface, and cold-start bundle cost when scaling.
+import dynamic from "next/dynamic"
 import { Spinner } from "@/components/hrms/spinner"
+
+function SurfaceLoader() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-white">
+      <Spinner size="lg" />
+    </div>
+  )
+}
+
+const LandingPage = dynamic(() => import("@/components/hrms/landing"), { loading: SurfaceLoader })
+const LoginView = dynamic(() => import("@/components/hrms/auth-views").then((m) => m.LoginView), { loading: SurfaceLoader })
+const WorkspaceFinderView = dynamic(() => import("@/components/hrms/auth-views").then((m) => m.WorkspaceFinderView), { loading: SurfaceLoader })
+const SignupView = dynamic(() => import("@/components/hrms/auth-views").then((m) => m.SignupView), { loading: SurfaceLoader })
+const PlatformApp = dynamic(() => import("@/components/hrms/platform-app"), { loading: SurfaceLoader })
+const TenantApp = dynamic(() => import("@/components/hrms/tenant-app"), { loading: SurfaceLoader })
 
 export default function AppRoot() {
   const [route, navigate] = useHashRoute()
