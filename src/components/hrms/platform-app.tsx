@@ -17,6 +17,7 @@ import {
   TrendingUp, Users, CircleCheck, CirclePause, Wallet, Menu, X, LogOut, Plus,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ADMIN_HOST, hostUrl, hostSubPath } from "@/lib/host"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 
 const NAV = [
@@ -35,21 +36,20 @@ type AdminRoute = string // "dashboard" | "tenants" | "tenants/<id>" | ...
 
 export default function PlatformApp({ navigate }: { navigate: (to: string) => void }) {
   const { session, logout } = useSessionStore()
-  const rawRoute = typeof window !== "undefined" ? window.location.hash.replace(/^#\/admin\/?/, "") : ""
+  const rawRoute = typeof window !== "undefined" ? hostSubPath(window.location.hash, ADMIN_HOST, "dashboard") : "dashboard"
   const [subRoute, setSubRoute] = useState<AdminRoute>(rawRoute || "dashboard")
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
     const onHash = () => {
-      const r = window.location.hash.replace(/^#\/admin\/?/, "")
-      setSubRoute(r || "dashboard")
+      setSubRoute(hostSubPath(window.location.hash, ADMIN_HOST, "dashboard"))
     }
     window.addEventListener("hashchange", onHash)
     return () => window.removeEventListener("hashchange", onHash)
   }, [])
 
   const go = (r: string) => {
-    window.location.assign(r === "dashboard" ? "#/admin" : `#/admin/${r}`)
+    window.location.assign(r === "dashboard" ? `#${ADMIN_HOST}` : `#${ADMIN_HOST}/${r}`)
     setSubRoute(r)
     setSidebarOpen(false)
   }
@@ -72,7 +72,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
               </span>
               <div className="leading-tight">
                 <p className="text-sm font-semibold">WorkZenHR <span className="font-normal text-stone-400">Platform</span></p>
-                <p className="text-[11px] text-stone-500">admin.workzenhr.io</p>
+                <p className="text-[11px] text-stone-500">admin.workzenhr.in</p>
               </div>
             </div>
           </div>
@@ -82,7 +82,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
             </Button>
             <div className="flex items-center gap-2 border-l border-stone-200 pl-3">
               <span className="hidden text-sm text-stone-700 sm:block">{session?.user?.name}</span>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-500" onClick={async () => { await logout(); navigate("/login?mode=platform") }} aria-label="Log out">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-500" onClick={async () => { await logout(); navigate(hostUrl(ADMIN_HOST, "/login")) }} aria-label="Log out">
                 <LogOut className="h-4 w-4" />
               </Button>
             </div>

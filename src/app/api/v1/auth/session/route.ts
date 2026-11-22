@@ -1,10 +1,29 @@
-import { getAuth } from "@/lib/server/auth"
+import { getAuth, resolveVirtualHost } from "@/lib/server/auth"
 import { permissionsFor as rbacPerms, ROLE_LABELS } from "@/lib/rbac"
 import { route, ok } from "@/lib/server/api"
 
+/**
+ * Session introspection, host-bound. A session is only reported for the host
+ * it belongs to — exactly like production subdomains, where each workspace
+ * sees its own session state:
+ *   - platform session → visible on admin host + marketing site
+ *   - tenant session   → visible on its own workspace host + marketing site
+ * Visiting another workspace's host always renders unauthenticated.
+ */
 export const GET = route(async (req) => {
   const ctx = await getAuth(req)
   if (!ctx) return ok({ authenticated: false, surface: null })
+
+  const host = resolveVirtualHost(req)
+
+  // Host-binding rules (only enforced when a virtual host is transported).
+  if (host.kind === "tenant") {
+    // On a workspace host, only a session of THAT workspace is valid.
+    if (ctx.kind !== "TENANT" || ctx.tenant.slug !== host.slug) {
+      return ok({ authenticated: false, surface: null })
+    }
+  }
+
   if (ctx.kind === "PLATFORM") {
     return ok({
       authenticated: true,

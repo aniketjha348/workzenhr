@@ -4,7 +4,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { getAuth, type PlatformCtx, type TenantCtx } from "./auth"
+import { getAuth, resolveVirtualHost, type PlatformCtx, type TenantCtx } from "./auth"
 import { can, type Permission } from "@/lib/rbac"
 
 export class ApiError extends Error {
@@ -43,6 +43,13 @@ export async function requirePlatform(req: Request, roles?: string[]): Promise<P
   if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
   if (ctx.kind !== "PLATFORM") throw new ApiError(403, "Platform administration access required", "FORBIDDEN")
   if (roles && !roles.includes(ctx.user.role)) throw new ApiError(403, "Insufficient platform privileges", "FORBIDDEN")
+  // Host binding: platform APIs are served only from the admin host. When no
+  // virtual-host transport is present (e.g. direct API tests) the legacy
+  // behavior applies — in production the Host header always exists.
+  const hk = resolveVirtualHost(req)
+  if (hk.kind === "tenant" || hk.kind === "www") {
+    throw new ApiError(403, "Platform APIs are only served from the admin host", "HOST_MISMATCH")
+  }
   return ctx
 }
 
@@ -51,8 +58,16 @@ export async function requireTenant(req: Request, perm?: Permission): Promise<Te
   if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
   if (ctx.kind !== "TENANT") throw new ApiError(403, "Tenant workspace access required", "FORBIDDEN")
   if (perm && !can(ctx.user.role, perm)) throw new ApiError(403, `You do not have permission for this action (${perm})`, "NO_PERMISSION")
-  // Anti-spoofing: any tenant identifier supplied by the client must match the
-  // server-resolved tenant (host header analog in production subdomain mode).
+  // Host binding: the session is only valid on its own workspace subdomain.
+  // A cookie stolen from another host (or a user hopping hosts) is rejected here.
+  const hk = resolveVirtualHost(req)
+  if (hk.kind === "tenant") {
+    assertTenantMatch(ctx, hk.slug)
+  } else if (hk.kind === "admin" || hk.kind === "www") {
+    throw new ApiError(403, "Workspace APIs are only served from the workspace host", "HOST_MISMATCH")
+  }
+  // Anti-spoofing: any OTHER tenant identifier supplied by the client must match
+  // the server-resolved tenant (host header analog in production subdomain mode).
   try {
     const url = new URL(req.url)
     const qSlug = url.searchParams.get("tenantSlug") || url.searchParams.get("workspace")

@@ -154,8 +154,8 @@ duplicate check plus the P2002 mapping to a friendly 409).
 
 ```
 Internet
-  |-- workzenhr.io            (marketing + app shell)
-  |-- *.workzenhr.io          (tenant workspaces, wildcard DNS)
+  |-- workzenhr.in            (marketing + app shell)
+  |-- *.workzenhr.in          (tenant workspaces, wildcard DNS)
   |        |
   |        v
   |   Caddy / Nginx (automatic wildcard TLS, HTTP->HTTPS, gzip/brotli)
@@ -202,7 +202,7 @@ simulated email/payment behavior rather than shipping live keys.
 |---|---|---|---|---|
 | Database | SQLite file (`db/custom.db`) | PostgreSQL + RLS | Zero-setup persistence in the constrained runtime; schema written portable | Swap `DATABASE_URL`, `prisma migrate`, enable RLS policies (DATABASE_DESIGN.md) |
 | Background jobs | In-process, synchronous (payroll runs inside the request) | Redis + BullMQ workers | No broker available in sandbox; volumes are demo-scale | Move run processing into a queue consumer; API returns `202 processing` |
-| Tenant hostnames | Hash routing (`#/app/*`) inside one origin | `{tenant}.workzenhr.io` + wildcard DNS/TLS; custom domains | Sandbox gateway exposes a single URL | Middleware hostname resolution (MULTI_TENANCY.md); no API changes — tenant context already comes from the session |
+| Tenant hostnames | Virtual-host layer: subdomains encoded in the hash (`#/acme.workzenhr.in/...`) and transported to APIs via the `X-WorkZenHR-Host` header (`src/lib/host.ts`) | `{tenant}.workzenhr.in` + wildcard DNS/TLS; custom domains | Sandbox gateway exposes a single URL | In production, drop the hash segment and the header — the real `Host` header feeds the same `classifyHost()`; login, sessions and all guards are already host-bound (login is host-scoped, sessions validate host↔tenant binding, `requireTenant`/`requirePlatform` enforce host match) |
 | Email | Simulated (invite/temp passwords surfaced in API responses) | Real SMTP + templates | No outbound mail in sandbox | Wire provider into provisioning/invite/leave/payroll notification points |
 | Payments | Manual payment recording (provider abstraction ready) | Razorpay live keys + webhooks | Demo environment | Implement webhook route; keep Payment model unchanged |
 | Storage | Local `db/storage/<tenantId>/` | S3-compatible signed URLs | Sandbox filesystem is durable enough for demo | Swap the document download stream for signed-URL redirect |

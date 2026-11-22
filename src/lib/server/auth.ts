@@ -6,6 +6,7 @@
 import { randomBytes } from "crypto"
 import { db } from "@/lib/db"
 import { verifyPassword } from "./passwords"
+import { classifyHost, HOST_HEADER, type HostKind } from "@/lib/host"
 
 export const SESSION_COOKIE = "mhr_session"
 const SESSION_TTL_DAYS = 7
@@ -72,6 +73,17 @@ export function safeJson(s: string | null | undefined): Record<string, unknown> 
   try { return s ? JSON.parse(s) : {} } catch { return {} }
 }
 
+/**
+ * Resolve the virtual host for a request.
+ * Sandbox: the client transports the hash-encoded subdomain in `X-WorkZenHR-Host`.
+ * Production: the real `Host` header carries the subdomain (this fallback already
+ * works — classifyHost parses hostnames identically).
+ */
+export function resolveVirtualHost(req: Request): HostKind {
+  const transport = req.headers.get(HOST_HEADER) || req.headers.get("host")
+  return classifyHost(transport)
+}
+
 // ---- login ----
 export interface LoginResult {
   ok: boolean
@@ -89,10 +101,12 @@ export async function loginPlatformUser(email: string, password: string, ip?: st
 }
 
 export async function loginTenantUser(email: string, password: string, workspaceSlug?: string, ip?: string): Promise<LoginResult> {
-  // If a workspace slug was provided it must match the user's actual tenant.
-  // Tenant context is ALWAYS resolved server-side from the user record.
+  // When a workspace slug is known (from the virtual host in production, or the
+  // hash-encoded host in the sandbox) the account MUST belong to that tenant.
+  // Tenant context is ALWAYS resolved server-side from the user record — never
+  // from client-supplied identifiers.
   const candidates = await db.tenantUser.findMany({ where: { email }, include: { tenant: true } })
-  const u = candidates[0]
+  const u = workspaceSlug ? candidates.find((c) => c.tenant.slug === workspaceSlug) : candidates[0]
   if (!u || !verifyPassword(password, u.passwordHash)) return { ok: false, reason: "INVALID" }
   if (u.status !== "ACTIVE") return { ok: false, reason: "SUSPENDED" }
   if (workspaceSlug && u.tenant.slug !== workspaceSlug) return { ok: false, reason: "TENANT_MISMATCH" }

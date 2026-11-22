@@ -361,7 +361,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
         <div className="flex items-start justify-between border-b border-stone-100 pb-5">
           <div>
             <p className="text-lg font-semibold text-stone-900">{data.org.name}</p>
-            <p className="text-xs text-stone-400">{data.org.slug}.workzenhr.io · Payslip for {periodLabel(p.payrollRun.period)}</p>
+            <p className="text-xs text-stone-400">{data.org.slug}.workzenhr.in · Payslip for {periodLabel(p.payrollRun.period)}</p>
           </div>
           <div className="text-right">
             <StatusPill status={p.payrollRun.status} />

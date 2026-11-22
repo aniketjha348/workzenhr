@@ -425,7 +425,7 @@ export function SettingsPage() {
         <div className="space-y-1"><Label>Registered address</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="border-stone-200" /></div>
         <div className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
           <span className="flex items-center gap-2 text-stone-600"><Network className="h-4 w-4" />Workspace address</span>
-          <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.io</code>
+          <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.in</code>
         </div>
         <div className="flex justify-end">
           <Button onClick={save} disabled={saving} className="bg-emerald-700 hover:bg-emerald-800">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>

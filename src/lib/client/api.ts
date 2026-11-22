@@ -1,6 +1,7 @@
 "use client"
 // API client + data-fetching hooks (fetch wrapper with typed errors)
 import { useCallback, useEffect, useRef, useState } from "react"
+import { HOST_HEADER, parseHash } from "@/lib/host"
 
 export class ApiClientError extends Error {
   constructor(public status: number, message: string, public code?: string, public data?: unknown) {
@@ -8,12 +9,26 @@ export class ApiClientError extends Error {
   }
 }
 
+/**
+ * Sandbox transport for the virtual host: when the hash encodes a subdomain
+ * (e.g. #/acme.workzenhr.in), every API call carries it in `X-WorkZenHR-Host`
+ * — the stand-in for the browser's Host header in production subdomain mode.
+ * Legacy path-only hashes send no header, matching pre-host behavior.
+ */
+function currentVirtualHost(): string | null {
+  if (typeof window === "undefined") return null
+  const { host, hostExplicit } = parseHash(window.location.hash)
+  return hostExplicit ? host : null
+}
+
 export async function api<T = unknown>(path: string, options: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, ...rest } = options
+  const vHost = currentVirtualHost()
   const res = await fetch(path, {
     ...rest,
     headers: {
       ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(vHost ? { [HOST_HEADER]: vHost } : {}),
       ...(rest.headers || {}),
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,

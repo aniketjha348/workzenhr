@@ -1,12 +1,17 @@
 "use client"
 // Session store (zustand) + tiny hash router + top-level AppRoot surface switcher.
-// Surfaces: marketing (#/), auth (#/login, #/signup), platform admin (#/admin/*),
-// tenant workspace (#/app/*). Only "/" exists as a real page route — the sandbox
-// gateway exposes a single URL, so surfaces are hash-routed (see ARCHITECTURE.md
-// for the production subdomain mapping).
+//
+// VIRTUAL-HOST MODEL (simulates production subdomains on a single origin):
+//   #/www.workzenhr.in          → marketing site, workspace finder (#/…/login), signup
+//   #/admin.workzenhr.in        → platform administration (guarded by platform session)
+//   #/{slug}.workzenhr.in       → tenant workspace (guarded by that tenant's session)
+//   #/{slug}.workzenhr.in/login → that workspace's sign-in page (email + password only)
+// Legacy paths (#/login, #/signup, #/admin, #/app, #/) are redirected to their
+// host equivalents on load. See src/lib/host.ts + ARCHITECTURE.md.
 import { create } from "zustand"
 import { useEffect, useState, useCallback } from "react"
 import { api } from "@/lib/client/api"
+import { parseHash, classifyHost, hostUrl, tenantHost, ADMIN_HOST, WWW_HOST } from "@/lib/host"
 
 export interface SessionUser {
   id: string; email: string; name: string; role: string; roleLabel?: string
@@ -70,7 +75,7 @@ export function useHashRoute(): [string, (to: string) => void] {
 
 // ---------------- app root ----------------
 import LandingPage from "@/components/hrms/landing"
-import { LoginView, SignupView } from "@/components/hrms/auth-views"
+import { LoginView, SignupView, WorkspaceFinderView } from "@/components/hrms/auth-views"
 import PlatformApp from "@/components/hrms/platform-app"
 import TenantApp from "@/components/hrms/tenant-app"
 import { Spinner } from "@/components/hrms/spinner"
@@ -81,7 +86,36 @@ export default function AppRoot() {
 
   useEffect(() => { load() }, [load])
 
-  if (loading) {
+  const { host, path } = parseHash(route)
+  const hk = classifyHost(host)
+
+  // ---- legacy path redirects (old bookmarks: #/login, #/signup, #/admin, #/app) ----
+  // ---- and unknown-host normalization (e.g. #/foo.example.com → www) ----
+  const needsRedirect =
+    (!route.includes(".") && (path === "/login" || path === "/signup" || path.startsWith("/admin") || path.startsWith("/app"))) ||
+    (route.includes(".") && hk.kind === "invalid")
+
+  useEffect(() => {
+    if (!needsRedirect || loading) return
+    if (route.includes(".") && hk.kind === "invalid") {
+      return navigate(hostUrl(WWW_HOST, path === "/" ? "/" : path))
+    }
+    if (path === "/login") return navigate(hostUrl(WWW_HOST, "/login"))
+    if (path === "/signup") return navigate(hostUrl(WWW_HOST, "/signup"))
+    if (path.startsWith("/admin")) {
+      const rest = path.replace(/^\/admin/, "")
+      return navigate(hostUrl(ADMIN_HOST, rest || "/"))
+    }
+    if (path.startsWith("/app")) {
+      // legacy #/app → the session's own workspace host (or the finder)
+      if (session?.authenticated && session.surface === "tenant" && session.tenant) {
+        return navigate(tenantHost(session.tenant.slug))
+      }
+      return navigate(hostUrl(WWW_HOST, "/login"))
+    }
+  }, [needsRedirect, loading, path, route, hk.kind, session, navigate])
+
+  if (loading || needsRedirect) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white">
         <Spinner size="lg" />
@@ -89,19 +123,22 @@ export default function AppRoot() {
     )
   }
 
-  const path = route.split("?")[0]
-
-  // guard: admin surface requires platform session
-  if (path.startsWith("/admin")) {
+  // ---------------- platform host: admin.workzenhr.in ----------------
+  if (hk.kind === "admin") {
+    if (path === "/login") return <LoginView navigate={navigate} mode="platform" />
     if (!session?.authenticated || session.surface !== "platform") return <LoginView navigate={navigate} mode="platform" />
     return <PlatformApp navigate={navigate} />
   }
-  // guard: tenant surface requires tenant session
-  if (path.startsWith("/app")) {
-    if (!session?.authenticated || session.surface !== "tenant") return <LoginView navigate={navigate} mode="tenant" />
+
+  // ---------------- tenant host: {slug}.workzenhr.in ----------------
+  if (hk.kind === "tenant") {
+    const ownsHost = session?.authenticated && session.surface === "tenant" && session.tenant?.slug === hk.slug
+    if (path === "/login" || !ownsHost) return <LoginView navigate={navigate} mode="tenant" workspaceSlug={hk.slug} />
     return <TenantApp navigate={navigate} />
   }
-  if (path === "/login") return <LoginView navigate={navigate} mode={new URLSearchParams(route.split("?")[1] || "").get("mode") === "platform" ? "platform" : "tenant"} />
+
+  // ---------------- marketing host: www.workzenhr.in ----------------
+  if (path === "/login") return <WorkspaceFinderView navigate={navigate} />
   if (path === "/signup") return <SignupView navigate={navigate} />
   return <LandingPage navigate={navigate} session={session} />
 }

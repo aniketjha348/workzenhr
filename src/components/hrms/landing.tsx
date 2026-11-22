@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import type { Session } from "@/components/hrms/app-root"
 import { WorkZenLogo } from "@/components/hrms/logo"
 import { FAQS } from "@/lib/marketing-content"
+import { ADMIN_HOST, WWW_HOST, hostUrl, tenantHost } from "@/lib/host"
 
 const fadeUp = {
   initial: { opacity: 0, y: 14 },
@@ -27,6 +28,7 @@ const NAV_SECTIONS = [
   { id: "features", label: "Features" },
   { id: "product", label: "Product" },
   { id: "how", label: "How it works" },
+  { id: "compliance", label: "Compliance" },
   { id: "solutions", label: "Solutions" },
   { id: "pricing", label: "Pricing" },
   { id: "faq", label: "FAQ" },
@@ -72,6 +74,31 @@ const INTEGRATIONS = [
   { name: "REST API", desc: "Versioned /api/v1 endpoints with scoped access", tag: "Available" },
 ]
 
+// Current FY default values shipped as versioned, editable PayrollRule rows —
+// the engine reads configuration, never hardcoded rates.
+const STATUTORY = [
+  {
+    code: "EPF", name: "Provident Fund (EPF)",
+    lines: ["Employee 12% of basic", "Employer 12% matched", "Wage ceiling ₹15,000/month"],
+    note: "Applicable when basic ≤ ceiling; employer share excludes pension split.",
+  },
+  {
+    code: "ESIC", name: "Employee State Insurance",
+    lines: ["Employee 0.75% of gross", "Employer 3.25%", "Gross ceiling ₹21,000/month"],
+    note: "Auto-applies below the ceiling; above it, contributions stop.",
+  },
+  {
+    code: "PT", name: "Professional Tax",
+    lines: ["State-wise slab configuration", "Example: ₹200 above ₹12,000 gross", "Per-state, per-month slabs"],
+    note: "Ship the default slab set, then configure your state exactly.",
+  },
+  {
+    code: "TDS", name: "TDS on salary (new regime)",
+    lines: ["FY 2025-26 slabs, 0–30%", "₹75,000 standard deduction", "Withheld monthly, shown on payslips"],
+    note: "Simplified annualization today; exemption declarations on the roadmap.",
+  },
+]
+
 const PLANS = [
   {
     code: "STARTER", name: "Starter", price: 0, unit: "forever", max: "Up to 10 employees",
@@ -109,7 +136,7 @@ function DashboardMock() {
         <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
         <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
         <span className="h-2.5 w-2.5 rounded-full bg-stone-200" />
-        <span className="ml-3 hidden rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-400 sm:block">acme.workzenhr.io</span>
+        <span className="ml-3 hidden rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-400 sm:block">acme.workzenhr.in</span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-[180px_1fr]">
         <div className="hidden border-r border-stone-100 p-3 md:block">
@@ -210,13 +237,13 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
           </nav>
           <div className="hidden items-center gap-2 md:flex">
             {session?.authenticated ? (
-              <Button size="sm" onClick={() => navigate(session.surface === "platform" ? "/admin" : "/app")} className="bg-emerald-700 hover:bg-emerald-800">
+              <Button size="sm" onClick={() => navigate(session.surface === "platform" ? hostUrl(ADMIN_HOST) : hostUrl(tenantHost(session.tenant?.slug || "")))} className="bg-emerald-700 hover:bg-emerald-800">
                 Open workspace <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
               <>
-                <Button variant="ghost" size="sm" onClick={() => navigate("/login")} className="text-stone-700 hover:text-stone-900">Log in</Button>
-                <Button size="sm" onClick={() => navigate("/signup")} className="bg-emerald-700 hover:bg-emerald-800">Start free trial</Button>
+                <Button variant="ghost" size="sm" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="text-stone-700 hover:text-stone-900">Log in</Button>
+                <Button size="sm" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="bg-emerald-700 hover:bg-emerald-800">Start free trial</Button>
               </>
             )}
           </div>
@@ -231,13 +258,13 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
             ))}
             <div className="mt-2 flex gap-2 border-t border-stone-100 pt-3">
               {session?.authenticated ? (
-                <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate(session.surface === "platform" ? "/admin" : "/app") }}>
+                <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate(session.surface === "platform" ? hostUrl(ADMIN_HOST) : hostUrl(tenantHost(session.tenant?.slug || ""))) }}>
                   Open workspace <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
               ) : (
                 <>
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => { setMenuOpen(false); navigate("/login") }}>Log in</Button>
-                  <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate("/signup") }}>Start free trial</Button>
+                  <Button variant="outline" size="sm" className="flex-1" onClick={() => { setMenuOpen(false); navigate(hostUrl(WWW_HOST, "/login")) }}>Log in</Button>
+                  <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800" onClick={() => { setMenuOpen(false); navigate(hostUrl(WWW_HOST, "/signup")) }}>Start free trial</Button>
                 </>
               )}
             </div>
@@ -263,7 +290,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                 leave, Indian payroll, recruitment and performance — with self-service your team actually enjoys using.
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Button size="lg" onClick={() => navigate("/signup")} className="h-11 bg-emerald-700 px-6 text-[15px] hover:bg-emerald-800">
+                <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-700 px-6 text-[15px] hover:bg-emerald-800">
                   Get started free <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
                 <Button size="lg" variant="outline" onClick={() => go("product")} className="h-11 border-stone-300 px-6 text-[15px] text-stone-700 hover:bg-stone-50">
@@ -429,6 +456,48 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
           </div>
         </section>
 
+        {/* india compliance */}
+        <section id="compliance" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+          <motion.div {...fade} className="max-w-2xl">
+            <p className="text-sm font-semibold text-emerald-700">India compliance</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Statutory payroll that keeps up with the law</h2>
+            <p className="mt-3 text-stone-600">
+              EPF, ESIC, Professional Tax and TDS are <strong className="font-medium text-stone-800">versioned, effective-dated configuration</strong> — not
+              hardcoded rates. When a notification changes a slab, you update the rule the same day; every run is computed from the active version and printed
+              line-by-line on the payslip.
+            </p>
+          </motion.div>
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STATUTORY.map((s) => (
+              <motion.div key={s.code} {...fade} className="flex flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold tracking-wide text-emerald-800 ring-1 ring-emerald-600/20">{s.code}</span>
+                  <span className="text-[11px] font-medium text-stone-400">versioned rule</span>
+                </div>
+                <h3 className="mt-3 min-h-[40px] text-[15px] font-semibold leading-snug">{s.name}</h3>
+                <ul className="mt-3 space-y-1.5">
+                  {s.lines.map((l) => (
+                    <li key={l} className="flex items-start gap-2 text-[13px] text-stone-700">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      {l}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 border-t border-stone-100 pt-3 text-xs leading-relaxed text-stone-500">{s.note}</p>
+              </motion.div>
+            ))}
+          </div>
+          <motion.div {...fade} className="mt-6 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-emerald-900">
+              Every payslip carries the full statutory breakup — employee and employer EPF, ESIC, PT and TDS — and every rule change is audit-logged with who changed it and when.
+            </p>
+            <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/20">GST-exclusive pricing · compliant invoicing</span>
+          </motion.div>
+          <motion.p {...fade} className="mt-4 text-xs leading-relaxed text-stone-500">
+            Compliance note: default slabs ship with FY 2025-26 values. Payroll requires a compliance review before production go-live — slabs change every fiscal year and PT varies by state.
+          </motion.p>
+        </section>
+
         {/* integrations */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <motion.div {...fade} className="max-w-2xl">
@@ -487,7 +556,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   <Button
                     className={cn("mt-6 w-full", p.popular ? "bg-emerald-700 hover:bg-emerald-800" : "border-stone-300 bg-white text-stone-800 hover:bg-stone-50")}
                     variant={p.popular ? "default" : "outline"}
-                    onClick={() => navigate(`/signup?plan=${p.code}`)}
+                    onClick={() => navigate(hostUrl(WWW_HOST, `/signup?plan=${p.code}`))}
                   >
                     {p.cta}
                   </Button>
@@ -528,10 +597,10 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               Create your organization, pick your workspace address and invite your team. WorkZenHR handles the rest.
             </motion.p>
             <motion.div {...fade} className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button size="lg" onClick={() => navigate("/signup")} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-500">
+              <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-500">
                 Create your workspace <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <Button size="lg" variant="outline" onClick={() => navigate("/login")} className="h-11 border-stone-500 bg-transparent px-6 text-[15px] text-stone-200 hover:bg-stone-800 hover:text-white">
+              <Button size="lg" variant="outline" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="h-11 border-stone-500 bg-transparent px-6 text-[15px] text-stone-200 hover:bg-stone-800 hover:text-white">
                 Log in to an existing workspace
               </Button>
             </motion.div>
@@ -551,7 +620,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
             </div>
             {[
               { h: "Product", links: [["Features", "features"], ["How it works", "how"], ["Pricing", "pricing"], ["FAQ", "faq"]] },
-              { h: "Workspace", links: [["Log in", "/login"], ["Start free trial", "/signup"], ["Platform administration", "/admin"]] },
+              { h: "Workspace", links: [["Log in", hostUrl(WWW_HOST, "/login")], ["Start free trial", hostUrl(WWW_HOST, "/signup")], ["Platform administration", hostUrl(ADMIN_HOST, "/login")]] },
             ].map((col) => (
               <div key={col.h}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{col.h}</p>

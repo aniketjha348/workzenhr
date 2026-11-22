@@ -81,9 +81,9 @@ async function main() {
       id: "global",
       data: JSON.stringify({
         brandName: "WorkZenHR",
-        supportEmail: "support@workzenhr.io",
-        rootDomain: "workzenhr.io",
-        email: { provider: "SMTP", fromAddress: "no-reply@workzenhr.io", configured: true },
+        supportEmail: "support@workzenhr.in",
+        rootDomain: "workzenhr.in",
+        email: { provider: "SMTP", fromAddress: "no-reply@workzenhr.in", configured: true },
         notifications: { leaveRequests: true, payrollEvents: true, announcements: true },
         featureFlags: { ess: true, recruitment: true, performance: true, documents: true, payrollIndia: true },
         maintenanceMode: false,
@@ -92,9 +92,9 @@ async function main() {
     update: {
       data: JSON.stringify({
         brandName: "WorkZenHR",
-        supportEmail: "support@workzenhr.io",
-        rootDomain: "workzenhr.io",
-        email: { provider: "SMTP", fromAddress: "no-reply@workzenhr.io", configured: true },
+        supportEmail: "support@workzenhr.in",
+        rootDomain: "workzenhr.in",
+        email: { provider: "SMTP", fromAddress: "no-reply@workzenhr.in", configured: true },
         notifications: { leaveRequests: true, payrollEvents: true, announcements: true },
         featureFlags: { ess: true, recruitment: true, performance: true, documents: true, payrollIndia: true },
         maintenanceMode: false,
@@ -117,23 +117,24 @@ async function main() {
 
   // ---------------- Platform users ----------------
   await db.platformUser.upsert({
-    where: { email: "admin@workzenhr.io" },
-    create: { email: "admin@workzenhr.io", name: "Ishaan Verma", passwordHash: hashPassword("SuperAdmin@123"), role: "SUPER_ADMIN", status: "ACTIVE" },
+    where: { email: "admin@workzenhr.in" },
+    create: { email: "admin@workzenhr.in", name: "Ishaan Verma", passwordHash: hashPassword("SuperAdmin@123"), role: "SUPER_ADMIN", status: "ACTIVE" },
     update: { passwordHash: hashPassword("SuperAdmin@123") },
   })
   await db.platformUser.upsert({
-    where: { email: "support@workzenhr.io" },
-    create: { email: "support@workzenhr.io", name: "Farah Khan", passwordHash: hashPassword("Support@123"), role: "SUPPORT", status: "ACTIVE" },
+    where: { email: "support@workzenhr.in" },
+    create: { email: "support@workzenhr.in", name: "Farah Khan", passwordHash: hashPassword("Support@123"), role: "SUPPORT", status: "ACTIVE" },
     update: { passwordHash: hashPassword("Support@123") },
   })
   await db.platformUser.upsert({
-    where: { email: "finance@workzenhr.io" },
-    create: { email: "finance@workzenhr.io", name: "Nikhil Bose", passwordHash: hashPassword("Finance@123"), role: "FINANCE", status: "ACTIVE" },
+    where: { email: "finance@workzenhr.in" },
+    create: { email: "finance@workzenhr.in", name: "Nikhil Bose", passwordHash: hashPassword("Finance@123"), role: "FINANCE", status: "ACTIVE" },
     update: { passwordHash: hashPassword("Finance@123") },
   })
 
   // remove platform users left over from the previous brand domain (rebrand cleanup)
   await db.platformUser.deleteMany({ where: { email: { endsWith: "@meridianhr.io" } } })
+  await db.platformUser.deleteMany({ where: { email: { endsWith: "@workzenhr.io" } } })
 
   // wipe previous data (idempotent reseed) — children before parents
   await db.platformAuditLog.deleteMany()
@@ -200,8 +201,8 @@ async function main() {
       },
     })
   }
-  await audit("admin@workzenhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", acme.slug, "acme")
-  await audit("finance@workzenhr.io", "FINANCE", "subscription.assigned", "Subscription", acmeSub.id, "acme")
+  await audit("admin@workzenhr.in", "SUPER_ADMIN", "tenant.created", "Tenant", acme.slug, "acme")
+  await audit("finance@workzenhr.in", "FINANCE", "subscription.assigned", "Subscription", acmeSub.id, "acme")
 
   // departments & designations
   const deptDefs = [
@@ -605,8 +606,8 @@ async function main() {
   const techSub = await db.subscription.create({
     data: { tenantId: tech.id, planId: plans.PROFESSIONAL, status: "TRIALING", billingCycle: "MONTHLY", startedAt: d(-5), trialEndsAt: d(9) },
   })
-  await audit("admin@workzenhr.io", "SUPER_ADMIN", "tenant.created", "Tenant", tech.slug, "technova")
-  await audit("admin@workzenhr.io", "SUPER_ADMIN", "subscription.assigned", "Subscription", techSub.id, "technova")
+  await audit("admin@workzenhr.in", "SUPER_ADMIN", "tenant.created", "Tenant", tech.slug, "technova")
+  await audit("admin@workzenhr.in", "SUPER_ADMIN", "subscription.assigned", "Subscription", techSub.id, "technova")
 
   const techDept = await db.department.create({ data: { tenantId: tech.id, name: "Product", description: "Product and engineering" } })
   for (const t of ["Founder", "Engineer", "Designer"]) await db.designation.create({ data: { tenantId: tech.id, title: t, level: t === "Founder" ? 10 : 4 } })
@@ -663,11 +664,11 @@ async function main() {
   const nwDept = await db.department.create({ data: { tenantId: nw.id, name: "General" } })
   await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E001", firstName: "Daniel", lastName: "D'Souza", email: "owner@northwind.com", joiningDate: fmt(d(-420)), departmentId: nwDept.id } })
   await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E002", firstName: "Maria", lastName: "Lobo", email: "maria@northwind.com", joiningDate: fmt(d(-380)), departmentId: nwDept.id } })
-  await audit("admin@workzenhr.io", "SUPER_ADMIN", "tenant.suspended", "Tenant", nw.slug, "northwind")
-  await audit("finance@workzenhr.io", "FINANCE", "payment.failed", "Payment", "INV-2025-0103", "northwind")
+  await audit("admin@workzenhr.in", "SUPER_ADMIN", "tenant.suspended", "Tenant", nw.slug, "northwind")
+  await audit("finance@workzenhr.in", "FINANCE", "payment.failed", "Payment", "INV-2025-0103", "northwind")
 
   console.log("Seed complete.")
-  console.log("Platform admin:   admin@workzenhr.io / SuperAdmin@123")
+  console.log("Platform admin:   admin@workzenhr.in / SuperAdmin@123")
   console.log("Tenant (Acme):    owner@acme.com | hr@acme.com | payroll@acme.com | recruiter@acme.com | employee@acme.com | manager@acme.com — password: Acme@123")
   console.log("Tenant (Technova): owner@technova.com — password: Technova@123")
 }

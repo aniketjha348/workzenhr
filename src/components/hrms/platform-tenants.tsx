@@ -33,7 +33,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
       render: (r) => (
         <div className="min-w-0">
           <p className="truncate font-medium text-stone-900">{r.name}</p>
-          <p className="flex items-center gap-1 text-xs text-stone-400"><Globe className="h-3 w-3" />{r.slug}.workzenhr.io</p>
+          <p className="flex items-center gap-1 text-xs text-stone-400"><Globe className="h-3 w-3" />{r.slug}.workzenhr.in</p>
         </div>
       ),
     },
@@ -219,12 +219,12 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
       <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900"><ArrowLeft className="h-4 w-4" />All organizations</button>
       <PageHeader
         title={t.name}
-        description={`${t.slug}.workzenhr.io${t.customDomain ? ` · custom: ${t.customDomain}` : ""}`}
+        description={`${t.slug}.workzenhr.in${t.customDomain ? ` · custom: ${t.customDomain}` : ""}`}
         breadcrumbs={["Organizations", t.slug]}
         actions={
           <div className="flex flex-wrap gap-2">
             <a href={`#/${t.slug === "acme" || t.slug === "technova" || t.slug === "northwind" ? "" : ""}`} className="hidden" aria-hidden />
-            <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.open(`https://${t.slug}.workzenhr.io`, "_blank")} disabled>
+            <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.open(`https://${t.slug}.workzenhr.in`, "_blank")} disabled>
               <ExternalLink className="mr-1.5 h-4 w-4" />Visit subdomain
             </Button>
             {lifecycleActions.map((a) => (

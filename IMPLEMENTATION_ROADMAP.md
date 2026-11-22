@@ -137,7 +137,7 @@ Remaining: see checklist below.
 - [ ] S3-compatible document storage with signed URLs
 - [ ] Real SMTP integration (invites, approvals, payroll events) + templates
 - [ ] Razorpay live integration (checkout + webhook verification, live keys)
-- [ ] Wildcard DNS `*.workzenhr.io` + wildcard TLS deployment (Caddy/Nginx)
+- [ ] Wildcard DNS `*.workzenhr.in` + wildcard TLS deployment (Caddy/Nginx)
 - [ ] Middleware hostname resolution replacing hash routing (MULTI_TENANCY.md)
 - [ ] MFA for platform admins (and optional tenant-level MFA)
 - [ ] Dark mode theme tokens

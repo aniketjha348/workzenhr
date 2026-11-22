@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { useSessionStore } from "@/components/hrms/app-root"
+import { tenantHost, hostUrl, hostSubPath } from "@/lib/host"
 import { permissionsFor, ROLE_LABELS } from "@/lib/rbac"
 import { useApi, mutate, api } from "@/lib/client/api"
 import { TenantDashboardPage } from "@/components/hrms/tenant-dashboard"
@@ -46,18 +47,20 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const tenant = session?.tenant
   const perms = useMemo(() => new Set(permissionsFor(user?.role || "EMPLOYEE")), [user?.role])
 
-  const [route, setRoute] = useState(() => (typeof window !== "undefined" ? window.location.hash.replace(/^#\/app\/?/, "") || "dashboard" : "dashboard"))
+  const base = tenantHost(tenant?.slug || "")
+  const readRoute = () => hostSubPath(window.location.hash, base, "dashboard")
+  const [route, setRoute] = useState(() => (typeof window !== "undefined" ? readRoute() : "dashboard"))
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
 
   useEffect(() => {
-    const onHash = () => setRoute(window.location.hash.replace(/^#\/app\/?/, "") || "dashboard")
+    const onHash = () => setRoute(readRoute())
     window.addEventListener("hashchange", onHash)
     return () => window.removeEventListener("hashchange", onHash)
-  }, [])
+  }, [base])
 
   const go = (r: string) => {
-    window.location.hash = r === "dashboard" ? "/app" : `/app/${r}`
+    window.location.hash = r === "dashboard" ? base : `${base}/${r}`
     setRoute(r)
     setSidebarOpen(false)
     setNotifOpen(false)
@@ -100,7 +103,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
               </span>
               <div className="leading-tight">
                 <p className="max-w-[180px] truncate text-sm font-semibold sm:max-w-none">{tenant.name}</p>
-                <p className="text-[11px] text-stone-500">{tenant.slug}.workzenhr.io</p>
+                <p className="text-[11px] text-stone-500">{tenant.slug}.workzenhr.in</p>
               </div>
             </button>
           </div>
@@ -141,7 +144,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
                 <p className="text-sm font-medium">{user.name}</p>
                 <p className="text-[11px] text-stone-500">{ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] || user.role}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-500" onClick={async () => { await logout(); navigate("/login") }} aria-label="Log out">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-500" onClick={async () => { await logout(); navigate(hostUrl(tenantHost(tenant.slug), "/login")) }} aria-label="Log out">
                 <LogOut className="h-4 w-4" />
               </Button>
             </div>

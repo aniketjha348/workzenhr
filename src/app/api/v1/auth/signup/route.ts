@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { provisionTenant, validateSlug } from "@/lib/server/provisioning"
 import { route, ok, fail, clientIp, parseBody, auditPlatform } from "@/lib/server/api"
 import { SESSION_COOKIE, loginTenantUser } from "@/lib/server/auth"
+import { tenantHost } from "@/lib/host"
 
 const schema = z.object({
   orgName: z.string().min(2, "Organization name is required").max(80),
@@ -40,7 +41,8 @@ export const POST = route(async (req) => {
   const res = NextResponse.json({
     ok: true,
     slug: result.slug,
-    workspaceUrl: `${result.slug}.workzenhr.io`,
+    workspaceUrl: tenantHost(result.slug),
+    redirect: tenantHost(result.slug),
     message: "Workspace provisioned. Verification email sent (simulated in sandbox).",
   })
   if (login.ok) {

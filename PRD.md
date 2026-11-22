@@ -27,7 +27,7 @@ configurable per tenant.
    plus Employee Self-Service (ESS) for every employee.
 
 In the sandbox all three surfaces are hash-routed inside a single Next.js page;
-production maps them to `workzenhr.io`, `{tenant}.workzenhr.io`, and an internal
+production maps them to `workzenhr.in`, `{tenant}.workzenhr.in`, and an internal
 admin host (see MULTI_TENANCY.md).
 
 ## 3. Personas

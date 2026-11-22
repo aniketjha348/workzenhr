@@ -113,3 +113,51 @@ run through `bun run lint` (clean), and verified end-to-end in a real browser
 | Sticky-footer architecture (min-h-screen flex-col + mt-auto) + safe-area inset | pass |
 | `bun run lint` after all edits; dev.log clean (all API 200, tenant-scoped Prisma queries) | pass |
 | VLM design QA of full landing capture — hero mock single-accent discipline, hierarchy, dark CTA, footer | pass |
+
+## Virtual-host login model (latest session)
+
+Domain moved to **workzenhr.in**. Surfaces live on virtual subdomains, simulated on the
+single-origin sandbox by encoding the host in the hash and transporting it to APIs via
+`X-WorkZenHR-Host` (`src/lib/host.ts`). Production swaps in the real `Host` header with
+zero logic changes.
+
+- [done] `www.workzenhr.in/login` → workspace FINDER (locates `x.workzenhr.in/login`; no credentials collected); demo workspace shortcuts + platform link
+- [done] `{slug}.workzenhr.in/login` → tenant sign-in with **email + password only** — the subdomain input is removed; workspace identity comes from the host ("Sign in to Acme Industries Pvt. Ltd. · acme.workzenhr.in")
+- [done] `admin.workzenhr.in/login` → platform sign-in (platform accounts only, audit notice); platform demo emails now @workzenhr.in
+- [done] Host-scoped login API: www → 400 WORKSPACE_REQUIRED; admin → platform identities only; tenant host → accounts of other workspaces return generic "Invalid email or password" (no enumeration)
+- [done] Host-bound sessions: `/auth/session` validates host↔tenant binding (acme cookie is invisible on technova host); `requireTenant`/`requirePlatform` enforce host match (403 HOST_MISMATCH)
+- [done] Legacy redirects: `#/login`→finder, `#/signup`→www signup, `#/admin`→admin host, `#/app`→session's tenant host
+- [done] In-app navigation rewritten host-relative (`hostSubPath`); platform + tenant shells deep-link as `#/{host}/{page}`
+- [done] Signup provisions → auto-lands on the new tenant host (verified with a live "zenpath" workspace)
+- [done] Login UX polish: password visibility toggle, real password placeholder, error region (aria-live), tenant/platform demo lists scoped per host
+
+### India compliance
+
+- [done] Verified the payroll engine is fully rule-driven: EPF (12%/12%, ₹15,000 wage ceiling), ESIC (0.75%/3.25%, ₹21,000 gross ceiling), PT state slabs, TDS new-regime FY 2025-26 slabs with ₹75,000 standard deduction — zero hardcoded rates; rules versioned + effective-dated + audit-logged
+- [done] New landing "India compliance" section (nav + anchor): EPF/ESIC/PT/TDS cards with current values, versioned-rule story, payslip statutory-breakup note, GST-exclusive pricing, honest compliance-review disclaimer
+
+### Dashboard improvements
+
+- [done] Tenant dashboard activity feed: relative timestamps ("3m ago", "9d ago", hover for exact time) replacing raw midnight timestamps
+- [done] "Present today" stat shows an action hint when nobody is marked ("15 to mark — open attendance")
+- [done] Dept chart x-axis tick size tightened for mobile label crowding
+
+### Rebrand + host-model verification log (Agent Browser, this deployment)
+
+| Flow | Result |
+| --- | --- |
+| Landing `#/` → "Log in" → finder at `#/www.workzenhr.in/login` (no credentials asked) | pass |
+| Finder live lookup "acme" → "Acme Industries Pvt. Ltd. · acme.workzenhr.in" → Continue → `#/acme.workzenhr.in/login` | pass |
+| Tenant login form shows ONLY email+password; workspace name from host | pass |
+| Cross-host credential rejection (owner@technova.com on acme host) | 401 generic |
+| Acme owner login → `#/acme.workzenhr.in` dashboard (15 employees, 91% attendance, activity relative times) | pass |
+| Sidebar nav → `#/acme.workzenhr.in/employees`, `#/acme.workzenhr.in/attendance` | pass |
+| Legacy `#/app` → redirects to session's tenant host | pass |
+| `#/technova.workzenhr.in` with acme session → Technova sign-in (host-bound session) | pass |
+| Legacy `#/admin` → `#/admin.workzenhr.in`; platform login → console (3 orgs) | pass |
+| API enforcement: tenant API from wrong host 403 · login on www 400 WORKSPACE_REQUIRED · platform API from tenant host 403 | pass |
+| Signup "zenpath" on www → provisioned → auto-landed `#/zenpath.workzenhr.in` as owner | pass |
+| Employee `employee@acme.com` on acme host → ESS dashboard (check-in card, balances) | pass |
+| Platform logout → admin host login; tenant logout → tenant host login | pass |
+| VLM QA of finder / tenant login / compliance section → fixes applied (password placeholder, visibility toggle, card title min-height) | pass |
+| `bun run lint` clean; dev.log: all API 200s, no runtime errors | pass |
