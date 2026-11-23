@@ -7,8 +7,8 @@
 # Ignore everything by default
 *
 
-# ---- Allow root lockfile (monorepo) ----
-!bun.lock
+# ---- Allow root lockfile (monorepo) ---- REMOVED: no longer using workspaces
+# bun.lock is now per-app (apps/web/bun.lock)
 
 # ---- Allow top-level tracked directories ----
 !apps/
