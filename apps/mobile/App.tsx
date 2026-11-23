@@ -9,7 +9,6 @@ import {
   Platform,
   ActivityIndicator,
 } from "react-native"
-import AsyncStorage from "@react-native-async-storage/async-storage"
 import { api, AuthSession, API_BASE_URL, getApiWorkspace, setApiConfig, setAuthToken } from "./src/lib/api"
 import { LoginScreen } from "./src/screens/LoginScreen"
 import { HomeScreen } from "./src/screens/HomeScreen"
@@ -35,7 +34,15 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "profile", label: "Profile", icon: User },
 ]
 
-const SESSION_KEY = "@workzen/session"
+// Best-effort AsyncStorage: try the community package, fall back to in-memory
+// (session won't survive app restart) if it isn't installed.
+let AsyncStorage: { getItem: (k: string) => Promise<string | null>; setItem: (k: string, v: string) => Promise<void>; removeItem: (k: string) => Promise<void> } | null = null
+try {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  AsyncStorage = require("@react-native-async-storage/async-storage").default
+} catch {
+  AsyncStorage = null
+}
 
 interface StoredSession { session: AuthSession; baseUrl: string; workspace: string }
 
@@ -48,7 +55,7 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(SESSION_KEY)
+        const raw = AsyncStorage ? await AsyncStorage.getItem(SESSION_KEY) : null
         if (raw) {
           const saved = JSON.parse(raw) as StoredSession
           if (saved?.session?.token) {
@@ -66,13 +73,13 @@ export default function App() {
     setSession(sess)
     try {
       const stored: StoredSession = { session: sess, baseUrl: API_BASE_URL, workspace: getApiWorkspace() }
-      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      if (AsyncStorage) { try { await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(stored)) } catch { /* noop */ } }
     } catch { /* persistence is best-effort */ }
   }
 
   const handleLogout = async () => {
     try { await api.logout() } catch { /* clear local session regardless */ }
-    try { await AsyncStorage.removeItem(SESSION_KEY) } catch { /* noop */ }
+    if (AsyncStorage) { try { await AsyncStorage.removeItem(SESSION_KEY) } catch { /* noop */ } }
     setAuthToken(null)
     setSession(null)
     setActiveTab("home")
