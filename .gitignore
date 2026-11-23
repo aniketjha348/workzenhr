@@ -7,6 +7,9 @@
 # Ignore everything by default
 *
 
+# ---- Allow root lockfile (monorepo) ----
+!bun.lock
+
 # ---- Allow top-level tracked directories ----
 !apps/
 !doc/
