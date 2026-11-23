@@ -1,0 +1,123 @@
+"use client"
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { mutate, ApiClientError } from "@/lib/client/api"
+import { Loader2 } from "lucide-react"
+import { STATUSES, TYPES, emptyForm, type EmpFormData } from "./types"
+
+// ---------------- create / edit dialog ----------------
+export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departments, designations, employees, onDone }: {
+  open: boolean; onOpenChange: (v: boolean) => void; mode: "create" | "edit"
+  initial?: Partial<EmpFormData> & { id?: string }
+  departments: Array<{ id: string; name: string }>; designations: Array<{ id: string; title: string }>
+  employees: Array<{ id: string; firstName: string; lastName: string }>
+  onDone: () => void
+}) {
+  const [form, setForm] = useState<EmpFormData>({ ...emptyForm, ...initial })
+  const [saving, setSaving] = useState(false)
+  const [lastId, setLastId] = useState<string | undefined>(undefined)
+  if (open && initial?.id !== lastId) {
+    setLastId(initial?.id)
+    setForm({ ...emptyForm, ...initial } as EmpFormData)
+  }
+
+  const set = (k: keyof EmpFormData, v: string) => setForm((f) => ({ ...f, [k]: v }))
+
+  const submit = async () => {
+    setSaving(true)
+    try {
+      const payload = {
+        ...form,
+        email: form.email,
+        phone: form.phone || null, dob: form.dob || null, gender: form.gender || null,
+        departmentId: form.departmentId || null, designationId: form.designationId || null, managerId: form.managerId || null,
+        workLocation: form.workLocation || null,
+      }
+      if (mode === "create") {
+        await mutate("/api/v1/tenant/employees", "POST", payload)
+        toast.success(`${form.firstName} ${form.lastName} added to your organization`)
+      } else {
+        await mutate(`/api/v1/tenant/employees/${initial?.id}`, "PATCH", payload)
+        toast.success("Employee updated")
+      }
+      onOpenChange(false)
+      onDone()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{mode === "create" ? "Add employee" : `Edit — ${initial?.firstName} ${initial?.lastName}`}</DialogTitle></DialogHeader>
+        <div className="grid gap-3.5 py-1 sm:grid-cols-2">
+          <div className="space-y-1"><Label>First name *</Label><Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label>Last name *</Label><Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label>Work email *</Label><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className="border-stone-200" disabled={mode === "edit"} /></div>
+          <div className="space-y-1"><Label>Phone</Label><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label>Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1">
+            <Label>Gender</Label>
+            <Select value={form.gender || undefined} onValueChange={(v) => set("gender", v)}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent><SelectItem value="MALE">Male</SelectItem><SelectItem value="FEMALE">Female</SelectItem><SelectItem value="OTHER">Other</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label>Department</Label>
+            <Select value={form.departmentId || undefined} onValueChange={(v) => set("departmentId", v)}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent>{departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label>Designation</Label>
+            <Select value={form.designationId || undefined} onValueChange={(v) => set("designationId", v)}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent>{designations.map((d) => <SelectItem key={d.id} value={d.id}>{d.title}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label>Reporting manager</Label>
+            <Select value={form.managerId || undefined} onValueChange={(v) => set("managerId", v)}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent className="max-h-56">
+                {employees.filter((e) => e.id !== initial?.id).map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1"><Label>Work location</Label><Input value={form.workLocation} onChange={(e) => set("workLocation", e.target.value)} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>
+          <div className="space-y-1"><Label>Joining date *</Label><Input type="date" value={form.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1">
+            <Label>Employment type</Label>
+            <Select value={form.employmentType} onValueChange={(v) => set("employmentType", v)}>
+              <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+              <SelectContent>{TYPES.map((t) => <SelectItem key={t} value={t}>{t.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label>Employment status</Label>
+            <Select value={form.employmentStatus} onValueChange={(v) => set("employmentStatus", v)}>
+              <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+              <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+          <Button onClick={submit} disabled={saving || !form.firstName || !form.lastName || !form.email || !form.joiningDate} className="bg-emerald-700 hover:bg-emerald-800">
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{mode === "create" ? "Add employee" : "Save changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

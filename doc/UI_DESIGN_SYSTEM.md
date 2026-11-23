@@ -1,8 +1,9 @@
 # WorkZenHR — UI Design System
 
 Applies to all three surfaces (marketing, platform console, tenant HRMS).
-Reference implementation: `src/components/hrms/primitives.tsx`,
-`src/app/globals.css`, and the shadcn/radix primitives in `src/components/ui/*`.
+Reference implementation: `apps/web/src/components/hrms/primitives.tsx`,
+`apps/web/src/app/globals.css`, and the shadcn/radix primitives in `apps/web/src/components/ui/*`.
+Mobile reference: `apps/mobile/src/screens/*` (React Native StyleSheet tokens mirror these values).
 
 ## 1. Design Principles
 
@@ -83,6 +84,7 @@ renders consistent state pills via the shared `StatusBadge`.
 | ErrorState | Failure state | Rose panel, alert icon, message, "Try again" retry button |
 | LoadingRows | Skeleton loader | N skeleton rows (h-11) matching table rhythm |
 | ConfirmDialog | Destructive/important confirmations | shadcn Dialog; cancel + confirm (destructive variant), loading state, disabled while working |
+| Reveal | Scroll-in animation wrapper | CSS-only IntersectionObserver fade/rise; respects `prefers-reduced-motion`; used on marketing sections |
 | StatusBadge | State pill | Tonal ring badge from `statusClass`; humanizes SNAKE_CASE labels |
 | EmployeeAvatar | Identity chip | Initials on deterministic color (hash of id/name), sm/md/lg sizes, `aria-hidden` |
 | Spinner | Full-screen/boot loader | Used by AppRoot while the session resolves |
@@ -164,5 +166,5 @@ row consistent with the app's hairline aesthetic.
 ## 11. Print
 
 A restrained print stylesheet (`@media print` in globals.css) hides everything
-except `.rounded-xl` containers so a payslip prints as a clean document —
-applying the class only to the payslip card keeps the rest of the chrome out.
+except `.payslip-print` containers so a payslip prints as a clean document —
+apply that class only to the payslip card to keep the rest of the chrome out.

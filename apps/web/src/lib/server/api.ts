@@ -1,0 +1,168 @@
+// ---------------------------------------------------------------------------
+// API plumbing: typed responses, guards, validation, audit, rate limiting.
+// ---------------------------------------------------------------------------
+import { NextResponse } from "next/server"
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { getAuth, resolveVirtualHost, type PlatformCtx, type TenantCtx } from "./auth"
+import { can, type Permission } from "@/lib/rbac"
+import { moduleForPermission, effectiveModulesForPlan, cheapestPlanWithModule, MODULES } from "@/lib/plans"
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code?: string) { super(message) }
+}
+
+export function ok(data: unknown, status = 200) {
+  return NextResponse.json(data, { status })
+}
+
+export function fail(status: number, message: string, code?: string) {
+  return NextResponse.json({ error: message, code }, { status })
+}
+
+// wraps a handler; converts thrown ApiError/ZodError into clean responses
+export function route<T extends unknown[]>(handler: (req: Request, ...args: T) => Promise<Response>) {
+  return async (req: Request, ...args: T): Promise<Response> => {
+    try {
+      return await handler(req, ...args)
+    } catch (e) {
+      if (e instanceof ApiError) return fail(e.status, e.message, e.code)
+      if (e instanceof z.ZodError) return fail(422, e.issues[0]?.message || "Invalid input", "VALIDATION")
+      console.error("[api]", e)
+      return fail(500, "Internal server error", "INTERNAL")
+    }
+  }
+}
+
+export function clientIp(req: Request): string {
+  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local"
+}
+
+// ---------- guards ----------
+export async function requirePlatform(req: Request, roles?: string[]): Promise<PlatformCtx> {
+  const ctx = await getAuth(req)
+  if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
+  if (ctx.kind !== "PLATFORM") throw new ApiError(403, "Platform administration access required", "FORBIDDEN")
+  if (roles && !roles.includes(ctx.user.role)) throw new ApiError(403, "Insufficient platform privileges", "FORBIDDEN")
+  // Host binding: platform APIs are served only from the admin host. When no
+  // virtual-host transport is present (e.g. direct API tests) the legacy
+  // behavior applies — in production the Host header always exists.
+  const hk = resolveVirtualHost(req)
+  if (hk.kind === "tenant" || hk.kind === "www") {
+    throw new ApiError(403, "Platform APIs are only served from the admin host", "HOST_MISMATCH")
+  }
+  return ctx
+}
+
+export async function requireTenant(req: Request, perm?: Permission): Promise<TenantCtx> {
+  const ctx = await getAuth(req)
+  if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
+  if (ctx.kind !== "TENANT") throw new ApiError(403, "Tenant workspace access required", "FORBIDDEN")
+  if (perm && !can(ctx.user.role, perm)) throw new ApiError(403, `You do not have permission for this action (${perm})`, "NO_PERMISSION")
+  // Plan-module gating: paid modules (payroll processing, ATS, performance,
+  // reports/audit) require a plan that includes them. Trials get everything;
+  // ESS payslip reading (payroll:read) is never gated.
+  if (perm) {
+    const requiredModule = moduleForPermission(perm)
+    if (requiredModule) {
+      const sub = await db.subscription.findFirst({ where: { tenantId: ctx.tenant.id }, include: { plan: { select: { code: true } } } })
+      const modules = effectiveModulesForPlan(sub?.plan?.code ?? null, sub?.status)
+      if (!modules.includes(requiredModule)) {
+        const moduleDef = MODULES.find((m) => m.key === requiredModule)
+        const upgrade = cheapestPlanWithModule(requiredModule)
+        throw new ApiError(
+          402,
+          `${moduleDef?.name ?? requiredModule} is not included in your current plan.${upgrade ? ` Upgrade to ${upgrade.name} (₹${upgrade.priceMonthly}/employee/month) to enable it.` : ""}`,
+          "PLAN_MODULE_REQUIRED",
+        )
+      }
+    }
+  }
+  // Host binding: the session is only valid on its own workspace subdomain.
+  // A cookie stolen from another host (or a user hopping hosts) is rejected here.
+  const hk = resolveVirtualHost(req)
+  if (hk.kind === "tenant") {
+    assertTenantMatch(ctx, hk.slug)
+  } else if (hk.kind === "admin" || hk.kind === "www") {
+    throw new ApiError(403, "Workspace APIs are only served from the workspace host", "HOST_MISMATCH")
+  }
+  // Anti-spoofing: any OTHER tenant identifier supplied by the client must match
+  // the server-resolved tenant (host header analog in production subdomain mode).
+  try {
+    const url = new URL(req.url)
+    const qSlug = url.searchParams.get("tenantSlug") || url.searchParams.get("workspace")
+    if (qSlug) assertTenantMatch(ctx, qSlug)
+    const hSlug = req.headers.get("x-tenant-slug")
+    if (hSlug) assertTenantMatch(ctx, hSlug)
+  } catch (e) {
+    if (e instanceof ApiError) throw e
+  }
+  return ctx
+}
+
+/**
+ * Cross-tenant spoofing guard: if the client passes any tenant identifier
+ * (slug header/query/param), it must MATCH the server-resolved tenant.
+ * The tenantId used for scoping always comes from the session, never the client.
+ */
+export function assertTenantMatch(ctx: TenantCtx, clientSlugOrId?: string | null) {
+  if (!clientSlugOrId) return
+  if (clientSlugOrId !== ctx.tenant.slug && clientSlugOrId !== ctx.tenant.id) {
+    throw new ApiError(403, "Workspace mismatch — access denied", "TENANT_MISMATCH")
+  }
+}
+
+/**
+ * Payroll visibility gate: employees hold `payroll:read` ONLY to view their own
+ * payslips in ESS. Org-wide payroll data (runs, structures, statutory rules)
+ * requires a payroll role. Call after requireTenant on payroll endpoints.
+ */
+export function assertPayrollStaff(ctx: TenantCtx) {
+  if (ctx.user.role === "EMPLOYEE") {
+    throw new ApiError(403, "Employees view payslips through self-service only", "NO_PERMISSION")
+  }
+}
+
+// ---------- validation ----------
+export async function parseBody<T extends z.ZodTypeAny>(req: Request, schema: T): Promise<z.infer<T>> {
+  let body: unknown
+  try { body = await req.json() } catch { throw new ApiError(400, "Invalid JSON body") }
+  return schema.parse(body)
+}
+
+// ---------- audit ----------
+export async function auditPlatform(actor: { email: string; role: string }, action: string, opts?: { entityType?: string; entityId?: string; tenantSlug?: string; meta?: Record<string, unknown> }) {
+  await db.platformAuditLog.create({
+    data: { actorEmail: actor.email, actorRole: actor.role, action, entityType: opts?.entityType, entityId: opts?.entityId, tenantSlug: opts?.tenantSlug, meta: opts?.meta ? JSON.stringify(opts.meta) : null },
+  })
+}
+
+export async function auditTenant(tenantId: string, actor: { email: string; role: string }, action: string, opts?: { entityType?: string; entityId?: string; meta?: Record<string, unknown> }) {
+  await db.tenantAuditLog.create({
+    data: { tenantId, actorEmail: actor.email, actorRole: actor.role, action, entityType: opts?.entityType, entityId: opts?.entityId, meta: opts?.meta ? JSON.stringify(opts.meta) : null },
+  })
+}
+
+// ---------- notifications (in-app) ----------
+export async function notifyTenantUsers(tenantId: string, opts: { toRoles?: string[]; toEmails?: string[]; title: string; body?: string; kind?: string; excludeEmail?: string }) {
+  const users = await db.tenantUser.findMany({
+    where: {
+      tenantId,
+      status: "ACTIVE",
+      ...(opts.toRoles?.length ? { role: { in: opts.toRoles } } : {}),
+      ...(opts.toEmails?.length ? { email: { in: opts.toEmails } } : {}),
+    },
+  })
+  const targets = users.filter((u) => u.email !== opts.excludeEmail)
+  if (targets.length === 0) return
+  await db.notificationMsg.createMany({
+    data: targets.map((u) => ({ tenantId, tenantUserId: u.id, title: opts.title, body: opts.body, kind: opts.kind || "INFO" })),
+  })
+}
+
+// ---------- pagination helper ----------
+export function pageParams(url: URL, defaultSize = 25) {
+  const page = Math.max(1, parseInt(url.searchParams.get("page") || "1") || 1)
+  const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get("pageSize") || String(defaultSize)) || defaultSize))
+  return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize }
+}

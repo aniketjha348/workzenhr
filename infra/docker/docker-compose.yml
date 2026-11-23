@@ -1,0 +1,139 @@
+services:
+  # ----------------------------------------------------------------------------
+  # 1. WorkZenHR Next.js Web Application
+  #
+  # LOCAL Docker Desktop defaults: localhost subdomain model over plain HTTP
+  # (acme.localhost:3000, admin.localhost:3000). For production, set in .env:
+  #   NEXT_PUBLIC_APP_ROOT_DOMAIN=workzenhr.in
+  #   NEXT_PUBLIC_APP_URL=https://workzenhr.in
+  #   AUTH_COOKIE_SECURE=true
+  # and rebuild (NEXT_PUBLIC_* are baked at build time via build args).
+  # ----------------------------------------------------------------------------
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_ROOT_DOMAIN: ${NEXT_PUBLIC_APP_ROOT_DOMAIN:-localhost:3000}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-true}
+    container_name: workzen_web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-workzen_user}:${POSTGRES_PASSWORD:-workzen_secure_pass_2026}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=30&pool_timeout=15
+      - REDIS_URL=redis://redis:6379
+      - NEXT_PUBLIC_APP_ROOT_DOMAIN=${NEXT_PUBLIC_APP_ROOT_DOMAIN:-localhost:3000}
+      - APP_DOMAIN=${APP_DOMAIN:-localhost}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      # Plain-HTTP local deploy: cookies must not require HTTPS.
+      - AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE:-false}
+      - SESSION_SECRET=${SESSION_SECRET:?set SESSION_SECRET in infra/docker/.env}
+      # First-boot demo seed (guarded: only runs when the DB has zero tenants).
+      - SEED_ON_BOOT=${SEED_ON_BOOT:-true}
+      # Explicit mock payments for local demos (no real Razorpay keys).
+      - RAZORPAY_MOCK=${RAZORPAY_MOCK:-true}
+      # Explicit demo OTP exposure for local deployments without SMTP/SMS.
+      - OTP_DEMO_MODE=${OTP_DEMO_MODE:-true}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - workzen_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/v1/platform/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # ----------------------------------------------------------------------------
+  # 2. PostgreSQL 16 Database
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: workzen_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-workzen_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-workzen_secure_pass_2026}
+      - POSTGRES_DB=${POSTGRES_DB:-workzen_production}
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - workzen_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-workzen_user} -d ${POSTGRES_DB:-workzen_production}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 3. Redis - Caching, Rate Limiting, and Session Acceleration
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: workzen_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - workzen_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------------------------
+  # 4. Caddy Reverse Proxy - Automatic SSL & Subdomain Routing (*.workzenhr.in)
+  # ----------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    container_name: workzen_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - APP_DOMAIN=${APP_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - workzen_network
+
+volumes:
+  postgres_data:
+    name: workzen_postgres_data
+  redis_data:
+    name: workzen_redis_data
+  caddy_data:
+    name: workzen_caddy_data
+  caddy_config:
+    name: workzen_caddy_config
+
+networks:
+  workzen_network:
+    name: workzen_network
+    driver: bridge

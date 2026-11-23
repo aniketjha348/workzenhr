@@ -1,0 +1,64 @@
+{
+    # Global server configuration
+    admin off
+    auto_https disable_redirects
+}
+
+# ------------------------------------------------------------------------------
+# 1. Localhost Development (Plain HTTP - No Self-Signed Certificate Warnings)
+# ------------------------------------------------------------------------------
+:80, http://localhost, http://*.localhost {
+    log {
+        output stdout
+        format console
+        level INFO
+    }
+
+    # Security headers
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Proxy to Next.js container
+    reverse_proxy web:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}
+
+# ------------------------------------------------------------------------------
+# 2. Production Domain Routing (Wildcard SSL via Cloudflare / Let's Encrypt)
+# ------------------------------------------------------------------------------
+{$APP_DOMAIN:workzenhr.in}, *.{$APP_DOMAIN:workzenhr.in} {
+    log {
+        output stdout
+        format console
+        level INFO
+    }
+
+    # Strict Production Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Proxy to web container on internal docker network
+    reverse_proxy web:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}

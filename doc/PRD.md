@@ -145,7 +145,7 @@ runs; only OWNER or HR_ADMIN can approve or mark a run paid.
   lock-in in payroll configuration.
 - **Auditability**: every privileged action writes an audit row with actor, role,
   entity, and metadata.
-- **Performance**: indexed tenant-scoped queries, paginated lists (default 25,
+- **Performance**: indexed tenant-scoped queries, paginated lists (default 10,
   max 100), client-side table search/sort/filter within a page.
 - **Accessibility and responsiveness**: semantic landmarks, keyboard support,
   focus rings, mobile-first layouts.

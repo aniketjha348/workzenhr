@@ -1,9 +1,0 @@
-ACME INDUSTRIES — EMPLOYEE HANDBOOK
-
-1. Welcome
-2. Code of conduct
-3. Working hours & leave policy
-4. Benefits
-5. Security & IT policy
-
-(Seeded demo document)

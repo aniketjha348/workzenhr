@@ -1,0 +1,97 @@
+// ---------------------------------------------------------------------------
+// Payroll computation engine (pure functions — shared by API + seed).
+//
+// DESIGN PRINCIPLE: no statutory rate is hardcoded here. Every rate, ceiling,
+// slab and threshold is read from tenant PayrollRule rows (versioned +
+// effective-dated), so compliance updates are configuration changes, not
+// code changes. `pickEffectiveRules()` resolves the rule set that is in force
+// on a payroll period, honouring effectiveFrom + version ordering.
+//
+// Covers (all config-driven):
+//   EPF  — employee 12% on capped wage; employer split (EPS / EPF / EDLI /
+//          admin charges) surfaced as employer cost
+//   ESI  — employee + employer on earned wages, eligibility on full wage
+//   PT   — state slabs, February override (e.g. Maharashtra ₹300), annual cap
+//   LWF  — Labour Welfare Fund flat employee/employer amounts (state-wise)
+//   GRATUITY — monthly provisioning (15/26 ÷ 12 ≈ 4.81% of basic)
+//   TDS  — regime-aware (NEW/OLD): standard deduction, 80C (OLD only),
+//          Section 87A rebate, surcharge with marginal relief, 4% cess
+//   LOP  — loss-of-pay days prorate the month (attendance-driven)
+//
+// ENGINE REVIEW NOTE: production rollout requires sign-off from payroll
+// compliance (EPF/ESI/PT/TDS rules change every fiscal year; verify the
+// seeded rule set against the latest notifications — see COMPLIANCE.md).
+// ---------------------------------------------------------------------------
+export interface SalaryComponentInput {
+  name: string
+  type: "EARNING" | "DEDUCTION"
+  amount: number
+}
+
+export interface StructureInput {
+  grossMonthly: number
+  basicPercent: number
+  hraPercent: number
+  components: SalaryComponentInput[]
+  /** Payroll period "YYYY-MM" — enables days-in-month proration + PT February. */
+  period?: string
+  /** Loss-of-pay days in the period (attendance-driven). Prorates earnings. */
+  lopDays?: number
+}
+
+export interface StatutoryConfigs {
+  [ruleKey: string]: Record<string, unknown> | undefined
+}
+
+export interface Line {
+  name: string
+  amount: number
+}
+
+export interface PayslipComputation {
+  gross: number
+  earnings: Line[]
+  deductions: Line[]
+  totalEarnings: number
+  totalDeductions: number
+  netPay: number
+  taxBreakup: Record<string, unknown>
+}
+function asNum(v: unknown, fallback = 0): number {
+  const n = typeof v === "number" ? v : parseFloat(String(v ?? ""))
+  return Number.isFinite(n) ? n : fallback
+}
+
+function round(n: number): number {
+  if (!Number.isFinite(n)) return 0
+  // Float-safe round-half-up for money: 25000 × 4.81% evaluates to
+  // 1202.4999999999998 in IEEE-754 and must still round to 1203. The relative
+  // nudge only affects values within floating-point error of a .5 boundary.
+  return Math.round(n + Math.sign(n) * Math.abs(n) * 4 * Number.EPSILON)
+}
+
+export { asNum, round }
+export function daysInMonth(period: string): number {
+  const m = /^(\d{4})-(\d{2})$/.exec(period)
+  if (!m) return 30
+  return new Date(Number(m[1]), Number(m[2]), 0).getDate()
+}
+export function annualSlabTax(taxable: number, slabs: Array<{ from?: number; to?: number; rate?: number }>): number {
+  let tax = 0
+  for (const s of slabs) {
+    const from = asNum(s.from)
+    const to = s.to == null ? Infinity : asNum(s.to)
+    const rate = asNum(s.rate)
+    if (taxable > from) tax += (Math.min(taxable, to) - from) * (rate / 100)
+  }
+  return tax
+}
+
+export function ptFromSlabs(earned: number, slabs: Array<{ min?: number; max?: number; amount?: number }>): number {
+  for (const s of slabs) {
+    const min = asNum(s.min)
+    const max = s.max == null ? Infinity : asNum(s.max)
+    if (earned > min && earned <= max) return asNum(s.amount)
+  }
+  return 0
+}

@@ -1,0 +1,63 @@
+"use client"
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { PageHeader, LoadingRows, EmptyState } from "@/components/hrms/primitives"
+import { Network, Loader2 } from "lucide-react"
+import type { SettingsData } from "./types"
+
+export function SettingsPage() {
+  const { data, loading, error, refresh } = useApi<SettingsData>("/api/v1/tenant/settings")
+  const [form, setForm] = useState<{ orgName: string; workHoursPerDay: number; fiscalYearStart: string; address: string; employeeCodePrefix: string } | null>(null)
+  const [saving, setSaving] = useState(false)
+  if (data && !form) {
+    setForm({ orgName: data.tenant.name, workHoursPerDay: data.settings.workHoursPerDay || 8, fiscalYearStart: data.settings.fiscalYearStart || "APRIL", address: data.settings.address || "", employeeCodePrefix: data.settings.employeeCodePrefix || "" })
+  }
+  if (loading && !form) return <LoadingRows rows={6} />
+  if (error || !form || !data) return <div className="p-6"><EmptyState title={error || "Failed to load"} /></div>
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await mutate("/api/v1/tenant/settings", "PATCH", { orgName: form.orgName, workHoursPerDay: form.workHoursPerDay, fiscalYearStart: form.fiscalYearStart, address: form.address, employeeCodePrefix: form.employeeCodePrefix })
+      toast.success("Settings saved")
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="max-w-2xl space-y-5">
+      <PageHeader title="Organization settings" description="Company profile and workspace defaults." breadcrumbs={["Admin", "Settings"]} />
+      <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
+        <div className="space-y-1"><Label>Organization name</Label><Input value={form.orgName} onChange={(e) => setForm({ ...form, orgName: e.target.value })} className="border-stone-200" /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1"><Label>Employee code prefix</Label><Input value={form.employeeCodePrefix} onChange={(e) => setForm({ ...form, employeeCodePrefix: e.target.value.toUpperCase() })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label>Work hours / day</Label><Input type="number" value={form.workHoursPerDay} onChange={(e) => setForm({ ...form, workHoursPerDay: +e.target.value })} className="border-stone-200" /></div>
+        </div>
+        <div className="space-y-1">
+          <Label>Fiscal year starts</Label>
+          <Select value={form.fiscalYearStart} onValueChange={(v) => setForm({ ...form, fiscalYearStart: v })}>
+            <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="APRIL">April (India)</SelectItem><SelectItem value="JANUARY">January</SelectItem></SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1"><Label>Registered address</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="border-stone-200" /></div>
+        <div className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
+          <span className="flex items-center gap-2 text-stone-600"><Network className="h-4 w-4" />Workspace address</span>
+          <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.in</code>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={save} disabled={saving} className="bg-emerald-700 hover:bg-emerald-800">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,80 @@
+"use client"
+// Plan create/edit dialog — moved from platform-billing.tsx.
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { mutate, ApiClientError } from "@/lib/client/api"
+import { Loader2 } from "lucide-react"
+
+interface PlanRow {
+  id: string; code: string; name: string; description: string; priceMonthly: number; priceAnnual: number
+  maxEmployees: number; trialDays: number; features: string[]; isActive: boolean; subscribers: number
+}
+
+export function PlanDialog({ plan, open, onOpenChange, onDone }: { plan: PlanRow | null; open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
+  const [form, setForm] = useState(() => ({
+    code: plan?.code || "", name: plan?.name || "", description: plan?.description || "",
+    priceMonthly: plan?.priceMonthly ?? 0, priceAnnual: plan?.priceAnnual ?? 0,
+    maxEmployees: plan?.maxEmployees ?? 0, trialDays: plan?.trialDays ?? 14,
+    features: (plan?.features || []).join("\n"),
+  }))
+  const [working, setWorking] = useState(false)
+  // reinit when opening for a different plan
+  const [lastPlanId, setLastPlanId] = useState<string | null>(null)
+  if (open && plan && plan.id !== lastPlanId) {
+    setLastPlanId(plan.id)
+    setForm({ code: plan.code, name: plan.name, description: plan.description, priceMonthly: plan.priceMonthly, priceAnnual: plan.priceAnnual, maxEmployees: plan.maxEmployees, trialDays: plan.trialDays, features: plan.features.join("\n") })
+  }
+
+  const submit = async () => {
+    setWorking(true)
+    try {
+      const payload = { ...form, features: form.features.split("\n").map((s) => s.trim()).filter(Boolean), maxEmployees: Number(form.maxEmployees), trialDays: Number(form.trialDays), priceMonthly: Number(form.priceMonthly), priceAnnual: Number(form.priceAnnual) }
+      if (plan) {
+        await mutate(`/api/v1/platform/plans/${plan.id}`, "PATCH", payload)
+        toast.success("Plan updated")
+      } else {
+        await mutate("/api/v1/platform/plans", "POST", payload)
+        toast.success("Plan created")
+      }
+      onOpenChange(false)
+      onDone()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader><DialogTitle>{plan ? `Edit plan — ${plan.name}` : "Create plan"}</DialogTitle></DialogHeader>
+        <div className="grid gap-3.5 py-1">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1"><Label>Code</Label><Input value={form.code} disabled={!!plan} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="border-stone-200" /></div>
+          </div>
+          <div className="space-y-1"><Label>Description</Label><Input value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="border-stone-200" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1"><Label>₹ / employee / month</Label><Input type="number" value={form.priceMonthly} onChange={(e) => setForm((f) => ({ ...f, priceMonthly: +e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>₹ / employee / year</Label><Input type="number" value={form.priceAnnual} onChange={(e) => setForm((f) => ({ ...f, priceAnnual: +e.target.value }))} className="border-stone-200" /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1"><Label>Max employees (0 = ∞)</Label><Input type="number" value={form.maxEmployees} onChange={(e) => setForm((f) => ({ ...f, maxEmployees: +e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>Trial days</Label><Input type="number" value={form.trialDays} onChange={(e) => setForm((f) => ({ ...f, trialDays: +e.target.value }))} className="border-stone-200" /></div>
+          </div>
+          <div className="space-y-1"><Label>Features (one per line)</Label><Textarea rows={5} value={form.features} onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))} className="border-stone-200" /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
+          <Button onClick={submit} disabled={working || !form.code || !form.name} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

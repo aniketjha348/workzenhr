@@ -1,0 +1,40 @@
+# WorkZen Monorepo Dockerignore - Ignore local build caches and packages
+**/node_modules
+**/.next
+**/.turbo
+
+# Version Control & IDE
+**/.git
+**/.gitignore
+**/.vscode
+**/.idea
+
+# Documentation & Screenshots
+doc
+doc/**
+shots
+shots/**
+tool-results
+tool-results/**
+
+# Logs & temp files
+**/*.log
+**/.DS_Store
+*.db
+*.sqlite
+*.sqlite-journal
+
+# Secrets & local env — NEVER bake into images (NEXT_PUBLIC_* come from build args)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Not needed in the web image
+apps/mobile
+infra/terraform
+**/tests
+
+# Build artifacts that would needlessly invalidate the source-copy layer
+**/*.tsbuildinfo
+apps/web/db
+.superpowers

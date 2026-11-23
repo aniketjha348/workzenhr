@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" role="img" aria-label="WorkZen HR">
+  <defs>
+    <linearGradient id="wz-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#047857"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <!-- WorkZen HR: emerald-to-teal tile with an open ensō circle. -->
+  <rect width="30" height="30" rx="8" fill="url(#wz-g)"/>
+  <path d="M18.6 8.76 A7.2 7.2 0 1 1 11.4 8.76"
+        fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

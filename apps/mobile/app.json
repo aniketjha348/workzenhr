@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "WorkZen HR",
+    "slug": "workzen-hr-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#047857"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.workzenhr.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "WorkZen HR needs camera access for selfie-based facial attendance verification.",
+        "NSLocationWhenInUseUsageDescription": "WorkZen HR requires your location to verify your presence within the office geofence during punch-in."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#047857"
+      },
+      "package": "in.workzenhr.mobile",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow WorkZen HR to use your location for geofenced attendance."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow WorkZen HR to use the camera for attendance facial verification."
+        }
+      ]
+    ]
+  }
+}

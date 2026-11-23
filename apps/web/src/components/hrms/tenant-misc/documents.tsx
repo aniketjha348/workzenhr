@@ -1,0 +1,145 @@
+"use client"
+import { useRef, useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useApi, mutate, upload, ApiClientError } from "@/lib/client/api"
+import { fmtDate } from "@/lib/client/format"
+import { PageHeader, DataTable, EmptyState, ConfirmDialog, type Column } from "@/components/hrms/primitives"
+import { FileText, Upload, Download, Trash2, Loader2 } from "lucide-react"
+
+interface DocRow { id: string; name: string; category: string; fileName: string | null; sizeBytes: number | null; accessLevel: string; issuedOn: string | null; expiresOn: string | null; createdAt: string; employee: { firstName: string; lastName: string; employeeCode: string } | null }
+
+const DOC_CATEGORIES = ["OFFER_LETTER", "CONTRACT", "ID_PROOF", "CERTIFICATE", "POLICY", "OTHER"]
+const ACCESS_LEVELS = ["ADMIN_ONLY", "HR", "MANAGER", "SELF"]
+
+export function DocumentsPage({ role }: { role: string }) {
+  const canManage = ["OWNER", "HR_ADMIN", "HR_MANAGER"].includes(role)
+  const { data, loading, error, refresh } = useApi<{ documents: DocRow[]; employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>; expiringSoon: Array<{ id: string; name: string; expiresOn: string }> }>("/api/v1/tenant/documents")
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<DocRow | null>(null)
+
+  const columns: Column<DocRow>[] = [
+    { key: "name", header: "Document", sortValue: (r) => r.name, render: (r) => (
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-stone-100 text-stone-500"><FileText className="h-4 w-4" /></span>
+        <div><p className="font-medium">{r.name}</p><p className="text-xs text-stone-400">{r.category.replace(/_/g, " ").toLowerCase()}{r.employee ? ` · ${r.employee.firstName} ${r.employee.lastName}` : ""}</p></div>
+      </div>
+    ) },
+    { key: "file", header: "File", hideOnMobile: true, render: (r) => r.fileName ? <span className="text-xs text-stone-500">{((r.sizeBytes ?? 0) / 1024).toFixed(1)} KB</span> : <span className="text-xs text-amber-600">no file</span> },
+    { key: "access", header: "Access", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.accessLevel.replace(/_/g, " ").toLowerCase()}</span> },
+    { key: "expires", header: "Expires", sortValue: (r) => r.expiresOn || "", render: (r) => r.expiresOn ? <span className={`text-xs ${new Date(r.expiresOn).getTime() - Date.now() < 30 * 86400000 ? "text-rose-600 font-medium" : "text-stone-500"}`}>{fmtDate(r.expiresOn)}</span> : <span className="text-stone-300">—</span> },
+    { key: "actions", header: "", render: (r) => (
+      <div className="flex justify-end gap-1.5">
+        {r.fileName && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => window.open(`/api/v1/tenant/documents/${r.id}`, "_blank")}><Download className="mr-1 h-3.5 w-3.5" />Download</Button>}
+        {canManage && <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={() => setDeleteTarget(r)} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
+      </div>
+    ), className: "text-right" },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Documents" description="Secure document vault with role-based access control." breadcrumbs={["Communicate", "Documents"]}
+        actions={canManage && <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setUploadOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Add document</Button>} />
+
+      {data && data.expiringSoon.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4">
+          <p className="text-sm font-medium text-amber-900">{data.expiringSoon.length} document(s) expiring within 30 days</p>
+          <ul className="mt-1.5 space-y-0.5">
+            {data.expiringSoon.map((d) => <li key={d.id} className="text-xs text-amber-700">{d.name} — expires {fmtDate(d.expiresOn)}</li>)}
+          </ul>
+        </div>
+      )}
+
+      <DataTable columns={columns} rows={data?.documents || []} loading={loading} error={error} onRetry={refresh} pageSize={10}
+        searchKeys={(r) => `${r.name} ${r.category} ${r.employee?.firstName || ""} ${r.employee?.lastName || ""}`}
+        filters={[{ key: "category", label: "category", options: DOC_CATEGORIES.map((c) => ({ value: c, label: c.replace(/_/g, " ").toLowerCase().replace(/^\w/, (x) => x.toUpperCase()) })) }]}
+        emptyTitle="No documents" emptyDescription="Upload policies, offer letters and certificates." />
+
+      <UploadDocDialog open={uploadOpen} onOpenChange={setUploadOpen} employees={data?.employees || []} onDone={refresh} />
+      <ConfirmDialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)} title={`Delete "${deleteTarget?.name}"?`} confirmLabel="Delete" destructive
+        onConfirm={async () => { if (deleteTarget) { try { await mutate(`/api/v1/tenant/documents/${deleteTarget.id}`, "DELETE"); toast.success("Deleted"); setDeleteTarget(null); refresh() } catch (e) { toast.error(e instanceof Error ? e.message : "Failed") } } }} />
+    </div>
+  )
+}
+
+export function UploadDocDialog({ open, onOpenChange, employees, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string }>; onDone: () => void }) {
+  const [form, setForm] = useState({ name: "", category: "POLICY", employeeId: "", accessLevel: "HR", issuedOn: "", expiresOn: "" })
+  const [file, setFile] = useState<File | null>(null)
+  const [working, setWorking] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const submit = async () => {
+    setWorking(true)
+    try {
+      const fd = new FormData()
+      fd.append("name", form.name)
+      fd.append("category", form.category)
+      fd.append("accessLevel", form.accessLevel)
+      if (form.employeeId) fd.append("employeeId", form.employeeId)
+      if (form.issuedOn) fd.append("issuedOn", form.issuedOn)
+      if (form.expiresOn) fd.append("expiresOn", form.expiresOn)
+      if (file) fd.append("file", file)
+      const res = await upload<{ message: string }>("/api/v1/tenant/documents", fd)
+      toast.success(res.message)
+      onOpenChange(false)
+      setForm({ name: "", category: "POLICY", employeeId: "", accessLevel: "HR", issuedOn: "", expiresOn: "" })
+      setFile(null)
+      onDone()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Upload failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Add document</DialogTitle></DialogHeader>
+        <div className="grid gap-3.5 py-1">
+          <div className="space-y-1"><Label>Name *</Label><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="border-stone-200" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>Category</Label>
+              <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
+                <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+                <SelectContent>{DOC_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c.replace(/_/g, " ").toLowerCase().replace(/^\w/, (x) => x.toUpperCase())}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Access level</Label>
+              <Select value={form.accessLevel} onValueChange={(v) => setForm((f) => ({ ...f, accessLevel: v }))}>
+                <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+                <SelectContent>{ACCESS_LEVELS.map((a) => <SelectItem key={a} value={a}>{a.replace(/_/g, " ").toLowerCase().replace(/^\w/, (x) => x.toUpperCase())}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label>Link to employee <span className="text-stone-400">(optional)</span></Label>
+            <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
+              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Organization-level" /></SelectTrigger>
+              <SelectContent className="max-h-48">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1"><Label>Issued on</Label><Input type="date" value={form.issuedOn} onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>Expires on</Label><Input type="date" value={form.expiresOn} onChange={(e) => setForm((f) => ({ ...f, expiresOn: e.target.value }))} className="border-stone-200" /></div>
+          </div>
+          <div className="space-y-1">
+            <Label>File <span className="text-stone-400">(PDF, image, txt, doc — max 5 MB)</span></Label>
+            <input ref={fileRef} type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <Button variant="outline" className="border-stone-200" onClick={() => fileRef.current?.click()}><Upload className="mr-2 h-4 w-4" />{file ? file.name : "Choose file"}</Button>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
+          <Button onClick={submit} disabled={working || !form.name} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save document</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

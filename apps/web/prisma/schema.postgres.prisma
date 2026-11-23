@@ -1,0 +1,926 @@
+// ---------------------------------------------------------------------------
+// WorkZenHR — PRODUCTION schema (PostgreSQL + Row-Level Security)
+//
+// Runtime database in the sandbox is SQLite (prisma/schema.prisma). This file
+// is the production-ready mirror for PostgreSQL:
+//   • native enums for every status/role vocabulary (DB-level integrity on top
+//     of the zod validation the API already performs)
+//   • snake_case table/column names (@@map / @map) matching db/rls-policies.sql
+//   • identical Prisma field names (camelCase), so ALL application code runs
+//     unchanged against either provider — only DATABASE_URL differs
+//
+// DEPLOY:
+//   1. DATABASE_URL=postgresql://user:pass@host:5432/workzenhr?schema=public
+//   2. prisma db push --schema prisma/schema.postgres.prisma
+//   3. psql "$DATABASE_URL" -f db/rls-policies.sql     (tenant isolation)
+//   4. connect the tenant app as a NON-superuser role (see rls-policies.sql
+//      header); platform admin flows use a BYPASSRLS role
+//
+// JSON-shaped columns (components, config, earnings, ...) stay as String on
+// purpose: the payroll engine does JSON.parse/stringify with identical code
+// on both providers.
+// ----------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------- enums --------------------------------------
+
+enum PlatformRole {
+  SUPER_ADMIN
+  SUPPORT
+  FINANCE
+}
+
+enum PlatformUserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SessionKind {
+  PLATFORM
+  TENANT
+}
+
+enum TenantStatus {
+  TRIALING
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  MANUAL
+}
+
+enum TenantUserRole {
+  OWNER
+  HR_ADMIN
+  HR_MANAGER
+  DEPT_MANAGER
+  TEAM_LEAD
+  PAYROLL_ADMIN
+  RECRUITER
+  EMPLOYEE
+}
+
+enum TenantUserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  PROBATION
+  NOTICE_PERIOD
+  EXITED
+  TERMINATED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+  HALF_DAY
+  LATE
+  HOLIDAY
+  WEEKEND
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum HolidayType {
+  PUBLIC
+  OPTIONAL
+  COMPANY
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  APPROVED
+  PAID
+  CANCELLED
+}
+
+enum JobStatus {
+  OPEN
+  ON_HOLD
+  CLOSED
+}
+
+enum ApplicationStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum InterviewMode {
+  VIDEO
+  PHONE
+  ONSITE
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReviewStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  AT_RISK
+  CLOSED
+}
+
+enum AnnouncementAudience {
+  ALL
+  DEPARTMENT
+}
+
+enum AnnouncementPriority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum DocCategory {
+  OFFER_LETTER
+  CONTRACT
+  ID_PROOF
+  CERTIFICATE
+  POLICY
+  OTHER
+}
+
+enum DocAccessLevel {
+  ADMIN_ONLY
+  HR
+  MANAGER
+  SELF
+}
+
+enum NotificationKind {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+enum StatutoryRuleKey {
+  EPF
+  ESI
+  PT
+  TDS
+  GRATUITY
+  LWF
+  OTHER
+}
+
+// ============================ PLATFORM (SaaS owner) =========================
+
+model PlatformUser {
+  id           String              @id @default(cuid())
+  email        String              @unique
+  name         String
+  passwordHash String              @map("password_hash")
+  role         PlatformRole        @default(SUPPORT)
+  status       PlatformUserStatus  @default(ACTIVE)
+  lastLoginAt  DateTime?           @map("last_login_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  sessions AuthSession[]
+
+  @@map("platform_user")
+}
+
+model AuthSession {
+  id             String         @id @default(cuid())
+  token          String         @unique
+  kind           SessionKind
+  platformUserId String?        @map("platform_user_id")
+  tenantUserId   String?        @map("tenant_user_id")
+  expiresAt      DateTime       @map("expires_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  ip             String?
+  userAgent      String?        @map("user_agent")
+
+  platformUser PlatformUser? @relation(fields: [platformUserId], references: [id])
+  tenantUser   TenantUser?   @relation(fields: [tenantUserId], references: [id])
+
+  @@index([kind, expiresAt])
+  @@map("auth_session")
+}
+
+model Plan {
+  id           String    @id @default(cuid())
+  code         String    @unique // STARTER | PROFESSIONAL | BUSINESS | ENTERPRISE (custom codes allowed)
+  name         String
+  description  String
+  priceMonthly Int       @default(0) @map("price_monthly") // INR per employee / month
+  priceAnnual  Int       @default(0) @map("price_annual") // INR per employee / year
+  maxEmployees Int       @default(0) @map("max_employees") // 0 = unlimited
+  trialDays    Int       @default(0) @map("trial_days")
+  features     String    @default("[]") // JSON array of feature strings
+  isActive     Boolean   @default(true) @map("is_active")
+  sortOrder    Int       @default(0) @map("sort_order")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("plan")
+}
+
+model Tenant {
+  id            String       @id @default(cuid())
+  slug          String       @unique // becomes {slug}.<root-domain> in production
+  name          String
+  customDomain  String?      @map("custom_domain")
+  status        TenantStatus @default(TRIALING)
+  ownerName     String       @map("owner_name")
+  ownerEmail    String       @map("owner_email")
+  country       String       @default("IN")
+  currency      String       @default("INR")
+  timezone      String       @default("Asia/Calcutta")
+  branding      String       @default("{}") // JSON: logoText, accent
+  settings      String       @default("{}") // JSON: misc tenant-level settings
+  provisionedAt DateTime     @default(now()) @map("provisioned_at")
+  deletedAt     DateTime?    @map("deleted_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  subscription    Subscription?
+  payments        Payment[]
+  platformAuditLogs PlatformAuditLog[]
+  orgUsers        TenantUser[]
+  employees       Employee[]
+  departments     Department[]
+  designations    Designation[]
+  shifts          Shift[]
+  attendance      AttendanceRecord[]
+  leaveTypes      LeaveType[]
+  leaveRequests   LeaveRequest[]
+  leaveBalances   LeaveBalance[]
+  holidays        Holiday[]
+  salaryStructures SalaryStructure[]
+  payrollRules    PayrollRule[]
+  payrollRuns     PayrollRun[]
+  payslips        Payslip[]
+  jobOpenings     JobOpening[]
+  candidates      Candidate[]
+  applications    Application[]
+  interviews      Interview[]
+  reviews         PerformanceReview[]
+  goals           Goal[]
+  announcements   Announcement[]
+  documents       DocumentFile[]
+  notifications   NotificationMsg[]
+  auditLogs       TenantAuditLog[]
+  settingsRow     TenantSetting?
+
+  @@map("tenant")
+}
+
+model Subscription {
+  id           String             @id @default(cuid())
+  tenantId     String             @unique @map("tenant_id")
+  planId       String             @map("plan_id")
+  status       SubscriptionStatus @default(TRIALING)
+  billingCycle BillingCycle       @default(MONTHLY) @map("billing_cycle")
+  startedAt    DateTime           @default(now()) @map("started_at")
+  trialEndsAt  DateTime?          @map("trial_ends_at")
+  renewsAt     DateTime?           @map("renews_at")
+  cancelledAt  DateTime?           @map("cancelled_at")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  plan   Plan   @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@map("subscription")
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  tenantId       String          @map("tenant_id")
+  subscriptionId String?         @map("subscription_id")
+  invoiceNumber  String          @unique @map("invoice_number")
+  amount         Int
+  currency       String          @default("INR")
+  status         PaymentStatus   @default(PAID)
+  provider       PaymentProvider @default(MANUAL)
+  reference      String?
+  description    String?
+  failureReason  String?         @map("failure_reason")
+  paidAt         DateTime?       @map("paid_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("payment")
+}
+
+model PlatformAuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String   @map("actor_email")
+  actorRole  String?  @map("actor_role")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  tenantSlug String?  @map("tenant_slug")
+  meta       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant Tenant? @relation(fields: [tenantSlug], references: [slug])
+
+  @@index([createdAt])
+  @@map("platform_audit_log")
+}
+
+model GlobalSetting {
+  id        String   @id @default("global")
+  data      String   @default("{}") // JSON: brandName, supportEmail, flags, email config...
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("global_setting")
+}
+
+// ============================ TENANT (HRMS workspace) =======================
+
+model TenantUser {
+  id           String          @id @default(cuid())
+  tenantId     String          @map("tenant_id")
+  email        String
+  name         String
+  passwordHash String          @map("password_hash")
+  role         TenantUserRole  @default(EMPLOYEE)
+  status       TenantUserStatus @default(ACTIVE)
+  tempPassword String?         @map("temp_password") // set during invite / admin-reset; cleared on first login
+  employeeId   String?         @map("employee_id")
+  lastLoginAt  DateTime?       @map("last_login_at")
+  invitedAt    DateTime?       @map("invited_at")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  sessions  AuthSession[]
+  notifications NotificationMsg[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, role])
+  @@map("tenant_user")
+}
+
+model Employee {
+  id               String           @id @default(cuid())
+  tenantId         String           @map("tenant_id")
+  employeeCode     String           @map("employee_code")
+  firstName        String           @map("first_name")
+  lastName         String           @map("last_name")
+  email            String?
+  phone            String?
+  dob              String? // YYYY-MM-DD
+  gender           String?
+  address          String?
+  bloodGroup       String?          @map("blood_group")
+  maritalStatus    String?          @map("marital_status")
+  departmentId     String?         @map("department_id")
+  designationId    String?         @map("designation_id")
+  managerId        String?         @map("manager_id")
+  joiningDate      String           @map("joining_date") // YYYY-MM-DD
+  probationEndsAt  String?          @map("probation_ends_at")
+  exitDate         String?          @map("exit_date") // YYYY-MM-DD — last working day (payroll proration)
+  employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
+  employmentType   EmploymentType   @default(FULL_TIME) @map("employment_type")
+  workLocation     String?          @map("work_location")
+  emergencyContact String           @default("{}") @map("emergency_contact") // JSON {name, relation, phone}
+  assets          String           @default("[]") // JSON history log [{date, title, detail}]
+  deletedAt       DateTime?        @map("deleted_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  department  Department?  @relation(fields: [departmentId], references: [id])
+  designation Designation? @relation(fields: [designationId], references: [id])
+  manager     Employee?    @relation("OrgHierarchy", fields: [managerId], references: [id])
+  reports     Employee[]  @relation("OrgHierarchy")
+  headOf      Department[] @relation("DeptHead")
+
+  attendance     AttendanceRecord[]
+  leaveRequests  LeaveRequest[]
+  leaveBalances  LeaveBalance[]
+  salaryStructure SalaryStructure[]
+  payslips       Payslip[]
+  reviews        PerformanceReview[]
+  goals          Goal[]
+
+  @@unique([tenantId, employeeCode])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, departmentId])
+  @@index([tenantId, employmentStatus])
+  @@map("employee")
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  name        String
+  description String?
+  headId      String?  @map("head_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  head      Employee?    @relation("DeptHead", fields: [headId], references: [id])
+  employees Employee[]
+  designations Designation[]
+
+  @@unique([tenantId, name])
+  @@map("department")
+}
+
+model Designation {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  title        String
+  level        Int      @default(1)
+  departmentId String?  @map("department_id")
+
+  tenant     Tenant       @relation(fields: [tenantId], references: [id])
+  department Department?  @relation(fields: [departmentId], references: [id])
+  employees  Employee[]
+
+  @@unique([tenantId, title])
+  @@map("designation")
+}
+
+model Shift {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  name         String
+  startTime    String   @map("start_time") // "09:00"
+  endTime      String   @map("end_time") // "18:00"
+  breakMinutes Int      @default(45) @map("break_minutes")
+  graceMinutes Int      @default(10) @map("grace_minutes")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, name])
+  @@map("shift")
+}
+
+model AttendanceRecord {
+  id                String           @id @default(cuid())
+  tenantId          String           @map("tenant_id")
+  employeeId        String           @map("employee_id")
+  date              String // YYYY-MM-DD
+  status            AttendanceStatus
+  checkInAt         String?          @map("check_in_at") // "HH:MM"
+  checkOutAt        String?          @map("check_out_at")
+  workedMinutes     Int?             @map("worked_minutes")
+  lateMinutes       Int?             @map("late_minutes")
+  earlyLeaveMinutes Int?             @map("early_leave_minutes")
+  overtimeMinutes   Int?             @map("overtime_minutes")
+  note              String?
+  correctedBy       String?          @map("corrected_by")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, employeeId, date])
+  @@index([tenantId, date])
+  @@map("attendance_record")
+}
+
+model LeaveType {
+  id               String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  code             String // CL | SL | EL | LWP ...
+  name             String
+  annualDays       Int      @default(0) @map("annual_days")
+  paid             Boolean  @default(true)
+  requiresApproval Boolean  @default(true) @map("requires_approval")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  requests LeaveRequest[]
+  balances LeaveBalance[]
+
+  @@unique([tenantId, code])
+  @@map("leave_type")
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  tenantId     String      @map("tenant_id")
+  employeeId   String      @map("employee_id")
+  leaveTypeId  String      @map("leave_type_id")
+  startDate    String      @map("start_date") // YYYY-MM-DD
+  endDate      String      @map("end_date")
+  days         Int
+  reason       String?
+  status       LeaveStatus @default(PENDING)
+  approverId   String?     @map("approver_id")
+  decisionNote String?     @map("decision_note")
+  decidedAt    DateTime?   @map("decided_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  employee Employee   @relation(fields: [employeeId], references: [id])
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([tenantId, employeeId])
+  @@map("leave_request")
+}
+
+model LeaveBalance {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  employeeId  String   @map("employee_id")
+  leaveTypeId String   @map("leave_type_id")
+  year        Int
+  entitled    Int      @default(0)
+  used        Int      @default(0)
+  carriedOver Int      @default(0) @map("carried_over")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  employee  Employee  @relation(fields: [employeeId], references: [id])
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@unique([tenantId, employeeId, leaveTypeId, year])
+  @@map("leave_balance")
+}
+
+model Holiday {
+  id        String      @id @default(cuid())
+  tenantId  String      @map("tenant_id")
+  name      String
+  date      String // YYYY-MM-DD
+  type      HolidayType @default(PUBLIC)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, date, name])
+  @@map("holiday")
+}
+
+model SalaryStructure {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  employeeId    String   @map("employee_id")
+  effectiveFrom String   @map("effective_from") // YYYY-MM-DD
+  grossMonthly  Int      @map("gross_monthly") // INR
+  basicPercent  Int      @default(50) @map("basic_percent") // % of gross
+  hraPercent    Int      @default(20) @map("hra_percent")
+  components    String   @default("[]") // JSON extra components [{name,type,amount}]
+  isActive      Boolean  @default(true) @map("is_active")
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, employeeId, effectiveFrom])
+  @@index([tenantId, employeeId, isActive])
+  @@map("salary_structure")
+}
+
+// Versioned, effective-dated statutory rules (EPF / ESI / PT / TDS / GRATUITY / LWF).
+// Rates are never hardcoded in the engine — always read from here.
+model PayrollRule {
+  id            String           @id @default(cuid())
+  tenantId      String           @map("tenant_id")
+  key           StatutoryRuleKey
+  name          String
+  category      String           @default("STATUTORY")
+  config        String           @default("{}") // JSON — e.g. {employeeRate:12, wageCeiling:15000, enabled:true}
+  version       Int              @default(1)
+  effectiveFrom String           @map("effective_from") // YYYY-MM-DD
+  isActive      Boolean          @default(true) @map("is_active")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key, version])
+  @@map("payroll_rule")
+}
+
+model PayrollRun {
+  id              String           @id @default(cuid())
+  tenantId        String           @map("tenant_id")
+  period          String // YYYY-MM
+  status          PayrollRunStatus @default(DRAFT)
+  employeeCount   Int              @default(0) @map("employee_count")
+  totalGross      Int              @default(0) @map("total_gross")
+  totalDeductions Int              @default(0) @map("total_deductions")
+  totalNet       Int              @default(0) @map("total_net")
+  processedBy     String?          @map("processed_by")
+  approvedBy      String?          @map("approved_by")
+  processedAt     DateTime?        @map("processed_at")
+  approvedAt      DateTime?        @map("approved_at")
+  paidAt          DateTime?        @map("paid_at")
+  note            String?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  payslips Payslip[]
+
+  @@unique([tenantId, period])
+  @@map("payroll_run")
+}
+
+model Payslip {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  payrollRunId    String    @map("payroll_run_id")
+  employeeId      String    @map("employee_id")
+  gross           Int
+  totalEarnings   Int       @map("total_earnings")
+  totalDeductions Int       @map("total_deductions")
+  netPay          Int       @map("net_pay")
+  earnings        String    @default("[]") // JSON lines
+  deductions      String    @default("[]") // JSON lines
+  taxBreakup      String    @default("{}") @map("tax_breakup") // JSON statutory detail
+  generatedAt     DateTime  @default(now()) @map("generated_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
+  employee   Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, payrollRunId, employeeId])
+  @@index([tenantId, employeeId])
+  @@map("payslip")
+}
+
+model JobOpening {
+  id              String     @id @default(cuid())
+  tenantId        String     @map("tenant_id")
+  title           String
+  departmentId    String?    @map("department_id")
+  location        String?
+  employmentType  EmploymentType @default(FULL_TIME) @map("employment_type")
+  openings        Int        @default(1)
+  minSalary       Int?       @map("min_salary")
+  maxSalary       Int?       @map("max_salary")
+  description     String?
+  status          JobStatus  @default(OPEN)
+  hiringManagerId String?    @map("hiring_manager_id")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  applications Application[]
+
+  @@index([tenantId, status])
+  @@map("job_opening")
+}
+
+model Candidate {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  firstName  String   @map("first_name")
+  lastName   String   @map("last_name")
+  email      String
+  phone      String?
+  source     String   @default("CAREER_PAGE") // CAREER_PAGE | REFERRAL | LINKEDIN | AGENCY
+  resumeName String?  @map("resume_name")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  applications Application[]
+
+  @@unique([tenantId, email])
+  @@map("candidate")
+}
+
+model Application {
+  id           String           @id @default(cuid())
+  tenantId     String           @map("tenant_id")
+  jobOpeningId String           @map("job_opening_id")
+  candidateId  String           @map("candidate_id")
+  stage        ApplicationStage @default(APPLIED)
+  rating       Int?
+  notes        String?
+  appliedAt    DateTime         @default(now()) @map("applied_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  jobOpening JobOpening  @relation(fields: [jobOpeningId], references: [id])
+  candidate  Candidate   @relation(fields: [candidateId], references: [id])
+  interviews Interview[]
+
+  @@unique([tenantId, jobOpeningId, candidateId])
+  @@map("application")
+}
+
+model Interview {
+  id            String          @id @default(cuid())
+  tenantId      String          @map("tenant_id")
+  applicationId String          @map("application_id")
+  round         Int             @default(1)
+  scheduledFor  String          @map("scheduled_for") // ISO datetime string
+  mode          InterviewMode   @default(VIDEO)
+  status        InterviewStatus @default(SCHEDULED)
+  interviewerId String?         @map("interviewer_id") // employee id
+  feedback      String?
+  rating        Int?
+  completedAt   DateTime?       @map("completed_at")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@index([tenantId, scheduledFor])
+  @@map("interview")
+}
+
+model PerformanceReview {
+  id            String       @id @default(cuid())
+  tenantId      String       @map("tenant_id")
+  employeeId    String       @map("employee_id")
+  reviewerId    String?      @map("reviewer_id") // employee id
+  cycle         String // e.g. "FY2025-H1"
+  status        ReviewStatus @default(ACTIVE)
+  selfRating    Int?         @map("self_rating")
+  managerRating Int?         @map("manager_rating")
+  overallRating Int?         @map("overall_rating")
+  strengths     String?
+  improvements  String?
+  summary       String?
+  dueDate       String?      @map("due_date") // YYYY-MM-DD
+  completedAt   DateTime?    @map("completed_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  tenant Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([tenantId, status])
+  @@map("performance_review")
+}
+
+model Goal {
+  id          String     @id @default(cuid())
+  tenantId    String     @map("tenant_id")
+  employeeId  String     @map("employee_id")
+  title       String
+  description String?
+  metric      String?
+  target      String?
+  progress    Int        @default(0)
+  status      GoalStatus @default(ACTIVE)
+  dueDate     String?    @map("due_date")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([tenantId, status])
+  @@map("goal")
+}
+
+model Announcement {
+  id           String              @id @default(cuid())
+  tenantId     String              @map("tenant_id")
+  title        String
+  body         String
+  audience     AnnouncementAudience @default(ALL)
+  departmentId String?             @map("department_id")
+  priority     AnnouncementPriority @default(NORMAL)
+  publishedAt  DateTime?           @map("published_at")
+  createdBy    String?             @map("created_by")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, publishedAt])
+  @@map("announcement")
+}
+
+model DocumentFile {
+  id          String         @id @default(cuid())
+  tenantId    String         @map("tenant_id")
+  employeeId  String?        @map("employee_id") // null = org-level document
+  name        String
+  category    DocCategory    @default(OTHER)
+  fileName    String?        @map("file_name") // stored file name in /db/storage/<tenantId>/
+  mimeType    String?        @map("mime_type")
+  sizeBytes   Int?           @map("size_bytes")
+  issuedOn    String?        @map("issued_on")
+  expiresOn   String?        @map("expires_on")
+  accessLevel DocAccessLevel @default(HR)
+  uploadedBy  String?        @map("uploaded_by")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, category])
+  @@map("document_file")
+}
+
+model NotificationMsg {
+  id           String           @id @default(cuid())
+  tenantId     String           @map("tenant_id")
+  tenantUserId String           @map("tenant_user_id")
+  title        String
+  body         String?
+  kind         NotificationKind @default(INFO)
+  readAt       DateTime?        @map("read_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  tenantUser TenantUser @relation(fields: [tenantUserId], references: [id])
+
+  @@index([tenantId, tenantUserId, readAt])
+  @@map("notification_msg")
+}
+
+model TenantAuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  actorEmail String   @map("actor_email")
+  actorRole  String?  @map("actor_role")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  meta       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("tenant_audit_log")
+}
+
+model TenantSetting {
+  id        String   @id @default(cuid())
+  tenantId  String   @unique @map("tenant_id")
+  data      String   @default("{}") // JSON: workHoursPerDay, weekStart, workDays, fiscalYear, address...
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("tenant_setting")
+}
