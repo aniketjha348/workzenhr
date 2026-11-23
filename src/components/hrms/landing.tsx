@@ -8,7 +8,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button"
 import {
   Users, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target, Smartphone, BarChart3,
-  ArrowUp, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole, Megaphone,
+  ArrowUp, ArrowRight, Check, ShieldCheck, Zap, Globe, Clock, FileText, Bell, LockKeyhole, Megaphone,
   Menu, X, Cpu, Factory, Briefcase, Store,
 } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
@@ -366,37 +366,38 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         {/* hero */}
         <section id="top" aria-labelledby="hero-heading" className="relative">
           <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 sm:pt-28">
-            <Reveal className="max-w-3xl">
-              <p className="text-sm font-medium text-stone-500">
-                Multi-tenant HRMS for Indian organizations
-              </p>
-              <h1 id="hero-heading" className="mt-5 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-stone-900 sm:text-6xl">
-                HR operations that run themselves, right down to the payslip.
+            <Reveal className="mx-auto max-w-3xl text-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-[13px] text-stone-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                Multi-tenant HRMS · organization-isolated workspaces
+              </span>
+              <h1 id="hero-heading" className="mt-6 text-balance text-4xl font-semibold leading-[1.12] tracking-tight text-stone-900 sm:text-6xl">
+                HR operations that run themselves — <span className="text-emerald-700">down to the payslip.</span>
               </h1>
-              <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
+              <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
                 One secure workspace per organization for employees, attendance, leave, recruitment
                 and performance. Payroll computes EPF, ESIC, PT and TDS from versioned statutory
                 rules — never hardcoded rates.
               </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-12 bg-emerald-700 px-7 text-[15px] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-emerald-800">
-                  Get started free
+                  Get started free <ArrowRight className="ml-0.5 h-4 w-4" aria-hidden="true" />
                 </Button>
                 <Button size="lg" variant="outline" onClick={() => go("product")} className="h-12 border-stone-300 px-7 text-[15px] text-stone-700 hover:bg-stone-50">
                   See the product
                 </Button>
               </div>
-              <p className="mt-5 text-xs text-stone-500">Free Starter plan, no credit card. Workspaces provision in under a minute.</p>
+              <p className="mt-5 text-[13px] text-stone-500">Free Starter plan · No credit card · Provisioned in under a minute</p>
               <div className="mt-8 border-t border-stone-100 pt-5">
                 <p className="text-xs font-medium text-stone-500">Every workspace ships with FY 2025-26 statutory defaults</p>
-                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Statutory defaults">
+                <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Statutory defaults">
                   {["EPF 12%", "ESIC 0.75% + 3.25%", "PT state slabs", "TDS 0–30%"].map((c) => (
                     <li key={c} className="rounded-md border border-stone-200 px-2.5 py-1 text-xs text-stone-700">{c}</li>
                   ))}
                 </ul>
               </div>
             </Reveal>
-            <Reveal delayMs={80} className="mt-16">
+            <Reveal delayMs={80} className="mx-auto mt-16 w-full max-w-[1060px]">
               <DashboardMock />
             </Reveal>
           </div>
@@ -445,7 +446,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         <section id="product" aria-labelledby="product-heading" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-              <div className="lg:order-2 lg:col-span-5">
+              <div className="lg:col-span-5">
                 <SectionLabel>Product</SectionLabel>
                 <h2 id="product-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Powerful for HR teams. Simple for everyone else.</h2>
                 <p className="mt-4 text-[15px] leading-relaxed text-stone-600">A calm, focused interface over serious machinery: tenant-isolated data, versioned payroll rules, granular role permissions and complete audit trails on every mutation.</p>
@@ -464,7 +465,7 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   ))}
                 </ul>
               </div>
-              <div className="lg:order-1 lg:col-span-7">
+              <div className="lg:col-span-7">
                 <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
                   <div className="border-b border-stone-100 px-5 py-3.5">
                     <p className="text-[13px] font-medium text-stone-500">Inside the workspace</p>
@@ -506,9 +507,20 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
           </div>
           <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
             {STEPS.map((s, i) => (
-              <div key={s.title}>
-                <span className="text-base font-semibold tabular-nums text-emerald-700" aria-hidden="true">{i + 1}.</span>
-                <h3 className="mt-3 text-[15px] font-semibold text-stone-900">{s.title}</h3>
+              <div key={s.title} className="relative">
+                {i < STEPS.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[54px] right-[-2rem] top-[21px] hidden border-t border-dashed border-stone-300 md:block"
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-sm font-semibold tabular-nums text-emerald-700 ring-1 ring-emerald-600/15"
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <h3 className="mt-5 text-[15px] font-semibold text-stone-900">{s.title}</h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-stone-600">{s.desc}</p>
               </div>
             ))}
@@ -677,13 +689,12 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* FAQ */}
-        <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
-          <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
-            <div className="lg:col-span-4">
-              <SectionLabel>FAQ</SectionLabel>
-              <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Questions, answered</h2>
-            </div>
-            <div className="lg:col-span-8">
+        <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6">
+          <div className="text-center">
+            <SectionLabel>FAQ</SectionLabel>
+            <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Questions, answered</h2>
+          </div>
+          <div className="mt-10 text-left">
               <Accordion type="single" collapsible className="w-full">
                 {FAQS.map((f, i) => (
                   <AccordionItem key={i} value={`q-${i}`} className="border-b-stone-200">
@@ -692,30 +703,24 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
                   </AccordionItem>
                 ))}
               </Accordion>
-            </div>
           </div>
         </section>
-
         {/* final CTA */}
         <section aria-labelledby="final-cta-heading" className="border-t border-stone-100 bg-stone-900">
-          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl">
-              <h2 id="final-cta-heading" className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                Your HR, organized by tomorrow morning
-              </h2>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-300">
-                Create your organization, pick your workspace address and invite your team. WorkZenHR handles the rest.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
+            <h2 id="final-cta-heading" className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              Your HR, organized by tomorrow morning
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-stone-300">
+              Create your organization, pick your workspace address and invite your team. WorkZenHR handles the rest.
+            </p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-12 bg-emerald-600 px-7 text-[15px] font-medium hover:bg-emerald-700">
-                Create your workspace
+                Create your workspace <ArrowRight className="ml-0.5 h-4 w-4" aria-hidden="true" />
               </Button>
-                <Button size="lg" variant="outline" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="h-12 border-stone-600 bg-transparent px-7 text-[15px] text-stone-100 hover:bg-stone-800 hover:text-white">
-                  Log in to an existing workspace
-                </Button>
-              </div>
+              <Button size="lg" variant="outline" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="h-12 border-stone-600 bg-transparent px-7 text-[15px] text-stone-100 hover:bg-stone-800 hover:text-white">
+                Log in to an existing workspace
+              </Button>
             </div>
           </div>
         </section>

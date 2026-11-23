@@ -375,3 +375,42 @@ Plan-first methodology kept; palette and single-bold-moment budget unchanged.
 | FAQ accordion opens (role=button locator); nav scroll to pricing lands | pass |
 | 4 chips + skip link + 11 labeled landmarks present in DOM | pass |
 | agent-browser errors empty; dev.log all 200s; bun lint clean | pass |
+
+## Landing page pass 5 — match the deployed reference look (this session)
+User pointed at the deployed preview (u13wx9y3azz0-d.space-z.ai — an older
+WorkZenHR build) and asked for the landing page to look "aisa" (like that).
+Captured the reference with agent-browser + VLM and replicated its visual
+signatures while keeping the newer content the user asked for earlier
+(statutory chips, payslip artifact, a11y landmarks, skip link).
+
+### Replicated from the reference
+- [done] Hero → centered layout: pill chip with green dot above headline
+      ("Multi-tenant HRMS · organization-isolated workspaces"), headline with
+      the closing phrase "down to the payslip." in emerald, centered subcopy,
+      primary CTA with arrow, middle-dot trust line, centered dashboard mock
+      (max-w 1060px)
+- [done] How-it-works → pale-green numbered circles (01/02/03) joined by
+      dashed connector lines (hidden on mobile), heading + paragraph below
+- [done] FAQ → centered narrow column (max-w-3xl) with centered label/h2
+- [done] Final CTA band → dark stone-900, fully centered, green primary with
+      arrow + outlined secondary
+- [done] Product section un-flipped back to copy-left / card-right (reference
+      arrangement)
+
+### Kept (explicitly requested earlier; invisible in the reference)
+- Statutory chip strip in hero (now centered under the trust line)
+- Compliance section with the payslip artifact
+- Skip link, aria-labelledby landmarks, FAQ touch padding, h-12 CTAs
+- Ensō logo + "Zen" emerald wordmark; .in mock URL
+
+### Verification (Agent Browser + VLM, this deployment)
+| Check | Result |
+| --- | --- |
+| Hero: chip pill, green headline fragment, arrow CTA, dot trust line | pass |
+| Dashboard mock centered below hero copy | pass |
+| How-it-works circles + dashed connectors aligned; hidden on mobile | pass |
+| FAQ centered narrow column, accordion opens on click | pass |
+| Final band centered, generous padding, arrow CTA, no clipping | pass |
+| Mobile 390px: centered hero, full-width stacked CTAs, chips wrap, no overflow | pass |
+| Nav scroll → pricing lands; skip link focusable; errors empty | pass |
+| dev.log all 200s; bun lint clean | pass |
