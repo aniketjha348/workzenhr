@@ -1,15 +1,8 @@
 # ==============================================================================
 # WorkZenHR — GitHub Actions CI/CD Pipeline (AWS ECR + ECS Fargate)
 # ==============================================================================
-# Triggers: push to main (deploy) or manual dispatch.
-# Flow: test → build image → push to ECR → update ECS task def → deploy service
-# Auth: OIDC (no long-lived AWS keys). Requires:
-#   - GitHub repo secret: AWS_ROLE_ARN (IAM role with ECR + ECS permissions)
-#   - GitHub repo variable: AWS_REGION (e.g. ap-south-1)
-#   - GitHub repo variable: ECR_REPOSITORY (e.g. workzen-web)
-#   - GitHub repo variable: ECS_CLUSTER (e.g. workzen-production-cluster)
-#   - GitHub repo variable: ECS_SERVICE (e.g. workzen-production-service)
-#   - GitHub repo variable: ECS_TASK_DEFINITION (e.g. workzen-production-app)
+# Auth: AWS Access Keys (stored as GitHub Secrets). OIDC was removed because
+# the IAM role trust policy wasn't matching GitHub's OIDC token claims.
 # ==============================================================================
 
 name: Deploy to AWS ECS
@@ -18,30 +11,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      environment:
-        description: "Target environment"
-        required: true
-        default: "production"
-        type: choice
-        options: [staging, production]
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
   ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'workzen-web' }}
-  ECS_CLUSTER: ${{ vars.ECS_CLUSTER || 'workzen-production-cluster' }}
-  ECS_SERVICE: ${{ vars.ECS_SERVICE || 'workzen-production-service' }}
-  ECS_TASK_DEFINITION: ${{ vars.ECS_TASK_DEFINITION || 'workzen-production-app' }}
+  ECS_CLUSTER: ${{ vars.ECS_CLUSTER || 'workzenhr-production-cluster' }}
+  ECS_SERVICE: ${{ vars.ECS_SERVICE || 'workzenhr-production-service' }}
+  ECS_TASK_DEFINITION: ${{ vars.ECS_TASK_DEFINITION || 'workzenhr-production-app' }}
   CONTAINER_NAME: web
 
 permissions:
-  id-token: write   # OIDC
   contents: read
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # 1. Test & Type-Check
-  # ---------------------------------------------------------------------------
   test:
     name: Test & Lint
     runs-on: ubuntu-latest
@@ -74,9 +56,6 @@ jobs:
         working-directory: apps/web
         run: bun test tests/
 
-  # ---------------------------------------------------------------------------
-  # 2. Build & Push Docker Image to ECR
-  # ---------------------------------------------------------------------------
   build-and-push:
     name: Build & Push to ECR
     runs-on: ubuntu-latest
@@ -87,10 +66,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure AWS credentials (OIDC)
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to Amazon ECR
@@ -117,9 +97,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ---------------------------------------------------------------------------
-  # 3. Deploy to ECS Fargate
-  # ---------------------------------------------------------------------------
   deploy:
     name: Deploy to ECS
     runs-on: ubuntu-latest
@@ -128,10 +105,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure AWS credentials (OIDC)
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Download current task definition
