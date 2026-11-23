@@ -1,0 +1,103 @@
+# WorkZenHR
+
+> WorkZenHR is a multi-tenant HRMS (Human Resource Management System) and Indian payroll SaaS platform. It provides employee records, attendance tracking, leave management, Indian statutory payroll (EPF, ESI, PT, TDS), recruitment ATS, performance management, document vault, and employee self-service — with organization-level data isolation.
+
+## Product Overview
+
+- **Name:** WorkZenHR
+- **Type:** Multi-tenant HRMS + Indian Payroll SaaS
+- **Target market:** Indian organizations (startups to enterprises)
+- **Deployment:** Cloud SaaS (workzenhr.in), also self-hostable via Docker
+- **Website:** https://workzenhr.in
+- **Pricing:** Free Starter (up to 10 employees), Professional ₹45/employee/month, Business ₹75/employee/month, Enterprise ₹99/employee/month
+- **Annual billing:** 10x monthly (2 months free)
+
+## Key Features
+
+1. **Core HR** — Employee records, org chart, departments, designations, holidays, announcements
+2. **Attendance** — Daily marking, check-in/check-out, GPS mobile punch, shift rosters, overtime, late tracking, range reports, CSV export
+3. **Leave Management** — Leave types, leave requests, approval workflows, leave balances, holiday calendars
+4. **Indian Payroll** — One-click payroll runs with EPF (12%+12%), ESI (0.75%+3.25%), Professional Tax (state slabs), TDS (NEW/OLD regime), LWF, gratuity provisioning, LOP proration, payslip generation
+5. **Statutory Compliance** — Versioned, effective-dated rule sets (EPF/ESI/PT/TDS). Every payslip traces to exact rule version. Supports 14 Indian states for Professional Tax.
+6. **Recruitment ATS** — Job openings, candidate pipelines, interviews, applications
+7. **Performance Management** — Review cycles, goals, OKRs, continuous feedback
+8. **Document Vault** — Secure document storage with access control
+9. **Reports & Analytics** — Headcount, attendance, payroll reports, CSV exports, audit trail
+10. **Employee Self-Service (ESS)** — Mobile + web self-service for payslips, attendance, leave, announcements
+11. **Multi-tenancy** — Isolated workspaces per organization ({slug}.workzenhr.in), tenant-aware sessions, RBAC with 8 roles
+12. **Security** — OTP login (email/SMS auto-detect), role-based access, tenant-isolated data, audit logs
+
+## Pricing (per employee per month, INR, excl. GST)
+
+| Plan | Price | Modules Included |
+|------|-------|-----------------|
+| Starter | ₹0 (free, up to 10 employees) | Core HR, Attendance, Leave, Documents, ESS |
+| Professional | ₹45 | + Payroll & Compliance, Shifts & Overtime, Reports & Audit |
+| Business | ₹75 | + Recruitment ATS, Performance & OKRs |
+| Enterprise | ₹99 | + SSO/SCIM, Dedicated Success Manager, 99.9% SLA |
+
+Modules are individually priced and composable. Annual billing = 10x monthly (2 months free).
+
+## Indian Payroll Compliance
+
+- **EPF:** Employee 12% on capped wage (₹15,000 ceiling), Employer 12% (EPS 8.33% + EPF 3.67% + EDLI 0.5% + admin 0.5%)
+- **ESI:** 0.75% employee / 3.25% employer, wage ceiling ₹21,000 (₹25,000 for persons with disability)
+- **Professional Tax:** State-specific slabs for 14 states (Karnataka, Maharashtra, West Bengal, AP, Telangana, Gujarat, MP, Odisha, Assam, Bihar, Jharkhand, Punjab, Rajasthan, Uttarakhand). Maharashtra February override ₹300.
+- **TDS:** NEW regime (Finance Act 2025) + OLD regime. Standard deduction ₹75,000 (NEW) / ₹50,000 (OLD). Section 87A rebate. Surcharge with marginal relief. 4% cess.
+- **Gratuity:** 4.81% monthly provisioning (15/26 ÷ 12)
+- **LOP:** Loss-of-pay proration (fractional days supported, half-day = 0.5)
+- **Versioned rules:** Every payroll run traces to exact statutory rule version in force on that period
+
+## Target Audience
+
+- Indian startups and SMEs (10-500 employees)
+- Manufacturing plants (shift-based, multi-state PT)
+- Retail chains (bulk hiring, store-level attendance)
+- Professional services (consultancies, IT services)
+- Any organization needing Indian payroll compliance
+
+## Competitive Advantages
+
+1. **Module-based pricing** — pay only for what you use, not bundled tiers
+2. **Versioned statutory rules** — compliance updates are configuration, not code changes
+3. **Multi-tenant isolation** — each organization gets own subdomain, separate data, RBAC
+4. **Mobile-first** — GPS attendance punch, ESS on mobile
+5. **Indian compliance built-in** — EPF/ESI/PT/TDS as configurable rules, not hardcoded
+6. **Free Starter plan** — core HR free for up to 10 employees forever
+
+## Technical Details
+
+- **Stack:** Next.js 16, React 19, TypeScript, Tailwind CSS, Prisma, PostgreSQL
+- **Mobile:** React Native (Expo 52)
+- **Deployment:** Docker, AWS ECS Fargate, Cloudflare CDN
+- **Auth:** Custom (session cookies, OTP email/SMS, RBAC with 8 roles)
+- **Database:** PostgreSQL (Supabase), tenant-isolated with app-layer guards
+
+## Contact
+
+- **Website:** https://workzenhr.in
+- **Email:** support@workzenhr.in
+- **Demo:** Book a live demo at https://workzenhr.in (demo dialog on site)
+
+## FAQ
+
+Q: Is WorkZenHR free?
+A: Yes, the Starter plan is free for up to 10 employees with core HR, attendance, leave, and employee self-service.
+
+Q: Does WorkZenHR handle Indian payroll compliance?
+A: Yes. EPF, ESI, professional tax (14 states), TDS (NEW/OLD regime), gratuity, and LWF are modeled as versioned, configurable rule sets. Every payslip traces to the exact rule version.
+
+Q: Can employees see each other's salary?
+A: No. Payroll visibility is a separate permission. Employees only see their own payslips via self-service.
+
+Q: Is data isolated between companies?
+A: Yes. Each organization gets an isolated workspace at {slug}.workzenhr.in. Tenant identity is resolved server-side from the authenticated session. Every database record carries a tenant scope.
+
+Q: What is the pricing model?
+A: Module-based. Each module (Payroll ₹25, Shifts ₹10, Reports ₹10, Recruitment ₹15, Performance ₹15, SSO ₹10, Care ₹14) has a per-employee/month price. Plans are bundles priced at the sum of their modules. Starter is free.
+
+Q: Does WorkZenHR support mobile?
+A: Yes. Employee self-service is available on web and mobile (React Native). Mobile GPS attendance punch is supported.
+
+Q: How does OTP login work?
+A: Auto-detects identifier type — phone number gets SMS OTP, email gets email OTP. No manual channel selection needed.

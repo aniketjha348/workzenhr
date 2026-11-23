@@ -112,7 +112,7 @@ export default function AppRoot() {
   if (path === "/signup") return <SignupView navigate={navigate} />
   // /solutions is an alias of /industries (same content, both URLs work)
   const sectionPath = path === "/solutions" ? "/industries" : path
-  const marketingSection = ["/features", "/product", "/compliance", "/industries", "/integrations", "/pricing", "/faq"]
+  const marketingSection = ["/features", "/product", "/compliance", "/industries", "/integrations", "/pricing", "/faq", "/compare"]
     .includes(sectionPath) ? sectionPath.slice(1) : "home"
   return <LandingPage navigate={navigate} session={session} section={marketingSection} />
 }

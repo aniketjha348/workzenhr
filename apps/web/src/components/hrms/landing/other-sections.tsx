@@ -75,3 +75,59 @@ export function IntegrationsSection() {
     </section>
   )
 }
+
+export function ComparisonSection() {
+  const rows = [
+    { feature: "Module-based pricing (pay per module)", workzen: "Yes", others: "Bundled tiers only" },
+    { feature: "Free plan (up to 10 employees)", workzen: "Yes, forever", others: "Trial only (7-14 days)" },
+    { feature: "Indian payroll (EPF/ESI/PT/TDS)", workzen: "Versioned rules", others: "Hardcoded rates" },
+    { feature: "Professional Tax (14 states)", workzen: "Yes", others: "1-3 states" },
+    { feature: "Half-day LOP (0.5 day)", workzen: "Yes", others: "Full day only" },
+    { feature: "Multi-tenant isolation", workzen: "Subdomain + RBAC", others: "Shared database" },
+    { feature: "Mobile GPS attendance", workzen: "Yes", others: "Limited/extra cost" },
+    { feature: "Employee self-service (mobile)", workzen: "Yes", others: "Web only or paid" },
+    { feature: "Audit trail (immutable)", workzen: "Yes", others: "Limited" },
+    { feature: "Open API (/api/v1)", workzen: "Yes", others: "Paid add-on" },
+    { feature: "OTP login (email/SMS auto-detect)", workzen: "Yes", others: "Password only" },
+    { feature: "Versioned statutory rules", workzen: "Yes", others: "No" },
+  ]
+  return (
+    <section id="compare" aria-labelledby="compare-heading" className="scroll-mt-20 py-14 sm:py-16">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <SectionHeading
+          id="compare-heading"
+          eyebrow="Comparison"
+          title="Why teams choose WorkZenHR"
+          description="A transparent, feature-by-feature look at how WorkZenHR compares to traditional Indian HRMS platforms."
+        />
+        <div className="mt-10 overflow-x-auto rounded-lg border border-stone-200 bg-white">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-stone-200 bg-stone-50">
+                <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Feature</th>
+                <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-emerald-700">WorkZenHR</th>
+                <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Typical HRMS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.feature} className={i % 2 === 0 ? "bg-white" : "bg-stone-50/40"}>
+                  <td className="px-5 py-3 text-stone-700">{r.feature}</td>
+                  <td className="px-5 py-3 font-medium text-emerald-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5" aria-hidden />{r.workzen}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-stone-500">{r.others}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-4 text-center text-xs text-stone-400">
+          Based on publicly available feature lists of leading Indian HRMS platforms (Keka, greytHR, Zoho People, Darwinbox, HROne). Prices in INR, excl. GST.
+        </p>
+      </div>
+    </section>
+  )
+}

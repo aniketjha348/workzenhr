@@ -15,7 +15,7 @@ import { HomeProductPreview, HomeCompliancePreview } from "./home-preview-sectio
 import { FullFeaturesSection } from "./feature-sections"
 import { FullProductSection } from "./product-sections"
 import { FullComplianceSection } from "./compliance-sections"
-import { IndustriesSection, IntegrationsSection } from "./other-sections"
+import { IndustriesSection, IntegrationsSection, ComparisonSection } from "./other-sections"
 import { PricingSection } from "./pricing-sections"
 import { FaqSection } from "./faq-section"
 import { FinalCta } from "./home-cta"
@@ -131,6 +131,9 @@ export default function LandingPage({
 
         {/* ---------------- 8. INDUSTRY SOLUTIONS ---------------- */}
         {visible("industries") && <IndustriesSection />}
+
+        {/* ---------------- 8B. COMPARISON / ALTERNATIVES ---------------- */}
+        {visible("compare") && <ComparisonSection />}
 
         {/* ---------------- 9. STACK INTEGRATIONS ---------------- */}
         {visible("integrations") && <IntegrationsSection />}
