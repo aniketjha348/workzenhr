@@ -339,3 +339,39 @@ then screenshot self-review. Client-pinned stone+emerald/white direction kept.
 | Mobile 390px: payslip header stacks cleanly, no horizontal overflow (sw==cw==390) | pass |
 | Zero-value rows readable (stone-500), amounts edge-aligned | pass |
 | agent-browser errors/console clean; dev.log all 200s; bun lint clean | pass |
+
+## Landing page pass 4 — value prop, compliance highlight, CTA, a11y (this session)
+User brief: refine visual hierarchy, hero value proposition, India-compliance
+highlight, CTA visibility, responsive + accessible interactive elements.
+Plan-first methodology kept; palette and single-bold-moment budget unchanged.
+
+### Changes
+- [done] Hero subcopy rewritten benefit-led: "One secure workspace per
+      organization for employees, attendance, leave, recruitment and
+      performance. Payroll computes EPF, ESIC, PT and TDS from versioned
+      statutory rules — never hardcoded rates."
+- [done] India-compliance highlight in hero: statutory chip strip under the
+      fine print ("Every workspace ships with FY 2025-26 statutory defaults"
+      + EPF 12% / ESIC 0.75% + 3.25% / PT state slabs / TDS 0–30%) — real
+      engine-true data tokens, wraps on mobile
+- [done] CTA visibility: hero + final-band primaries h-12 px-7 font-medium
+      with hairline shadow; secondaries synced; mobile full-width stacked
+- [done] Trusted-by band rebalanced: clean two-line layout, comma-joined
+      names (pipes removed), note right-aligned under names on sm+
+- [done] Accessibility: skip-to-content link (sr-only → visible on focus,
+      verified via focused screenshot), main id + tabIndex -1, 11 sections
+      aria-labelledby'd to their h2 ids, FAQ triggers py-5 (touch height),
+      desktop nav py-2.5
+- [done] Interactive elements audit: mobile menu 44px rows, footer 44px
+      targets, pricing buttons 44px, focus-visible rings throughout
+
+### Verification (Agent Browser + VLM, this deployment)
+| Check | Result |
+| --- | --- |
+| Desktop hero: subcopy + chip strip + taller CTAs, single accent, no defects | pass |
+| Trusted-by band: two-line, comma names, note below | pass |
+| Skip link: visible bordered box top-left when focused | pass |
+| Mobile 390px: chips wrap, CTAs full-width, scrollWidth == 390, no overflow | pass |
+| FAQ accordion opens (role=button locator); nav scroll to pricing lands | pass |
+| 4 chips + skip link + 11 labeled landmarks present in DOM | pass |
+| agent-browser errors empty; dev.log all 200s; bun lint clean | pass |

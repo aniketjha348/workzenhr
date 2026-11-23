@@ -308,13 +308,19 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-stone-900">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-stone-300 focus:bg-white focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-md"
+      >
+        Skip to content
+      </a>
       {/* navbar */}
       <header className={cn("sticky top-0 z-40 border-b transition-colors duration-200", scrolled ? "border-stone-200 bg-white" : "border-transparent bg-white")}>
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <WorkZenLogo onClick={() => navigate("/")} />
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV_SECTIONS.map((s) => (
-              <button type="button" key={s.id} onClick={() => go(s.id)} className="rounded-md px-3 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+              <button type="button" key={s.id} onClick={() => go(s.id)} className="rounded-md px-3 py-2.5 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                 {s.label}
               </button>
             ))}
@@ -356,30 +362,39 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         )}
       </header>
 
-      <main>
+      <main id="main" tabIndex={-1} className="focus:outline-none">
         {/* hero */}
-        <section id="top" className="relative">
+        <section id="top" aria-labelledby="hero-heading" className="relative">
           <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 sm:pt-28">
             <Reveal className="max-w-3xl">
               <p className="text-sm font-medium text-stone-500">
                 Multi-tenant HRMS for Indian organizations
               </p>
-              <h1 className="mt-5 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-stone-900 sm:text-6xl">
+              <h1 id="hero-heading" className="mt-5 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-stone-900 sm:text-6xl">
                 HR operations that run themselves, right down to the payslip.
               </h1>
               <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
-                WorkZenHR gives every organization its own secure workspace for employees, attendance,
-                leave, Indian payroll, recruitment and performance — with self-service your team actually enjoys using.
+                One secure workspace per organization for employees, attendance, leave, recruitment
+                and performance. Payroll computes EPF, ESIC, PT and TDS from versioned statutory
+                rules — never hardcoded rates.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-700 px-6 text-[15px] hover:bg-emerald-800">
+                <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-12 bg-emerald-700 px-7 text-[15px] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-emerald-800">
                   Get started free
                 </Button>
-                <Button size="lg" variant="outline" onClick={() => go("product")} className="h-11 border-stone-300 px-6 text-[15px] text-stone-700 hover:bg-stone-50">
+                <Button size="lg" variant="outline" onClick={() => go("product")} className="h-12 border-stone-300 px-7 text-[15px] text-stone-700 hover:bg-stone-50">
                   See the product
                 </Button>
               </div>
               <p className="mt-5 text-xs text-stone-500">Free Starter plan, no credit card. Workspaces provision in under a minute.</p>
+              <div className="mt-8 border-t border-stone-100 pt-5">
+                <p className="text-xs font-medium text-stone-500">Every workspace ships with FY 2025-26 statutory defaults</p>
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Statutory defaults">
+                  {["EPF 12%", "ESIC 0.75% + 3.25%", "PT state slabs", "TDS 0–30%"].map((c) => (
+                    <li key={c} className="rounded-md border border-stone-200 px-2.5 py-1 text-xs text-stone-700">{c}</li>
+                  ))}
+                </ul>
+              </div>
             </Reveal>
             <Reveal delayMs={80} className="mt-16">
               <DashboardMock />
@@ -388,32 +403,25 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* trusted by */}
-        <section className="border-y border-stone-100 bg-stone-50">
-          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="border-y border-stone-100 bg-stone-50" aria-label="Workspaces running on WorkZenHR">
+          <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8">
               <p className="text-[13px] font-medium text-stone-500">Workspaces running on WorkZenHR</p>
-              <div className="flex flex-col items-start gap-2 sm:items-end">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  {["Acme Industries", "Technova Labs", "Northwind Trading"].map((name, i) => (
-                    <span key={name} className="flex items-center gap-3 text-[15px] font-semibold tracking-tight text-stone-600">
-                      {i > 0 && <span aria-hidden="true" className="h-4 w-px bg-stone-300" />}
-                      {name}
-                    </span>
-                  ))}
-                  <span className="text-[13px] font-medium text-stone-500">+ your organization</span>
-                </div>
-                <p className="text-xs text-stone-500">Demo workspaces included in this deployment — sign up to add yours.</p>
-              </div>
+              <p className="text-[15px] font-semibold tracking-tight text-stone-600">
+                Acme Industries, Technova Labs, Northwind Trading
+                <span className="ml-2 text-[13px] font-medium text-stone-500">+ your organization</span>
+              </p>
             </div>
+            <p className="mt-2.5 text-xs text-stone-500 sm:text-right">Demo workspaces included in this deployment — sign up to add yours.</p>
           </div>
         </section>
 
         {/* features */}
-        <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+        <section id="features" aria-labelledby="features-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-5">
               <SectionLabel>Features</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Every module your HR team runs on, one system</h2>
+              <h2 id="features-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Every module your HR team runs on, one system</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">From the first offer letter to every month-end payroll — with permissions that keep sensitive data exactly where it belongs.</p>
               <p className="mt-8 border-t border-stone-100 pt-4 text-xs leading-relaxed text-stone-500">
                 Eight modules, one workspace. Core HR, attendance and leave run on every plan; payroll, recruitment and performance unlock as you grow.
@@ -434,12 +442,12 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* product preview */}
-        <section id="product" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
+        <section id="product" aria-labelledby="product-heading" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
               <div className="lg:order-2 lg:col-span-5">
                 <SectionLabel>Product</SectionLabel>
-                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Powerful for HR teams. Simple for everyone else.</h2>
+                <h2 id="product-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Powerful for HR teams. Simple for everyone else.</h2>
                 <p className="mt-4 text-[15px] leading-relaxed text-stone-600">A calm, focused interface over serious machinery: tenant-isolated data, versioned payroll rules, granular role permissions and complete audit trails on every mutation.</p>
                 <ul className="mt-8 space-y-3 border-t border-stone-200 pt-6">
                   {[
@@ -490,10 +498,10 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* how it works */}
-        <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+        <section id="how" aria-labelledby="how-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
           <div className="max-w-2xl">
             <SectionLabel>How it works</SectionLabel>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">From signup to salary day, without the busywork</h2>
+            <h2 id="how-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">From signup to salary day, without the busywork</h2>
             <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Three steps and you are live — every step below maps to a real, working flow in this deployment.</p>
           </div>
           <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
@@ -508,11 +516,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* benefits */}
-        <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
+        <section aria-labelledby="benefits-heading" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-4">
               <SectionLabel>Why WorkZenHR</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Built like infrastructure, not like a spreadsheet</h2>
+              <h2 id="benefits-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Built like infrastructure, not like a spreadsheet</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">The properties that carry across every module — isolation, sane defaults, real permissions, and compliance you can audit.</p>
             </div>
             <div className="lg:col-span-8">
@@ -530,11 +538,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* solutions */}
-        <section id="solutions" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
+        <section id="solutions" aria-labelledby="solutions-heading" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="max-w-2xl">
               <SectionLabel>Solutions</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Tuned for how your industry actually works</h2>
+              <h2 id="solutions-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Tuned for how your industry actually works</h2>
             </div>
             <div className="mt-12 grid gap-x-12 sm:grid-cols-2">
               {SOLUTIONS.map((s) => (
@@ -549,11 +557,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* india compliance */}
-        <section id="compliance" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+        <section id="compliance" aria-labelledby="compliance-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-5">
               <SectionLabel>India compliance</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Statutory payroll that keeps up with the law</h2>
+              <h2 id="compliance-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Statutory payroll that keeps up with the law</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">
                 EPF, ESIC, Professional Tax and TDS are <strong className="font-medium text-stone-800">versioned, effective-dated configuration</strong> — not
                 hardcoded rates. When a notification changes a slab, you update the rule the same day; every run is computed from the active version and printed
@@ -597,10 +605,10 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* integrations */}
-        <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <section aria-labelledby="integrations-heading" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <div className="max-w-2xl">
             <SectionLabel>Integrations</SectionLabel>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Connects with your stack</h2>
+            <h2 id="integrations-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Connects with your stack</h2>
           </div>
           <div className="mt-12 border-t border-stone-200">
             <ul className="divide-y divide-stone-100">
@@ -618,11 +626,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* pricing */}
-        <section id="pricing" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
+        <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-20 border-y border-stone-100 bg-stone-50">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="max-w-2xl">
               <SectionLabel>Pricing</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Start free. Pay when payroll goes live.</h2>
+              <h2 id="pricing-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Start free. Pay when payroll goes live.</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Starter is free forever. Add payroll, recruitment and analytics when you need them; annual billing gives you two months free.</p>
             </div>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -669,17 +677,17 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+        <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-4">
               <SectionLabel>FAQ</SectionLabel>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Questions, answered</h2>
+              <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Questions, answered</h2>
             </div>
             <div className="lg:col-span-8">
               <Accordion type="single" collapsible className="w-full">
                 {FAQS.map((f, i) => (
                   <AccordionItem key={i} value={`q-${i}`} className="border-b-stone-200">
-                    <AccordionTrigger className="text-left text-[15px] font-medium hover:no-underline">{f.q}</AccordionTrigger>
+                    <AccordionTrigger className="py-5 text-left text-[15px] font-medium hover:no-underline">{f.q}</AccordionTrigger>
                     <AccordionContent className="text-sm leading-relaxed text-stone-600">{f.a}</AccordionContent>
                   </AccordionItem>
                 ))}
@@ -689,11 +697,11 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
         </section>
 
         {/* final CTA */}
-        <section className="border-t border-stone-100 bg-stone-900">
+        <section aria-labelledby="final-cta-heading" className="border-t border-stone-100 bg-stone-900">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h2 className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              <h2 id="final-cta-heading" className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
                 Your HR, organized by tomorrow morning
               </h2>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-300">
@@ -701,10 +709,10 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-11 bg-emerald-600 px-6 text-[15px] hover:bg-emerald-700">
+              <Button size="lg" onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))} className="h-12 bg-emerald-600 px-7 text-[15px] font-medium hover:bg-emerald-700">
                 Create your workspace
               </Button>
-                <Button size="lg" variant="outline" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="h-11 border-stone-600 bg-transparent px-6 text-[15px] text-stone-100 hover:bg-stone-800 hover:text-white">
+                <Button size="lg" variant="outline" onClick={() => navigate(hostUrl(WWW_HOST, "/login"))} className="h-12 border-stone-600 bg-transparent px-7 text-[15px] text-stone-100 hover:bg-stone-800 hover:text-white">
                   Log in to an existing workspace
                 </Button>
               </div>
