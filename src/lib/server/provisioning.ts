@@ -5,6 +5,7 @@
 import { db } from "@/lib/db"
 import { hashPassword } from "./passwords"
 import { ApiError } from "./api"
+import { statutoryRulesEffectiveOn } from "@/lib/statutory-defaults"
 
 const RESERVED_SLUGS = new Set(["www", "admin", "api", "app", "platform", "support", "mail", "blog", "status", "docs", "help", "auth", "cdn", "assets", "static", "demo", "test", "root", "workzenhr"])
 
@@ -41,7 +42,6 @@ export interface ProvisionResult {
   status: string
 }
 
-const FISCAL_YEAR = new Date().getFullYear()
 
 /**
  * Provisions a tenant atomically. Safe to retry: slug uniqueness is the
@@ -107,14 +107,11 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       ]) {
         await tx.shift.create({ data: { tenantId: tenant.id, ...s } })
       }
-      const statutory: Record<string, { name: string; config: Record<string, unknown> }> = {
-        EPF: { name: "Provident Fund", config: { enabled: true, employeeRate: 12, employerRate: 12, wageCeiling: 15000 } },
-        ESI: { name: "ESIC", config: { enabled: true, employeeRate: 0.75, employerRate: 3.25, grossCeiling: 21000 } },
-        PT: { name: "Professional Tax", config: { enabled: true, slabs: [{ min: 0, max: 10000, amount: 0 }, { min: 10000, max: 12000, amount: 150 }, { min: 12000, max: Infinity, amount: 200 }] } },
-        TDS: { name: "Income Tax (TDS)", config: { enabled: false, regime: "NEW", standardDeduction: 75000, slabs: [{ from: 0, to: 400000, rate: 0 }, { from: 400000, to: 800000, rate: 5 }, { from: 800000, to: 1200000, rate: 10 }, { from: 1200000, to: 1600000, rate: 15 }, { from: 1600000, to: 2000000, rate: 20 }, { from: 2000000, to: 2400000, rate: 25 }, { from: 2400000, to: Infinity, rate: 30 }] } },
-      }
-      for (const [key, def] of Object.entries(statutory)) {
-        await tx.payrollRule.create({ data: { tenantId: tenant.id, key, name: def.name, category: "STATUTORY", config: JSON.stringify(def.config), version: 1, effectiveFrom: `${FISCAL_YEAR}-04-01`, isActive: true } })
+      // statutory defaults — versioned + effective-dated (shared source of truth
+      // with the seed; FY set effective today)
+      const todayISO = new Date().toISOString().slice(0, 10)
+      for (const def of statutoryRulesEffectiveOn(todayISO)) {
+        await tx.payrollRule.create({ data: { tenantId: tenant.id, key: def.key, name: def.name, category: "STATUTORY", config: JSON.stringify(def.config), version: 1, effectiveFrom: def.effectiveFrom, isActive: true } })
       }
       await tx.announcement.create({
         data: { tenantId: tenant.id, title: `Welcome to ${input.name} on WorkZenHR`, body: "Your workspace is ready. Complete company setup, invite your HR team and employees to get started.", priority: "NORMAL", audience: "ALL", publishedAt: new Date(), createdBy: input.ownerEmail.toLowerCase() },

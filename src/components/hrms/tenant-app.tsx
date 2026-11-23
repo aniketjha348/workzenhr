@@ -127,13 +127,13 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
             <button className="flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100 lg:hidden" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>
               {sidebarOpen ? <X className="h-5 w-5 text-stone-600" /> : <Menu className="h-5 w-5 text-stone-600" />}
             </button>
-            <button onClick={() => go("dashboard")} className="-mx-1.5 flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-stone-100">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-700 text-xs font-bold text-white">
+            <button onClick={() => go("dashboard")} className="-mx-1.5 flex min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-stone-100">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-700 text-xs font-bold text-white">
                 {tenant.name.slice(0, 2).toUpperCase()}
               </span>
-              <div className="leading-tight">
-                <p className="max-w-[180px] truncate text-sm font-semibold tracking-tight sm:max-w-none">{tenant.name}</p>
-                <p className="text-[11px] text-stone-500">{tenant.slug}.workzenhr.in</p>
+              <div className="min-w-0 max-w-[124px] leading-tight sm:max-w-none">
+                <p className="truncate text-sm font-semibold tracking-tight">{tenant.name}</p>
+                <p className="truncate text-[11px] text-stone-500">{tenant.slug}.workzenhr.in</p>
               </div>
             </button>
           </div>

@@ -337,9 +337,9 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
 
   const planOptions = useMemo(() => ([
     { code: "STARTER", label: "Starter — Free, up to 10 employees" },
-    { code: "PROFESSIONAL", label: "Professional — ₹249/employee/mo (14-day trial)" },
-    { code: "BUSINESS", label: "Business — ₹449/employee/mo (14-day trial)" },
-    { code: "ENTERPRISE", label: "Enterprise — ₹699/employee/mo" },
+    { code: "PROFESSIONAL", label: "Professional — ₹99/employee/mo (14-day trial)" },
+    { code: "BUSINESS", label: "Business — ₹179/employee/mo (14-day trial)" },
+    { code: "ENTERPRISE", label: "Enterprise — ₹299/employee/mo" },
   ]), [])
 
   useEffect(() => {

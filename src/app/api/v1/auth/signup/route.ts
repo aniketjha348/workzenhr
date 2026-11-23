@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { provisionTenant, validateSlug } from "@/lib/server/provisioning"
 import { route, ok, fail, clientIp, parseBody, auditPlatform } from "@/lib/server/api"
 import { SESSION_COOKIE, loginTenantUser } from "@/lib/server/auth"
+import { AUTH_SESSION_TTL_SECONDS, AUTH_COOKIE_SECURE } from "@/lib/server/env"
 import { tenantHost } from "@/lib/host"
 
 const schema = z.object({
@@ -47,7 +48,7 @@ export const POST = route(async (req) => {
   })
   if (login.ok) {
     const token = (login as { token?: string }).token!
-    res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60, secure: false })
+    res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: AUTH_SESSION_TTL_SECONDS, secure: AUTH_COOKIE_SECURE })
   }
   return res
 })

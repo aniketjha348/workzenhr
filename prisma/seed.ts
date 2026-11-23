@@ -4,7 +4,8 @@
 // ---------------------------------------------------------------------------
 import { PrismaClient } from "@prisma/client"
 import { hashPassword } from "../src/lib/server/passwords"
-import { computePayslip } from "../src/lib/payroll-engine"
+import { computePayslip, pickEffectiveRules, unworkedDaysForPeriod } from "../src/lib/payroll-engine"
+import { STATUTORY_FY2025_26, STATUTORY_FY2026_27, statutoryRulesEffectiveOn } from "../src/lib/statutory-defaults"
 import { mkdirSync, writeFileSync } from "fs"
 import { join } from "path"
 
@@ -34,35 +35,9 @@ const monthKey = (offsetMonths: number) => {
 }
 const isWeekend = (dt: Date) => dt.getDay() === 0 || dt.getDay() === 6
 
-// Default statutory rule configs (FY 2025-26 India — configurable, versioned)
-const STATUTORY = {
-  EPF: { enabled: true, employeeRate: 12, employerRate: 12, wageCeiling: 15000, note: "12% of basic, wage ceiling 15,000" },
-  ESI: { enabled: true, employeeRate: 0.75, employerRate: 3.25, grossCeiling: 21000, note: "Applicable when gross <= 21,000" },
-  PT: {
-    enabled: true,
-    slabs: [
-      { min: 0, max: 10000, amount: 0 },
-      { min: 10000, max: 12000, amount: 150 },
-      { min: 12000, max: Infinity, amount: 200 },
-    ],
-    note: "State slab (default). Configure per state before production.",
-  },
-  TDS: {
-    enabled: true,
-    regime: "NEW",
-    standardDeduction: 75000,
-    slabs: [
-      { from: 0, to: 400000, rate: 0 },
-      { from: 400000, to: 800000, rate: 5 },
-      { from: 800000, to: 1200000, rate: 10 },
-      { from: 1200000, to: 1600000, rate: 15 },
-      { from: 1600000, to: 2000000, rate: 20 },
-      { from: 2000000, to: 2400000, rate: 25 },
-      { from: 2400000, to: Infinity, rate: 30 },
-    ],
-    note: "Simplified: annual gross - std deduction - annual EPF. Add 80C/HRA exemptions before production use.",
-  },
-}
+// Statutory rules come from src/lib/statutory-defaults.ts (shared with
+// provisioning) — FY 2025-26 v1 + FY 2026-27 v2, both effective-dated so
+// runs resolve the set in force for their period (Mar 2026 → v1, Sep+ → v2).
 
 interface EmpSeed {
   first: string; last: string; designation: string; dept: string; managerLast?: string
@@ -105,9 +80,9 @@ async function main() {
   // ---------------- Plans ----------------
   const planData = [
     { code: "STARTER", name: "Starter", description: "Get your team organized with core HR, attendance and leave — free forever.", priceMonthly: 0, priceAnnual: 0, maxEmployees: 10, trialDays: 0, sortOrder: 1, features: ["Core HR & employee records", "Attendance & leave management", "Employee self-service", "Holidays & announcements", "Community support"] },
-    { code: "PROFESSIONAL", name: "Professional", description: "Everything in Starter plus payroll, shifts and standard reporting.", priceMonthly: 249, priceAnnual: 2490, maxEmployees: 0, trialDays: 14, sortOrder: 2, features: ["Everything in Starter", "Payroll engine & payslips (PF/ESI/PT/TDS)", "Configurable salary structures", "Shifts & overtime policies", "Standard reports & CSV export", "Email support"] },
-    { code: "BUSINESS", name: "Business", description: "Advanced HR operations: recruitment ATS, performance and documents.", priceMonthly: 449, priceAnnual: 4490, maxEmployees: 0, trialDays: 14, sortOrder: 3, features: ["Everything in Professional", "Recruitment & applicant tracking", "Performance reviews, goals & OKRs", "Document vault with access control", "Advanced analytics", "Priority support"] },
-    { code: "ENTERPRISE", name: "Enterprise", description: "For large organizations with advanced security and control needs.", priceMonthly: 699, priceAnnual: 6990, maxEmployees: 0, trialDays: 0, sortOrder: 4, features: ["Everything in Business", "SSO & SCIM provisioning", "Custom domain mapping", "Audit log exports & DPA", "Dedicated success manager", "99.9% uptime SLA"] },
+    { code: "PROFESSIONAL", name: "Professional", description: "Everything in Starter plus payroll, shifts and standard reporting.", priceMonthly: 99, priceAnnual: 990, maxEmployees: 0, trialDays: 14, sortOrder: 2, features: ["Everything in Starter", "Payroll engine & payslips (EPF/ESI/PT/TDS)", "Versioned statutory rules & LOP proration", "Configurable salary structures", "Shifts & overtime policies", "Standard reports & CSV export", "Email support"] },
+    { code: "BUSINESS", name: "Business", description: "Advanced HR operations: recruitment ATS, performance and documents.", priceMonthly: 179, priceAnnual: 1790, maxEmployees: 0, trialDays: 14, sortOrder: 3, features: ["Everything in Professional", "Recruitment & applicant tracking", "Performance reviews, goals & OKRs", "Document vault with access control", "Advanced analytics", "Priority support"] },
+    { code: "ENTERPRISE", name: "Enterprise", description: "For large organizations with advanced security and control needs.", priceMonthly: 299, priceAnnual: 2990, maxEmployees: 0, trialDays: 0, sortOrder: 4, features: ["Everything in Business", "SSO & SCIM provisioning", "Custom domain mapping", "Audit log exports & DPA", "Dedicated success manager", "99.9% uptime SLA"] },
   ]
   const plans: Record<string, string> = {}
   for (const p of planData) {
@@ -192,12 +167,14 @@ async function main() {
     },
   })
   for (let i = 6; i >= 1; i--) {
-    const amount = 249 * 15
+    // Ravi Teja joined Sep 2026 — invoices from Oct onward bill 16 seats
+    const seats = i <= 2 ? 16 : 15
+    const amount = 99 * seats
     await db.payment.create({
       data: {
         tenantId: acme.id, subscriptionId: acmeSub.id, invoiceNumber: `INV-2025-${String(100 + (7 - i)).padStart(4, "0")}`,
         amount, status: "PAID", provider: "RAZORPAY", reference: `pay_${Math.floor(rand() * 1e9).toString(36)}`,
-        description: `WorkZenHR Professional — monthly subscription (${15} seats)`, paidAt: d(-30 * i + 3), createdAt: d(-30 * i),
+        description: `WorkZenHR Professional — monthly subscription (${seats} seats)`, paidAt: d(-30 * i + 3), createdAt: d(-30 * i),
       },
     })
   }
@@ -250,6 +227,7 @@ async function main() {
     { first: "Rajesh", last: "Kumar", designation: "Finance Manager", dept: "Finance", managerLast: "Mehta", joinYearsAgo: 5.1, dob: "1985-09-30", gross: 132000, gender: "MALE", loc: "Bengaluru" },
     { first: "Sanjay", last: "Gupta", designation: "Accountant", dept: "Finance", managerLast: "Kumar", joinYearsAgo: 2.6, dob: "1991-07-15", gross: 58000, gender: "MALE", loc: "Delhi" },
     { first: "Divya", last: "Rao", designation: "Product Designer", dept: "Design", managerLast: "Sharma", joinYearsAgo: 2.3, dob: "1994-03-09", gross: 78000, gender: "FEMALE", loc: "Bengaluru" },
+    { first: "Ravi", last: "Teja", designation: "IT Support Engineer", dept: "Operations", managerLast: "Mehta", joinYearsAgo: 0.3, dob: "1999-05-06", gross: 18500, gender: "MALE", loc: "Hyderabad" },
   ]
   const emps: Record<string, string> = {} // lastName -> id
   const empList: { id: string; lastName: string; gross: number; dept: string }[] = []
@@ -399,14 +377,16 @@ async function main() {
   ]
   for (const h of holDefs) await db.holiday.create({ data: { tenantId: acme.id, ...h } })
 
-  // salary structures + payroll rules + payroll runs
-  for (const [key, cfg] of Object.entries(STATUTORY)) {
-    await db.payrollRule.create({
+  // salary structures + payroll rules (versioned, effective-dated) + payroll runs
+  const ruleRows: { key: string; name: string; config: string; version: number; effectiveFrom: string; isActive: boolean }[] = []
+  for (const def of [...STATUTORY_FY2025_26, ...STATUTORY_FY2026_27]) {
+    const row = await db.payrollRule.create({
       data: {
-        tenantId: acme.id, key, name: ({ EPF: "Provident Fund", ESI: "ESIC", PT: "Professional Tax", TDS: "Income Tax (TDS)" } as Record<string, string>)[key],
-        category: "STATUTORY", config: JSON.stringify(cfg), version: 1, effectiveFrom: `${year}-04-01`, isActive: true,
+        tenantId: acme.id, key: def.key, name: def.name, category: "STATUTORY",
+        config: JSON.stringify(def.config), version: def.version, effectiveFrom: def.effectiveFrom, isActive: true,
       },
     })
+    ruleRows.push({ key: row.key, name: row.name, config: row.config, version: row.version, effectiveFrom: row.effectiveFrom, isActive: row.isActive })
   }
   for (const el of empList) {
     const e = empDefs.find((x) => x.last === el.lastName)!
@@ -418,37 +398,58 @@ async function main() {
       },
     })
   }
-  const rulesMap: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(STATUTORY)) rulesMap[k] = v
+  // LOP sources for seeded runs: attendance (current month) + joining proration
+  const lopFor = async (empId: string, period: string) => {
+    const absentish = await db.attendanceRecord.findMany({ where: { tenantId: acme.id, employeeId: empId, date: { startsWith: period } }, select: { status: true } })
+    let lop = 0
+    for (const a of absentish) {
+      if (a.status === "ABSENT") lop += 1
+      else if (a.status === "HALF_DAY") lop += 0.5
+    }
+    return lop
+  }
 
-  async function createPayrollRun(periodOffset: number, status: string, processedBy: string, approvedBy?: string) {
-    const period = monthKey(periodOffset)
+  async function createPayrollRun(period: string, status: string, processedBy: string, approvedBy?: string) {
+    // effective-dated rule set for this period (Mar 2026 → v1, from Apr 2026 → v2)
+    const { map: effRules, stamps: ruleStamps } = pickEffectiveRules(ruleRows, period)
+    const [py, pm] = period.split("-").map(Number)
+    const isDraft = status === "DRAFT"
     const run = await db.payrollRun.create({
       data: {
         tenantId: acme.id, period, status, processedBy, approvedBy,
-        processedAt: d(-3 + periodOffset * 30), approvedAt: status !== "DRAFT" ? d(-1 + periodOffset * 30) : null,
-        paidAt: status === "PAID" ? d(periodOffset * 30 + 5) : null,
+        processedAt: isDraft ? d(-3) : new Date(py, pm, 1), // processed on the 1st after month end
+        approvedAt: status !== "DRAFT" ? new Date(py, pm, 2) : null,
+        paidAt: status === "PAID" ? new Date(py, pm, 5) : null,
       },
     })
     let tg = 0, td = 0, tn = 0
+    let empCount = 0
     for (const el of empList) {
       const e = empDefs.find((x) => x.last === el.lastName)!
-      const calc = computePayslip({ grossMonthly: e.gross, basicPercent: e.gross > 100000 ? 45 : 50, hraPercent: e.gross > 100000 ? 18 : 20, components: [] }, rulesMap)
+      const employee = await db.employee.findUnique({ where: { id: el.id }, select: { joiningDate: true } })
+      // eligibility: joined by period end (joining-proration applied as LOP days)
+      if (!employee || employee.joiningDate > `${period}-31`) continue
+      const lop = (await lopFor(el.id, period)) + unworkedDaysForPeriod(period, employee.joiningDate, null)
+      const calc = computePayslip({ grossMonthly: e.gross, basicPercent: e.gross > 100000 ? 45 : 50, hraPercent: e.gross > 100000 ? 18 : 20, components: [], period, lopDays: lop }, effRules)
       await db.payslip.create({
         data: {
           tenantId: acme.id, payrollRunId: run.id, employeeId: el.id,
           gross: calc.gross, totalEarnings: calc.totalEarnings, totalDeductions: calc.totalDeductions, netPay: calc.netPay,
-          earnings: JSON.stringify(calc.earnings), deductions: JSON.stringify(calc.deductions), taxBreakup: JSON.stringify(calc.taxBreakup),
+          earnings: JSON.stringify(calc.earnings), deductions: JSON.stringify(calc.deductions),
+          taxBreakup: JSON.stringify({ ...calc.taxBreakup, rules: ruleStamps }),
         },
       })
       tg += calc.gross; td += calc.totalDeductions; tn += calc.netPay
+      empCount++
     }
-    await db.payrollRun.update({ where: { id: run.id }, data: { employeeCount: empList.length, totalGross: tg, totalDeductions: td, totalNet: tn } })
+    await db.payrollRun.update({ where: { id: run.id }, data: { employeeCount: empCount, totalGross: tg, totalDeductions: td, totalNet: tn } })
     return run
   }
-  await createPayrollRun(-2, "PAID", "payroll@acme.com", "owner@acme.com")
-  await createPayrollRun(-1, "PAID", "payroll@acme.com", "owner@acme.com")
-  await createPayrollRun(0, "DRAFT", "payroll@acme.com")
+  // Mar 2026 (FY 2025-26 → v1 rules) — demonstrates effective-dated switching
+  await createPayrollRun("2026-03", "PAID", "payroll@acme.com", "owner@acme.com")
+  await createPayrollRun(monthKey(-2), "PAID", "payroll@acme.com", "owner@acme.com")
+  await createPayrollRun(monthKey(-1), "PAID", "payroll@acme.com", "owner@acme.com")
+  await createPayrollRun(monthKey(0), "DRAFT", "payroll@acme.com")
 
   // recruitment
   const jobDefs = [
@@ -631,8 +632,8 @@ async function main() {
   await db.tenantUser.create({ data: { tenantId: tech.id, email: "hr@technova.com", name: "Sameer Jain", passwordHash: hashPassword("Technova@123"), role: "HR_ADMIN", status: "ACTIVE", employeeId: techEmps[1].id } })
   await db.tenantUser.create({ data: { tenantId: tech.id, email: "employee@technova.com", name: "Tara Shetty", passwordHash: hashPassword("Technova@123"), role: "EMPLOYEE", status: "ACTIVE", employeeId: techEmps[4].id } })
 
-  for (const [k, cfg] of Object.entries(STATUTORY)) {
-    await db.payrollRule.create({ data: { tenantId: tech.id, key: k, name: k, category: "STATUTORY", config: JSON.stringify(cfg), version: 1, effectiveFrom: `${year}-04-01`, isActive: true } })
+  for (const def of statutoryRulesEffectiveOn(fmt(today))) {
+    await db.payrollRule.create({ data: { tenantId: tech.id, key: def.key, name: def.key, category: "STATUTORY", config: JSON.stringify(def.config), version: 1, effectiveFrom: def.effectiveFrom, isActive: true } })
   }
   const techLT = await db.leaveType.create({ data: { tenantId: tech.id, code: "CL", name: "Casual Leave", annualDays: 12, paid: true } })
   await db.leaveType.create({ data: { tenantId: tech.id, code: "SL", name: "Sick Leave", annualDays: 10, paid: true } })
@@ -658,8 +659,8 @@ async function main() {
     data: { slug: "northwind", name: "Northwind Trading Co.", status: "SUSPENDED", ownerName: "Daniel D'Souza", ownerEmail: "owner@northwind.com", provisionedAt: d(-420), createdAt: d(-420) },
   })
   const nwSub = await db.subscription.create({ data: { tenantId: nw.id, planId: plans.BUSINESS, status: "PAST_DUE", billingCycle: "ANNUAL", startedAt: d(-415), renewsAt: d(-12) } })
-  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0900", amount: 449 * 2 * 12, status: "PAID", provider: "RAZORPAY", description: "Business plan — annual (2 seats)", paidAt: d(-410) } })
-  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0903", amount: 449 * 2 * 12, status: "FAILED", provider: "RAZORPAY", description: "Business plan — annual renewal", failureReason: "Card declined — insufficient funds", createdAt: d(-12) } })
+  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0900", amount: 179 * 2 * 12, status: "PAID", provider: "RAZORPAY", description: "Business plan — annual (2 seats)", paidAt: d(-410) } })
+  await db.payment.create({ data: { tenantId: nw.id, subscriptionId: nwSub.id, invoiceNumber: "INV-2025-0903", amount: 179 * 2 * 12, status: "FAILED", provider: "RAZORPAY", description: "Business plan — annual renewal", failureReason: "Card declined — insufficient funds", createdAt: d(-12) } })
   await db.tenantUser.create({ data: { tenantId: nw.id, email: "owner@northwind.com", name: "Daniel D'Souza", passwordHash: hashPassword("Northwind@123"), role: "OWNER", status: "ACTIVE" } })
   const nwDept = await db.department.create({ data: { tenantId: nw.id, name: "General" } })
   await db.employee.create({ data: { tenantId: nw.id, employeeCode: "NW-E001", firstName: "Daniel", lastName: "D'Souza", email: "owner@northwind.com", joiningDate: fmt(d(-420)), departmentId: nwDept.id } })

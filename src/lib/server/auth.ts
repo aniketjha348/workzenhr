@@ -7,9 +7,10 @@ import { randomBytes } from "crypto"
 import { db } from "@/lib/db"
 import { verifyPassword } from "./passwords"
 import { classifyHost, HOST_HEADER, type HostKind } from "@/lib/host"
+import { AUTH_SESSION_TTL_DAYS, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS } from "./env"
 
 export const SESSION_COOKIE = "mhr_session"
-const SESSION_TTL_DAYS = 7
+const SESSION_TTL_DAYS = AUTH_SESSION_TTL_DAYS
 
 export interface PlatformCtx {
   kind: "PLATFORM"

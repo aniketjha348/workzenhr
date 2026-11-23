@@ -92,19 +92,19 @@ const PLANS = [
     cta: "Start free",
   },
   {
-    code: "PROFESSIONAL", name: "Professional", price: 249, max: "Unlimited employees",
+    code: "PROFESSIONAL", name: "Professional", price: 99, max: "Unlimited employees",
     desc: "Everything in Starter plus payroll, shifts and standard reporting.",
-    features: ["Everything in Starter", "Payroll engine & payslips", "EPF / ESIC / PT / TDS rules", "Shifts & overtime", "Standard reports & CSV export", "Email support"],
+    features: ["Everything in Starter", "Payroll engine & payslips", "Versioned EPF / ESIC / PT / TDS rules", "LOP proration & employer cost tracking", "Shifts & overtime", "Standard reports & CSV export", "Email support"],
     cta: "Start 14-day trial", popular: true,
   },
   {
-    code: "BUSINESS", name: "Business", price: 449, max: "Unlimited employees",
+    code: "BUSINESS", name: "Business", price: 179, max: "Unlimited employees",
     desc: "Advanced HR operations: recruitment, performance and documents.",
     features: ["Everything in Professional", "Recruitment & applicant tracking", "Performance reviews & goals", "Document vault with access control", "Advanced analytics", "Priority support"],
     cta: "Start 14-day trial",
   },
   {
-    code: "ENTERPRISE", name: "Enterprise", price: 699, max: "Unlimited employees",
+    code: "ENTERPRISE", name: "Enterprise", price: 299, max: "Unlimited employees",
     desc: "For large organizations with advanced security and control needs.",
     features: ["Everything in Business", "SSO & SCIM provisioning", "Custom domain mapping", "Audit exports & DPA", "Dedicated success manager", "99.9% uptime SLA"],
     cta: "Talk to us",
@@ -389,6 +389,83 @@ export default function LandingPage({ navigate, session }: { navigate: (to: stri
               </div>
             </Reveal>
           </div>
+        </section>
+
+        {/* compliance — real payslip artifact */}
+        <section id="compliance" aria-labelledby="compliance-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+          <Reveal className="grid items-start gap-12 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <SectionLabel>Compliance</SectionLabel>
+              <h2 id="compliance-heading" className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Indian statutory payroll, versioned like source code</h2>
+              <p className="mt-4 text-stone-600">EPF, ESIC, professional tax, TDS, gratuity and LWF are configuration, never hardcoded rates. This payslip was computed by the engine with the rule set in force for November 2026 (FY 2026-27) — the same machinery tenants run every month.</p>
+              <ul className="mt-8 space-y-3.5">
+                {[
+                  "Every run resolves the rule versions in force for its month — March keeps March's rates, November takes the newer set automatically.",
+                  "Fiscal-year changes ship as a new rule version with an effective date, not a product release your payroll waits on.",
+                  "Loss-of-pay proration, mid-month joinings, §87A rebate, surcharge with marginal relief and cess are computed and shown on every payslip.",
+                  "Employer contributions (EPS, EDLI, gratuity provision) are tracked as CTC — separate from employee deductions.",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-3 text-sm text-stone-700">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <ul className="mt-8 flex flex-wrap gap-2" aria-label="Statutory defaults">
+                {[["EPF", "12% + 12%"], ["ESIC", "0.75% + 3.25%"], ["PT", "state-wise"], ["TDS", "new regime"], ["Gratuity", "4.81%"], ["LWF", "configurable"]].map(([k, v]) => (
+                  <li key={k} className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-600"><span className="font-medium text-stone-800">{k}</span> · {v}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="lg:col-span-7">
+              <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_16px_48px_-24px_rgba(0,0,0,0.16)]">
+                <div className="flex flex-col gap-3 border-b border-stone-100 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-base font-semibold text-stone-900">Acme Industries Pvt. Ltd.</p>
+                    <p className="text-xs text-stone-400">acme.workzenhr.in · payslip for November 2026</p>
+                  </div>
+                  <span className="w-fit rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 ring-1 ring-inset ring-emerald-600/20">Rule set v2 · effective 1 Apr 2026</span>
+                </div>
+                <div className="grid grid-cols-2 gap-y-4 gap-x-6 border-b border-stone-100 px-6 py-4 text-sm sm:grid-cols-4">
+                  <div><p className="text-xs text-stone-400">Employee</p><p className="mt-0.5 font-medium">Ananya Das</p></div>
+                  <div><p className="text-xs text-stone-400">Employee ID</p><p className="mt-0.5">ACME-E007</p></div>
+                  <div><p className="text-xs text-stone-400">Designation</p><p className="mt-0.5">Software Engineer</p></div>
+                  <div><p className="text-xs text-stone-400">Payable days</p><p className="mt-0.5 tabular-nums">30 / 30</p></div>
+                </div>
+                <div className="grid gap-x-10 gap-y-1.5 px-6 py-5 text-sm sm:grid-cols-2">
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-400">Earnings</p>
+                    <ul className="space-y-1.5">
+                      {[["Basic Salary", 24000], ["House Rent Allowance", 9600], ["Conveyance Allowance", 1600], ["Medical Allowance", 1250], ["Special Allowance", 11550]].map(([n, a]) => (
+                        <li key={n as string} className="flex justify-between gap-4"><span className="text-stone-600">{n}</span><span className="tabular-nums text-stone-900">₹{(a as number).toLocaleString("en-IN")}</span></li>
+                      ))}
+                      <li className="flex justify-between gap-4 border-t border-stone-100 pt-1.5 font-medium"><span>Gross</span><span className="tabular-nums">₹48,000</span></li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-400">Deductions</p>
+                    <ul className="space-y-1.5">
+                      <li className="flex justify-between gap-4"><span className="text-stone-600">Provident Fund (EPF) <span className="text-stone-400">(12% of capped ₹15,000)</span></span><span className="tabular-nums text-rose-700">₹1,800</span></li>
+                      <li className="flex justify-between gap-4"><span className="text-stone-600">Professional Tax <span className="text-stone-400">(Karnataka)</span></span><span className="tabular-nums text-rose-700">₹200</span></li>
+                      <li className="flex justify-between gap-4"><span className="text-stone-500">ESIC — wages above ₹21,000</span><span className="tabular-nums text-stone-500">—</span></li>
+                      <li className="flex justify-between gap-4"><span className="text-stone-500">TDS — §87A rebate (taxable ₹5.01L)</span><span className="tabular-nums text-stone-500">₹0</span></li>
+                      <li className="flex justify-between gap-4 border-t border-stone-100 pt-1.5 font-medium"><span>Total deductions</span><span className="tabular-nums text-rose-700">₹2,000</span></li>
+                    </ul>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between bg-stone-900 px-6 py-4 text-white">
+                  <div>
+                    <p className="text-xs text-stone-300">Net pay</p>
+                    <p className="text-xs text-stone-400">Gross ₹48,000 − deductions ₹2,000 · employer cost ₹3,104</p>
+                  </div>
+                  <p className="text-2xl font-semibold tabular-nums">₹46,000</p>
+                </div>
+                <p className="px-6 py-3 text-[11px] text-stone-400">Employer contributions — EPS ₹1,250 + EPF ₹550 + EDLI ₹75 + admin ₹75, gratuity provision ₹1,154 (4.81% of basic). System-generated from versioned statutory rules.</p>
+              </div>
+            </div>
+          </Reveal>
         </section>
 
         {/* how it works */}

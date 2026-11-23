@@ -86,40 +86,44 @@ the rationale versus schema-per-tenant). Two groups of tables:
    departments/designations/managers belong to the same tenant (422 otherwise);
    bulk attendance ignores employee ids not in the tenant's valid set.
 
-## 4. SQLite to PostgreSQL Migration Path
+## 4. SQLite to PostgreSQL Migration Path (production kit is shipped)
 
-1. Change `datasource db` provider to `postgresql`; point `DATABASE_URL` at the
-   managed instance; `prisma migrate dev` to generate the baseline SQL migration
-   (column types map 1:1; `String` -> `text`/`varchar`, `Int` -> `integer`,
-   `DateTime` -> `timestamp(3)`, `Boolean` -> `boolean`).
-2. Convert string enums to PostgreSQL enums or CHECK constraints (optional;
-   zod already gates values at the API).
-3. Convert JSON-string columns (`config`, `taxBreakup`, `settings`, `data`,
-   `components`, `features`, `branding`, `meta`) to `jsonb` and update the few
-   `JSON.parse/stringify` call sites to use Prisma `Json` fields.
-4. Import sandbox data (id columns are strings, so cross-database FKs import
-   cleanly), then enable row-level security as defense in depth:
+The sandbox runtime is SQLite (`prisma/schema.prisma`). Production artifacts
+are **in the repository and ready to deploy**:
 
-```sql
-ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
-ALTER TABLE payslips   ENABLE ROW LEVEL SECURITY;
+| Artifact | Purpose |
+| --- | --- |
+| `prisma/schema.postgres.prisma` | Full PostgreSQL schema: native enums for every status/role vocabulary + snake_case `@@map`/`@map` table/column names. Field names stay camelCase, so **all application code runs unchanged** — only `DATABASE_URL` differs. |
+| `db/rls-policies.sql` | Row-Level Security on every tenant-owned table: `ENABLE` + `FORCE ROW LEVEL SECURITY` + `tenant_isolation` policy keyed on `current_setting('app.tenant_id', true)` (fail-closed when unset). |
+| `src/lib/db.ts` | App-layer tenant guard (Prisma client extension) active in BOTH runtimes: bulk operations on tenant-owned models without a `tenantId` scope throw loudly. Defense-in-depth matching the RLS policies. |
 
-CREATE POLICY tenant_isolation ON employees
-  USING (tenant_id = current_setting('app.tenant_id')::text);
+Deploy steps:
 
-CREATE POLICY tenant_isolation ON payslips
-  USING (tenant_id = current_setting('app.tenant_id')::text);
+1. `DATABASE_URL=postgresql://workzenhr_app:…@host:5432/workzenhr?schema=public`
+2. `prisma db push --schema prisma/schema.postgres.prisma` (creates tables + enums)
+3. `psql "$DATABASE_URL" -f db/rls-policies.sql` (tenant isolation at the DB level)
+4. Per request, the tenant id comes from the **server-resolved session** (never
+   the client) and is pushed to PostgreSQL as a transaction-local setting:
 
--- per request/connection:
--- SELECT set_config('app.tenant_id', $1, true);  -- $1 = session tenant id
-```
+   ```ts
+   await prisma.$transaction([
+     prisma.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenant.id}, true)`,
+     prisma.employee.findMany({ where: { /* tenantId scope implied by RLS */ } }),
+   ])
+   ```
 
-The application keeps its explicit `where: { tenantId }` scoping (works on both
-engines and needed for cross-tenant platform queries); RLS catches statements
-that forget the scope. Platform tables (no tenantId) use a BYPASSRLS role for
-the platform console or per-table policies keyed on a platform claim.
-5. Re-create indexes (Prisma migration covers them) and re-run the seed for the
-   demo tenants (acme, technova, northwind) if a fresh start is preferred.
+5. Connection roles: the tenant-facing app connects as a **non-superuser**
+   (`FORCE` RLS also binds the table owner); platform-admin flows connect via a
+   `BYPASSRLS` role (`workzenhr_platform`) — they legitimately aggregate across
+   tenants (billing, dashboards) while every platform query still carries
+   explicit `where: { tenantId }` scopes.
+
+Notes:
+- JSON-string columns (`config`, `taxBreakup`, `settings`, `components`,
+  `features`, `branding`, `meta`) intentionally stay `String`/`text` in both
+  schemas so the engine's `JSON.parse/stringify` code is provider-portable.
+- Import sandbox data if desired (id columns are strings, so cross-database
+  FKs import cleanly), then re-run the seed for the demo tenants.
 
 ## 5. Data Volumes and Retention (guidance)
 

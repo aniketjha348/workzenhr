@@ -2,6 +2,7 @@ import { z } from "zod"
 import { NextResponse } from "next/server"
 import { loginPlatformUser, loginTenantUser, checkRateLimit, clearRateLimit, SESSION_COOKIE, resolveVirtualHost } from "@/lib/server/auth"
 import { route, fail, clientIp, parseBody, auditPlatform, auditTenant } from "@/lib/server/api"
+import { AUTH_SESSION_TTL_SECONDS, AUTH_COOKIE_SECURE, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS } from "@/lib/server/env"
 import { tenantHost } from "@/lib/host"
 
 const schema = z.object({
@@ -25,9 +26,9 @@ export const POST = route(async (req) => {
     return fail(400, "Choose your workspace first — start from the workspace finder.", "WORKSPACE_REQUIRED")
   }
 
-  // brute-force protection per ip+email
+  // brute-force protection per ip+email (rate limits from env)
   const rlKey = `login:${ip}:${email}`
-  if (!checkRateLimit(rlKey, 10, 5 * 60 * 1000)) {
+  if (!checkRateLimit(rlKey, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS)) {
     return fail(429, "Too many attempts. Please wait a few minutes and try again.", "RATE_LIMITED")
   }
 
@@ -65,9 +66,9 @@ export const POST = route(async (req) => {
     redirect: result.ctx!.kind === "PLATFORM" ? "admin.workzenhr.in" : tenantHost(result.ctx!.kind === "TENANT" ? (result.ctx as { tenant: { slug: string } }).tenant.slug : ""),
   })
   res.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60,
-    // secure: true in production (HTTPS); the sandbox preview serves plain HTTP
-    secure: false,
+    httpOnly: true, sameSite: "lax", path: "/", maxAge: AUTH_SESSION_TTL_SECONDS,
+    // secure in production (HTTPS-only cookie); configurable via env
+    secure: AUTH_COOKIE_SECURE,
   })
 
   if (result.ctx!.kind === "PLATFORM") {

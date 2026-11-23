@@ -15,7 +15,7 @@
 // ARCHITECTURE.md → production mapping).
 // ---------------------------------------------------------------------------
 
-export const ROOT_DOMAIN = "workzenhr.in"
+export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN || "workzenhr.in"
 export const WWW_HOST = `www.${ROOT_DOMAIN}`
 export const ADMIN_HOST = `admin.${ROOT_DOMAIN}`
 
