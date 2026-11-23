@@ -1,0 +1,21 @@
+{
+  "name": "workzen-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "cd apps/web && bunx next dev -p 3000",
+    "dev:mobile": "cd apps/mobile && npx expo start",
+    "build": "cd apps/web && bunx next build",
+    "start": "cd apps/web && bunx next start -p 3000",
+    "lint": "cd apps/web && bun run lint",
+    "db:push": "cd apps/web && bunx prisma db push",
+    "db:generate": "cd apps/web && bunx prisma generate",
+    "db:seed": "cd apps/web && bun prisma/seed.ts",
+    "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "docker:build": "docker compose -f infra/docker/docker-compose.yml build",
+    "docker:logs": "docker compose -f infra/docker/docker-compose.yml logs -f",
+    "docker:status": "docker compose -f infra/docker/docker-compose.yml ps",
+    "docker:migrate": "docker compose -f infra/docker/docker-compose.yml exec web bunx prisma db push"
+  }
+}
