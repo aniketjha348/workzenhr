@@ -414,3 +414,72 @@ signatures while keeping the newer content the user asked for earlier
 | Mobile 390px: centered hero, full-width stacked CTAs, chips wrap, no overflow | pass |
 | Nav scroll → pricing lands; skip link focusable; errors empty | pass |
 | dev.log all 200s; bun lint clean | pass |
+
+---
+
+## Pass 5 — full reference replica (user: "ekdum same haii isske jaisa?")
+
+### Trigger
+User shared the reference deployment URL and asked to make the landing page
+exactly like it. Answer to the literal question was **no** — the previous
+landing differed (left-aligned hero extras, compliance/payslip section,
+uppercase stone eyebrows, 5/7 product split, gap-x-16 feature grid). This pass
+rebuilds the landing as a 1:1 replica, verified against the reference DOM.
+
+### Method
+- Captured the reference page with agent-browser (per-section scroll
+  screenshots; full-page shot was blank below the hero because its sections
+  animate in on scroll)
+- Extracted **verbatim copy** of every section via innerText, plus every
+  significant class string and computed style (colors as oklab, grids,
+  gaps, margins, radii) via eval queries — not VLM guesses
+- Rewrote landing.tsx section-by-section, then diffed mine vs reference with
+  paired VLM comparisons and re-measured my own DOM until values matched
+
+### Structural changes (mirror of the reference)
+- Removed: compliance/payslip section + STATUTORY table, hero statutory chip
+  strip, "Compliance" nav item, scrollspy experiment (reference has none —
+  verified identical link classes at features/pricing scroll)
+- Hero: centered; badge pill gains border-stone-200; subtext reverts to the
+  reference value-proposition copy (max-w-2xl); CTA h-11 px-4 rounded-lg;
+  micro mt-4 text-xs; mock wrapper max-w-5xl mt-14
+- Mock rebuilt as the reference skeleton wireframe: chrome bg-stone-50/60,
+  URL pill rounded-md text-stone-400 (acme.workzenhr.in), sidebar 180px with
+  h-6 logo tile + single wordmark bar, title bars h-3 w-28 / h-2 w-40, stat
+  cards border-stone-100 p-3 with h-1.5 w-16 label bars + mt-2 numbers,
+  chart bars flex-1 rounded-sm bg-emerald-600/80 gap-1.5 with the reference's
+  exact height array, list rows as bordered p-2 mini-cards with
+  emerald-700/10 · teal-700/10 · stone-600/10 avatars + bg-stone-200 pills
+- Trusted band: centered stacked; uppercase tracking-wider label; names as
+  gap-x-10 spans (no separators); text-[11px] footnote
+- Features: header block max-w-2xl (h2 mt-2, sub mt-3 text-stone-600) + 4-col
+  gap-x-8 gap-y-10 grid of white bordered shadow-sm icon tiles (h-5 icons)
+- Product: 2 equal 528px columns (items-center gap-12); reference copy
+  restored; ring-1 ring-emerald-600/20 check circles; 3 separate p-5
+  shadow-sm cards; callout bg-emerald-50/60 p-5 with text-sm font-medium
+- How: connectors inset-x-0 top-5 dashed stone-200 on all steps; badge
+  text-emerald-800; grid relative mt-12
+- Why: mt-12 gap-8 sm:grid-cols-2, stone-100 tiles with stone-700 icons
+- Solutions: cards p-5 shadow-sm on the stone-50/60 band
+- Integrations: gap-4 card grid, flex title/pill rows
+- Pricing: centered header, reference copy restored; gap-5 grid; popular card
+  border-emerald-600 ring-1 (not border-2); badge -top-2.5 px-2.5 py-0.5;
+  price text-3xl; desc text-sm; no divider above feature list; h-9 buttons
+- FAQ: trigger py-4; CTA band: max-w-6xl py-20 wrap, buttons h-11 px-5,
+  arrow ml-2; footer: lg:grid-cols-5 brand col-span-2, uppercase tracking-wider
+  column heads, plain 20px rounded-sm links, reference bottom-bar copy
+- Landing root uses the system font stack (reference renders ui-sans-serif);
+  the rest of the app keeps Geist
+
+### Verification
+| Check | Result |
+| --- | --- |
+| Mock bars: oklab bg, 6px gap, rounded-sm, height array — identical to ref DOM | pass |
+| 8 paired VLM diffs: hero/band/features/product/how/why/solutions/
+  integrations/pricing/faq/cta/footer — all "no meaningful differences" or
+  fixed (desc line-heights, pricing divider, footer link rhythm) | pass |
+| Pricing + footer final VLM: "essentially pixel-identical" | pass |
+| Mobile 390: no horizontal overflow (w=390); hero matches reference shot | pass |
+| Nav click → #how lands at 80px; mobile menu opens, scrolls, closes | pass |
+| FAQ accordion opens; hero CTA → #www.workzenhr.in/signup; back returns | pass |
+| errors/console empty; dev.log 200s only; bun lint clean | pass |
