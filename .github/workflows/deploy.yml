@@ -143,6 +143,10 @@ jobs:
           task-definition: task-definition.json
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ needs.build-and-push.outputs.image }}
+          environment-variables: |
+            DATABASE_URL=${{ secrets.SUPABASE_DATABASE_URL }}
+            AUTH_COOKIE_SECURE=true
+            RAZORPAY_MOCK=false
 
       - name: Deploy to Amazon ECS
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
