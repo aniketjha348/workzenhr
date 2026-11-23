@@ -23,14 +23,9 @@ output "alb_zone_id" {
   value       = aws_lb.main.zone_id
 }
 
-output "rds_endpoint" {
-  description = "Connection endpoint of the PostgreSQL RDS instance"
-  value       = aws_db_instance.postgres.endpoint
-}
-
-output "rds_database_name" {
-  description = "Name of the provisioned PostgreSQL database"
-  value       = aws_db_instance.postgres.db_name
+output "supabase_database_url_note" {
+  description = "Database is hosted on Supabase (not RDS). Set supabase_database_url variable to your Supabase connection string."
+  value       = "Supabase PostgreSQL (external) — configure via supabase_database_url variable"
 }
 
 output "s3_documents_bucket_name" {

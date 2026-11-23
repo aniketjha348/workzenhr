@@ -4,6 +4,16 @@ import "./globals.css"
 import { Toaster } from "@/components/ui/sonner"
 import AppRoot from "@/components/hrms/app-root"
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+}
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -22,20 +32,23 @@ export const metadata: Metadata = {
   },
   description:
     "Multi-tenant HRMS SaaS: employee records, attendance, leave, Indian payroll (EPF/ESI/PT/TDS), recruitment, performance and employee self-service — with organization-level isolation.",
-  keywords: ["WorkZenHR", "HRMS", "HR software", "payroll", "attendance", "leave management", "recruitment", "SaaS", "multi-tenant"],
+  keywords: ["WorkZenHR", "HRMS", "HR software India", "payroll software", "attendance management", "leave management", "recruitment ATS", "EPF ESI PT TDS", "multi-tenant SaaS", "employee self-service"],
   authors: [{ name: "WorkZenHR" }],
-  icons: { icon: "/logo.svg" },
-  robots: { index: true, follow: true },
+  creator: "WorkZenHR",
+  publisher: "WorkZenHR",
+  icons: { icon: "/logo.svg", apple: "/icons/icon-192.png" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-video-preview": -1, "max-image-preview": "large", "max-snippet": -1 } },
   openGraph: {
     title: "WorkZenHR — HR and payroll for Indian organizations",
     description: "One platform for employees, attendance, leave, payroll, recruitment and performance.",
     siteName: "WorkZenHR",
     type: "website",
-    url: "/",
-    images: ["/brand/og-banner.png"],
+    url: "https://workzenhr.in",
+    locale: "en_IN",
+    images: [{ url: "/brand/og-banner.png", width: 1200, height: 630, alt: "WorkZenHR — HR and payroll for Indian organizations" }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "WorkZenHR — HR and payroll for Indian organizations",
     description: "Employees, attendance, leave, Indian payroll, recruitment and performance — isolated per organization.",
     images: ["/brand/og-banner.png"],

@@ -131,3 +131,10 @@ variable "session_secret" {
   sensitive   = true
   default     = "workzen_production_secret_must_be_overridden_in_tfvars"
 }
+
+variable "supabase_database_url" {
+  description = "Supabase PostgreSQL connection string (replaces RDS). Use the pooler URL for serverless: postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true"
+  type        = string
+  sensitive   = true
+  default     = "postgresql://postgres:REPLACE_WITH_SUPABASE_PASSWORD@db.REPLACE_WITH_PROJECT_REF.supabase.co:5432/postgres?sslmode=require"
+}

@@ -35,3 +35,7 @@ fargate_memory = 2048
 
 # Security
 session_secret = "replace_with_a_random_32_byte_string_for_cookie_encryption"
+
+# Supabase PostgreSQL connection string (replaces RDS)
+supabase_database_url = "postgresql://postgres:YOUR_PASSWORD@db.YOUR_PROJECT_REF.supabase.co:5432/postgres?sslmode=require"
+
