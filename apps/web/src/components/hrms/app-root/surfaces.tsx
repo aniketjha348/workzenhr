@@ -14,8 +14,7 @@ function SurfaceLoader() {
 }
 
 export const LandingPage = dynamic(() => import("@/components/hrms/landing"), { loading: SurfaceLoader })
-export const LoginView = dynamic(() => import("@/components/hrms/auth-views").then((m) => m.LoginView), { loading: SurfaceLoader })
-export const WorkspaceFinderView = dynamic(() => import("@/components/hrms/auth-views").then((m) => m.WorkspaceFinderView), { loading: SurfaceLoader })
-export const SignupView = dynamic(() => import("@/components/hrms/auth-views").then((m) => m.SignupView), { loading: SurfaceLoader })
+export const LoginView = dynamic(() => import("@/components/hrms/auth/login/login-view").then((m) => m.LoginView), { loading: SurfaceLoader })
+export const SignupView = dynamic(() => import("@/components/hrms/auth/signup/signup-view").then((m) => m.SignupView), { loading: SurfaceLoader })
 export const PlatformApp = dynamic(() => import("@/components/hrms/platform-app"), { loading: SurfaceLoader })
 export const TenantApp = dynamic(() => import("@/components/hrms/tenant-app"), { loading: SurfaceLoader })

@@ -13,7 +13,7 @@ import { parseHash, classifyHost, hostUrl, tenantHost, ADMIN_HOST } from "@/lib/
 import { Spinner } from "@/components/hrms/spinner"
 import { useHashRoute } from "@/components/hrms/app-root/route"
 import { useSessionStore } from "@/components/hrms/app-root/session"
-import { LandingPage, LoginView, WorkspaceFinderView, SignupView, PlatformApp, TenantApp } from "@/components/hrms/app-root/surfaces"
+import { LandingPage, LoginView, SignupView, PlatformApp, TenantApp } from "@/components/hrms/app-root/surfaces"
 
 export { useHashRoute } from "@/components/hrms/app-root/route"
 export { useSessionStore } from "@/components/hrms/app-root/session"
@@ -108,9 +108,14 @@ export default function AppRoot() {
   }
 
   // ---------------- marketing host: www.workzenhr.in ----------------
-  if (path === "/login" || path === "/finder") return <WorkspaceFinderView navigate={navigate} />
   if (path === "/signup") return <SignupView navigate={navigate} />
-  // /solutions is an alias of /industries (same content, both URLs work)
+  // /login on marketing site → redirect to home (workspace access is via subdomain)
+  if (path === "/login") {
+    if (typeof window !== "undefined") {
+      try { window.history.replaceState(null, "", "/") } catch {}
+    }
+    return <LandingPage navigate={navigate} session={session} section="home" />
+  }
   const sectionPath = path === "/solutions" ? "/industries" : path
   const marketingSection = ["/features", "/product", "/compliance", "/industries", "/integrations", "/pricing", "/faq", "/compare"]
     .includes(sectionPath) ? sectionPath.slice(1) : "home"
