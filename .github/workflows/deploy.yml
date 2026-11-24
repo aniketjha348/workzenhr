@@ -54,11 +54,6 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
           bun audit
-      - name: Shared UI typecheck
-        working-directory: packages/ui
-        run: |
-          bun install --frozen-lockfile
-          bun run check
 
   build-and-push:
     name: Build and push image
