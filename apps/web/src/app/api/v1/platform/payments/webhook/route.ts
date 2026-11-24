@@ -30,6 +30,16 @@ export async function POST(req: Request) {
       const paymentRef = paymentEntity?.id || payload.payload?.order?.entity?.id || `razorpay_${Date.now()}`
       const amountPaise = paymentEntity?.amount || payload.payload?.order?.entity?.amount || 0
       const amountInr = Math.round(amountPaise / 100)
+      if (!amountPaise || amountInr <= 0) {
+        console.warn("[razorpay-webhook] payment.captured with zero/invalid amount", { reference: paymentRef })
+        return NextResponse.json({ error: "Payment amount invalid" }, { status: 400 })
+      }
+
+      // idempotency: never double-record a captured payment
+      const existingCapture = await db.payment.findFirst({ where: { reference: paymentRef } })
+      if (existingCapture) {
+        return NextResponse.json({ ok: true, message: "Payment already recorded", paymentId: existingCapture.id })
+      }
 
       // Look up tenant
       let tenant: Tenant | null = null
@@ -101,6 +111,12 @@ export async function POST(req: Request) {
       const amountInr = Math.round(amountPaise / 100)
       const failureReason = paymentEntity?.error_description || "Payment failed via Razorpay"
 
+      // idempotency: duplicate failed webhooks must not create duplicate rows
+      const existingFailure = await db.payment.findFirst({ where: { reference: paymentRef } })
+      if (existingFailure) {
+        return NextResponse.json({ ok: true, message: "Payment failure already recorded", paymentId: existingFailure.id })
+      }
+
       let tenant: Tenant | null = null
       if (tenantId) {
         tenant = await db.tenant.findUnique({ where: { id: tenantId } })
@@ -121,7 +137,7 @@ export async function POST(req: Request) {
             provider: "RAZORPAY",
             reference: paymentRef,
             description: `Payment failure (${paymentRef})`,
-            failureReason,
+            failureReason: failureReason.slice(0, 500),
             paidAt: null,
           },
         })

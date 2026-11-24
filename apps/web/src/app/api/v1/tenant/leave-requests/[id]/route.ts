@@ -21,7 +21,14 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED", decisionNote: body.note || null, decidedAt: new Date(), approverId: ctx.user.employeeId } })
     if (request.status === "APPROVED") {
       await db.leaveBalance.updateMany({ where: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year: new Date(request.startDate).getFullYear() }, data: { used: { decrement: request.days } } })
-      await db.attendanceRecord.deleteMany({ where: { tenantId: tid, employeeId: request.employeeId, date: { gte: request.startDate, lte: request.endDate }, status: "LEAVE", note: { contains: "leave" } } })
+      // Restore attendance for the range back to ABSENT (payroll LOP signal)
+      // instead of deleting it — deleting loses history and double-counts LOP.
+      const recs = await db.attendanceRecord.findMany({ where: { tenantId: tid, employeeId: request.employeeId, date: { gte: request.startDate, lte: request.endDate } } })
+      for (const rec of recs) {
+        if (rec.status !== "LEAVE") continue
+        const note = (rec.note || "").startsWith("Approved leave") ? null : rec.note
+        await db.attendanceRecord.update({ where: { id: rec.id }, data: { status: "ABSENT", note } })
+      }
     }
     await auditTenant(tid, ctx.user, "leave.cancelled", { entityType: "LeaveRequest", entityId: id })
     return ok({ ok: true, message: "Leave request cancelled." })
@@ -36,24 +43,39 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   }
 
   if (body.action === "approve") {
-    await db.leaveRequest.update({ where: { id }, data: { status: "APPROVED", approverId: ctx.user.employeeId, decisionNote: body.note || null, decidedAt: new Date() } })
-    // consume balance
-    const year = new Date(request.startDate).getFullYear()
-    const balance = await db.leaveBalance.findFirst({ where: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year } })
-    if (balance) {
-      await db.leaveBalance.update({ where: { id: balance.id }, data: { used: { increment: request.days } } })
-    } else {
-      await db.leaveBalance.create({ data: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year, entitled: 0, used: request.days } })
-    }
-    // mark attendance LEAVE for the range
+    // Atomic balance re-check + consume inside a transaction: two pending
+    // requests can otherwise double-decrement the same balance row.
+    await db.$transaction(async (tx) => {
+      const year = new Date(request.startDate).getFullYear()
+      const balance = await tx.leaveBalance.findFirst({ where: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year } })
+      if (request.leaveType.paid) {
+        const remaining = balance
+          ? (balance.entitled || 0) + (balance.carriedOver || 0) - balance.used
+          : (await tx.leaveType.findFirst({ where: { id: request.leaveTypeId } }))!.annualDays || 0
+        if (request.days > remaining) {
+          throw new ApiError(409, `Insufficient ${request.leaveType.name} balance: ${remaining} day(s) remaining, requested ${request.days}.`, "INSUFFICIENT_LEAVE_BALANCE")
+        }
+      }
+      await tx.leaveRequest.update({ where: { id }, data: { status: "APPROVED", approverId: ctx.user.employeeId, decisionNote: body.note || null, decidedAt: new Date() } })
+      if (balance) {
+        await tx.leaveBalance.update({ where: { id: balance.id }, data: { used: { increment: request.days } } })
+      } else {
+        await tx.leaveBalance.create({ data: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year, used: request.days } })
+      }
+    })
+    // mark attendance LEAVE for the range (skip public holidays — they don't
+    // consume leave balance, so they shouldn't appear as LOP on payroll either)
+    const holidays = new Set((await db.holiday.findMany({ where: { tenantId: tid, date: { gte: request.startDate, lte: request.endDate } } })).map((h) => h.date))
+    const status = request.days % 1 > 0 ? "HALF_DAY" : "LEAVE"
     for (let dt = new Date(request.startDate); dt <= new Date(request.endDate); dt.setDate(dt.getDate() + 1)) {
       const day = dt.toISOString().slice(0, 10)
       const dow = dt.getDay()
       if (dow === 0 || dow === 6) continue
+      if (holidays.has(day)) continue
       await db.attendanceRecord.upsert({
         where: { tenantId_employeeId_date: { tenantId: tid, employeeId: request.employeeId, date: day } },
-        create: { tenantId: tid, employeeId: request.employeeId, date: day, status: "LEAVE", note: `Approved leave: ${request.leaveType.name}` },
-        update: { status: "LEAVE", note: `Approved leave: ${request.leaveType.name}`, correctedBy: ctx.user.email },
+        create: { tenantId: tid, employeeId: request.employeeId, date: day, status, note: `Approved leave: ${request.leaveType.name}` },
+        update: { status, note: `Approved leave: ${request.leaveType.name}`, correctedBy: ctx.user.email },
       })
     }
     await notifyTenantUsers(tid, {

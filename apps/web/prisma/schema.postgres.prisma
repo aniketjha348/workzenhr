@@ -924,3 +924,25 @@ model TenantSetting {
 
   @@map("tenant_setting")
 }
+
+// OTP codes — DB-backed so every ECS task shares the same login state.
+model OtpCode {
+  key                  String   @id
+  code                 String
+  identifier           String
+  normalizedIdentifier String
+  userType             String
+  userId               String
+  userEmail            String
+  userName             String
+  userRole             String
+  tenantId             String?  @map("tenant_id")
+  tenantSlug           String?  @map("tenant_slug")
+  tenantName           String?  @map("tenant_name")
+  employeeId           String?  @map("employee_id")
+  attempts             Int      @default(0)
+  expiresAt            DateTime @map("expires_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+}
+
+// --- END (OtpCode appended)

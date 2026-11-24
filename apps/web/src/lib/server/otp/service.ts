@@ -10,6 +10,7 @@ import { auditPlatform, auditTenant, ApiError } from "../api"
 import { ADMIN_HOST, tenantHost, type HostKind } from "@/lib/host"
 import { APP_ENV } from "../env"
 import { otpStore, type OtpRecord } from "./store"
+import { sendOtpToChannel } from "./delivery"
 import { findUserByIdentifier } from "./lookup"
 import { getOtpStoreKey, maskIdentifier, detectOtpChannel } from "./helpers"
 export { findUserByIdentifier }
@@ -36,31 +37,48 @@ export async function sendOtp(params: {
   const aliasKey = user.userEmail ? getOtpStoreKey(user.userEmail, scope) : null
   const storeKeys = aliasKey && aliasKey !== key ? [key, aliasKey] : [key]
 
+  const now = new Date()
+  const isDev = process.env.OTP_DEMO_MODE === "true" || (process.env.NODE_ENV === "development" && APP_ENV !== "production")
   const record: OtpRecord = {
+    key,
+    code,
     identifier: params.identifier,
     normalizedIdentifier: params.identifier.trim().toLowerCase(),
-    code,
-    channel: params.channel,
-    expiresAt,
-    attempts: 0,
     userType: user.userType,
     userId: user.userId,
     userEmail: user.userEmail,
     userName: user.userName,
     userRole: user.userRole,
-    tenantId: user.tenantId,
-    tenantSlug: user.tenantSlug,
-    tenantName: user.tenantName,
-    employeeId: user.employeeId,
+    tenantId: user.tenantId ?? null,
+    tenantSlug: user.tenantSlug ?? null,
+    tenantName: user.tenantName ?? null,
+    employeeId: user.employeeId ?? null,
     storeKeys,
+    attempts: 0,
+    expiresAt: new Date(expiresAt),
+    createdAt: now,
   }
 
-  for (const k of storeKeys) otpStore.set(k, record)
+  // Persist BEFORE sending so the code is shareable across tasks/restarts.
+  for (const k of storeKeys) await otpStore.set(k, record)
+
+  // Deliver for real. In local/dev-without-AWS sandboxes (OTP_DEMO_MODE) we
+  // do not fail the request — the code is already stored and visible via the
+  // response when the caller opts into dev debugging.
+  const delivered = await sendOtpToChannel(params.channel, {
+    to: params.identifier,
+    from: params.identifier,
+    subject: "WorkZenHR OTP",
+    text: `Your WorkZenHR OTP is ${code}. It expires in 5 minutes.`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:20px"><p>Your WorkZenHR OTP is <b>${code}</b>.</p><p>It expires in 5 minutes.</p></div>`,
+    message: `WorkZenHR OTP: ${code}. Valid for 5 minutes.`,
+  })
+  if (!delivered.ok && !isDev) {
+    console.error(`[otp] delivery failed for ${maskIdentifier(params.identifier)}: ${delivered.error}`)
+    throw new ApiError(503, "Failed to send OTP. Please try again.", "OTP_DELIVERY_FAILED")
+  }
 
   const destination = maskIdentifier(params.identifier)
-  // Demo OTP exposure is an explicit opt-in (OTP_DEMO_MODE=true) for local
-  // deployments without SMTP/SMS wiring; otherwise only dev sandboxes see it.
-  const isDev = process.env.OTP_DEMO_MODE === "true" || (process.env.NODE_ENV === "development" && APP_ENV !== "production")
 
   return {
     ok: true,
@@ -82,7 +100,7 @@ export async function verifyOtp(params: {
   userAgent?: string
 }) {
   const key = getOtpStoreKey(params.identifier, params.workspace)
-  let record = otpStore.get(key)
+  let record = await otpStore.get(key)
   let matchedKey = key
 
   if (!record) {
@@ -94,7 +112,7 @@ export async function verifyOtp(params: {
     const norm = params.identifier.trim().toLowerCase().replace(/\s+/g, "")
     const normDigits = norm.replace(/\D/g, "").slice(-10)
     const ws = (params.workspace || "").trim().toLowerCase()
-    for (const [k, rec] of otpStore.entries()) {
+    for (const [k, rec] of await otpStore.entries()) {
       const idMatch =
         rec.normalizedIdentifier === norm ||
         rec.userEmail.toLowerCase() === norm ||
@@ -108,34 +126,43 @@ export async function verifyOtp(params: {
     }
   }
 
-  const consume = (rec: OtpRecord, fallbackKey: string) => {
-    for (const k of rec.storeKeys || [fallbackKey]) otpStore.delete(k)
+  const storeKeysOf = (rec: OtpRecord, key: string): string[] => {
+    const keys = [key]
+    const emailKey = rec.userEmail ? getOtpStoreKey(rec.userEmail, rec.tenantSlug || undefined) : null
+    if (emailKey && !keys.includes(emailKey)) keys.push(emailKey)
+    return keys
+  }
+
+  const consume = async (rec: OtpRecord, key: string) => {
+    for (const k of storeKeysOf(rec, key)) await otpStore.deleteKey(k)
   }
 
   if (!record) {
     throw new ApiError(400, "Invalid or expired OTP. Please request a new code.", "OTP_NOT_FOUND")
   }
 
-  if (Date.now() > record.expiresAt) {
-    consume(record, matchedKey)
+  if (Date.now() > record.expiresAt.getTime()) {
+    await consume(record, matchedKey)
     throw new ApiError(400, "OTP has expired. Please request a new code.", "OTP_EXPIRED")
   }
 
   if (record.attempts >= 5) {
-    consume(record, matchedKey)
+    await consume(record, matchedKey)
     throw new ApiError(429, "Too many invalid attempts. Please request a new OTP.", "OTP_MAX_ATTEMPTS")
   }
 
   if (record.code !== params.code.trim()) {
-    record.attempts += 1
+    for (const k of storeKeysOf(record, matchedKey)) {
+      await otpStore.set(k, { ...record, key: k, attempts: record.attempts + 1 })
+    }
     throw new ApiError(400, "Invalid OTP code. Please try again.", "OTP_MISMATCH")
   }
 
   // OTP verified! Consume every alias key so it can never be replayed.
-  consume(record, matchedKey)
+  await consume(record, matchedKey)
 
   // Create session
-  const session = await createSession(record.userType, record.userId, params.ip, params.userAgent)
+  const session = await createSession(record.userType as "PLATFORM" | "TENANT", record.userId, params.ip, params.userAgent)
 
   // Update last login
   if (record.userType === "PLATFORM") {

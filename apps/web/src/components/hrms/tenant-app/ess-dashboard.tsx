@@ -132,7 +132,7 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
             ))}
             {data.leaveRequests.length === 0 && <li className="py-2 text-sm text-stone-500">No requests yet</li>}
           </ul>
-          <h3 className="mb-2 mt-5 text-sm font-semibold">Payslips</h3>
+          <h3 className="mb-2 mt-5 text-sm font-semibold">Published Payslips</h3>
           <ul className="divide-y divide-stone-100">
             {data.payslips.slice(0, 3).map((p) => (
               <li key={p.id}>

@@ -58,12 +58,17 @@ export const POST = route(async (req) => {
 
   if (body.endDate < body.startDate) throw new ApiError(422, "End date cannot be before start date")
 
-  // count calendar days excluding weekends (simple, documented policy)
+  // count calendar days excluding weekends and public holidays
   const start = new Date(body.startDate)
   const end = new Date(body.endDate)
+  const holidays = await db.holiday.findMany({ where: { tenantId: tid, date: { gte: body.startDate, lte: body.endDate } } })
+  const holidayDates = new Set(holidays.map((h) => h.date))
   let days = body.halfDay ? 0.5 : 0
   for (let dt = new Date(start); dt <= end; dt.setDate(dt.getDate() + 1)) {
-    if (dt.getDay() !== 0 && dt.getDay() !== 6) days += body.halfDay ? 0 : 1
+    if (dt.getDay() === 0 || dt.getDay() === 6) continue
+    const day = dt.toISOString().slice(0, 10)
+    if (holidayDates.has(day)) continue
+    days += body.halfDay ? 0 : 1
   }
   days = Math.round(days * 2) / 2
   if (days <= 0) throw new ApiError(422, "Selected range contains no working days")

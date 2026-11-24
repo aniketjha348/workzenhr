@@ -39,7 +39,13 @@ export const POST = route(async (req) => {
   // Rule set in force for this period (effective-dated, version-stamped)
   const { map: ruleMap, stamps: ruleStamps } = pickEffectiveRules(rules, body.period)
 
-  const eligible = structures.filter((s) => s.employee && !s.employee.deletedAt && s.employee.joiningDate <= `${body.period}-31`)
+  const eligible = structures.filter((s) => {
+    const e = s.employee
+    if (!e || e.deletedAt) return false
+    // Active only: exclude employees whose exit date already passed the period.
+    if (e.exitDate && e.exitDate <= `${body.period}-01`) return false
+    return e.joiningDate <= `${body.period}-31`
+  })
   if (eligible.length === 0) throw new ApiError(409, "No active salary structures found — add salary structures first")
 
   // LOP days per employee from the period's attendance records

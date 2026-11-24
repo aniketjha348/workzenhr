@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+import { localNow, parseTimeToMinutes } from "@/lib/time-ist"
 
 // Employee self-service check-in / check-out (ESS) with Mobile GPS & Geofencing support
 const schema = z.object({
@@ -19,24 +20,28 @@ export const POST = route(async (req) => {
   if (!ctx.user.employeeId) throw new ApiError(404, "Your account is not linked to an employee record", "NO_EMPLOYEE_PROFILE")
 
   const body = await parseBody(req, schema)
-  const date = new Date().toISOString().slice(0, 10)
-  const nowTime = new Date().toTimeString().slice(0, 5) // HH:MM
 
-  const employee = await db.employee.findFirst({ where: { id: ctx.user.employeeId, tenantId: tid, deletedAt: null } })
+  const employee = await db.employee.findFirst({ where: { id: ctx.user.employeeId, tenantId: tid, deletedAt: null }, include: { tenant: { select: { timezone: true } } } })
   if (!employee) throw new ApiError(404, "Employee profile not found")
+
+  // Attendance date/time in the tenant timezone — UTC defaults make morning
+  // punches land on the previous day and afternoon checkouts undercount.
+  const now = localNow(employee.tenant?.timezone)
+  const date = now.date
+  const nowTime = now.time
 
   const existing = await db.attendanceRecord.findUnique({ where: { tenantId_employeeId_date: { tenantId: tid, employeeId: employee.id, date } } })
   const holiday = await db.holiday.findFirst({ where: { tenantId: tid, date } })
-  const dow = new Date().getDay()
+  const dow = now.day
   const isWeekend = dow === 0 || dow === 6
 
   // grace period from General shift (configurable per shift in future work)
   const shift = await db.shift.findFirst({ where: { tenantId: tid } })
   const grace = shift?.graceMinutes ?? 15
   const startTime = shift?.startTime || "09:00"
-  const [sh, sm] = startTime.split(":").map(Number)
-  const nowMins = parseInt(nowTime.slice(0, 2)) * 60 + parseInt(nowTime.slice(3))
-  const lateMinutes = Math.max(0, nowMins - (sh * 60 + sm) - grace)
+  const nowMins = parseTimeToMinutes(nowTime)
+  const startMins = parseTimeToMinutes(startTime)
+  const lateMinutes = Math.max(0, nowMins - startMins - grace)
 
   const locNote = body.latitude && body.longitude ? `[GPS: ${body.latitude.toFixed(4)}, ${body.longitude.toFixed(4)}${body.address ? ` - ${body.address}` : ""}]` : ""
   const combinedNote = [body.note, locNote, holiday ? `Holiday: ${holiday.name}` : ""].filter(Boolean).join(" ")

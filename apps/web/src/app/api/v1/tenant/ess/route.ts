@@ -17,7 +17,12 @@ export const GET = route(async (req) => {
     db.attendanceRecord.findMany({ where: { tenantId: tid, employeeId: empId, date: { gte: monthStart } }, orderBy: { date: "asc" }, select: { date: true, status: true } }),
     db.leaveBalance.findMany({ where: { tenantId: tid, employeeId: empId, year: new Date().getFullYear() }, include: { leaveType: { select: { name: true, code: true } } } }),
     db.leaveRequest.findMany({ where: { tenantId: tid, employeeId: empId }, orderBy: { createdAt: "desc" }, take: 6, include: { leaveType: { select: { name: true, code: true } } } }),
-    db.payslip.findMany({ where: { tenantId: tid, employeeId: empId }, orderBy: { generatedAt: "desc" }, take: 6, include: { payrollRun: { select: { period: true, status: true } } } }),
+    db.payslip.findMany({
+      where: { tenantId: tid, employeeId: empId, payrollRun: { status: "PAID" } },
+      orderBy: { generatedAt: "desc" },
+      take: 6,
+      include: { payrollRun: { select: { period: true, status: true } } },
+    }),
     db.announcement.findMany({ where: { tenantId: tid, publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, take: 5 }),
     db.holiday.findMany({ where: { tenantId: tid, date: { gte: todayStr } }, orderBy: { date: "asc" }, take: 5 }),
     db.goal.findMany({ where: { tenantId: tid, employeeId: empId }, orderBy: { updatedAt: "desc" }, take: 5 }),

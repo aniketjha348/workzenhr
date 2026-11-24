@@ -149,14 +149,14 @@ export async function notifyTenantUsers(tenantId: string, opts: { toRoles?: stri
     where: {
       tenantId,
       status: "ACTIVE",
-      ...(opts.toRoles?.length ? { role: { in: opts.toRoles } } : {}),
+      ...(opts.toRoles?.length ? { role: { in: opts.toRoles as ("OWNER" | "HR_ADMIN" | "HR_MANAGER" | "DEPT_MANAGER" | "TEAM_LEAD" | "PAYROLL_ADMIN" | "RECRUITER" | "EMPLOYEE")[] } } : {}),
       ...(opts.toEmails?.length ? { email: { in: opts.toEmails } } : {}),
     },
   })
   const targets = users.filter((u) => u.email !== opts.excludeEmail)
   if (targets.length === 0) return
   await db.notificationMsg.createMany({
-    data: targets.map((u) => ({ tenantId, tenantUserId: u.id, title: opts.title, body: opts.body, kind: opts.kind || "INFO" })),
+    data: targets.map((u) => ({ tenantId, tenantUserId: u.id, title: opts.title, body: opts.body, kind: (opts.kind || "INFO") as "INFO" | "SUCCESS" | "WARNING" | "ERROR" })),
   })
 }
 

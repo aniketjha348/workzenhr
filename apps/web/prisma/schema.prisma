@@ -681,3 +681,23 @@ model TenantSetting {
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
+
+// OTP codes — DB-backed so every ECS task shares the same login state.
+model OtpCode {
+  key                  String   @id
+  code                 String
+  identifier           String
+  normalizedIdentifier String
+  userType             String
+  userId               String
+  userEmail            String
+  userName             String
+  userRole             String
+  tenantId             String?
+  tenantSlug           String?
+  tenantName           String?
+  employeeId           String?
+  attempts             Int      @default(0)
+  expiresAt            DateTime
+  createdAt            DateTime @default(now())
+}

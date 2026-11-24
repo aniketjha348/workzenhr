@@ -21,12 +21,13 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   const factor = period ? payableDays / dim : 1
   // LOP proration: earnings scale by payable days (conveyance/medical included)
   const gross = factor < 1 ? Math.max(0, round(grossFull * factor)) : grossFull
+  const scale = factor < 1 ? factor : 1
 
   // ---------- Earnings ----------
   const basic = Math.max(0, round((gross * asNum(input.basicPercent, 50)) / 100))
   const hra = Math.max(0, round((gross * asNum(input.hraPercent, 20)) / 100))
   const customEarnings = (input.components || []).filter((c) => c.type === "EARNING")
-  const customEarningsTotal = customEarnings.reduce((s, c) => s + asNum(c.amount), 0)
+  const customEarningsTotal = customEarnings.reduce((s, c) => s + asNum(c.amount) * scale, 0)
   // Fixed allowances are part of gross — never let them push earnings above it.
   const fixedAllowanceFull = round(1600 + 1250)
   const fixedAllowanceEarned = round(fixedAllowanceFull * (factor < 1 ? factor : 1))
@@ -43,7 +44,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
     { name: "House Rent Allowance", amount: hra },
     { name: "Conveyance Allowance", amount: conveyance },
     { name: "Medical Allowance", amount: medical },
-    ...customEarnings.map((c) => ({ name: c.name, amount: Math.round(asNum(c.amount)) })),
+    ...customEarnings.map((c) => ({ name: c.name, amount: Math.max(0, Math.round(asNum(c.amount) * scale)) })),
   ]
   if (special > 0) earnings.push({ name: "Special Allowance", amount: special })
   const totalEarnings = earnings.reduce((s, e) => s + e.amount, 0)
@@ -152,7 +153,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   if (pt > 0) deductions.push({ name: "Professional Tax", amount: pt })
   if (lwfEmployee > 0) deductions.push({ name: "Labour Welfare Fund", amount: lwfEmployee })
   if (tds > 0) deductions.push({ name: "Income Tax (TDS)", amount: tds })
-  for (const c of customDeductions) deductions.push({ name: c.name, amount: Math.round(asNum(c.amount)) })
+  for (const c of customDeductions) deductions.push({ name: c.name, amount: Math.max(0, Math.round(asNum(c.amount) * scale)) })
   const totalDeductions = deductions.reduce((s, d) => s + d.amount, 0)
 
   const employerCost = {
