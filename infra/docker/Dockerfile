@@ -34,12 +34,10 @@ WORKDIR /app
 # Copy dependency manifests + ONLY the Prisma schema (not seed files — seed
 # edits must not invalidate the dependency-install layer).
 COPY apps/web/package.json apps/web/bun.lock* ./
-COPY apps/web/prisma/schema.prisma ./prisma/schema.prisma
-
-# Configure PostgreSQL for Docker production build.
-# schema.prisma is the single schema the code is type-checked against; only the
-# provider is swapped for Docker (schema.postgres.prisma is a reference copy).
-RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' ./prisma/schema.prisma
+# Production uses schema.postgres.prisma: it carries the @@map/@map directives
+# that match the deployed lowercase snake_case tables. The SQLite schema is
+# intentionally unmapped for local dev and MUST NOT be used for prod generation.
+COPY apps/web/prisma/schema.postgres.prisma ./prisma/schema.prisma
 
 # Install dependencies; bun's download cache persists across builds.
 RUN --mount=type=cache,target=/root/.bun/install/cache \
@@ -54,7 +52,7 @@ WORKDIR /app
 # --- Schema + deps first: prisma generate stays cached across source edits ---
 COPY apps/web/package.json apps/web/bun.lock* ./
 COPY apps/web/prisma ./prisma/
-RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' ./prisma/schema.prisma
+RUN cp ./prisma/schema.postgres.prisma ./prisma/schema.prisma
 COPY --from=deps /app/node_modules ./node_modules
 
 # Environment flags for production build
@@ -80,8 +78,8 @@ RUN --mount=type=cache,target=/root/.cache/prisma \
 
 # --- Application source last: only these layers rerun on code edits ---
 COPY apps/web .
-# The source copy restores the sqlite provider; re-swap for runtime db push.
-RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' ./prisma/schema.prisma
+# Restore the production (mapped) schema after the source copy for build + runtime.
+RUN cp ./prisma/schema.postgres.prisma ./prisma/schema.prisma
 
 # Build Next.js with a PERSISTENT build cache (webpack/turbopack incremental
 # cache survives across builds — the single biggest rebuild speedup).
