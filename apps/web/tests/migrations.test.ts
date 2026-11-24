@@ -64,6 +64,7 @@ describe("deployment safety", () => {
     expect(workflow).toContain("MIGRATION_DATABASE_URL_SECRET_ARN")
     expect(workflow).toContain("REDIS_URL=${{ vars.REDIS_URL }}")
     expect(workflow).toContain("prisma migrate deploy")
+    expect(workflow).toContain("P3008")
     expect(workflow).toContain("Production smoke test")
     expect(workflow).toMatch(/setup-bun@[0-9a-f]{40}/)
     expect(workflow).toMatch(/build-push-action@[0-9a-f]{40}/)

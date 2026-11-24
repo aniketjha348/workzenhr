@@ -126,7 +126,14 @@ jobs:
         run: |
           export DATABASE_URL="$(aws secretsmanager get-secret-value --secret-id "$MIGRATION_DATABASE_URL_SECRET_ARN" --region "$AWS_REGION" --query SecretString --output text)"
           if [ "$BASELINE_DB_PUSH" = "true" ]; then
-            bunx prisma migrate resolve --applied 0_init --schema prisma/schema.postgres.prisma
+            set +e
+            baseline_output="$(bunx prisma migrate resolve --applied 0_init --schema prisma/schema.postgres.prisma 2>&1)"
+            baseline_status=$?
+            set -e
+            if [ "$baseline_status" -ne 0 ] && ! printf '%s' "$baseline_output" | grep -q 'P3008'; then
+              printf '%s\n' "$baseline_output"
+              exit "$baseline_status"
+            fi
           fi
       - name: Apply database migrations
         working-directory: apps/web
