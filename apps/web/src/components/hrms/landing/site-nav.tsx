@@ -25,7 +25,8 @@ export function SiteNav({
           ? "mt-2 h-12 max-w-5xl rounded-full border border-stone-200 bg-white/95 px-4 shadow-[0_6px_24px_-12px_rgba(28,25,23,0.35)] backdrop-blur-md"
           : "h-16 max-w-6xl border-b border-transparent bg-white/85 px-4 backdrop-blur-sm sm:px-6"
       )}>
-        <WorkZenLogo onClick={() => navigate("/")} size={scrolled ? "sm" : "md"} />
+        <span className="shrink-0 lg:hidden"><WorkZenLogo onClick={() => navigate("/")} size="sm" showWordmark={false} /></span>
+        <span className="hidden shrink-0 lg:block"><WorkZenLogo onClick={() => navigate("/")} size={scrolled ? "sm" : "md"} /></span>
 
         {/* Desktop Nav Links — centered, minimal, with one active underline */}
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
@@ -68,20 +69,20 @@ export function SiteNav({
         </div>
 
         {/* Mobile: compact links in a horizontal scroll row */}
-        <nav aria-label="Mobile" className="custom-scrollbar ml-2 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1 lg:hidden">
+        <nav aria-label="Mobile" className="custom-scrollbar ml-3 flex min-w-0 flex-1 items-stretch gap-3 overflow-x-auto px-1 py-1 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.label}
               href={link.path}
               aria-current={activeNav === link.target ? "page" : undefined}
               className={cn(
-                "relative shrink-0 whitespace-nowrap py-2 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600",
+                "relative flex shrink-0 items-center whitespace-nowrap py-2 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600",
                 activeNav === link.target ? "text-emerald-700" : "text-stone-500"
               )}
             >
               {link.label}
               {activeNav === link.target && (
-                <span aria-hidden="true" className="absolute inset-x-0 -bottom-[1px] h-0.5 rounded-full bg-emerald-600" />
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-emerald-600" />
               )}
             </Link>
           ))}

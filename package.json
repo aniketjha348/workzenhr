@@ -8,6 +8,8 @@
     "build": "cd apps/web && bunx next build",
     "start": "cd apps/web && bunx next start -p 3000",
     "lint": "cd apps/web && bun run lint",
+    "ui:check": "cd packages/ui && bun run check",
+    "ui:pack": "cd packages/ui && bun run pack:check",
     "db:push": "cd apps/web && bunx prisma db push",
     "db:generate": "cd apps/web && bunx prisma generate",
     "db:seed": "cd apps/web && bun prisma/seed.ts",

@@ -1,0 +1,28 @@
+:root {
+  --wz-primary: #047857;
+  --wz-primary-foreground: #ffffff;
+  --wz-background: #ffffff;
+  --wz-foreground: #1c1917;
+  --wz-border: #e7e5e4;
+  --wz-muted-foreground: #78716c;
+  --wz-surface: #ffffff;
+  --wz-surface-muted: #f5f5f4;
+  --wz-success: #047857;
+  --wz-warning: #b45309;
+  --wz-danger: #be123c;
+  --wz-radius: 0.625rem;
+}
+
+.wz-dark {
+  --wz-primary: #34d399;
+  --wz-primary-foreground: #052e24;
+  --wz-background: #0c0a09;
+  --wz-foreground: #f5f5f4;
+  --wz-border: #292524;
+  --wz-muted-foreground: #a8a29e;
+  --wz-surface: #1c1917;
+  --wz-surface-muted: #292524;
+  --wz-success: #34d399;
+  --wz-warning: #fbbf24;
+  --wz-danger: #fb7185;
+}

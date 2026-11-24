@@ -15,12 +15,14 @@ import { cn } from "@/lib/utils"
 import type { Permission } from "@/lib/rbac"
 import {
   LayoutDashboard, Users, UsersRound, Network, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target,
-  Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, Bell, LogOut, Menu, X, Home, UserCircle, CreditCard, Lock,
+  Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, Bell, LogOut, Menu, X, Home, UserCircle, CreditCard, Lock, Search, ChevronRight,
 } from "lucide-react"
 import { toast } from "sonner"
 import { PageChunk } from "./tenant-app/page-chunk"
 import { EssDashboard } from "./tenant-app/ess-dashboard"
 import { PlanUpgradeNotice } from "./tenant-app/plan-gate"
+import { CommandPalette } from "./tenant-app/command-palette"
+import { TenantTopbar } from "./tenant-app/topbar"
 import { ALL_MODULE_KEYS, MODULES, cheapestPlanWithModule, moduleForNavKey } from "@/lib/plans"
 
 const TenantDashboardPage = dynamic(() => import("@/components/hrms/tenant-dashboard").then((m) => m.TenantDashboardPage), { ssr: false, loading: PageChunk })
@@ -72,9 +74,18 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const [route, setRoute] = useState(() => (typeof window !== "undefined" ? readRoute() : "dashboard"))
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
-    const onHash = () => setRoute(readRoute())
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen(true) }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
+  useEffect(() => {
+    const onHash = () => queueMicrotask(() => setRoute(readRoute()))
     window.addEventListener("hashchange", onHash)
     return () => window.removeEventListener("hashchange", onHash)
   }, [base])
@@ -128,67 +139,22 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
   return (
     <div className="min-h-screen bg-white text-stone-900">
-      {/* topbar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
-        <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
-          <div className="flex items-center gap-3">
-            <button className="flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100 lg:hidden" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>
-              {sidebarOpen ? <X className="h-5 w-5 text-stone-600" /> : <Menu className="h-5 w-5 text-stone-600" />}
-            </button>
-            <button onClick={() => go("dashboard")} className="-mx-1.5 flex min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-stone-100">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-700 text-xs font-bold text-white">
-                {tenant.name.slice(0, 2).toUpperCase()}
-              </span>
-              <div className="min-w-0 max-w-[124px] leading-tight sm:max-w-none">
-                <p className="truncate text-sm font-semibold tracking-tight">{tenant.name}</p>
-                <p className="truncate text-[11px] text-stone-500">{tenant.slug}.workzenhr.in</p>
-              </div>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {/* notifications */}
-            <div className="relative">
-              <button className="relative flex h-9 w-9 max-lg:h-11 max-lg:w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100" onClick={() => setNotifOpen((v) => !v)} aria-label="Notifications" aria-expanded={notifOpen}>
-                <Bell className="h-5 w-5 text-stone-600" />
-                {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold tabular-nums text-white">{unread}</span>}
-              </button>
-              {notifOpen && (
-                <div role="dialog" aria-label="Notifications" className="absolute right-0 top-11 z-40 w-80 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-md">
-                  <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
-                    <p className="text-sm font-semibold">Notifications</p>
-                    {unread > 0 && <button className="text-xs font-medium text-emerald-700 hover:underline" onClick={markAllRead}>Mark all read</button>}
-                  </div>
-                  <ul className="custom-scrollbar max-h-80 divide-y divide-stone-100 overflow-y-auto">
-                    {(notifData?.notifications || []).length === 0 && <li className="px-4 py-6 text-center text-sm text-stone-500">No notifications</li>}
-                    {(notifData?.notifications || []).slice(0, 10).map((n) => (
-                      <li key={n.id} className={cn("px-4 py-2.5", !n.readAt && "bg-emerald-50/40")}>
-                        <p className="text-sm font-medium">{n.title}</p>
-                        {n.body && <p className="mt-0.5 text-xs text-stone-500">{n.body}</p>}
-                        <p className="mt-1 text-[11px] text-stone-500">{new Date(n.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
-                      </li>
-                    ))}
-                  </ul>
-                  <button className="block w-full border-t border-stone-100 px-4 py-2.5 text-center text-xs font-medium text-stone-600 transition-colors hover:bg-stone-50" onClick={() => { go("notifications") }}>
-                    View all
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* profile */}
-            <div className="flex items-center gap-2 border-l border-stone-200 pl-2">
-              <div className="hidden text-right leading-tight sm:block">
-                <p className="text-sm font-medium">{user.name}</p>
-                <p className="text-[11px] text-stone-500">{ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] || user.role}</p>
-              </div>
-              <Button variant="ghost" size="icon" className="h-9 w-9 max-lg:h-11 max-lg:w-11 text-stone-500" onClick={async () => { await logout(); navigate(hostUrl(tenantHost(tenant.slug), "/login")) }} aria-label="Log out">
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <TenantTopbar
+        tenant={tenant}
+        user={user}
+        roleLabel={ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] || user.role}
+        unread={unread}
+        notifications={notifData?.notifications || []}
+        notifOpen={notifOpen}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        onGoDashboard={() => go("dashboard")}
+        onSearch={() => setSearchOpen(true)}
+        onToggleNotif={() => setNotifOpen((v) => !v)}
+        onMarkAllRead={markAllRead}
+        onViewNotifications={() => go("notifications")}
+        onLogout={async () => { await logout(); navigate(hostUrl(tenantHost(tenant.slug), "/login")) }}
+      />
 
       <div className="flex">
         {/* sidebar */}
@@ -235,6 +201,12 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
         <main className="min-w-0 flex-1 p-4 lg:p-6">
+          {/* breadcrumbs */}
+          <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-stone-500">
+            <button onClick={() => go("dashboard")} className="hover:text-stone-900">Workspace</button>
+            <ChevronRight className="h-3 w-3 text-stone-300" aria-hidden />
+            <span className="font-medium text-stone-700">{visibleNav.find((n) => n.key === effectivePage)?.label || "Dashboard"}</span>
+          </nav>
           {/* ESS payslip deep-links are never plan-gated: employees keep access
               to their own historical payslips even after a downgrade. */}
           {(effectivePage === "payroll" && param.startsWith("payslip/")) || !lockedModule(effectivePage) ? (
@@ -266,6 +238,13 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           )}
         </main>
       </div>
+
+      <CommandPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        items={visibleNav.map((n) => ({ key: n.key, label: n.label, group: n.group, icon: n.icon }))}
+        onSelect={(key) => go(key)}
+      />
     </div>
   )
 }

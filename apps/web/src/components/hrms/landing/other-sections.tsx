@@ -100,8 +100,8 @@ export function ComparisonSection() {
           title="Why teams choose WorkZenHR"
           description="A transparent, feature-by-feature look at how WorkZenHR compares to traditional Indian HRMS platforms."
         />
-        <div className="mt-10 overflow-x-auto rounded-lg border border-stone-200 bg-white">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="mt-10 hidden overflow-hidden rounded-lg border border-stone-200 bg-white md:block">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-stone-200 bg-stone-50">
                 <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Feature</th>
@@ -123,6 +123,25 @@ export function ComparisonSection() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile: stacked comparison cards instead of a clipped table */}
+        <div className="mt-10 space-y-3 md:hidden">
+          {rows.map((r) => (
+            <div key={r.feature} className="rounded-lg border border-stone-200 bg-white p-4">
+              <p className="text-sm font-semibold text-stone-900">{r.feature}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-md bg-emerald-50 p-2.5">
+                  <p className="font-semibold uppercase tracking-wide text-emerald-700">WorkZenHR</p>
+                  <p className="mt-1 font-medium text-emerald-900">{r.workzen}</p>
+                </div>
+                <div className="rounded-md bg-stone-50 p-2.5">
+                  <p className="font-semibold uppercase tracking-wide text-stone-500">Typical HRMS</p>
+                  <p className="mt-1 text-stone-600">{r.others}</p>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
         <p className="mt-4 text-center text-xs text-stone-400">
           Based on publicly available feature lists of leading Indian HRMS platforms (Keka, greytHR, Zoho People, Darwinbox, HROne). Prices in INR, excl. GST.

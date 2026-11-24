@@ -52,6 +52,7 @@ export default function LandingPage({
       integrations: "Integrations",
       pricing: "Pricing",
       faq: "FAQ",
+      compare: "WorkZenHR vs alternatives",
     }
     document.title = singleSection ? `${titles[singleSection] || "WorkZen HR"} · WorkZenHR` : "WorkZenHR — HR and payroll for Indian organizations"
   }, [singleSection])

@@ -43,8 +43,11 @@ export const APP_ENV = process.env.APP_ENV || process.env.NODE_ENV || "developme
 export function getCookieDomain(host?: string | null): string | undefined {
   if (!host) return undefined
   const cleanHost = host.toLowerCase().split(":")[0]
+  // Browsers reject Domain=localhost on *.localhost hosts in many versions.
+  // A host-only cookie (no Domain attribute) is accepted everywhere and the
+  // virtual-host resolver reads the same cookie on each subdomain request.
   if (cleanHost.endsWith("localhost") || cleanHost === "localhost") {
-    return "localhost"
+    return undefined
   }
   const root = (process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN || "workzenhr.in").split(":")[0]
   if (cleanHost.endsWith(root)) {

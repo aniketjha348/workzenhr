@@ -3,9 +3,10 @@
 // (Razorpay or explicit mock mode) and invoice history.
 import { useState } from "react"
 import { toast } from "sonner"
-import { BadgeCheck, CreditCard, Loader2, Lock, Receipt, Sparkles } from "lucide-react"
+import { BadgeCheck, Loader2, Lock, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { InvoiceHistory } from "./tenant-billing/invoice-history"
+import { MockCheckoutDialog, type MockOrder } from "./tenant-billing/mock-checkout-dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { PageHeader, LoadingRows, EmptyState } from "@/components/hrms/primitives"
@@ -37,7 +38,7 @@ export function BillingPage() {
   const { data, loading, error, refresh } = useApi<SubData>("/api/v1/tenant/subscription")
   const [cycle, setCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY")
   const [busyPlan, setBusyPlan] = useState<string | null>(null)
-  const [mockOrder, setMockOrder] = useState<(OrderRes & { planName: string }) | null>(null)
+  const [mockOrder, setMockOrder] = useState<(OrderRes & MockOrder) | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   if (loading && !data) return <LoadingRows rows={6} />
@@ -222,62 +223,15 @@ export function BillingPage() {
       </div>
 
       {/* Invoices */}
-      <div className="rounded-lg border border-stone-200 bg-white">
-        <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
-          <Receipt className="h-4 w-4 text-stone-400" aria-hidden />
-          <h3 className="text-sm font-semibold text-stone-900">Invoice history</h3>
-        </div>
-        {data.payments.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-stone-400">No payments yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-stone-100 text-xs text-stone-400">
-                  <th className="px-4 py-2 font-medium">Invoice</th>
-                  <th className="px-4 py-2 font-medium">Date</th>
-                  <th className="px-4 py-2 font-medium">Description</th>
-                  <th className="px-4 py-2 text-right font-medium">Amount</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.payments.map((p) => (
-                  <tr key={p.id} className="border-b border-stone-50 last:border-0">
-                    <td className="px-4 py-2.5 font-mono text-xs text-stone-700">{p.invoiceNumber}</td>
-                    <td className="px-4 py-2.5 text-xs text-stone-500">{fmtDate(p.paidAt || p.createdAt)}</td>
-                    <td className="max-w-[280px] truncate px-4 py-2.5 text-xs text-stone-500" title={p.description || ""}>{p.description || "—"}</td>
-                    <td className="px-4 py-2.5 text-right text-xs font-semibold text-stone-800">{inr(p.amount)}</td>
-                    <td className="px-4 py-2.5"><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">{p.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <InvoiceHistory payments={data.payments} />
 
       {/* Mock checkout confirmation (no Razorpay keys configured) */}
-      <Dialog open={mockOrder !== null} onOpenChange={(o) => !o && setMockOrder(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base"><CreditCard className="h-4 w-4 text-emerald-700" /> Simulated checkout</DialogTitle>
-            <DialogDescription className="text-xs text-stone-500">
-              Razorpay keys are not configured, so this environment runs in explicit mock mode. No real money moves.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="rounded-md bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-inset ring-stone-200">
-            <p><strong>{mockOrder?.planName}</strong> — {mockOrder?.seats} seat(s)</p>
-            <p className="mt-1 text-lg font-bold">{inr(mockOrder?.amountInr ?? Math.round((mockOrder?.amount || 0) / 100))}</p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMockOrder(null)}>Cancel</Button>
-            <Button onClick={confirmMock} disabled={confirming} className="bg-emerald-700 text-white hover:bg-emerald-800">
-              {confirming ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}Confirm simulated payment
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <MockCheckoutDialog
+        order={mockOrder}
+        confirming={confirming}
+        onCancel={() => setMockOrder(null)}
+        onConfirm={confirmMock}
+      />
     </div>
   )
 }

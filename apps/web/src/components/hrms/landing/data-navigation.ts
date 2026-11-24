@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react"
 import { Briefcase, Factory, HeartPulse, Rocket, ShoppingBag } from "lucide-react"
 
 export const NAV_LINKS = [
-  { label: "Features", target: "features", path: "/features", title: "Every module your people team needs" },
+  { label: "Features", target: "features", path: "/features", title: "Core HR to payroll, in one system" },
   { label: "Product", target: "product", path: "/product", title: "A command center for your entire organization" },
   { label: "Compliance", target: "compliance", path: "/compliance", title: "Indian statutory payroll, versioned like source code" },
   { label: "Industries", target: "industries", path: "/industries", title: "Solutions for technology, manufacturing, retail and services" },
