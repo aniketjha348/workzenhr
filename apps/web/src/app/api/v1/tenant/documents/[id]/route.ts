@@ -1,11 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
-import { createReadStream, existsSync, statSync } from "fs"
-import { join, resolve } from "path"
-import { Readable } from "stream"
-
-const STORAGE_ROOT = join(process.cwd(), "db", "storage")
+import { deleteDocument, getDocument } from "@/lib/server/storage"
 
 function canAccess(doc: { accessLevel: string; employeeId: string | null }, role: string, employeeId: string | null): boolean {
   if (role === "OWNER" || role === "HR_ADMIN") return true
@@ -27,21 +23,17 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   if (!canAccess(doc, ctx.user.role, ctx.user.employeeId)) throw new ApiError(403, "You do not have access to this document", "NO_PERMISSION")
   if (!doc.fileName) throw new ApiError(404, "No file attached to this document record")
 
-  // Strict anti-path-traversal check
-  const tenantDir = resolve(STORAGE_ROOT, tid)
-  const fullFilePath = resolve(tenantDir, doc.fileName)
-  if (!fullFilePath.startsWith(tenantDir)) {
-    throw new ApiError(403, "Access denied: directory traversal attempt blocked", "FORBIDDEN")
+  let data: Buffer
+  try {
+    data = await getDocument(doc.fileName, tid)
+  } catch {
+    throw new ApiError(404, "Stored file is missing")
   }
-  if (!existsSync(fullFilePath)) throw new ApiError(404, "Stored file is missing")
-
-  const stat = statSync(fullFilePath)
-  const stream = Readable.toWeb(createReadStream(fullFilePath)) as ReadableStream
-  return new Response(stream, {
+  return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": doc.mimeType || "application/octet-stream",
-      "Content-Length": String(stat.size),
-      "Content-Disposition": `attachment; filename="${doc.name.replace(/"/g, "")}${doc.mimeType === "text/plain" ? ".txt" : ""}"`,
+      "Content-Length": String(data.byteLength),
+      "Content-Disposition": `attachment; filename="${doc.name.replace(/["\r\n]/g, "")}${doc.mimeType === "text/plain" ? ".txt" : ""}"`,
     },
   })
 })
@@ -70,6 +62,7 @@ export const DELETE = route(async (req, { params }: { params: Promise<{ id: stri
   const doc = await db.documentFile.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!doc) throw new ApiError(404, "Document not found")
   await db.documentFile.delete({ where: { id } })
+  if (doc.fileName) await deleteDocument(doc.fileName, ctx.tenant.id).catch((error) => console.error("[documents] Failed to delete stored object", error))
   await auditTenant(ctx.tenant.id, ctx.user, "document.deleted", { entityType: "DocumentFile", entityId: id })
   return ok({ ok: true, message: "Document deleted." })
 })

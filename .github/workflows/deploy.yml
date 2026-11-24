@@ -1,16 +1,14 @@
-# ==============================================================================
-# WorkZenHR — GitHub Actions CI/CD Pipeline (AWS ECR + ECS Fargate)
-# ==============================================================================
-# Auth: AWS Access Keys (stored as GitHub Secrets). OIDC was removed because
-# the IAM role trust policy wasn't matching GitHub's OIDC token claims.
-# ==============================================================================
-
+# WorkZenHR — tested, approved, migration-gated production deployment.
 name: Deploy to AWS ECS
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: workzen-production
+  cancel-in-progress: false
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
@@ -25,65 +23,66 @@ permissions:
 
 jobs:
   test:
-    name: Test & Lint
+    name: Test, lint, typecheck, and audit
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: latest
-
-      - name: Install dependencies
+          bun-version: 1.4.4
+      - name: Install web dependencies
         working-directory: apps/web
         run: bun install --frozen-lockfile
-
       - name: Generate Prisma client
         working-directory: apps/web
-        run: bunx prisma generate
-
-      - name: Type check
+        run: bunx prisma generate --schema prisma/schema.postgres.prisma
+      - name: Web typecheck
         working-directory: apps/web
-        run: bunx tsc --noEmit
-
-      - name: Lint
+        run: bun run typecheck
+      - name: Web lint
         working-directory: apps/web
-        run: bunx eslint .
-
-      - name: Unit tests
+        run: bun run lint
+      - name: Web tests
         working-directory: apps/web
         run: bun test tests/
+      - name: Web dependency audit
+        working-directory: apps/web
+        run: bun audit
+      - name: Mobile dependencies and typecheck
+        working-directory: apps/mobile
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun audit
+      - name: Shared UI typecheck
+        working-directory: packages/ui
+        run: |
+          bun install --frozen-lockfile
+          bun run check
 
   build-and-push:
-    name: Build & Push to ECR
-    runs-on: ubuntu-latest
+    name: Build and push image
     needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     outputs:
-      image: ${{ steps.build-image.outputs.image }}
       image_uri: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
-
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build, tag, and push image to ECR
-        id: build-image
-        uses: docker/build-push-action@v6
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build, tag, and push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: infra/docker/Dockerfile
@@ -99,51 +98,112 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
-    name: Deploy to ECS
-    runs-on: ubuntu-latest
+    name: Migrate, approve, and deploy
     needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          bun-version: 1.4.4
+      - name: Install migration tooling
+        working-directory: apps/web
+        run: bun install --frozen-lockfile
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
-
+      - name: Baseline existing db-push schema
+        working-directory: apps/web
+        env:
+          MIGRATION_DATABASE_URL_SECRET_ARN: ${{ vars.MIGRATION_DATABASE_URL_SECRET_ARN }}
+          BASELINE_DB_PUSH: ${{ vars.BASELINE_DB_PUSH || 'true' }}
+        run: |
+          export DATABASE_URL="$(aws secretsmanager get-secret-value --secret-id "$MIGRATION_DATABASE_URL_SECRET_ARN" --region "$AWS_REGION" --query SecretString --output text)"
+          if [ "$BASELINE_DB_PUSH" = "true" ]; then
+            bunx prisma migrate resolve --applied 0_init --schema prisma/schema.postgres.prisma
+          fi
+      - name: Apply database migrations
+        working-directory: apps/web
+        env:
+          MIGRATION_DATABASE_URL_SECRET_ARN: ${{ vars.MIGRATION_DATABASE_URL_SECRET_ARN }}
+        run: |
+          export DATABASE_URL="$(aws secretsmanager get-secret-value --secret-id "$MIGRATION_DATABASE_URL_SECRET_ARN" --region "$AWS_REGION" --query SecretString --output text)"
+          bunx prisma migrate deploy --schema prisma/schema.postgres.prisma
       - name: Download current task definition
         run: |
           aws ecs describe-task-definition \
             --task-definition ${{ env.ECS_TASK_DEFINITION }} \
             --query taskDefinition > task-definition.json
-
-      - name: Fill in new image ID in task definition
+      - name: Render task definition
         id: task-def
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        uses: aws-actions/amazon-ecs-render-task-definition@8d79160660ad39c402a16e5fc7cd2a32e8f7d6b7 # v1
         with:
           task-definition: task-definition.json
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ needs.build-and-push.outputs.image_uri }}
           environment-variables: |
-            DATABASE_URL=${{ secrets.SUPABASE_DATABASE_URL }}
+            APP_ENV=production
             AUTH_COOKIE_SECURE=true
+            AUTH_SESSION_TTL_DAYS=7
+            AUTH_LOGIN_RATE_LIMIT_MAX=10
+            AUTH_LOGIN_RATE_LIMIT_WINDOW_MS=300000
+            COOKIE_DOMAIN=.workzenhr.in
+            NEXTAUTH_URL=https://workzenhr.in
             RAZORPAY_MOCK=false
-
+            OTP_DEMO_MODE=false
+            OTP_AWS_SES_REGION=${{ env.AWS_REGION }}
+            OTP_SES_FROM=noreply@workzenhr.in
+            OTP_AWS_PHONE_REGION=${{ env.AWS_REGION }}
+            OTP_PHONE_NUMBER_TO_POOL=${{ vars.OTP_PHONE_NUMBER_TO_POOL }}
+            OTP_PHONE_SENDER_ID=WorkZenHR
+            S3_REGION=${{ env.AWS_REGION }}
+            ALLOW_LOCAL_DOCUMENT_STORAGE=false
+            SEED_ON_BOOT=false
+            REDIS_URL=${{ vars.REDIS_URL }}
+          secrets: |
+            DATABASE_URL=${{ vars.DATABASE_URL_SECRET_ARN }}
+            PLATFORM_DATABASE_URL=${{ vars.PLATFORM_DATABASE_URL_SECRET_ARN }}
+            SESSION_SECRET=${{ vars.SESSION_SECRET_SECRET_ARN }}
+            RAZORPAY_KEY_ID=${{ vars.RAZORPAY_KEY_ID_SECRET_ARN }}
+            RAZORPAY_KEY_SECRET=${{ vars.RAZORPAY_KEY_SECRET_SECRET_ARN }}
+            RAZORPAY_WEBHOOK_SECRET=${{ vars.RAZORPAY_WEBHOOK_SECRET_SECRET_ARN }}
+      - name: Validate rendered production configuration
+        env:
+          TASK_DEFINITION_JSON: ${{ steps.task-def.outputs.task-definition }}
+        run: |
+          node <<'NODE'
+          const td = JSON.parse(process.env.TASK_DEFINITION_JSON)
+          const container = td.containerDefinitions.find((item) => item.name === "web")
+          if (!container) throw new Error("Rendered task definition is missing the web container")
+          const environment = new Map((container.environment || []).map((item) => [item.name, item.value]))
+          const secrets = new Map((container.secrets || []).map((item) => [item.name, item.valueFrom]))
+          const requiredEnvironment = ["NODE_ENV", "SESSION_SECRET", "REDIS_URL", "S3_BUCKET_NAME", "RAZORPAY_MOCK", "OTP_DEMO_MODE", "OTP_AWS_SES_REGION"]
+          const requiredSecrets = ["DATABASE_URL", "PLATFORM_DATABASE_URL", "SESSION_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]
+          const missing = [
+            ...requiredEnvironment.filter((name) => !environment.get(name) && !secrets.get(name)),
+            ...requiredSecrets.filter((name) => !secrets.get(name)),
+          ]
+          if (missing.length) throw new Error(`Rendered task definition is missing: ${missing.join(", ")}`)
+          NODE
       - name: Deploy to Amazon ECS
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2
         with:
           task-definition: ${{ steps.task-def.outputs.task-definition }}
           service: ${{ env.ECS_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true
-
+      - name: Production smoke test
+        env:
+          DOMAIN: ${{ vars.DOMAIN_NAME || 'workzenhr.in' }}
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 5 "https://${DOMAIN}/api/v1/platform/health"
       - name: Deployment summary
         run: |
-          echo "### Deployment Complete ✅" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Image:** ${{ needs.build-and-push.outputs.image }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Cluster:** ${{ env.ECS_CLUSTER }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Service:** ${{ env.ECS_SERVICE }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "### Deployment Complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Image: ${{ needs.build-and-push.outputs.image_uri }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"

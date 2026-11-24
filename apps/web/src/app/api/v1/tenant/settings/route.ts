@@ -1,11 +1,11 @@
 import { z } from "zod"
-import { db } from "@/lib/db"
+import { db, platformDb } from "@/lib/db"
 import { ok, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "settings:manage")
   const row = await db.tenantSetting.findUnique({ where: { tenantId: ctx.tenant.id } })
-  const tenant = await db.tenant.findUnique({ where: { id: ctx.tenant.id } })
+  const tenant = await platformDb.tenant.findUnique({ where: { id: ctx.tenant.id } })
   return ok({
     tenant: tenant ? { id: tenant.id, name: tenant.name, slug: tenant.slug, ownerEmail: tenant.ownerEmail, branding: JSON.parse(tenant.branding || "{}"), status: tenant.status } : null,
     settings: row ? JSON.parse(row.data) : {},
@@ -31,9 +31,9 @@ export const PATCH = route(async (req) => {
 
   const { orgName, logoText, ...settingsPatch } = body
   if (orgName || logoText) {
-    const tenant = await db.tenant.findUnique({ where: { id: ctx.tenant.id } })
+    const tenant = await platformDb.tenant.findUnique({ where: { id: ctx.tenant.id } })
     const branding = tenant ? JSON.parse(tenant.branding || "{}") as Record<string, unknown> : {}
-    await db.tenant.update({
+    await platformDb.tenant.update({
       where: { id: ctx.tenant.id },
       data: {
         ...(orgName ? { name: orgName } : {}),

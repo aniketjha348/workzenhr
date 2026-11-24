@@ -1,18 +1,10 @@
-// ---------------------------------------------------------------------------
-// OTP store — DB-backed (Prisma OtpCode).
-//
-// In-memory storage made OTP delivery fail ~50% of the time whenever the ALB
-// hit a second ECS task (OTP sent to task A, verified against task B) and
-// restarted tasks lost all valid codes. Rows are keyed by canonical key and
-// carry the 5-minute TTL in the DB, so every task and restart sees the same
-// codes.
-// ---------------------------------------------------------------------------
-import { db } from "@/lib/db"
+// DB-backed OTP storage with hashed codes and atomic attempt/consume operations.
+import { platformDb } from "@/lib/db"
 import type { OtpCode } from "@prisma/client"
 
 export interface OtpRecord {
   key: string
-  code: string
+  codeHash: string
   identifier: string
   normalizedIdentifier: string
   userType: string
@@ -27,34 +19,33 @@ export interface OtpRecord {
   attempts: number
   expiresAt: Date
   createdAt: Date
-  storeKeys?: string[]
 }
 
-function toRecord(r: OtpCode): OtpRecord {
+function toRecord(row: OtpCode): OtpRecord {
   return {
-    key: r.key,
-    code: r.code,
-    identifier: r.identifier,
-    normalizedIdentifier: r.normalizedIdentifier,
-    userType: r.userType,
-    userId: r.userId,
-    userEmail: r.userEmail,
-    userName: r.userName,
-    userRole: r.userRole,
-    tenantId: r.tenantId ?? null,
-    tenantSlug: r.tenantSlug ?? null,
-    tenantName: r.tenantName ?? null,
-    employeeId: r.employeeId ?? null,
-    attempts: r.attempts,
-    expiresAt: r.expiresAt,
-    createdAt: r.createdAt,
+    key: row.key,
+    codeHash: row.codeHash,
+    identifier: row.identifier,
+    normalizedIdentifier: row.normalizedIdentifier,
+    userType: row.userType,
+    userId: row.userId,
+    userEmail: row.userEmail,
+    userName: row.userName,
+    userRole: row.userRole,
+    tenantId: row.tenantId,
+    tenantSlug: row.tenantSlug,
+    tenantName: row.tenantName,
+    employeeId: row.employeeId,
+    attempts: row.attempts,
+    expiresAt: row.expiresAt,
+    createdAt: row.createdAt,
   }
 }
 
 function toData(record: OtpRecord, key?: string) {
   return {
     key: key ?? record.key,
-    code: record.code,
+    codeHash: record.codeHash,
     identifier: record.identifier,
     normalizedIdentifier: record.normalizedIdentifier,
     userType: record.userType,
@@ -68,17 +59,17 @@ function toData(record: OtpRecord, key?: string) {
     employeeId: record.employeeId,
     attempts: record.attempts,
     expiresAt: record.expiresAt,
-    createdAt: record.createdAt ?? new Date(),
+    createdAt: record.createdAt,
   }
 }
 
 export async function set(key: string, record: OtpRecord): Promise<void> {
   const data = toData(record, key)
-  await db.otpCode.upsert({ where: { key }, create: data, update: data })
+  await platformDb.otpCode.upsert({ where: { key }, create: data, update: data })
 }
 
 export async function get(key: string): Promise<OtpRecord | null> {
-  const row = await db.otpCode.findUnique({ where: { key } })
+  const row = await platformDb.otpCode.findUnique({ where: { key } })
   if (!row) return null
   if (row.expiresAt < new Date()) {
     await deleteKey(key)
@@ -87,18 +78,35 @@ export async function get(key: string): Promise<OtpRecord | null> {
   return toRecord(row)
 }
 
+export async function incrementAttempts(key: string): Promise<"UPDATED" | "LOCKED" | "NOT_FOUND"> {
+  const result = await platformDb.otpCode.updateMany({
+    where: { key, expiresAt: { gt: new Date() }, attempts: { lt: 5 } },
+    data: { attempts: { increment: 1 } },
+  })
+  if (result.count === 1) return "UPDATED"
+  const existing = await platformDb.otpCode.findUnique({ where: { key }, select: { attempts: true } })
+  return existing ? "LOCKED" : "NOT_FOUND"
+}
+
+export async function consume(key: string, codeHash: string): Promise<boolean> {
+  const result = await platformDb.otpCode.deleteMany({
+    where: { key, codeHash, expiresAt: { gt: new Date() }, attempts: { lt: 5 } },
+  })
+  return result.count === 1
+}
+
 export async function deleteKey(key: string): Promise<void> {
-  await db.otpCode.deleteMany({ where: { key } })
+  await platformDb.otpCode.deleteMany({ where: { key } })
 }
 
 export async function entries(): Promise<Array<[string, OtpRecord]>> {
   await deleteExpired()
-  const rows = await db.otpCode.findMany({ where: { expiresAt: { gte: new Date() } } })
-  return rows.map((r) => [r.key, toRecord(r)])
+  const rows = await platformDb.otpCode.findMany({ where: { expiresAt: { gte: new Date() } } })
+  return rows.map((row) => [row.key, toRecord(row)])
 }
 
 async function deleteExpired(): Promise<void> {
-  await db.otpCode.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+  await platformDb.otpCode.deleteMany({ where: { expiresAt: { lt: new Date() } } })
 }
 
 let lastSweep = 0
@@ -110,6 +118,4 @@ export async function sweep(): Promise<void> {
 }
 
 void sweep().catch(() => {})
-
-// Back-compat API shape for callers that treat the store as an object.
-export const otpStore = { set, get, deleteKey, entries, sweep } as const
+export const otpStore = { set, get, incrementAttempts, consume, deleteKey, entries, sweep } as const

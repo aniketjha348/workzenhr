@@ -2,7 +2,8 @@
 // Tenant provisioning — idempotent, transactional.
 // Used by BOTH self-signup (marketing site) and platform admin tenant create.
 // ---------------------------------------------------------------------------
-import { db } from "@/lib/db"
+import { randomUUID } from "node:crypto"
+import { platformDb } from "@/lib/db"
 import { hashPassword } from "./passwords"
 import { ApiError } from "./api"
 import { statutoryRulesEffectiveOn } from "@/lib/statutory-defaults"
@@ -21,7 +22,7 @@ export function validateSlug(slug: string): string | null {
 }
 
 export async function isSlugAvailable(slug: string): Promise<boolean> {
-  const existing = await db.tenant.findUnique({ where: { slug } })
+  const existing = await platformDb.tenant.findUnique({ where: { slug } })
   return !existing
 }
 
@@ -54,13 +55,14 @@ export interface ProvisionResult {
 export async function provisionTenant(input: ProvisionInput): Promise<ProvisionResult> {
   const slugError = validateSlug(input.slug)
   if (slugError) throw new ApiError(422, slugError, "INVALID_SLUG")
-  const plan = await db.plan.findUnique({ where: { code: input.planCode } })
+  const plan = await platformDb.plan.findUnique({ where: { code: input.planCode } })
   if (!plan || !plan.isActive) throw new ApiError(422, "Selected plan is not available", "INVALID_PLAN")
 
   const hashed = hashPassword(input.password)
+  const tenantId = randomUUID()
 
   try {
-    const result = await db.$transaction(async (tx) => {
+    const result = await platformDb.$transaction(async (tx) => {
       // duplicate check inside the transaction (second line of defense)
       const dupe = await tx.tenant.findUnique({ where: { slug: input.slug } })
       if (dupe) throw new ApiError(409, `Subdomain "${input.slug}" is already taken`, "SLUG_TAKEN")
@@ -77,6 +79,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       }
       const tenant = await tx.tenant.create({
         data: {
+          id: tenantId,
           slug: input.slug,
           name: input.name,
           ownerName: input.ownerName,

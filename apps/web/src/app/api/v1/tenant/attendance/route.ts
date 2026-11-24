@@ -1,12 +1,15 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
 
 const todayStr = () => new Date().toISOString().slice(0, 10)
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "attendance:read")
   const tid = ctx.tenant.id
+  const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
+  const employeeFilter = scope ? { employeeId: { in: scope } } : {}
   const url = new URL(req.url)
   const date = url.searchParams.get("date") || todayStr()
   const from = url.searchParams.get("from")
@@ -14,12 +17,12 @@ export const GET = route(async (req) => {
   const departmentId = url.searchParams.get("departmentId") || ""
   const q = url.searchParams.get("q") || ""
 
-  const employeeWhere = { tenantId: tid, deletedAt: null, ...(departmentId ? { departmentId } : {}), ...(q ? { OR: [{ firstName: { contains: q } }, { lastName: { contains: q } }, { employeeCode: { contains: q } }] } : {}) }
+  const employeeWhere = { tenantId: tid, deletedAt: null, ...(scope ? { id: { in: scope } } : {}), ...(departmentId ? { departmentId } : {}), ...(q ? { OR: [{ firstName: { contains: q } }, { lastName: { contains: q } }, { employeeCode: { contains: q } }] } : {}) }
 
   if (from && to) {
     // range report
     const [records, employees] = await Promise.all([
-      db.attendanceRecord.findMany({ where: { tenantId: tid, date: { gte: from, lte: to } }, orderBy: { date: "desc" } }),
+      db.attendanceRecord.findMany({ where: { tenantId: tid, ...employeeFilter, date: { gte: from, lte: to } }, orderBy: { date: "desc" } }),
       db.employee.findMany({ where: employeeWhere, select: { id: true, firstName: true, lastName: true, employeeCode: true, departmentId: true, employmentStatus: true } }),
     ])
     const recByEmp = new Map<string, typeof records>()
@@ -46,7 +49,7 @@ export const GET = route(async (req) => {
   // single-day attendance sheet
   const [employees, records] = await Promise.all([
     db.employee.findMany({ where: employeeWhere, orderBy: { employeeCode: "asc" }, include: { department: { select: { name: true } } } }),
-    db.attendanceRecord.findMany({ where: { tenantId: tid, date } }),
+    db.attendanceRecord.findMany({ where: { tenantId: tid, ...employeeFilter, date } })
   ])
   const recMap = new Map(records.map((r) => [r.employeeId, r]))
   const holiday = await db.holiday.findFirst({ where: { tenantId: tid, date } })

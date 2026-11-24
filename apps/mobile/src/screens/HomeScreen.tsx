@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react"
-import { ActivityIndicator, ScrollView, Text, View } from "react-native"
+import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native"
 import { api } from "../lib/api"
 import { styles } from "./home-screen.styles"
 import { PUNCH_LOCATION, HOME_ERRORS } from "./home/home-data"

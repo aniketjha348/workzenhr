@@ -1,12 +1,13 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, assertPayrollStaff } from "@/lib/server/api"
+import { isoDateSchema } from "@/lib/payroll-engine/validation"
 
 const componentSchema = z.object({ name: z.string().min(1).max(50), type: z.enum(["EARNING", "DEDUCTION"]), amount: z.number().int().min(0) })
 
 const createSchema = z.object({
   employeeId: z.string().min(1),
-  effectiveFrom: z.string().min(8),
+  effectiveFrom: isoDateSchema,
   grossMonthly: z.number().int().min(1),
   basicPercent: z.number().int().min(10).max(90).default(50),
   hraPercent: z.number().int().min(0).max(60).default(20),
@@ -42,14 +43,15 @@ export const POST = route(async (req) => {
     throw new ApiError(422, "Basic + HRA + fixed allowances + components exceed the gross monthly amount")
   }
 
-  // deactivate previous structure; the new one takes effect
-  await db.salaryStructure.updateMany({ where: { tenantId: tid, employeeId: body.employeeId, isActive: true }, data: { isActive: false } })
-  const structure = await db.salaryStructure.create({
-    data: {
-      tenantId: tid, employeeId: body.employeeId, effectiveFrom: body.effectiveFrom,
-      grossMonthly: body.grossMonthly, basicPercent: body.basicPercent, hraPercent: body.hraPercent,
-      components: JSON.stringify(body.components), note: body.note,
-    },
+  const structure = await db.$transaction(async (tx) => {
+    await tx.salaryStructure.updateMany({ where: { tenantId: tid, employeeId: body.employeeId, isActive: true }, data: { isActive: false } })
+    return tx.salaryStructure.create({
+      data: {
+        tenantId: tid, employeeId: body.employeeId, effectiveFrom: body.effectiveFrom,
+        grossMonthly: body.grossMonthly, basicPercent: body.basicPercent, hraPercent: body.hraPercent,
+        components: JSON.stringify(body.components), note: body.note,
+      },
+    })
   })
   await auditTenant(tid, ctx.user, "salary_structure.created", { entityType: "SalaryStructure", entityId: structure.id, meta: { employee: employee.employeeCode, gross: body.grossMonthly } })
   return ok({ ok: true, structure: { ...structure, components: body.components }, message: `Salary structure saved for ${employee.firstName} ${employee.lastName}.` }, 201)

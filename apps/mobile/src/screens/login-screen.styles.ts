@@ -1,6 +1,6 @@
 import { StyleSheet, Platform } from "react-native"
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f4f4f5" },
   scroll: { padding: 24, justifyContent: "center", minHeight: "100%" },
   header: { alignItems: "center", marginBottom: 24 },

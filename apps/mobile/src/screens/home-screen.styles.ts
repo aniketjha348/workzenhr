@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native"
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f4f4f5" },
   scroll: { padding: 20 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },

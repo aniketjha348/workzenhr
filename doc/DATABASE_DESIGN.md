@@ -100,16 +100,18 @@ are **in the repository and ready to deploy**:
 Deploy steps:
 
 1. `DATABASE_URL=postgresql://workzenhr_app:…@host:5432/workzenhr?schema=public`
-2. `prisma db push --schema prisma/schema.postgres.prisma` (creates tables + enums)
-3. `psql "$DATABASE_URL" -f db/rls-policies.sql` (tenant isolation at the DB level)
+2. Fresh databases: `prisma migrate deploy --schema prisma/schema.postgres.prisma`.
+   Existing `db push` databases must be baselined once with
+   `prisma migrate resolve --applied 0_init` after verifying schema parity.
+3. Migrations create integrity constraints, dedicated roles, grants, and RLS.
 4. Per request, the tenant id comes from the **server-resolved session** (never
    the client) and is pushed to PostgreSQL as a transaction-local setting:
 
    ```ts
-   await prisma.$transaction([
-     prisma.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenant.id}, true)`,
-     prisma.employee.findMany({ where: { /* tenantId scope implied by RLS */ } }),
-   ])
+   await prisma.$transaction(async (tx) => {
+     await tx.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenant.id}, true)`
+     return tx.employee.findMany({ where: { tenantId: ctx.tenant.id } })
+   })
    ```
 
 5. Connection roles: the tenant-facing app connects as a **non-superuser**

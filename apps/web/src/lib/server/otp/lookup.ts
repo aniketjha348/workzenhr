@@ -1,5 +1,4 @@
-import { db } from "@/lib/db"
-import { ApiError } from "../api"
+import { platformDb } from "@/lib/db"
 import { ADMIN_HOST, tenantHost, type HostKind } from "@/lib/host"
 import type { UserLookupResult } from "./helpers"
 export type { UserLookupResult }
@@ -20,7 +19,7 @@ export async function findUserByIdentifier(
   // 1. Check Platform User (if admin host, workspace=="admin", or email matches admin and no tenant specified)
   const isAdminSurface = host?.kind === "admin" || workspace === "admin"
   if (isAdminSurface || isEmail) {
-    const pu = await db.platformUser.findUnique({ where: { email } })
+    const pu = await platformDb.platformUser.findUnique({ where: { email } })
     if (pu && pu.status === "ACTIVE") {
       return {
         userType: "PLATFORM",
@@ -38,13 +37,13 @@ export async function findUserByIdentifier(
     host && host.kind === "tenant" ? host.slug : workspace && workspace !== "admin" ? workspace : null
 
   if (targetSlug) {
-    const tenant = await db.tenant.findUnique({ where: { slug: targetSlug } })
+    const tenant = await platformDb.tenant.findUnique({ where: { slug: targetSlug } })
     if (!tenant || tenant.status === "SUSPENDED" || tenant.status === "DELETED") {
       return null
     }
 
     if (isEmail) {
-      const candidates = await db.tenantUser.findMany({
+      const candidates = await platformDb.tenantUser.findMany({
         where: { tenantId: tenant.id, email },
       })
       const u = candidates[0]
@@ -63,7 +62,7 @@ export async function findUserByIdentifier(
       }
     } else if (phone10) {
       // Find employee by phone within this tenant
-      const employees = await db.employee.findMany({
+      const employees = await platformDb.employee.findMany({
         where: { tenantId: tenant.id },
       })
       const matchedEmp = employees.find((e) => {
@@ -74,11 +73,11 @@ export async function findUserByIdentifier(
 
       if (matchedEmp) {
         // Look up TenantUser linked to this employee
-        let u = await db.tenantUser.findFirst({
+        let u = await platformDb.tenantUser.findFirst({
           where: { tenantId: tenant.id, employeeId: matchedEmp.id },
         })
         if (!u && matchedEmp.email) {
-          u = await db.tenantUser.findFirst({
+          u = await platformDb.tenantUser.findFirst({
             where: { tenantId: tenant.id, email: matchedEmp.email.toLowerCase() },
           })
         }
@@ -101,10 +100,10 @@ export async function findUserByIdentifier(
   }
 
   // 3. Unscoped search across active tenants (e.g. workspace finder / universal OTP)
-  const activeTenants = await db.tenant.findMany({ where: { status: "ACTIVE" } })
+  const activeTenants = await platformDb.tenant.findMany({ where: { status: "ACTIVE" } })
   for (const tenant of activeTenants) {
     if (isEmail) {
-      const candidates = await db.tenantUser.findMany({
+      const candidates = await platformDb.tenantUser.findMany({
         where: { tenantId: tenant.id, email },
       })
       const u = candidates[0]
@@ -122,7 +121,7 @@ export async function findUserByIdentifier(
         }
       }
     } else if (phone10) {
-      const employees = await db.employee.findMany({
+      const employees = await platformDb.employee.findMany({
         where: { tenantId: tenant.id },
       })
       const matchedEmp = employees.find((e) => {
@@ -131,11 +130,11 @@ export async function findUserByIdentifier(
         return empDigits.endsWith(phone10)
       })
       if (matchedEmp) {
-        let u = await db.tenantUser.findFirst({
+        let u = await platformDb.tenantUser.findFirst({
           where: { tenantId: tenant.id, employeeId: matchedEmp.id },
         })
         if (!u && matchedEmp.email) {
-          u = await db.tenantUser.findFirst({
+          u = await platformDb.tenantUser.findFirst({
             where: { tenantId: tenant.id, email: matchedEmp.email.toLowerCase() },
           })
         }

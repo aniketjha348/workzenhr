@@ -1,13 +1,13 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, pageParams } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "recruitment:read")
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
-  const status = url.searchParams.get("status") || ""
+  const status = enumParam(url.searchParams.get("status"), ["SCHEDULED", "COMPLETED", "CANCELLED"] as const, "status")
   const where = { tenantId: tid, ...(status ? { status } : {}) }
   const [total, interviews] = await Promise.all([
     db.interview.count({ where }),

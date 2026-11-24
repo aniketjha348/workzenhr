@@ -28,13 +28,15 @@ export interface AuthSession {
 // For iOS Simulator: http://localhost:3000
 // For Android Emulator: http://10.0.2.2:3000
 // For Physical Device: Use LAN IP (e.g. http://192.168.1.100:3000) or production domain
-export let API_BASE_URL = "http://localhost:3000"
+export let API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://localhost:3000" : "https://workzenhr.in")).replace(/\/+$/, "")
+const ROOT_DOMAIN = (process.env.EXPO_PUBLIC_ROOT_DOMAIN || "workzenhr.in").replace(/^https?:\/\//, "").replace(/\/+$/, "")
 
 let currentToken: string | null = null
-let currentWorkspace: string = "acme"
+let currentWorkspace = ""
 
 export function setApiConfig(baseUrl: string = API_BASE_URL, workspace: string = currentWorkspace) {
   API_BASE_URL = baseUrl.replace(/\/+$/, "")
+  if (!__DEV__ && !API_BASE_URL.startsWith("https://")) throw new Error("Production API URL must use HTTPS")
   currentWorkspace = workspace.toLowerCase().trim()
 }
 
@@ -51,7 +53,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
-    "x-workzenhr-host": `${currentWorkspace}.workzenhr.in`,
+    "x-workzenhr-host": `${currentWorkspace}.${ROOT_DOMAIN}`,
     // Tells the backend this is a native client: auth responses include the
     // session token in the body (RN fetch does not persist httpOnly cookies).
     "x-workzen-client": "mobile",

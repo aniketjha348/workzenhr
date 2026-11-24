@@ -2,6 +2,7 @@ import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
 import { hashPassword } from "@/lib/server/passwords"
+import { createInvitation } from "@/lib/server/tokens"
 
 const schema = z.object({
   action: z.enum(["suspend", "activate", "restore", "reset-admin"]),
@@ -43,14 +44,17 @@ export const POST = route(async (req, { params }: { params: Promise<{ id: string
   if (!body.userId) throw new ApiError(422, "userId is required for reset-admin")
   const target = await db.tenantUser.findFirst({ where: { id: body.userId, tenantId: id } })
   if (!target) throw new ApiError(404, "Tenant user not found")
-  const temp = `Mh-${Math.random().toString(36).slice(2, 10)}-${Math.floor(Math.random() * 90 + 10)}`
+  const invite = createInvitation()
   await db.tenantUser.update({
     where: { id: target.id },
-    data: { passwordHash: hashPassword(temp), tempPassword: temp, status: "ACTIVE" },
+    data: {
+      passwordHash: hashPassword(invite.token), inviteTokenHash: invite.tokenHash,
+      inviteTokenExpiresAt: invite.expiresAt, mustChangePassword: true, status: "INVITED",
+    },
   })
   await db.authSession.deleteMany({ where: { tenantUserId: target.id } })
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.admin_access_reset", {
     entityType: "TenantUser", entityId: target.id, tenantSlug: tenant.slug, meta: { email: target.email },
   })
-  return ok({ ok: true, tempPassword: temp, message: `Temporary password generated for ${target.email}. It must be changed at next login.` })
+  return ok({ ok: true, resetToken: invite.token, resetExpiresAt: invite.expiresAt, message: `Single-use password reset link generated for ${target.email}.` })
 })

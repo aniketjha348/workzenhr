@@ -27,7 +27,7 @@ export const GET = route(async (req) => {
     db.holiday.findMany({ where: { tenantId: tid, date: { gte: todayStr } }, orderBy: { date: "asc" }, take: 5 }),
     db.goal.findMany({ where: { tenantId: tid, employeeId: empId }, orderBy: { updatedAt: "desc" }, take: 5 }),
     db.performanceReview.findMany({ where: { tenantId: tid, employeeId: empId }, orderBy: { createdAt: "desc" }, take: 3 }),
-    db.documentFile.findMany({ where: { tenantId: tid, OR: [{ employeeId: empId }, { accessLevel: "SELF" }] }, orderBy: { createdAt: "desc" }, take: 6 }),
+    db.documentFile.findMany({ where: { tenantId: tid, OR: [{ employeeId: empId, accessLevel: "SELF" }, { employeeId: null, accessLevel: "SELF" }] }, orderBy: { createdAt: "desc" }, take: 6 })
   ])
   if (!employee) throw new ApiError(404, "Employee profile not found")
 

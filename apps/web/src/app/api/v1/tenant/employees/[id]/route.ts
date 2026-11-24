@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+import { canManageEmployee, canViewSensitiveEmployee } from "@/lib/server/authorization"
 
 const patchSchema = z.object({
   firstName: z.string().min(1).max(50).optional(),
@@ -34,6 +35,8 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   const { id } = await params
   const tid = ctx.tenant.id
   const emp = await getTenantEmployee(tid, id)
+  const payrollRole = ["OWNER", "PAYROLL_ADMIN", "HR_ADMIN"].includes(ctx.user.role)
+  if (!payrollRole && !await canManageEmployee(ctx, id)) throw new ApiError(403, "You cannot view this employee record", "NO_PERMISSION")
 
   const [reports, department, designation, manager, salary, payslips, goals, reviews, leaveRequests] = await Promise.all([
     db.employee.findMany({ where: { tenantId: tid, managerId: id, deletedAt: null }, select: { id: true, firstName: true, lastName: true, employeeCode: true, designation: { select: { title: true } } } }),
@@ -51,12 +54,14 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   const balances = await db.leaveBalance.findMany({ where: { employeeId: id, tenantId: tid, year: new Date().getFullYear() }, include: { leaveType: { select: { name: true, code: true } } } })
   const attStats = await db.attendanceRecord.groupBy({ by: ["status"], where: { tenantId: tid, employeeId: id, date: { gte: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) } }, _count: { _all: true } })
 
+  const sensitive = canViewSensitiveEmployee(ctx)
+  const workforceDetail = ["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(ctx.user.role)
   return ok({
-    employee: { ...emp, emergencyContact: emp.emergencyContact ? JSON.parse(emp.emergencyContact) : null, assets: emp.assets ? JSON.parse(emp.assets) : [] },
+    employee: { ...emp, emergencyContact: sensitive && emp.emergencyContact ? JSON.parse(emp.emergencyContact) : null, assets: sensitive && emp.assets ? JSON.parse(emp.assets) : [] },
     department, designation, manager, reports,
     salary: salary ? { ...salary, components: JSON.parse(salary.components) } : null,
-    payslips, goals, reviews, leaveRequests,
-    balances, attStats: attStats.map((a) => ({ status: a.status, count: a._count._all })),
+    payslips, goals: workforceDetail ? goals : [], reviews: workforceDetail ? reviews : [], leaveRequests: workforceDetail ? leaveRequests : [],
+    balances: workforceDetail ? balances : [], attStats: workforceDetail ? attStats.map((a) => ({ status: a.status, count: a._count._all })) : [],
   })
 })
 

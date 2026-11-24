@@ -25,8 +25,10 @@
 // COMPLIANCE.md for the annual review checklist before production go-live.
 // ---------------------------------------------------------------------------
 
+export type StatutoryRuleKey = "EPF" | "ESI" | "PT" | "TDS" | "GRATUITY" | "LWF" | "OTHER"
+
 export interface StatutoryRuleDef {
-  key: string
+  key: StatutoryRuleKey
   name: string
   config: Record<string, unknown>
   version: number

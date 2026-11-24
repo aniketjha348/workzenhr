@@ -3,9 +3,10 @@
 // ---------------------------------------------------------------------------
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import { db } from "@/lib/db"
+import { db, platformDb } from "@/lib/db"
 import { getAuth, resolveVirtualHost, type PlatformCtx, type TenantCtx } from "./auth"
 import { can, type Permission } from "@/lib/rbac"
+import { runWithTenantContext } from "./tenant-context"
 import { moduleForPermission, effectiveModulesForPlan, cheapestPlanWithModule, MODULES } from "@/lib/plans"
 
 export class ApiError extends Error {
@@ -24,6 +25,10 @@ export function fail(status: number, message: string, code?: string) {
 export function route<T extends unknown[]>(handler: (req: Request, ...args: T) => Promise<Response>) {
   return async (req: Request, ...args: T): Promise<Response> => {
     try {
+      const auth = await getAuth(req).catch(() => null)
+      if (auth?.kind === "TENANT") {
+        return await runWithTenantContext(auth.tenant.id, () => handler(req, ...args))
+      }
       return await handler(req, ...args)
     } catch (e) {
       if (e instanceof ApiError) return fail(e.status, e.message, e.code)
@@ -132,7 +137,7 @@ export async function parseBody<T extends z.ZodTypeAny>(req: Request, schema: T)
 
 // ---------- audit ----------
 export async function auditPlatform(actor: { email: string; role: string }, action: string, opts?: { entityType?: string; entityId?: string; tenantSlug?: string; meta?: Record<string, unknown> }) {
-  await db.platformAuditLog.create({
+  await platformDb.platformAuditLog.create({
     data: { actorEmail: actor.email, actorRole: actor.role, action, entityType: opts?.entityType, entityId: opts?.entityId, tenantSlug: opts?.tenantSlug, meta: opts?.meta ? JSON.stringify(opts.meta) : null },
   })
 }
@@ -165,4 +170,13 @@ export function pageParams(url: URL, defaultSize = 25) {
   const page = Math.max(1, parseInt(url.searchParams.get("page") || "1") || 1)
   const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get("pageSize") || String(defaultSize)) || defaultSize))
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize }
+}
+
+/** Validate enum-like query parameters instead of passing arbitrary strings to Prisma. */
+export function enumParam<T extends string>(value: string | null, allowed: readonly T[], label: string): T | undefined {
+  if (!value) return undefined
+  if (!allowed.includes(value as T)) {
+    throw new ApiError(422, `${label} must be one of: ${allowed.join(", ")}`, "VALIDATION")
+  }
+  return value as T
 }

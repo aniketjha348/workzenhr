@@ -10,14 +10,14 @@
     "lint": "cd apps/web && bun run lint",
     "ui:check": "cd packages/ui && bun run check",
     "ui:pack": "cd packages/ui && bun run pack:check",
-    "db:push": "cd apps/web && bunx prisma db push",
-    "db:generate": "cd apps/web && bunx prisma generate",
+    "db:generate": "bun run --cwd apps/web db:generate",
+    "db:migrate": "bun run --cwd apps/web db:migrate:deploy",
     "db:seed": "cd apps/web && bun prisma/seed.ts",
     "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
     "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
     "docker:build": "docker compose -f infra/docker/docker-compose.yml build",
     "docker:logs": "docker compose -f infra/docker/docker-compose.yml logs -f",
     "docker:status": "docker compose -f infra/docker/docker-compose.yml ps",
-    "docker:migrate": "docker compose -f infra/docker/docker-compose.yml exec web bunx prisma db push"
+    "docker:migrate": "docker compose -f infra/docker/docker-compose.yml run --rm migrate"
   }
 }

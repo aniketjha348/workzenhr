@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, enumParam } from "@/lib/server/api"
 
 const schema = z.object({
   title: z.string().min(2).max(80),
@@ -19,7 +19,7 @@ export const GET = route(async (req) => {
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
-  const status = url.searchParams.get("status") || ""
+  const status = enumParam(url.searchParams.get("status"), ["OPEN", "ON_HOLD", "CLOSED"] as const, "status")
   const where = { tenantId: tid, ...(status ? { status } : {}) }
   const [total, jobs, depts, employees] = await Promise.all([
     db.jobOpening.count({ where }),

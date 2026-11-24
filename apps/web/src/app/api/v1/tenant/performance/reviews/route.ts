@@ -1,16 +1,19 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, pageParams } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
+import { employeeScope } from "@/lib/server/authorization"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "performance:read")
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
-  const status = url.searchParams.get("status") || ""
+  const status = enumParam(url.searchParams.get("status"), ["DRAFT", "ACTIVE", "COMPLETED"] as const, "status")
   const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
+  const scope = await employeeScope(ctx, new Set(["OWNER", "HR_ADMIN", "HR_MANAGER"]))
   const where = {
     tenantId: tid,
+    ...(scope ? { employeeId: { in: scope } } : {}),
     ...(status ? { status } : {}),
     ...(isEmployeeOnly ? { employeeId: ctx.user.employeeId || "none" } : {}),
   }

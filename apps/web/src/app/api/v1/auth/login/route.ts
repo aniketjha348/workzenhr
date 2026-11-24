@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { NextResponse } from "next/server"
-import { loginPlatformUser, loginTenantUser, checkRateLimit, clearRateLimit, SESSION_COOKIE, resolveVirtualHost } from "@/lib/server/auth"
+import { loginPlatformUser, loginTenantUser, SESSION_COOKIE, resolveVirtualHost } from "@/lib/server/auth"
+import { checkRateLimit, clearRateLimit } from "@/lib/server/rate-limit"
 import { route, fail, clientIp, parseBody, auditPlatform, auditTenant } from "@/lib/server/api"
 import { AUTH_SESSION_TTL_SECONDS, AUTH_COOKIE_SECURE, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS, getCookieDomain } from "@/lib/server/env"
 import { tenantHost, ADMIN_HOST } from "@/lib/host"
@@ -22,7 +23,7 @@ export const POST = route(async (req) => {
 
   // brute-force protection per ip+email (rate limits from env)
   const rlKey = `login:${ip}:${email}`
-  if (!checkRateLimit(rlKey, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS)) {
+  if (!(await checkRateLimit(rlKey, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS / 1000)).success) {
     return fail(429, "Too many attempts. Please wait a few minutes and try again.", "RATE_LIMITED")
   }
 
@@ -60,7 +61,7 @@ export const POST = route(async (req) => {
       result.reason,
     )
   }
-  clearRateLimit(rlKey)
+  await clearRateLimit(rlKey)
 
   const token = (result as { token?: string }).token!
   const res = NextResponse.json({

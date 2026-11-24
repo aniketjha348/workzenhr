@@ -35,6 +35,10 @@ export interface StructureInput {
   components: SalaryComponentInput[]
   /** Payroll period "YYYY-MM" — enables days-in-month proration + PT February. */
   period?: string
+  /** Prior paid earnings in the same financial year. */
+  ytdGross?: number
+  /** Remaining months in the financial year, including the current period. */
+  monthsRemaining?: number
   /** Loss-of-pay days in the period (attendance-driven). Prorates earnings. */
   lopDays?: number
 }
@@ -73,8 +77,11 @@ function round(n: number): number {
 export { asNum, round }
 export function daysInMonth(period: string): number {
   const m = /^(\d{4})-(\d{2})$/.exec(period)
-  if (!m) return 30
-  return new Date(Number(m[1]), Number(m[2]), 0).getDate()
+  if (!m) throw new Error(`Invalid payroll period: ${period}`)
+  const year = Number(m[1])
+  const month = Number(m[2])
+  if (year < 2000 || year > 2100 || month < 1 || month > 12) throw new Error(`Invalid payroll period: ${period}`)
+  return new Date(year, month, 0).getDate()
 }
 export function annualSlabTax(taxable: number, slabs: Array<{ from?: number; to?: number; rate?: number }>): number {
   let tax = 0

@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, assertPayrollStaff } from "@/lib/server/api"
-import { computePayslip, pickEffectiveRules, unworkedDaysForPeriod, type StatutoryConfigs } from "@/lib/payroll-engine"
+import { computePayslip, pickEffectiveRules, unworkedDaysForPeriod, fiscalYearStart, monthsRemainingInFiscalYear, type StatutoryConfigs } from "@/lib/payroll-engine"
+import { payrollPeriodSchema } from "@/lib/payroll-engine/validation"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "payroll:read")
@@ -11,7 +12,7 @@ export const GET = route(async (req) => {
   return ok({ runs })
 })
 
-const createSchema = z.object({ period: z.string().regex(/^\d{4}-\d{2}$/, "Period must be YYYY-MM"), note: z.string().max(200).optional() })
+const createSchema = z.object({ period: payrollPeriodSchema, note: z.string().max(200).optional() })
 
 // Create a draft payroll run and immediately PROCESS (compute) it.
 // Approving + marking paid are separate, permissioned steps.
@@ -59,12 +60,20 @@ export const POST = route(async (req) => {
     else if (a.status === "HALF_DAY") lopByEmployee.set(a.employeeId, (lopByEmployee.get(a.employeeId) || 0) + 0.5)
   }
 
-  const run = await db.payrollRun.create({
-    data: { tenantId: tid, period: body.period, status: "DRAFT", processedBy: ctx.user.email, processedAt: new Date(), note: body.note },
+  const fyStart = fiscalYearStart(body.period)
+  const priorPayslips = await db.payslip.findMany({
+    where: { tenantId: tid, employeeId: { in: eligible.map((s) => s.employeeId) }, payrollRun: { status: "PAID", period: { gte: fyStart, lt: body.period } } },
+    select: { employeeId: true, totalEarnings: true },
   })
+  const ytdByEmployee = new Map<string, number>()
+  for (const payslip of priorPayslips) ytdByEmployee.set(payslip.employeeId, (ytdByEmployee.get(payslip.employeeId) || 0) + payslip.totalEarnings)
 
   let tg = 0, td = 0, tn = 0
   let lopEmployees = 0
+  const payslipData: Array<{
+    tenantId: string; payrollRunId: string; employeeId: string; gross: number; totalEarnings: number
+    totalDeductions: number; netPay: number; earnings: string; deductions: string; taxBreakup: string
+  }> = []
   for (const s of eligible) {
     // attendance LOP + joining/exit proration, folded into one LOP day count
     const attendanceLop = lopByEmployee.get(s.employeeId) || 0
@@ -75,23 +84,29 @@ export const POST = route(async (req) => {
       {
         grossMonthly: s.grossMonthly, basicPercent: s.basicPercent, hraPercent: s.hraPercent,
         components: JSON.parse(s.components), period: body.period, lopDays,
+        ytdGross: ytdByEmployee.get(s.employeeId) || 0,
+        monthsRemaining: monthsRemainingInFiscalYear(body.period, s.employee?.joiningDate, s.employee?.exitDate),
       },
       ruleMap as StatutoryConfigs,
     )
     const taxBreakup = { ...calc.taxBreakup, rules: ruleStamps }
-    await db.payslip.create({
-      data: {
-        tenantId: tid, payrollRunId: run.id, employeeId: s.employeeId,
-        gross: calc.gross, totalEarnings: calc.totalEarnings, totalDeductions: calc.totalDeductions, netPay: calc.netPay,
-        earnings: JSON.stringify(calc.earnings), deductions: JSON.stringify(calc.deductions), taxBreakup: JSON.stringify(taxBreakup),
-      },
+    payslipData.push({
+      tenantId: tid, payrollRunId: "", employeeId: s.employeeId,
+      gross: calc.gross, totalEarnings: calc.totalEarnings, totalDeductions: calc.totalDeductions, netPay: calc.netPay,
+      earnings: JSON.stringify(calc.earnings), deductions: JSON.stringify(calc.deductions), taxBreakup: JSON.stringify(taxBreakup),
     })
     tg += calc.gross; td += calc.totalDeductions; tn += calc.netPay
   }
-  const updated = await db.payrollRun.update({
-    where: { id: run.id },
-    data: { employeeCount: eligible.length, totalGross: tg, totalDeductions: td, totalNet: tn },
+  const updated = await db.$transaction(async (tx) => {
+    const run = await tx.payrollRun.create({
+      data: { tenantId: tid, period: body.period, status: "DRAFT", processedBy: ctx.user.email, processedAt: new Date(), note: body.note },
+    })
+    await tx.payslip.createMany({ data: payslipData.map((row) => ({ ...row, payrollRunId: run.id })) })
+    return tx.payrollRun.update({
+      where: { id: run.id },
+      data: { employeeCount: eligible.length, totalGross: tg, totalDeductions: td, totalNet: tn },
+    })
   })
-  await auditTenant(tid, ctx.user, "payroll.processed", { entityType: "PayrollRun", entityId: run.id, meta: { period: body.period, employees: eligible.length, net: tn, rules: ruleStamps, employeesWithLop: lopEmployees } })
+  await auditTenant(tid, ctx.user, "payroll.processed", { entityType: "PayrollRun", entityId: updated.id, meta: { period: body.period, employees: eligible.length, net: tn, rules: ruleStamps, employeesWithLop: lopEmployees } })
   return ok({ ok: true, run: updated, message: `Processed ${eligible.length} payslips for ${body.period}${lopEmployees ? ` (${lopEmployees} prorated for LOP/joining)` : ""}.`, ruleStamps }, 201)
 })

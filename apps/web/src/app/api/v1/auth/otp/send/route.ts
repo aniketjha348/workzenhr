@@ -19,7 +19,7 @@ export const POST = route(async (req) => {
   const ip = clientIp(req)
 
   // 1. IP-level rate limit: max 10 requests per 5 minutes
-  const ipLimit = checkRateLimit(`otp:ip:${ip}`, 10, 300)
+  const ipLimit = await checkRateLimit(`otp:ip:${ip}`, 10, 300)
   if (!ipLimit.success) {
     return fail(
       429,
@@ -30,7 +30,7 @@ export const POST = route(async (req) => {
 
   // 2. Identifier-level rate limit: max 3 OTP requests per phone/email per 5 minutes
   const idKey = body.identifier.trim().toLowerCase()
-  const idLimit = checkRateLimit(`otp:id:${idKey}`, 3, 300)
+  const idLimit = await checkRateLimit(`otp:id:${idKey}`, 3, 300)
   if (!idLimit.success) {
     return fail(
       429,

@@ -196,6 +196,49 @@ resource "aws_security_group" "ecs" {
 
 # RDS PostgreSQL Security Group - REMOVED (using Supabase for PostgreSQL)
 
+# Shared Redis for distributed rate limiting, locks, and queues.
+resource "aws_security_group" "redis" {
+  name        = "${var.project_name}-${var.environment}-redis-sg"
+  description = "Allow Redis access only from ECS tasks"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "Redis from ECS"
+    from_port       = 6379
+    to_port         = 6379
+    protocol        = "tcp"
+    security_groups = [aws_security_group.ecs.id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_elasticache_subnet_group" "redis" {
+  name       = "${var.project_name}-${var.environment}-redis"
+  subnet_ids = aws_subnet.database[*].id
+}
+
+resource "aws_elasticache_cluster" "redis" {
+  cluster_id         = "${var.project_name}-${var.environment}-redis"
+  engine             = "redis"
+  engine_version     = "7.1"
+  node_type          = "cache.t4g.micro"
+  num_cache_nodes    = 1
+  parameter_group_name = "default.redis7"
+  subnet_group_name  = aws_elasticache_subnet_group.redis.name
+  security_group_ids = [aws_security_group.redis.id]
+  port               = 6379
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-redis"
+  }
+}
+
 # ------------------------------------------------------------------------------
 # 3. S3 STORAGE FOR MULTI-TENANT DOCUMENTS & ASSETS
 # ------------------------------------------------------------------------------
@@ -235,7 +278,7 @@ resource "aws_s3_bucket_public_access_block" "documents" {
 }
 
 # RDS PostgreSQL - REMOVED (using Supabase for PostgreSQL)
-# Database URL is provided via supabase_database_url variable.
+# Database URLs are injected from Secrets Manager by the ECS task definition.
 
 # ------------------------------------------------------------------------------
 # 5. ECS FARGATE CLUSTER & APPLICATION SERVICE
@@ -332,6 +375,32 @@ resource "aws_iam_role_policy_attachment" "ecs_s3_policy_attachment" {
   policy_arn = aws_iam_policy.ecs_s3_policy.arn
 }
 
+resource "aws_iam_policy" "ecs_messaging_policy" {
+  name        = "${var.project_name}-${var.environment}-ecs-messaging-policy"
+  description = "Allow ECS tasks to send OTP email through SES and SMS through AWS End User Messaging"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["ses:SendEmail", "ses:SendRawEmail"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["sms:SendTextMessage"]
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ecs_messaging_policy_attachment" {
+  role       = aws_iam_role.ecs_task_role.name
+  policy_arn = aws_iam_policy.ecs_messaging_policy.arn
+}
+
 # ECS Task Definition
 resource "aws_ecs_task_definition" "app" {
   family                   = "${var.project_name}-${var.environment}-app"
@@ -341,6 +410,21 @@ resource "aws_ecs_task_definition" "app" {
   memory                   = tostring(var.fargate_memory)
   execution_role_arn       = aws_iam_role.ecs_execution_role.arn
   task_role_arn            = aws_iam_role.ecs_task_role.arn
+
+  lifecycle {
+    precondition {
+      condition     = var.environment != "production" || var.certificate_arn != ""
+      error_message = "Production requires certificate_arn so the load balancer cannot serve plain HTTP."
+    }
+    precondition {
+      condition     = var.environment != "production" || (var.database_url_secret_arn != "" && var.platform_database_url_secret_arn != "" && var.session_secret_secret_arn != "")
+      error_message = "Production requires Secrets Manager ARNs for database and session credentials."
+    }
+    precondition {
+      condition     = var.environment != "production" || (var.razorpay_key_id_secret_arn != "" && var.razorpay_key_secret_secret_arn != "" && var.razorpay_webhook_secret_secret_arn != "")
+      error_message = "Production requires Secrets Manager ARNs for Razorpay credentials."
+    }
+  }
 
   container_definitions = jsonencode([
     {
@@ -368,10 +452,6 @@ resource "aws_ecs_task_definition" "app" {
           value = "0.0.0.0"
         },
         {
-          name  = "DATABASE_URL"
-          value = var.supabase_database_url
-        },
-        {
           name  = "NEXT_PUBLIC_APP_ROOT_DOMAIN"
           value = var.domain_name
         },
@@ -388,10 +468,6 @@ resource "aws_ecs_task_definition" "app" {
           value = ".${var.domain_name}"
         },
         {
-          name  = "SESSION_SECRET"
-          value = var.session_secret
-        },
-        {
           name  = "AUTH_COOKIE_SECURE"
           value = "true"
         },
@@ -402,7 +478,35 @@ resource "aws_ecs_task_definition" "app" {
         {
           name  = "S3_REGION"
           value = var.aws_region
+        },
+        {
+          name  = "OTP_AWS_SES_REGION"
+          value = var.aws_region
+        },
+        {
+          name  = "OTP_SES_FROM"
+          value = var.otp_ses_from
+        },
+        {
+          name  = "OTP_AWS_PHONE_REGION"
+          value = var.aws_region
+        },
+        {
+          name  = "OTP_PHONE_NUMBER_TO_POOL"
+          value = var.otp_phone_number_to_pool
+        },
+        {
+          name  = "REDIS_URL"
+          value = "redis://${aws_elasticache_cluster.redis.cache_nodes[0].address}:${aws_elasticache_cluster.redis.port}"
         }
+      ]
+      secrets = [
+        { name = "DATABASE_URL", valueFrom = var.database_url_secret_arn },
+        { name = "PLATFORM_DATABASE_URL", valueFrom = var.platform_database_url_secret_arn },
+        { name = "SESSION_SECRET", valueFrom = var.session_secret_secret_arn },
+        { name = "RAZORPAY_KEY_ID", valueFrom = var.razorpay_key_id_secret_arn },
+        { name = "RAZORPAY_KEY_SECRET", valueFrom = var.razorpay_key_secret_secret_arn },
+        { name = "RAZORPAY_WEBHOOK_SECRET", valueFrom = var.razorpay_webhook_secret_secret_arn }
       ]
       logConfiguration = {
         logDriver = "awslogs"

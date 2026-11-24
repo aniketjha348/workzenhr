@@ -14,6 +14,11 @@ export function getOtpStoreKey(identifier: string, workspace?: string | null): s
   return `${scope}:${normalized}`
 }
 
+/** OTPs are keyed by the resolved account, not by an alias supplied by the client. */
+export function getOtpStoreKeyForUser(userType: "PLATFORM" | "TENANT", userId: string): string {
+  return `otp:${userType}:${userId}`
+}
+
 /** Mask an email/phone for display: a***@example.com / +91 ******3210 */
 export function maskIdentifier(identifier: string): string {
   const clean = (identifier || "").trim()

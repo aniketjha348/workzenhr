@@ -24,8 +24,8 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
   const invite = async () => {
     setWorking(true)
     try {
-      const res = await mutate<{ inviteMessage: string }>("/api/v1/tenant/team", "POST", { ...form, employeeId: form.employeeId || null })
-      toast.info("Invitation created", { description: res.inviteMessage, duration: 10000 })
+      const res = await mutate<{ message: string; inviteToken: string }>("/api/v1/tenant/team", "POST", { ...form, employeeId: form.employeeId || null })
+      toast.info("Invitation created", { description: `${res.message} Token: ${res.inviteToken}`, duration: 15000 })
       setInviteOpen(false)
       setForm({ email: "", name: "", role: "EMPLOYEE", employeeId: "" })
       refresh()
@@ -38,8 +38,8 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
 
   const updateUser = async (userId: string, payload: Record<string, unknown>, successMsg: string) => {
     try {
-      const res = await mutate<{ message?: string; tempPassword?: string }>("/api/v1/tenant/team", "PATCH", { userId, ...payload })
-      if (res.tempPassword) toast.info("Password reset", { description: `Temporary password: ${res.tempPassword}`, duration: 10000 })
+      const res = await mutate<{ message?: string; resetToken?: string }>("/api/v1/tenant/team", "PATCH", { userId, ...payload })
+      if (res.resetToken) toast.info("Password reset", { description: `${res.message} Token: ${res.resetToken}`, duration: 15000 })
       else toast.success(successMsg)
       refresh()
     } catch (e) {
@@ -71,7 +71,7 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
     { key: "lastLogin", header: "Last login", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.lastLoginAt ? fmtDateTime(r.lastLoginAt) : "never"}</span> },
     { key: "actions", header: "", render: (r) => (
       <div className="flex justify-end gap-1.5">
-        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setConfirm({ title: `Reset password for ${r.email}?`, desc: "Sessions are terminated and a temporary password is generated.", run: async () => { await updateUser(r.id, { resetPassword: true }, "Password reset") } })}><KeyRound className="mr-1 h-3.5 w-3.5" />Reset</Button>
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setConfirm({ title: `Reset password for ${r.email}?`, desc: "Sessions are terminated and a single-use password reset link is generated.", run: async () => { await updateUser(r.id, { resetPassword: true }, "Password reset") } })}><KeyRound className="mr-1 h-3.5 w-3.5" />Reset</Button>
         {r.role !== "OWNER" && (
           <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setConfirm({ title: `${r.status === "ACTIVE" ? "Suspend" : "Reactivate"} ${r.name}?`, desc: r.status === "ACTIVE" ? "Their access is revoked immediately." : "They regain access.", run: async () => { await updateUser(r.id, { status: r.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE" }, "Status updated") } })}>
             {r.status === "ACTIVE" ? "Suspend" : "Activate"}
@@ -115,7 +115,7 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <p className="text-xs text-stone-400">An invitation email with a temporary password is generated (simulated in the sandbox and shown to you).</p>
+            <p className="text-xs text-stone-400">A single-use invitation token is generated. Share it securely; it expires in 24 hours.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInviteOpen(false)} disabled={working}>Cancel</Button>

@@ -52,43 +52,6 @@ variable "database_subnet_cidrs" {
   default     = ["10.0.30.0/24", "10.0.40.0/24"]
 }
 
-variable "db_instance_class" {
-  description = "Database compute instance type"
-  type        = string
-  default     = "db.t4g.small"
-}
-
-variable "db_allocated_storage" {
-  description = "Initial storage allocated for PostgreSQL database in GB"
-  type        = number
-  default     = 20
-}
-
-variable "db_max_allocated_storage" {
-  description = "Autoscaling storage upper ceiling in GB"
-  type        = number
-  default     = 100
-}
-
-variable "db_name" {
-  description = "Initial PostgreSQL database name"
-  type        = string
-  default     = "workzen_production"
-}
-
-variable "db_username" {
-  description = "Master administrative username for PostgreSQL"
-  type        = string
-  default     = "workzen_admin"
-}
-
-variable "db_password" {
-  description = "Master password for PostgreSQL database"
-  type        = string
-  sensitive   = true
-  default     = "WorkZenProdSecure2026!"
-}
-
 variable "app_port" {
   description = "Container port exposed by the Next.js standalone application"
   type        = number
@@ -120,21 +83,48 @@ variable "fargate_memory" {
 }
 
 variable "certificate_arn" {
-  description = "ARN of AWS ACM Certificate for *.workzenhr.in and workzenhr.in (leave empty for HTTP-only demo)"
+  description = "ARN of AWS ACM Certificate for the apex and wildcard domain"
+  type        = string
+}
+
+variable "database_url_secret_arn" {
+  description = "Secrets Manager ARN containing the tenant application DATABASE_URL"
+  type        = string
+}
+
+variable "platform_database_url_secret_arn" {
+  description = "Secrets Manager ARN containing the BYPASSRLS platform DATABASE_URL"
+  type        = string
+}
+
+variable "session_secret_secret_arn" {
+  description = "Secrets Manager ARN containing SESSION_SECRET"
+  type        = string
+}
+
+variable "razorpay_key_id_secret_arn" {
+  description = "Secrets Manager ARN containing RAZORPAY_KEY_ID"
+  type        = string
+}
+
+variable "razorpay_key_secret_secret_arn" {
+  description = "Secrets Manager ARN containing RAZORPAY_KEY_SECRET"
+  type        = string
+}
+
+variable "razorpay_webhook_secret_secret_arn" {
+  description = "Secrets Manager ARN containing RAZORPAY_WEBHOOK_SECRET"
+  type        = string
+}
+
+variable "otp_ses_from" {
+  description = "Verified SES sender address for OTP and transactional email"
+  type        = string
+  default     = "noreply@workzenhr.in"
+}
+
+variable "otp_phone_number_to_pool" {
+  description = "Optional AWS End User Messaging phone pool ID for SMS OTP"
   type        = string
   default     = ""
-}
-
-variable "session_secret" {
-  description = "Secret key for encrypting multi-tenant user authentication cookies"
-  type        = string
-  sensitive   = true
-  default     = "workzen_production_secret_must_be_overridden_in_tfvars"
-}
-
-variable "supabase_database_url" {
-  description = "Supabase PostgreSQL connection string (replaces RDS). Use the pooler URL for serverless: postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true"
-  type        = string
-  sensitive   = true
-  default     = "postgresql://postgres:REPLACE_WITH_SUPABASE_PASSWORD@db.REPLACE_WITH_PROJECT_REF.supabase.co:5432/postgres?sslmode=require"
 }

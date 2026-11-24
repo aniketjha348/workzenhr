@@ -22,7 +22,7 @@ const schema = z.object({
 
 export const POST = route(async (req) => {
   const ip = clientIp(req)
-  const ipLimit = checkRateLimit(`signup:ip:${ip}`, 5, 3600)
+  const ipLimit = await checkRateLimit(`signup:ip:${ip}`, 5, 3600)
   if (!ipLimit.success) {
     return fail(
       429,

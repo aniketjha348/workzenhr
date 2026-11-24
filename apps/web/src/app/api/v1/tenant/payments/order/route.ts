@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { db } from "@/lib/db"
+import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody } from "@/lib/server/api"
 import { createRazorpayOrder, getRazorpayConfig } from "@/lib/server/razorpay"
 import { rememberPaymentOrder } from "@/lib/server/payment-orders"
@@ -14,7 +14,7 @@ export const POST = route(async (req) => {
   const ctx = await requireTenant(req, "settings:manage")
   const body = await parseBody(req, orderSchema)
 
-  const tenant = await db.tenant.findUnique({
+  const tenant = await platformDb.tenant.findUnique({
     where: { id: ctx.tenant.id },
     include: { subscription: { include: { plan: true } } },
   })
@@ -23,14 +23,14 @@ export const POST = route(async (req) => {
   // Server-side strict price calculation - NEVER trust client-provided amounts.
   // Plans are priced per employee per month/year — never charge a flat seat price.
   const plan = body.planId
-    ? await db.plan.findUnique({ where: { id: body.planId } })
+    ? await platformDb.plan.findUnique({ where: { id: body.planId } })
     : tenant.subscription?.plan
   if (!plan) throw new ApiError(400, "Plan not specified or found")
 
   const seats = Math.max(
     1,
     await db.employee.count({
-      where: { tenantId: tenant.id, deletedAt: null, employmentStatus: { in: ["ACTIVE", "PROBATION", "NOTICE"] } },
+      where: { tenantId: tenant.id, deletedAt: null, employmentStatus: { in: ["ACTIVE", "PROBATION", "NOTICE_PERIOD"] } },
     }),
   )
   if (plan.maxEmployees > 0 && seats > plan.maxEmployees) {

@@ -1,6 +1,6 @@
 import { isSlugAvailable, validateSlug } from "@/lib/server/provisioning"
 import { route, ok } from "@/lib/server/api"
-import { db } from "@/lib/db"
+import { platformDb } from "@/lib/db"
 import { ROOT_DOMAIN, tenantHost } from "@/lib/host"
 import { getCache, setCache } from "@/lib/server/redis"
 
@@ -19,7 +19,7 @@ export const GET = route(async (_req, { params }: { params: Promise<{ slug: stri
   if (cached) return ok(cached)
 
   const available = await isSlugAvailable(normalized)
-  const tenant = available ? null : await db.tenant.findFirst({
+  const tenant = available ? null : await platformDb.tenant.findFirst({
     where: { slug: normalized, deletedAt: null },
     select: { id: true, name: true, status: true },
   })
@@ -27,7 +27,7 @@ export const GET = route(async (_req, { params }: { params: Promise<{ slug: stri
   // Public sign-in hint only: the first active owner email for this workspace.
   // Used to pre-fill the login form on the tenant subdomain — no credentials here.
   const emailHint = tenant && tenant.status !== "SUSPENDED"
-    ? await db.tenantUser.findFirst({
+    ? await platformDb.tenantUser.findFirst({
       where: { tenantId: tenant.id, role: "OWNER", status: "ACTIVE" },
       select: { email: true },
       orderBy: { createdAt: "asc" },

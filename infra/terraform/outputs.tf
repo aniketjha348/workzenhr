@@ -23,9 +23,14 @@ output "alb_zone_id" {
   value       = aws_lb.main.zone_id
 }
 
-output "supabase_database_url_note" {
-  description = "Database is hosted on Supabase (not RDS). Set supabase_database_url variable to your Supabase connection string."
-  value       = "Supabase PostgreSQL (external) — configure via supabase_database_url variable"
+output "database_secret_configuration" {
+  description = "Database credentials are injected from Secrets Manager; no connection string is stored in Terraform state or task environment."
+  value       = "Configure database_url_secret_arn and platform_database_url_secret_arn"
+}
+
+output "redis_url" {
+  description = "Shared Redis endpoint for ECS and CI configuration"
+  value       = "redis://${aws_elasticache_cluster.redis.cache_nodes[0].address}:${aws_elasticache_cluster.redis.port}"
 }
 
 output "s3_documents_bucket_name" {

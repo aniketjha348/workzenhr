@@ -6,7 +6,7 @@ export interface HolidayRow { id: string; name: string; date: string; type: stri
 
 export interface TeamUserRow {
   id: string; email: string; name: string; role: string; status: string; lastLoginAt: string | null
-  employee: { firstName: string; lastName: string; employeeCode: string } | null; hasTempPassword: boolean
+  employee: { firstName: string; lastName: string; employeeCode: string } | null; hasPendingInvite: boolean
 }
 
 export interface SettingsData {

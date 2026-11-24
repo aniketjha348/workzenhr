@@ -1,23 +1,29 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, notifyTenantUsers } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, notifyTenantUsers, enumParam } from "@/lib/server/api"
+import { employeeScope } from "@/lib/server/authorization"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "leave:read")
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
-  const status = url.searchParams.get("status") || ""
+  const status = enumParam(url.searchParams.get("status"), ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const, "status")
   const mine = url.searchParams.get("mine") === "1"
   const employeeId = url.searchParams.get("employeeId") || ""
 
   // employees only ever see their own requests
   const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
+  const scope = await employeeScope(ctx, new Set(["OWNER", "HR_ADMIN", "HR_MANAGER"]))
+  const requestedEmployeeId = mine || isEmployeeOnly ? ctx.user.employeeId || "none" : employeeId
+  if (scope && requestedEmployeeId && !scope.includes(requestedEmployeeId)) {
+    throw new ApiError(403, "You cannot view leave requests for this employee", "NO_PERMISSION")
+  }
   const where = {
     tenantId: tid,
+    ...(scope ? { employeeId: { in: scope } } : {}),
     ...(status ? { status } : {}),
-    ...(mine || isEmployeeOnly ? { employeeId: ctx.user.employeeId || "none" } : {}),
-    ...(!mine && !isEmployeeOnly && employeeId ? { employeeId } : {}),
+    ...(requestedEmployeeId ? { AND: [{ employeeId: requestedEmployeeId }] } : {}),
   }
   const [total, requests] = await Promise.all([
     db.leaveRequest.count({ where }),

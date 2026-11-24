@@ -1,15 +1,22 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers, pageParams } from "@/lib/server/api"
+import { currentEmployeeDepartment } from "@/lib/server/authorization"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "announcements:read")
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url, 15)
+  const canViewAll = ["OWNER", "HR_ADMIN", "HR_MANAGER", "PAYROLL_ADMIN"].includes(ctx.user.role)
+  const departmentId = canViewAll ? null : await currentEmployeeDepartment(ctx)
+  const where = {
+    tenantId: tid,
+    ...(canViewAll ? {} : { publishedAt: { not: null }, OR: [{ audience: "ALL" as const }, { audience: "DEPARTMENT" as const, departmentId }] }),
+  }
   const [announcements, depts, total] = await Promise.all([
     db.announcement.findMany({
-      where: { tenantId: tid },
+      where,
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
       skip,
       take,
@@ -18,7 +25,7 @@ export const GET = route(async (req) => {
       where: { tenantId: tid },
       select: { id: true, name: true },
     }),
-    db.announcement.count({ where: { tenantId: tid } }),
+    db.announcement.count({ where }),
   ])
   const deptMap = new Map(depts.map((d) => [d.id, d]))
   const enriched = announcements.map((a) => ({

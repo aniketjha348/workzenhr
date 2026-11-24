@@ -1,6 +1,7 @@
 import { z } from "zod"
-import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams } from "@/lib/server/api"
+import { db, platformDb } from "@/lib/db"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, enumParam } from "@/lib/server/api"
+import { canViewSensitiveEmployee } from "@/lib/server/authorization"
 
 const createSchema = z.object({
   firstName: z.string().min(1).max(50),
@@ -29,7 +30,7 @@ export const GET = route(async (req) => {
   const { page, pageSize, skip, take } = pageParams(url)
   const q = url.searchParams.get("q") || ""
   const dept = url.searchParams.get("departmentId") || ""
-  const status = url.searchParams.get("employmentStatus") || ""
+  const status = enumParam(url.searchParams.get("employmentStatus"), ["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"] as const, "employmentStatus")
 
   const where = {
     tenantId: tid, deletedAt: null,
@@ -48,9 +49,10 @@ export const GET = route(async (req) => {
     db.department.findMany({ where: { tenantId: tid }, orderBy: { name: "asc" } }),
     db.designation.findMany({ where: { tenantId: tid }, orderBy: { level: "desc" } }),
   ])
+  const sensitive = canViewSensitiveEmployee(ctx)
   return ok({
     total, page, pageSize,
-    employees: employees.map((e) => ({ ...e, emergencyContact: e.emergencyContact ? JSON.parse(e.emergencyContact) : null, assets: e.assets ? JSON.parse(e.assets) : [] })),
+    employees: employees.map((e) => ({ ...e, emergencyContact: sensitive && e.emergencyContact ? JSON.parse(e.emergencyContact) : null, assets: sensitive && e.assets ? JSON.parse(e.assets) : [] })),
     departments: depts, designations: desigs,
   })
 })
@@ -61,7 +63,7 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, createSchema)
 
   // Subscription Plan Employee Limit Gate
-  const tenant = await db.tenant.findUnique({
+  const tenant = await platformDb.tenant.findUnique({
     where: { id: tid },
     include: { subscription: { include: { plan: true } } },
   })

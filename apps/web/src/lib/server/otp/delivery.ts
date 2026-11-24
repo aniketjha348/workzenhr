@@ -11,6 +11,7 @@
 // Local/dev without creds falls back to OTP_DEMO_MODE=true (store.ts only).
 // ---------------------------------------------------------------------------
 import crypto from "crypto"
+import { defaultProvider } from "@aws-sdk/credential-provider-node"
 
 export interface EmailParams {
   to: string
@@ -33,15 +34,19 @@ export interface DeliveryResult {
 interface AwsCreds {
   accessKeyId: string
   secretAccessKey: string
+  sessionToken?: string
   region: string
 }
 
-function getAwsCreds(): AwsCreds | null {
+async function getAwsCreds(): Promise<AwsCreds | null> {
+  const region = process.env.OTP_AWS_SES_REGION || process.env.OTP_AWS_PHONE_REGION || process.env.AWS_REGION || ""
+  if (!region) return null
   const accessKeyId = process.env.OTP_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || ""
   const secretAccessKey = process.env.OTP_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || ""
-  const region = process.env.OTP_AWS_SES_REGION || process.env.OTP_AWS_PHONE_REGION || process.env.AWS_REGION || ""
-  if (!accessKeyId || !secretAccessKey || !region) return null
-  return { accessKeyId, secretAccessKey, region }
+  if (accessKeyId && secretAccessKey) return { accessKeyId, secretAccessKey, region }
+  const credentials = await defaultProvider()()
+  if (!credentials.accessKeyId || !credentials.secretAccessKey) return null
+  return { accessKeyId: credentials.accessKeyId, secretAccessKey: credentials.secretAccessKey, sessionToken: credentials.sessionToken, region }
 }
 
 // ---------------------------------------------------------------------------
@@ -68,6 +73,7 @@ function signRequest(
     "x-amz-date": amzDate,
     "x-amz-content-sha256": payloadHash,
     "content-type": "application/json",
+    ...(creds.sessionToken ? { "x-amz-security-token": creds.sessionToken } : {}),
   }
   const signedHeaders = Object.keys(headers).sort().map((h) => `${h}:${headers[h]}\n`).join("")
   const signedHeadersList = Object.keys(headers).sort().join(";")
@@ -126,7 +132,7 @@ async function awsRest({
 // Email — AWS SES v2 POST /v2/email/outbound-emails
 // ---------------------------------------------------------------------------
 export async function sendSESEmail(params: EmailParams): Promise<DeliveryResult> {
-  const creds = getAwsCreds()
+  const creds = await getAwsCreds()
   if (!creds) return { ok: false, error: "OTP delivery via AWS SES is not configured (set OTP_AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / OTP_AWS_SES_REGION)" }
   const from = process.env.OTP_SES_FROM || "noreply@workzenhr.in"
   const body = JSON.stringify({
@@ -145,7 +151,7 @@ export async function sendSESEmail(params: EmailParams): Promise<DeliveryResult>
 // SMS — AWS EndUserMessagingPhone v2 POST /v2/phone/outbound-sms
 // ---------------------------------------------------------------------------
 export async function sendEndUserMessagingSMS(params: SmsParams): Promise<DeliveryResult> {
-  const creds = getAwsCreds()
+  const creds = await getAwsCreds()
   const poolId = process.env.OTP_PHONE_NUMBER_TO_POOL
   const senderId = process.env.OTP_PHONE_SENDER_ID || "WorkZenHR"
   if (!creds || !poolId) {

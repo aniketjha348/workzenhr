@@ -1,6 +1,8 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, pageParams } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody } from "@/lib/server/api"
+import { canManageEmployee } from "@/lib/server/authorization"
+import { can } from "@/lib/rbac"
 
 const patchSchema = z.object({
   progress: z.number().int().min(0).max(100).optional(),
@@ -26,6 +28,9 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     if (Object.keys(allowed).length === 0) throw new ApiError(403, "You can only update goal progress")
     await db.goal.update({ where: { id }, data: { ...allowed, updatedAt: new Date() } })
     return ok({ ok: true, message: "Goal progress updated." })
+  }
+  if (!can(ctx.user.role, "performance:manage") || !await canManageEmployee(ctx, goal.employeeId)) {
+    throw new ApiError(403, "You cannot update goals for this employee", "NO_PERMISSION")
   }
   await db.goal.update({ where: { id }, data: { ...body, updatedAt: new Date() } })
   return ok({ ok: true, message: "Goal updated." })

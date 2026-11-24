@@ -1,35 +1,45 @@
-// ---------------------------------------------------------------------------
-// Server-side pending payment orders.
-// Every Razorpay order (real or mock) is remembered here at creation time so
-// verification can bind the order to its tenant and charge exactly the
-// SERVER-computed amount — never a client-supplied figure, never a recomputed
-// one from a possibly-changed subscription. Backed by Redis with an in-memory
-// fallback (see redis.ts); entries expire after 24 hours.
-// ---------------------------------------------------------------------------
-import { getCache, setCache, deleteCache } from "./redis"
+// Durable server-side payment orders. Verification and webhook settlement bind
+// to this snapshot instead of trusting client values or process-local cache.
+import { platformDb } from "@/lib/db"
 
 export interface PendingPaymentOrder {
   tenantId: string
   planId: string
   billingCycle: "MONTHLY" | "ANNUAL"
   seats: number
-  /** Amount in INR (rupees), computed server-side at order creation. */
   amount: number
   subscriptionId?: string
   createdAt: number
 }
 
-const key = (orderId: string) => `rzp:order:${orderId}`
-const TTL_SECONDS = 24 * 60 * 60
+const TTL_MS = 24 * 60 * 60 * 1000
 
 export async function rememberPaymentOrder(orderId: string, order: PendingPaymentOrder): Promise<void> {
-  await setCache(key(orderId), order, TTL_SECONDS)
+  await platformDb.paymentOrder.create({
+    data: {
+      orderId,
+      tenantId: order.tenantId,
+      planId: order.planId,
+      billingCycle: order.billingCycle,
+      seats: order.seats,
+      amount: order.amount,
+      subscriptionId: order.subscriptionId,
+      createdAt: new Date(order.createdAt),
+      expiresAt: new Date(order.createdAt + TTL_MS),
+    },
+  })
 }
 
 export async function recallPaymentOrder(orderId: string): Promise<PendingPaymentOrder | null> {
-  return getCache<PendingPaymentOrder>(key(orderId))
-}
-
-export async function forgetPaymentOrder(orderId: string): Promise<void> {
-  await deleteCache(key(orderId))
+  const order = await platformDb.paymentOrder.findFirst({ where: { orderId, expiresAt: { gt: new Date() } } })
+  if (!order) return null
+  return {
+    tenantId: order.tenantId,
+    planId: order.planId,
+    billingCycle: order.billingCycle,
+    seats: order.seats,
+    amount: order.amount,
+    subscriptionId: order.subscriptionId ?? undefined,
+    createdAt: order.createdAt.getTime(),
+  }
 }

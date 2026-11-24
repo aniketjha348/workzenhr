@@ -34,9 +34,9 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
     if (!confirm) return
     setWorking(true)
     try {
-      const res = await mutate<{ message?: string; tempPassword?: string }>(`/api/v1/platform/tenants/${id}/actions`, "POST", { action: confirm.action, userId: confirm.userId })
-      if (res.tempPassword) {
-        toast.success("Access reset", { description: `Temporary password: ${res.tempPassword}`, duration: 12000 })
+      const res = await mutate<{ message?: string; resetToken?: string }>(`/api/v1/platform/tenants/${id}/actions`, "POST", { action: confirm.action, userId: confirm.userId })
+      if (res.resetToken) {
+        toast.success("Access reset", { description: `${res.message} Token: ${res.resetToken}`, duration: 15000 })
       } else {
         toast.success(res.message || "Done")
       }

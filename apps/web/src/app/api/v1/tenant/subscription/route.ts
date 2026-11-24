@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"
+import { db, platformDb } from "@/lib/db"
 import { ok, requireTenant, route } from "@/lib/server/api"
 import { effectiveModulesForPlan, planByCode } from "@/lib/plans"
 
@@ -18,10 +18,10 @@ export const GET = route(async (req) => {
   const seats = Math.max(
     1,
     await db.employee.count({
-      where: { tenantId: tid, deletedAt: null, employmentStatus: { in: ["ACTIVE", "PROBATION", "NOTICE"] } },
+      where: { tenantId: tid, deletedAt: null, employmentStatus: { in: ["ACTIVE", "PROBATION", "NOTICE_PERIOD"] } },
     }),
   )
-  const plans = await db.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } })
+  const plans = await platformDb.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } })
   const payments = await db.payment.findMany({ where: { tenantId: tid }, orderBy: { createdAt: "desc" }, take: 12 })
 
   return ok({

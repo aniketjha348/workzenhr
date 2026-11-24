@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
-import { ok, requirePlatform, route, parseBody, auditPlatform, pageParams } from "@/lib/server/api"
+import { ok, requirePlatform, route, parseBody, auditPlatform, pageParams, enumParam } from "@/lib/server/api"
 import { provisionTenant, validateSlug } from "@/lib/server/provisioning"
 
 const createSchema = z.object({
@@ -21,7 +21,7 @@ export const GET = route(async (req) => {
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
   const q = url.searchParams.get("q") || ""
-  const status = url.searchParams.get("status") || ""
+  const status = enumParam(url.searchParams.get("status"), ["TRIALING", "ACTIVE", "SUSPENDED", "DELETED"] as const, "status")
 
   const where = {
     AND: [

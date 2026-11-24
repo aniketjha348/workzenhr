@@ -5,7 +5,7 @@ import { STATUTORY_FY2025_26, STATUTORY_FY2026_27 } from "../../src/lib/statutor
 
 export async function seedAcmePayroll(acmeId: string, empDefs: any[], empList: any[], year: number) {
   // salary structures + payroll rules (versioned, effective-dated) + payroll runs
-  const ruleRows: { key: string; name: string; config: string; version: number; effectiveFrom: string; isActive: boolean }[] = []
+  const ruleRows: { key: import("../../src/lib/statutory-defaults").StatutoryRuleKey; name: string; config: string; version: number; effectiveFrom: string; isActive: boolean }[] = []
   for (const def of [...STATUTORY_FY2025_26, ...STATUTORY_FY2026_27]) {
     const row = await db.payrollRule.create({
       data: {
@@ -35,7 +35,7 @@ export async function seedAcmePayroll(acmeId: string, empDefs: any[], empList: a
     }
     return lop
   }
-  async function createPayrollRun(period: string, status: string, processedBy: string, approvedBy?: string) {
+  async function createPayrollRun(period: string, status: "DRAFT" | "APPROVED" | "PAID" | "CANCELLED", processedBy: string, approvedBy?: string) {
     // effective-dated rule set for this period (Mar 2026 → v1, from Apr 2026 → v2)
     const { map: effRules, stamps: ruleStamps } = pickEffectiveRules(ruleRows, period)
     const [py, pm] = period.split("-").map(Number)

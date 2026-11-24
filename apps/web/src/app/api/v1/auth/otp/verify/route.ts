@@ -23,8 +23,8 @@ export const POST = route(async (req) => {
   const host = resolveVirtualHost(req)
 
   // Rate limit: max 5 verification attempts per 5 minutes to prevent brute-forcing
-  const limitKey = `verify:${body.identifier.trim().toLowerCase()}`
-  const limit = checkRateLimit(limitKey, 5, 300)
+  const limitKey = `verify:${ip}:${body.identifier.trim().toLowerCase()}`
+  const limit = await checkRateLimit(limitKey, 5, 300)
   if (!limit.success) {
     return fail(
       429,

@@ -17,7 +17,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string;
   if (!payslip) throw new ApiError(404, "Payslip not found")
 
   if (ctx.user.role === "EMPLOYEE") {
-    if (!ctx.user.employeeId || payslip.employee.id !== ctx.user.employeeId) {
+    if (!ctx.user.employeeId || payslip.employee.id !== ctx.user.employeeId || payslip.payrollRun.status !== "PAID") {
       throw new ApiError(403, "You can only view your own payslips", "NO_PERMISSION")
     }
   } else if (!["OWNER", "PAYROLL_ADMIN", "HR_ADMIN", "HR_MANAGER"].includes(ctx.user.role)) {

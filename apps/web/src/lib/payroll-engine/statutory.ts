@@ -43,7 +43,7 @@ export function pickEffectiveRules(rows: RuleRowLike[], period: string): { map: 
       try {
         map[r.key] = JSON.parse(r.config)
       } catch {
-        continue
+        throw new Error(`Invalid JSON in payroll rule ${r.key} v${r.version}`)
       }
       stamps[r.key] = { version: r.version, effectiveFrom: r.effectiveFrom }
     }
@@ -56,6 +56,29 @@ export function pickEffectiveRules(rows: RuleRowLike[], period: string): { map: 
  * (or exit). Joining/exit day itself counts as worked. Returns the number of
  * unworked days; the caller folds these into lopDays.
  */
+export function fiscalYearStart(period: string): string {
+  const [year, month] = period.split("-").map(Number)
+  return `${month >= 4 ? year : year - 1}-04-01`
+}
+
+export function monthsRemainingInFiscalYear(period: string, joiningDate?: string | null, exitDate?: string | null): number {
+  const [year, month] = period.split("-").map(Number)
+  const fyStartYear = month >= 4 ? year : year - 1
+  const currentIndex = (year - fyStartYear) * 12 + month - 4
+  let remaining = 12 - currentIndex
+  if (joiningDate && joiningDate > `${period}-01`) {
+    const join = new Date(`${joiningDate}T00:00:00Z`)
+    const joinIndex = (join.getUTCFullYear() - fyStartYear) * 12 + join.getUTCMonth() - 3
+    remaining = Math.min(remaining, 12 - Math.max(currentIndex, joinIndex))
+  }
+  if (exitDate) {
+    const exit = new Date(`${exitDate}T00:00:00Z`)
+    const exitIndex = (exit.getUTCFullYear() - fyStartYear) * 12 + exit.getUTCMonth() - 3
+    remaining = Math.min(remaining, Math.max(1, exitIndex - currentIndex + 1))
+  }
+  return Math.max(1, Math.min(12, remaining))
+}
+
 export function unworkedDaysForPeriod(period: string, joiningDate?: string | null, exitDate?: string | null): number {
   const dim = daysInMonth(period)
   const start = `${period}-01`

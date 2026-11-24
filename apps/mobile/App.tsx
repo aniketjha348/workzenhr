@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from "react-native"
 import { api, AuthSession, API_BASE_URL, getApiWorkspace, setApiConfig, setAuthToken } from "./src/lib/api"
+import { clearSession, loadSession, saveSession, type StoredSession } from "./src/lib/session-storage"
 import { LoginScreen } from "./src/screens/LoginScreen"
 import { HomeScreen } from "./src/screens/HomeScreen"
 import { AttendanceScreen } from "./src/screens/AttendanceScreen"
@@ -34,18 +35,6 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "profile", label: "Profile", icon: User },
 ]
 
-// Best-effort AsyncStorage: try the community package, fall back to in-memory
-// (session won't survive app restart) if it isn't installed.
-let AsyncStorage: { getItem: (k: string) => Promise<string | null>; setItem: (k: string, v: string) => Promise<void>; removeItem: (k: string) => Promise<void> } | null = null
-try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  AsyncStorage = require("@react-native-async-storage/async-storage").default
-} catch {
-  AsyncStorage = null
-}
-
-interface StoredSession { session: AuthSession; baseUrl: string; workspace: string }
-
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>("home")
@@ -55,14 +44,11 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const raw = AsyncStorage ? await AsyncStorage.getItem(SESSION_KEY) : null
-        if (raw) {
-          const saved = JSON.parse(raw) as StoredSession
-          if (saved?.session?.token) {
-            setApiConfig(saved.baseUrl, saved.workspace)
-            setAuthToken(saved.session.token)
-            setSession(saved.session)
-          }
+        const saved = await loadSession()
+        if (saved?.session?.token) {
+          setApiConfig(saved.baseUrl, saved.workspace)
+          setAuthToken(saved.session.token)
+          setSession(saved.session as AuthSession)
         }
       } catch { /* corrupted storage — fall through to login */ }
       finally { setRestoring(false) }
@@ -73,13 +59,13 @@ export default function App() {
     setSession(sess)
     try {
       const stored: StoredSession = { session: sess, baseUrl: API_BASE_URL, workspace: getApiWorkspace() }
-      if (AsyncStorage) { try { await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(stored)) } catch { /* noop */ } }
+      try { await saveSession(stored) } catch { /* secure storage unavailable on this platform */ }
     } catch { /* persistence is best-effort */ }
   }
 
   const handleLogout = async () => {
     try { await api.logout() } catch { /* clear local session regardless */ }
-    if (AsyncStorage) { try { await AsyncStorage.removeItem(SESSION_KEY) } catch { /* noop */ } }
+    try { await clearSession() } catch { /* noop */ }
     setAuthToken(null)
     setSession(null)
     setActiveTab("home")

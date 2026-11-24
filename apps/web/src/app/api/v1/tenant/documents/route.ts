@@ -1,17 +1,14 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
-import { mkdirSync, writeFileSync } from "fs"
-import { join } from "path"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant, enumParam } from "@/lib/server/api"
 import { randomBytes } from "crypto"
-
-const STORAGE_ROOT = join(process.cwd(), "db", "storage")
+import { deleteDocument, putDocument } from "@/lib/server/storage"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "documents:read")
   const tid = ctx.tenant.id
   const url = new URL(req.url)
-  const category = url.searchParams.get("category") || ""
+  const category = enumParam(url.searchParams.get("category"), ["OFFER_LETTER", "CONTRACT", "ID_PROOF", "CERTIFICATE", "POLICY", "OTHER"] as const, "category")
   const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
   const isHROrAdmin = ["OWNER", "HR_ADMIN", "HR_MANAGER"].includes(ctx.user.role)
 
@@ -20,9 +17,9 @@ export const GET = route(async (req) => {
     tenantId: tid,
     ...(category ? { category } : {}),
     ...(isEmployeeOnly
-      ? { OR: [{ employeeId: ctx.user.employeeId }, { accessLevel: "SELF" }] }
+      ? { OR: [{ employeeId: ctx.user.employeeId, accessLevel: "SELF" as const }, { employeeId: null, accessLevel: "SELF" as const }] }
       : !isHROrAdmin
-        ? { accessLevel: { in: ["HR", "MANAGER", "SELF"] } }
+        ? { accessLevel: { in: ["HR", "MANAGER", "SELF"] as ("HR" | "MANAGER" | "SELF")[] } }
         : {}),
   }
   const documents = await db.documentFile.findMany({
@@ -81,24 +78,28 @@ export const POST = route(async (req) => {
   let fileName: string | null = null, mimeType: string | null = null, sizeBytes: number | null = null
   if (file && file.size > 0) {
     if (file.size > MAX_SIZE) throw new ApiError(413, "File must be under 5 MB")
-    if (!ALLOWED_MIME.includes(file.type) && file.type !== "") throw new ApiError(415, `Unsupported file type: ${file.type}`)
-    const dir = join(STORAGE_ROOT, tid)
-    mkdirSync(dir, { recursive: true })
-    fileName = `${randomBytes(8).toString("hex")}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`
-    writeFileSync(join(dir, fileName), Buffer.from(await file.arrayBuffer()))
+    if (!ALLOWED_MIME.includes(file.type)) throw new ApiError(415, `Unsupported file type: ${file.type || "unknown"}`)
+    fileName = `${tid}/${randomBytes(8).toString("hex")}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`
+    await putDocument(fileName, Buffer.from(await file.arrayBuffer()), file.type)
     mimeType = file.type || "application/octet-stream"
     sizeBytes = file.size
   }
 
-  const doc = await db.documentFile.create({
-    data: {
-      tenantId: tid, employeeId: parsed.employeeId || null,
-      name: parsed.name, category: parsed.category,
-      fileName, mimeType, sizeBytes,
-      issuedOn: parsed.issuedOn || null, expiresOn: parsed.expiresOn || null,
-      accessLevel: parsed.accessLevel, uploadedBy: ctx.user.email,
-    },
-  })
+  let doc
+  try {
+    doc = await db.documentFile.create({
+      data: {
+        tenantId: tid, employeeId: parsed.employeeId || null,
+        name: parsed.name, category: parsed.category,
+        fileName, mimeType, sizeBytes,
+        issuedOn: parsed.issuedOn || null, expiresOn: parsed.expiresOn || null,
+        accessLevel: parsed.accessLevel, uploadedBy: ctx.user.email,
+      },
+    })
+  } catch (error) {
+    if (fileName) await deleteDocument(fileName).catch(() => undefined)
+    throw error
+  }
   await auditTenant(tid, ctx.user, "document.uploaded", { entityType: "DocumentFile", entityId: doc.id, meta: { name: doc.name, hasFile: !!fileName } })
   return ok({ ok: true, document: doc, message: fileName ? `Document uploaded.` : `Document record saved (no file attached).` }, 201)
 })

@@ -7,8 +7,9 @@
 -- PostgreSQL enforces the same scope even if the app is bypassed).
 --
 -- DEPLOY
---   1. prisma db push --schema prisma/schema.postgres.prisma
---   2. psql "$DATABASE_URL" -f db/rls-policies.sql
+--   1. prisma migrate deploy --schema prisma/schema.postgres.prisma
+--   2. Use a non-BYPASSRLS workzenhr_app role for DATABASE_URL and a separate
+--      workzenhr_platform role for PLATFORM_DATABASE_URL.
 --
 -- HOW THE APP SETS THE TENANT
 --   The tenant id ALWAYS comes from the server-resolved session, never the

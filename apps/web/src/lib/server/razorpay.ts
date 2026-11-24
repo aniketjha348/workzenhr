@@ -22,6 +22,7 @@ export function getRazorpayConfig(): RazorpayConfig {
 
 export function isRazorpayMockMode(): boolean {
   if (process.env.RAZORPAY_MOCK === "true") return true
+  if (process.env.RAZORPAY_MOCK === "false") return false
   const { keyId, keySecret } = getRazorpayConfig()
   return process.env.NODE_ENV !== "production" && (!keyId || !keySecret)
 }
@@ -104,6 +105,43 @@ export async function createRazorpayOrder(params: CreateOrderParams): Promise<Ra
     notes,
     created_at: Math.floor(Date.now() / 1000),
   }
+}
+
+export interface RazorpayPaymentResponse {
+  id: string
+  order_id: string
+  status: string
+  amount: number
+  amount_paid: number
+  currency: string
+}
+
+/** Fetches the provider's payment record so checkout never trusts client status. */
+export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayPaymentResponse> {
+  const config = getRazorpayConfig()
+  if (!config.keyId || !config.keySecret) throw new Error("Razorpay is not configured (missing RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)")
+  const auth = Buffer.from(`${config.keyId}:${config.keySecret}`).toString("base64")
+  const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: `Basic ${auth}` },
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "")
+    throw new Error(`Razorpay payment lookup failed (${response.status}): ${detail.slice(0, 200)}`)
+  }
+  return (await response.json()) as RazorpayPaymentResponse
+}
+
+export function isCapturedPaymentForOrder(
+  payment: RazorpayPaymentResponse,
+  expected: { paymentId: string; orderId: string; amountInr: number },
+): boolean {
+  return payment.id === expected.paymentId
+    && payment.order_id === expected.orderId
+    && payment.status === "captured"
+    && payment.amount === expected.amountInr * 100
+    && payment.amount_paid === expected.amountInr * 100
+    && payment.currency === "INR"
 }
 
 /**

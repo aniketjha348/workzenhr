@@ -14,7 +14,8 @@
 // Platform aggregates (groupBy by tenantId) are explicitly allowed: grouping
 // by tenantId is inherently tenant-separated reporting.
 // ---------------------------------------------------------------------------
-import { PrismaClient } from "@prisma/client"
+import { PrismaClient, type Prisma } from "@prisma/client"
+import { currentTenantId } from "@/lib/server/tenant-context"
 
 const TENANT_OWNED_MODELS = new Set([
   "TenantUser", "Employee", "Department", "Designation", "Shift",
@@ -27,16 +28,13 @@ const TENANT_OWNED_MODELS = new Set([
 // billing routes always scope by tenantId explicitly. Enforcing the bulk guard
 // here would make every platform billing query throw.
 
-/** True when the where-clause carries an explicit tenantId scope. */
+/** True only for an unambiguous top-level tenant scope or an all-of AND scope. */
 function isScoped(where: unknown): boolean {
   if (where == null || typeof where !== "object") return false
-  if ("tenantId" in (where as Record<string, unknown>)) return true
-  // scopes composed with OR/AND still carry the tenantId key somewhere
-  try {
-    return JSON.stringify(where).includes('"tenantId"')
-  } catch {
-    return false
-  }
+  const record = where as Record<string, unknown>
+  if ("tenantId" in record && record.tenantId !== undefined) return true
+  if (Array.isArray(record.AND) && record.AND.length > 0) return record.AND.every(isScoped)
+  return false
 }
 
 function assertTenantScope(model: string, where: unknown, op: string): void {
@@ -52,6 +50,14 @@ function assertTenantScope(model: string, where: unknown, op: string): void {
 function createDb(): { db: PrismaClient; platformDb: PrismaClient } {
   const isDev = process.env.NODE_ENV === "development"
   const base = new PrismaClient({
+    log: isDev ? ["warn", "error"] : ["error"],
+  })
+  const productionRuntime = process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build"
+  if (productionRuntime && !process.env.PLATFORM_DATABASE_URL) {
+    throw new Error("PLATFORM_DATABASE_URL is required in production")
+  }
+  const platformBase = new PrismaClient({
+    ...(process.env.PLATFORM_DATABASE_URL ? { datasources: { db: { url: process.env.PLATFORM_DATABASE_URL } } } : {}),
     log: isDev ? ["warn", "error"] : ["error"],
   })
   const extended = base.$extends({
@@ -104,8 +110,53 @@ function createDb(): { db: PrismaClient; platformDb: PrismaClient } {
       },
     },
   })
-  // The extended client keeps the PrismaClient surface (model ops, $transaction)
-  return { db: extended as unknown as PrismaClient, platformDb: base }
+  const isPostgres = (process.env.DATABASE_URL || "").startsWith("postgres")
+
+  async function setTenantContext(tx: Prisma.TransactionClient, tenantId: string): Promise<void> {
+    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`
+  }
+
+  // PostgreSQL RLS is transaction-local. Every tenant request runs inside an
+  // AsyncLocalStorage scope, and each model operation gets its own transaction
+  // with app.tenant_id set before the query executes. Explicit transactions use
+  // the callback form so the setting and all writes share one transaction.
+  const scoped = new Proxy(extended as unknown as PrismaClient, {
+    get(target, property, receiver) {
+      if (property === "$transaction") {
+        return async (input: unknown, options?: unknown) => {
+          const tenantId = currentTenantId()
+          if (!tenantId || !isPostgres) return target.$transaction(input as never, options as never)
+          if (Array.isArray(input)) {
+            throw new Error("[tenant-isolation] Use the callback form of $transaction for tenant requests")
+          }
+          return target.$transaction(async (tx) => {
+            await setTenantContext(tx, tenantId)
+            return (input as (client: Prisma.TransactionClient) => Promise<unknown>)(tx)
+          }, options as never)
+        }
+      }
+
+      const value = Reflect.get(target, property, receiver)
+      if (!value || typeof value !== "object" || String(property).startsWith("$")) return value
+
+      return new Proxy(value, {
+        get(modelTarget, methodName, modelReceiver) {
+          const method = Reflect.get(modelTarget, methodName, modelReceiver)
+          if (typeof method !== "function") return method
+          return (...args: unknown[]) => {
+            const tenantId = currentTenantId()
+            if (!tenantId || !isPostgres) return method.apply(modelTarget, args)
+            return target.$transaction(async (tx) => {
+              await setTenantContext(tx, tenantId)
+              return (tx as unknown as Record<string, Record<string, (...params: unknown[]) => Promise<unknown>>>)[String(property)][String(methodName)](...args)
+            })
+          }
+        },
+      })
+    },
+  })
+
+  return { db: scoped, platformDb: platformBase }
 }
 
 const globalForPrisma = globalThis as unknown as {

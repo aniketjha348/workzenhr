@@ -58,7 +58,7 @@ const MATRIX: Record<Role, Permission[]> = {
   ],
   EMPLOYEE: [
     "dashboard:view", "attendance:read", "leave:read", "leave:request",
-    "payroll:read", "announcements:read", "documents:read", "org:read",
+    "payroll:read", "performance:read", "announcements:read", "documents:read", "org:read",
   ],
 }
 

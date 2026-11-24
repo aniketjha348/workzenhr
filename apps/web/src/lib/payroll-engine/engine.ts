@@ -13,6 +13,7 @@ import type {
 export { pickEffectiveRules, unworkedDaysForPeriod } from "./statutory"
 export function computePayslip(input: StructureInput, rules: StatutoryConfigs): PayslipComputation {
   const period = typeof input.period === "string" && /^\d{4}-\d{2}$/.test(input.period) ? input.period : undefined
+  if (input.period && !period) throw new Error(`Invalid payroll period: ${input.period}`)
   const grossFull = Math.round(asNum(input.grossMonthly))
   // LOP days can be fractional (a half-day is 0.5, not 1)
   const lopDays = Math.max(0, asNum(input.lopDays))
@@ -108,7 +109,8 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   const tdsCfg = (rules.TDS || {}) as Record<string, unknown>
   const tdsEnabled = tdsCfg.enabled === true
   const regime = tdsCfg.regime === "OLD" ? "OLD" : "NEW"
-  const annualGross = gross * 12
+  const monthsRemaining = Math.max(1, Math.min(12, asNum(input.monthsRemaining, 12)))
+  const annualGross = Math.max(0, asNum(input.ytdGross, 0)) + gross + grossFull * (monthsRemaining - 1)
   const stdDeduction = regime === "OLD"
     ? asNum(tdsCfg.standardDeductionOld, 50000)
     : asNum(tdsCfg.standardDeduction, 75000)
@@ -155,6 +157,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   if (tds > 0) deductions.push({ name: "Income Tax (TDS)", amount: tds })
   for (const c of customDeductions) deductions.push({ name: c.name, amount: Math.max(0, Math.round(asNum(c.amount) * scale)) })
   const totalDeductions = deductions.reduce((s, d) => s + d.amount, 0)
+  if (totalDeductions > totalEarnings) throw new Error("Payroll deductions exceed earnings for the period")
 
   const employerCost = {
     epf: employerEpfTotal + employerEdli + employerAdmin,

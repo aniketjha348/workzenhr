@@ -11,7 +11,7 @@ export async function seedAcmeExtras(acmeId: string, storageRoot: string, depts:
     { title: "Product Designer", dept: "Design", loc: "Bengaluru", openings: 1, min: 55000, max: 72000, status: "OPEN", desc: "Craft premium, accessible HR workflows end-to-end." },
     { title: "Enterprise Account Executive", dept: "Sales", loc: "Mumbai", openings: 3, min: 60000, max: 90000, status: "OPEN", desc: "Mid-market and enterprise SaaS sales." },
     { title: "QA Automation Engineer", dept: "Engineering", loc: "Ahmedabad", openings: 1, min: 45000, max: 60000, status: "ON_HOLD", desc: "Playwright-based test automation." },
-  ]
+  ] as const
   const jobs: string[] = []
   for (const j of jobDefs) {
     const { dept, loc, min, max, desc, ...rest } = j
@@ -24,7 +24,6 @@ export async function seedAcmeExtras(acmeId: string, storageRoot: string, depts:
     ["Manasi", "Deshpande", "INTERVIEW"], ["Yash", "Trivedi", "INTERVIEW"], ["Pooja", "Arora", "INTERVIEW"],
     ["Rahul", "Sethi", "OFFER"], ["Gaurav", "Malhotra", "HIRED"], ["Naina", "Suri", "REJECTED"],
   ] as const
-  const stageOf = (s: string) => s
   const candIds: Record<string, string> = {}
   for (let i = 0; i < candDefs.length; i++) {
     const [f, l, st] = candDefs[i]
@@ -36,7 +35,7 @@ export async function seedAcmeExtras(acmeId: string, storageRoot: string, depts:
     const jobIdx = i % 4
     const rating = st === "HIRED" ? 5 : st === "REJECTED" ? 2 : st === "OFFER" ? 4 : 4 - Math.floor(rand() * 2)
     const app = await db.application.create({
-      data: { tenantId: acmeId, jobOpeningId: jobs[jobIdx], candidateId: c.id, stage: stageOf(st), rating, notes: st === "REJECTED" ? "Strong on tools, weak on system design." : null, appliedAt: d(-(10 + i * 3)) },
+      data: { tenantId: acmeId, jobOpeningId: jobs[jobIdx], candidateId: c.id, stage: st, rating, notes: st === "REJECTED" ? "Strong on tools, weak on system design." : null, appliedAt: d(-(10 + i * 3)) },
     })
     if (st === "INTERVIEW") {
       await db.interview.create({
@@ -85,7 +84,7 @@ export async function seedAcmeExtras(acmeId: string, storageRoot: string, depts:
     { title: "New group medical policy live", body: "Our upgraded group medical insurance is effective from this month. Sum insured is now ₹7.5L per family. Policy documents are available in the Documents section.", priority: "HIGH", audience: "ALL", pub: -6 },
     { title: "Appraisal cycle opens next week", body: "The FY appraisal cycle opens Monday. Please complete self-reviews before the deadline. Managers will schedule 1:1s automatically.", priority: "HIGH", audience: "ALL", pub: -1 },
     { title: "Engineering offsite — team building", body: "Engineering team offsite confirmed for the last Friday of this month at Nandi Hills. Details from Kavya.", priority: "NORMAL", audience: "DEPARTMENT", dept: "Engineering", pub: -3 },
-  ]
+  ] as Array<{ title: string; body: string; priority: "NORMAL" | "HIGH" | "URGENT"; audience: "ALL" | "DEPARTMENT"; dept?: string; pub: number }>
   for (const a of annDefs) {
     await db.announcement.create({
       data: { tenantId: acmeId, title: a.title, body: a.body, priority: a.priority, audience: a.audience, departmentId: a.dept ? depts[a.dept] : null, publishedAt: d(a.pub), createdBy: "hr@acme.com" },
@@ -113,7 +112,7 @@ export async function seedAcmeExtras(acmeId: string, storageRoot: string, depts:
     { name: "PAN — Ananya Das", category: "ID_PROOF", emp: "Das", access: "HR", issued: fmt(d(-300)) },
     { name: "NDA — All Employees", category: "CONTRACT", access: "ADMIN_ONLY", issued: fmt(d(-700)) },
     { name: "Pending: Pan Card — Dev Patel", category: "ID_PROOF", emp: "Patel", access: "HR", expires: fmt(d(9)) },
-  ] as Array<{ name: string; category: string; emp?: string; access: string; issued?: string; expires?: string }>
+  ] as Array<{ name: string; category: "OFFER_LETTER" | "CONTRACT" | "ID_PROOF" | "CERTIFICATE" | "POLICY" | "OTHER"; emp?: string; access: "ADMIN_ONLY" | "HR" | "MANAGER" | "SELF"; issued?: string; expires?: string }>
   for (const doc of docDefs) {
     await db.documentFile.create({
       data: { tenantId: acmeId, name: doc.name, category: doc.category, employeeId: doc.emp ? emps[doc.emp] : null, accessLevel: doc.access, issuedOn: doc.issued, expiresOn: doc.expires, uploadedBy: "hr@acme.com" },
@@ -130,7 +129,7 @@ export async function seedAcmeExtras(acmeId: string, storageRoot: string, depts:
     { email: "recruiter@acme.com", title: "Interviews this week", body: "3 interviews are scheduled for the Senior Frontend Engineer role.", kind: "INFO" },
     { email: "employee@acme.com", title: "Payslip published", body: `Your payslip for ${monthKey(-1)} is available in ESS → Payslips.`, kind: "SUCCESS", read: d(-1) },
     { email: "employee@acme.com", title: "New announcement", body: "Appraisal cycle opens next week.", kind: "INFO", read: d(-1) },
-  ]
+  ] as Array<{ email: string; title: string; body: string; kind: "INFO" | "SUCCESS" | "WARNING" | "ERROR"; read?: Date }>
   for (const n of notifDefs) {
     const u = await db.tenantUser.findFirst({ where: { tenantId: acmeId, email: n.email } })
     if (u) await db.notificationMsg.create({ data: { tenantId: acmeId, tenantUserId: u.id, title: n.title, body: n.body, kind: n.kind, readAt: n.read ?? null, createdAt: d(-2) } })

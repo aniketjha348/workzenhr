@@ -11,7 +11,7 @@ export async function seedAcmeWorkforce(acmeId: string, empDefs: any[], emps: Re
     for (let i = 0; i < active.length; i++) {
       const el = active[i]
       const r = rand()
-      let status = "PRESENT", checkIn: string | null = null, checkOut: string | null = null, late = 0
+      let status: "PRESENT" | "ABSENT" | "LEAVE" | "LATE" = "PRESENT", checkIn: string | null = null, checkOut: string | null = null, late = 0
       if (r < 0.06) status = "ABSENT"
       else if (r < 0.11) status = "LEAVE"
       else {
@@ -46,7 +46,7 @@ export async function seedAcmeWorkforce(acmeId: string, empDefs: any[], emps: Re
     { last: "Patel", code: "CL", start: 9, end: 9, days: 1, status: "PENDING", reason: "Family event" },
     { last: "Gupta", code: "SL", start: -6, end: -6, days: 1, status: "REJECTED", approver: "Kumar", reason: "Mild fever", note: "Insufficient balance — apply as LWP", decide: -5 },
     { last: "Kulkarni", code: "CL", start: -9, end: -9, days: 1, status: "CANCELLED", reason: "Later cancelled" },
-  ]
+  ] as Array<{ last: string; code: string; start: number; end: number; days: number; status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED"; approver?: string; reason: string; note?: string; decide?: number }>
   for (const lr of lrDefs) {
     const empId = emps[lr.last]
     await db.leaveRequest.create({
@@ -77,6 +77,6 @@ export async function seedAcmeWorkforce(acmeId: string, empDefs: any[], emps: Re
     { name: "Christmas", date: `${year}-12-25`, type: "PUBLIC" },
     { name: "Foundation Day", date: `${year}-06-12`, type: "COMPANY" },
     { name: "Wellness Day", date: `${year}-09-05`, type: "OPTIONAL" },
-  ]
+  ] as const
   for (const h of holDefs) await db.holiday.create({ data: { tenantId: acmeId, ...h } })
 }

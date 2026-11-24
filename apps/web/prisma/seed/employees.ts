@@ -87,7 +87,7 @@ export async function seedAcmeOrganization(acmeId: string) {
     { email: "recruiter@acme.com", name: "Meera Pillai", role: "RECRUITER", emp: "Pillai" },
     { email: "employee@acme.com", name: "Vikram Singh", role: "EMPLOYEE", emp: "Singh" },
     { email: "manager@acme.com", name: "Kavya Nair", role: "DEPT_MANAGER", emp: "Nair" },
-  ]
+  ] as const
   const pw = hashPassword("Acme@123")
   for (const u of userDefs) {
     await db.tenantUser.create({ data: { tenantId: acmeId, email: u.email, name: u.name, passwordHash: pw, role: u.role, status: "ACTIVE", employeeId: emps[u.emp] } })

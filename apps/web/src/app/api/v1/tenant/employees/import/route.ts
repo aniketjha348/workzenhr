@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"
+import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, auditTenant } from "@/lib/server/api"
 import { parseCsv } from "@/lib/server/csv"
 
@@ -71,7 +71,7 @@ export const POST = route(async (req) => {
 
   // Subscription Plan Employee Limit Gate
   if (toCreate.length > 0) {
-    const tenant = await db.tenant.findUnique({
+    const tenant = await platformDb.tenant.findUnique({
       where: { id: tid },
       include: { subscription: { include: { plan: true } } },
     })
