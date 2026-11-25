@@ -36,8 +36,8 @@ describe("database migration safety", () => {
     expect(schema).toMatch(/providerOrderId\s+String\?\s+@unique/)
   })
 
-  test("production entrypoint uses the monorepo standalone server path", () => {
-    expect(read("infra/docker/entrypoint.sh")).toContain("node apps/web/server.js")
+  test("production entrypoint uses the standalone server copied to the image root", () => {
+    expect(read("infra/docker/entrypoint.sh")).toContain("exec node server.js")
     expect(read("apps/web/package.json")).toContain("node .next/standalone/apps/web/server.js")
   })
 })
