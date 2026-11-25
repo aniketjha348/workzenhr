@@ -204,17 +204,29 @@ jobs:
           const secrets = new Map((container.secrets || []).map((item) => [item.name, item.valueFrom]))
           const requiredEnvironment = ["NODE_ENV", "SESSION_SECRET", "REDIS_URL", "S3_BUCKET_NAME", "TRUSTED_PROXY_HOPS", "RAZORPAY_MOCK", "OTP_DEMO_MODE", "OTP_AWS_SES_REGION"]
           const requiredSecrets = ["DATABASE_URL", "PLATFORM_DATABASE_URL", "SESSION_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]
-          const duplicates = [...environment.keys()].filter((name) => secrets.has(name))
           const missing = [
             ...requiredEnvironment.filter((name) => !environment.get(name) && !secrets.get(name)),
             ...requiredSecrets.filter((name) => !secrets.get(name)),
-            ...duplicates.map((name) => `duplicate env/secret: ${name}`),
           ]
           if (missing.length) throw new Error(`Rendered task definition is missing: ${missing.join(", ")}`)
           if (environment.get("RAZORPAY_MOCK") === "true") throw new Error("RAZORPAY_MOCK cannot be enabled in production")
           if (environment.get("OTP_DEMO_MODE") === "true") throw new Error("OTP_DEMO_MODE cannot be enabled in production")
           console.log("Rendered production task definition validated")
           NODE
+      - name: Remove duplicate env vars from rendered task definition
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs")
+          const path = process.env.TASK_DEFINITION_PATH
+          const td = JSON.parse(fs.readFileSync(path, "utf8"))
+          for (const container of td.containerDefinitions || []) {
+            const secretNames = new Set((container.secrets || []).map((item) => item.name))
+            container.environment = (container.environment || []).filter((item) => !secretNames.has(item.name))
+          }
+          fs.writeFileSync(path, JSON.stringify(td))
+          NODE
+        env:
+          TASK_DEFINITION_PATH: ${{ steps.task-def.outputs.task-definition }}
       - name: Deploy to Amazon ECS
         uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2
         with:
