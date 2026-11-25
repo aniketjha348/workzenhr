@@ -1,0 +1,52 @@
+import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+const root = join(import.meta.dir, "..", "..", "..")
+const read = (path: string) => readFileSync(join(root, path), "utf8")
+
+describe("audit regression guards", () => {
+  test("cross-tenant login scan fallback removed", () => {
+    const auth = read("apps/web/src/lib/server/auth.ts")
+    expect(auth).not.toMatch(/tenant\.findMany\(\{ where: \{ status: "ACTIVE" \} \}\)/)
+    expect(auth).toContain('return { ok: false, reason: "INVALID" }')
+  })
+
+  test("payroll run creation converts duplicate race to 409", () => {
+    const route = read("apps/web/src/app/api/v1/tenant/payroll/runs/route.ts")
+    expect(route).toContain('"P2002"')
+    expect(route).toContain("DUPLICATE_RUN")
+  })
+
+  test("docker demo-mode defaults are safe", () => {
+    const compose = read("infra/docker/docker-compose.yml")
+    const dockerfile = read("infra/docker/Dockerfile")
+    expect(compose).toContain("OTP_DEMO_MODE=${OTP_DEMO_MODE:-false}")
+    expect(compose).toContain("RAZORPAY_MOCK=${RAZORPAY_MOCK:-false}")
+    expect(compose).toContain("NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-false}")
+    expect(compose).toContain("ALLOW_LOCAL_DOCUMENT_STORAGE=${ALLOW_LOCAL_DOCUMENT_STORAGE:-false}")
+    expect(dockerfile).toContain("ARG NEXT_PUBLIC_OTP_DEMO_MODE=false")
+  })
+
+  test("404 page uses brand system not dark slate", () => {
+    const nf = read("apps/web/src/app/not-found.tsx")
+    expect(nf).not.toContain("slate-950")
+    expect(nf).toContain("emerald-800")
+  })
+
+  test("landing dead exports removed", () => {
+    const nav = read("apps/web/src/components/hrms/landing/data-navigation.ts")
+    const content = read("apps/web/src/components/hrms/landing/data-content.ts")
+    expect(nav).not.toContain("TRUST_MARKERS")
+    expect(nav).not.toContain("STATS")
+    expect(content).not.toContain("COMMAND_CENTER_POINTS")
+    expect(content).not.toContain("CHECKINS")
+  })
+
+  test("security headers present", () => {
+    const cfg = read("apps/web/next.config.ts")
+    expect(cfg).toContain("X-Frame-Options")
+    expect(cfg).toContain("X-Content-Type-Options")
+    expect(cfg).toContain("ignoreBuildErrors: false")
+  })
+})

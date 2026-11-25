@@ -6,8 +6,13 @@
 // The database seed (prisma/seed/plans.ts), the marketing site and the
 // runtime gating all import from here so they can never drift.
 //
+// HONESTY RULE: a module may only be sold if the product actually delivers it.
+// SSO/SCIM and a managed "success & SLA" module were previously listed and are
+// deliberately absent — they are not implemented. Re-add them only when the
+// feature ships and `moduleForNavKey`/`moduleForPermission` can enforce them.
+//
 // Market benchmark: Indian HRMS competitors charge ₹40–45/employee/month for
-// HR + payroll. Professional matches that at ₹45; higher tiers add modules.
+// HR + payroll. Professional matches that at ₹45; Business adds talent modules.
 // ---------------------------------------------------------------------------
 
 export interface ModuleDef {
@@ -20,6 +25,8 @@ export interface ModuleDef {
   navKeys: string[]
 }
 
+export const TRIAL_DAYS = 14
+
 export const MODULES: ModuleDef[] = [
   {
     key: "core",
@@ -31,21 +38,21 @@ export const MODULES: ModuleDef[] = [
   {
     key: "payroll",
     name: "Payroll & Compliance",
-    tagline: "One-click payroll runs with EPF/ESI/PT/TDS, versioned statutory rules and digital payslips.",
+    tagline: "Payroll runs with EPF/ESI/PT/TDS, versioned statutory rules, payslips and statutory exports.",
     priceMonthly: 25,
     navKeys: ["payroll"],
   },
   {
     key: "attendancePro",
     name: "Shifts & Overtime",
-    tagline: "Shift rosters, overtime policies and advanced attendance controls.",
+    tagline: "Shift timings, grace periods, overtime tracking and advanced attendance controls.",
     priceMonthly: 10,
     navKeys: [],
   },
   {
     key: "reports",
     name: "Reports & Audit Trail",
-    tagline: "Headcount, attendance and payroll reports, CSV exports and immutable audit logs.",
+    tagline: "Headcount, attendance and payroll reports, CSV exports and audit logs.",
     priceMonthly: 10,
     navKeys: ["reports", "audit"],
   },
@@ -62,20 +69,6 @@ export const MODULES: ModuleDef[] = [
     tagline: "Review cycles, goals, OKRs and continuous feedback.",
     priceMonthly: 15,
     navKeys: ["performance"],
-  },
-  {
-    key: "sso",
-    name: "SSO & SCIM",
-    tagline: "SAML/OIDC single sign-on and automated user provisioning.",
-    priceMonthly: 10,
-    navKeys: [],
-  },
-  {
-    key: "care",
-    name: "Dedicated Success & SLA",
-    tagline: "Named success manager, priority implementation review and 99.9% uptime SLA.",
-    priceMonthly: 14,
-    navKeys: [],
   },
 ]
 
@@ -128,19 +121,19 @@ export const PLANS: PlanDef[] = [
     priceMonthly: 45,
     priceAnnual: 450,
     maxEmployees: 0,
-    trialDays: 0,
+    trialDays: TRIAL_DAYS,
     sortOrder: 2,
     features: [
       "Everything in Starter",
       "Payroll engine & payslips (EPF/ESI/PT/TDS)",
       "Versioned statutory rules & LOP proration",
       "Configurable salary structures",
-      "Shift rosters & overtime policies",
+      "Shift timings, grace periods & overtime tracking",
       "Reports, CSV exports & audit trail",
-      "Email support",
+      "GST invoices & email support",
     ],
     popular: true,
-    cta: "Start free",
+    cta: "Start 14-day trial",
   },
   {
     code: "BUSINESS",
@@ -150,36 +143,16 @@ export const PLANS: PlanDef[] = [
     priceMonthly: 75,
     priceAnnual: 750,
     maxEmployees: 0,
-    trialDays: 0,
+    trialDays: TRIAL_DAYS,
     sortOrder: 3,
     features: [
       "Everything in Professional",
       "Recruitment & applicant tracking",
       "Performance reviews, goals & OKRs",
-      "Advanced analytics",
+      "Headcount, attrition & payroll analytics",
       "Priority support",
     ],
-    cta: "Start free",
-  },
-  {
-    code: "ENTERPRISE",
-    name: "Enterprise",
-    description: "Add enterprise security, provisioning and dedicated care.",
-    modules: ["core", "payroll", "attendancePro", "reports", "recruitment", "performance", "sso", "care"],
-    priceMonthly: 99,
-    priceAnnual: 990,
-    maxEmployees: 0,
-    trialDays: 0,
-    sortOrder: 4,
-    features: [
-      "Everything in Business",
-      "SSO (SAML/OIDC) & SCIM provisioning",
-      "Custom domain mapping",
-      "Audit log exports & DPA",
-      "Dedicated success manager",
-      "99.9% uptime SLA",
-    ],
-    cta: "Talk to us",
+    cta: "Start 14-day trial",
   },
 ]
 
@@ -238,7 +211,7 @@ export function cheapestPlanWithModule(moduleKey: string): PlanDef | undefined {
  * Server-side order amount in whole INR: per-employee price × active seats.
  * Never trust a client-supplied amount. A workspace always pays for at least
  * one seat; a ₹0 result means the target plan is free and should be applied
- * without a payment.
+ * without a payment. This is the PRE-TAX amount — GST is added by gst.ts.
  */
 export function orderAmountForPlan(
   plan: { priceMonthly: number; priceAnnual: number },

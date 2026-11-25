@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
 // Prisma client with APP-LAYER TENANT ISOLATION (defense-in-depth).
 //
-// Runtime database: SQLite (this sandbox). Production: PostgreSQL with
-// Row-Level Security (prisma/schema.postgres.prisma + db/rls-policies.sql).
+// Runtime database: SQLite (this sandbox). Production target: PostgreSQL
+// (prisma/schema.postgres.prisma). Database-level Row-Level Security is NOT
+// shipped yet — the app-layer guard below is the only enforced isolation.
 //
 // This extension enforces the same invariant the RLS policies enforce at the
 // database level: BULK operations on tenant-owned models MUST be scoped by

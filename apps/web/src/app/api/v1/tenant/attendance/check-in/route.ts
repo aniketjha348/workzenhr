@@ -7,12 +7,21 @@ import { localNow, parseTimeToMinutes } from "@/lib/time-ist"
 const schema = z.object({
   action: z.enum(["check-in", "check-out"]),
   method: z.enum(["WEB", "MOBILE_GPS", "BIOMETRIC"]).optional(),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
-  accuracy: z.number().optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  accuracy: z.number().min(0).max(100000).optional(),
   address: z.string().max(200).optional(),
   note: z.string().max(200).optional(),
 })
+
+/** Great-circle distance in metres (haversine). */
+function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180
+  const dLat = rad(bLat - aLat)
+  const dLng = rad(bLng - aLng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
 
 export const POST = route(async (req) => {
   const ctx = await requireTenant(req, "attendance:read")
@@ -35,6 +44,27 @@ export const POST = route(async (req) => {
   const dow = now.day
   const isWeekend = dow === 0 || dow === 6
 
+  // Tenant settings: geofence enforcement + holiday punching policy.
+  const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
+  const settings = settingsRow ? (JSON.parse(settingsRow.data) as Record<string, unknown>) : {}
+  const geofence = settings.geofence as { latitude?: number; longitude?: number; radiusMeters?: number } | undefined
+  if (geofence && Number.isFinite(geofence.latitude) && Number.isFinite(geofence.longitude) && (geofence.radiusMeters || 0) > 0) {
+    if (typeof body.latitude !== "number" || typeof body.longitude !== "number") {
+      throw new ApiError(422, "Location is required to punch attendance for this office. Enable location access and try again.", "LOCATION_REQUIRED")
+    }
+    const distance = distanceMeters(geofence.latitude as number, geofence.longitude as number, body.latitude, body.longitude)
+    if (distance > (geofence.radiusMeters as number)) {
+      throw new ApiError(
+        403,
+        `You are about ${Math.round(distance)} m from the office; attendance is allowed within ${geofence.radiusMeters} m.`,
+        "OUTSIDE_GEOFENCE",
+      )
+    }
+  }
+  if (holiday && settings.allowHolidayPunch === false) {
+    throw new ApiError(409, `Today is a holiday (${holiday.name}) — attendance cannot be punched.`, "HOLIDAY_PUNCH_BLOCKED")
+  }
+
   // grace period from General shift (configurable per shift in future work)
   const shift = await db.shift.findFirst({ where: { tenantId: tid } })
   const grace = shift?.graceMinutes ?? 15
@@ -43,14 +73,17 @@ export const POST = route(async (req) => {
   const startMins = parseTimeToMinutes(startTime)
   const lateMinutes = Math.max(0, nowMins - startMins - grace)
 
+  // Keep the day's nature visible without treating an approved holiday/weekend
+  // punch as absence — payroll only docks explicit LOP.
+  const punchStatus = holiday ? "HOLIDAY" : isWeekend ? "WEEKEND" : lateMinutes > 0 ? "LATE" : "PRESENT"
   const locNote = body.latitude && body.longitude ? `[GPS: ${body.latitude.toFixed(4)}, ${body.longitude.toFixed(4)}${body.address ? ` - ${body.address}` : ""}]` : ""
   const combinedNote = [body.note, locNote, holiday ? `Holiday: ${holiday.name}` : ""].filter(Boolean).join(" ")
 
   if (body.action === "check-in") {
     if (existing && existing.checkInAt) throw new ApiError(409, `Already checked in at ${existing.checkInAt} today`)
     const rec = existing
-      ? await db.attendanceRecord.update({ where: { id: existing.id }, data: { checkInAt: nowTime, status: lateMinutes > 0 ? "LATE" : "PRESENT", lateMinutes: lateMinutes > 0 ? lateMinutes : null, note: combinedNote || undefined } })
-      : await db.attendanceRecord.create({ data: { tenantId: tid, employeeId: employee.id, date, checkInAt: nowTime, status: lateMinutes > 0 ? "LATE" : "PRESENT", lateMinutes: lateMinutes > 0 ? lateMinutes : null, note: combinedNote || null } })
+      ? await db.attendanceRecord.update({ where: { id: existing.id }, data: { checkInAt: nowTime, status: punchStatus, lateMinutes: lateMinutes > 0 ? lateMinutes : null, lopDays: 0, note: combinedNote || undefined } })
+      : await db.attendanceRecord.create({ data: { tenantId: tid, employeeId: employee.id, date, checkInAt: nowTime, status: punchStatus, lateMinutes: lateMinutes > 0 ? lateMinutes : null, lopDays: 0, note: combinedNote || null } })
     await auditTenant(tid, ctx.user, "attendance.checked_in", { entityType: "AttendanceRecord", entityId: rec.id, meta: { at: nowTime, method: body.method || "WEB", latitude: body.latitude, longitude: body.longitude } })
     return ok({ ok: true, record: rec, message: `Checked in at ${nowTime}${lateMinutes > 0 ? ` (${lateMinutes} min late)` : ""}${locNote ? ` via Mobile GPS` : ""}` })
   }

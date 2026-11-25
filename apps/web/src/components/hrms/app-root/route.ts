@@ -1,67 +1,76 @@
 "use client"
 // Hash & pathname router for the virtual-host model.
-import { useEffect, useState, useCallback } from "react"
-import { classifyHost, hostUrl, tenantHost, ADMIN_HOST, WWW_HOST, ROOT_DOMAIN } from "@/lib/host"
+import { useCallback, useSyncExternalStore } from "react"
+import { usePathname } from "next/navigation"
+import { classifyHost, ADMIN_HOST, WWW_HOST, ROOT_DOMAIN } from "@/lib/host"
 
-export function useHashRoute(): [string, (to: string) => void] {
-  const get = () => {
-    if (typeof window === "undefined") return "/"
+const NAV_EVENT = "workzen:navigate"
 
-    const browserHk = classifyHost(window.location.hostname)
-    const pathname = window.location.pathname || "/"
-    let hash = (window.location.hash || "").replace(/^#/, "")
+function readRoute(): string {
+  if (typeof window === "undefined") return "/"
 
-    // Strip legacy simulated hash like #www.workzenhr.in/login or #/login immediately if present
-    if (hash && (hash.includes("www.workzenhr.in") || hash.startsWith("/") || hash.startsWith("www."))) {
-      const clean = hash.replace(/^\/?www\.workzenhr\.in/, "").replace(/^\/+/, "/") || "/"
-      try {
-        window.history.replaceState(null, "", clean.startsWith("/") ? clean : `/${clean}`)
-      } catch {}
-      hash = ""
-    }
+  const browserHk = classifyHost(window.location.hostname)
+  const pathname = window.location.pathname || "/"
+  let hash = (window.location.hash || "").replace(/^#/, "")
 
-    // 1. If on a real tenant subdomain (e.g. acme.localhost:3000 or acme.workzenhr.in)
-    if (browserHk.kind === "tenant") {
-      const sub = hash || pathname
-      const normSub = sub ? (sub.startsWith("/") ? sub : `/${sub}`) : "/"
-      return `${browserHk.slug}.${ROOT_DOMAIN}${normSub === "/" ? "" : normSub}`
-    }
-
-    // 2. If on a real admin subdomain (e.g. admin.localhost:3000 or admin.workzenhr.in)
-    if (browserHk.kind === "admin") {
-      const sub = hash || pathname
-      const normSub = sub ? (sub.startsWith("/") ? sub : `/${sub}`) : "/"
-      return `${ADMIN_HOST}${normSub === "/" ? "" : normSub}`
-    }
-
-    // 3. Apex / www host (e.g. localhost:3000 or www.workzenhr.in)
-    if (hash) {
-      if (hash.startsWith(WWW_HOST)) {
-        const sub = hash.slice(WWW_HOST.length)
-        return sub ? (sub.startsWith("/") ? sub : `/${sub}`) : "/"
-      }
-      return hash
-    }
-    if (pathname && pathname !== "/") {
-      return pathname
-    }
-    return "/"
+  // Legacy hashes are ignored for routing. Do not rewrite history here:
+  // readRoute() runs during render/state sync, and replaceState can retrigger the
+  // pathname effect into an infinite reload/render loop.
+  if (hash && (hash.includes("www.workzenhr.in") || hash.startsWith("/") || hash.startsWith("www."))) {
+    hash = ""
   }
 
-  const [route, setRoute] = useState(get)
+  // 1. If on a real tenant subdomain (e.g. acme.localhost:3000 or acme.workzenhr.in)
+  if (browserHk.kind === "tenant") {
+    const sub = hash || pathname
+    const normSub = sub ? (sub.startsWith("/") ? sub : `/${sub}`) : "/"
+    return `${browserHk.slug}.${ROOT_DOMAIN}${normSub === "/" ? "" : normSub}`
+  }
 
-  useEffect(() => {
-    const onChange = () => {
-      setRoute(get())
-      window.scrollTo(0, 0)
+  // 2. If on a real admin subdomain (e.g. admin.localhost:3000 or admin.workzenhr.in)
+  if (browserHk.kind === "admin") {
+    const sub = hash || pathname
+    const normSub = sub ? (sub.startsWith("/") ? sub : `/${sub}`) : "/"
+    return `${ADMIN_HOST}${normSub === "/" ? "" : normSub}`
+  }
+
+  // 3. Apex / www host (e.g. localhost:3000 or www.workzenhr.in)
+  if (hash) {
+    if (hash.startsWith(WWW_HOST)) {
+      const sub = hash.slice(WWW_HOST.length)
+      return sub ? (sub.startsWith("/") ? sub : `/${sub}`) : "/"
     }
-    window.addEventListener("hashchange", onChange)
-    window.addEventListener("popstate", onChange)
-    return () => {
-      window.removeEventListener("hashchange", onChange)
-      window.removeEventListener("popstate", onChange)
-    }
-  }, [])
+    return hash
+  }
+  if (pathname && pathname !== "/") {
+    return pathname
+  }
+  return "/"
+}
+
+function subscribeRoute(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {}
+  const onExternalChange = () => {
+    onStoreChange()
+    window.scrollTo(0, 0)
+  }
+  window.addEventListener("hashchange", onExternalChange)
+  window.addEventListener("popstate", onExternalChange)
+  window.addEventListener(NAV_EVENT, onStoreChange)
+  return () => {
+    window.removeEventListener("hashchange", onExternalChange)
+    window.removeEventListener("popstate", onExternalChange)
+    window.removeEventListener(NAV_EVENT, onStoreChange)
+  }
+}
+
+export function useHashRoute(): [string, (to: string) => void] {
+  const nextPathname = usePathname()
+  const route = useSyncExternalStore(
+    subscribeRoute,
+    readRoute,
+    () => nextPathname || "/",
+  )
 
   const navigate = useCallback((to: string) => {
     if (to.startsWith("#")) to = to.slice(1)
@@ -118,7 +127,7 @@ export function useHashRoute(): [string, (to: string) => void] {
         const nextUrl = cleanSearch ? `${cleanPath}?${cleanSearch}` : cleanPath
         if (window.location.pathname !== cleanPath || window.location.search !== (cleanSearch ? `?${cleanSearch}` : "") || window.location.hash) {
           window.history.pushState(null, "", nextUrl)
-          setRoute(get())
+          window.dispatchEvent(new Event(NAV_EVENT))
           window.scrollTo(0, 0)
         }
         return
@@ -129,7 +138,7 @@ export function useHashRoute(): [string, (to: string) => void] {
         const rest = normalizedTo.includes("/") ? normalizedTo.slice(normalizedTo.indexOf("/")) : "/login"
         if (window.location.pathname !== rest || window.location.hash) {
           window.history.pushState(null, "", rest)
-          setRoute(get())
+          window.dispatchEvent(new Event(NAV_EVENT))
           window.scrollTo(0, 0)
         }
         return
@@ -138,14 +147,14 @@ export function useHashRoute(): [string, (to: string) => void] {
         const rest = normalizedTo.includes("/") ? normalizedTo.slice(normalizedTo.indexOf("/")) : "/login"
         if (window.location.pathname !== rest || window.location.hash) {
           window.history.pushState(null, "", rest)
-          setRoute(get())
+          window.dispatchEvent(new Event(NAV_EVENT))
           window.scrollTo(0, 0)
         }
         return
       }
     }
 
-    if (get() === to) return
+    if (readRoute() === to) return
     window.location.hash = to
     window.scrollTo(0, 0)
   }, [])

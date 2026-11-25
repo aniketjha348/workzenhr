@@ -83,11 +83,15 @@ export function useApi<T = unknown>(path: string | null, deps: unknown[] = []): 
       return () => { active = false }
     }
 
+    const controller = new AbortController()
     void Promise.resolve().then(() => apply(() => { setLoading(true); setError(null); setErrorCode(undefined) }))
-    api<T>(path)
+    api<T>(path, { signal: controller.signal })
       .then((d) => apply(() => { setData(d); setLoading(false) }))
-      .catch((e) => apply(() => { setError(e.message || "Request failed"); setErrorCode(e.code); setLoading(false) }))
-    return () => { active = false }
+      .catch((e) => {
+        if (controller.signal.aborted) return
+        apply(() => { setError(e.message || "Request failed"); setErrorCode(e.code); setLoading(false) })
+      })
+    return () => { active = false; controller.abort() }
   }, [path, tick, ...deps])
 
   return { data, loading, error, errorCode, refresh }

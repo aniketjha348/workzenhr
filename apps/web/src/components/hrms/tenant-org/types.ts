@@ -11,5 +11,9 @@ export interface TeamUserRow {
 
 export interface SettingsData {
   tenant: { name: string; slug: string; ownerEmail: string; branding: { logoText?: string } }
-  settings: { workHoursPerDay?: number; weekStart?: string; workDays?: string[]; fiscalYearStart?: string; address?: string; employeeCodePrefix?: string }
+  settings: {
+    workHoursPerDay?: number; weekStart?: string; workDays?: string[]; fiscalYearStart?: string; address?: string; employeeCodePrefix?: string
+    gstin?: string | null; gstState?: string | null; allowHolidayPunch?: boolean
+    geofence?: { latitude?: number; longitude?: number; radiusMeters?: number } | null
+  }
 }

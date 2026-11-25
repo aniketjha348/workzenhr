@@ -7,7 +7,11 @@ export interface PendingPaymentOrder {
   planId: string
   billingCycle: "MONTHLY" | "ANNUAL"
   seats: number
+  /** Total payable, inclusive of GST (matches the Razorpay order amount). */
   amount: number
+  /** Pre-tax amount. */
+  baseAmount: number
+  taxJson?: string
   subscriptionId?: string
   createdAt: number
 }
@@ -20,9 +24,11 @@ export async function rememberPaymentOrder(orderId: string, order: PendingPaymen
       orderId,
       tenantId: order.tenantId,
       planId: order.planId,
-      billingCycle: order.billingCycle,
+      billingCycle: order.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
       seats: order.seats,
       amount: order.amount,
+      baseAmount: order.baseAmount,
+      taxJson: order.taxJson,
       subscriptionId: order.subscriptionId,
       createdAt: new Date(order.createdAt),
       expiresAt: new Date(order.createdAt + TTL_MS),
@@ -36,9 +42,11 @@ export async function recallPaymentOrder(orderId: string): Promise<PendingPaymen
   return {
     tenantId: order.tenantId,
     planId: order.planId,
-    billingCycle: order.billingCycle,
+    billingCycle: order.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
     seats: order.seats,
     amount: order.amount,
+    baseAmount: order.baseAmount || order.amount,
+    taxJson: order.taxJson ?? undefined,
     subscriptionId: order.subscriptionId ?? undefined,
     createdAt: order.createdAt.getTime(),
   }

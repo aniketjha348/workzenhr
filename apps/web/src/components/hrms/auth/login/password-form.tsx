@@ -44,13 +44,18 @@ export function PasswordForm({
                 <Label htmlFor="login-password" className="text-xs font-semibold text-stone-700">
                   Password
                 </Label>
-                <button
-                  type="button"
-                  onClick={() => { setAuthMethod("otp"); setError(null) }}
-                  className="text-xs font-medium text-emerald-700 hover:underline"
-                >
-                  Sign in with OTP
-                </button>
+                <span className="flex items-center gap-3">
+                  <a href="/forgot-password" className="text-xs font-medium text-stone-500 hover:text-stone-800 hover:underline">
+                    Forgot password?
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMethod("otp"); setError(null) }}
+                    className="text-xs font-medium text-emerald-700 hover:underline"
+                  >
+                    Sign in with OTP
+                  </button>
+                </span>
               </div>
               <div className="relative">
                 <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />

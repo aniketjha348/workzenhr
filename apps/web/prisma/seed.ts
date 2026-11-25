@@ -11,6 +11,9 @@ import { seedAcme } from "./seed/acme"
 import { seedOtherTenants } from "./seed/other-tenants"
 
 async function main() {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_SEED !== "true") {
+    throw new Error("Refusing to run destructive seed in production without ALLOW_SEED=true")
+  }
   console.log("Seeding WorkZenHR platform…")
   const storageRoot = join(process.cwd(), "db", "storage")
   mkdirSync(storageRoot, { recursive: true })

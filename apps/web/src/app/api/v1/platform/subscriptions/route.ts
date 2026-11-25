@@ -34,7 +34,15 @@ export const POST = route(async (req) => {
   const plan = await db.plan.findUnique({ where: { id: body.planId } })
   if (!plan || !plan.isActive) throw new ApiError(422, "Plan is not available")
   if (plan.maxEmployees > 0) {
-    const count = await db.employee.count({ where: { tenantId: tenant.id, deletedAt: null } })
+    // Seat limits apply to billable (currently employed) people, never to
+    // soft-deleted or exited records.
+    const count = await db.employee.count({
+      where: {
+        tenantId: tenant.id,
+        deletedAt: null,
+        employmentStatus: { in: ["ACTIVE", "PROBATION", "NOTICE_PERIOD"] },
+      },
+    })
     if (count > plan.maxEmployees) {
       throw new ApiError(409, `Plan "${plan.name}" allows up to ${plan.maxEmployees} employees; tenant has ${count}.`)
     }

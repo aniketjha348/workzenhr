@@ -2,10 +2,18 @@ import { randomUUID } from "node:crypto"
 import type { PaymentOrder } from "@prisma/client"
 import { platformDb } from "@/lib/db"
 import { ApiError } from "@/lib/server/api"
+import { computeGst, gstBreakupJson, reverseGst } from "@/lib/server/gst"
+import { nextRenewalDate } from "@/lib/server/subscription-lifecycle"
 
 interface SettlementInput {
   tenantId: string
+  /** Total settled amount, inclusive of GST. */
   amount: number
+  /** Pre-tax amount; derived from the order or reversed from the total. */
+  baseAmount?: number
+  taxJson?: string
+  buyerGstin?: string
+  placeOfSupply?: string
   reference: string
   provider: "RAZORPAY" | "MANUAL"
   description?: string
@@ -19,6 +27,60 @@ interface SettlementInput {
 
 function invoiceNumber(slug: string): string {
   return `INV-${new Date().getFullYear()}-${slug.toUpperCase()}-${randomUUID().slice(0, 8).toUpperCase()}`
+}
+
+function resolveTax(input: SettlementInput, order: PaymentOrder | null) {
+  if (order?.taxJson) {
+    try {
+      const parsed = JSON.parse(order.taxJson) as {
+        baseAmount?: number
+        cgst?: number
+        sgst?: number
+        igst?: number
+        rate?: number
+        placeOfSupply?: string
+      }
+      return {
+        baseAmount: order.baseAmount || parsed.baseAmount || input.amount,
+        rate: parsed.rate ?? 18,
+        cgst: parsed.cgst ?? 0,
+        sgst: parsed.sgst ?? 0,
+        igst: parsed.igst ?? 0,
+        placeOfSupply: parsed.placeOfSupply ?? input.placeOfSupply ?? null,
+        taxJson: order.taxJson,
+      }
+    } catch {
+      /* fall through to recompute */
+    }
+  }
+  if (input.taxJson) {
+    try {
+      const parsed = JSON.parse(input.taxJson) as { baseAmount?: number; cgst?: number; sgst?: number; igst?: number; rate?: number; placeOfSupply?: string }
+      return {
+        baseAmount: input.baseAmount ?? parsed.baseAmount ?? input.amount,
+        rate: parsed.rate ?? 18,
+        cgst: parsed.cgst ?? 0,
+        sgst: parsed.sgst ?? 0,
+        igst: parsed.igst ?? 0,
+        placeOfSupply: parsed.placeOfSupply ?? input.placeOfSupply ?? null,
+        taxJson: input.taxJson,
+      }
+    } catch {
+      /* fall through */
+    }
+  }
+  const breakup = input.baseAmount != null
+    ? computeGst(input.baseAmount, input.placeOfSupply)
+    : reverseGst(input.amount, input.placeOfSupply)
+  return {
+    baseAmount: breakup.baseAmount,
+    rate: breakup.rate,
+    cgst: breakup.cgst,
+    sgst: breakup.sgst,
+    igst: breakup.igst,
+    placeOfSupply: breakup.placeOfSupply,
+    taxJson: gstBreakupJson(breakup),
+  }
 }
 
 export async function settlePayment(input: SettlementInput) {
@@ -65,6 +127,7 @@ export async function settlePayment(input: SettlementInput) {
       const plan = planId ? await tx.plan.findUnique({ where: { id: planId } }) : null
       if (planId && (!plan || !plan.isActive)) throw new ApiError(409, "The purchased plan is no longer available", "PLAN_GONE")
 
+      const tax = resolveTax(input, order)
       const now = input.paidAt ?? new Date()
       const payment = await tx.payment.create({
         data: {
@@ -72,6 +135,14 @@ export async function settlePayment(input: SettlementInput) {
           subscriptionId: order?.subscriptionId || input.subscriptionId || tenant.subscription.id,
           invoiceNumber: invoiceNumber(tenant.slug),
           amount: order?.amount ?? input.amount,
+          baseAmount: tax.baseAmount,
+          gstRate: tax.rate,
+          cgst: tax.cgst,
+          sgst: tax.sgst,
+          igst: tax.igst,
+          placeOfSupply: tax.placeOfSupply,
+          buyerGstin: input.buyerGstin || null,
+          taxJson: tax.taxJson,
           currency: "INR",
           status: "PAID",
           provider: input.provider,
@@ -82,17 +153,23 @@ export async function settlePayment(input: SettlementInput) {
         },
       })
 
-      const billingCycle = order?.billingCycle ?? input.billingCycle ?? tenant.subscription.billingCycle
-      const base = tenant.subscription.renewsAt && tenant.subscription.renewsAt > now ? tenant.subscription.renewsAt : now
-      const monthsToAdd = billingCycle === "ANNUAL" ? 12 : 1
-      const renewsAt = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + monthsToAdd, 1))
-      const lastDay = new Date(Date.UTC(renewsAt.getUTCFullYear(), renewsAt.getUTCMonth() + 1, 0)).getUTCDate()
-      renewsAt.setUTCDate(Math.min(base.getUTCDate(), lastDay))
+      const rawCycle = order?.billingCycle ?? input.billingCycle ?? tenant.subscription.billingCycle
+      const billingCycle: "MONTHLY" | "ANNUAL" = rawCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY"
+      const renewsAt = nextRenewalDate(tenant.subscription.renewsAt, billingCycle, now)
       await tx.subscription.update({
         where: { id: tenant.subscription.id },
-        data: { ...(plan ? { planId: plan.id } : {}), billingCycle, status: "ACTIVE", renewsAt, trialEndsAt: null },
+        data: {
+          ...(plan ? { planId: plan.id } : {}),
+          billingCycle,
+          status: "ACTIVE",
+          renewsAt,
+          trialEndsAt: null,
+          cancelledAt: null,
+          pastDueSince: null,
+          ...(order ? { seats: order.seats } : {}),
+        },
       })
-      if (tenant.status === "TRIALING") await tx.tenant.update({ where: { id: tenant.id }, data: { status: "ACTIVE" } })
+      if (tenant.status !== "ACTIVE") await tx.tenant.update({ where: { id: tenant.id }, data: { status: "ACTIVE" } })
       await tx.platformAuditLog.create({
         data: {
           actorEmail: input.actor.email,
@@ -101,7 +178,15 @@ export async function settlePayment(input: SettlementInput) {
           entityType: "Payment",
           entityId: payment.id,
           tenantSlug: tenant.slug,
-          meta: JSON.stringify({ amount: payment.amount, reference: input.reference, orderId: order?.orderId, planId: plan?.id }),
+          meta: JSON.stringify({
+            amount: payment.amount,
+            baseAmount: payment.baseAmount,
+            gst: payment.cgst + payment.sgst + payment.igst,
+            reference: input.reference,
+            orderId: order?.orderId,
+            planId: plan?.id,
+            seats: order?.seats,
+          }),
         },
       })
       return payment
@@ -132,12 +217,20 @@ export async function recordFailedPayment(input: {
       if (existing) return existing
       const tenant = await tx.tenant.findUnique({ where: { id: input.tenantId }, include: { subscription: true } })
       if (!tenant) throw new ApiError(404, "Tenant not found")
+      const tax = reverseGst(input.amount)
       const payment = await tx.payment.create({
         data: {
           tenantId: tenant.id,
           subscriptionId: tenant.subscription?.id,
           invoiceNumber: invoiceNumber(tenant.slug),
           amount: input.amount,
+          baseAmount: tax.baseAmount,
+          gstRate: tax.rate,
+          cgst: tax.cgst,
+          sgst: tax.sgst,
+          igst: tax.igst,
+          placeOfSupply: tax.placeOfSupply,
+          taxJson: gstBreakupJson(tax),
           currency: "INR",
           status: "FAILED",
           provider: input.provider,

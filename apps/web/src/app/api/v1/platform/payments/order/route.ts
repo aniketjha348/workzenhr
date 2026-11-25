@@ -3,6 +3,7 @@ import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody } from "@/lib/server/api"
 import { createRazorpayOrder, getRazorpayConfig, isRazorpayMockMode } from "@/lib/server/razorpay"
 import { rememberPaymentOrder } from "@/lib/server/payment-orders"
+import { gstBreakupJson, reverseGst } from "@/lib/server/gst"
 
 const orderSchema = z.object({
   tenantId: z.string().min(1),
@@ -39,12 +40,15 @@ export const POST = route(async (req) => {
     },
   })
 
+  const tax = reverseGst(body.amount)
   await rememberPaymentOrder(order.id, {
     tenantId: tenant.id,
     planId: tenant.subscription?.planId || tenant.subscription?.plan?.id || "",
-    billingCycle: tenant.subscription?.billingCycle || "MONTHLY",
+    billingCycle: tenant.subscription?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
     seats: 1,
     amount: body.amount,
+    baseAmount: tax.baseAmount,
+    taxJson: gstBreakupJson(tax),
     subscriptionId: tenant.subscription?.id,
     createdAt: Date.now(),
   })

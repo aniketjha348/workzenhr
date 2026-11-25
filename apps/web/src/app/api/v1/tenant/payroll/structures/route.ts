@@ -2,6 +2,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, assertPayrollStaff } from "@/lib/server/api"
 import { isoDateSchema } from "@/lib/payroll-engine/validation"
+import { localNow } from "@/lib/time-ist"
 
 const componentSchema = z.object({ name: z.string().min(1).max(50), type: z.enum(["EARNING", "DEDUCTION"]), amount: z.number().int().min(0) })
 
@@ -21,12 +22,25 @@ export const GET = route(async (req) => {
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const employeeId = url.searchParams.get("employeeId")
+  const includeHistory = url.searchParams.get("history") === "1"
+  const today = localNow(ctx.tenant.timezone).date
+  // Current structures plus revisions scheduled for the future; fully
+  // superseded history stays hidden unless ?history=1.
+  const scope = includeHistory ? {} : { OR: [{ isActive: true }, { effectiveFrom: { gt: today } }] }
   const structures = await db.salaryStructure.findMany({
-    where: { tenantId: tid, isActive: true, ...(employeeId ? { employeeId } : {}) },
+    where: { tenantId: tid, ...scope, ...(employeeId ? { employeeId } : {}) },
     include: { employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true, department: { select: { name: true } } } } },
-    orderBy: { updatedAt: "desc" },
+    orderBy: [{ employeeId: "asc" }, { effectiveFrom: "desc" }],
   })
-  return ok({ structures: structures.map((s) => ({ ...s, components: JSON.parse(s.components) })) })
+  return ok({
+    structures: structures.map((s) => ({
+      ...s,
+      components: JSON.parse(s.components),
+      // Structures dated in the future are valid history; the run ignores them
+      // until their effective date is reached.
+      effective: s.effectiveFrom <= today,
+    })),
+  })
 })
 
 export const POST = route(async (req) => {
@@ -43,13 +57,42 @@ export const POST = route(async (req) => {
     throw new ApiError(422, "Basic + HRA + fixed allowances + components exceed the gross monthly amount")
   }
 
+  // Salary revisions are effective-dated history, never destructive:
+  // - a newer structure is stored alongside the old one and wins from its date
+  // - a structure dated in the future stays inactive until its effective date
+  // - only structures that start on/before the new one are superseded, so a
+  //   retroactive entry does not silently overwrite a later revision
+  const isFuture = body.effectiveFrom > localNow(ctx.tenant.timezone).date
   const structure = await db.$transaction(async (tx) => {
-    await tx.salaryStructure.updateMany({ where: { tenantId: tid, employeeId: body.employeeId, isActive: true }, data: { isActive: false } })
+    // A future-dated revision must not deactivate the structure in force today.
+    if (!isFuture) {
+      await tx.salaryStructure.updateMany({
+        where: {
+          tenantId: tid,
+          employeeId: body.employeeId,
+          isActive: true,
+          effectiveFrom: { lte: body.effectiveFrom },
+        },
+        data: { isActive: false },
+      })
+    }
+    const sameDate = await tx.salaryStructure.findFirst({
+      where: { tenantId: tid, employeeId: body.employeeId, effectiveFrom: body.effectiveFrom },
+    })
+    if (sameDate) {
+      return tx.salaryStructure.update({
+        where: { id: sameDate.id },
+        data: {
+          grossMonthly: body.grossMonthly, basicPercent: body.basicPercent, hraPercent: body.hraPercent,
+          components: JSON.stringify(body.components), note: body.note, isActive: true,
+        },
+      })
+    }
     return tx.salaryStructure.create({
       data: {
         tenantId: tid, employeeId: body.employeeId, effectiveFrom: body.effectiveFrom,
         grossMonthly: body.grossMonthly, basicPercent: body.basicPercent, hraPercent: body.hraPercent,
-        components: JSON.stringify(body.components), note: body.note,
+        components: JSON.stringify(body.components), note: body.note, isActive: !isFuture,
       },
     })
   })

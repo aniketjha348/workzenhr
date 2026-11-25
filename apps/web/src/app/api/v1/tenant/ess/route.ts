@@ -1,6 +1,7 @@
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route } from "@/lib/server/api"
 import { localNow } from "@/lib/time-ist"
+import { leaveYearFor } from "@/lib/leave-year"
 
 // Employee Self-Service dashboard aggregate (role: any with employee profile)
 export const GET = route(async (req) => {
@@ -10,13 +11,16 @@ export const GET = route(async (req) => {
   const empId = ctx.user.employeeId
   const todayStr = localNow(ctx.tenant.timezone).date
   const monthStart = todayStr.slice(0, 8) + "01"
+  const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
+  const leaveSettings = settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null
+  const leaveYear = leaveYearFor(todayStr, leaveSettings?.fiscalYearStart)
 
   const [employee, todayRecord, monthRecords, calendarDays, balances, myRequests, payslips, announcements, holidays, goals, reviews, documents] = await Promise.all([
     db.employee.findFirst({ where: { id: empId, tenantId: tid, deletedAt: null }, include: { department: { select: { name: true } }, designation: { select: { title: true } }, manager: { select: { firstName: true, lastName: true } } } }),
     db.attendanceRecord.findUnique({ where: { tenantId_employeeId_date: { tenantId: tid, employeeId: empId, date: todayStr } } }),
     db.attendanceRecord.findMany({ where: { tenantId: tid, employeeId: empId, date: { gte: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) } }, orderBy: { date: "desc" } }),
     db.attendanceRecord.findMany({ where: { tenantId: tid, employeeId: empId, date: { gte: monthStart } }, orderBy: { date: "asc" }, select: { date: true, status: true } }),
-    db.leaveBalance.findMany({ where: { tenantId: tid, employeeId: empId, year: new Date().getFullYear() }, include: { leaveType: { select: { name: true, code: true } } } }),
+    db.leaveBalance.findMany({ where: { tenantId: tid, employeeId: empId, year: leaveYear }, include: { leaveType: { select: { name: true, code: true } } } }),
     db.leaveRequest.findMany({ where: { tenantId: tid, employeeId: empId }, orderBy: { createdAt: "desc" }, take: 6, include: { leaveType: { select: { name: true, code: true } } } }),
     db.payslip.findMany({
       where: { tenantId: tid, employeeId: empId, payrollRun: { status: "PAID" } },

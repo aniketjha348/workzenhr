@@ -12,7 +12,7 @@ const createSchema = z.object({
   companySize: z.string().optional(),
   industry: z.string().optional(),
   password: z.string().min(8, "Initial admin password must be at least 8 characters"),
-  planCode: z.enum(["STARTER", "PROFESSIONAL", "BUSINESS", "ENTERPRISE"]),
+  planCode: z.enum(["STARTER", "PROFESSIONAL", "BUSINESS"]),
   trial: z.boolean().default(true),
 })
 

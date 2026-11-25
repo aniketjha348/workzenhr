@@ -15,7 +15,7 @@ export function useSignupState({ navigate }: UseSignupStateArgs) {
       const fromHash = new URLSearchParams(window.location.hash.split("?")[1] || "").get("plan")
       const fromSearch = new URLSearchParams(window.location.search).get("plan")
       const p = fromHash || fromSearch
-      if (p && ["STARTER", "PROFESSIONAL", "BUSINESS", "ENTERPRISE"].includes(p)) return p
+      if (p && ["STARTER", "PROFESSIONAL", "BUSINESS"].includes(p)) return p
     }
     return "PROFESSIONAL"
   })

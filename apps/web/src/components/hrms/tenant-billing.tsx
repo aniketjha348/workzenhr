@@ -23,6 +23,7 @@ interface PlanRow {
 interface SubData {
   subscription: {
     id: string; status: string; billingCycle: string; renewsAt: string | null; trialEndsAt: string | null
+    cancelledAt?: string | null
     plan: { id: string; code: string; name: string; description: string; priceMonthly: number; priceAnnual: number; maxEmployees: number; features: string[] }
   } | null
   seats: number
@@ -40,6 +41,7 @@ export function BillingPage() {
   const [busyPlan, setBusyPlan] = useState<string | null>(null)
   const [mockOrder, setMockOrder] = useState<(OrderRes & MockOrder) | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
   if (loading && !data) return <LoadingRows rows={6} />
   if (error || !data) return <ErrorState message={error || "Failed to load billing"} onRetry={refresh} />
@@ -94,6 +96,19 @@ export function BillingPage() {
     }
   }
 
+  const cancelSubscription = async () => {
+    setCancelling(true)
+    try {
+      const res = await mutate<{ message: string }>("/api/v1/tenant/subscription", "PATCH", { action: "cancel" })
+      toast.success(res.message)
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Could not cancel")
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   const confirmMock = async () => {
     if (!mockOrder?.orderId) return
     setConfirming(true)
@@ -132,6 +147,17 @@ export function BillingPage() {
               <p className="text-lg font-bold text-stone-900">
                 {inr((cycle === "ANNUAL" ? sub.plan.priceAnnual : sub.plan.priceMonthly) * data.seats)}
               </p>
+              <p className="text-[11px] text-stone-400">+ 18% GST at checkout</p>
+              {sub.status !== "CANCELLED" && sub.plan.priceMonthly > 0 && (
+                <button
+                  type="button"
+                  onClick={cancelSubscription}
+                  disabled={cancelling}
+                  className="mt-2 text-[11px] font-medium text-stone-500 hover:text-rose-700 disabled:opacity-60"
+                >
+                  {cancelling ? "Cancelling…" : sub.cancelledAt ? "Cancellation scheduled" : "Cancel subscription"}
+                </button>
+              )}
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-1.5 border-t border-stone-100 pt-4">

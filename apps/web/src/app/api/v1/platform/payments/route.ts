@@ -2,6 +2,7 @@ import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
 import { recordFailedPayment, settlePayment } from "@/lib/server/billing"
+import { computeGst, gstBreakupJson, reverseGst } from "@/lib/server/gst"
 
 export const GET = route(async (req) => {
   await requirePlatform(req)
@@ -19,7 +20,12 @@ export const GET = route(async (req) => {
 
 const createSchema = z.object({
   tenantId: z.string().min(1),
+  /** Total settled amount, inclusive of GST. */
   amount: z.number().int().min(1),
+  /** Optional pre-tax amount; derived from the total when omitted. */
+  baseAmount: z.number().int().min(0).optional(),
+  placeOfSupply: z.string().max(2).optional(),
+  buyerGstin: z.string().max(20).optional(),
   status: z.enum(["PAID", "FAILED"]).default("PAID"),
   provider: z.enum(["MANUAL", "RAZORPAY"]).default("MANUAL"),
   reference: z.string().max(100).optional(),
@@ -32,10 +38,22 @@ export const POST = route(async (req) => {
   const tenant = await db.tenant.findUnique({ where: { id: body.tenantId } })
   if (!tenant) throw new ApiError(404, "Tenant not found")
   const reference = body.reference || `manual_${crypto.randomUUID()}`
+  const tax = body.baseAmount != null
+    ? computeGst(body.baseAmount, body.placeOfSupply)
+    : reverseGst(body.amount, body.placeOfSupply)
+  // The recorded amount is the settled total; if a pre-tax base is supplied the
+  // two must agree, otherwise the invoice would not add up.
+  if (body.baseAmount != null && body.amount !== tax.total) {
+    throw new ApiError(422, `Amount ${body.amount} does not equal base ${tax.baseAmount} + GST ${tax.total - tax.baseAmount}. Send the GST-inclusive total.`, "AMOUNT_GST_MISMATCH")
+  }
   const payment = body.status === "PAID"
     ? await settlePayment({
         tenantId: tenant.id,
         amount: body.amount,
+        baseAmount: tax.baseAmount,
+        taxJson: gstBreakupJson(tax),
+        buyerGstin: body.buyerGstin,
+        placeOfSupply: tax.placeOfSupply,
         reference,
         provider: body.provider,
         description: body.description,

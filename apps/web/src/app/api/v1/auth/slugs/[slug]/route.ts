@@ -9,7 +9,7 @@ import { checkRateLimit } from "@/lib/server/rate-limit"
 // "find your workspace" locator. High traffic endpoint protected with Redis caching.
 export const GET = route(async (req, { params }: { params: Promise<{ slug: string }> }) => {
   const limit = await checkRateLimit(`slug:${clientIp(req)}`, 60, 300)
-  if (!limit.success) return ok({ available: false, error: "Too many lookups. Please try again shortly." })
+  if (!limit.success) return ok({ available: false, error: "Too many lookups. Please try again shortly." }, 429)
   const { slug } = await params
   const normalized = slug.toLowerCase().trim()
   if (!normalized) return ok({ available: false, error: "Enter a workspace name" })

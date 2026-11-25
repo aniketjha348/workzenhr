@@ -37,6 +37,10 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
         phone: form.phone || null, dob: form.dob || null, gender: form.gender || null,
         departmentId: form.departmentId || null, designationId: form.designationId || null, managerId: form.managerId || null,
         workLocation: form.workLocation || null,
+        exitDate: form.exitDate || null,
+        pan: form.pan || null, uan: form.uan || null, esiNumber: form.esiNumber || null,
+        bankName: form.bankName || null, bankAccountNumber: form.bankAccountNumber || null, bankIfsc: form.bankIfsc || null,
+        taxRegime: form.taxRegime || "NEW", ptState: form.ptState || null,
       }
       if (mode === "create") {
         await mutate("/api/v1/tenant/employees", "POST", payload)
@@ -112,6 +116,22 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
               <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          <div className="space-y-1"><Label htmlFor="emp-exit">Last working day</Label><Input id="emp-exit" type="date" value={form.exitDate} onChange={(e) => set("exitDate", e.target.value)} className="border-stone-200" /></div>
+          <p className="col-span-full mt-1 border-t border-stone-100 pt-4 text-xs font-semibold uppercase tracking-wider text-stone-500">Statutory &amp; payment details</p>
+          <div className="space-y-1"><Label htmlFor="emp-pan">PAN</Label><Input id="emp-pan" value={form.pan} onChange={(e) => set("pan", e.target.value.toUpperCase())} className="border-stone-200" placeholder="AAAAA9999A" maxLength={10} /></div>
+          <div className="space-y-1"><Label htmlFor="emp-uan">UAN (EPFO)</Label><Input id="emp-uan" value={form.uan} onChange={(e) => set("uan", e.target.value.replace(/\D/g, ""))} className="border-stone-200" placeholder="12 digits" maxLength={12} /></div>
+          <div className="space-y-1"><Label htmlFor="emp-esi">ESIC IP number</Label><Input id="emp-esi" value={form.esiNumber} onChange={(e) => set("esiNumber", e.target.value)} className="border-stone-200" placeholder="Optional" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-bank">Bank name</Label><Input id="emp-bank" value={form.bankName} onChange={(e) => set("bankName", e.target.value)} className="border-stone-200" placeholder="HDFC Bank" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-account">Account number</Label><Input id="emp-account" value={form.bankAccountNumber} onChange={(e) => set("bankAccountNumber", e.target.value.replace(/\D/g, ""))} className="border-stone-200" inputMode="numeric" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-ifsc">IFSC</Label><Input id="emp-ifsc" value={form.bankIfsc} onChange={(e) => set("bankIfsc", e.target.value.toUpperCase())} className="border-stone-200" placeholder="HDFC0001234" maxLength={11} /></div>
+          <div className="space-y-1">
+            <Label htmlFor="emp-regime">Income-tax regime</Label>
+            <Select value={form.taxRegime} onValueChange={(v) => set("taxRegime", v)}>
+              <SelectTrigger id="emp-regime" className="border-stone-200"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="NEW">New regime</SelectItem><SelectItem value="OLD">Old regime</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1"><Label htmlFor="emp-pt">PT state code</Label><Input id="emp-pt" value={form.ptState} onChange={(e) => set("ptState", e.target.value.toUpperCase())} className="border-stone-200" placeholder="KA / MH / WB" maxLength={2} /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>

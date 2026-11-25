@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils"
 import type { Permission } from "@/lib/rbac"
 import {
   LayoutDashboard, Users, UsersRound, Network, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target,
-  Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, Bell, LogOut, Menu, X, Home, UserCircle, CreditCard, Lock, Search, ChevronRight,
+  Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, UserCircle, CreditCard, Lock, ChevronRight,
 } from "lucide-react"
 import { toast } from "sonner"
 import { PageChunk } from "./tenant-app/page-chunk"
@@ -45,23 +45,25 @@ const NotificationsPage = dynamic(() => import("@/components/hrms/tenant-misc").
 const BillingPage = dynamic(() => import("@/components/hrms/tenant-billing").then((m) => m.BillingPage), { ssr: false, loading: PageChunk })
 
 const NAV: Array<{ key: string; label: string; icon: typeof Users; perm: Permission; group: string }> = [
-  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard:view", group: "Home" },
-  { key: "ess", label: "My workspace", icon: UserCircle, perm: "attendance:read", group: "Home" },
+  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard:view", group: "Overview" },
+  { key: "ess", label: "My workspace", icon: UserCircle, perm: "attendance:read", group: "Overview" },
   { key: "employees", label: "Employees", icon: Users, perm: "employees:read", group: "People" },
   { key: "org", label: "Organization", icon: Network, perm: "org:read", group: "People" },
+  { key: "team", label: "Team", icon: UsersRound, perm: "team:manage", group: "People" },
   { key: "attendance", label: "Attendance", icon: CalendarCheck, perm: "attendance:read", group: "Time" },
   { key: "leave", label: "Leave", icon: PlaneTakeoff, perm: "leave:read", group: "Time" },
   { key: "payroll", label: "Payroll", icon: Wallet, perm: "payroll:read", group: "Payroll" },
   { key: "recruitment", label: "Recruitment", icon: UserSearch, perm: "recruitment:read", group: "Talent" },
   { key: "performance", label: "Performance", icon: Target, perm: "performance:read", group: "Talent" },
-  { key: "announcements", label: "Announcements", icon: Megaphone, perm: "announcements:read", group: "Communicate" },
-  { key: "documents", label: "Documents", icon: FolderOpen, perm: "documents:read", group: "Communicate" },
-  { key: "reports", label: "Reports", icon: BarChart3, perm: "reports:read", group: "Reports" },
-  { key: "team", label: "Workspace users", icon: UsersRound, perm: "team:manage", group: "Admin" },
-  { key: "billing", label: "Subscription & Billing", icon: CreditCard, perm: "settings:manage", group: "Admin" },
+  { key: "announcements", label: "Announcements", icon: Megaphone, perm: "announcements:read", group: "Company" },
+  { key: "documents", label: "Documents", icon: FolderOpen, perm: "documents:read", group: "Company" },
+  { key: "reports", label: "Reports", icon: BarChart3, perm: "reports:read", group: "Company" },
+  { key: "audit", label: "Audit logs", icon: ScrollText, perm: "audit:read", group: "Company" },
+  { key: "billing", label: "Billing", icon: CreditCard, perm: "settings:manage", group: "Admin" },
   { key: "settings", label: "Settings", icon: SettingsIcon, perm: "settings:manage", group: "Admin" },
-  { key: "audit", label: "Audit logs", icon: ScrollText, perm: "audit:read", group: "Admin" },
 ]
+
+const PAGE_TITLES: Record<string, string> = { notifications: "Notifications", ess: "My workspace" }
 
 export default function TenantApp({ navigate }: { navigate: (to: string) => void }) {
   const { session, logout } = useSessionStore()
@@ -97,17 +99,27 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
     setNotifOpen(false)
   }
 
-  const { data: notifData } = useApi<{ notifications: Array<{ id: string; title: string; body: string | null; kind: string; readAt: string | null; createdAt: string }>; unread: number }>("/api/v1/tenant/notifications")
+  const { data: notifData, refresh: refreshNotifs } = useApi<{ notifications: Array<{ id: string; title: string; body: string | null; kind: string; readAt: string | null; createdAt: string }>; unread: number }>("/api/v1/tenant/notifications")
   const unread = notifData?.unread || 0
 
   const [pageKey, ...rest] = route.split("/")
   const param = rest.join("/")
 
-  // EMPLOYEE role lands on ESS dashboard automatically
-  const effectivePage = pageKey === "dashboard" && user?.role === "EMPLOYEE" ? "ess" : pageKey
-
-  const visibleNav = NAV.filter((n) => perms.has(n.perm))
+  // Hide self-service from accounts that have no employee record; the ESS API
+  // correctly rejects them, so offering the page would only produce an error.
+  const visibleNav = NAV.filter((n) => perms.has(n.perm) && (n.key !== "ess" || Boolean(user?.employeeId)))
   const groups = [...new Set(visibleNav.map((n) => n.group))]
+
+  // EMPLOYEE lands on self-service; anyone without dashboard access lands on
+  // the first page they can actually open instead of hitting a 403.
+  const canSeeDashboard = perms.has("dashboard:view")
+  const requestedPage = pageKey === "ess" && !user?.employeeId ? visibleNav[0]?.key || "dashboard" : pageKey
+  const effectivePage = requestedPage === "dashboard" && (user?.role === "EMPLOYEE" || !canSeeDashboard)
+    ? (user?.employeeId ? "ess" : visibleNav[0]?.key || "dashboard")
+    : requestedPage
+  // Employees see their own payslips under the payroll permission, not payroll admin.
+  const navLabel = (item: { key: string; label: string }) => (item.key === "payroll" && user?.role === "EMPLOYEE" ? "My payslips" : item.label)
+  const pageTitle = PAGE_TITLES[effectivePage] || navLabel(visibleNav.find((n) => n.key === effectivePage) || { key: effectivePage, label: "Dashboard" })
 
   // Plan-module gating: modules not in the tenant's plan render locked and
   // deep-linking to them shows an upgrade notice (the API enforces the same).
@@ -130,8 +142,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const markAllRead = async () => {
     try {
       await mutate("/api/v1/tenant/notifications", "PATCH", { all: true })
-      window.dispatchEvent(new HashChangeEvent("hashchange")) // cheap refresh trigger
-      go(route) // re-render
+      refreshNotifs()
     } catch { /* noop */ }
   }
 
@@ -158,9 +169,9 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
       <div className="flex">
         {/* sidebar */}
-        <aside aria-hidden={!sidebarOpen} className={cn(
-          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-stone-200 bg-white transition-transform lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+        <aside className={cn(
+          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-stone-200 bg-white transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
+          sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
         )}>
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
@@ -185,17 +196,12 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
                       title={locked ? "Not in your plan — click to see upgrade options" : undefined}
                     >
                       <Icon className="h-4 w-4" />
-                      {item.label}
+                      {navLabel(item)}
                     </button>
                   )
                 })}
               </div>
             ))}
-            <div className="border-t border-stone-100 pt-2">
-              <button onClick={() => navigate("/")} className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 max-lg:py-3">
-                <Home className="h-4 w-4" />Marketing site
-              </button>
-            </div>
           </nav>
         </aside>
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
@@ -205,7 +211,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-stone-500">
             <button onClick={() => go("dashboard")} className="hover:text-stone-900">Workspace</button>
             <ChevronRight className="h-3 w-3 text-stone-300" aria-hidden />
-            <span className="font-medium text-stone-700">{visibleNav.find((n) => n.key === effectivePage)?.label || "Dashboard"}</span>
+            <span className="font-medium text-stone-700">{pageTitle}</span>
           </nav>
           {/* ESS payslip deep-links are never plan-gated: employees keep access
               to their own historical payslips even after a downgrade. */}
@@ -242,7 +248,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
       <CommandPalette
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        items={visibleNav.map((n) => ({ key: n.key, label: n.label, group: n.group, icon: n.icon }))}
+        items={visibleNav.map((n) => ({ key: n.key, label: navLabel(n), group: n.group, icon: n.icon }))}
         onSelect={(key) => go(key)}
       />
     </div>

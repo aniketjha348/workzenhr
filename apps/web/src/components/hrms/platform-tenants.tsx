@@ -25,7 +25,7 @@ interface TenantRow {
   employees: number; users: number
 }
 
-const PLANS = ["STARTER", "PROFESSIONAL", "BUSINESS", "ENTERPRISE"]
+const PLANS = ["STARTER", "PROFESSIONAL", "BUSINESS"]
 
 export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate: () => void }) {
   const [createOpen, setCreateOpen] = useState(false)

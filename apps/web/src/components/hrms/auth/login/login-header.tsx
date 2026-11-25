@@ -117,13 +117,13 @@ export function LoginHeader({
             )}
           </div>
         ) : isPlatform ? (
-          <div className="rounded-xl border border-stone-800 bg-zinc-900 p-3.5 flex items-center gap-3 text-white">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+          <div className="rounded-xl border border-stone-800 bg-stone-900 p-3.5 flex items-center gap-3 text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white">
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
               <p className="text-sm font-semibold text-white">Platform Administration</p>
-              <p className="font-mono text-xs text-zinc-400">{ADMIN_HOST}</p>
+              <p className="font-mono text-xs text-stone-400">{ADMIN_HOST}</p>
             </div>
           </div>
         ) : null}

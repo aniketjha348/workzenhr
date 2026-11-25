@@ -73,6 +73,16 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onAp
               )}
               {data.run.status === "PAID" && <p className="rounded-md bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 ring-1 ring-inset ring-emerald-600/20">Paid — payslips are visible to employees in self-service.</p>}
             </div>
+            {data.run.status !== "CANCELLED" && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md bg-stone-50 px-3 py-2 text-xs ring-1 ring-inset ring-stone-200">
+                <span className="font-medium text-stone-600">Statutory files:</span>
+                {([["ecr", "EPF ECR"], ["esi", "ESI"], ["bank", "Bank transfer"], ["tds", "TDS (24Q)"]] as const).map(([type, label]) => (
+                  <a key={type} href={`/api/v1/tenant/payroll/runs/${data.run.id}/export?type=${type}`} download className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
+                    {label}
+                  </a>
+                ))}
+              </div>
+            )}
             {loading ? <LoadingRows rows={5} /> : error ? <EmptyState title={error} /> : (
               <DataTable columns={columns} rows={data.payslips} pageSize={8} onRowClick={(p) => { onOpenChange(false); onOpenPayslip(run.id, p.id) }}
                 searchKeys={(p) => `${p.employee.firstName} ${p.employee.lastName} ${p.employee.employeeCode}`} />
@@ -102,12 +112,13 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onAp
 export function CreateRunDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7))
   const [note, setNote] = useState("")
+  const [confirmMissing, setConfirmMissing] = useState(false)
   const [working, setWorking] = useState(false)
 
   const submit = async () => {
     setWorking(true)
     try {
-      const res = await mutate<{ message: string }>("/api/v1/tenant/payroll/runs", "POST", { period, note: note || undefined })
+      const res = await mutate<{ message: string }>("/api/v1/tenant/payroll/runs", "POST", { period, note: note || undefined, confirmMissingAttendance: confirmMissing })
       toast.success(res.message)
       onOpenChange(false)
       onDone()
@@ -125,6 +136,10 @@ export function CreateRunDialog({ open, onOpenChange, onDone }: { open: boolean;
         <div className="grid gap-3.5 py-1">
           <div className="space-y-1"><Label>Period (month)</Label><Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="border-stone-200" /></div>
           <div className="space-y-1"><Label>Note</Label><Input value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" placeholder="Optional" /></div>
+          <label className="flex items-start gap-2.5 rounded-md bg-amber-50 px-3 py-2.5 text-xs text-amber-900 ring-1 ring-inset ring-amber-200">
+            <input type="checkbox" checked={confirmMissing} onChange={(e) => setConfirmMissing(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-amber-700" />
+            <span>Process employees even if they have <strong>no attendance</strong> recorded for this month. Leave unticked to stop and record attendance first.</span>
+          </label>
           <p className="text-xs leading-relaxed text-stone-400">
             Payslips are computed from each employee&apos;s active salary structure with the statutory rules <strong className="font-medium text-stone-600">in force for that month</strong>. Absent days and half-days reduce pay (LOP), and mid-month joinings prorate automatically. Approval is a separate step (separation of duties).
           </p>

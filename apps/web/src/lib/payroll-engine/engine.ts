@@ -87,13 +87,21 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   const ptCfg = (rules.PT || {}) as Record<string, unknown>
   const ptEnabled = ptCfg.enabled !== false
   const isFebruary = period ? period.endsWith("-02") : false
-  const ptState = typeof ptCfg.state === "string" ? ptCfg.state.toUpperCase() : ""
+  const ptState = (typeof input.ptState === "string" && input.ptState.trim()
+    ? input.ptState.trim()
+    : typeof ptCfg.state === "string"
+      ? ptCfg.state
+      : "").toUpperCase()
   const ptSlabsByState = ptCfg.slabsByState as Record<string, Array<{ min?: number; max?: number; amount?: number }>> | undefined
   const ptSlabs = (ptState && ptSlabsByState?.[ptState]) || (ptCfg.slabs as never[]) || []
   let pt = ptEnabled ? ptFromSlabs(gross, ptSlabs) : 0
   const ptFebruaryByState = ptCfg.februaryAmountByState as Record<string, number> | undefined
   const februaryAmount = (ptState && ptFebruaryByState?.[ptState] != null) ? ptFebruaryByState[ptState] : ptCfg.februaryAmount
   if (ptEnabled && isFebruary && februaryAmount != null && pt > 0) pt = asNum(februaryAmount, pt)
+  // Annual constitutional cap (₹2,500): stop deducting once the year's PT is paid.
+  const ptAnnualCap = asNum(ptCfg.annualCap, 0)
+  const ytdPt = Math.max(0, asNum(input.ytdPt, 0))
+  if (ptEnabled && ptAnnualCap > 0) pt = Math.max(0, Math.min(pt, ptAnnualCap - ytdPt))
 
   // LWF — Labour Welfare Fund (state-wise flat amounts; frequency noted in config)
   const lwfCfg = (rules.LWF || {}) as Record<string, unknown>
@@ -110,7 +118,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   // TDS — regime-aware annual projection on the current monthly run-rate
   const tdsCfg = (rules.TDS || {}) as Record<string, unknown>
   const tdsEnabled = tdsCfg.enabled === true
-  const regime = tdsCfg.regime === "OLD" ? "OLD" : "NEW"
+  const regime = input.taxRegime === "OLD" ? "OLD" : input.taxRegime === "NEW" ? "NEW" : tdsCfg.regime === "OLD" ? "OLD" : "NEW"
   const monthsRemaining = Math.max(1, Math.min(12, asNum(input.monthsRemaining, 12)))
   const annualGross = Math.max(0, asNum(input.ytdGross, 0)) + gross + grossFull * (monthsRemaining - 1)
   const stdDeduction = regime === "OLD"
@@ -142,12 +150,27 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   const rebateMaxIncome = asNum(rebateCfg?.maxIncome, regime === "NEW" ? 1200000 : 500000)
   const rebateMaxAmount = asNum(rebateCfg?.maxAmount, regime === "NEW" ? 60000 : 12500)
   const rebateEligible = annualTaxable > 0 && annualTaxable <= rebateMaxIncome
-  const rebate = rebateEligible ? Math.min(slabTax + surchargeCalc.surcharge, rebateMaxAmount) : 0
-  const taxAfterRebate = Math.max(0, slabTax + surchargeCalc.surcharge - rebate)
+  const taxBeforeRebate = slabTax + surchargeCalc.surcharge
+  const rebate = rebateEligible ? Math.min(taxBeforeRebate, rebateMaxAmount) : 0
+  let taxAfterRebate = Math.max(0, taxBeforeRebate - rebate)
+  // §87A marginal relief (new regime): tax on income just above the rebate
+  // ceiling cannot exceed the income above that ceiling. Without this, a small
+  // raise over ₹12L produces a large, incorrect jump in monthly TDS.
+  let marginal87A = 0
+  if (regime === "NEW" && tdsEnabled && !rebateEligible && rebateMaxIncome > 0 && annualTaxable > rebateMaxIncome) {
+    const cap = Math.max(0, annualTaxable - rebateMaxIncome)
+    if (taxAfterRebate > cap) {
+      marginal87A = taxAfterRebate - cap
+      taxAfterRebate = cap
+    }
+  }
   const cessRate = asNum(tdsCfg.cessRate, 4)
   const cess = round((taxAfterRebate * cessRate) / 100)
   const annualTax = taxAfterRebate + cess
-  const tds = tdsEnabled ? round(annualTax / 12) : 0
+  // Cumulative method: deduct the balance of the year's projected tax over the
+  // months that remain, net of what was already deducted (YTD from paid runs).
+  const ytdTds = Math.max(0, asNum(input.ytdTds, 0))
+  const tds = tdsEnabled ? Math.max(0, round((annualTax - ytdTds) / monthsRemaining)) : 0
 
   const customDeductions = (input.components || []).filter((c) => c.type === "DEDUCTION")
 
@@ -191,13 +214,14 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
         enabled: esiEnabled, applicable: esiApplicable, rate: esiEmployeeRate, grossCeiling: esiGrossCeiling, amount: esi,
         employerRate: esiEmployerRate, employerAmount: esiEmployer,
       },
-      PT: { enabled: ptEnabled, state: ptCfg.state ?? null, amount: pt, februaryApplied: isFebruary && pt > 0 && februaryAmount != null },
+      PT: { enabled: ptEnabled, state: ptState || null, amount: pt, annualCap: ptAnnualCap || null, ytdPt, februaryApplied: isFebruary && pt > 0 && februaryAmount != null },
       LWF: { enabled: lwfEnabled, employeeAmount: lwfEmployee, employerAmount: lwfEmployer, frequency: lwfCfg.frequency ?? null },
       GRATUITY: { enabled: gratuityEnabled, rate: gratuityRate, provision: gratuityProvision },
       TDS: {
         enabled: tdsEnabled, regime, annualGross, standardDeduction: stdDeduction, annualTaxable,
         slabTax: round(slabTax), surcharge: surchargeCalc.surcharge, surchargeRate: surchargeCalc.rate, marginalRelief: surchargeCalc.relief,
-        rebate87A: round(rebate), cess: cess, cessRate, annualTax: round(annualTax), monthly: tds,
+        rebate87A: round(rebate), marginalRelief87A: round(marginal87A), ytdTds,
+        cess: cess, cessRate, annualTax: round(annualTax), monthly: tds,
       },
       employerCost,
     },

@@ -7,9 +7,15 @@ export const GET = route(async (req) => {
   const [tenants, subsWithPlan, employeesByTenant, recentLogs, payments, plans] = await Promise.all([
     db.tenant.findMany({ where: { deletedAt: null }, select: { id: true, slug: true, name: true, status: true, createdAt: true, ownerEmail: true } }),
     db.subscription.findMany({ include: { plan: true, tenant: true } }),
-    db.employee.groupBy({ by: ["tenantId"], where: { deletedAt: null }, _count: { _all: true } }),
+    // Billable seats only — exited/deleted employees must not inflate MRR.
+    db.employee.groupBy({
+      by: ["tenantId"],
+      where: { deletedAt: null, employmentStatus: { in: ["ACTIVE", "PROBATION", "NOTICE_PERIOD"] } },
+      _count: { _all: true },
+    }),
     db.platformAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 12 }),
-    db.payment.findMany({ where: { status: "PAID" }, select: { amount: true, paidAt: true } }),
+    // Revenue is reported net of GST (baseAmount); legacy rows fall back to amount.
+    db.payment.findMany({ where: { status: "PAID" }, select: { amount: true, baseAmount: true, paidAt: true } }),
     db.plan.findMany({ orderBy: { sortOrder: "asc" } }),
   ])
 
@@ -55,7 +61,7 @@ export const GET = route(async (req) => {
       if (!p.paidAt) return false
       const c = new Date(p.paidAt)
       return `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, "0")}` === key
-    }).reduce((a, p) => a + p.amount, 0)
+    }).reduce((a, p) => a + (p.baseAmount || p.amount), 0)
     revenue.push({ month: dt.toLocaleString("en", { month: "short" }), amount })
   }
 
@@ -64,17 +70,19 @@ export const GET = route(async (req) => {
     return c.getMonth() === now.getMonth() && c.getFullYear() === now.getFullYear()
   }).length
 
+  const tenantBySlug = new Map(tenants.map((t) => [t.slug, t]))
   const enrichedLogs = recentLogs.map((l) => ({
     ...l,
     meta: l.meta ? JSON.parse(l.meta) : null,
-    tenantName: l.tenantSlug ? tenantById.get(l.tenantSlug)?.name ?? l.tenantSlug : null,
+    tenantName: l.tenantSlug ? tenantBySlug.get(l.tenantSlug)?.name ?? l.tenantSlug : null,
   }))
 
   return ok({
     stats: {
       totalTenants: tenants.length, active, trialing, suspended, pastDue,
       totalEmployees, mrr, arr: mrr * 12, newThisMonth,
-      trialConversions: subsWithPlan.filter((s) => s.status === "ACTIVE").length,
+      activePaid: subsWithPlan.filter((s) => s.status === "ACTIVE").length,
+      trialConversions: subsWithPlan.filter((s) => s.status === "ACTIVE" && s.cancelledAt === null).length,
     },
     planBreakdown,
     plans: plans.map((p) => ({ ...p, features: JSON.parse(p.features) })),

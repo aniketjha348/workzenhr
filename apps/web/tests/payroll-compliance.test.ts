@@ -133,6 +133,27 @@ describe("Professional Tax (state slabs)", () => {
     const rules = rulesFor("2026-11", { PT: { state: "WB" } })
     expect(pt(computePayslip(structure({ grossMonthly: 30000 }), rules)).amount).toBe(150)
   })
+
+  test("per-employee state overrides the tenant default", () => {
+    const r = computePayslip(structure({ grossMonthly: 30000, ptState: "WB" }), rulesFor("2026-11"))
+    expect(pt(r).state).toBe("WB")
+    expect(pt(r).amount).toBe(150)
+  })
+
+  test("annual cap stops PT once the year's maximum is paid", () => {
+    // Karnataka cap ₹2,500; ₹2,400 already deducted leaves ₹100 for the month.
+    const rules = rulesFor("2026-11", { PT: { annualCap: 2500 } })
+    const r = computePayslip(structure({ grossMonthly: 30000, ytdPt: 2400 }), rules)
+    expect(pt(r).amount).toBe(100)
+    const done = computePayslip(structure({ grossMonthly: 30000, ytdPt: 2500 }), rules)
+    expect(pt(done).amount).toBe(0)
+  })
+
+  test("per-employee OLD regime overrides the tenant default", () => {
+    const r = computePayslip(structure({ grossMonthly: 45000, taxRegime: "OLD" }), rulesFor("2026-11"))
+    expect(tds(r).regime).toBe("OLD")
+    expect(tds(r).standardDeduction).toBe(50000)
+  })
 })
 
 describe("TDS — NEW regime (FY 2026-27)", () => {
@@ -144,14 +165,23 @@ describe("TDS — NEW regime (FY 2026-27)", () => {
     expect(tds(r).monthly).toBe(0)
   })
 
-  test("just above ₹12L taxable: no rebate, exact slab tax + 4% cess", () => {
+  test("just above ₹12L taxable: §87A marginal relief caps tax at income above ₹12L", () => {
     // annual gross 13,20,000 − 75,000 = 12,45,000 taxable
     const r = computePayslip(structure({ grossMonthly: 110000 }), rulesFor("2026-11"))
     expect(tds(r).annualTaxable).toBe(1245000)
     expect(tds(r).rebate87A).toBe(0)
-    // 4–8L: 20,000 + 8–12L: 40,000 + 12–12.45L @15%: 6,750 = 66,750; cess 2,670
-    expect(tds(r).annualTax).toBe(69420)
-    expect(tds(r).monthly).toBe(5785)
+    // Slab tax 66,750 would exceed the ₹45,000 income above ₹12L: relief = 21,750.
+    // Tax 45,000 + 4% cess 1,800 = 46,800 → monthly 3,900 (no relief would be 5,785).
+    expect(tds(r).marginalRelief87A).toBe(21750)
+    expect(tds(r).annualTax).toBe(46800)
+    expect(tds(r).monthly).toBe(3900)
+  })
+
+  test("cumulative TDS deducts only the balance after YTD deductions", () => {
+    // Same ₹12.45L projection: annual tax 46,800; ₹30,000 already deducted.
+    const r = computePayslip(structure({ grossMonthly: 110000, ytdTds: 30000 }), rulesFor("2026-11"))
+    expect(tds(r).ytdTds).toBe(30000)
+    expect(tds(r).monthly).toBe(1400) // (46,800 − 30,000) / 12
   })
 
   test("surcharge marginal relief caps total tax at threshold + excess income", () => {

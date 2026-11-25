@@ -14,12 +14,13 @@ import { Spinner } from "@/components/hrms/spinner"
 import { useHashRoute } from "@/components/hrms/app-root/route"
 import { useSessionStore } from "@/components/hrms/app-root/session"
 import { LandingPage, LoginView, SignupView, PlatformApp, TenantApp } from "@/components/hrms/app-root/surfaces"
+import { WorkspaceFinder } from "@/components/hrms/landing/workspace-finder"
 
 export { useHashRoute } from "@/components/hrms/app-root/route"
 export { useSessionStore } from "@/components/hrms/app-root/session"
 export type { Session, SessionUser, SessionTenant } from "@/components/hrms/app-root/session"
 
-export default function AppRoot() {
+export default function AppRoot({ initialSection }: { initialSection?: string } = {}) {
   const [route, navigate] = useHashRoute()
   const { session, loading, load } = useSessionStore()
 
@@ -67,7 +68,8 @@ export default function AppRoot() {
     }
   }, [needsRedirect, loading, path, route, hk, session, navigate])
 
-  if (loading || needsRedirect) {
+  const isSubdomainHost = hk.kind === "tenant" || hk.kind === "admin"
+  if (needsRedirect || (loading && isSubdomainHost)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white">
         <Spinner size="lg" />
@@ -109,15 +111,17 @@ export default function AppRoot() {
 
   // ---------------- marketing host: www.workzenhr.in ----------------
   if (path === "/signup") return <SignupView navigate={navigate} />
-  // /login on marketing site → redirect to home (workspace access is via subdomain)
+  if (path === "/finder" || (initialSection === "finder" && path === "/")) {
+    return <WorkspaceFinder navigate={navigate} />
+  }
+  // /login on marketing site → workspace finder
   if (path === "/login") {
-    if (typeof window !== "undefined") {
-      try { window.history.replaceState(null, "", "/") } catch {}
-    }
-    return <LandingPage navigate={navigate} session={session} section="home" />
+    return <WorkspaceFinder navigate={navigate} />
   }
   const sectionPath = path === "/solutions" ? "/industries" : path
-  const marketingSection = ["/features", "/compliance", "/pricing", "/faq"]
-    .includes(sectionPath) ? sectionPath.slice(1) : "home"
+  const resolvedFromPath = ["/features", "/compliance", "/pricing", "/faq"]
+    .includes(sectionPath) ? sectionPath.slice(1) : null
+  const isBrowserRoot = typeof window !== "undefined" && window.location.pathname === "/" && path === "/"
+  const marketingSection = resolvedFromPath ?? (isBrowserRoot ? "home" : (initialSection && initialSection !== "finder" ? initialSection : "home"))
   return <LandingPage navigate={navigate} session={session} section={marketingSection} />
 }

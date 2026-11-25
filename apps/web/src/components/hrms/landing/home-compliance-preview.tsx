@@ -1,44 +1,69 @@
-import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Reveal } from "@/components/hrms/primitives"
 
+const STATUTORY_ROWS = [
+  {
+    label: "EPF & EPS",
+    rate: "12% + 12%",
+    detail: "12% employee deduction on basic pay up to ₹15,000, with employer splits across EPS, EDLI, and admin charges.",
+  },
+  {
+    label: "ESIC",
+    rate: "0.75% + 3.25%",
+    detail: "Applies automatically when monthly gross pay is ₹21,000 or below, prorated by days worked.",
+  },
+  {
+    label: "Professional tax",
+    rate: "State slabs",
+    detail: "Pre-loaded state tax slabs for Karnataka, Maharashtra (with the ₹300 February rule), West Bengal, and more.",
+  },
+  {
+    label: "TDS (FY 2026-27)",
+    rate: "New & Old",
+    detail: "Full-year income tax calculation for both New and Old regimes, including §87A rebate, surcharge, and 4% cess.",
+  },
+] as const
+
 export function HomeCompliancePreview({ navigate }: { navigate: (to: string) => void }) {
   return (
-    <section aria-labelledby="home-compliance-heading" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <Reveal className="grid items-start gap-12 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Statutory Engine</p>
-          <h2 id="home-compliance-heading" className="mt-3 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
-            Indian payroll, built into the core
-          </h2>
-          <p className="mt-4 text-stone-600 leading-relaxed">
-            EPF, ESI, professional tax, TDS and gratuity are versioned rule sets, not formulas buried in code. Each payroll run records the rule version it used, so an HR manager can explain every deduction months later.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-2">
-            {["EPF 12%", "ESIC 0.75% employee", "PT slabs by state", "Old and new tax regimes"].map((chip) => (
-              <span key={chip} className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">{chip}</span>
+    <section aria-labelledby="home-compliance-heading" className="border-t border-stone-200 bg-stone-50/50 py-16 sm:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <Reveal className="grid items-start gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <h2 id="home-compliance-heading" className="text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+              Indian payroll rules, built in
+            </h2>
+            <p className="mt-4 leading-relaxed text-stone-600">
+              EPF, ESIC, professional tax, TDS, and gratuity are pre-configured by state and financial year.
+              Each payroll run saves the rule set it used, so you never have to guess why a number changed.
+            </p>
+            <div className="mt-7">
+              <Button
+                variant="outline"
+                className="border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                onClick={() => navigate("/compliance")}
+              >
+                See compliance details
+              </Button>
+            </div>
+            <p className="mt-4 text-xs text-stone-500">
+              Rates reflect FY 2026-27 notifications. Last reviewed 23 Nov 2026. Verify against the latest EPFO/ESIC circulars before go-live.
+            </p>
+          </div>
+
+          <div className="divide-y divide-stone-200 border-y border-stone-200 bg-white lg:col-span-7">
+            {STATUTORY_ROWS.map((item) => (
+              <div key={item.label} className="grid gap-2 px-5 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-4">
+                <div className="flex items-baseline justify-between gap-2 sm:col-span-4 sm:block">
+                  <p className="text-sm font-semibold text-stone-900">{item.label}</p>
+                  <p className="mt-0.5 font-mono text-xs font-medium text-emerald-800">{item.rate}</p>
+                </div>
+                <p className="text-sm leading-relaxed text-stone-600 sm:col-span-8">{item.detail}</p>
+              </div>
             ))}
           </div>
-          <div className="mt-8">
-            <Button variant="outline" className="border-stone-300 text-stone-700 hover:bg-stone-50" onClick={() => navigate("/compliance")}>
-              Explore compliance <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-          {[
-            { label: "EPF", detail: "12% employee contribution with a ₹15,000 wage ceiling." },
-            { label: "ESIC", detail: "Eligibility at ₹21,000 gross and 0.75% employee contribution." },
-            { label: "Professional tax", detail: "State slabs with a February override where applicable." },
-            { label: "TDS", detail: "Old and new regimes with rebate and cess handling." },
-          ].map((item) => (
-            <div key={item.label} className="rounded-lg border border-stone-200 bg-white p-6">
-              <p className="text-sm font-semibold text-stone-900">{item.label}</p>
-              <p className="mt-2 text-sm text-stone-600">{item.detail}</p>
-            </div>
-          ))}
-        </div>
-      </Reveal>
+        </Reveal>
+      </div>
     </section>
   )
 }

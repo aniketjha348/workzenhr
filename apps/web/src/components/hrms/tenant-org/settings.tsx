@@ -12,10 +12,20 @@ import type { SettingsData } from "./types"
 
 export function SettingsPage() {
   const { data, loading, error, refresh } = useApi<SettingsData>("/api/v1/tenant/settings")
-  const [form, setForm] = useState<{ orgName: string; workHoursPerDay: number; fiscalYearStart: string; address: string; employeeCodePrefix: string } | null>(null)
+  const [form, setForm] = useState<{
+    orgName: string; workHoursPerDay: number; fiscalYearStart: string; address: string; employeeCodePrefix: string
+    gstin: string; gstState: string; allowHolidayPunch: boolean
+    geoLat: string; geoLng: string; geoRadius: string
+  } | null>(null)
   const [saving, setSaving] = useState(false)
   if (data && !form) {
-    setForm({ orgName: data.tenant.name, workHoursPerDay: data.settings.workHoursPerDay || 8, fiscalYearStart: data.settings.fiscalYearStart || "APRIL", address: data.settings.address || "", employeeCodePrefix: data.settings.employeeCodePrefix || "" })
+    const geo = data.settings.geofence || undefined
+    setForm({
+      orgName: data.tenant.name, workHoursPerDay: data.settings.workHoursPerDay || 8, fiscalYearStart: data.settings.fiscalYearStart || "APRIL",
+      address: data.settings.address || "", employeeCodePrefix: data.settings.employeeCodePrefix || "",
+      gstin: data.settings.gstin || "", gstState: data.settings.gstState || "", allowHolidayPunch: data.settings.allowHolidayPunch !== false,
+      geoLat: geo?.latitude != null ? String(geo.latitude) : "", geoLng: geo?.longitude != null ? String(geo.longitude) : "", geoRadius: geo?.radiusMeters != null ? String(geo.radiusMeters) : "",
+    })
   }
   if (loading && !form) return <LoadingRows rows={6} />
   if (error || !form || !data) return <div className="p-6"><EmptyState title={error || "Failed to load"} /></div>
@@ -23,7 +33,14 @@ export function SettingsPage() {
   const save = async () => {
     setSaving(true)
     try {
-      await mutate("/api/v1/tenant/settings", "PATCH", { orgName: form.orgName, workHoursPerDay: form.workHoursPerDay, fiscalYearStart: form.fiscalYearStart, address: form.address, employeeCodePrefix: form.employeeCodePrefix })
+      const geofence = form.geoLat && form.geoLng && form.geoRadius
+        ? { latitude: Number(form.geoLat), longitude: Number(form.geoLng), radiusMeters: Number(form.geoRadius) }
+        : null
+      await mutate("/api/v1/tenant/settings", "PATCH", {
+        orgName: form.orgName, workHoursPerDay: form.workHoursPerDay, fiscalYearStart: form.fiscalYearStart,
+        address: form.address, employeeCodePrefix: form.employeeCodePrefix,
+        gstin: form.gstin || null, gstState: form.gstState || null, allowHolidayPunch: form.allowHolidayPunch, geofence,
+      })
       toast.success("Settings saved")
       refresh()
     } catch (e) {
@@ -50,6 +67,25 @@ export function SettingsPage() {
           </Select>
         </div>
         <div className="space-y-1"><Label>Registered address</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="border-stone-200" /></div>
+
+        <p className="border-t border-stone-100 pt-3 text-xs font-semibold uppercase tracking-wider text-stone-500">GST &amp; billing</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1"><Label>GSTIN</Label><Input value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} className="border-stone-200" placeholder="22AAAAA0000A1Z5" maxLength={15} /></div>
+          <div className="space-y-1"><Label>GST state code</Label><Input value={form.gstState} onChange={(e) => setForm({ ...form, gstState: e.target.value.toUpperCase() })} className="border-stone-200" placeholder="KA / MH / WB" maxLength={2} /></div>
+        </div>
+        <p className="text-xs text-stone-400">Used on subscription invoices. CGST + SGST apply inside your state; IGST applies outside it.</p>
+
+        <p className="border-t border-stone-100 pt-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Attendance controls</p>
+        <label className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
+          <span className="text-stone-600">Allow attendance punches on public holidays</span>
+          <input type="checkbox" checked={form.allowHolidayPunch} onChange={(e) => setForm({ ...form, allowHolidayPunch: e.target.checked })} className="h-4 w-4 accent-emerald-700" />
+        </label>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="space-y-1"><Label>Office latitude</Label><Input value={form.geoLat} onChange={(e) => setForm({ ...form, geoLat: e.target.value })} className="border-stone-200" placeholder="12.9716" inputMode="decimal" /></div>
+          <div className="space-y-1"><Label>Office longitude</Label><Input value={form.geoLng} onChange={(e) => setForm({ ...form, geoLng: e.target.value })} className="border-stone-200" placeholder="77.5946" inputMode="decimal" /></div>
+          <div className="space-y-1"><Label>Radius (metres)</Label><Input value={form.geoRadius} onChange={(e) => setForm({ ...form, geoRadius: e.target.value })} className="border-stone-200" placeholder="200" inputMode="numeric" /></div>
+        </div>
+        <p className="text-xs text-stone-400">When set, mobile punches are rejected outside this radius. Leave all three blank to disable geofencing.</p>
         <div className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
           <span className="flex items-center gap-2 text-stone-600"><Network className="h-4 w-4" />Workspace address</span>
           <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.in</code>

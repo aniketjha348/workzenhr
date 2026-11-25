@@ -7,12 +7,24 @@ export interface EmployeeRow {
   joiningDate: string; employmentStatus: string; employmentType: string; workLocation: string | null
   department: { name: string } | null; designation: { title: string } | null
   manager: { firstName: string; lastName: string } | null
+  exitDate?: string | null; pan?: string | null; uan?: string | null; esiNumber?: string | null
+  bankName?: string | null; bankAccountNumber?: string | null; bankIfsc?: string | null
+  taxRegime?: string; ptState?: string | null
 }
 
 export interface EmpFormData {
   firstName: string; lastName: string; email: string; phone: string; dob: string; gender: string
   departmentId: string; designationId: string; managerId: string; joiningDate: string
   employmentStatus: string; employmentType: string; workLocation: string
+  exitDate: string
+  // statutory & payment identifiers
+  pan: string; uan: string; esiNumber: string
+  bankName: string; bankAccountNumber: string; bankIfsc: string
+  taxRegime: string; ptState: string
 }
 
-export const emptyForm: EmpFormData = { firstName: "", lastName: "", email: "", phone: "", dob: "", gender: "", departmentId: "", designationId: "", managerId: "", joiningDate: "", employmentStatus: "ACTIVE", employmentType: "FULL_TIME", workLocation: "" }
+export const emptyForm: EmpFormData = {
+  firstName: "", lastName: "", email: "", phone: "", dob: "", gender: "", departmentId: "", designationId: "", managerId: "", joiningDate: "",
+  employmentStatus: "ACTIVE", employmentType: "FULL_TIME", workLocation: "", exitDate: "",
+  pan: "", uan: "", esiNumber: "", bankName: "", bankAccountNumber: "", bankIfsc: "", taxRegime: "NEW", ptState: "",
+}

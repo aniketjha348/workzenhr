@@ -24,8 +24,15 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
   const invite = async () => {
     setWorking(true)
     try {
-      const res = await mutate<{ message: string; inviteToken: string }>("/api/v1/tenant/team", "POST", { ...form, employeeId: form.employeeId || null })
-      toast.info("Invitation created", { description: `${res.message} Token: ${res.inviteToken}`, duration: 15000 })
+      const res = await mutate<{ message: string; inviteToken: string; emailSent?: boolean }>("/api/v1/tenant/team", "POST", { ...form, employeeId: form.employeeId || null })
+      if (res.emailSent) {
+        toast.success("Invitation emailed", { description: res.message })
+      } else {
+        // Email is not configured/degraded: surface the single-use link so the
+        // admin can share it instead of silently losing the invitation.
+        const link = `${window.location.origin}/invite/accept?token=${res.inviteToken}`
+        toast.info("Share this invite link", { description: link, duration: 30000 })
+      }
       setInviteOpen(false)
       setForm({ email: "", name: "", role: "EMPLOYEE", employeeId: "" })
       refresh()

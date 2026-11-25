@@ -51,6 +51,10 @@ export function LeavesScreen() {
       Alert.alert("Error", "Select a leave type, dates and provide a reason")
       return
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      Alert.alert("Error", "Dates must be in YYYY-MM-DD format")
+      return
+    }
     if (endDate < startDate) {
       Alert.alert("Error", "End date must be on or after the start date")
       return

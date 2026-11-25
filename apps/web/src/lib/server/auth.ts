@@ -3,7 +3,7 @@
 // Platform admins and tenant users are SEPARATE identities (separate tables,
 // separate session kinds) and are never interchangeable.
 // ---------------------------------------------------------------------------
-import { randomBytes } from "crypto"
+import { createHash, randomBytes } from "crypto"
 import { platformDb } from "@/lib/db"
 import { verifyPassword } from "./passwords"
 import { classifyHost, HOST_HEADER, type HostKind } from "@/lib/host"
@@ -11,6 +11,10 @@ import { AUTH_SESSION_TTL_DAYS, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT
 
 export const SESSION_COOKIE = "mhr_session"
 const SESSION_TTL_DAYS = AUTH_SESSION_TTL_DAYS
+
+function hashSessionToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex")
+}
 
 export interface PlatformCtx {
   kind: "PLATFORM"
@@ -30,23 +34,31 @@ export type AuthCtx = PlatformCtx | TenantCtx
 
 export async function createSession(kind: "PLATFORM" | "TENANT", userId: string, ip?: string, userAgent?: string) {
   const token = randomBytes(32).toString("hex")
+  const tokenHash = hashSessionToken(token)
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 86400000)
   await platformDb.authSession.create({
-    data: { token, kind, platformUserId: kind === "PLATFORM" ? userId : null, tenantUserId: kind === "TENANT" ? userId : null, expiresAt, ip, userAgent },
+    data: { token: tokenHash, kind, platformUserId: kind === "PLATFORM" ? userId : null, tenantUserId: kind === "TENANT" ? userId : null, expiresAt, ip, userAgent },
   })
   return { token, expiresAt }
 }
 
 export async function destroySession(token: string) {
-  await platformDb.authSession.deleteMany({ where: { token } })
+  await platformDb.authSession.deleteMany({ where: { token: hashSessionToken(token) } })
+}
+
+export function extractSessionToken(req: Request): string | null {
+  const cookieHeader = req.headers.get("cookie") || ""
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`))
+  if (match?.[1]) return match[1]
+  const authHeader = req.headers.get("authorization") || ""
+  const bearer = authHeader.match(/^Bearer\s+(.+)$/i)
+  return bearer?.[1]?.trim() || null
 }
 
 export async function getAuth(req: Request): Promise<AuthCtx | null> {
-  const cookieHeader = req.headers.get("cookie") || ""
-  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`))
-  if (!match) return null
-  const token = match[1]
-  const session = await platformDb.authSession.findUnique({ where: { token } })
+  const token = extractSessionToken(req)
+  if (!token) return null
+  const session = await platformDb.authSession.findUnique({ where: { token: hashSessionToken(token) } })
   if (!session || session.expiresAt < new Date()) {
     if (session) await destroySession(token)
     return null
@@ -81,7 +93,8 @@ export function safeJson(s: string | null | undefined): Record<string, unknown> 
  * works — classifyHost parses hostnames identically).
  */
 export function resolveVirtualHost(req: Request): HostKind {
-  const transport = req.headers.get(HOST_HEADER) || req.headers.get("host")
+  const allowVirtualHeader = process.env.NODE_ENV !== "production" || process.env.ALLOW_VIRTUAL_HOST_HEADER === "true"
+  const transport = (allowVirtualHeader ? req.headers.get(HOST_HEADER) : null) || req.headers.get("host")
   return classifyHost(transport)
 }
 
@@ -114,15 +127,9 @@ export async function loginTenantUser(email: string, password: string, workspace
     const candidates = await platformDb.tenantUser.findMany({ where: { email, tenantId: tenant.id }, include: { tenant: true } })
     u = candidates[0] || null
   } else {
-    // When no workspaceSlug is specified (e.g. legacy direct test), check active tenants
-    const tenants = await platformDb.tenant.findMany({ where: { status: "ACTIVE" } })
-    for (const t of tenants) {
-      const candidates = await platformDb.tenantUser.findMany({ where: { email, tenantId: t.id }, include: { tenant: true } })
-      if (candidates.length > 0) {
-        u = candidates[0]
-        break
-      }
-    }
+    // No workspace context: refuse rather than scanning every tenant (cross-tenant
+    // ambiguity + O(N) scan). Callers must supply a host-derived or explicit slug.
+    return { ok: false, reason: "INVALID" }
   }
 
   if (!u || !verifyPassword(password, u.passwordHash)) return { ok: false, reason: "INVALID" }

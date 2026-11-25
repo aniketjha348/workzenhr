@@ -8,7 +8,7 @@ function canAccess(doc: { accessLevel: string; employeeId: string | null }, role
   if (role === "HR_MANAGER" || role === "PAYROLL_ADMIN") return doc.accessLevel !== "ADMIN_ONLY"
   if (role === "DEPT_MANAGER" || role === "TEAM_LEAD") return ["MANAGER", "SELF"].includes(doc.accessLevel)
   if (role === "EMPLOYEE" || role === "RECRUITER") {
-    return doc.accessLevel === "SELF" && doc.employeeId !== null && doc.employeeId === employeeId
+    return doc.accessLevel === "SELF" && (doc.employeeId === null || doc.employeeId === employeeId)
   }
   return false
 }
@@ -34,6 +34,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
       "Content-Type": doc.mimeType || "application/octet-stream",
       "Content-Length": String(data.byteLength),
       "Content-Disposition": `attachment; filename="${doc.name.replace(/["\r\n]/g, "")}${doc.mimeType === "text/plain" ? ".txt" : ""}"`,
+      "X-Content-Type-Options": "nosniff",
     },
   })
 })

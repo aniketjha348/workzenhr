@@ -24,16 +24,24 @@ export interface AuthSession {
   tenant: SessionTenant
 }
 
+import { Platform } from "react-native"
+
 // Default base URL:
 // For iOS Simulator: http://localhost:3000
 // For Android Emulator: http://10.0.2.2:3000
 // For Physical Device: Use LAN IP (e.g. http://192.168.1.100:3000) or production domain
 // Base URL is the API origin; every endpoint below already includes /api/v1.
-export let API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://localhost:3000" : "https://workzenhr.in")).replace(/\/+$/, "")
+const DEV_DEFAULT_URL = Platform.OS === "android" ? "http://10.0.2.2:3000" : "http://localhost:3000"
+export let API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? DEV_DEFAULT_URL : "https://workzenhr.in")).replace(/\/+$/, "")
 const ROOT_DOMAIN = (process.env.EXPO_PUBLIC_ROOT_DOMAIN || "workzenhr.in").replace(/^https?:\/\//, "").replace(/\/+$/, "")
 
 let currentToken: string | null = null
 let currentWorkspace = ""
+let unauthorizedHandler: (() => void) | null = null
+
+export function setOnUnauthorized(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
 
 export function setApiConfig(baseUrl: string = API_BASE_URL, workspace: string = currentWorkspace) {
   API_BASE_URL = baseUrl.replace(/\/+$/, "")
@@ -54,7 +62,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
-    "x-workzenhr-host": `${currentWorkspace}.${ROOT_DOMAIN}`,
+    ...(currentWorkspace ? { "x-workzenhr-host": `${currentWorkspace}.${ROOT_DOMAIN}` } : {}),
     // Tells the backend this is a native client: auth responses include the
     // session token in the body (RN fetch does not persist httpOnly cookies).
     "x-workzen-client": "mobile",
@@ -63,17 +71,40 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   if (currentToken) {
     headers["Authorization"] = `Bearer ${currentToken}`
-    headers["Cookie"] = `mhr_session=${currentToken}`
   }
 
-  const res = await fetch(url, { ...options, headers })
-  const json = await res.json()
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15000)
+  try {
+    const res = await fetch(url, { ...options, headers, signal: options.signal ?? controller.signal })
+    const text = await res.text()
+    let json: Record<string, unknown> = {}
+    if (text) {
+      try {
+        json = JSON.parse(text) as Record<string, unknown>
+      } catch {
+        if (!res.ok) throw new Error(`Request failed with status ${res.status}`)
+      }
+    }
 
-  if (!res.ok) {
-    throw new Error(json.error || json.message || `Request failed with status ${res.status}`)
+    if (res.status === 401 && currentToken) {
+      unauthorizedHandler?.()
+    }
+
+    if (!res.ok) {
+      const msg = (typeof json.error === "string" && json.error) || (typeof json.message === "string" && json.message) || `Request failed with status ${res.status}`
+      throw new Error(msg)
+    }
+
+    return json as T
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("Request timed out. Please check your connection and try again.")
+    }
+    throw err
+  } finally {
+    clearTimeout(timeout)
   }
-
-  return json as T
 }
 
 // ---------------- API Methods ----------------

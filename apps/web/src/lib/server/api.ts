@@ -8,6 +8,7 @@ import { getAuth, resolveVirtualHost, type PlatformCtx, type TenantCtx } from ".
 import { can, type Permission } from "@/lib/rbac"
 import { runWithTenantContext } from "./tenant-context"
 import { moduleForPermission, effectiveModulesForPlan, cheapestPlanWithModule, MODULES } from "@/lib/plans"
+import { reconcileSubscription } from "./subscription-lifecycle"
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message) }
@@ -73,23 +74,11 @@ export async function requireTenant(req: Request, perm?: Permission): Promise<Te
   if (ctx.kind !== "TENANT") throw new ApiError(403, "Tenant workspace access required", "FORBIDDEN")
   if (perm && !can(ctx.user.role, perm)) throw new ApiError(403, `You do not have permission for this action (${perm})`, "NO_PERMISSION")
   // Plan-module gating: paid modules (payroll processing, ATS, performance,
-  // reports/audit) require a plan that includes them. Trials get everything;
-  // ESS payslip reading (payroll:read) is never gated.
+  // reports/audit, shifts) require a plan that includes them. Trials get
+  // everything; ESS payslip reading (payroll:read) is never gated.
   if (perm) {
     const requiredModule = moduleForPermission(perm)
-    if (requiredModule) {
-      const sub = await db.subscription.findFirst({ where: { tenantId: ctx.tenant.id }, include: { plan: { select: { code: true } } } })
-      const modules = effectiveModulesForPlan(sub?.plan?.code ?? null, sub?.status)
-      if (!modules.includes(requiredModule)) {
-        const moduleDef = MODULES.find((m) => m.key === requiredModule)
-        const upgrade = cheapestPlanWithModule(requiredModule)
-        throw new ApiError(
-          402,
-          `${moduleDef?.name ?? requiredModule} is not included in your current plan.${upgrade ? ` Upgrade to ${upgrade.name} (₹${upgrade.priceMonthly}/employee/month) to enable it.` : ""}`,
-          "PLAN_MODULE_REQUIRED",
-        )
-      }
-    }
+    if (requiredModule) await assertPlanModule(ctx, requiredModule)
   }
   // Host binding: the session is only valid on its own workspace subdomain.
   // A cookie stolen from another host (or a user hopping hosts) is rejected here.
@@ -118,6 +107,46 @@ export async function requireTenant(req: Request, perm?: Permission): Promise<Te
  * (slug header/query/param), it must MATCH the server-resolved tenant.
  * The tenantId used for scoping always comes from the session, never the client.
  */
+type SubscriptionForGating = {
+  status: string
+  trialEndsAt: Date | null
+  renewsAt: Date | null
+  pastDueSince: Date | null
+  cancelledAt: Date | null
+}
+
+function needsReconcile(sub: SubscriptionForGating, now = new Date()): boolean {
+  return Boolean(
+    (sub.status === "TRIALING" && sub.trialEndsAt && sub.trialEndsAt <= now) ||
+      (sub.status === "ACTIVE" && sub.renewsAt && sub.renewsAt <= now) ||
+      (sub.status === "ACTIVE" && sub.cancelledAt && sub.renewsAt && sub.renewsAt <= now) ||
+      (sub.status === "PAST_DUE" && sub.pastDueSince && sub.pastDueSince.getTime() + 30 * 86_400_000 <= now.getTime()),
+  )
+}
+
+/**
+ * Enforces that the tenant's current plan includes a module. Applies due
+ * subscription lifecycle transitions first (trial/renewal expiry) so gating
+ * reflects the real state even without a scheduler running.
+ */
+export async function assertPlanModule(ctx: TenantCtx, moduleKey: string) {
+  const load = () => db.subscription.findFirst({ where: { tenantId: ctx.tenant.id }, include: { plan: { select: { code: true } } } })
+  let sub = await load()
+  if (sub && needsReconcile(sub)) {
+    await reconcileSubscription(ctx.tenant.id)
+    sub = await load()
+  }
+  const modules = effectiveModulesForPlan(sub?.plan?.code ?? null, sub?.status)
+  if (modules.includes(moduleKey)) return
+  const moduleDef = MODULES.find((m) => m.key === moduleKey)
+  const upgrade = cheapestPlanWithModule(moduleKey)
+  throw new ApiError(
+    402,
+    `${moduleDef?.name ?? moduleKey} is not included in your current plan.${upgrade ? ` Upgrade to ${upgrade.name} (₹${upgrade.priceMonthly}/employee/month) to enable it.` : ""}`,
+    "PLAN_MODULE_REQUIRED",
+  )
+}
+
 export function assertTenantMatch(ctx: TenantCtx, clientSlugOrId?: string | null) {
   if (!clientSlugOrId) return
   if (clientSlugOrId !== ctx.tenant.slug && clientSlugOrId !== ctx.tenant.id) {

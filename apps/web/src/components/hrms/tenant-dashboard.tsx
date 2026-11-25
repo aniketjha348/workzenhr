@@ -14,7 +14,7 @@ import { InsightCard } from "@/components/hrms/tenant-dashboard/insight-card"
 
 interface DashData {
   org: { name: string; slug: string }
-  today: { date: string; present: number; absent: number; onLeave: number; notMarked: number; total: number; attendanceRate: number }
+  today: { date: string; present: number; absent: number; onLeave: number; notMarked: number; total: number; attendanceRate: number; isWeekend: boolean }
   pendingApprovals: { leaves: number; interviews: number }
   pendingLeaveRequests: Array<{ id: string; employee: { firstName: string; lastName: string; employeeCode: string }; leaveType: { name: string; code: string }; startDate: string; days: number }>
   birthdays: Array<{ id: string; name: string; code: string; date: string; inDays: number | null; department: string | null }>
@@ -52,7 +52,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
   const actions: PriorityAction[] = []
   if (data.pendingApprovals.leaves > 0) actions.push({ id: "leave", icon: UserCheck, title: "Leave approvals", detail: `${data.pendingApprovals.leaves} request${data.pendingApprovals.leaves === 1 ? "" : "s"} waiting on you`, count: data.pendingApprovals.leaves, tone: "amber", onClick: () => go("leave") })
   if (data.pendingApprovals.interviews > 0) actions.push({ id: "interviews", icon: CalendarDays, title: "Interviews to review", detail: `${data.pendingApprovals.interviews} scheduled interview${data.pendingApprovals.interviews === 1 ? "" : "s"}`, count: data.pendingApprovals.interviews, tone: "emerald", onClick: () => go("recruitment") })
-  if (t.notMarked > 0) actions.push({ id: "attendance", icon: ClipboardCheck, title: "Attendance not marked", detail: `${t.notMarked} employee${t.notMarked === 1 ? "" : "s"} without a punch today`, count: t.notMarked, tone: "rose", onClick: () => go("attendance") })
+  if (t.notMarked > 0 && !t.isWeekend) actions.push({ id: "attendance", icon: ClipboardCheck, title: "Attendance not marked", detail: `${t.notMarked} employee${t.notMarked === 1 ? "" : "s"} without a punch today`, count: t.notMarked, tone: "rose", onClick: () => go("attendance") })
   if (data.payroll && data.payroll.status === "DRAFT") actions.push({ id: "payroll", icon: Wallet, title: "Payroll draft ready", detail: `${periodLabel(data.payroll.period)} · ${money(data.payroll.totalNet)} net`, tone: "amber", onClick: () => go("payroll") })
 
   return (
@@ -69,7 +69,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
           <InsightCard label="Headcount" value={t.total} hint="Active employees" icon={Users} onClick={() => go("employees")} />
           <InsightCard label="Attendance" value={`${t.attendanceRate}%`} hint="14-day attendance rate" icon={Activity} tone="positive" onClick={() => go("attendance")} />
           <InsightCard label="On leave" value={t.onLeave} hint="Approved leave today" icon={CalendarDays} onClick={() => go("leave")} />
-          <InsightCard label="Not marked" value={t.notMarked} hint={t.notMarked > 0 ? "Needs attention" : "All marked"} icon={ClipboardCheck} tone={t.notMarked > 0 ? "warning" : "default"} onClick={() => go("attendance")} />
+          <InsightCard label="Not marked" value={t.notMarked} hint={t.isWeekend ? "Weekend" : t.notMarked > 0 ? "Needs attention" : "All marked"} icon={ClipboardCheck} tone={t.notMarked > 0 && !t.isWeekend ? "warning" : "default"} onClick={() => go("attendance")} />
         </div>
       </section>
 

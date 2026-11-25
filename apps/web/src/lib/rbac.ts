@@ -35,25 +35,27 @@ const MATRIX: Record<Role, Permission[]> = {
   ],
   HR_MANAGER: [
     "dashboard:view", "employees:read", "employees:write", "org:read",
-    "attendance:read", "attendance:write", "leave:read", "leave:manage", "leave:approve",
+    "attendance:read", "attendance:write", "leave:read", "leave:manage", "leave:request", "leave:approve",
     "recruitment:read", "recruitment:manage", "performance:read", "performance:manage",
     "announcements:read", "announcements:manage", "documents:read", "documents:manage", "reports:read",
   ],
   DEPT_MANAGER: [
-    "dashboard:view", "employees:read", "org:read", "attendance:read",
-    "leave:read", "leave:approve", "performance:read", "performance:manage",
+    "dashboard:view", "employees:read", "org:read", "attendance:read", "attendance:write",
+    "leave:read", "leave:request", "leave:approve", "performance:read", "performance:manage",
     "announcements:read", "documents:read", "reports:read",
   ],
   TEAM_LEAD: [
-    "dashboard:view", "employees:read", "org:read", "attendance:read",
-    "leave:read", "leave:approve", "performance:read", "announcements:read", "documents:read",
+    "dashboard:view", "employees:read", "org:read", "attendance:read", "attendance:write",
+    "leave:read", "leave:request", "leave:approve", "performance:read", "announcements:read", "documents:read",
   ],
   PAYROLL_ADMIN: [
     "dashboard:view", "employees:read", "org:read", "attendance:read",
+    "leave:read", "leave:request",
     "payroll:read", "payroll:manage", "reports:read", "audit:read",
   ],
   RECRUITER: [
     "dashboard:view", "employees:read", "org:read",
+    "leave:read", "leave:request",
     "recruitment:read", "recruitment:manage", "announcements:read", "documents:read",
   ],
   EMPLOYEE: [

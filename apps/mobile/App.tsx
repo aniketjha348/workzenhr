@@ -9,7 +9,7 @@ import {
   Platform,
   ActivityIndicator,
 } from "react-native"
-import { api, AuthSession, API_BASE_URL, getApiWorkspace, setApiConfig, setAuthToken } from "./src/lib/api"
+import { api, AuthSession, API_BASE_URL, getApiWorkspace, setApiConfig, setAuthToken, setOnUnauthorized } from "./src/lib/api"
 import { clearSession, loadSession, saveSession, type StoredSession } from "./src/lib/session-storage"
 import { LoginScreen } from "./src/screens/LoginScreen"
 import { HomeScreen } from "./src/screens/HomeScreen"
@@ -67,9 +67,21 @@ export default function App() {
     try { await api.logout() } catch { /* clear local session regardless */ }
     try { await clearSession() } catch { /* noop */ }
     setAuthToken(null)
+    setApiConfig(undefined, "")
     setSession(null)
     setActiveTab("home")
   }
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      void clearSession().catch(() => {})
+      setAuthToken(null)
+      setApiConfig(undefined, "")
+      setSession(null)
+      setActiveTab("home")
+    })
+    return () => setOnUnauthorized(null)
+  }, [])
 
   if (restoring) {
     return (

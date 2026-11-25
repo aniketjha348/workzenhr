@@ -32,6 +32,8 @@ export async function cleanPreviousData() {
   await db.employee.deleteMany()
   await db.designation.deleteMany()
   await db.department.deleteMany()
+  await db.otpCode.deleteMany()
+  await db.paymentOrder.deleteMany()
   await db.tenant.deleteMany()
 }
 

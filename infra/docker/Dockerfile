@@ -66,7 +66,7 @@ ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholde
 # with --build-arg NEXT_PUBLIC_APP_ROOT_DOMAIN=workzenhr.in.
 ARG NEXT_PUBLIC_APP_ROOT_DOMAIN=localhost:3000
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
-ARG NEXT_PUBLIC_OTP_DEMO_MODE=true
+ARG NEXT_PUBLIC_OTP_DEMO_MODE=false
 ENV NEXT_PUBLIC_APP_ROOT_DOMAIN=${NEXT_PUBLIC_APP_ROOT_DOMAIN}
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
 ENV NEXT_PUBLIC_OTP_DEMO_MODE=${NEXT_PUBLIC_OTP_DEMO_MODE}
@@ -123,7 +123,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 # Generated Prisma client and runtime dependencies are included in standalone output.
 
 # Writable storage for explicit local-development document fallback
-RUN mkdir -p /app/apps/web/db/storage && chown -R nextjs:nodejs /app/apps/web/db
+RUN mkdir -p /app/db/storage /app/apps/web/db/storage && chown -R nextjs:nodejs /app/db /app/apps/web/db
 
 # Drop root privileges
 USER nextjs

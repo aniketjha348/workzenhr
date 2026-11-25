@@ -10,30 +10,31 @@ export default function GlobalError({
   reset: () => void
 }) {
   useEffect(() => {
-    console.error("[WorkZenHR Global Fatal Error]", error)
+    console.error("[WorkZenHR] fatal error", error)
   }, [error])
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans antialiased">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-6 shadow-2xl">
-          <div className="w-12 h-12 mx-auto rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 font-bold text-xl">
+      <body className="flex min-h-screen items-center justify-center bg-stone-50 p-4 font-sans text-stone-900 antialiased">
+        <div className="w-full max-w-md rounded-lg border border-stone-200 bg-white p-8 text-center">
+          <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-sm font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
             !
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-xl font-bold text-white">System Error</h1>
-            <p className="text-sm text-slate-400">
-              A critical failure occurred. Please reload the application or contact support.
+          </span>
+          <h1 className="mt-5 text-xl font-semibold tracking-tight">The app could not start</h1>
+          <p className="mt-2 text-sm leading-relaxed text-stone-600">
+            A critical error stopped this page from loading. Reloading is safe and will not change your data.
+          </p>
+          {error.digest && (
+            <p className="mt-3 inline-block rounded border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-500">
+              Reference {error.digest}
             </p>
-          </div>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => reset()}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm transition-all shadow-lg"
-            >
-              Reload Application
-            </button>
-          </div>
+          )}
+          <button
+            onClick={reset}
+            className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-emerald-700 px-5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
+          >
+            Reload application
+          </button>
         </div>
       </body>
     </html>

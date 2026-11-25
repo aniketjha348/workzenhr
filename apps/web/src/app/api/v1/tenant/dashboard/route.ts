@@ -1,98 +1,141 @@
 import { db } from "@/lib/db"
-import { ok, requireTenant, route, pageParams } from "@/lib/server/api"
+import { ok, requireTenant, route } from "@/lib/server/api"
+import { can } from "@/lib/rbac"
+import { localNow } from "@/lib/time-ist"
 
-function daysUntilNextBirthday(dobStr: string): number | null {
+const ACTIVE_STATUSES = ["ACTIVE", "PROBATION", "NOTICE_PERIOD"] as const
+
+function daysUntilNextBirthday(dobStr: string, todayStr: string): number | null {
   if (!dobStr) return null
   const dob = new Date(dobStr)
-  if (isNaN(dob.getTime())) return null
-  const now = new Date()
-  let next = new Date(now.getFullYear(), dob.getMonth(), dob.getDate())
-  if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) next = new Date(now.getFullYear() + 1, dob.getMonth(), dob.getDate())
-  return Math.round((next.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000)
+  if (Number.isNaN(dob.getTime())) return null
+  const base = new Date(`${todayStr}T00:00:00Z`)
+  let next = new Date(Date.UTC(base.getUTCFullYear(), dob.getUTCMonth(), dob.getUTCDate()))
+  if (next < base) next = new Date(Date.UTC(base.getUTCFullYear() + 1, dob.getUTCMonth(), dob.getUTCDate()))
+  return Math.round((next.getTime() - base.getTime()) / 86_400_000)
 }
 
 function daysSinceJoining(joinStr: string): number | null {
-  const j = new Date(joinStr)
-  if (isNaN(j.getTime())) return null
-  return Math.round((Date.now() - j.getTime()) / 86400000)
+  const joined = new Date(joinStr)
+  if (Number.isNaN(joined.getTime())) return null
+  return Math.round((Date.now() - joined.getTime()) / 86_400_000)
 }
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "dashboard:view")
   const tid = ctx.tenant.id
-  const todayStr = new Date().toISOString().slice(0, 10)
+  // "Today" must be the workspace's today, not the server's UTC date.
+  const local = localNow(ctx.tenant.timezone)
+  const todayStr = local.date
+  const monthStr = todayStr.slice(0, 7)
+  const rateFrom = new Date(Date.parse(`${todayStr}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
 
-  const [totalEmployees, todayRecords, pendingLeaveList, pendingLeaves, deptCounts, jobs, appsByStage, recentActivities, nextPayrollRun, upcomingHolidays, pendingInterviews, leaveTypeRows] = await Promise.all([
-    db.employee.count({ where: { tenantId: tid, deletedAt: null } }),
+  const [activeEmployees, todayRecords, pendingLeaveList, pendingLeaves, deptCounts, jobs, appsByStage, recentActivities, nextPayrollRun, upcomingHolidays, pendingInterviews, leaveTypeRows, recent] = await Promise.all([
+    db.employee.findMany({
+      where: { tenantId: tid, deletedAt: null, employmentStatus: { in: [...ACTIVE_STATUSES] } },
+      select: { id: true },
+    }),
     db.attendanceRecord.findMany({ where: { tenantId: tid, date: todayStr } }),
     db.leaveRequest.findMany({ where: { tenantId: tid, status: "PENDING" }, include: { employee: { select: { firstName: true, lastName: true, employeeCode: true } }, leaveType: { select: { name: true, code: true } } }, orderBy: { createdAt: "asc" } }),
     db.leaveRequest.count({ where: { tenantId: tid, status: "PENDING" } }),
-    db.employee.groupBy({ by: ["departmentId"], where: { tenantId: tid, deletedAt: null }, _count: { _all: true } }),
+    db.employee.groupBy({ by: ["departmentId"], where: { tenantId: tid, deletedAt: null, employmentStatus: { in: [...ACTIVE_STATUSES] } }, _count: { _all: true } }),
     db.jobOpening.findMany({ where: { tenantId: tid } }),
     db.application.groupBy({ by: ["stage"], where: { tenantId: tid }, _count: { _all: true } }),
     db.tenantAuditLog.findMany({ where: { tenantId: tid }, orderBy: { createdAt: "desc" }, take: 8 }),
-    db.payrollRun.findFirst({ where: { tenantId: tid, period: new Date().toISOString().slice(0, 7) } }),
+    db.payrollRun.findFirst({ where: { tenantId: tid, period: monthStr } }),
     db.holiday.findMany({ where: { tenantId: tid, date: { gte: todayStr } }, orderBy: { date: "asc" }, take: 4 }),
     db.interview.count({ where: { tenantId: tid, status: "SCHEDULED" } }),
     db.leaveType.findMany({ where: { tenantId: tid }, orderBy: { createdAt: "asc" } }),
+    db.attendanceRecord.findMany({ where: { tenantId: tid, date: { gte: rateFrom, lte: todayStr } } }),
   ])
 
-  const present = todayRecords.filter((r) => r.status === "PRESENT" || r.status === "LATE" || r.status === "HALF_DAY").length
-  const onLeave = todayRecords.filter((r) => r.status === "LEAVE").length
-  const absent = todayRecords.filter((r) => r.status === "ABSENT").length
-  const notMarked = Math.max(0, totalEmployees - todayRecords.length)
+  const activeIds = new Set(activeEmployees.map((employee) => employee.id))
+  const totalEmployees = activeIds.size
+  const activeToday = todayRecords.filter((record) => activeIds.has(record.employeeId))
 
-  // attendance rate over last 14 days (workdays only)
-  const recent = await db.attendanceRecord.findMany({ where: { tenantId: tid, date: { gte: new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10) } } })
-  const marked = recent.filter((r) => r.status !== "WEEKEND" && r.status !== "HOLIDAY")
-  const presentCount = marked.filter((r) => r.status !== "ABSENT").length
-  const attendanceRate = marked.length > 0 ? Math.round((presentCount / marked.length) * 100) : 0
+  const present = activeToday.filter((r) => r.status === "PRESENT" || r.status === "LATE" || r.status === "HALF_DAY").length
+  const onLeave = activeToday.filter((r) => r.status === "LEAVE").length
+  const absent = activeToday.filter((r) => r.status === "ABSENT").length
+  const notMarked = Math.max(0, totalEmployees - activeToday.length)
 
-  // birthdays & anniversaries within 14 days
-  const employees = await db.employee.findMany({ where: { tenantId: tid, deletedAt: null, employmentStatus: { not: "EXITED" } }, select: { id: true, firstName: true, lastName: true, employeeCode: true, dob: true, joiningDate: true, departmentId: true } })
+  // Attendance rate over the last 14 days: present days ÷ marked working days.
+  // Leave and absence both count as not attended; weekends/holidays are excluded.
+  const marked = recent.filter((r) => activeIds.has(r.employeeId) && r.status !== "WEEKEND" && r.status !== "HOLIDAY")
+  const attended = marked.filter((r) => r.status === "PRESENT" || r.status === "LATE" || r.status === "HALF_DAY").length
+  const attendanceRate = marked.length > 0 ? Math.round((attended / marked.length) * 100) : 0
+
+  const employees = await db.employee.findMany({
+    where: { tenantId: tid, deletedAt: null, employmentStatus: { notIn: ["EXITED", "TERMINATED"] } },
+    select: { id: true, firstName: true, lastName: true, employeeCode: true, dob: true, joiningDate: true, departmentId: true },
+  })
   const depts = await db.department.findMany({ where: { tenantId: tid } })
-  const deptMap = new Map(depts.map((dd) => [dd.id, dd.name]))
+  const deptMap = new Map(depts.map((department) => [department.id, department.name]))
+  // All birthday/anniversary math runs on date-only UTC values so a server in
+  // UTC and an employee in IST cannot disagree about "today".
+  const todayMidnight = new Date(`${todayStr}T00:00:00Z`)
+
   const birthdays = employees
-    .map((e) => ({ e, days: daysUntilNextBirthday(e.dob || "") }))
-    .filter((x) => x.days !== null && x.days <= 14)
-    .sort((a, b) => a.days! - b.days!)
+    .map((employee) => ({ employee, days: daysUntilNextBirthday(employee.dob || "", todayStr) }))
+    .filter((row) => row.days !== null && row.days <= 14)
+    .sort((a, b) => (a.days as number) - (b.days as number))
     .slice(0, 6)
-    .map((x) => ({ id: x.e.id, name: `${x.e.firstName} ${x.e.lastName}`, code: x.e.employeeCode, date: x.e.dob, inDays: x.days, department: x.e.departmentId ? deptMap.get(x.e.departmentId) : null }))
+    .map((row) => ({
+      id: row.employee.id,
+      name: `${row.employee.firstName} ${row.employee.lastName}`,
+      code: row.employee.employeeCode,
+      date: row.employee.dob,
+      inDays: row.days,
+      department: row.employee.departmentId ? deptMap.get(row.employee.departmentId) : null,
+    }))
+
   const anniversaries = employees
-    .map((e) => {
-      const since = daysSinceJoining(e.joiningDate)
+    .map((employee) => {
+      const since = daysSinceJoining(employee.joiningDate)
       if (since === null || since < 330) return null
-      const years = Math.floor(since / 365)
-      const dob = new Date(e.joiningDate)
-      const next = new Date(dob)
-      next.setFullYear(new Date().getFullYear() + (new Date(dob) > new Date() ? 0 : 1))
-      const inDays = Math.round((next.getTime() - Date.now()) / 86400000)
-      return inDays <= 14 && inDays >= 0 ? { id: e.id, name: `${e.firstName} ${e.lastName}`, code: e.employeeCode, date: e.joiningDate, years, inDays } : null
+      const joined = new Date(employee.joiningDate)
+      // Next anniversary of the joining date (this year or next).
+      const next = new Date(Date.UTC(todayMidnight.getUTCFullYear(), joined.getUTCMonth(), joined.getUTCDate()))
+      if (Number.isNaN(next.getTime())) return null
+      if (next < todayMidnight) next.setUTCFullYear(todayMidnight.getUTCFullYear() + 1)
+      const inDays = Math.round((next.getTime() - todayMidnight.getTime()) / 86_400_000)
+      if (inDays < 0 || inDays > 14) return null
+      return {
+        id: employee.id,
+        name: `${employee.firstName} ${employee.lastName}`,
+        code: employee.employeeCode,
+        date: employee.joiningDate,
+        years: next.getUTCFullYear() - joined.getUTCFullYear(),
+        inDays,
+      }
     })
-    .filter(Boolean)
+    .filter((row): row is NonNullable<typeof row> => Boolean(row))
     .slice(0, 6)
 
-  const deptStats = depts.map((dd) => ({
-    id: dd.id, name: dd.name,
-    count: deptCounts.find((c) => c.departmentId === dd.id)?._count._all || 0,
+  const deptStats = depts.map((department) => ({
+    id: department.id,
+    name: department.name,
+    count: deptCounts.find((count) => count.departmentId === department.id)?._count._all || 0,
   }))
 
-  const stageBreakup = appsByStage.map((s) => ({ stage: s.stage, count: s._count._all }))
-  const openJobs = jobs.filter((j) => j.status === "OPEN").length
-  const canSeeLeaveApprovals = ctx.user.role !== "EMPLOYEE"
+  const stageBreakup = appsByStage.map((stage) => ({ stage: stage.stage, count: stage._count._all }))
+  const openJobs = jobs.filter((job) => job.status === "OPEN").length
+  const canSeeLeaveApprovals = can(ctx.user.role, "leave:approve")
+  const canSeeRecruitment = can(ctx.user.role, "recruitment:read")
+  const canSeeAudit = can(ctx.user.role, "audit:read")
   const isPayrollStaff = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN", "HR_MANAGER"].includes(ctx.user.role)
 
-  void pageParams
   return ok({
     org: { name: ctx.tenant.name, slug: ctx.tenant.slug },
-    today: { date: todayStr, present, absent, onLeave, notMarked, total: totalEmployees, attendanceRate },
-    pendingApprovals: { leaves: canSeeLeaveApprovals ? pendingLeaves : 0, interviews: canSeeLeaveApprovals ? pendingInterviews : 0 },
+    today: { date: todayStr, present, absent, onLeave, notMarked, total: totalEmployees, attendanceRate, isWeekend: local.day === 0 || local.day === 6 },
+    pendingApprovals: { leaves: canSeeLeaveApprovals ? pendingLeaves : 0, interviews: canSeeRecruitment ? pendingInterviews : 0 },
     pendingLeaveRequests: canSeeLeaveApprovals ? pendingLeaveList.slice(0, 5) : [],
-    birthdays, anniversaries, deptStats,
-    recruitment: canSeeLeaveApprovals ? { openJobs, totalJobs: jobs.length, stageBreakup } : null,
+    birthdays,
+    anniversaries,
+    deptStats,
+    recruitment: canSeeRecruitment ? { openJobs, totalJobs: jobs.length, stageBreakup } : null,
     payroll: isPayrollStaff && nextPayrollRun ? { period: nextPayrollRun.period, status: nextPayrollRun.status, totalNet: nextPayrollRun.totalNet } : null,
     upcomingHolidays,
-    recentActivities: canSeeLeaveApprovals ? recentActivities.map((a) => ({ ...a, meta: a.meta ? JSON.parse(a.meta) : null })) : [],
+    recentActivities: canSeeAudit ? recentActivities.map((activity) => ({ ...activity, meta: activity.meta ? JSON.parse(activity.meta) : null })) : [],
     leaveTypes: leaveTypeRows,
   })
 })

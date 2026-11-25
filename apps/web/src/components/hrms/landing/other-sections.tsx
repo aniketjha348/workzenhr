@@ -48,42 +48,45 @@ export function IndustriesSection() {
 
 export function IntegrationsSection({ openDemo }: { openDemo?: () => void } = {}) {
   return (
-    <section id="integrations" aria-labelledby="integrations-heading" className="scroll-mt-20 border-y border-stone-100 bg-stone-50/60 py-14 sm:py-16">
+    <section id="integrations" aria-labelledby="integrations-heading" className="scroll-mt-20 border-t border-stone-200 bg-white py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHeading
-          id="integrations-heading"
-          eyebrow="Integrations"
-          title="Plays well with your stack"
-          description="Mobile punches, payments, CSV and a documented REST API connect WorkZenHR to the tools your company already uses."
-        />
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <SectionHeading
+            id="integrations-heading"
+            title="Built to fit your existing workflow"
+            description="Import spreadsheets, capture mobile check-ins, handle billing, or connect external tools through the API."
+          />
+          {openDemo && (
+            <Button variant="outline" className="w-fit shrink-0 border-stone-300 text-stone-700 hover:bg-stone-50" onClick={openDemo}>
+              <Video className="mr-2 h-4 w-4 text-emerald-800" />
+              Book a walkthrough
+            </Button>
+          )}
+        </div>
 
-        <div className="mt-9 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {INTEGRATIONS.map((intg, i) => (
             <Reveal key={intg.name} delayMs={i * 30} className="h-full">
-              <div className="flex h-full flex-col rounded-lg border border-stone-200 bg-white p-5 transition-colors hover:border-emerald-300">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
-                  <intg.icon className="h-5 w-5" />
-                </span>
-                <p className="mt-4 text-sm font-semibold text-stone-900">{intg.name}</p>
-                <p className="mt-1 text-xs leading-relaxed text-stone-500">{intg.note}</p>
+              <div className="flex h-full flex-col border-t border-stone-200 pt-5">
+                <intg.icon className="h-5 w-5 text-emerald-800" />
+                <p className="mt-3 text-sm font-semibold text-stone-900">{intg.name}</p>
+                <p className="mt-1 text-xs leading-relaxed text-stone-600">{intg.note}</p>
               </div>
             </Reveal>
           ))}
         </div>
-        {openDemo && (
-          <div className="mt-8 text-center">
-            <Button variant="outline" className="border-stone-300 text-stone-700 hover:bg-stone-50" onClick={openDemo}>
-              <Video className="mr-2 h-4 w-4 text-emerald-700" />
-              See an integration walkthrough
-            </Button>
-          </div>
-        )}
       </div>
     </section>
   )
 }
 
-export function ComparisonSection() {
+export function ComparisonSection({
+  navigate,
+  openDemo,
+}: {
+  navigate?: (to: string) => void
+  openDemo?: () => void
+} = {}) {
   const rows = [
     { feature: "Module-based pricing (pay per module)", workzen: "Yes", others: "Bundled tiers only" },
     { feature: "Free plan (up to 10 employees)", workzen: "Yes, forever", others: "Trial only (7-14 days)" },
@@ -103,24 +106,23 @@ export function ComparisonSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           id="compare-heading"
-          eyebrow="Comparison"
           title="Why teams choose WorkZenHR"
           description="A practical checklist for comparing Indian HRMS platforms: pricing model, payroll rules, attendance detail, tenant isolation and data export."
         />
-        <div className="mt-10 hidden overflow-hidden rounded-lg border border-stone-200 bg-white md:block">
+        <div className="mt-10 hidden overflow-hidden rounded-xl border border-stone-200 bg-white md:block">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-stone-200 bg-stone-50">
-                <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Feature</th>
-                <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-emerald-700">WorkZenHR</th>
-                <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Typical HRMS</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-stone-600">Feature</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-emerald-800">WorkZenHR</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-stone-600">Typical HRMS</th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.feature} className={i % 2 === 0 ? "bg-white" : "bg-stone-50/40"}>
+            <tbody className="divide-y divide-stone-100">
+              {rows.map((r) => (
+                <tr key={r.feature} className="bg-white">
                   <td className="px-5 py-3 text-stone-700">{r.feature}</td>
-                  <td className="px-5 py-3 font-medium text-emerald-700">
+                  <td className="px-5 py-3 font-medium text-emerald-800">
                     <span className="inline-flex items-center gap-1.5">
                       <Check className="h-3.5 w-3.5" aria-hidden />{r.workzen}
                     </span>
@@ -139,20 +141,51 @@ export function ComparisonSection() {
               <p className="text-sm font-semibold text-stone-900">{r.feature}</p>
               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-md bg-emerald-50 p-2.5">
-                  <p className="font-semibold uppercase tracking-wide text-emerald-700">WorkZenHR</p>
+                  <p className="font-semibold text-emerald-800">WorkZenHR</p>
                   <p className="mt-1 font-medium text-emerald-900">{r.workzen}</p>
                 </div>
                 <div className="rounded-md bg-stone-50 p-2.5">
-                  <p className="font-semibold uppercase tracking-wide text-stone-500">Typical HRMS</p>
+                  <p className="font-semibold text-stone-600">Typical HRMS</p>
                   <p className="mt-1 text-stone-600">{r.others}</p>
                 </div>
               </div>
             </div>
           ))}
         </div>
-        <p className="mt-4 text-center text-xs text-stone-400">
-          Use this as a checklist when evaluating vendors. Availability and pricing change; confirm details directly with each provider. Prices in INR, excl. GST.
+
+        <p className="mt-4 text-xs text-stone-500">
+          Use this as a checklist when evaluating vendors. Availability and pricing change; confirm details directly with each provider.
         </p>
+
+        {navigate && (
+          <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-2xl bg-[#101B16] px-6 py-8 text-white sm:flex-row sm:items-center sm:px-10">
+            <div>
+              <h2 className="text-lg font-semibold text-white">Not sure which plan fits your team?</h2>
+              <p className="mt-1 text-sm text-emerald-50/90">
+                Bring your headcount and payroll flow to a 15-minute walkthrough, or start free right now.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              {openDemo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={openDemo}
+                  className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                >
+                  Book a demo
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={() => navigate("/signup")}
+                className="bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
+              >
+                Create free workspace
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

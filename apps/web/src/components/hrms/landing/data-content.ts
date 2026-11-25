@@ -13,36 +13,10 @@ import {
   Zap,
 } from "lucide-react"
 
-// ---------------- Live Command Center Data ----------------
-export const COMMAND_CENTER_POINTS = [
-  {
-    title: "Live attendance and headcount",
-    detail: "See who is in, late or on leave the moment it happens — not in tomorrow's spreadsheet.",
-  },
-  {
-    title: "One-click payroll runs",
-    detail: "Draft, review and lock a full cycle in a single afternoon, with an immutable audit trail behind every number.",
-  },
-  {
-    title: "Approvals that follow your org chart",
-    detail: "Routing automatically follows reporting managers — not a scattered WhatsApp group chat that misses the weekend.",
-  },
-]
-
-export const CHECKINS = [
-  { time: "8:56", height: "34%" },
-  { time: "9:02", height: "88%" },
-  { time: "9:15", height: "100%" },
-  { time: "9:40", height: "72%" },
-  { time: "10:05", height: "48%", late: true },
-  { time: "10:30", height: "30%" },
-  { time: "11:00", height: "18%" },
-]
-
 export const ATTENDANCE_ROWS = [
   {
     initials: "AS",
-    tint: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    tint: "bg-emerald-100 text-emerald-800",
     name: "Aarav Shah",
     team: "Engineering",
     meta: "Checked in 9:02",
@@ -51,7 +25,7 @@ export const ATTENDANCE_ROWS = [
   },
   {
     initials: "NK",
-    tint: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    tint: "bg-emerald-100 text-emerald-800",
     name: "Neha Kulkarni",
     team: "Product & Design",
     meta: "Checked in 10:14",
@@ -60,7 +34,7 @@ export const ATTENDANCE_ROWS = [
   },
   {
     initials: "RD",
-    tint: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    tint: "bg-amber-100 text-amber-800",
     name: "Rohan Das",
     team: "Sales Operations",
     meta: "Approved on 12 Jan",
@@ -125,8 +99,8 @@ export const INDUSTRIES = [
     headline: "For plants that never pause",
     desc: "Shift-based operations need attendance and compliance that survives the shop floor.",
     bullets: [
-      "Shift rosters, night allowances and biometric punch-in reconciliation",
-      "Statutory wage, overtime and PT configured per plant and state",
+      "Shift timings, grace periods and overtime tracking",
+      "EPF, ESI and state professional tax rules configured per branch and state",
     ],
   },
   {
@@ -137,7 +111,7 @@ export const INDUSTRIES = [
     desc: "Hiring surges across store branches and fulfilment centres, then settles.",
     bullets: [
       "Bulk hiring pipelines that move hundreds of candidates simultaneously",
-      "Store-level attendance with area-manager approval routing",
+      "Manager-scoped attendance views and leave approvals",
     ],
   },
   {
@@ -147,7 +121,7 @@ export const INDUSTRIES = [
     headline: "For client-facing teams",
     desc: "Consultancies where staffing, billable utilization and leaves intersect.",
     bullets: [
-      "Project-tagged leaves and billable utilization reporting",
+      "Department and designation-based org structure for client teams",
       "Designation hierarchies mapping to every consultant grade",
     ],
   },
@@ -155,10 +129,10 @@ export const INDUSTRIES = [
 
 // ---------------- Integrations ----------------
 export const INTEGRATIONS = [
-  { name: "Mobile GPS punches", note: "Location metadata on check-in", icon: Fingerprint },
-  { name: "Razorpay webhooks", note: "Payment status events", icon: Webhook },
-  { name: "REST API", note: "JSON endpoints under /api/v1", icon: Terminal },
-  { name: "CSV import & export", note: "Spreadsheet bridge", icon: FileSpreadsheet },
+  { name: "Mobile attendance", note: "Location-tagged check-ins from iOS and Android", icon: Fingerprint },
+  { name: "Razorpay billing", note: "Automated GST invoices and subscription payments", icon: Webhook },
+  { name: "REST API", note: "Connect accounting or internal tools via /api/v1", icon: Terminal },
+  { name: "CSV import & export", note: "Bulk upload rosters and export payroll sheets", icon: FileSpreadsheet },
 ]
 
 // ---------------- Pricing Plans ----------------

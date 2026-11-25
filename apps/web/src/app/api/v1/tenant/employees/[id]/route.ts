@@ -2,6 +2,8 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { canManageEmployee, canViewSensitiveEmployee } from "@/lib/server/authorization"
+import { localNow } from "@/lib/time-ist"
+import { leaveYearFor } from "@/lib/leave-year"
 
 const patchSchema = z.object({
   firstName: z.string().min(1).max(50).optional(),
@@ -17,11 +19,22 @@ const patchSchema = z.object({
   designationId: z.string().optional().nullable(),
   managerId: z.string().optional().nullable(),
   joiningDate: z.string().optional(),
+  exitDate: z.string().min(8).optional().nullable(),
   employmentStatus: z.enum(["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"]).optional(),
   employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"]).optional(),
   workLocation: z.string().max(60).optional().nullable(),
   emergencyContact: z.object({ name: z.string().optional(), relation: z.string().optional(), phone: z.string().optional() }).optional(),
   historyEntry: z.object({ title: z.string().min(1).max(80), detail: z.string().max(200).optional() }).optional(),
+  // Statutory & payment identifiers
+  pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, "PAN must be 10 characters (AAAAA9999A)").optional().nullable(),
+  uan: z.string().regex(/^[0-9]{12}$/, "UAN must be 12 digits").optional().nullable(),
+  pfNumber: z.string().max(30).optional().nullable(),
+  esiNumber: z.string().max(20).optional().nullable(),
+  bankName: z.string().max(60).optional().nullable(),
+  bankAccountNumber: z.string().regex(/^[0-9]{6,20}$/, "Bank account must be 6–20 digits").optional().nullable(),
+  bankIfsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "IFSC must look like HDFC0001234").optional().nullable(),
+  taxRegime: z.enum(["NEW", "OLD"]).optional(),
+  ptState: z.string().regex(/^[A-Za-z]{2}$/, "Use the 2-letter state code (e.g. KA)").optional().nullable(),
 })
 
 async function getTenantEmployee(tid: string, id: string) {
@@ -51,13 +64,26 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
     db.leaveRequest.findMany({ where: { employeeId: id, tenantId: tid }, include: { leaveType: { select: { name: true, code: true } } }, orderBy: { createdAt: "desc" }, take: 8 }),
   ])
 
-  const balances = await db.leaveBalance.findMany({ where: { employeeId: id, tenantId: tid, year: new Date().getFullYear() }, include: { leaveType: { select: { name: true, code: true } } } })
+  const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
+  const leaveYear = leaveYearFor(localNow().date, (settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null)?.fiscalYearStart)
+  const balances = await db.leaveBalance.findMany({ where: { employeeId: id, tenantId: tid, year: leaveYear }, include: { leaveType: { select: { name: true, code: true } } } })
   const attStats = await db.attendanceRecord.groupBy({ by: ["status"], where: { tenantId: tid, employeeId: id, date: { gte: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) } }, _count: { _all: true } })
 
   const sensitive = canViewSensitiveEmployee(ctx)
   const workforceDetail = ["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(ctx.user.role)
   return ok({
-    employee: { ...emp, emergencyContact: sensitive && emp.emergencyContact ? JSON.parse(emp.emergencyContact) : null, assets: sensitive && emp.assets ? JSON.parse(emp.assets) : [] },
+    employee: {
+      ...emp,
+      emergencyContact: sensitive && emp.emergencyContact ? JSON.parse(emp.emergencyContact) : null,
+      assets: sensitive && emp.assets ? JSON.parse(emp.assets) : [],
+      bankAccountNumber: sensitive ? emp.bankAccountNumber : null,
+      bankIfsc: sensitive ? emp.bankIfsc : null,
+      bankName: sensitive ? emp.bankName : null,
+      pan: sensitive ? emp.pan : null,
+      uan: sensitive ? emp.uan : null,
+      pfNumber: sensitive ? emp.pfNumber : null,
+      esiNumber: sensitive ? emp.esiNumber : null,
+    },
     department, designation, manager, reports,
     salary: salary ? { ...salary, components: JSON.parse(salary.components) } : null,
     payslips, goals: workforceDetail ? goals : [], reviews: workforceDetail ? reviews : [], leaveRequests: workforceDetail ? leaveRequests : [],
@@ -84,6 +110,13 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     }
   }
   if (body.managerId === id) throw new ApiError(422, "An employee cannot be their own manager")
+  if (body.email) {
+    const dupe = await db.employee.findFirst({ where: { tenantId: tid, email: body.email, deletedAt: null, NOT: { id } } })
+    if (dupe) throw new ApiError(409, "Another employee already uses this email")
+  }
+  const joiningDate = body.joiningDate ?? emp.joiningDate
+  const exitDate = body.exitDate === undefined ? emp.exitDate : body.exitDate
+  if (exitDate && exitDate < joiningDate) throw new ApiError(422, "Exit date cannot be before the joining date")
 
   const { historyEntry, ...rest } = body
   const history = emp.assets ? JSON.parse(emp.assets) as Array<Record<string, unknown>> : []
@@ -92,7 +125,10 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   await db.employee.update({
     where: { id },
     data: {
-      ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v === undefined ? undefined : v])),
+      ...rest,
+      ...(body.pan !== undefined ? { pan: body.pan ? body.pan.toUpperCase() : null } : {}),
+      ...(body.bankIfsc !== undefined ? { bankIfsc: body.bankIfsc ? body.bankIfsc.toUpperCase() : null } : {}),
+      ...(body.ptState !== undefined ? { ptState: body.ptState ? body.ptState.toUpperCase() : null } : {}),
       emergencyContact: body.emergencyContact ? JSON.stringify(body.emergencyContact) : undefined,
       assets: JSON.stringify(history),
     },
@@ -106,10 +142,16 @@ export const DELETE = route(async (req, { params }: { params: Promise<{ id: stri
   const { id } = await params
   const tid = ctx.tenant.id
   const emp = await getTenantEmployee(tid, id)
+  const body = await req.json().catch(() => undefined) as { exitDate?: string; lastWorkingDay?: string } | undefined
   const hasReports = await db.employee.count({ where: { tenantId: tid, managerId: id, deletedAt: null } })
   if (hasReports > 0) throw new ApiError(409, "Reassign this employee's direct reports before deleting")
-  await db.employee.update({ where: { id }, data: { deletedAt: new Date(), employmentStatus: "EXITED" } })
-  await db.tenantUser.updateMany({ where: { employeeId: id, tenantId: tid }, data: { status: "SUSPENDED" } })
-  await auditTenant(tid, ctx.user, "employee.deleted", { entityType: "Employee", entityId: id, meta: { code: emp.employeeCode } })
-  return ok({ ok: true, message: `${emp.firstName} ${emp.lastName} marked as exited (soft-deleted).` })
+  // The last working day is required by payroll proration — default to today.
+  const exitDate = body?.exitDate || body?.lastWorkingDay || localNow(ctx.tenant.timezone).date
+  if (exitDate < emp.joiningDate) throw new ApiError(422, "Exit date cannot be before the joining date")
+  await db.$transaction(async (tx) => {
+    await tx.employee.update({ where: { id }, data: { deletedAt: new Date(), employmentStatus: "EXITED", exitDate } })
+    await tx.tenantUser.updateMany({ where: { employeeId: id, tenantId: tid }, data: { status: "SUSPENDED" } })
+  })
+  await auditTenant(tid, ctx.user, "employee.deleted", { entityType: "Employee", entityId: id, meta: { code: emp.employeeCode, exitDate } })
+  return ok({ ok: true, message: `${emp.firstName} ${emp.lastName} marked as exited with last working day ${exitDate}.` })
 })

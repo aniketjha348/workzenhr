@@ -328,6 +328,29 @@ resource "aws_iam_role_policy_attachment" "ecs_execution_role_policy" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+resource "aws_iam_role_policy" "ecs_execution_secrets" {
+  name = "${var.project_name}-${var.environment}-ecs-execution-secrets"
+  role = aws_iam_role.ecs_execution_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = ["secretsmanager:GetSecretValue"]
+        Resource = [
+          var.database_url_secret_arn,
+          var.platform_database_url_secret_arn,
+          var.session_secret_secret_arn,
+          var.razorpay_key_id_secret_arn,
+          var.razorpay_key_secret_secret_arn,
+          var.razorpay_webhook_secret_secret_arn,
+        ]
+      }
+    ]
+  })
+}
+
 # IAM Role for Task Runtime (S3 access for tenant documents)
 resource "aws_iam_role" "ecs_task_role" {
   name = "${var.project_name}-${var.environment}-ecs-task-role"
@@ -531,6 +554,11 @@ resource "aws_ecs_service" "web" {
   task_definition = aws_ecs_task_definition.app.arn
   desired_count   = var.app_count
   launch_type     = "FARGATE"
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
 
   network_configuration {
     subnets          = aws_subnet.public[*].id

@@ -15,6 +15,12 @@ export function compactMoney(n: number): string {
   return `₹${n}`
 }
 
+/** Today's date as YYYY-MM-DD in the browser's timezone (never UTC). */
+export function localDateInput(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return "—"
   const dt = new Date(d)

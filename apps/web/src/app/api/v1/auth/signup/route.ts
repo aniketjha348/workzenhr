@@ -17,7 +17,7 @@ const schema = z.object({
   industry: z.string().optional(),
   primaryFocus: z.string().optional(),
   password: z.string().min(8, "Password must be at least 8 characters"),
-  planCode: z.enum(["STARTER", "PROFESSIONAL", "BUSINESS", "ENTERPRISE"]),
+  planCode: z.enum(["STARTER", "PROFESSIONAL", "BUSINESS"]),
 })
 
 export const POST = route(async (req) => {

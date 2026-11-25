@@ -31,11 +31,11 @@ services:
       args:
         NEXT_PUBLIC_APP_ROOT_DOMAIN: ${NEXT_PUBLIC_APP_ROOT_DOMAIN:-localhost:3000}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-        NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-true}
+        NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-false}
     container_name: workzen_web
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -49,11 +49,11 @@ services:
       # Plain-HTTP local deploy: cookies must not require HTTPS.
       - AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE:-false}
       - SESSION_SECRET=${SESSION_SECRET:?set SESSION_SECRET in infra/docker/.env}
-      - ALLOW_LOCAL_DOCUMENT_STORAGE=true
+      - ALLOW_LOCAL_DOCUMENT_STORAGE=${ALLOW_LOCAL_DOCUMENT_STORAGE:-false}
       # Explicit mock payments for local demos (no real Razorpay keys).
-      - RAZORPAY_MOCK=${RAZORPAY_MOCK:-true}
+      - RAZORPAY_MOCK=${RAZORPAY_MOCK:-false}
       # Explicit demo OTP exposure for local deployments without SMTP/SMS.
-      - OTP_DEMO_MODE=${OTP_DEMO_MODE:-true}
+      - OTP_DEMO_MODE=${OTP_DEMO_MODE:-false}
       - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
       - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
       - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}

@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, Building2, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
 import { ROOT_DOMAIN } from "@/lib/host"
 import { cn } from "@/lib/utils"
 
@@ -82,11 +83,10 @@ export function StepWorkspace({
                 <Label htmlFor="signup-industry" className="text-xs font-semibold text-stone-700">
                   Industry Sector
                 </Label>
-                <select
+                <NativeSelect
                   id="signup-industry"
                   value={industry}
                   onChange={(e) => setIndustry(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 >
                   <option value="IT & Software Development">IT & Software</option>
                   <option value="Manufacturing & Engineering">Manufacturing</option>
@@ -98,25 +98,24 @@ export function StepWorkspace({
                   <option value="Logistics & Transportation">Logistics & Supply Chain</option>
                   <option value="Hospitality & Tourism">Hospitality</option>
                   <option value="Other">Other</option>
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="signup-size" className="text-xs font-semibold text-stone-700">
                   Company Team Size
                 </Label>
-                <select
+                <NativeSelect
                   id="signup-size"
                   value={companySize}
                   onChange={(e) => setCompanySize(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 >
-                  <option value="1-15 employees">1 - 15 employees (Startup)</option>
-                  <option value="16-50 employees">16 - 50 employees (Growing)</option>
-                  <option value="51-200 employees">51 - 200 employees (Mid-Market)</option>
-                  <option value="201-500 employees">201 - 500 employees (Scale-up)</option>
-                  <option value="500+ employees">500+ employees (Enterprise)</option>
-                </select>
+                  <option value="1-15 employees">1–15 employees</option>
+                  <option value="16-50 employees">16–50 employees</option>
+                  <option value="51-200 employees">51–200 employees</option>
+                  <option value="201-500 employees">201–500 employees</option>
+                  <option value="500+ employees">500+ employees</option>
+                </NativeSelect>
               </div>
             </div>
 

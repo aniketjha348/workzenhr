@@ -3,6 +3,7 @@ import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { hashPassword, verifyPassword } from "@/lib/server/passwords"
 import { createInvitation } from "@/lib/server/tokens"
+import { sendTransactionalEmail, tenantUrl, emailConfigured } from "@/lib/server/mailer"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "team:manage")
@@ -57,13 +58,25 @@ export const POST = route(async (req) => {
       mustChangePassword: true, employeeId: body.employeeId || null, invitedAt: new Date(),
     },
   })
-  await auditTenant(tid, ctx.user, "user.invited", { entityType: "TenantUser", entityId: user.id, meta: { email, role: body.role } })
+  // Email the acceptance link (existing users get the same single-use token as
+  // a password-setup link). If no mail transport is configured the raw token is
+  // returned so an admin can share the link manually — never silently lost.
+  const acceptLink = tenantUrl(ctx.tenant.slug, `/invite/accept?token=${invite.token}`)
+  const mail = await sendTransactionalEmail({
+    to: email,
+    subject: `You're invited to ${ctx.tenant.name} on WorkZenHR`,
+    text: `Hi ${body.name},\n\n${ctx.user.name} invited you to join ${ctx.tenant.name} on WorkZenHR as ${body.role.replace(/_/g, " ").toLowerCase()}.\n\nAccept your invitation and set your password: ${acceptLink}\n\nThis link expires in ${Math.round((invite.expiresAt.getTime() - Date.now()) / 86_400_000)} day(s). If you weren't expecting this, ignore this email.`,
+  })
+  await auditTenant(tid, ctx.user, "user.invited", { entityType: "TenantUser", entityId: user.id, meta: { email, role: body.role, emailSent: mail.ok } })
   return ok({
     ok: true,
     user: { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status },
     inviteToken: invite.token,
     inviteExpiresAt: invite.expiresAt,
-    message: "Invitation created. Share the single-use acceptance link securely.",
+    emailSent: mail.ok,
+    message: mail.ok
+      ? `Invitation emailed to ${email}.`
+      : `Invitation created, but email delivery is ${emailConfigured() ? "failing" : "not configured"} — share the acceptance link securely.`,
   }, 201)
 })
 

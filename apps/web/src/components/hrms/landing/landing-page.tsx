@@ -10,7 +10,6 @@ import { SiteNav } from "./site-nav"
 import { SiteFooter } from "./site-footer"
 import { DemoDialog, useDemoDialog } from "./demo-dialog"
 import { HomeHero, PositioningBand, HomeFeatures } from "./home-sections"
-import { WhyWorkZen } from "./why-workzen"
 import { HomeCompliancePreview } from "./home-compliance-preview"
 import { FullFeaturesSection } from "./feature-sections"
 import { FullComplianceSection } from "./compliance-sections"
@@ -18,6 +17,8 @@ import { IntegrationsSection } from "./other-sections"
 import { PricingSection } from "./pricing-sections"
 import { FaqSection } from "./faq-section"
 import { FinalCta } from "./home-cta"
+import { OnboardingAndTrustSection } from "./onboarding-trust"
+import { MobileShowcaseSection } from "./mobile-showcase"
 
 export default function LandingPage({
   navigate,
@@ -41,18 +42,6 @@ export default function LandingPage({
   // Book a Live Demo modal states
   const demo = useDemoDialog()
   const { setDemoOpen, setDemoSuccess } = demo
-
-  useEffect(() => {
-    const titles: Record<string, string> = {
-      features: "Features",
-      product: "Product",
-      compliance: "Indian payroll compliance",
-      pricing: "Pricing",
-      faq: "FAQ",
-      compare: "WorkZenHR vs alternatives",
-    }
-    document.title = singleSection ? `${titles[singleSection] || "WorkZen HR"} · WorkZenHR` : "WorkZenHR — HR and payroll for Indian organizations"
-  }, [singleSection])
 
   useEffect(() => {
     let frame = 0
@@ -96,7 +85,7 @@ export default function LandingPage({
       </a>
 
       {/* ---------------- 1. NAVBAR ---------------- */}
-      <SiteNav navigate={navigate} session={session} scrolled={scrolled} activeNav={activeNav} />
+      <SiteNav navigate={navigate} scrolled={scrolled} activeNav={activeNav} />
 
       {/* ---------------- MAIN CONTENT ---------------- */}
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
@@ -110,16 +99,19 @@ export default function LandingPage({
         {!singleSection && <HomeFeatures navigate={navigate} />}
 
         {/* ---------------- 4B. PRODUCT FEATURES (FULL PAGE) ---------------- */}
-        {visible("features") && <FullFeaturesSection openDemo={openDemo} />}
+        {visible("features") && <FullFeaturesSection navigate={navigate} openDemo={openDemo} />}
 
         {/* ---------------- 6A. COMPLIANCE PREVIEW (HOME) ---------------- */}
         {!singleSection && <HomeCompliancePreview navigate={navigate} />}
 
         {/* ---------------- 6B. COMPLIANCE & VERSIONED PAYSLIP (FULL PAGE) ---------------- */}
-        {visible("compliance") && <FullComplianceSection openDemo={openDemo} />}
+        {visible("compliance") && <FullComplianceSection navigate={navigate} openDemo={openDemo} />}
 
-        {/* ---------------- 7. WHY WORKZEN (CHOICES THAT MATTER) ---------------- */}
-        {!singleSection && <WhyWorkZen />}
+        {/* ---------------- 8. ONBOARDING & SECURITY ARCHITECTURE ---------------- */}
+        {!singleSection && <OnboardingAndTrustSection navigate={navigate} />}
+
+        {/* ---------------- 8B. MOBILE ESS SHOWCASE ---------------- */}
+        {!singleSection && <MobileShowcaseSection navigate={navigate} />}
 
         {/* ---------------- 10. TRANSPARENT PRICING ---------------- */}
         {visible("pricing") && (
@@ -132,25 +124,12 @@ export default function LandingPage({
         )}
 
         {/* ---------------- 11. FAQ ACCORDION ---------------- */}
-        {visible("faq") && <FaqSection />}
+        {visible("faq") && <FaqSection openDemo={openDemo} />}
 
         {/* ---------------- 9. INTEGRATIONS ON HOME ---------------- */}
         {!singleSection && <IntegrationsSection openDemo={openDemo} />}
 
-        {/* ---------------- 10. HOME PRICING PREVIEW ---------------- */}
-        {!singleSection && (
-          <PricingSection
-            navigate={navigate}
-            billingCycle={billingCycle}
-            setBillingCycle={setBillingCycle}
-            openDemo={openDemo}
-          />
-        )}
-
-        {/* ---------------- 11. HOME FAQ PREVIEW ---------------- */}
-        {!singleSection && <FaqSection />}
-
-        {/* ---------------- 12. FINAL CTA BAND ---------------- */}
+        {/* ---------------- 10. FINAL CTA BAND ---------------- */}
         {!singleSection && <FinalCta navigate={navigate} />}
       </main>
 

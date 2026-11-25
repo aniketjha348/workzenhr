@@ -20,6 +20,10 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, schema)
   const dupe = await db.designation.findFirst({ where: { tenantId: ctx.tenant.id, title: body.title } })
   if (dupe) throw new ApiError(409, "A designation with this title already exists")
+  if (body.departmentId) {
+    const dept = await db.department.findFirst({ where: { id: body.departmentId, tenantId: ctx.tenant.id } })
+    if (!dept) throw new ApiError(422, "Department not found in this workspace")
+  }
   const desig = await db.designation.create({ data: { tenantId: ctx.tenant.id, ...body } })
   await auditTenant(ctx.tenant.id, ctx.user, "designation.created", { entityType: "Designation", entityId: desig.id })
   return ok({ ok: true, designation: desig }, 201)

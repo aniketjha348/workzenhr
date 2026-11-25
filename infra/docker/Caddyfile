@@ -1,13 +1,12 @@
 {
     # Global server configuration
     admin off
-    auto_https disable_redirects
 }
 
 # ------------------------------------------------------------------------------
 # 1. Localhost Development (Plain HTTP - No Self-Signed Certificate Warnings)
 # ------------------------------------------------------------------------------
-:80, http://localhost, http://*.localhost {
+http://localhost, http://*.localhost {
     log {
         output stdout
         format console
@@ -18,7 +17,7 @@
     header {
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
-        X-XSS-Protection "1; mode=block"
+        X-XSS-Protection "0"
         Referrer-Policy "strict-origin-when-cross-origin"
         -Server
     }
@@ -48,7 +47,7 @@
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
-        X-XSS-Protection "1; mode=block"
+        X-XSS-Protection "0"
         Referrer-Policy "strict-origin-when-cross-origin"
         -Server
     }

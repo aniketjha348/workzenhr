@@ -1,5 +1,6 @@
 import AppRoot from "@/components/hrms/app-root"
 import { pageMetadata } from "@/lib/seo"
+import { FAQS } from "@/lib/marketing-content"
 
 export const metadata = pageMetadata({
   title: "FAQ",
@@ -8,6 +9,21 @@ export const metadata = pageMetadata({
   path: "/faq",
 })
 
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQS.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+}
+
 export default function Page() {
-  return <AppRoot />
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <AppRoot initialSection="faq" />
+    </>
+  )
 }

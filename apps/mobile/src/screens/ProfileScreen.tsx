@@ -43,7 +43,7 @@ export function ProfileScreen({ onLogout }: { onLogout: () => void }) {
         </View>
         <Text style={styles.name}>{emp?.firstName} {emp?.lastName}</Text>
         <Text style={styles.title}>{emp?.designation?.title || "Employee"}</Text>
-        <Text style={styles.dept}>{emp?.department?.name || "Corporate"} · ID: {emp?.code || "EMP-1001"}</Text>
+        <Text style={styles.dept}>{emp?.department?.name || "—"} · ID: {emp?.employeeCode || emp?.code || "—"}</Text>
       </View>
 
       {/* Employment Details */}
@@ -51,21 +51,21 @@ export function ProfileScreen({ onLogout }: { onLogout: () => void }) {
       <View style={styles.infoCard}>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Work Email</Text>
-          <Text style={styles.infoVal}>{emp?.email || "employee@acme.com"}</Text>
+          <Text style={styles.infoVal}>{emp?.email || "—"}</Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Mobile Number</Text>
-          <Text style={styles.infoVal}>{emp?.phone || "+91 99914 88166"}</Text>
+          <Text style={styles.infoVal}>{emp?.phone || "—"}</Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Reporting Manager</Text>
           <Text style={styles.infoVal}>
-            {emp?.manager ? `${emp.manager.firstName} ${emp.manager.lastName}` : "Direct (Founder Office)"}
+            {emp?.manager ? `${emp.manager.firstName} ${emp.manager.lastName}` : "—"}
           </Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Date of Joining</Text>
-          <Text style={styles.infoVal}>{emp?.hireDate || "2024-03-15"}</Text>
+          <Text style={styles.infoVal}>{emp?.joiningDate || emp?.hireDate || "—"}</Text>
         </View>
       </View>
 

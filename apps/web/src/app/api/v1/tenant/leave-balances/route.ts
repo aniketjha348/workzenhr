@@ -1,20 +1,38 @@
 import { db } from "@/lib/db"
-import { ok, requireTenant, route } from "@/lib/server/api"
+import { ApiError, ok, requireTenant, route } from "@/lib/server/api"
+import { employeeScope } from "@/lib/server/authorization"
+import { leaveYearFor } from "@/lib/leave-year"
+import { localNow } from "@/lib/time-ist"
+
+const LEAVE_ADMIN_ROLES = new Set(["OWNER", "HR_ADMIN", "HR_MANAGER"])
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "leave:read")
   const tid = ctx.tenant.id
   const url = new URL(req.url)
-  const year = parseInt(url.searchParams.get("year") || String(new Date().getFullYear()))
+  const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
+  const settings = settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null
+  const rawYear = url.searchParams.get("year")
+  const year = rawYear ? Number(rawYear) : leaveYearFor(localNow(ctx.tenant.timezone).date, settings?.fiscalYearStart)
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    throw new ApiError(422, "Invalid year parameter")
+  }
   const employeeId = url.searchParams.get("employeeId") || ""
-
-  const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
-  const targetEmployeeId = isEmployeeOnly ? ctx.user.employeeId : employeeId || null
+  const allowedIds = await employeeScope(ctx, LEAVE_ADMIN_ROLES)
+  if (allowedIds !== null) {
+    if (employeeId && !allowedIds.includes(employeeId)) {
+      throw new ApiError(403, "You do not have access to this employee's leave balances")
+    }
+  }
 
   const balances = await db.leaveBalance.findMany({
     where: {
       tenantId: tid, year,
-      ...(targetEmployeeId ? { employeeId: targetEmployeeId } : {}),
+      ...(employeeId
+        ? { employeeId }
+        : allowedIds !== null
+          ? { employeeId: { in: allowedIds } }
+          : {}),
     },
     include: {
       employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },

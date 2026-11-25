@@ -23,7 +23,7 @@ the rationale versus schema-per-tenant). Two groups of tables:
 |---|---|---|
 | PlatformUser | SaaS staff identity (SUPER_ADMIN, SUPPORT, FINANCE) | `email @unique`, scrypt `passwordHash`, status ACTIVE/SUSPENDED, lastLoginAt |
 | AuthSession | Server-side session tokens | `token @unique`, `kind` PLATFORM|TENANT, exactly one of platformUserId / tenantUserId, expiresAt, ip, userAgent; index (kind, expiresAt) |
-| Plan | Subscription plan catalog | `code @unique` (STARTER..ENTERPRISE), priceMonthly/priceAnnual (INR per employee), maxEmployees (0 = unlimited), trialDays, features JSON |
+| Plan | Subscription plan catalog | `code @unique` (STARTER, PROFESSIONAL, BUSINESS), priceMonthly/priceAnnual (INR per employee, ex-GST), maxEmployees (0 = unlimited), trialDays, features JSON |
 | Tenant | Workspace root | `slug @unique` (future subdomain), status TRIALING/ACTIVE/SUSPENDED/DELETED, ownerName/Email, country/currency/timezone, branding JSON, settings JSON, customDomain?, deletedAt (soft delete) |
 | Subscription | Tenant's plan binding | `tenantId @unique` (1:1), status TRIALING/ACTIVE/PAST_DUE/CANCELLED, billingCycle, trialEndsAt, renewsAt, cancelledAt |
 | Payment | Billing ledger | `invoiceNumber @unique` (INV-YYYY-####), amount, status PENDING/PAID/FAILED/REFUNDED, provider MANUAL/RAZORPAY, reference; index (tenantId, createdAt) |
@@ -94,7 +94,7 @@ are **in the repository and ready to deploy**:
 | Artifact | Purpose |
 | --- | --- |
 | `prisma/schema.postgres.prisma` | Full PostgreSQL schema: native enums for every status/role vocabulary + snake_case `@@map`/`@map` table/column names. Field names stay camelCase, so **all application code runs unchanged** — only `DATABASE_URL` differs. |
-| `db/rls-policies.sql` | Row-Level Security on every tenant-owned table: `ENABLE` + `FORCE ROW LEVEL SECURITY` + `tenant_isolation` policy keyed on `current_setting('app.tenant_id', true)` (fail-closed when unset). |
+| `db/rls-policies.sql` | **Planned, not shipped.** The intended production hardening is `ENABLE` + `FORCE ROW LEVEL SECURITY` with a `tenant_isolation` policy keyed on `current_setting('app.tenant_id', true)` (fail-closed when unset). The file does not exist in this repository yet — do not rely on RLS until it is written and applied by a migration. |
 | `src/lib/db.ts` | App-layer tenant guard (Prisma client extension) active in BOTH runtimes: bulk operations on tenant-owned models without a `tenantId` scope throw loudly. Defense-in-depth matching the RLS policies. |
 
 Deploy steps:

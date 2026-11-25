@@ -47,6 +47,14 @@ export const POST = route(async (req) => {
   const tid = ctx.tenant.id
   const body = await parseBody(req, schema)
   if (body.minSalary && body.maxSalary && body.minSalary > body.maxSalary) throw new ApiError(422, "Minimum salary cannot exceed maximum")
+  if (body.departmentId) {
+    const dept = await db.department.findFirst({ where: { id: body.departmentId, tenantId: tid } })
+    if (!dept) throw new ApiError(422, "Department not found in this workspace")
+  }
+  if (body.hiringManagerId) {
+    const mgr = await db.employee.findFirst({ where: { id: body.hiringManagerId, tenantId: tid, deletedAt: null } })
+    if (!mgr) throw new ApiError(422, "Hiring manager not found in this workspace")
+  }
   const job = await db.jobOpening.create({ data: { tenantId: tid, ...body } })
   await auditTenant(tid, ctx.user, "job_opening.created", { entityType: "JobOpening", entityId: job.id, meta: { title: job.title } })
   return ok({ ok: true, job }, 201)

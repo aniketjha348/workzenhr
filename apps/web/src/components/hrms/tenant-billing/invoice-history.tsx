@@ -27,10 +27,12 @@ export function InvoiceHistory({ payments }: { payments: Array<{ id: string; inv
             <tbody>
               {payments.map((p) => (
                 <tr key={p.id} className="border-b border-stone-50 last:border-0">
-                  <td className="px-4 py-2.5 font-mono text-xs text-stone-700">{p.invoiceNumber}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-stone-700">
+                    <a href={`/api/v1/tenant/payments/${p.id}/invoice`} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">{p.invoiceNumber}</a>
+                  </td>
                   <td className="px-4 py-2.5 text-xs text-stone-500">{fmtDate(p.paidAt || p.createdAt)}</td>
                   <td className="max-w-[280px] truncate px-4 py-2.5 text-xs text-stone-500" title={p.description || ""}>{p.description || "—"}</td>
-                  <td className="px-4 py-2.5 text-right text-xs font-semibold text-stone-800">{inr(p.amount)}</td>
+                  <td className="px-4 py-2.5 text-right text-xs font-semibold text-stone-800">{inr(p.amount)}<span className="ml-1 font-normal text-stone-400">incl. GST</span></td>
                   <td className="px-4 py-2.5"><StatusBadge status={p.status} /></td>
                 </tr>
               ))}

@@ -9,5 +9,5 @@ export const metadata = pageMetadata({
 })
 
 export default function Page() {
-  return <AppRoot />
+  return <AppRoot initialSection="compliance" />
 }

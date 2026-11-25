@@ -21,6 +21,14 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const body = await parseBody(req, patchSchema)
   const job = await db.jobOpening.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!job) throw new ApiError(404, "Job opening not found")
+  if (body.departmentId) {
+    const dept = await db.department.findFirst({ where: { id: body.departmentId, tenantId: ctx.tenant.id } })
+    if (!dept) throw new ApiError(422, "Department not found in this workspace")
+  }
+  if (body.hiringManagerId) {
+    const mgr = await db.employee.findFirst({ where: { id: body.hiringManagerId, tenantId: ctx.tenant.id, deletedAt: null } })
+    if (!mgr) throw new ApiError(422, "Hiring manager not found in this workspace")
+  }
   await db.jobOpening.update({ where: { id }, data: body })
   await auditTenant(ctx.tenant.id, ctx.user, "job_opening.updated", { entityType: "JobOpening", entityId: id, meta: body as Record<string, unknown> })
   return ok({ ok: true })

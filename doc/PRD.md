@@ -47,7 +47,7 @@ admin host (see MULTI_TENANCY.md).
 
 ### 4.1 Marketing and signup (implemented)
 - Landing page with module overview and pricing per plan (STARTER, PROFESSIONAL,
-  BUSINESS, ENTERPRISE; per-employee/month pricing, 14-day trial).
+  BUSINESS; per-employee/month pricing ex-GST, 14-day trial on paid plans).
 - Signup: org name, subdomain slug (validated, reserved words blocked, availability
   check), owner name/email/password, plan selection. Provisions a usable workspace
   immediately (seeded leave types, shift, statutory payroll rules, welcome

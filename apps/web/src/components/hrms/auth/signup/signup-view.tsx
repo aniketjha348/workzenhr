@@ -1,6 +1,5 @@
 "use client"
 
-import { Sparkles } from "lucide-react"
 import { SplitAuthShell } from "@/components/hrms/auth/shared"
 import { useSignupState } from "@/components/hrms/auth/signup/signup-state"
 import { cn } from "@/lib/utils"
@@ -15,12 +14,11 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
     <SplitAuthShell onBack={() => navigate("/")} backLabel="Back to home">
       <div className="space-y-6">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            <Sparkles className="h-3.5 w-3.5" />
-            Free Forever Plan · No Credit Card Required
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
-            Start your free WorkZen workspace
+          <p className="text-xs font-medium text-emerald-800">
+            Free forever up to 10 employees, no credit card required
+          </p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-stone-900">
+            Create your WorkZen workspace
           </h1>
           <p className="mt-1 text-sm text-stone-600">
             Provision an isolated tenant environment for your organization in seconds.
@@ -44,7 +42,7 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
               className={cn(
                 "transition-colors",
                 s.step === item.num
-                  ? "text-emerald-700 font-bold border-b-2 border-emerald-700 pb-1"
+                  ? "border-b-2 border-emerald-800 pb-1 font-bold text-emerald-800"
                   : s.step > item.num
                   ? "text-stone-800"
                   : "text-stone-400"
@@ -79,17 +77,6 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
             submitting={s.submitting} submit={s.submit} setStep={s.setStep}
           />
         )}
-
-        <div className="border-t border-stone-100 pt-4 text-center text-xs text-stone-500">
-          Already registered?{" "}
-          <button
-            type="button"
-            onClick={() => navigate("/login")}
-            className="font-semibold text-emerald-700 hover:underline"
-          >
-            Find your workspace
-          </button>
-        </div>
       </div>
     </SplitAuthShell>
   )

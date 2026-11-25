@@ -41,6 +41,14 @@ export interface StructureInput {
   monthsRemaining?: number
   /** Loss-of-pay days in the period (attendance-driven). Prorates earnings. */
   lopDays?: number
+  /** TDS already deducted earlier in the financial year (cumulative method). */
+  ytdTds?: number
+  /** Professional tax already deducted earlier in the financial year (annual cap). */
+  ytdPt?: number
+  /** Per-employee PT state override (falls back to the tenant rule config). */
+  ptState?: string
+  /** Per-employee tax regime override (falls back to the tenant rule config). */
+  taxRegime?: "NEW" | "OLD"
 }
 
 export interface StatutoryConfigs {

@@ -50,7 +50,7 @@ const SECTIONS: Array<{ h: string; body: string[] }> = [
   },
   {
     h: "7. Contact",
-    body: ["Grievance officer: support@workzenhr.in. Postal address available on request. This policy may be updated; material changes are announced in-app."],
+    body: ["Grievance officer: support@workzenhr.in. Registered office address: to be published here. This policy may be updated; material changes are announced in-app."],
   },
 ]
 
@@ -77,6 +77,13 @@ export default function PrivacyPage() {
           ))}
         </div>
       </main>
+      <section className="mx-auto max-w-3xl px-4 pb-12">
+        <h2 className="text-base font-semibold">Legal entity &amp; contact</h2>
+        <p className="mt-2 text-sm leading-relaxed text-stone-600">
+          WorkZenHR is operated by WorkZenHR (registered entity details to be published here: legal name, CIN, GSTIN,
+          and registered office address). Grievance officer: support@workzenhr.in. DPDP requests: support@workzenhr.in.
+        </p>
+      </section>
       <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-400">
         © {new Date().getFullYear()} WorkZenHR · <Link href="/terms" className="hover:text-stone-600">Terms of Service</Link>
       </footer>

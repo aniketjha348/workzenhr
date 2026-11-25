@@ -87,9 +87,9 @@ export function HeroPreview() {
                 <p className="text-sm font-semibold text-stone-900">Good morning, Aarav</p>
                 <p className="text-xs text-stone-500">Illustrative workspace preview</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/20">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                Preview
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-700/20">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" />
+                Live preview
               </span>
             </div>
 
@@ -97,7 +97,7 @@ export function HeroPreview() {
             <div className="mt-4 grid grid-cols-3 gap-3">
               {KPIS.map((k) => (
                 <div key={k.label} className="rounded-xl border border-stone-100 bg-stone-50/50 p-3">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-stone-400">{k.label}</p>
+                  <p className="text-[11px] font-medium text-stone-500">{k.label}</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums text-stone-900 sm:text-xl">{k.value}</p>
                   <p className="mt-0.5 text-[10px] text-stone-500">{k.hint}</p>
                 </div>

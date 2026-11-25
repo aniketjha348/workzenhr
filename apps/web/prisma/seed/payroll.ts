@@ -13,7 +13,7 @@ export async function seedAcmePayroll(acmeId: string, empDefs: any[], empList: a
         config: JSON.stringify(def.config), version: def.version, effectiveFrom: def.effectiveFrom, isActive: true,
       },
     })
-    ruleRows.push({ key: row.key, name: row.name, config: row.config, version: row.version, effectiveFrom: row.effectiveFrom, isActive: row.isActive })
+    ruleRows.push({ key: def.key, name: row.name, config: row.config, version: row.version, effectiveFrom: row.effectiveFrom, isActive: row.isActive })
   }
   for (const el of empList) {
     const e = empDefs.find((x) => x.last === el.lastName)!

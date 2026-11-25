@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
-import { fmtDate } from "@/lib/client/format"
+import { fmtDate, localDateInput } from "@/lib/client/format"
 import { PageHeader, StatCard, StatusBadge, DataTable, LoadingRows, EmptyState, type Column } from "@/components/hrms/primitives"
 import { CalendarCheck, Download, Loader2, CalendarRange } from "lucide-react"
 
@@ -26,7 +26,7 @@ interface RangeRow {
 const MARK_OPTIONS = ["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE"] as const
 
 export function AttendancePage() {
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => localDateInput())
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -108,7 +108,7 @@ export function AttendancePage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {!range && <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-9 w-40 border-stone-200" aria-label="Attendance date" />}
-            <Button variant={range ? "default" : "outline"} size="sm" className={range ? "" : "border-stone-200"} onClick={() => setRange(range ? null : { from: new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10) })}>
+            <Button variant={range ? "default" : "outline"} size="sm" className={range ? "" : "border-stone-200"} onClick={() => setRange(range ? null : { from: localDateInput(new Date(Date.now() - 14 * 86_400_000)), to: localDateInput() })}>
               <CalendarRange className="mr-1.5 h-4 w-4" />{range ? "Back to daily" : "Range report"}
             </Button>
             <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.open(exportUrl, "_blank")} aria-label="Export attendance CSV"><Download className="mr-1.5 h-4 w-4" />CSV</Button>
@@ -119,13 +119,13 @@ export function AttendancePage() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={dept || "ALL"} onValueChange={(v) => setDept(v === "ALL" ? "" : v)}>
-          <SelectTrigger className="h-9 w-48 border-stone-200 text-xs" aria-label="Filter by department"><SelectValue placeholder="All departments" /></SelectTrigger>
+          <SelectTrigger className="h-9 w-full border-stone-200 text-xs sm:w-48" aria-label="Filter by department"><SelectValue placeholder="All departments" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All departments</SelectItem>
             {(deptData?.departments || []).map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code…" className="h-9 w-52 border-stone-200 text-xs" aria-label="Search employees" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code…" className="h-9 w-full border-stone-200 text-xs sm:w-52" aria-label="Search employees" />
         {(dept || q) && <Button variant="ghost" size="sm" className="h-9 text-xs text-stone-500" onClick={() => { setDept(""); setQ("") }}>Clear filters</Button>}
       </div>
 
@@ -155,11 +155,11 @@ export function AttendancePage() {
             emptyTitle="No employees found"
           />
           {dirty && (
-            <div className="sticky bottom-4 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 shadow-md">
+            <div className="sticky bottom-4 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 shadow-md sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-emerald-900">{Object.keys(marks).length} pending change(s)</p>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setMarks({})} disabled={saving}>Discard</Button>
-                <Button size="sm" onClick={saveMarks} disabled={saving} className="bg-emerald-700 hover:bg-emerald-800">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save attendance</Button>
+                <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => setMarks({})} disabled={saving}>Discard</Button>
+                <Button size="sm" onClick={saveMarks} disabled={saving} className="flex-1 bg-emerald-700 hover:bg-emerald-800 sm:flex-none">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save attendance</Button>
               </div>
             </div>
           )}

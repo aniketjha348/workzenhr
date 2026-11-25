@@ -84,6 +84,14 @@ export default function TermsPage() {
           ))}
         </div>
       </main>
+      <section className="mx-auto max-w-3xl px-4 pb-12">
+        <h2 className="text-base font-semibold">Legal entity &amp; contact</h2>
+        <p className="mt-2 text-sm leading-relaxed text-stone-600">
+          WorkZenHR is operated by WorkZenHR (registered entity details to be published here: legal name, CIN, GSTIN,
+          and registered office address). Grievance officer: support@workzenhr.in. Questions about these terms:
+          support@workzenhr.in.
+        </p>
+      </section>
       <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-400">
         © {new Date().getFullYear()} WorkZenHR · <Link href="/privacy" className="hover:text-stone-600">Privacy Policy</Link>
       </footer>

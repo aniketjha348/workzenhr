@@ -2,24 +2,18 @@
 // Platform administration surface - SaaS owner control panel.
 // Admin pages are lazy chunks: the console boots with shell + dashboard only,
 // and each administration module streams in on first visit.
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import dynamic from "next/dynamic"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useSessionStore } from "@/components/hrms/app-root"
-import { Spinner } from "@/components/hrms/spinner"
-import { useApi, mutate } from "@/lib/client/api"
-import { compactMoney, fmtDateTime, money } from "@/lib/client/format"
-import { PageHeader, StatCard, StatusBadge, DataTable, EmptyState, ErrorState, LoadingRows, ConfirmDialog, type Column } from "@/components/hrms/primitives"
 import { LogoMark } from "@/components/hrms/logo"
 import {
   LayoutDashboard, Building2, CreditCard, ReceiptIndianRupee, Layers, UsersRound, ScrollText, Settings, Activity,
-  Menu, X, LogOut, Plus, Inbox,
+  Menu, X, LogOut, Inbox,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ADMIN_HOST, hostUrl, hostSubPath } from "@/lib/host"
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 
 import { PageChunk } from "@/components/hrms/platform-app/page-chunk"
 import { OverviewPage } from "@/components/hrms/platform-app/overview-page"

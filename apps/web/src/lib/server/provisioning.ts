@@ -68,6 +68,8 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       const dupe = await tx.tenant.findUnique({ where: { slug: input.slug } })
       if (dupe) throw new ApiError(409, `Subdomain "${input.slug}" is already taken`, "SLUG_TAKEN")
 
+      // Paid plans start in a real, expiring trial; the free plan is active
+      // immediately. Platform-created tenants may skip the trial explicitly.
       const trial = input.trial !== false && plan.trialDays > 0
       const leadMetadata = {
         ownerPhone: input.ownerPhone || null,
@@ -85,7 +87,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
           name: input.name,
           ownerName: input.ownerName,
           ownerEmail: input.ownerEmail.toLowerCase(),
-          status: trial ? "TRIALING" : plan.priceMonthly === 0 ? "ACTIVE" : "ACTIVE",
+          status: trial ? "TRIALING" : "ACTIVE",
           branding: JSON.stringify({ logoText: input.name, accent: "emerald" }),
           settings: JSON.stringify(leadMetadata),
         },

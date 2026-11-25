@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react"
 import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native"
+import * as Location from "expo-location"
 import { api } from "../lib/api"
 import { styles } from "./home-screen.styles"
-import { PUNCH_LOCATION, HOME_ERRORS } from "./home/home-data"
+import { HOME_ERRORS } from "./home/home-data"
 import { ProfileHeader } from "./home/profile-header"
 import { PunchCard } from "./home/punch-card"
 import { StatsGrid } from "./home/stats-grid"
@@ -41,11 +42,18 @@ export function HomeScreen({ onLogout, onNavigate }: { onLogout: () => void; onN
   const handlePunch = async (action: "check-in" | "check-out") => {
     setPunching(true)
     try {
-      // In real device, expo-location provides coordinates
+      const { status } = await Location.requestForegroundPermissionsAsync()
+      if (status !== "granted") {
+        Alert.alert("Location Permission Required", "Please enable location access to punch attendance from mobile.")
+        return
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
       const res = await api.punchAttendance({
         action,
         method: "MOBILE_GPS",
-        ...PUNCH_LOCATION,
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy ?? undefined,
       })
       Alert.alert("Attendance Recorded", res.message)
       await loadData()

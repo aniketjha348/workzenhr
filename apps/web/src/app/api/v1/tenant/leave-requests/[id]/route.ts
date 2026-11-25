@@ -2,8 +2,28 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers } from "@/lib/server/api"
 import { canApproveLeave } from "@/lib/server/authorization"
+import { leaveYearFor, proratedEntitlement } from "@/lib/leave-year"
 
 const schema = z.object({ action: z.enum(["approve", "reject", "cancel"]), note: z.string().max(300).optional() })
+
+const LEAVE_NOTE_PREFIX = "Approved leave:"
+
+function eachWorkingDate(startISO: string, endISO: string, holidays: Set<string>): string[] {
+  const [sy, sm, sd] = startISO.split("-").map(Number)
+  const [ey, em, ed] = endISO.split("-").map(Number)
+  const start = Date.UTC(sy, sm - 1, sd)
+  const end = Date.UTC(ey, em - 1, ed)
+  const dates: string[] = []
+  for (let ts = start; ts <= end; ts += 86_400_000) {
+    const dt = new Date(ts)
+    const dow = dt.getUTCDay()
+    if (dow === 0 || dow === 6) continue
+    const day = dt.toISOString().slice(0, 10)
+    if (holidays.has(day)) continue
+    dates.push(day)
+  }
+  return dates
+}
 
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const ctx = await requireTenant(req, "leave:read")
@@ -12,6 +32,10 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const body = await parseBody(req, schema)
   const request = await db.leaveRequest.findFirst({ where: { id, tenantId: tid }, include: { employee: true, leaveType: true } })
   if (!request) throw new ApiError(404, "Leave request not found")
+
+  const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
+  const settings = settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null
+  const year = leaveYearFor(request.startDate, settings?.fiscalYearStart)
 
   // permissions: employees may only cancel their OWN pending requests.
   // approve/reject require leave:approve (managers/HR/owner).
@@ -26,13 +50,25 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
       })
       if (updated.count !== 1) throw new ApiError(409, "Leave request state changed; refresh and try again")
       if (request.status === "APPROVED") {
-        await tx.leaveBalance.updateMany({ where: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year: new Date(request.startDate).getFullYear() }, data: { used: { decrement: request.days } } })
-        const recs = await tx.attendanceRecord.findMany({ where: { tenantId: tid, employeeId: request.employeeId, date: { gte: request.startDate, lte: request.endDate } } })
-        for (const rec of recs) {
-          if (rec.status !== "LEAVE" && rec.status !== "HALF_DAY") continue
-          const note = (rec.note || "").startsWith("Approved leave") ? null : rec.note
-          await tx.attendanceRecord.update({ where: { id: rec.id }, data: { status: "ABSENT", note } })
+        // Restore the balance for paid leave...
+        if (request.leaveType.paid) {
+          await tx.leaveBalance.updateMany({
+            where: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year },
+            data: { used: { decrement: request.days } },
+          })
         }
+        // ...and remove ONLY the attendance rows this approval created. The
+        // cancelled days become unmarked (not ABSENT) so payroll does not dock
+        // an employee who cancels leave and works.
+        await tx.attendanceRecord.deleteMany({
+          where: {
+            tenantId: tid,
+            employeeId: request.employeeId,
+            date: { gte: request.startDate, lte: request.endDate },
+            checkInAt: null,
+            note: { startsWith: LEAVE_NOTE_PREFIX },
+          },
+        })
       }
     })
     await auditTenant(tid, ctx.user, "leave.cancelled", { entityType: "LeaveRequest", entityId: id })
@@ -42,14 +78,14 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   if (!await canApproveLeave(ctx, request.employeeId)) throw new ApiError(403, "You do not have permission to approve leave requests", "NO_PERMISSION")
   if (request.status !== "PENDING") throw new ApiError(409, `This request is already ${request.status.toLowerCase()}`)
 
-  // Separation of Duties (SoD): Prevent approving own leave request
+  // Separation of Duties: prevent approving your own request.
   if (body.action === "approve" && ctx.user.employeeId && ctx.user.employeeId === request.employeeId && ctx.user.role !== "OWNER") {
     throw new ApiError(403, "You cannot approve your own leave request. It must be approved by another administrator.", "SELF_APPROVAL_FORBIDDEN")
   }
 
   if (body.action === "approve") {
+    const lopPerDay = request.leaveType.paid ? 0 : request.days % 1 > 0 ? 0.5 : 1
     await db.$transaction(async (tx) => {
-      const year = new Date(request.startDate).getFullYear()
       const balance = await tx.leaveBalance.findFirst({ where: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year } })
       const updated = await tx.leaveRequest.updateMany({
         where: { id, tenantId: tid, status: "PENDING" },
@@ -59,24 +95,33 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
       if (request.leaveType.paid) {
         if (balance) {
           const limit = (balance.entitled || 0) + (balance.carriedOver || 0)
-          const consumed = await tx.leaveBalance.updateMany({ where: { id: balance.id, used: { lte: limit - request.days } }, data: { used: { increment: request.days } } })
+          const consumed = await tx.leaveBalance.updateMany({
+            where: { id: balance.id, tenantId: tid, used: { lte: limit - request.days } },
+            data: { used: { increment: request.days } },
+          })
           if (consumed.count !== 1) throw new ApiError(409, `Insufficient ${request.leaveType.name} balance`, "INSUFFICIENT_LEAVE_BALANCE")
         } else {
-          const leaveType = await tx.leaveType.findFirst({ where: { id: request.leaveTypeId, tenantId: tid } })
-          if (!leaveType || request.days > leaveType.annualDays) throw new ApiError(409, `Insufficient ${request.leaveType.name} balance`, "INSUFFICIENT_LEAVE_BALANCE")
-          await tx.leaveBalance.create({ data: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year, entitled: leaveType.annualDays, used: request.days } })
+          const entitled = proratedEntitlement(request.leaveType.annualDays, request.employee.joiningDate, year, settings?.fiscalYearStart)
+          if (!entitled || request.days > entitled) throw new ApiError(409, `Insufficient ${request.leaveType.name} balance`, "INSUFFICIENT_LEAVE_BALANCE")
+          await tx.leaveBalance.create({ data: { tenantId: tid, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year, entitled, used: request.days } })
         }
       }
       const holidays = new Set((await tx.holiday.findMany({ where: { tenantId: tid, date: { gte: request.startDate, lte: request.endDate } } })).map((holiday) => holiday.date))
       const status = request.days % 1 > 0 ? "HALF_DAY" : "LEAVE"
-      for (let dt = new Date(request.startDate); dt <= new Date(request.endDate); dt.setDate(dt.getDate() + 1)) {
-        const day = dt.toISOString().slice(0, 10)
-        const dow = dt.getDay()
-        if (dow === 0 || dow === 6 || holidays.has(day)) continue
+      for (const day of eachWorkingDate(request.startDate, request.endDate, holidays)) {
+        const existing = await tx.attendanceRecord.findUnique({
+          where: { tenantId_employeeId_date: { tenantId: tid, employeeId: request.employeeId, date: day } },
+          select: { id: true, checkInAt: true },
+        })
+        // Never overwrite a day the employee actually attended.
+        if (existing?.checkInAt) continue
         await tx.attendanceRecord.upsert({
           where: { tenantId_employeeId_date: { tenantId: tid, employeeId: request.employeeId, date: day } },
-          create: { tenantId: tid, employeeId: request.employeeId, date: day, status, note: `Approved leave: ${request.leaveType.name}` },
-          update: { status, note: `Approved leave: ${request.leaveType.name}`, correctedBy: ctx.user.email },
+          create: {
+            tenantId: tid, employeeId: request.employeeId, date: day, status,
+            note: `${LEAVE_NOTE_PREFIX} ${request.leaveType.name}`, lopDays: lopPerDay,
+          },
+          update: { status, note: `${LEAVE_NOTE_PREFIX} ${request.leaveType.name}`, lopDays: lopPerDay, correctedBy: ctx.user.email },
         })
       }
     })
@@ -86,7 +131,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
       body: `Your ${request.leaveType.name} request for ${request.days} day(s) starting ${request.startDate} was approved by ${ctx.user.name}.`,
       kind: "SUCCESS",
     })
-    await auditTenant(tid, ctx.user, "leave.approved", { entityType: "LeaveRequest", entityId: id, meta: { employee: request.employee.employeeCode, days: request.days } })
+    await auditTenant(tid, ctx.user, "leave.approved", { entityType: "LeaveRequest", entityId: id, meta: { employee: request.employee.employeeCode, days: request.days, paid: request.leaveType.paid } })
     return ok({ ok: true, message: `Approved ${request.days} day(s) of ${request.leaveType.name} for ${request.employee.firstName}.` })
   }
 

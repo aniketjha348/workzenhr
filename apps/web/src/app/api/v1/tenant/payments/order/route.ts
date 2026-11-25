@@ -1,9 +1,10 @@
 import { z } from "zod"
 import { db, platformDb } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { createRazorpayOrder, getRazorpayConfig } from "@/lib/server/razorpay"
 import { rememberPaymentOrder } from "@/lib/server/payment-orders"
 import { orderAmountForPlan } from "@/lib/plans"
+import { computeGst, gstBreakupJson } from "@/lib/server/gst"
 
 const orderSchema = z.object({
   planId: z.string().optional(),
@@ -26,6 +27,7 @@ export const POST = route(async (req) => {
     ? await platformDb.plan.findUnique({ where: { id: body.planId } })
     : tenant.subscription?.plan
   if (!plan) throw new ApiError(400, "Plan not specified or found")
+  if (!plan.isActive) throw new ApiError(409, "This plan is no longer available", "PLAN_GONE")
 
   const seats = Math.max(
     1,
@@ -36,22 +38,31 @@ export const POST = route(async (req) => {
   if (plan.maxEmployees > 0 && seats > plan.maxEmployees) {
     throw new ApiError(409, `The ${plan.name} plan allows up to ${plan.maxEmployees} employees; this workspace has ${seats}. Reduce headcount or choose a higher plan.`, "SEAT_LIMIT")
   }
-  const amount = orderAmountForPlan(plan, body.billingCycle, seats)
+
+  // Pre-tax amount, then GST on top (prices in the catalog are GST-exclusive).
+  const baseAmount = orderAmountForPlan(plan, body.billingCycle, seats)
+  const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tenant.id } })
+  const settings = settingsRow ? (JSON.parse(settingsRow.data) as Record<string, unknown>) : {}
+  const buyerState = typeof settings.gstState === "string" ? settings.gstState : null
+  const buyerGstin = typeof settings.gstin === "string" ? settings.gstin : null
+  const tax = computeGst(baseAmount, buyerState)
 
   // Free plan: apply directly — no payment instrument involved.
-  if (amount === 0) {
+  if (tax.total === 0) {
     if (tenant.subscription) {
       await db.subscription.update({
         where: { id: tenant.subscription.id },
-        data: { planId: plan.id, billingCycle: body.billingCycle, status: "ACTIVE", trialEndsAt: null, renewsAt: null },
+        data: { planId: plan.id, billingCycle: body.billingCycle, status: "ACTIVE", trialEndsAt: null, renewsAt: null, pastDueSince: null, cancelledAt: null },
       })
     }
-    return ok({ ok: true, free: true, applied: true, planId: plan.id, seats })
+    if (tenant.status !== "ACTIVE") await platformDb.tenant.update({ where: { id: tenant.id }, data: { status: "ACTIVE" } })
+    await auditTenant(tenant.id, ctx.user, "subscription.changed", { entityType: "Plan", entityId: plan.id, meta: { planCode: plan.code, seats, free: true } })
+    return ok({ ok: true, free: true, applied: true, planId: plan.id, seats, baseAmount: 0, gst: 0, total: 0 })
   }
 
   const config = getRazorpayConfig()
   const order = await createRazorpayOrder({
-    amount,
+    amount: tax.total,
     currency: "INR",
     receipt: `rcpt_${tenant.slug}_${Date.now()}`,
     notes: {
@@ -61,6 +72,8 @@ export const POST = route(async (req) => {
       billingCycle: body.billingCycle,
       planId: plan.id,
       seats: String(seats),
+      baseAmount: String(tax.baseAmount),
+      gst: String(tax.cgst + tax.sgst + tax.igst),
     },
   })
 
@@ -71,7 +84,9 @@ export const POST = route(async (req) => {
     planId: plan.id,
     billingCycle: body.billingCycle,
     seats,
-    amount,
+    amount: tax.total,
+    baseAmount: tax.baseAmount,
+    taxJson: gstBreakupJson(tax),
     subscriptionId: tenant.subscription?.id,
     createdAt: Date.now(),
   })
@@ -80,7 +95,10 @@ export const POST = route(async (req) => {
     ok: true,
     orderId: order.id,
     amount: order.amount, // paise — Razorpay checkout units
-    amountInr: amount, // whole rupees — for display + server-side record
+    amountInr: tax.total, // whole rupees, inclusive of GST
+    baseAmount: tax.baseAmount,
+    gst: { rate: tax.rate, cgst: tax.cgst, sgst: tax.sgst, igst: tax.igst, total: tax.cgst + tax.sgst + tax.igst },
+    buyerGstin,
     currency: order.currency,
     keyId: config.keyId,
     receipt: order.receipt,

@@ -35,6 +35,21 @@ model PlatformUser {
   sessions AuthSession[]
 }
 
+// Single-use, hashed password reset tokens (tenant and platform accounts).
+model PasswordResetToken {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique
+  kind           String // TENANT | PLATFORM
+  tenantUserId   String?
+  platformUserId String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([tenantUserId])
+  @@index([platformUserId])
+}
+
 model AuthSession {
   id             String   @id @default(cuid())
   token          String   @unique
@@ -54,7 +69,7 @@ model AuthSession {
 
 model Plan {
   id           String   @id @default(cuid())
-  code         String   @unique // STARTER | PROFESSIONAL | BUSINESS | ENTERPRISE
+  code         String   @unique // STARTER | PROFESSIONAL | BUSINESS (custom codes allowed)
   name         String
   description  String
   priceMonthly Int      @default(0) // INR per employee / month
@@ -130,6 +145,10 @@ model Subscription {
   trialEndsAt  DateTime?
   renewsAt     DateTime?
   cancelledAt  DateTime?
+  /** Seats paid for at the last settlement (0 = legacy/unset). */
+  seats        Int       @default(0)
+  /** When the subscription first became PAST_DUE (drives the suspension grace). */
+  pastDueSince DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -143,7 +162,15 @@ model Payment {
   tenantId        String
   subscriptionId  String?
   invoiceNumber   String    @unique
-  amount          Int
+  amount          Int // total charged, inclusive of GST
+  baseAmount      Int       @default(0) // pre-tax amount
+  gstRate         Int       @default(18)
+  cgst            Int       @default(0)
+  sgst            Int       @default(0)
+  igst            Int       @default(0)
+  placeOfSupply   String?
+  buyerGstin      String?
+  taxJson         String? // full tax breakup snapshot
   currency        String    @default("INR")
   status          String    @default("PAID") // PENDING | PAID | FAILED | REFUNDED
   provider        String    @default("MANUAL") // RAZORPAY | MANUAL
@@ -166,7 +193,9 @@ model PaymentOrder {
   planId         String
   billingCycle   String
   seats          Int
-  amount         Int
+  amount         Int // total inclusive of GST
+  baseAmount     Int       @default(0)
+  taxJson        String?
   subscriptionId String?
   createdAt      DateTime  @default(now())
   expiresAt      DateTime
@@ -248,6 +277,17 @@ model Employee {
   employmentStatus String    @default("ACTIVE") // ACTIVE | PROBATION | NOTICE_PERIOD | EXITED | TERMINATED
   employmentType   String    @default("FULL_TIME") // FULL_TIME | PART_TIME | CONTRACT | INTERN
   workLocation     String?
+  // Statutory & payment identifiers (required for EPF/ESI/TDS filings and bank transfer)
+  pan              String?
+  uan              String?
+  pfNumber         String?
+  esiNumber        String?
+  bankName         String?
+  bankAccountNumber String?
+  bankIfsc         String?
+  taxRegime        String    @default("NEW") // NEW | OLD (per-employee override)
+  ptState          String? // 2-letter state code for professional tax (falls back to tenant rule)
+
   emergencyContact String    @default("{}") // JSON {name, relation, phone}
   assets           String    @default("[]") // JSON history log [{date, title, detail}]
   deletedAt        DateTime?
@@ -334,6 +374,8 @@ model AttendanceRecord {
   lateMinutes       Int?
   earlyLeaveMinutes Int?
   overtimeMinutes   Int?
+  /** Loss-of-pay days carried by this record (unpaid leave, half-day unpaid). */
+  lopDays           Float     @default(0)
   note              String?
   correctedBy       String? // tenant user email of approver
   createdAt         DateTime @default(now())
@@ -370,7 +412,7 @@ model LeaveRequest {
   leaveTypeId  String
   startDate    String // YYYY-MM-DD
   endDate      String
-  days         Int
+  days         Float // half-days are 0.5
   reason       String?
   status       String    @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
   approverId   String?
@@ -392,9 +434,9 @@ model LeaveBalance {
   employeeId  String
   leaveTypeId String
   year        Int
-  entitled    Int    @default(0)
-  used        Int    @default(0)
-  carriedOver Int    @default(0)
+  entitled    Float  @default(0)
+  used        Float  @default(0)
+  carriedOver Float  @default(0)
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id])
   employee  Employee  @relation(fields: [employeeId], references: [id])

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
 
 const DEMO_FORM_INITIAL = {
   name: "",
@@ -106,7 +107,7 @@ export function DemoDialog({
         ) : (
           <form onSubmit={handleBookDemo} className="space-y-4">
             <DialogHeader>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700">
+              <div className="flex items-center gap-2 text-xs font-medium text-emerald-800">
                 <Video className="h-4 w-4" /> 1-on-1 Product Walkthrough
               </div>
               <DialogTitle className="text-xl font-bold text-stone-900">
@@ -131,8 +132,8 @@ export function DemoDialog({
                     value={demoForm.name}
                     onChange={(e) => setDemoForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder="Aarav Mehta"
+                    autoComplete="name"
                     className="h-9 text-xs"
-                    autoFocus
                   />
                 </div>
                 <div className="space-y-1">
@@ -143,6 +144,7 @@ export function DemoDialog({
                     value={demoForm.orgName}
                     onChange={(e) => setDemoForm((f) => ({ ...f, orgName: e.target.value }))}
                     placeholder="Acme Tech"
+                    autoComplete="organization"
                     className="h-9 text-xs"
                   />
                 </div>
@@ -157,6 +159,8 @@ export function DemoDialog({
                   value={demoForm.email}
                   onChange={(e) => setDemoForm((f) => ({ ...f, email: e.target.value }))}
                   placeholder="aarav@acme.com"
+                  autoComplete="email"
+                  spellCheck={false}
                   className="h-9 text-xs"
                 />
               </div>
@@ -165,7 +169,7 @@ export function DemoDialog({
                 <Label htmlFor="demo-phone" className="text-xs font-semibold text-stone-700">Mobile Phone Number</Label>
                 <div className="flex items-center">
                   <span id="demo-phone-prefix" className="flex h-9 items-center rounded-l-md border border-r-0 border-stone-200 bg-stone-50 px-2.5 text-xs font-semibold text-stone-600">
-                    🇮🇳 +91
+                    IN +91
                   </span>
                   <Input
                     id="demo-phone"
@@ -177,6 +181,7 @@ export function DemoDialog({
                       setDemoForm((f) => ({ ...f, phone: e.target.value.replace(/[^0-9]/g, "").slice(0, 10) }))
                     }
                     placeholder="99914 88166"
+                    autoComplete="tel"
                     className="h-9 rounded-l-none text-xs"
                   />
                 </div>
@@ -185,30 +190,30 @@ export function DemoDialog({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <Label htmlFor="demo-team-size" className="text-xs font-semibold text-stone-700">Team Size</Label>
-                  <select
+                  <NativeSelect
                     id="demo-team-size"
                     value={demoForm.teamSize}
                     onChange={(e) => setDemoForm((f) => ({ ...f, teamSize: e.target.value }))}
-                    className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="h-9 px-2.5 py-1.5"
                   >
-                    <option value="1-15 employees">1 - 15 employees</option>
-                    <option value="16-50 employees">16 - 50 employees</option>
-                    <option value="51-200 employees">51 - 200 employees</option>
+                    <option value="1-15 employees">1–15 employees</option>
+                    <option value="16-50 employees">16–50 employees</option>
+                    <option value="51-200 employees">51–200 employees</option>
                     <option value="200+ employees">200+ employees</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="demo-slot" className="text-xs font-semibold text-stone-700">Preferred Slot</Label>
-                  <select
+                  <NativeSelect
                     id="demo-slot"
                     value={demoForm.slot}
                     onChange={(e) => setDemoForm((f) => ({ ...f, slot: e.target.value }))}
-                    className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="h-9 px-2.5 py-1.5"
                   >
                     <option value="Tomorrow 11:00 AM">Tomorrow 11:00 AM</option>
                     <option value="Tomorrow 3:00 PM">Tomorrow 3:00 PM</option>
                     <option value="This Week (Flexible)">Flexible this week</option>
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
             </div>
@@ -216,9 +221,9 @@ export function DemoDialog({
             <Button
               type="submit"
               disabled={demoSubmitting || !demoForm.name || !demoForm.email || demoForm.phone.length < 10}
-              className="h-10 w-full bg-emerald-700 font-medium text-white shadow-sm hover:bg-emerald-800"
+              className="h-10 w-full bg-emerald-800 font-medium text-white shadow-sm hover:bg-emerald-900"
             >
-              {demoSubmitting ? "Sending request…" : "Request 15-Min Demo →"}
+              {demoSubmitting ? "Sending request…" : "Book 15-minute demo"}
             </Button>
           </form>
         )}

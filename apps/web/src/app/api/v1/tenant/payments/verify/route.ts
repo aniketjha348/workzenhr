@@ -42,9 +42,11 @@ export const POST = route(async (req) => {
     planId: pending.planId,
     billingCycle: pending.billingCycle,
     amount: pending.amount,
+    baseAmount: pending.baseAmount,
+    taxJson: pending.taxJson,
     reference: body.paymentId,
     provider: "RAZORPAY",
-    description: `Razorpay checkout (${body.orderId}) — ${plan.name}, ${pending.seats} seat(s), ${pending.billingCycle === "ANNUAL" ? "annual" : "monthly"} billing`,
+    description: `Razorpay checkout (${body.orderId}) — ${plan.name}, ${pending.seats} seat(s), ${pending.billingCycle === "ANNUAL" ? "annual" : "monthly"} billing (incl. 18% GST)`,
     orderId: body.orderId,
     actor: { email: ctx.user.email, role: ctx.user.role },
   })

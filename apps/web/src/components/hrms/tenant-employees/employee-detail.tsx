@@ -190,7 +190,10 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
 
       <EmployeeFormDialog
         open={editOpen} onOpenChange={setEditOpen} mode="edit"
-        initial={{ id: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email || "", phone: e.phone || "", dob: e.dob || "", gender: e.gender || "", departmentId: listData?.departments.find((d) => d.name === data.department?.name)?.id || "", designationId: listData?.designations.find((d) => d.title === data.designation?.title)?.id || "", managerId: data.manager?.id || "", joiningDate: e.joiningDate, employmentStatus: e.employmentStatus, employmentType: e.employmentType, workLocation: e.workLocation || "" }}
+        initial={{ id: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email || "", phone: e.phone || "", dob: e.dob || "", gender: e.gender || "", departmentId: listData?.departments.find((d) => d.name === data.department?.name)?.id || "", designationId: listData?.designations.find((d) => d.title === data.designation?.title)?.id || "", managerId: data.manager?.id || "", joiningDate: e.joiningDate, employmentStatus: e.employmentStatus, employmentType: e.employmentType, workLocation: e.workLocation || "",
+          exitDate: e.exitDate || "", pan: e.pan || "", uan: e.uan || "", esiNumber: e.esiNumber || "",
+          bankName: e.bankName || "", bankAccountNumber: e.bankAccountNumber || "", bankIfsc: e.bankIfsc || "",
+          taxRegime: e.taxRegime || "NEW", ptState: e.ptState || "" }}
         departments={listData?.departments || []} designations={listData?.designations || []} employees={listData?.employees || []}
         onDone={refresh}
       />

@@ -3,8 +3,7 @@ import { db } from "@/lib/db"
 import { isoDateSchema } from "@/lib/payroll-engine/validation"
 import { ok, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
-
-const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+import { localNow } from "@/lib/time-ist"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "attendance:read")
@@ -12,7 +11,7 @@ export const GET = route(async (req) => {
   const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
   const employeeFilter = scope ? { employeeId: { in: scope } } : {}
   const url = new URL(req.url)
-  const date = url.searchParams.get("date") || todayStr()
+  const date = url.searchParams.get("date") || localNow(ctx.tenant.timezone).date
   const from = url.searchParams.get("from")
   const to = url.searchParams.get("to")
   const departmentId = url.searchParams.get("departmentId") || ""
@@ -64,6 +63,7 @@ export const GET = route(async (req) => {
         department: e.department?.name || "—",
         status: r?.status || "NOT_MARKED", checkInAt: r?.checkInAt || null, checkOutAt: r?.checkOutAt || null,
         workedMinutes: r?.workedMinutes || null, lateMinutes: r?.lateMinutes || null, overtimeMinutes: r?.overtimeMinutes || null,
+        lopDays: r?.lopDays || 0,
         note: r?.note || null, recordId: r?.id || null,
       }
     }),
@@ -79,15 +79,16 @@ export const GET = route(async (req) => {
 })
 
 // bulk mark attendance for a day
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be HH:MM")
 const bulkSchema = z.object({
   date: isoDateSchema,
   marks: z.array(z.object({
     employeeId: z.string(),
-    status: z.enum(["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE", "HOLIDAY"]),
-    checkInAt: z.string().optional().nullable(),
-    checkOutAt: z.string().optional().nullable(),
+    status: z.enum(["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE", "HOLIDAY", "WEEKEND"]),
+    checkInAt: timeSchema.optional().nullable(),
+    checkOutAt: timeSchema.optional().nullable(),
     note: z.string().max(200).optional().nullable(),
-  })).min(1),
+  })).min(1).max(500),
 })
 
 export const POST = route(async (req) => {
@@ -96,21 +97,24 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, bulkSchema)
   const validEmployees = await db.employee.findMany({ where: { tenantId: tid, deletedAt: null }, select: { id: true } })
   const valid = new Set(validEmployees.map((e) => e.id))
-  let upserts = 0
-  for (const m of body.marks) {
-    if (!valid.has(m.employeeId)) continue // cross-tenant employee ids are ignored
-    const worked = m.checkInAt && m.checkOutAt ? minutesBetween(m.checkInAt, m.checkOutAt) : null
-    await db.attendanceRecord.upsert({
-      where: { tenantId_employeeId_date: { tenantId: tid, employeeId: m.employeeId, date: body.date } },
-      create: {
-        tenantId: tid, employeeId: m.employeeId, date: body.date,
-        status: m.status, checkInAt: m.checkInAt || null, checkOutAt: m.checkOutAt || null,
-        workedMinutes: worked, note: m.note || null,
-      },
-      update: { status: m.status, checkInAt: m.checkInAt || null, checkOutAt: m.checkOutAt || null, workedMinutes: worked, note: m.note || null, correctedBy: ctx.user.email },
-    })
-    upserts++
-  }
+  const validMarks = body.marks.filter((m) => valid.has(m.employeeId))
+  await db.$transaction(async (tx) => {
+    for (const m of validMarks) {
+      const worked = m.checkInAt && m.checkOutAt ? minutesBetween(m.checkInAt, m.checkOutAt) : null
+      // LOP is explicit: unpaid days carry it, paid leave does not.
+      const lopDays = m.status === "ABSENT" ? 1 : m.status === "HALF_DAY" ? 0.5 : 0
+      await tx.attendanceRecord.upsert({
+        where: { tenantId_employeeId_date: { tenantId: tid, employeeId: m.employeeId, date: body.date } },
+        create: {
+          tenantId: tid, employeeId: m.employeeId, date: body.date,
+          status: m.status, checkInAt: m.checkInAt || null, checkOutAt: m.checkOutAt || null,
+          workedMinutes: worked, note: m.note || null, lopDays,
+        },
+        update: { status: m.status, checkInAt: m.checkInAt || null, checkOutAt: m.checkOutAt || null, workedMinutes: worked, note: m.note || null, lopDays, correctedBy: ctx.user.email },
+      })
+    }
+  })
+  const upserts = validMarks.length
   await auditTenant(tid, ctx.user, "attendance.marked", { entityType: "AttendanceRecord", meta: { date: body.date, count: upserts } })
   return ok({ ok: true, updated: upserts })
 })

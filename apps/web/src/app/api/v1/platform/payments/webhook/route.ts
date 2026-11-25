@@ -47,6 +47,8 @@ export async function POST(req: Request) {
         planId,
         billingCycle,
         amount: amountPaise / 100,
+        baseAmount: pending.baseAmount,
+        taxJson: pending.taxJson,
         reference,
         provider: "RAZORPAY",
         description: paymentEntity?.description || `Razorpay settlement (${reference})`,

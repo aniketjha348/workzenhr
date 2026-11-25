@@ -5,11 +5,11 @@ export function SectionHeading({
   eyebrow,
   title,
   description,
-  align = "center",
+  align = "left",
   className,
   id,
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: string
   description?: string
   align?: "center" | "left"
@@ -18,20 +18,20 @@ export function SectionHeading({
 }) {
   return (
     <Reveal className={cn("max-w-2xl", align === "center" ? "mx-auto text-center" : "text-left", className)}>
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
-        {eyebrow}
-      </p>
+      {eyebrow && (
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-800">{eyebrow}</p>
+      )}
       {id ? (
-        <h1 id={id} className="mt-3 text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+        <h1 id={id} className="text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
           {title}
         </h1>
       ) : (
-        <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+        <h2 className="text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
           {title}
         </h2>
       )}
       {description && (
-        <p className="mt-4 text-pretty text-base leading-relaxed text-stone-600">
+        <p className="mt-3 text-pretty text-base leading-relaxed text-stone-600">
           {description}
         </p>
       )}

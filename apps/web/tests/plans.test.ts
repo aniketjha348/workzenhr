@@ -52,11 +52,18 @@ describe("tier structure", () => {
     expect(b.modules).toContain("performance")
   })
 
-  test("Enterprise adds SSO and dedicated care at ₹99", () => {
-    const e = planByCode("ENTERPRISE")!
-    expect(e.priceMonthly).toBe(99)
-    expect(e.modules).toContain("sso")
-    expect(e.modules).toContain("care")
+  test("the catalog sells exactly three tiers, none of them vapourware", () => {
+    expect(PLANS.map((p) => p.code)).toEqual(["STARTER", "PROFESSIONAL", "BUSINESS"])
+    // SSO/SCIM and a dedicated success/SLA module are not implemented, so they
+    // must not be sold. Re-add only when the feature actually ships.
+    expect(PLANS.some((p) => p.modules.includes("sso"))).toBe(false)
+    expect(PLANS.some((p) => p.modules.includes("care"))).toBe(false)
+  })
+
+  test("paid plans carry a 14-day trial; Starter is free forever", () => {
+    expect(planByCode("STARTER")!.trialDays).toBe(0)
+    expect(planByCode("PROFESSIONAL")!.trialDays).toBe(14)
+    expect(planByCode("BUSINESS")!.trialDays).toBe(14)
   })
 
   test("each tier is a strict superset of the previous tier's modules", () => {
@@ -99,7 +106,7 @@ describe("effective modules (gating)", () => {
 
   test("past-due and cancelled subscriptions lose paid modules", () => {
     expect(effectiveModulesForPlan("PROFESSIONAL", "PAST_DUE")).toEqual(["core"])
-    expect(effectiveModulesForPlan("ENTERPRISE", "CANCELLED")).toEqual(["core"])
+    expect(effectiveModulesForPlan("BUSINESS", "CANCELLED")).toEqual(["core"])
   })
 })
 

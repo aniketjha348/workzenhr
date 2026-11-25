@@ -243,6 +243,22 @@ model PlatformUser {
   @@map("platform_user")
 }
 
+// Single-use, hashed password reset tokens (tenant and platform accounts).
+model PasswordResetToken {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique @map("token_hash")
+  kind           String // TENANT | PLATFORM
+  tenantUserId   String?   @map("tenant_user_id")
+  platformUserId String?   @map("platform_user_id")
+  expiresAt      DateTime  @map("expires_at")
+  usedAt         DateTime? @map("used_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantUserId])
+  @@index([platformUserId])
+  @@map("password_reset_token")
+}
+
 model AuthSession {
   id             String      @id @default(cuid())
   token          String      @unique
@@ -263,7 +279,7 @@ model AuthSession {
 
 model Plan {
   id           String   @id @default(cuid())
-  code         String   @unique // STARTER | PROFESSIONAL | BUSINESS | ENTERPRISE (custom codes allowed)
+  code         String   @unique // STARTER | PROFESSIONAL | BUSINESS (custom codes allowed)
   name         String
   description  String
   priceMonthly Int      @default(0) @map("price_monthly") // INR per employee / month
@@ -342,6 +358,8 @@ model Subscription {
   trialEndsAt  DateTime?          @map("trial_ends_at")
   renewsAt     DateTime?          @map("renews_at")
   cancelledAt  DateTime?          @map("cancelled_at")
+  seats        Int                @default(0)
+  pastDueSince DateTime?          @map("past_due_since")
   createdAt    DateTime           @default(now()) @map("created_at")
   updatedAt    DateTime           @updatedAt @map("updated_at")
 
@@ -358,6 +376,14 @@ model Payment {
   subscriptionId  String?         @map("subscription_id")
   invoiceNumber   String          @unique @map("invoice_number")
   amount          Int
+  baseAmount      Int             @default(0) @map("base_amount")
+  gstRate         Int             @default(18) @map("gst_rate")
+  cgst            Int             @default(0)
+  sgst            Int             @default(0)
+  igst            Int             @default(0)
+  placeOfSupply   String?         @map("place_of_supply")
+  buyerGstin      String?         @map("buyer_gstin")
+  taxJson         String?         @map("tax_json")
   currency        String          @default("INR")
   status          PaymentStatus   @default(PAID)
   provider        PaymentProvider @default(MANUAL)
@@ -382,6 +408,8 @@ model PaymentOrder {
   billingCycle   BillingCycle @map("billing_cycle")
   seats          Int
   amount         Int
+  baseAmount     Int          @default(0) @map("base_amount")
+  taxJson        String?      @map("tax_json")
   subscriptionId String?      @map("subscription_id")
   createdAt      DateTime     @default(now()) @map("created_at")
   expiresAt      DateTime     @map("expires_at")
@@ -468,6 +496,15 @@ model Employee {
   employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
   employmentType   EmploymentType   @default(FULL_TIME) @map("employment_type")
   workLocation     String?          @map("work_location")
+  pan              String?
+  uan              String?
+  pfNumber         String?          @map("pf_number")
+  esiNumber        String?          @map("esi_number")
+  bankName         String?          @map("bank_name")
+  bankAccountNumber String?         @map("bank_account_number")
+  bankIfsc         String?          @map("bank_ifsc")
+  taxRegime        String           @default("NEW") @map("tax_regime")
+  ptState          String?          @map("pt_state")
   emergencyContact String           @default("{}") @map("emergency_contact") // JSON {name, relation, phone}
   assets           String           @default("[]") // JSON history log [{date, title, detail}]
   deletedAt        DateTime?        @map("deleted_at")
@@ -557,6 +594,7 @@ model AttendanceRecord {
   lateMinutes       Int?             @map("late_minutes")
   earlyLeaveMinutes Int?             @map("early_leave_minutes")
   overtimeMinutes   Int?             @map("overtime_minutes")
+  lopDays           Float            @default(0) @map("lop_days")
   note              String?
   correctedBy       String?          @map("corrected_by")
   createdAt         DateTime         @default(now()) @map("created_at")
@@ -593,9 +631,9 @@ model LeaveRequest {
   tenantId     String      @map("tenant_id")
   employeeId   String      @map("employee_id")
   leaveTypeId  String      @map("leave_type_id")
-  startDate    String      @map("start_date") // YYYY-MM-DD
-  endDate      String      @map("end_date")
-  days         Int
+    startDate    String   @map("start_date") // YYYY-MM-DD
+  endDate      String   @map("end_date")
+  days         Float // half-days are 0.5
   reason       String?
   status       LeaveStatus @default(PENDING)
   approverId   String?     @map("approver_id")
@@ -618,9 +656,9 @@ model LeaveBalance {
   employeeId  String @map("employee_id")
   leaveTypeId String @map("leave_type_id")
   year        Int
-  entitled    Int    @default(0)
-  used        Int    @default(0)
-  carriedOver Int    @default(0) @map("carried_over")
+  entitled    Float  @default(0)
+  used        Float  @default(0)
+  carriedOver Float  @default(0) @map("carried_over")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id])
   employee  Employee  @relation(fields: [employeeId], references: [id])
