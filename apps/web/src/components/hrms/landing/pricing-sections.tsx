@@ -23,11 +23,12 @@ export function PricingSection({
         <SectionHeading
           id="pricing-heading"
           eyebrow="Pricing"
-          title="Pay per module, per employee"
-          description="Start free with core HR for up to 10 employees. Every paid plan is a bundle of modules at market-parity pricing — or try the full product free for 14 days."
+          title="Simple plans. Clear limits. No setup fee."
+          description="Start with core HR for up to 10 employees at no cost. Paid plans add payroll, reporting, recruitment and enterprise controls. Every plan is billed per employee, and annual billing gives you two months free."
         />
 
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex flex-col items-center justify-center gap-2 text-center">
+          <p className="text-sm font-medium text-stone-700">Not sure which plan fits? Bring your headcount and payroll flow to a 15-minute walkthrough.</p>
           <Button asChild variant="outline" className="border-stone-300 text-stone-700 hover:bg-stone-50">
             <button type="button" onClick={openDemo}><Video className="mr-2 h-4 w-4 text-emerald-700" />Book a live demo</button>
           </Button>
@@ -91,7 +92,7 @@ export function PricingSection({
 
                 <div className="mt-5 flex items-baseline gap-1.5">
                   <span className="text-3xl font-bold tracking-tight text-stone-900">
-                    {price === 0 ? "Free" : `₹${price}`}
+                    {price === 0 ? "Free" : `₹${Number.isInteger(price) ? price : price.toFixed(2)}`}
                   </span>
                   {price > 0 && (
                     <span className="text-xs text-stone-500">
@@ -100,6 +101,9 @@ export function PricingSection({
                   )}
                 </div>
                 <p className="mt-1 text-xs font-medium text-emerald-700">{plan.maxEmployees}</p>
+                {billingCycle === "annual" && price > 0 && (
+                  <p className="mt-1 text-[11px] text-stone-500">Billed ₹{price * 12} per employee per year</p>
+                )}
 
                 <ul className="mt-6 flex-1 space-y-2.5 border-t border-stone-100 pt-5">
                   {plan.features.map((feat) => (
@@ -159,13 +163,19 @@ export function PricingSection({
               </div>
             ))}
           </div>
-          <p className="mt-4 text-[11px] text-stone-500">
-            Example: Professional = Payroll ₹25 + Shifts & Overtime ₹10 + Reports & Audit ₹10 = <strong className="text-stone-700">₹45/employee/month</strong>. Core HR & self-service is always free.
+          <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+            Example: Professional = Payroll ₹25 + Shifts & Overtime ₹10 + Reports & Audit ₹10 = <strong className="text-stone-700">₹45/employee/month</strong>. Core HR and self-service are included in every plan. A 25-person team on Professional pays ₹1,125 per month, or ₹9,000 per year.
           </p>
         </div>
 
+        <div className="mt-8 grid gap-3 text-xs text-stone-600 sm:grid-cols-3">
+          <p><strong className="text-stone-900">No setup fee.</strong> Create a workspace and invite your team without a services invoice.</p>
+          <p><strong className="text-stone-900">14-day trial.</strong> Paid plans unlock the full product before you decide.</p>
+          <p><strong className="text-stone-900">Cancel anytime.</strong> Export employees, attendance and reports as CSV whenever you need.</p>
+        </div>
+
         <p className="mt-6 text-center text-xs text-stone-500">
-          All prices in INR, exclusive of 18% GST. Enterprise onboarding is scoped with our team.
+          All prices in INR, exclusive of 18% GST. Annual plans are billed once per year. Enterprise onboarding is scoped with our team.
         </p>
       </div>
     </section>

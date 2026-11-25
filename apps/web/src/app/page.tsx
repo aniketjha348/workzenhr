@@ -18,7 +18,7 @@ const jsonLd = {
       url: "https://workzenhr.in",
       logo: "https://workzenhr.in/logo.svg",
       description:
-        "Multi-tenant HRMS SaaS platform for employees, attendance, leave, Indian payroll (EPF/ESI/PT/TDS), recruitment and performance — with organization-level isolation.",
+        "WorkZenHR is an Indian HRMS and payroll platform with employee records, attendance, leave, EPF/ESI/PT/TDS payroll, recruitment and performance. Free for up to 10 employees.",
       contactPoint: {
         "@type": "ContactPoint",
         email: "support@workzenhr.in",
@@ -51,7 +51,7 @@ const jsonLd = {
         highPrice: "99",
         offerCount: "4",
       },
-      description: "Multi-tenant HRMS and Indian payroll SaaS with EPF, ESI, PT, TDS compliance.",
+      description: "Indian HRMS and payroll SaaS with EPF, ESI, PT and TDS compliance. Starter free up to 10 employees; paid plans from ₹45 per employee per month.",
       featureList: "Employee records, Attendance, Leave, Payroll, Recruitment, Performance, Documents, Reports",
       screenshot: "https://workzenhr.in/brand/og-banner.png",
     },

@@ -81,9 +81,9 @@ export function ComparisonSection() {
     { feature: "Module-based pricing (pay per module)", workzen: "Yes", others: "Bundled tiers only" },
     { feature: "Free plan (up to 10 employees)", workzen: "Yes, forever", others: "Trial only (7-14 days)" },
     { feature: "Indian payroll (EPF/ESI/PT/TDS)", workzen: "Versioned rules", others: "Hardcoded rates" },
-    { feature: "Professional Tax (14 states)", workzen: "Yes", others: "1-3 states" },
-    { feature: "Half-day LOP (0.5 day)", workzen: "Yes", others: "Full day only" },
-    { feature: "Multi-tenant isolation", workzen: "Subdomain + RBAC", others: "Shared database" },
+    { feature: "Professional Tax state slabs", workzen: "Configurable", others: "Varies by vendor" },
+    { feature: "Half-day LOP", workzen: "0.5 day supported", others: "Varies by vendor" },
+    { feature: "Tenant isolation", workzen: "Subdomain + RBAC", others: "Varies by deployment" },
     { feature: "Mobile GPS attendance", workzen: "Yes", others: "Limited/extra cost" },
     { feature: "Employee self-service (mobile)", workzen: "Yes", others: "Web only or paid" },
     { feature: "Audit trail (immutable)", workzen: "Yes", others: "Limited" },
@@ -98,7 +98,7 @@ export function ComparisonSection() {
           id="compare-heading"
           eyebrow="Comparison"
           title="Why teams choose WorkZenHR"
-          description="A transparent, feature-by-feature look at how WorkZenHR compares to traditional Indian HRMS platforms."
+          description="A practical checklist for comparing Indian HRMS platforms: pricing model, payroll rules, attendance detail, tenant isolation and data export."
         />
         <div className="mt-10 hidden overflow-hidden rounded-lg border border-stone-200 bg-white md:block">
           <table className="w-full text-left text-sm">
@@ -144,7 +144,7 @@ export function ComparisonSection() {
           ))}
         </div>
         <p className="mt-4 text-center text-xs text-stone-400">
-          Based on publicly available feature lists of leading Indian HRMS platforms (Keka, greytHR, Zoho People, Darwinbox, HROne). Prices in INR, excl. GST.
+          Use this as a checklist when evaluating vendors. Availability and pricing change; confirm details directly with each provider. Prices in INR, excl. GST.
         </p>
       </div>
     </section>

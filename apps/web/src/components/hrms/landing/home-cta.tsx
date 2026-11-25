@@ -26,10 +26,10 @@ export function FinalCta({ navigate }: { navigate: (to: string) => void }) {
               id="final-cta-heading"
               className="relative mx-auto max-w-2xl text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl"
             >
-              Run HR like India&apos;s best companies
+              See your payroll run before you commit
             </h2>
             <p className="relative mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-emerald-50/90 sm:text-base">
-              Set up your workspace in minutes, invite your team, and let the statutory paperwork run itself.
+              Create a workspace, invite your team and try a full payroll cycle with sample data. If it does not fit, stay on the free plan.
             </p>
 
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -51,7 +51,7 @@ export function FinalCta({ navigate }: { navigate: (to: string) => void }) {
             </div>
 
             <p className="relative mt-5 text-xs text-emerald-100/80">
-              Free 14-day trial · No credit card required · Instant organization provisioning
+14-day full-product trial · No credit card required · Free forever for up to 10 employees
             </p>
           </div>
         </Reveal>

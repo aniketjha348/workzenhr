@@ -51,8 +51,9 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
 
           {/* Subtitle */}
           <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
-            One hire-to-retire HRMS - employee records, attendance and leave, and payroll with
-            EPF, ESI, TDS and PT compliance built in - plus a self-service mobile app for every employee.
+            Manage employee records, attendance, leave and Indian payroll in one place. WorkZenHR
+            calculates EPF, ESI, professional tax and TDS with versioned rules, then gives every
+            employee a mobile app for punches, leave requests and payslips.
           </p>
 
           {/* Dual CTAs */}
@@ -141,8 +142,8 @@ export function HomeFeatures({ navigate }: { navigate: (to: string) => void }) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           eyebrow="Product"
-          title="Everything your people team needs"
-          description="Core HR, attendance, leave, payroll, recruitment and performance - one connected system, no spreadsheet handoffs."
+          title="See the work before you pay anyone"
+          description="Start with employee records, attendance and leave. Add payroll when you need it, then recruitment and performance as the team grows. Every module shares the same employee record and permissions."
         />
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[...LARGE_FEATURES, ...MEDIUM_FEATURES].slice(0, 4).map((feat) => (

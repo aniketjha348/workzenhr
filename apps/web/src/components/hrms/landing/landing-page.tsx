@@ -152,7 +152,20 @@ export default function LandingPage({
         {/* ---------------- 11. FAQ ACCORDION ---------------- */}
         {visible("faq") && <FaqSection />}
 
-        {/* ---------------- 12. FINAL CTA BAND ---------------- */}
+        {/* ---------------- 12. HOME PRICING PREVIEW ---------------- */}
+        {!singleSection && (
+          <PricingSection
+            navigate={navigate}
+            billingCycle={billingCycle}
+            setBillingCycle={setBillingCycle}
+            openDemo={openDemo}
+          />
+        )}
+
+        {/* ---------------- 13. HOME FAQ PREVIEW ---------------- */}
+        {!singleSection && <FaqSection />}
+
+        {/* ---------------- 14. FINAL CTA BAND ---------------- */}
         {!singleSection && <FinalCta navigate={navigate} />}
       </main>
 

@@ -14,10 +14,10 @@ export const NAV_LINKS = [
 export const TRUST_MARKERS = ["No credit card", "Setup in minutes", "Tenant-isolated data"] as const
 
 export const STATS = [
-  { value: "20+", label: "HR modules, one login" },
-  { value: "100%", label: "EPF · ESI · TDS · PT compliance" },
+  { value: "8", label: "HR and payroll modules" },
+  { value: "₹0", label: "Starter plan, up to 10 employees" },
   { value: "6", label: "Statutory rule groups" },
-  { value: "<2s", label: "Payroll preview, full company" },
+  { value: "14 days", label: "Full-product trial, no card" },
 ]
 
 export const SEGMENTS: { label: string; icon: LucideIcon }[] = [
