@@ -197,6 +197,7 @@ export function planByCode(code: string): PlanDef | undefined {
  */
 export function effectiveModulesForPlan(code: string | null | undefined, subscriptionStatus?: string | null): string[] {
   if (subscriptionStatus === "TRIALING") return [...ALL_MODULE_KEYS]
+  if (subscriptionStatus && subscriptionStatus !== "ACTIVE") return ["core"]
   if (!code) return ["core"]
   const plan = planByCode(code)
   if (!plan) return [...ALL_MODULE_KEYS]

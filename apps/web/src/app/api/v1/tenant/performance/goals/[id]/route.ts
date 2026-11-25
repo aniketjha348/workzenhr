@@ -41,6 +41,9 @@ export const DELETE = route(async (req, { params }: { params: Promise<{ id: stri
   const { id } = await params
   const goal = await db.goal.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!goal) throw new ApiError(404, "Goal not found")
+  if (!await canManageEmployee(ctx, goal.employeeId)) {
+    throw new ApiError(403, "You cannot delete goals for this employee", "NO_PERMISSION")
+  }
   await db.goal.delete({ where: { id } })
   return ok({ ok: true, message: "Goal removed." })
 })

@@ -22,8 +22,15 @@ export const POST = route(async (req) => {
   const host = resolveVirtualHost(req)
 
   // brute-force protection per ip+email (rate limits from env)
-  const rlKey = `login:${ip}:${email}`
-  if (!(await checkRateLimit(rlKey, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS / 1000)).success) {
+  // Account-keyed limit cannot be bypassed by rotating X-Forwarded-For.
+  const accountKey = `login:account:${email}`
+  const ipKey = `login:ip:${ip}:${email}`
+  const windowSeconds = AUTH_LOGIN_RATE_LIMIT_WINDOW_MS / 1000
+  const [accountLimit, ipLimit] = await Promise.all([
+    checkRateLimit(accountKey, AUTH_LOGIN_RATE_LIMIT_MAX, windowSeconds),
+    checkRateLimit(ipKey, AUTH_LOGIN_RATE_LIMIT_MAX, windowSeconds),
+  ])
+  if (!accountLimit.success || !ipLimit.success) {
     return fail(429, "Too many attempts. Please wait a few minutes and try again.", "RATE_LIMITED")
   }
 
@@ -61,7 +68,7 @@ export const POST = route(async (req) => {
       result.reason,
     )
   }
-  await clearRateLimit(rlKey)
+  await Promise.all([clearRateLimit(accountKey), clearRateLimit(ipKey)])
 
   const token = (result as { token?: string }).token!
   const res = NextResponse.json({

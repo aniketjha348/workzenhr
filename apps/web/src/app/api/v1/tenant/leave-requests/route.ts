@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
+import { isoDateSchema } from "@/lib/payroll-engine/validation"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, notifyTenantUsers, enumParam } from "@/lib/server/api"
 import { employeeScope } from "@/lib/server/authorization"
 
@@ -41,8 +42,8 @@ export const GET = route(async (req) => {
 const createSchema = z.object({
   employeeId: z.string().optional(), // HR may file on behalf of an employee
   leaveTypeId: z.string().min(1),
-  startDate: z.string().min(8),
-  endDate: z.string().min(8),
+  startDate: isoDateSchema,
+  endDate: isoDateSchema,
   reason: z.string().max(300).optional().nullable(),
   halfDay: z.boolean().default(false),
 })
@@ -63,6 +64,9 @@ export const POST = route(async (req) => {
   if (!lt) throw new ApiError(404, "Leave type not found")
 
   if (body.endDate < body.startDate) throw new ApiError(422, "End date cannot be before start date")
+  if (body.halfDay && body.startDate !== body.endDate) {
+    throw new ApiError(422, "A half-day leave must start and end on the same date")
+  }
 
   // count calendar days excluding weekends and public holidays
   const start = new Date(body.startDate)

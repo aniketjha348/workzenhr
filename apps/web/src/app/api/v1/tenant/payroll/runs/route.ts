@@ -44,7 +44,8 @@ export const POST = route(async (req) => {
     const e = s.employee
     if (!e || e.deletedAt) return false
     // Active only: exclude employees whose exit date already passed the period.
-    if (e.exitDate && e.exitDate <= `${body.period}-01`) return false
+    // exitDate is the employee's last working day, so the 1st is still payable.
+    if (e.exitDate && e.exitDate < `${body.period}-01`) return false
     return e.joiningDate <= `${body.period}-31`
   })
   if (eligible.length === 0) throw new ApiError(409, "No active salary structures found — add salary structures first")

@@ -7,6 +7,7 @@ import { platformDb } from "@/lib/db"
 import { hashPassword } from "./passwords"
 import { ApiError } from "./api"
 import { statutoryRulesEffectiveOn } from "@/lib/statutory-defaults"
+import { localNow } from "@/lib/time-ist"
 
 const RESERVED_SLUGS = new Set(["www", "admin", "api", "app", "platform", "support", "mail", "blog", "status", "docs", "help", "auth", "cdn", "assets", "static", "demo", "test", "root", "workzenhr"])
 
@@ -138,7 +139,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       }
       // statutory defaults — versioned + effective-dated (shared source of truth
       // with the seed; FY set effective today)
-      const todayISO = new Date().toISOString().slice(0, 10)
+      const todayISO = localNow(tenant.timezone).date
       for (const def of statutoryRulesEffectiveOn(todayISO)) {
         await tx.payrollRule.create({ data: { tenantId: tenant.id, key: def.key, name: def.name, category: "STATUTORY", config: JSON.stringify(def.config), version: 1, effectiveFrom: def.effectiveFrom, isActive: true } })
       }

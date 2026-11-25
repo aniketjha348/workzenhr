@@ -1,4 +1,5 @@
 import crypto from "crypto"
+import { APP_ENV } from "./env"
 
 export interface RazorpayConfig {
   keyId: string
@@ -21,10 +22,13 @@ export function getRazorpayConfig(): RazorpayConfig {
 }
 
 export function isRazorpayMockMode(): boolean {
+  // Mock signatures must never activate a paid subscription in production.
+  const isProduction = process.env.NODE_ENV === "production" || APP_ENV === "production"
+  if (isProduction) return false
   if (process.env.RAZORPAY_MOCK === "true") return true
   if (process.env.RAZORPAY_MOCK === "false") return false
   const { keyId, keySecret } = getRazorpayConfig()
-  return process.env.NODE_ENV !== "production" && (!keyId || !keySecret)
+  return !keyId || !keySecret
 }
 
 export interface CreateOrderParams {

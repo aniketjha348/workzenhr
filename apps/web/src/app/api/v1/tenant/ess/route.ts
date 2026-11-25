@@ -1,5 +1,6 @@
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route } from "@/lib/server/api"
+import { localNow } from "@/lib/time-ist"
 
 // Employee Self-Service dashboard aggregate (role: any with employee profile)
 export const GET = route(async (req) => {
@@ -7,7 +8,7 @@ export const GET = route(async (req) => {
   const tid = ctx.tenant.id
   if (!ctx.user.employeeId) throw new ApiError(404, "Your account is not linked to an employee record", "NO_EMPLOYEE_PROFILE")
   const empId = ctx.user.employeeId
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = localNow(ctx.tenant.timezone).date
   const monthStart = todayStr.slice(0, 8) + "01"
 
   const [employee, todayRecord, monthRecords, calendarDays, balances, myRequests, payslips, announcements, holidays, goals, reviews, documents] = await Promise.all([

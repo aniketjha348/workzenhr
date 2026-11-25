@@ -53,7 +53,11 @@ export async function sendOtp(params: {
   }
   await otpStore.set(key, record)
 
-  const isDev = process.env.OTP_DEMO_MODE === "true" || (process.env.NODE_ENV === "development" && APP_ENV !== "production")
+  // Demo OTP exposure is never allowed in a production runtime, even when a
+  // stale deployment variable still asks for it. Fail closed instead of
+  // handing a valid login code to an unauthenticated caller.
+  const isDev = process.env.NODE_ENV !== "production"
+    && (process.env.OTP_DEMO_MODE === "true" || APP_ENV !== "production")
   const delivered = await sendOtpToChannel(params.channel, {
     to: params.identifier,
     from: params.identifier,

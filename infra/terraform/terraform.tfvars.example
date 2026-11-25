@@ -15,14 +15,6 @@ public_subnet_cidrs   = ["10.0.1.0/24", "10.0.2.0/24"]
 private_subnet_cidrs  = ["10.0.10.0/24", "10.0.20.0/24"]
 database_subnet_cidrs = ["10.0.30.0/24", "10.0.40.0/24"]
 
-# Database configuration (PostgreSQL 16)
-db_instance_class        = "db.t4g.small"
-db_allocated_storage     = 20
-db_max_allocated_storage = 100
-db_name                  = "workzen_production"
-db_username              = "workzen_admin"
-db_password              = "YourStrongPasswordHere2026!#"
-
 # Application container workload (ECS Fargate)
 app_port       = 3000
 app_image      = "123456789012.dkr.ecr.ap-south-1.amazonaws.com/workzenhr:latest"
@@ -30,12 +22,16 @@ app_count      = 2
 fargate_cpu    = 1024
 fargate_memory = 2048
 
-# SSL / TLS Certificate (ACM ARN for *.workzenhr.in and workzenhr.in)
-# certificate_arn = "arn:aws:acm:ap-south-1:123456789012:certificate/12345678-1234-1234-1234-123456789012"
+# Required production secrets. Put real ARNs in terraform.tfvars (never commit it).
+certificate_arn                    = "arn:aws:acm:ap-south-1:123456789012:certificate/12345678-1234-1234-1234-123456789012"
+database_url_secret_arn            = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:workzenhr/database-url-aaaaaa"
+platform_database_url_secret_arn   = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:workzenhr/platform-database-url-bbbbbb"
+session_secret_secret_arn          = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:workzenhr/session-secret-cccccc"
+razorpay_key_id_secret_arn         = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:workzenhr/razorpay-key-id-dddddd"
+razorpay_key_secret_secret_arn     = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:workzenhr/razorpay-key-secret-eeeeee"
+razorpay_webhook_secret_secret_arn = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:workzenhr/razorpay-webhook-secret-ffffff"
 
-# Security
-session_secret = "replace_with_a_random_32_byte_string_for_cookie_encryption"
-
-# Supabase PostgreSQL connection string (replaces RDS)
-supabase_database_url = "postgresql://postgres:YOUR_PASSWORD@db.YOUR_PROJECT_REF.supabase.co:5432/postgres?sslmode=require"
+# Optional OTP delivery settings
+otp_ses_from             = "noreply@workzenhr.in"
+otp_phone_number_to_pool = ""
 

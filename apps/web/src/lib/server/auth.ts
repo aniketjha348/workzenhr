@@ -23,7 +23,7 @@ export interface TenantCtx {
     id: string; email: string; name: string; role: string; status: string
     employeeId: string | null
   }
-  tenant: { id: string; slug: string; name: string; status: string; branding: Record<string, unknown> }
+  tenant: { id: string; slug: string; name: string; status: string; timezone?: string; branding: Record<string, unknown> }
 }
 
 export type AuthCtx = PlatformCtx | TenantCtx

@@ -4,6 +4,7 @@ import { toCsv } from "../src/lib/server/csv"
 import { generateOpaqueToken, hashOtp, hashToken, safeEqualHex } from "../src/lib/server/tokens"
 import { verifyPaymentSignature, verifyWebhookSignature } from "../src/lib/server/razorpay"
 import { canViewAnnouncement, canViewSensitiveEmployee } from "../src/lib/server/authorization"
+import { assertPayrollReporter } from "../src/lib/server/api"
 import { enumParam, ApiError } from "../src/lib/server/api"
 import type { TenantCtx } from "../src/lib/server/auth"
 
@@ -88,5 +89,11 @@ describe("resource-level policy helpers", () => {
   test("enum query parameters fail closed", () => {
     expect(enumParam("ACTIVE", ["ACTIVE", "SUSPENDED"] as const, "status")).toBe("ACTIVE")
     expect(() => enumParam("DROP", ["ACTIVE", "SUSPENDED"] as const, "status")).toThrow(ApiError)
+  })
+
+  test("managers cannot read organization-wide payroll reports", () => {
+    expect(() => assertPayrollReporter(ctx("DEPT_MANAGER"))).toThrow(ApiError)
+    expect(() => assertPayrollReporter(ctx("TEAM_LEAD"))).toThrow(ApiError)
+    expect(() => assertPayrollReporter(ctx("PAYROLL_ADMIN"))).not.toThrow()
   })
 })

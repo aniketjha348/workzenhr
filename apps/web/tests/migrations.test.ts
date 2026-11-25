@@ -35,6 +35,11 @@ describe("database migration safety", () => {
     expect(schema).toMatch(/reference\s+String\?\s+@unique/)
     expect(schema).toMatch(/providerOrderId\s+String\?\s+@unique/)
   })
+
+  test("production entrypoint uses the monorepo standalone server path", () => {
+    expect(read("infra/docker/entrypoint.sh")).toContain("node apps/web/server.js")
+    expect(read("apps/web/package.json")).toContain("node .next/standalone/apps/web/server.js")
+  })
 })
 
 describe("deployment safety", () => {
@@ -66,6 +71,8 @@ describe("deployment safety", () => {
     expect(workflow).toContain("prisma migrate deploy")
     expect(workflow).toContain("P3008")
     expect(workflow).toContain("Production smoke test")
+    expect(workflow).toContain("RAZORPAY_MOCK cannot be enabled in production")
+    expect(workflow).toContain("OTP_DEMO_MODE cannot be enabled in production")
     expect(workflow).toMatch(/setup-bun@[0-9a-f]{40}/)
     expect(workflow).toMatch(/build-push-action@[0-9a-f]{40}/)
   })

@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+import { canManageEmployee } from "@/lib/server/authorization"
 
 const patchSchema = z.object({
   status: z.enum(["DRAFT", "ACTIVE", "COMPLETED"]).optional(),
@@ -33,6 +34,9 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
 
   if (!["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(ctx.user.role)) {
     throw new ApiError(403, "You do not have permission to update reviews")
+  }
+  if (!await canManageEmployee(ctx, review.employeeId)) {
+    throw new ApiError(403, "You cannot update reviews for this employee", "NO_PERMISSION")
   }
   const data = { ...body, completedAt: body.status === "COMPLETED" ? new Date() : review.completedAt }
   await db.performanceReview.update({ where: { id }, data })

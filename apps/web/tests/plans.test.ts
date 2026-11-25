@@ -96,6 +96,11 @@ describe("effective modules (gating)", () => {
   test("missing plan code fails open to core only", () => {
     expect(effectiveModulesForPlan(null, "ACTIVE")).toEqual(["core"])
   })
+
+  test("past-due and cancelled subscriptions lose paid modules", () => {
+    expect(effectiveModulesForPlan("PROFESSIONAL", "PAST_DUE")).toEqual(["core"])
+    expect(effectiveModulesForPlan("ENTERPRISE", "CANCELLED")).toEqual(["core"])
+  })
 })
 
 describe("permission → module mapping", () => {

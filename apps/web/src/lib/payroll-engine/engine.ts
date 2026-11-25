@@ -28,7 +28,9 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   const basic = Math.max(0, round((gross * asNum(input.basicPercent, 50)) / 100))
   const hra = Math.max(0, round((gross * asNum(input.hraPercent, 20)) / 100))
   const customEarnings = (input.components || []).filter((c) => c.type === "EARNING")
-  const customEarningsTotal = customEarnings.reduce((s, c) => s + asNum(c.amount) * scale, 0)
+  // Round each line once so the stored line items and the gross-balancing
+  // allowance always sum to the same integer total.
+  const customEarningsTotal = customEarnings.reduce((s, c) => s + Math.max(0, Math.round(asNum(c.amount) * scale)), 0)
   // Fixed allowances are part of gross — never let them push earnings above it.
   const fixedAllowanceFull = round(1600 + 1250)
   const fixedAllowanceEarned = round(fixedAllowanceFull * (factor < 1 ? factor : 1))
@@ -189,7 +191,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
         enabled: esiEnabled, applicable: esiApplicable, rate: esiEmployeeRate, grossCeiling: esiGrossCeiling, amount: esi,
         employerRate: esiEmployerRate, employerAmount: esiEmployer,
       },
-      PT: { enabled: ptEnabled, state: ptCfg.state ?? null, amount: pt, februaryApplied: isFebruary && pt > 0 && ptCfg.februaryAmount != null },
+      PT: { enabled: ptEnabled, state: ptCfg.state ?? null, amount: pt, februaryApplied: isFebruary && pt > 0 && februaryAmount != null },
       LWF: { enabled: lwfEnabled, employeeAmount: lwfEmployee, employerAmount: lwfEmployer, frequency: lwfCfg.frequency ?? null },
       GRATUITY: { enabled: gratuityEnabled, rate: gratuityRate, provision: gratuityProvision },
       TDS: {

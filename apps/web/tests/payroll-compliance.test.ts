@@ -49,6 +49,17 @@ describe("LOP proration", () => {
     expect(r.netPay).toBe(r.totalEarnings - r.totalDeductions)
   })
 
+  test("fractional custom earnings keep line items and totals integer-consistent", () => {
+    const r = computePayslip(structure({
+      grossMonthly: 10000,
+      lopDays: 1,
+      components: [{ name: "Bonus", type: "EARNING", amount: 100 }],
+    }), rulesFor("2026-11"))
+    expect(Number.isInteger(r.totalEarnings)).toBe(true)
+    expect(r.earnings.reduce((sum, line) => sum + line.amount, 0)).toBe(r.totalEarnings)
+    expect(r.earnings.find((line) => line.name === "Bonus")?.amount).toBe(97)
+  })
+
   test("mid-month joiner counts only unworked days before joining", () => {
     expect(unworkedDaysForPeriod("2026-11", "2026-11-15", null)).toBe(14)
     expect(unworkedDaysForPeriod("2026-11", null, "2026-11-10")).toBe(20)

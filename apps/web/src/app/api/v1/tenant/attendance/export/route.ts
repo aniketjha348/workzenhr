@@ -1,5 +1,6 @@
 import { db } from "@/lib/db"
 import { requireTenant, route } from "@/lib/server/api"
+import { localNow } from "@/lib/time-ist"
 import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
 import { toCsv } from "@/lib/server/csv"
 
@@ -9,7 +10,7 @@ export const GET = route(async (req) => {
   const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
   const employeeFilter = scope ? { employeeId: { in: scope } } : {}
   const url = new URL(req.url)
-  const date = url.searchParams.get("date") || new Date().toISOString().slice(0, 10)
+  const date = url.searchParams.get("date") || localNow(ctx.tenant.timezone).date
   const from = url.searchParams.get("from")
   const to = url.searchParams.get("to")
 

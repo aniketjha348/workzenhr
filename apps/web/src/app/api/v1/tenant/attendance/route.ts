@@ -1,9 +1,10 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
+import { isoDateSchema } from "@/lib/payroll-engine/validation"
 import { ok, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "attendance:read")
@@ -79,7 +80,7 @@ export const GET = route(async (req) => {
 
 // bulk mark attendance for a day
 const bulkSchema = z.object({
-  date: z.string().min(8),
+  date: isoDateSchema,
   marks: z.array(z.object({
     employeeId: z.string(),
     status: z.enum(["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE", "HOLIDAY"]),

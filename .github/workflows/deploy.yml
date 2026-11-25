@@ -151,6 +151,9 @@ jobs:
           image: ${{ needs.build-and-push.outputs.image_uri }}
           environment-variables: |
             APP_ENV=production
+            NODE_ENV=production
+            S3_BUCKET_NAME=${{ vars.S3_BUCKET_NAME }}
+            TRUSTED_PROXY_HOPS=1
             AUTH_COOKIE_SECURE=true
             AUTH_SESSION_TTL_DAYS=7
             AUTH_LOGIN_RATE_LIMIT_MAX=10
@@ -185,13 +188,15 @@ jobs:
           if (!container) throw new Error("Rendered task definition is missing the web container")
           const environment = new Map((container.environment || []).map((item) => [item.name, item.value]))
           const secrets = new Map((container.secrets || []).map((item) => [item.name, item.valueFrom]))
-          const requiredEnvironment = ["NODE_ENV", "SESSION_SECRET", "REDIS_URL", "S3_BUCKET_NAME", "RAZORPAY_MOCK", "OTP_DEMO_MODE", "OTP_AWS_SES_REGION"]
+          const requiredEnvironment = ["NODE_ENV", "SESSION_SECRET", "REDIS_URL", "S3_BUCKET_NAME", "TRUSTED_PROXY_HOPS", "RAZORPAY_MOCK", "OTP_DEMO_MODE", "OTP_AWS_SES_REGION"]
           const requiredSecrets = ["DATABASE_URL", "PLATFORM_DATABASE_URL", "SESSION_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]
           const missing = [
             ...requiredEnvironment.filter((name) => !environment.get(name) && !secrets.get(name)),
             ...requiredSecrets.filter((name) => !secrets.get(name)),
           ]
           if (missing.length) throw new Error(`Rendered task definition is missing: ${missing.join(", ")}`)
+          if (environment.get("RAZORPAY_MOCK") === "true") throw new Error("RAZORPAY_MOCK cannot be enabled in production")
+          if (environment.get("OTP_DEMO_MODE") === "true") throw new Error("OTP_DEMO_MODE cannot be enabled in production")
           NODE
       - name: Deploy to Amazon ECS
         uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2

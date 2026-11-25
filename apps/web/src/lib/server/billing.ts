@@ -35,7 +35,14 @@ export async function settlePayment(input: SettlementInput) {
       }
 
       const existing = await tx.payment.findUnique({ where: { reference: input.reference } })
-      if (existing) return existing
+      if (existing) {
+        // A failed/pending attempt with the same provider reference must not
+        // short-circuit a later captured settlement.
+        if (existing.status !== "PAID" || existing.tenantId !== input.tenantId || existing.amount !== input.amount) {
+          throw new ApiError(409, "Payment reference conflicts with an existing record", "PAYMENT_REFERENCE_CONFLICT")
+        }
+        return existing
+      }
 
       if (order) {
         const claimed = await tx.paymentOrder.updateMany({
@@ -77,8 +84,10 @@ export async function settlePayment(input: SettlementInput) {
 
       const billingCycle = order?.billingCycle ?? input.billingCycle ?? tenant.subscription.billingCycle
       const base = tenant.subscription.renewsAt && tenant.subscription.renewsAt > now ? tenant.subscription.renewsAt : now
-      const renewsAt = new Date(base)
-      renewsAt.setMonth(renewsAt.getMonth() + (billingCycle === "ANNUAL" ? 12 : 1))
+      const monthsToAdd = billingCycle === "ANNUAL" ? 12 : 1
+      const renewsAt = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + monthsToAdd, 1))
+      const lastDay = new Date(Date.UTC(renewsAt.getUTCFullYear(), renewsAt.getUTCMonth() + 1, 0)).getUTCDate()
+      renewsAt.setUTCDate(Math.min(base.getUTCDate(), lastDay))
       await tx.subscription.update({
         where: { id: tenant.subscription.id },
         data: { ...(plan ? { planId: plan.id } : {}), billingCycle, status: "ACTIVE", renewsAt, trialEndsAt: null },

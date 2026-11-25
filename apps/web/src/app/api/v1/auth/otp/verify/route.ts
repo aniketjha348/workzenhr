@@ -23,7 +23,9 @@ export const POST = route(async (req) => {
   const host = resolveVirtualHost(req)
 
   // Rate limit: max 5 verification attempts per 5 minutes to prevent brute-forcing
-  const limitKey = `verify:${ip}:${body.identifier.trim().toLowerCase()}`
+  const normalizedIdentifier = body.identifier.trim().toLowerCase()
+  // The identifier bucket is authoritative; X-Forwarded-For is client-controlled.
+  const limitKey = `verify:id:${normalizedIdentifier}`
   const limit = await checkRateLimit(limitKey, 5, 300)
   if (!limit.success) {
     return fail(

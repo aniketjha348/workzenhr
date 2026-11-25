@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody } from "@/lib/server/api"
-import { createRazorpayOrder, getRazorpayConfig } from "@/lib/server/razorpay"
+import { createRazorpayOrder, getRazorpayConfig, isRazorpayMockMode } from "@/lib/server/razorpay"
+import { rememberPaymentOrder } from "@/lib/server/payment-orders"
 
 const orderSchema = z.object({
   tenantId: z.string().min(1),
@@ -21,6 +22,10 @@ export const POST = route(async (req) => {
   })
   if (!tenant) throw new ApiError(404, "Tenant not found")
 
+  if (isRazorpayMockMode()) {
+    throw new ApiError(409, "Manual platform orders require real Razorpay credentials", "MANUAL_SETTLEMENT_ONLY")
+  }
+
   const config = getRazorpayConfig()
   const order = await createRazorpayOrder({
     amount: body.amount,
@@ -32,6 +37,16 @@ export const POST = route(async (req) => {
       subscriptionId: tenant.subscription?.id || "",
       description: body.description || `Payment for ${tenant.name}`,
     },
+  })
+
+  await rememberPaymentOrder(order.id, {
+    tenantId: tenant.id,
+    planId: tenant.subscription?.planId || tenant.subscription?.plan?.id || "",
+    billingCycle: tenant.subscription?.billingCycle || "MONTHLY",
+    seats: 1,
+    amount: body.amount,
+    subscriptionId: tenant.subscription?.id,
+    createdAt: Date.now(),
   })
 
   return ok(

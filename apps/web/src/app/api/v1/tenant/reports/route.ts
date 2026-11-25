@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route } from "@/lib/server/api"
+import { ok, ApiError, assertPayrollReporter, requireTenant, route } from "@/lib/server/api"
 
 // Reports & analytics — computed from real tenant data, never hardcoded
 export const GET = route(async (req) => {
@@ -62,6 +62,7 @@ export const GET = route(async (req) => {
   }
 
   if (type === "payroll") {
+    assertPayrollReporter(ctx)
     const runs = await db.payrollRun.findMany({ where: { tenantId: tid, status: { in: ["APPROVED", "PAID"] } }, orderBy: { period: "asc" }, take: 12 })
     return ok({
       type,

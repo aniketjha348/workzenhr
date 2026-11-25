@@ -62,12 +62,12 @@ npx expo start
 
 By default, `src/lib/api.ts` connects to the local Next.js Web backend:
 ```ts
-const DEFAULT_BASE_URL = "http://localhost:3000/api/v1"
+const DEFAULT_BASE_URL = "http://localhost:3000"
 ```
 
 For physical device testing on the same Wi-Fi network, point to your local machine's IP (e.g. `http://192.168.1.X:3000/api/v1`) or production:
 ```ts
-const DEFAULT_BASE_URL = "https://workzenhr.in/api/v1"
+const DEFAULT_BASE_URL = "https://workzenhr.in"
 ```
 
 ---

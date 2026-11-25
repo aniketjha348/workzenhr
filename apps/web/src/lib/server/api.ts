@@ -40,7 +40,15 @@ export function route<T extends unknown[]>(handler: (req: Request, ...args: T) =
 }
 
 export function clientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local"
+  const configuredHops = Number.parseInt(process.env.TRUSTED_PROXY_HOPS || "0", 10)
+  const trustedHops = Number.isFinite(configuredHops) && configuredHops > 0 ? configuredHops : 0
+  const forwarded = req.headers.get("x-forwarded-for")
+  if (forwarded && trustedHops > 0) {
+    const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean)
+    if (parts.length >= trustedHops) return parts[parts.length - trustedHops]
+  }
+  // Never trust an unconfigured client-supplied X-Forwarded-For header.
+  return req.headers.get("x-real-ip")?.trim() || "local"
 }
 
 // ---------- guards ----------
@@ -53,7 +61,7 @@ export async function requirePlatform(req: Request, roles?: string[]): Promise<P
   // virtual-host transport is present (e.g. direct API tests) the legacy
   // behavior applies — in production the Host header always exists.
   const hk = resolveVirtualHost(req)
-  if (hk.kind === "tenant" || hk.kind === "www") {
+  if (hk.kind === "tenant" || hk.kind === "www" || hk.kind === "invalid") {
     throw new ApiError(403, "Platform APIs are only served from the admin host", "HOST_MISMATCH")
   }
   return ctx
@@ -88,7 +96,7 @@ export async function requireTenant(req: Request, perm?: Permission): Promise<Te
   const hk = resolveVirtualHost(req)
   if (hk.kind === "tenant") {
     assertTenantMatch(ctx, hk.slug)
-  } else if (hk.kind === "admin" || hk.kind === "www") {
+  } else if (hk.kind === "admin" || hk.kind === "www" || hk.kind === "invalid") {
     throw new ApiError(403, "Workspace APIs are only served from the workspace host", "HOST_MISMATCH")
   }
   // Anti-spoofing: any OTHER tenant identifier supplied by the client must match
@@ -125,6 +133,13 @@ export function assertTenantMatch(ctx: TenantCtx, clientSlugOrId?: string | null
 export function assertPayrollStaff(ctx: TenantCtx) {
   if (ctx.user.role === "EMPLOYEE") {
     throw new ApiError(403, "Employees view payslips through self-service only", "NO_PERMISSION")
+  }
+}
+
+/** Organization-wide payroll aggregates are restricted to payroll staff. */
+export function assertPayrollReporter(ctx: TenantCtx) {
+  if (!["OWNER", "HR_ADMIN", "PAYROLL_ADMIN", "HR_MANAGER"].includes(ctx.user.role)) {
+    throw new ApiError(403, "You do not have permission to view organization payroll reports", "NO_PERMISSION")
   }
 }
 

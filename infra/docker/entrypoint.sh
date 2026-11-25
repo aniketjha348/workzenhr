@@ -8,4 +8,4 @@ echo "==> [WorkZenHR] Starting container initialization..."
 # The runtime container never mutates schema or seeds data.
 
 echo "==> [WorkZenHR] Launching Next.js standalone server on port ${PORT:-3000}..."
-exec node server.js
+exec node apps/web/server.js

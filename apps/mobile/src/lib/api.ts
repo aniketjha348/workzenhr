@@ -28,6 +28,7 @@ export interface AuthSession {
 // For iOS Simulator: http://localhost:3000
 // For Android Emulator: http://10.0.2.2:3000
 // For Physical Device: Use LAN IP (e.g. http://192.168.1.100:3000) or production domain
+// Base URL is the API origin; every endpoint below already includes /api/v1.
 export let API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://localhost:3000" : "https://workzenhr.in")).replace(/\/+$/, "")
 const ROOT_DOMAIN = (process.env.EXPO_PUBLIC_ROOT_DOMAIN || "workzenhr.in").replace(/^https?:\/\//, "").replace(/\/+$/, "")
 

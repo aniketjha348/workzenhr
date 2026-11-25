@@ -123,7 +123,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 # Generated Prisma client and runtime dependencies are included in standalone output.
 
 # Writable storage for explicit local-development document fallback
-RUN mkdir -p /app/db/storage && chown -R nextjs:nodejs /app/db
+RUN mkdir -p /app/apps/web/db/storage && chown -R nextjs:nodejs /app/apps/web/db
 
 # Drop root privileges
 USER nextjs
