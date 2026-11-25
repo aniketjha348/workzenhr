@@ -144,6 +144,17 @@ jobs:
           aws ecs describe-task-definition \
             --task-definition ${{ env.ECS_TASK_DEFINITION }} \
             --query taskDefinition > task-definition.json
+          # ECS rejects a secret whose name is also present as a plain env var.
+          node <<'NODE'
+          const fs = require("node:fs")
+          const path = "task-definition.json"
+          const td = JSON.parse(fs.readFileSync(path, "utf8"))
+          const secretNames = new Set((td.containerDefinitions || []).flatMap((c) => (c.secrets || []).map((s) => s.name)))
+          for (const container of td.containerDefinitions || []) {
+            container.environment = (container.environment || []).filter((item) => !secretNames.has(item.name))
+          }
+          fs.writeFileSync(path, JSON.stringify(td))
+          NODE
       - name: Render task definition
         id: task-def
         uses: aws-actions/amazon-ecs-render-task-definition@8d79160660ad39c402a16e5fc7cd2a32e8f7d6b7 # v1
@@ -193,9 +204,11 @@ jobs:
           const secrets = new Map((container.secrets || []).map((item) => [item.name, item.valueFrom]))
           const requiredEnvironment = ["NODE_ENV", "SESSION_SECRET", "REDIS_URL", "S3_BUCKET_NAME", "TRUSTED_PROXY_HOPS", "RAZORPAY_MOCK", "OTP_DEMO_MODE", "OTP_AWS_SES_REGION"]
           const requiredSecrets = ["DATABASE_URL", "PLATFORM_DATABASE_URL", "SESSION_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]
+          const duplicates = [...environment.keys()].filter((name) => secrets.has(name))
           const missing = [
             ...requiredEnvironment.filter((name) => !environment.get(name) && !secrets.get(name)),
             ...requiredSecrets.filter((name) => !secrets.get(name)),
+            ...duplicates.map((name) => `duplicate env/secret: ${name}`),
           ]
           if (missing.length) throw new Error(`Rendered task definition is missing: ${missing.join(", ")}`)
           if (environment.get("RAZORPAY_MOCK") === "true") throw new Error("RAZORPAY_MOCK cannot be enabled in production")

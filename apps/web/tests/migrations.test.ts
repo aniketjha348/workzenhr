@@ -74,6 +74,8 @@ describe("deployment safety", () => {
     expect(workflow).toContain("Production smoke test")
     expect(workflow).toContain("TASK_DEFINITION_PATH: ${{ steps.task-def.outputs.task-definition }}")
     expect(workflow).toContain('fs.readFileSync(process.env.TASK_DEFINITION_PATH, "utf8")')
+    expect(workflow).toContain('const secretNames = new Set')
+    expect(workflow).toContain('duplicate env/secret: ${name}')
     expect(workflow).toContain("RAZORPAY_MOCK cannot be enabled in production")
     expect(workflow).toContain("OTP_DEMO_MODE cannot be enabled in production")
     expect(workflow).toMatch(/setup-bun@[0-9a-f]{40}/)
