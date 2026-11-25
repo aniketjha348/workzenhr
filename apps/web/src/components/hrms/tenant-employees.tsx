@@ -92,7 +92,7 @@ export function EmployeeListPage({ onOpen }: { onOpen: (id: string) => void }) {
         searchKeys={(r) => `${r.firstName} ${r.lastName} ${r.employeeCode} ${r.email || ""} ${r.department?.name || ""}`}
         filters={[
           { key: "employmentStatus", label: "status", options: STATUSES.map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) })) },
-          ...(data ? [{ key: "department", label: "department", options: data.departments.map((d) => ({ value: d.name, label: d.name })) }] : []),
+          ...(data ? [{ key: "department", label: "department", options: data.departments.map((d) => ({ value: d.name, label: d.name })), filterValue: (r: EmployeeRow) => r.department?.name || "" }] : []),
         ]}
         emptyTitle="No employees yet" emptyDescription="Add your first employee or import a CSV."
         emptyAction={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add employee</Button>}

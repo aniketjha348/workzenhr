@@ -37,24 +37,24 @@ export function JobDialog({ open, onOpenChange, onDone }: { open: boolean; onOpe
         <DialogHeader><DialogTitle>New job opening</DialogTitle></DialogHeader>
         <div className="grid gap-3.5 py-1">
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>Title *</Label><Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="border-stone-200" placeholder="Senior Frontend Engineer" /></div>
-            <div className="space-y-1"><Label>Location</Label><Input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>
+            <div className="space-y-1"><Label htmlFor="job-title">Title *</Label><Input id="job-title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="border-stone-200" placeholder="Senior Frontend Engineer" /></div>
+            <div className="space-y-1"><Label htmlFor="job-location">Location</Label><Input id="job-location" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label>Type</Label>
+              <Label htmlFor="job-type">Type</Label>
               <Select value={form.employmentType} onValueChange={(v) => setForm((f) => ({ ...f, employmentType: v }))}>
-                <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="job-type" className="border-stone-200"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="FULL_TIME">Full-time</SelectItem><SelectItem value="PART_TIME">Part-time</SelectItem><SelectItem value="CONTRACT">Contract</SelectItem><SelectItem value="INTERN">Intern</SelectItem></SelectContent>
               </Select>
             </div>
-            <div className="space-y-1"><Label>Openings</Label><Input type="number" value={form.openings} onChange={(e) => setForm((f) => ({ ...f, openings: e.target.value }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label>Min ₹</Label><Input type="number" value={form.minSalary} onChange={(e) => setForm((f) => ({ ...f, minSalary: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="job-openings">Openings</Label><Input id="job-openings" type="number" value={form.openings} onChange={(e) => setForm((f) => ({ ...f, openings: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="job-min-salary">Min ₹</Label><Input id="job-min-salary" type="number" value={form.minSalary} onChange={(e) => setForm((f) => ({ ...f, minSalary: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>Max ₹</Label><Input type="number" value={form.maxSalary} onChange={(e) => setForm((f) => ({ ...f, maxSalary: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="job-max-salary">Max ₹</Label><Input id="job-max-salary" type="number" value={form.maxSalary} onChange={(e) => setForm((f) => ({ ...f, maxSalary: e.target.value }))} className="border-stone-200" /></div>
           </div>
-          <div className="space-y-1"><Label>Description</Label><Textarea rows={3} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="job-description">Description</Label><Textarea id="job-description" rows={3} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="border-stone-200" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>

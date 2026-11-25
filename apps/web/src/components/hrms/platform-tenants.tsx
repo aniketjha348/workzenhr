@@ -63,7 +63,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
               onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
             >
-              ðŸ“ž +91 {r.ownerPhone}
+              +91 {r.ownerPhone}
             </a>
           ) : null}
           {r.companySize && (

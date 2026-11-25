@@ -59,54 +59,56 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>{mode === "create" ? "Add employee" : `Edit — ${initial?.firstName} ${initial?.lastName}`}</DialogTitle></DialogHeader>
         <div className="grid gap-3.5 py-1 sm:grid-cols-2">
-          <div className="space-y-1"><Label>First name *</Label><Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Last name *</Label><Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Work email *</Label><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className="border-stone-200" disabled={mode === "edit"} /></div>
-          <div className="space-y-1"><Label>Phone</Label><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} className="border-stone-200" /></div>
+          <p className="col-span-full text-xs font-semibold uppercase tracking-wider text-stone-500">Personal details</p>
+          <div className="space-y-1"><Label htmlFor="emp-first-name">First name *</Label><Input id="emp-first-name" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-last-name">Last name *</Label><Input id="emp-last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-email">Work email *</Label><Input id="emp-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className="border-stone-200" disabled={mode === "edit"} /></div>
+          <div className="space-y-1"><Label htmlFor="emp-phone">Phone</Label><Input id="emp-phone" value={form.phone} onChange={(e) => set("phone", e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-dob">Date of birth</Label><Input id="emp-dob" type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} className="border-stone-200" /></div>
           <div className="space-y-1">
-            <Label>Gender</Label>
+            <Label htmlFor="emp-gender">Gender</Label>
             <Select value={form.gender || undefined} onValueChange={(v) => set("gender", v)}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectTrigger id="emp-gender" className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent><SelectItem value="MALE">Male</SelectItem><SelectItem value="FEMALE">Female</SelectItem><SelectItem value="OTHER">Other</SelectItem></SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Department</Label>
+            <Label htmlFor="emp-department">Department</Label>
             <Select value={form.departmentId || undefined} onValueChange={(v) => set("departmentId", v)}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectTrigger id="emp-department" className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent>{departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Designation</Label>
+            <Label htmlFor="emp-designation">Designation</Label>
             <Select value={form.designationId || undefined} onValueChange={(v) => set("designationId", v)}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectTrigger id="emp-designation" className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent>{designations.map((d) => <SelectItem key={d.id} value={d.id}>{d.title}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Reporting manager</Label>
+            <Label htmlFor="emp-manager">Reporting manager</Label>
             <Select value={form.managerId || undefined} onValueChange={(v) => set("managerId", v)}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectTrigger id="emp-manager" className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent className="max-h-56">
                 {employees.filter((e) => e.id !== initial?.id).map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1"><Label>Work location</Label><Input value={form.workLocation} onChange={(e) => set("workLocation", e.target.value)} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>
-          <div className="space-y-1"><Label>Joining date *</Label><Input type="date" value={form.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} className="border-stone-200" /></div>
+          <p className="col-span-full mt-1 border-t border-stone-100 pt-4 text-xs font-semibold uppercase tracking-wider text-stone-500">Employment</p>
+          <div className="space-y-1"><Label htmlFor="emp-location">Work location</Label><Input id="emp-location" value={form.workLocation} onChange={(e) => set("workLocation", e.target.value)} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-joining">Joining date *</Label><Input id="emp-joining" type="date" value={form.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} className="border-stone-200" /></div>
           <div className="space-y-1">
-            <Label>Employment type</Label>
+            <Label htmlFor="emp-type">Employment type</Label>
             <Select value={form.employmentType} onValueChange={(v) => set("employmentType", v)}>
-              <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="emp-type" className="border-stone-200"><SelectValue /></SelectTrigger>
               <SelectContent>{TYPES.map((t) => <SelectItem key={t} value={t}>{t.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Employment status</Label>
+            <Label htmlFor="emp-status">Employment status</Label>
             <Select value={form.employmentStatus} onValueChange={(v) => set("employmentStatus", v)}>
-              <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="emp-status" className="border-stone-200"><SelectValue /></SelectTrigger>
               <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</SelectItem>)}</SelectContent>
             </Select>
           </div>

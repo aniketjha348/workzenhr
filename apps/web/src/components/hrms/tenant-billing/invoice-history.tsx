@@ -1,8 +1,9 @@
 import { Receipt } from "lucide-react"
+import { StatusBadge } from "@/components/hrms/primitives"
+import { money, fmtDate } from "@/lib/client/format"
 
 export function InvoiceHistory({ payments }: { payments: Array<{ id: string; invoiceNumber: string; amount: number; status: string; description: string | null; paidAt: string | null; createdAt: string }> }) {
-  const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—")
-  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`
+  const inr = money
   return (
     <div className="rounded-lg border border-stone-200 bg-white">
       <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
@@ -30,7 +31,7 @@ export function InvoiceHistory({ payments }: { payments: Array<{ id: string; inv
                   <td className="px-4 py-2.5 text-xs text-stone-500">{fmtDate(p.paidAt || p.createdAt)}</td>
                   <td className="max-w-[280px] truncate px-4 py-2.5 text-xs text-stone-500" title={p.description || ""}>{p.description || "—"}</td>
                   <td className="px-4 py-2.5 text-right text-xs font-semibold text-stone-800">{inr(p.amount)}</td>
-                  <td className="px-4 py-2.5"><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">{p.status}</span></td>
+                  <td className="px-4 py-2.5"><StatusBadge status={p.status} /></td>
                 </tr>
               ))}
             </tbody>

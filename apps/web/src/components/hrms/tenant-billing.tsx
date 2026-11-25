@@ -9,7 +9,8 @@ import { InvoiceHistory } from "./tenant-billing/invoice-history"
 import { MockCheckoutDialog, type MockOrder } from "./tenant-billing/mock-checkout-dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
-import { PageHeader, LoadingRows, EmptyState } from "@/components/hrms/primitives"
+import { PageHeader, LoadingRows, EmptyState, ErrorState, StatusBadge } from "@/components/hrms/primitives"
+import { money, fmtDate } from "@/lib/client/format"
 import { MODULES } from "@/lib/plans"
 import { loadRazorpay } from "@/lib/client/razorpay"
 import { cn } from "@/lib/utils"
@@ -31,8 +32,7 @@ interface SubData {
 }
 interface OrderRes { ok: boolean; free?: boolean; applied?: boolean; orderId?: string; amount?: number; amountInr?: number; currency?: string; keyId?: string; seats?: number; mock?: boolean }
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`
-const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—")
+const inr = money
 
 export function BillingPage() {
   const { data, loading, error, refresh } = useApi<SubData>("/api/v1/tenant/subscription")
@@ -42,7 +42,7 @@ export function BillingPage() {
   const [confirming, setConfirming] = useState(false)
 
   if (loading && !data) return <LoadingRows rows={6} />
-  if (error || !data) return <div className="p-6"><EmptyState title={error || "Failed to load billing"} /></div>
+  if (error || !data) return <ErrorState message={error || "Failed to load billing"} onRetry={refresh} />
 
   const sub = data.subscription
   const currentCode = sub?.plan.code
@@ -107,11 +107,6 @@ export function BillingPage() {
     }
   }
 
-  const statusTone =
-    sub?.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-    : sub?.status === "TRIALING" ? "bg-amber-50 text-amber-700 ring-amber-200"
-    : "bg-rose-50 text-rose-700 ring-rose-200"
-
   return (
     <div className="space-y-6">
       <PageHeader title="Subscription & Billing" description="Your plan, module access, checkout and invoices." breadcrumbs={["Admin", "Billing"]} />
@@ -123,7 +118,7 @@ export function BillingPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-stone-900">{sub.plan.name}</h2>
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset", statusTone)}>{sub.status}</span>
+                <StatusBadge status={sub.status} />
               </div>
               <p className="mt-1 text-sm text-stone-500">
                 {sub.plan.priceMonthly === 0 ? "Free" : `${inr(sub.plan.priceMonthly)}/employee/month`} · {data.seats} billable seat{data.seats === 1 ? "" : "s"} · {sub.billingCycle === "ANNUAL" ? "annual" : "monthly"} billing

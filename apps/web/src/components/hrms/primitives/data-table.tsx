@@ -20,7 +20,13 @@ export interface Column<T> {
   hideOnMobile?: boolean
 }
 
-export interface TableFilter { key: string; label: string; options: { value: string; label: string }[] }
+export interface TableFilter<T = unknown> {
+  key: string
+  label: string
+  options: { value: string; label: string }[]
+  /** Extract the comparable value when the field is not a primitive (e.g. department.name). */
+  filterValue?: (row: T) => string
+}
 
 export function DataTable<T extends { id?: string }>({ columns, rows, loading, error, onRetry, searchKeys, filters, pageSize = 10, toolbar, onRowClick, emptyTitle = "Nothing here yet", emptyDescription, emptyAction }: {
   columns: Column<T>[]
@@ -29,7 +35,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
   error?: string | null
   onRetry?: () => void
   searchKeys?: (row: T) => string
-  filters?: TableFilter[]
+  filters?: TableFilter<T>[]
   pageSize?: number
   toolbar?: ReactNode
   onRowClick?: (row: T) => void
@@ -52,7 +58,10 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
       out = out.filter((r) => searchKeys(r).toLowerCase().includes(s))
     }
     for (const [k, v] of Object.entries(filterVals)) {
-      if (v && v !== "ALL") out = out.filter((r) => String((r as Record<string, unknown>)[k] ?? "") === v)
+      if (v && v !== "ALL") {
+        const filter = filters?.find((f) => f.key === k)
+        out = out.filter((r) => (filter?.filterValue ? filter.filterValue(r) : String((r as Record<string, unknown>)[k] ?? "")) === v)
+      }
     }
     if (sortKey) {
       const col = columns.find((c) => c.key === sortKey)
@@ -65,7 +74,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
       }
     }
     return out
-  }, [rows, search, filterVals, sortKey, sortDir, columns, searchKeys])
+  }, [rows, search, filterVals, sortKey, sortDir, columns, searchKeys, filters])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const safePage = Math.min(page, totalPages)

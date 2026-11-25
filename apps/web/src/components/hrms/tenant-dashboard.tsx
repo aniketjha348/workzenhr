@@ -41,10 +41,9 @@ function timeAgo(iso: string): string {
   return formatDistanceToNow(dt, { addSuffix: true })
 }
 
-const TODAY_DATE = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
-
 export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
   const { data, loading, error, refresh } = useApi<DashData>("/api/v1/tenant/dashboard")
+  const todayDate = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
   if (loading) return <DashboardSkeleton />
   if (error || !data) return <ErrorState message={error || "Couldn't load the dashboard"} onRetry={refresh} />
 
@@ -60,7 +59,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
     <div className="space-y-6">
       <PageHeader
         title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${data.org.name}`}
-        description={TODAY_DATE}
+        description={todayDate}
       />
 
       {/* ZONE 1 — Today at a glance */}

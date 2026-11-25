@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { Bell, LogOut, Menu, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -23,6 +24,22 @@ export function TenantTopbar({
   onViewNotifications: () => void
   onLogout: () => void
 }) {
+  const notifRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!notifOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onToggleNotif() }
+    const onPointer = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) onToggleNotif()
+    }
+    window.addEventListener("keydown", onKey)
+    document.addEventListener("mousedown", onPointer)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      document.removeEventListener("mousedown", onPointer)
+    }
+  }, [notifOpen, onToggleNotif])
+
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
       <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
@@ -49,8 +66,8 @@ export function TenantTopbar({
             <Search className="h-4 w-4" aria-hidden />
           </button>
 
-          <div className="relative">
-            <button className="relative flex h-9 w-9 max-lg:h-11 max-lg:w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100" onClick={onToggleNotif} aria-label="Notifications" aria-expanded={notifOpen}>
+          <div className="relative" ref={notifRef}>
+            <button className="relative flex h-9 w-9 max-lg:h-11 max-lg:w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100" onClick={onToggleNotif} aria-label="Notifications" aria-expanded={notifOpen} aria-haspopup="dialog">
               <Bell className="h-5 w-5 text-stone-600" aria-hidden />
               {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold tabular-nums text-white">{unread}</span>}
             </button>

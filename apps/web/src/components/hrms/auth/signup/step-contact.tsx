@@ -56,7 +56,7 @@ export function StepContact({
               </Label>
               <div className="relative flex items-center">
                 <span className="flex h-10 items-center rounded-l-md border border-r-0 border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-600">
-                  ðŸ‡®ðŸ‡³ +91
+                  India +91
                 </span>
                 <Input
                   id="signup-phone"

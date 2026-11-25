@@ -46,7 +46,7 @@ export function CreatePlatformUserDialog({ open, onOpenChange, onCreated }: { op
                 <SelectContent><SelectItem value="SUPER_ADMIN">Super Admin</SelectItem><SelectItem value="SUPPORT">Support Agent</SelectItem><SelectItem value="FINANCE">Finance</SelectItem></SelectContent>
               </Select>
             </div>
-            <div className="space-y-1"><Label htmlFor="platform-user-password">Password</Label><Input id="platform-user-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} className="border-stone-200" placeholder="min 8 chars" /></div>
+            <div className="space-y-1"><Label htmlFor="platform-user-password">Password</Label><Input id="platform-user-password" type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} className="border-stone-200" placeholder="min 8 chars" autoComplete="new-password" /></div>
           </div>
         </div>
         <DialogFooter>

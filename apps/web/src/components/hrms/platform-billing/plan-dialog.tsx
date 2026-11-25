@@ -56,19 +56,19 @@ export function PlanDialog({ plan, open, onOpenChange, onDone }: { plan: PlanRow
         <DialogHeader><DialogTitle>{plan ? `Edit plan — ${plan.name}` : "Create plan"}</DialogTitle></DialogHeader>
         <div className="grid gap-3.5 py-1">
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>Code</Label><Input value={form.code} disabled={!!plan} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="plan-code">Code</Label><Input id="plan-code" value={form.code} disabled={!!plan} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="plan-name">Name</Label><Input id="plan-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="border-stone-200" /></div>
           </div>
-          <div className="space-y-1"><Label>Description</Label><Input value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="plan-description">Description</Label><Input id="plan-description" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="border-stone-200" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>₹ / employee / month</Label><Input type="number" value={form.priceMonthly} onChange={(e) => setForm((f) => ({ ...f, priceMonthly: +e.target.value }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label>₹ / employee / year</Label><Input type="number" value={form.priceAnnual} onChange={(e) => setForm((f) => ({ ...f, priceAnnual: +e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="plan-price-monthly">₹ / employee / month</Label><Input id="plan-price-monthly" type="number" value={form.priceMonthly} onChange={(e) => setForm((f) => ({ ...f, priceMonthly: +e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="plan-price-annual">₹ / employee / year</Label><Input id="plan-price-annual" type="number" value={form.priceAnnual} onChange={(e) => setForm((f) => ({ ...f, priceAnnual: +e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>Max employees (0 = ∞)</Label><Input type="number" value={form.maxEmployees} onChange={(e) => setForm((f) => ({ ...f, maxEmployees: +e.target.value }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label>Trial days</Label><Input type="number" value={form.trialDays} onChange={(e) => setForm((f) => ({ ...f, trialDays: +e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="plan-max-employees">Max employees (0 = unlimited)</Label><Input id="plan-max-employees" type="number" value={form.maxEmployees} onChange={(e) => setForm((f) => ({ ...f, maxEmployees: +e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="plan-trial-days">Trial days</Label><Input id="plan-trial-days" type="number" value={form.trialDays} onChange={(e) => setForm((f) => ({ ...f, trialDays: +e.target.value }))} className="border-stone-200" /></div>
           </div>
-          <div className="space-y-1"><Label>Features (one per line)</Label><Textarea rows={5} value={form.features} onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="plan-features">Features (one per line)</Label><Textarea id="plan-features" rows={5} value={form.features} onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))} className="border-stone-200" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>

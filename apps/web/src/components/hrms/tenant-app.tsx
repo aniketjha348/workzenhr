@@ -158,7 +158,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
       <div className="flex">
         {/* sidebar */}
-        <aside className={cn(
+        <aside aria-hidden={!sidebarOpen} className={cn(
           "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-stone-200 bg-white transition-transform lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full",
         )}>

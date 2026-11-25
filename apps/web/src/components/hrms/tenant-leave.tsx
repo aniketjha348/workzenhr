@@ -206,25 +206,25 @@ function ApplyLeaveDialog({ open, onOpenChange, types, employees, canFileForOthe
         <div className="grid gap-3.5 py-1">
           {canFileForOthers && (
             <div className="space-y-1">
-              <Label>Employee <span className="text-stone-400">(you, unless selected)</span></Label>
+              <Label htmlFor="leave-employee">Employee <span className="text-stone-400">(you, unless selected)</span></Label>
               <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-                <SelectTrigger className="border-stone-200"><SelectValue placeholder="Myself" /></SelectTrigger>
+                <SelectTrigger id="leave-employee" className="border-stone-200"><SelectValue placeholder="Myself" /></SelectTrigger>
                 <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           )}
           <div className="space-y-1">
-            <Label>Leave type</Label>
+            <Label htmlFor="leave-type">Leave type</Label>
             <Select value={form.leaveTypeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, leaveTypeId: v }))}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select type" /></SelectTrigger>
+              <SelectTrigger id="leave-type" className="border-stone-200"><SelectValue placeholder="Select type" /></SelectTrigger>
               <SelectContent>{types.map((t) => <SelectItem key={t.id} value={t.id}>{t.name} ({t.annualDays}d/yr{t.paid ? "" : ", unpaid"})</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>From *</Label><Input type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label>To *</Label><Input type="date" value={form.endDate} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="leave-from">From *</Label><Input id="leave-from" type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="leave-to">To *</Label><Input id="leave-to" type="date" value={form.endDate} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} className="border-stone-200" /></div>
           </div>
-          <div className="space-y-1"><Label>Reason</Label><Textarea rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} className="border-stone-200" placeholder="Optional" /></div>
+          <div className="space-y-1"><Label htmlFor="leave-reason">Reason</Label><Textarea id="leave-reason" rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} className="border-stone-200" placeholder="Optional" /></div>
           <p className="text-xs text-stone-400"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />Weekends are excluded from the day count automatically. Paid leave is checked against your balance.</p>
         </div>
         <DialogFooter>
@@ -235,5 +235,3 @@ function ApplyLeaveDialog({ open, onOpenChange, types, employees, canFileForOthe
     </Dialog>
   )
 }
-
-void LoadingRows
