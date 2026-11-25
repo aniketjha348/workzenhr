@@ -19,8 +19,8 @@ export function StepPlan({
   return (
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-xs font-semibold text-stone-700">Selected Free Trial Plan</Label>
-              <div role="radiogroup" aria-label="Free trial plan" className="grid grid-cols-1 gap-2">
+              <Label className="text-xs font-semibold text-stone-700">Selected Plan</Label>
+              <div role="radiogroup" aria-label="Signup plan" className="grid grid-cols-1 gap-2">
                 {PLANS.map((p) => ({
                   code: p.code,
                   name: p.name,
@@ -90,7 +90,7 @@ export function StepPlan({
             <div className="rounded-lg bg-emerald-50/70 p-3 text-[11px] text-emerald-900 ring-1 ring-emerald-200/60 flex items-start gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
               <span>
-                <strong>Starter is free forever.</strong> Paid plans start with a 14-day full-access trial — no credit card required. Ships with pre-seeded Indian statutory rules (EPF, ESIC, PT, TDS) and tenant-isolated data handling aligned with the DPDP Act 2023.
+                <strong>Starter is free forever.</strong> Start with core HR and self-service at no cost. Upgrade only when you need payroll or advanced modules. Ships with tenant-isolated data handling aligned with the DPDP Act 2023.
               </span>
             </div>
 
@@ -111,7 +111,7 @@ export function StepPlan({
                 className="h-10 flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-medium shadow-sm"
               >
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {submitting ? "Launching workspace..." : "Start Free Trial"}
+                {submitting ? "Launching workspace..." : "Start Free"}
               </Button>
             </div>
           </form>

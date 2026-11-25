@@ -17,7 +17,7 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700">
             <Sparkles className="h-3.5 w-3.5" />
-            14-Day Full Free Trial · No Credit Card Required
+            Free Forever Plan · No Credit Card Required
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
             Start your free WorkZen workspace

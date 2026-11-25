@@ -35,7 +35,7 @@ export function TenantNotFound({ navigate, workspaceSlug }: Pick<UseLoginStateAr
               onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))}
               className="h-10 w-full border-stone-200 text-stone-700 hover:bg-stone-50"
             >
-              Start a 14-day free trial
+              Start free
             </Button>
           </div>
         </div>

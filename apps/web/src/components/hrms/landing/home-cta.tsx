@@ -29,7 +29,7 @@ export function FinalCta({ navigate }: { navigate: (to: string) => void }) {
               See your payroll run before you commit
             </h2>
             <p className="relative mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-emerald-50/90 sm:text-base">
-              Create a workspace, invite your team and try a full payroll cycle with sample data. If it does not fit, stay on the free plan.
+              Create a workspace on the free plan, invite your team and see how payroll, attendance and leave fit your organization.
             </p>
 
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -38,20 +38,20 @@ export function FinalCta({ navigate }: { navigate: (to: string) => void }) {
                 className="h-11 rounded-md bg-white px-7 text-[15px] font-semibold text-emerald-800 hover:bg-emerald-50"
                 onClick={() => navigate("/signup")}
               >
-                Start free trial <ArrowRight className="ml-2 h-4 w-4" />
+                Start free <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 className="h-11 rounded-md border-white/30 bg-transparent px-7 text-[15px] text-white hover:bg-white/10 hover:text-white"
                 onClick={() => navigate("/features")}
-              >
-                Explore features
+            >
+                See features
               </Button>
             </div>
 
             <p className="relative mt-5 text-xs text-emerald-100/80">
-14-day full-product trial · No credit card required · Free forever for up to 10 employees
+Free forever for up to 10 employees · No credit card required · Paid plans when you need payroll
             </p>
           </div>
         </Reveal>

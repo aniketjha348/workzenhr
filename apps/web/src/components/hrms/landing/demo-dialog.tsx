@@ -93,7 +93,7 @@ export function DemoDialog({
                 className="bg-emerald-700 text-white hover:bg-emerald-800"
                 onClick={() => {
                   setDemoOpen(false)
-                  navigate("/product")
+                  navigate("/features")
                 }}
               >
                 Explore Interactive Preview Now

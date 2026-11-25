@@ -1,4 +1,5 @@
-import { Check } from "lucide-react"
+import { Check, Video } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Reveal } from "@/components/hrms/primitives"
 import { SectionHeading } from "./section-heading"
 import { INDUSTRIES, INTEGRATIONS } from "./data-content"
@@ -45,7 +46,7 @@ export function IndustriesSection() {
   )
 }
 
-export function IntegrationsSection() {
+export function IntegrationsSection({ openDemo }: { openDemo?: () => void } = {}) {
   return (
     <section id="integrations" aria-labelledby="integrations-heading" className="scroll-mt-20 border-y border-stone-100 bg-stone-50/60 py-14 sm:py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -53,24 +54,30 @@ export function IntegrationsSection() {
           id="integrations-heading"
           eyebrow="Integrations"
           title="Plays well with your stack"
-          description="From biometric devices on the shop floor to webhooks in your own systems — WorkZen connects where your company already works."
+          description="Mobile punches, payments, CSV and a documented REST API connect WorkZenHR to the tools your company already uses."
         />
 
-        <div className="mt-9 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-9 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {INTEGRATIONS.map((intg, i) => (
             <Reveal key={intg.name} delayMs={i * 30} className="h-full">
-              <div className="flex h-full items-center gap-3.5 rounded-lg border border-stone-200 bg-white p-4 transition-colors hover:border-emerald-300">
+              <div className="flex h-full flex-col rounded-lg border border-stone-200 bg-white p-5 transition-colors hover:border-emerald-300">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
                   <intg.icon className="h-5 w-5" />
                 </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-stone-900">{intg.name}</p>
-                  <p className="truncate text-xs text-stone-500">{intg.note}</p>
-                </div>
+                <p className="mt-4 text-sm font-semibold text-stone-900">{intg.name}</p>
+                <p className="mt-1 text-xs leading-relaxed text-stone-500">{intg.note}</p>
               </div>
             </Reveal>
           ))}
         </div>
+        {openDemo && (
+          <div className="mt-8 text-center">
+            <Button variant="outline" className="border-stone-300 text-stone-700 hover:bg-stone-50" onClick={openDemo}>
+              <Video className="mr-2 h-4 w-4 text-emerald-700" />
+              See an integration walkthrough
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   )

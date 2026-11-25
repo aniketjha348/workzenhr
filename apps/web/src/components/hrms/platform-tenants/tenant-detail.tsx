@@ -125,7 +125,7 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
                   ) : null}
                   {t.leadMetadata.ownerPhone ? (
                     <a
-                      href={`https://wa.me/91${t.leadMetadata.ownerPhone}?text=${encodeURIComponent(`Hi ${t.ownerName}, thank you for choosing WorkZenHR for ${t.name}! How is your 14-day free trial going?`)}`}
+                      href={`https://wa.me/91${t.leadMetadata.ownerPhone}?text=${encodeURIComponent(`Hi ${t.ownerName}, thank you for choosing WorkZenHR for ${t.name}! How is your workspace setup going?`)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"

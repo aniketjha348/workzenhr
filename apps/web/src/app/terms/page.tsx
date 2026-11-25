@@ -23,9 +23,9 @@ const SECTIONS: Array<{ h: string; body: string[] }> = [
     ],
   },
   {
-    h: "3. Trials",
+    h: "3. Free plan and paid plans",
     body: [
-      "Trials last 14 days with full module access and require no payment instrument. At trial end the workspace moves to the selected paid plan upon payment, or to Starter if eligible. We may suspend workspaces with lapsed payments after notice.",
+      "Starter is free forever for up to 10 employees and does not require a payment instrument. Paid plans activate when payment is completed. We may suspend workspaces with lapsed payments after notice.",
     ],
   },
   {

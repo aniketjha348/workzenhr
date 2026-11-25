@@ -117,7 +117,7 @@ export default function AppRoot() {
     return <LandingPage navigate={navigate} session={session} section="home" />
   }
   const sectionPath = path === "/solutions" ? "/industries" : path
-  const marketingSection = ["/features", "/product", "/compliance", "/industries", "/integrations", "/pricing", "/faq", "/compare"]
+  const marketingSection = ["/features", "/compliance", "/pricing", "/faq"]
     .includes(sectionPath) ? sectionPath.slice(1) : "home"
   return <LandingPage navigate={navigate} session={session} section={marketingSection} />
 }

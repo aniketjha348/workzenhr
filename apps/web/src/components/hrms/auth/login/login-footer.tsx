@@ -35,7 +35,7 @@ export function LoginFooter({ isUniversal, navigate }: { isUniversal: boolean; n
               onClick={() => navigate(hostUrl(WWW_HOST, "/signup"))}
               className="font-semibold text-emerald-700 hover:underline"
             >
-              Start 14-day free trial
+              Start free
             </button>
           </p>
         </div>

@@ -128,7 +128,7 @@ export const PLANS: PlanDef[] = [
     priceMonthly: 45,
     priceAnnual: 450,
     maxEmployees: 0,
-    trialDays: 14,
+    trialDays: 0,
     sortOrder: 2,
     features: [
       "Everything in Starter",
@@ -140,7 +140,7 @@ export const PLANS: PlanDef[] = [
       "Email support",
     ],
     popular: true,
-    cta: "Start 14-day free trial",
+    cta: "Start free",
   },
   {
     code: "BUSINESS",
@@ -150,7 +150,7 @@ export const PLANS: PlanDef[] = [
     priceMonthly: 75,
     priceAnnual: 750,
     maxEmployees: 0,
-    trialDays: 14,
+    trialDays: 0,
     sortOrder: 3,
     features: [
       "Everything in Professional",
@@ -159,7 +159,7 @@ export const PLANS: PlanDef[] = [
       "Advanced analytics",
       "Priority support",
     ],
-    cta: "Start 14-day free trial",
+    cta: "Start free",
   },
   {
     code: "ENTERPRISE",

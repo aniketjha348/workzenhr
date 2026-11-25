@@ -11,11 +11,10 @@ import { SiteFooter } from "./site-footer"
 import { DemoDialog, useDemoDialog } from "./demo-dialog"
 import { HomeHero, PositioningBand, HomeFeatures } from "./home-sections"
 import { WhyWorkZen } from "./why-workzen"
-import { HomeProductPreview, HomeCompliancePreview } from "./home-preview-sections"
+import { HomeCompliancePreview } from "./home-compliance-preview"
 import { FullFeaturesSection } from "./feature-sections"
-import { FullProductSection } from "./product-sections"
 import { FullComplianceSection } from "./compliance-sections"
-import { IndustriesSection, IntegrationsSection, ComparisonSection } from "./other-sections"
+import { IntegrationsSection } from "./other-sections"
 import { PricingSection } from "./pricing-sections"
 import { FaqSection } from "./faq-section"
 import { FinalCta } from "./home-cta"
@@ -48,8 +47,6 @@ export default function LandingPage({
       features: "Features",
       product: "Product",
       compliance: "Indian payroll compliance",
-      industries: "Industries",
-      integrations: "Integrations",
       pricing: "Pricing",
       faq: "FAQ",
       compare: "WorkZenHR vs alternatives",
@@ -115,12 +112,6 @@ export default function LandingPage({
         {/* ---------------- 4B. PRODUCT FEATURES (FULL PAGE) ---------------- */}
         {visible("features") && <FullFeaturesSection openDemo={openDemo} />}
 
-        {/* ---------------- 5A. PRODUCT PREVIEW (HOME) ---------------- */}
-        {!singleSection && <HomeProductPreview navigate={navigate} />}
-
-        {/* ---------------- 5B. DASHBOARD PREVIEW / COMMAND CENTER (FULL PAGE) ---------------- */}
-        {visible("product") && <FullProductSection openDemo={openDemo} />}
-
         {/* ---------------- 6A. COMPLIANCE PREVIEW (HOME) ---------------- */}
         {!singleSection && <HomeCompliancePreview navigate={navigate} />}
 
@@ -129,15 +120,6 @@ export default function LandingPage({
 
         {/* ---------------- 7. WHY WORKZEN (CHOICES THAT MATTER) ---------------- */}
         {!singleSection && <WhyWorkZen />}
-
-        {/* ---------------- 8. INDUSTRY SOLUTIONS ---------------- */}
-        {visible("industries") && <IndustriesSection />}
-
-        {/* ---------------- 8B. COMPARISON / ALTERNATIVES ---------------- */}
-        {visible("compare") && <ComparisonSection />}
-
-        {/* ---------------- 9. STACK INTEGRATIONS ---------------- */}
-        {visible("integrations") && <IntegrationsSection />}
 
         {/* ---------------- 10. TRANSPARENT PRICING ---------------- */}
         {visible("pricing") && (
@@ -152,7 +134,10 @@ export default function LandingPage({
         {/* ---------------- 11. FAQ ACCORDION ---------------- */}
         {visible("faq") && <FaqSection />}
 
-        {/* ---------------- 12. HOME PRICING PREVIEW ---------------- */}
+        {/* ---------------- 9. INTEGRATIONS ON HOME ---------------- */}
+        {!singleSection && <IntegrationsSection openDemo={openDemo} />}
+
+        {/* ---------------- 10. HOME PRICING PREVIEW ---------------- */}
         {!singleSection && (
           <PricingSection
             navigate={navigate}
@@ -162,10 +147,10 @@ export default function LandingPage({
           />
         )}
 
-        {/* ---------------- 13. HOME FAQ PREVIEW ---------------- */}
+        {/* ---------------- 11. HOME FAQ PREVIEW ---------------- */}
         {!singleSection && <FaqSection />}
 
-        {/* ---------------- 14. FINAL CTA BAND ---------------- */}
+        {/* ---------------- 12. FINAL CTA BAND ---------------- */}
         {!singleSection && <FinalCta navigate={navigate} />}
       </main>
 

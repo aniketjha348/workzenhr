@@ -63,7 +63,7 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
               className="h-11 rounded-lg bg-emerald-700 px-6 text-[15px] font-medium shadow-md shadow-emerald-900/10 hover:bg-emerald-800"
               onClick={() => navigate("/signup")}
             >
-              Start 14-day free trial <ArrowRight className="ml-2 h-4 w-4" />
+              Start free <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             <Button
               size="lg"
@@ -158,7 +158,7 @@ export function HomeFeatures({ navigate }: { navigate: (to: string) => void }) {
         </div>
         <div className="mt-8 flex justify-center">
           <Button variant="outline" className="border-stone-300 text-stone-700 hover:bg-stone-50" onClick={() => navigate("/features")}>
-            See all features <ArrowRight className="ml-2 h-4 w-4" />
+            See all features with screenshots <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
       </div>

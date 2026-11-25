@@ -170,7 +170,7 @@ export function PricingSection({
 
         <div className="mt-8 grid gap-3 text-xs text-stone-600 sm:grid-cols-3">
           <p><strong className="text-stone-900">No setup fee.</strong> Create a workspace and invite your team without a services invoice.</p>
-          <p><strong className="text-stone-900">14-day trial.</strong> Paid plans unlock the full product before you decide.</p>
+          <p><strong className="text-stone-900">Free first.</strong> Start on the free plan and upgrade only when you need payroll or advanced modules.</p>
           <p><strong className="text-stone-900">Cancel anytime.</strong> Export employees, attendance and reports as CSV whenever you need.</p>
         </div>
 

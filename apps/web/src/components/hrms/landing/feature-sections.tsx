@@ -89,7 +89,7 @@ export function FullFeaturesSection({ openDemo }: { openDemo: () => void }) {
                     alt={feat.screenshotAlt || feat.title}
                     className={cn(
                       "block w-full object-cover object-top",
-                      feat.screenshot.includes("mobile") ? "mx-auto h-64 max-w-[280px]" : "h-44"
+                      feat.screenshot.includes("mobile") ? "mx-auto h-64 max-w-[280px]" : "h-56"
                     )}
                     loading="lazy"
                   />
