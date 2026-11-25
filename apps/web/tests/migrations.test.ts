@@ -56,13 +56,14 @@ describe("deployment safety", () => {
     expect(compose).toContain("service_completed_successfully")
   })
 
-  test("workflow uses protected production, OIDC, pinned actions, migrations, and smoke tests", () => {
+  test("workflow uses protected production, working AWS auth, pinned actions, migrations, and smoke tests", () => {
     const workflow = read(".github/workflows/deploy.yml")
     expect(workflow).toContain("environment: production")
-    expect(workflow).toContain("id-token: write")
-    expect(workflow).toContain("role-to-assume:")
-    expect(workflow).not.toContain("AWS_ACCESS_KEY_ID")
-    expect(workflow).not.toContain("AWS_SECRET_ACCESS_KEY")
+    // OIDC is intentionally disabled until the IAM trust policy authorizes GitHub.
+    expect(workflow).not.toContain("id-token: write")
+    expect(workflow).not.toContain("role-to-assume:")
+    expect(workflow).toContain("aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}")
+    expect(workflow).toContain("aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}")
     const renderedEnvironment = workflow.split("environment-variables: |")[1]?.split("secrets: |")[0] || ""
     expect(renderedEnvironment).not.toContain("PLATFORM_DATABASE_URL")
     expect(workflow).toContain("PLATFORM_DATABASE_URL=${{ vars.PLATFORM_DATABASE_URL_SECRET_ARN }}")
