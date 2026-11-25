@@ -182,10 +182,11 @@ jobs:
             RAZORPAY_WEBHOOK_SECRET=${{ vars.RAZORPAY_WEBHOOK_SECRET_SECRET_ARN }}
       - name: Validate rendered production configuration
         env:
-          TASK_DEFINITION_JSON: ${{ steps.task-def.outputs.task-definition }}
+          TASK_DEFINITION_PATH: ${{ steps.task-def.outputs.task-definition }}
         run: |
           node <<'NODE'
-          const td = JSON.parse(process.env.TASK_DEFINITION_JSON)
+          const fs = require("node:fs")
+          const td = JSON.parse(fs.readFileSync(process.env.TASK_DEFINITION_PATH, "utf8"))
           const container = td.containerDefinitions.find((item) => item.name === "web")
           if (!container) throw new Error("Rendered task definition is missing the web container")
           const environment = new Map((container.environment || []).map((item) => [item.name, item.value]))
@@ -199,6 +200,7 @@ jobs:
           if (missing.length) throw new Error(`Rendered task definition is missing: ${missing.join(", ")}`)
           if (environment.get("RAZORPAY_MOCK") === "true") throw new Error("RAZORPAY_MOCK cannot be enabled in production")
           if (environment.get("OTP_DEMO_MODE") === "true") throw new Error("OTP_DEMO_MODE cannot be enabled in production")
+          console.log("Rendered production task definition validated")
           NODE
       - name: Deploy to Amazon ECS
         uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2
