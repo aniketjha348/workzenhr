@@ -49,7 +49,7 @@ export const POST = route(async (req) => {
     primaryFocus: body.primaryFocus,
     password: body.password,
     planCode: body.planCode,
-    trial: true,
+    trial: false,
   })
 
   await auditPlatform({ email: body.email, role: "TENANT_OWNER" }, "tenant.self_registered", {

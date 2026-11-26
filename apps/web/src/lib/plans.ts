@@ -25,7 +25,7 @@ export interface ModuleDef {
   navKeys: string[]
 }
 
-export const TRIAL_DAYS = 14
+export const TRIAL_DAYS = 0
 
 export const MODULES: ModuleDef[] = [
   {
@@ -162,7 +162,7 @@ export function planByCode(code: string): PlanDef | undefined {
 
 /**
  * Modules a tenant can actually use right now.
- * - TRIALING subscriptions get the full product (trial of every module).
+ * - TRIALING subscriptions (legacy/platform-managed only) get the full product.
  * - Known plan codes get exactly their bundle.
  * - Unknown codes are platform-managed custom plans: keep all modules so a
  *   custom deal is never broken by the catalog.

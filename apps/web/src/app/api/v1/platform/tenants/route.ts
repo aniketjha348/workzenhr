@@ -14,7 +14,7 @@ const createSchema = z.object({
   industry: z.string().optional(),
   password: passwordSchema,
   planCode: z.string().trim().min(2).max(30).transform((value) => value.toUpperCase()),
-  trial: z.boolean().default(true),
+  trial: z.boolean().default(false),
 })
 
 export const GET = route(async (req) => {

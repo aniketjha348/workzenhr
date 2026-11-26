@@ -106,7 +106,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
 
 // ---------------- create + provision ----------------
 export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated?: () => void }) {
-  const [form, setForm] = useState({ name: "", slug: "", ownerName: "", ownerEmail: "", ownerPhone: "", password: "", planCode: "PROFESSIONAL", trial: true })
+  const [form, setForm] = useState({ name: "", slug: "", ownerName: "", ownerEmail: "", ownerPhone: "", password: "", planCode: "PROFESSIONAL", trial: false })
   const [slugState, setSlugState] = useState<{ checking: boolean; available: boolean | null; error: string | null }>({ checking: false, available: null, error: null })
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -141,7 +141,7 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
       const res = await mutate<{ message: string }>("/api/v1/platform/tenants", "POST", form)
       toast.success(res.message || "Workspace provisioned")
       onOpenChange(false)
-      setForm({ name: "", slug: "", ownerName: "", ownerEmail: "", ownerPhone: "", password: "", planCode: "PROFESSIONAL", trial: true })
+      setForm({ name: "", slug: "", ownerName: "", ownerEmail: "", ownerPhone: "", password: "", planCode: "PROFESSIONAL", trial: false })
       setShowPassword(false)
       onCreated?.()
     } catch (e) {
@@ -207,7 +207,7 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
           </div>
           <label className="flex items-center gap-2 text-sm text-stone-600">
             <input type="checkbox" checked={form.trial} onChange={(e) => set("trial", e.target.checked)} className="h-4 w-4 rounded border-stone-300" />
-            Start on trial (if plan supports it)
+            Start as trial (only for legacy/custom plans with trial days)
           </label>
         </DialogBody>
         <DialogFooter>

@@ -156,11 +156,11 @@ export function PlatformSettingsPage() {
       <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
         <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight"><Mail className="h-4 w-4 text-emerald-700" />Email delivery</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1"><Label>Provider</Label><Input value={form.email.provider} onChange={(e) => setForm({ ...form, email: { ...form.email, provider: e.target.value } })} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>From address</Label><Input value={form.email.fromAddress} onChange={(e) => setForm({ ...form, email: { ...form.email, fromAddress: e.target.value } })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="settings-email-provider">Provider</Label><Input id="settings-email-provider" value={form.email.provider} onChange={(e) => setForm({ ...form, email: { ...form.email, provider: e.target.value } })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="settings-email-from">From address</Label><Input id="settings-email-from" type="email" value={form.email.fromAddress} onChange={(e) => setForm({ ...form, email: { ...form.email, fromAddress: e.target.value } })} className="border-stone-200" /></div>
           <label className="flex cursor-pointer items-center justify-between rounded-md border border-stone-200 px-3 py-2 text-sm transition-colors duration-150 hover:border-stone-300">
             <span>Configured</span>
-            <Switch checked={form.email.configured} onCheckedChange={(v) => setForm({ ...form, email: { ...form.email, configured: v } })} />
+            <Switch aria-label="Email configured" checked={form.email.configured} onCheckedChange={(v) => setForm({ ...form, email: { ...form.email, configured: v } })} />
           </label>
         </div>
         <p className="text-xs text-stone-500">Transactional emails (invitations, approvals, payslip alerts) route through this provider. In the sandbox, emails are simulated.</p>

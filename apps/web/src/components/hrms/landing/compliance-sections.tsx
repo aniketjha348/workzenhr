@@ -129,7 +129,7 @@ export function FullComplianceSection({
               Six statutory engines, configured per tenant
             </h2>
             <p className="mt-1.5 text-sm text-stone-600">
-              Defaults are pre-loaded for Indian FY 2026-27 rules and remain editable by your payroll admin.
+              Defaults are pre-loaded for Indian FY 2026-27 rules and remain editable by your payroll admin. Verify rates against the latest EPFO/ESIC circulars before each payroll run.
             </p>
           </div>
 
@@ -148,7 +148,7 @@ export function FullComplianceSection({
           </div>
         </div>
 
-        {/* Auditability Guarantees */}
+        {/* Auditability controls */}
         <div className="mt-16 border-t border-stone-200 pt-12">
           <div className="grid gap-8 sm:grid-cols-3">
             {GUARANTEES.map((g) => (

@@ -19,7 +19,7 @@ export function PlanDialog({ plan, open, onOpenChange, onDone }: { plan: PlanRow
   const [form, setForm] = useState(() => ({
     code: plan?.code || "", name: plan?.name || "", description: plan?.description || "",
     priceMonthly: plan?.priceMonthly ?? 0, priceAnnual: plan?.priceAnnual ?? 0,
-    maxEmployees: plan?.maxEmployees ?? 0, trialDays: plan?.trialDays ?? 14,
+    maxEmployees: plan?.maxEmployees ?? 0, trialDays: plan?.trialDays ?? 0,
     features: (plan?.features || []).join("\n"),
   }))
   const [working, setWorking] = useState(false)

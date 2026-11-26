@@ -6,6 +6,7 @@ import {
   effectiveModulesForPlan,
   moduleForPermission,
   ALL_MODULE_KEYS,
+  TRIAL_DAYS,
 } from "../src/lib/plans"
 
 describe("module catalog", () => {
@@ -60,10 +61,11 @@ describe("tier structure", () => {
     expect(PLANS.some((p) => p.modules.includes("care"))).toBe(false)
   })
 
-  test("paid plans carry a 14-day trial; Starter is free forever", () => {
+  test("no plan advertises a trial; Starter is free forever", () => {
     expect(planByCode("STARTER")!.trialDays).toBe(0)
-    expect(planByCode("PROFESSIONAL")!.trialDays).toBe(14)
-    expect(planByCode("BUSINESS")!.trialDays).toBe(14)
+    expect(planByCode("PROFESSIONAL")!.trialDays).toBe(0)
+    expect(planByCode("BUSINESS")!.trialDays).toBe(0)
+    expect(TRIAL_DAYS).toBe(0)
   })
 
   test("each tier is a strict superset of the previous tier's modules", () => {

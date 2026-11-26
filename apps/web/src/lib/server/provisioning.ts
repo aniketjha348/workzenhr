@@ -70,15 +70,15 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       const dupe = await tx.tenant.findUnique({ where: { slug: input.slug } })
       if (dupe) throw new ApiError(409, `Subdomain "${input.slug}" is already taken`, "SLUG_TAKEN")
 
-      // Paid plans start in a real, expiring trial; the free plan is active
-      // immediately. Platform-created tenants may skip the trial explicitly.
-      const trial = input.trial !== false && plan.trialDays > 0
+      // Self-serve signup is active immediately. Trial is only an explicit
+      // platform-admin override for legacy/custom plans; catalog trialDays is 0.
+      const trial = input.trial === true && plan.trialDays > 0
       const leadMetadata = {
         ownerPhone: input.ownerPhone || null,
         companySize: input.companySize || "1-15",
         industry: input.industry || "General",
         primaryFocus: input.primaryFocus || "All-in-One HRMS",
-        leadStatus: "NEW_TRIAL",
+        leadStatus: trial ? "NEW_TRIAL" : "ACTIVE",
         onboardingSource: "LANDING_PAGE_START_FREE",
         onboardingDate: new Date().toISOString(),
       }
