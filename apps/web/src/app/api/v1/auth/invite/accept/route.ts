@@ -7,7 +7,11 @@ import { checkRateLimit } from "@/lib/server/rate-limit"
 
 const schema = z.object({
   token: z.string().min(20),
-  newPassword: z.string().min(8, "Password must be at least 8 characters"),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password is too long")
+    .refine((value) => /[A-Za-z]/.test(value) && /[0-9]/.test(value), "Use at least one letter and one number"),
 })
 
 export const POST = route(async (req) => {
@@ -19,8 +23,12 @@ export const POST = route(async (req) => {
   const tokenHash = hashToken(body.token)
   const user = await platformDb.tenantUser.findFirst({
     where: { inviteTokenHash: tokenHash, inviteTokenExpiresAt: { gt: new Date() }, status: "INVITED" },
+    include: { tenant: { select: { slug: true, status: true } } },
   })
-  if (!user) throw new ApiError(400, "Invitation is invalid or expired.", "INVITE_INVALID")
+  if (!user || !user.tenant) throw new ApiError(400, "Invitation is invalid or expired.", "INVITE_INVALID")
+  if (user.tenant.status !== "ACTIVE" && user.tenant.status !== "TRIALING") {
+    throw new ApiError(403, "This workspace is not active. Contact your administrator.", "WORKSPACE_INACTIVE")
+  }
 
   await platformDb.$transaction(async (tx) => {
     const result = await tx.tenantUser.updateMany({
@@ -37,5 +45,5 @@ export const POST = route(async (req) => {
     })
   })
 
-  return ok({ ok: true, message: "Password set. You can now sign in." })
+  return ok({ ok: true, slug: user.tenant.slug, message: "Password set. You can now sign in." })
 })

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers, assertPayrollStaff } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers, assertPayrollStaff, assertPlanModule } from "@/lib/server/api"
 
 const patchSchema = z.object({ action: z.enum(["approve", "pay", "cancel"]) })
 
@@ -20,8 +20,9 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
 })
 
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
-  const ctx = await requireTenant(req, "payroll:manage")
+  const ctx = await requireTenant(req, "payroll:read")
   assertPayrollStaff(ctx)
+  await assertPlanModule(ctx, "payroll")
   const { id } = await params
   const tid = ctx.tenant.id
   const body = await parseBody(req, patchSchema)

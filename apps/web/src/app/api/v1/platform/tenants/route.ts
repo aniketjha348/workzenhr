@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
-import { ok, requirePlatform, route, parseBody, auditPlatform, pageParams, enumParam } from "@/lib/server/api"
+import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform, pageParams, enumParam } from "@/lib/server/api"
 import { provisionTenant, validateSlug } from "@/lib/server/provisioning"
 
 const createSchema = z.object({
@@ -12,7 +12,7 @@ const createSchema = z.object({
   companySize: z.string().optional(),
   industry: z.string().optional(),
   password: z.string().min(8, "Initial admin password must be at least 8 characters"),
-  planCode: z.enum(["STARTER", "PROFESSIONAL", "BUSINESS"]),
+  planCode: z.string().trim().min(2).max(30).transform((value) => value.toUpperCase()),
   trial: z.boolean().default(true),
 })
 
@@ -71,12 +71,16 @@ export const POST = route(async (req) => {
   const admin = await requirePlatform(req, ["SUPER_ADMIN"])
   const body = await parseBody(req, createSchema)
   const slugError = validateSlug(body.slug)
-  if (slugError) return ok({ error: slugError }, 422)
+  if (slugError) throw new ApiError(422, slugError, "INVALID_SLUG")
+
+  const plan = await db.plan.findUnique({ where: { code: body.planCode } })
+  if (!plan || !plan.isActive) throw new ApiError(422, "Selected plan is not available", "INVALID_PLAN")
 
   const result = await provisionTenant({
     name: body.name, slug: body.slug, ownerName: body.ownerName,
-    ownerEmail: body.ownerEmail, password: body.password,
-    planCode: body.planCode, trial: body.trial,
+    ownerEmail: body.ownerEmail, ownerPhone: body.ownerPhone,
+    companySize: body.companySize, industry: body.industry,
+    password: body.password, planCode: plan.code, trial: body.trial,
   })
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.created", {
     entityType: "Tenant", entityId: result.tenantId, tenantSlug: result.slug, meta: { planCode: body.planCode },

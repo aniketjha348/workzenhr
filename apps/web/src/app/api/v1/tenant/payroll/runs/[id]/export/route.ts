@@ -8,7 +8,8 @@ function csv(rows: Row[]): string {
     .map((row) =>
       row
         .map((cell) => {
-          const value = String(cell ?? "")
+          let value = String(cell ?? "")
+          if (/^[=+\-@\t\r]/.test(value)) value = `'${value}`
           return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
         })
         .join(","),
@@ -65,15 +66,31 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
     for (const slip of payslips) {
       const earnings = lines(slip.earnings)
       const deductions = lines(slip.deductions)
-      const basic = earnings.find((line) => /basic/i.test(line.name))?.amount ?? round(slip.gross * 0.5)
-      const epfWages = Math.min(round(basic), 15000)
+      const breakup = json(slip.taxBreakup)
+      const epfBlock = (breakup.EPF && typeof breakup.EPF === "object" ? breakup.EPF : null) as Record<string, unknown> | null
+
+      let epfWages: number
+      let epf: number
+      let eps: number
+      let diff: number
+      if (epfBlock && typeof epfBlock.amount === "number") {
+        const epfEnabled = epfBlock.enabled !== false
+        epfWages = epfEnabled ? round(Number(epfBlock.wage) || 0) : 0
+        epf = epfEnabled ? round(epfBlock.amount) : 0
+        const employer = (epfBlock.employer && typeof epfBlock.employer === "object" ? epfBlock.employer : {}) as Record<string, unknown>
+        eps = epfEnabled ? round(Number(employer.eps) || 0) : 0
+        diff = epfEnabled ? (typeof employer.epf === "number" ? round(employer.epf) : Math.max(0, epf - eps)) : 0
+      } else {
+        const basic = earnings.find((line) => /basic/i.test(line.name))?.amount ?? round(slip.gross * 0.5)
+        epfWages = Math.min(round(basic), 15000)
+        const deductionPf = deductions.find((line) => /(epf|provident|\bpf\b)/i.test(line.name))?.amount
+        epf = deductionPf != null ? round(deductionPf) : round(epfWages * 0.12)
+        eps = round((epfWages * 8.33) / 100)
+        diff = Math.max(0, epf - eps)
+      }
       const epsWages = epfWages
       const edliWages = epfWages
-      const deductionPf = deductions.find((line) => /(epf|provident|\bpf\b)/i.test(line.name))?.amount
-      const epf = deductionPf != null ? round(deductionPf) : round(epfWages * 0.12)
-      const eps = round((epsWages * 8.33) / 100)
-      const diff = Math.max(0, epf - eps)
-      const ncp = round(Number(json(slip.taxBreakup).lopDays) || 0)
+      const ncp = round(Number(breakup.lopDays) || 0)
       rows.push([
         slip.employee.uan || "",
         `${slip.employee.firstName} ${slip.employee.lastName}`.trim(),
@@ -96,21 +113,55 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   if (type === "esi") {
     const rows: Row[] = [["Employee Code", "Employee Name", "IP Number", "IP Name", "Gross Wages", "ESI Wages", "EE Contribution (0.75%)", "ER Contribution (3.25%)", "Reason"]]
     for (const slip of payslips) {
-      const esiWages = round(slip.gross)
-      // ESI applies up to the ₹21,000 wage ceiling.
-      if (esiWages > 21000) {
-        rows.push([slip.employee.employeeCode, `${slip.employee.firstName} ${slip.employee.lastName}`.trim(), slip.employee.esiNumber || "", slip.employee.firstName, esiWages, 0, 0, 0, "Above ESI wage ceiling"])
+      const fullName = `${slip.employee.firstName} ${slip.employee.lastName}`.trim()
+      const breakup = json(slip.taxBreakup)
+      const esiBlock = (breakup.ESI && typeof breakup.ESI === "object" ? breakup.ESI : null) as Record<string, unknown> | null
+      const earnedWages = round(Number(breakup.grossEarned ?? slip.gross))
+
+      if (esiBlock && typeof esiBlock.applicable === "boolean") {
+        const esiEnabled = esiBlock.enabled !== false
+        if (!esiEnabled || !esiBlock.applicable) {
+          rows.push([
+            slip.employee.employeeCode,
+            fullName,
+            slip.employee.esiNumber || "",
+            slip.employee.firstName,
+            earnedWages,
+            0,
+            0,
+            0,
+            esiEnabled ? "Above ESI wage ceiling" : "ESI rule disabled",
+          ])
+          continue
+        }
+        rows.push([
+          slip.employee.employeeCode,
+          fullName,
+          slip.employee.esiNumber || "",
+          slip.employee.firstName,
+          earnedWages,
+          earnedWages,
+          round(Number(esiBlock.amount) || 0),
+          round(Number(esiBlock.employerAmount) || 0),
+          slip.employee.esiNumber ? "" : "ESI number missing",
+        ])
+        continue
+      }
+
+      // Legacy fallback for payslips generated before taxBreakup.ESI was recorded.
+      if (earnedWages > 21000) {
+        rows.push([slip.employee.employeeCode, fullName, slip.employee.esiNumber || "", slip.employee.firstName, earnedWages, 0, 0, 0, "Above ESI wage ceiling"])
         continue
       }
       rows.push([
         slip.employee.employeeCode,
-        `${slip.employee.firstName} ${slip.employee.lastName}`.trim(),
+        fullName,
         slip.employee.esiNumber || "",
         slip.employee.firstName,
-        esiWages,
-        esiWages,
-        round(esiWages * 0.0075),
-        round(esiWages * 0.0325),
+        earnedWages,
+        earnedWages,
+        round(earnedWages * 0.0075),
+        round(earnedWages * 0.0325),
         slip.employee.esiNumber ? "" : "ESI number missing",
       ])
     }

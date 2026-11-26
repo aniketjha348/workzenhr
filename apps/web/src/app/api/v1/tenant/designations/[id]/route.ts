@@ -10,6 +10,10 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const body = await parseBody(req, patchSchema)
   const desig = await db.designation.findFirst({ where: { id, tenantId: ctx.tenant.id } })
   if (!desig) throw new ApiError(404, "Designation not found")
+  if (body.departmentId) {
+    const dept = await db.department.findFirst({ where: { id: body.departmentId, tenantId: ctx.tenant.id } })
+    if (!dept) throw new ApiError(422, "Department not found in this workspace")
+  }
   await db.designation.update({ where: { id }, data: body })
   await auditTenant(ctx.tenant.id, ctx.user, "designation.updated", { entityType: "Designation", entityId: id })
   return ok({ ok: true })

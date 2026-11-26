@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
+import { deleteCache } from "@/lib/server/redis"
 
 const patchSchema = z.object({
   name: z.string().min(2).max(80).optional(),
@@ -62,6 +63,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     },
   })
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.updated", { entityType: "Tenant", entityId: id, tenantSlug: tenant.slug, meta: body as Record<string, unknown> })
+  await deleteCache(`slug_lookup:${tenant.slug.toLowerCase()}`)
   return ok({ ok: true, tenant })
 })
 
@@ -76,6 +78,7 @@ export const DELETE = route(async (req, { params }: { params: Promise<{ id: stri
   // lock out tenant sessions
   const users = await db.tenantUser.findMany({ where: { tenantId: id }, select: { id: true } })
   await db.authSession.deleteMany({ where: { tenantUserId: { in: users.map((u) => u.id) } } })
+  await deleteCache(`slug_lookup:${tenant.slug.toLowerCase()}`)
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.deleted", { entityType: "Tenant", entityId: id, tenantSlug: tenant.slug })
   return ok({ ok: true, message: "Tenant deleted (recoverable via restore)" })
 })

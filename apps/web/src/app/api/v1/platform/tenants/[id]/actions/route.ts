@@ -3,6 +3,7 @@ import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
 import { hashPassword } from "@/lib/server/passwords"
 import { createInvitation } from "@/lib/server/tokens"
+import { deleteCache } from "@/lib/server/redis"
 
 const schema = z.object({
   action: z.enum(["suspend", "activate", "restore", "reset-admin"]),
@@ -22,6 +23,7 @@ export const POST = route(async (req, { params }: { params: Promise<{ id: string
     // terminate all tenant sessions immediately
     const users = await db.tenantUser.findMany({ where: { tenantId: id }, select: { id: true } })
     await db.authSession.deleteMany({ where: { tenantUserId: { in: users.map((u) => u.id) } } })
+    await deleteCache(`slug_lookup:${tenant.slug.toLowerCase()}`)
     await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.suspended", { entityType: "Tenant", entityId: id, tenantSlug: tenant.slug })
     return ok({ ok: true, status: "SUSPENDED", message: "Tenant suspended; all workspace sessions terminated." })
   }
@@ -29,6 +31,7 @@ export const POST = route(async (req, { params }: { params: Promise<{ id: string
   if (body.action === "activate") {
     if (tenant.status === "DELETED") throw new ApiError(409, "Restore the tenant first before activating")
     await db.tenant.update({ where: { id }, data: { status: "ACTIVE" } })
+    await deleteCache(`slug_lookup:${tenant.slug.toLowerCase()}`)
     await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.activated", { entityType: "Tenant", entityId: id, tenantSlug: tenant.slug })
     return ok({ ok: true, status: "ACTIVE", message: "Tenant activated." })
   }
@@ -36,6 +39,7 @@ export const POST = route(async (req, { params }: { params: Promise<{ id: string
   if (body.action === "restore") {
     if (!tenant.deletedAt) throw new ApiError(409, "Tenant is not deleted")
     await db.tenant.update({ where: { id }, data: { status: "SUSPENDED", deletedAt: null } })
+    await deleteCache(`slug_lookup:${tenant.slug.toLowerCase()}`)
     await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.restored", { entityType: "Tenant", entityId: id, tenantSlug: tenant.slug })
     return ok({ ok: true, status: "SUSPENDED", message: "Tenant restored (suspended state) — activate when ready." })
   }
