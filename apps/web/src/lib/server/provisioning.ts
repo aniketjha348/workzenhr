@@ -8,6 +8,7 @@ import { hashPassword } from "./passwords"
 import { ApiError } from "./api"
 import { statutoryRulesEffectiveOn } from "@/lib/statutory-defaults"
 import { localNow } from "@/lib/time-ist"
+import { deleteCache } from "./redis"
 
 const RESERVED_SLUGS = new Set(["www", "admin", "api", "app", "platform", "support", "mail", "blog", "status", "docs", "help", "auth", "cdn", "assets", "static", "demo", "test", "root", "workzenhr"])
 
@@ -23,7 +24,8 @@ export function validateSlug(slug: string): string | null {
 }
 
 export async function isSlugAvailable(slug: string): Promise<boolean> {
-  const existing = await platformDb.tenant.findUnique({ where: { slug } })
+  const normalized = slug.toLowerCase().trim()
+  const existing = await platformDb.tenant.findFirst({ where: { slug: normalized, deletedAt: null }, select: { id: true } })
   return !existing
 }
 
@@ -151,6 +153,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       await tx.tenantAuditLog.create({ data: { tenantId: tenant.id, actorEmail: input.ownerEmail.toLowerCase(), actorRole: "OWNER", action: "workspace.provisioned", entityType: "Tenant", entityId: tenant.id } })
       return tenant
     })
+    await deleteCache(`slug_lookup:${result.slug.toLowerCase()}`)
     return { tenantId: result.id, slug: result.slug, status: result.status }
   } catch (e) {
     if (e instanceof ApiError) throw e

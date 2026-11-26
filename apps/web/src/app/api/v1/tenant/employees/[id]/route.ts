@@ -64,10 +64,13 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
     db.leaveRequest.findMany({ where: { employeeId: id, tenantId: tid }, include: { leaveType: { select: { name: true, code: true } } }, orderBy: { createdAt: "desc" }, take: 8 }),
   ])
 
+  const todayStr = localNow(ctx.tenant.timezone).date
+  const [ty, tm, td] = todayStr.split("-").map(Number)
+  const thirtyDaysAgo = new Date(Date.UTC(ty, tm - 1, td - 30)).toISOString().slice(0, 10)
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const leaveYear = leaveYearFor(localNow().date, (settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null)?.fiscalYearStart)
+  const leaveYear = leaveYearFor(todayStr, (settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null)?.fiscalYearStart)
   const balances = await db.leaveBalance.findMany({ where: { employeeId: id, tenantId: tid, year: leaveYear }, include: { leaveType: { select: { name: true, code: true } } } })
-  const attStats = await db.attendanceRecord.groupBy({ by: ["status"], where: { tenantId: tid, employeeId: id, date: { gte: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) } }, _count: { _all: true } })
+  const attStats = await db.attendanceRecord.groupBy({ by: ["status"], where: { tenantId: tid, employeeId: id, date: { gte: thirtyDaysAgo } }, _count: { _all: true } })
 
   const sensitive = canViewSensitiveEmployee(ctx)
   const workforceDetail = ["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(ctx.user.role)

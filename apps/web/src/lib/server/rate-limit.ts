@@ -1,6 +1,6 @@
 // Distributed fixed-window rate limiter. Redis is required in production;
 // the in-memory bucket is only a local-development fallback.
-import { getRedisClient, isRedisReady } from "./redis"
+import { getRedisClient, isRedisReady, waitForRedisReady } from "./redis"
 
 interface RateBucket {
   tokens: number
@@ -24,7 +24,8 @@ export interface RateLimitResult {
 
 export async function checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
   const client = getRedisClient()
-  if (isRedisReady() && client) {
+  const ready = client ? (isRedisReady() || await waitForRedisReady(1500)) : false
+  if (ready && client) {
     try {
       const [count, ttl] = await client.eval(
         `local current = redis.call("INCR", KEYS[1])

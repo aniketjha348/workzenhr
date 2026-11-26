@@ -101,7 +101,7 @@ export function resolveVirtualHost(req: Request): HostKind {
 // ---- login ----
 export interface LoginResult {
   ok: boolean
-  reason?: "INVALID" | "SUSPENDED" | "TENANT_MISMATCH" | "LOCKED" | "PASSWORD_RESET_REQUIRED"
+  reason?: "INVALID" | "SUSPENDED" | "INVITED" | "TENANT_MISMATCH" | "LOCKED" | "PASSWORD_RESET_REQUIRED"
   ctx?: AuthCtx
 }
 
@@ -133,6 +133,7 @@ export async function loginTenantUser(email: string, password: string, workspace
   }
 
   if (!u || !verifyPassword(password, u.passwordHash)) return { ok: false, reason: "INVALID" }
+  if (u.status === "INVITED") return { ok: false, reason: "INVITED" }
   if (u.status !== "ACTIVE") return { ok: false, reason: "SUSPENDED" }
   if (u.mustChangePassword) return { ok: false, reason: "PASSWORD_RESET_REQUIRED" }
   if (workspaceSlug && u.tenant.slug !== workspaceSlug) return { ok: false, reason: "TENANT_MISMATCH" }

@@ -84,7 +84,7 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, schema)
   const email = body.email.trim().toLowerCase()
   const accountLimit = await checkRateLimit(`pwreset:acct:${email}`, 3, 900)
-  if (!accountLimit.success) return fail(429, `A reset link was already requested for this address. Try again in ${accountLimit.resetInSeconds}s.`, "RATE_LIMITED")
+  if (!accountLimit.success) return NextResponse.json(GENERIC)
 
   const host = resolveVirtualHost(req)
   const workspace = body.workspace || (host.kind === "tenant" ? host.slug : undefined)

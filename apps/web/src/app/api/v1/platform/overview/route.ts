@@ -28,13 +28,14 @@ export const GET = route(async (req) => {
   const pastDue = subsWithPlan.filter((s) => s.status === "PAST_DUE").length
   const totalEmployees = [...empCount.values()].reduce((a, b) => a + b, 0)
 
-  // MRR = sum(priceMonthly × employeeCount) for ACTIVE subscriptions
+  // MRR = sum(priceMonthly × employeeCount) for ACTIVE subscriptions on live tenants
   let mrr = 0
   const planBreakdown: Record<string, number> = {}
   for (const s of subsWithPlan) {
     const t = tenantById.get(s.tenantId)
     if (!t) continue
     planBreakdown[s.plan.code] = (planBreakdown[s.plan.code] || 0) + 1
+    if (t.status === "SUSPENDED" || t.status === "DELETED") continue
     if (s.status === "ACTIVE" && s.billingCycle === "MONTHLY") mrr += s.plan.priceMonthly * (empCount.get(t.id) || 0)
     if (s.status === "ACTIVE" && s.billingCycle === "ANNUAL") mrr += Math.round((s.plan.priceAnnual * (empCount.get(t.id) || 0)) / 12)
   }
@@ -81,8 +82,14 @@ export const GET = route(async (req) => {
     stats: {
       totalTenants: tenants.length, active, trialing, suspended, pastDue,
       totalEmployees, mrr, arr: mrr * 12, newThisMonth,
-      activePaid: subsWithPlan.filter((s) => s.status === "ACTIVE").length,
-      trialConversions: subsWithPlan.filter((s) => s.status === "ACTIVE" && s.cancelledAt === null).length,
+      activePaid: subsWithPlan.filter((s) => {
+        const t = tenantById.get(s.tenantId)
+        return s.status === "ACTIVE" && t && t.status !== "SUSPENDED" && t.status !== "DELETED"
+      }).length,
+      trialConversions: subsWithPlan.filter((s) => {
+        const t = tenantById.get(s.tenantId)
+        return s.status === "ACTIVE" && s.cancelledAt === null && t && t.status !== "SUSPENDED" && t.status !== "DELETED"
+      }).length,
     },
     planBreakdown,
     plans: plans.map((p) => ({ ...p, features: JSON.parse(p.features) })),

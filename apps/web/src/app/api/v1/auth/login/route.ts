@@ -59,12 +59,17 @@ export const POST = route(async (req) => {
     // Host-scoped logins return a generic message to avoid account enumeration;
     // the legacy body-slug path keeps its explicit mismatch message.
     const generic = host.kind === "tenant" || host.kind === "admin"
+    if (generic) {
+      return fail(401, "Invalid email or password.", "INVALID")
+    }
     return fail(401,
-      result.reason === "TENANT_MISMATCH" && !generic
+      result.reason === "TENANT_MISMATCH"
         ? "This account does not belong to that workspace."
         : result.reason === "SUSPENDED"
           ? "This account is suspended. Contact your administrator."
-          : "Invalid email or password.",
+          : result.reason === "INVITED"
+            ? "Please accept your invitation before signing in."
+            : "Invalid email or password.",
       result.reason,
     )
   }

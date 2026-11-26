@@ -40,12 +40,20 @@ export function getRedisClient(): Redis | null {
       }
     })
 
+    redisClient.on("ready", () => {
+      isConnected = true
+    })
+
     redisClient.on("error", (err) => {
       isConnected = false
       console.warn("[WorkZenHR Redis] Connection warning (graceful in-memory fallback active):", err.message)
     })
 
     redisClient.on("close", () => {
+      isConnected = false
+    })
+
+    redisClient.on("end", () => {
       isConnected = false
     })
 
@@ -64,6 +72,60 @@ export function getRedisClient(): Redis | null {
 /** Check if Redis is actively connected and accepting commands */
 export function isRedisReady(): boolean {
   return isConnected && redisClient?.status === "ready"
+}
+
+let pendingReadyPromise: Promise<boolean> | null = null
+
+/**
+ * Await initial Redis readiness within a bounded window so cold-start requests
+ * do not fail closed before the initial lazyConnect handshake completes.
+ */
+export async function waitForRedisReady(timeoutMs = 1500): Promise<boolean> {
+  const client = getRedisClient()
+  if (!client) return false
+  if (client.status === "ready") {
+    isConnected = true
+    return true
+  }
+  if (isRedisReady()) return true
+  if (client.status === "end" || client.status === "close") return false
+  if (pendingReadyPromise) return pendingReadyPromise
+
+  pendingReadyPromise = new Promise<boolean>((resolve) => {
+    let settled = false
+    const finish = (ready: boolean) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      client.off("ready", onReady)
+      client.off("error", onError)
+      client.off("end", onEnd)
+      pendingReadyPromise = null
+      resolve(ready)
+    }
+    const onReady = () => {
+      isConnected = true
+      finish(true)
+    }
+    const onError = () => finish(false)
+    const onEnd = () => finish(false)
+    const timer = setTimeout(() => {
+      const ready = client.status === "ready"
+      if (ready) isConnected = true
+      finish(ready)
+    }, timeoutMs)
+    timer.unref?.()
+
+    client.once("ready", onReady)
+    client.once("error", onError)
+    client.once("end", onEnd)
+
+    if (client.status === "wait") {
+      client.connect().catch(() => finish(false))
+    }
+  })
+
+  return pendingReadyPromise
 }
 
 // In-memory L1 micro-cache for ultra-fast fallback

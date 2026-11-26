@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build && node -e \"const fs=require('node:fs');fs.cpSync('.next/static','.next/standalone/.next/static',{recursive:true});fs.cpSync('public','.next/standalone/public',{recursive:true})\"",
+    "build": "next build && node -e \"const fs=require('node:fs');const dst=fs.existsSync('.next/standalone/apps/web')?'.next/standalone/apps/web':'.next/standalone';fs.mkdirSync(dst+'/.next',{recursive:true});fs.cpSync('.next/static',dst+'/.next/static',{recursive:true});fs.cpSync('public',dst+'/public',{recursive:true})\"",
     "start": "NODE_ENV=production node .next/standalone/apps/web/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

@@ -1,13 +1,30 @@
+import { extname } from "node:path"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { deleteDocument, getDocument } from "@/lib/server/storage"
 
+const MIME_EXT: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "text/plain": ".txt",
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "application/msword": ".doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+}
+
+function downloadFilename(doc: { name: string; mimeType: string | null; fileName: string | null }): string {
+  const base = doc.name.replace(/["\r\n]/g, "") || "document"
+  const ext = (doc.mimeType && MIME_EXT[doc.mimeType]) || (doc.fileName ? extname(doc.fileName) : "")
+  if (!ext || base.toLowerCase().endsWith(ext.toLowerCase())) return base
+  return `${base}${ext}`
+}
+
 function canAccess(doc: { accessLevel: string; employeeId: string | null }, role: string, employeeId: string | null): boolean {
   if (role === "OWNER" || role === "HR_ADMIN") return true
-  if (role === "HR_MANAGER" || role === "PAYROLL_ADMIN") return doc.accessLevel !== "ADMIN_ONLY"
+  if (role === "HR_MANAGER" || role === "PAYROLL_ADMIN" || role === "RECRUITER") return doc.accessLevel !== "ADMIN_ONLY"
   if (role === "DEPT_MANAGER" || role === "TEAM_LEAD") return ["MANAGER", "SELF"].includes(doc.accessLevel)
-  if (role === "EMPLOYEE" || role === "RECRUITER") {
+  if (role === "EMPLOYEE") {
     return doc.accessLevel === "SELF" && (doc.employeeId === null || doc.employeeId === employeeId)
   }
   return false
@@ -33,7 +50,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
     headers: {
       "Content-Type": doc.mimeType || "application/octet-stream",
       "Content-Length": String(data.byteLength),
-      "Content-Disposition": `attachment; filename="${doc.name.replace(/["\r\n]/g, "")}${doc.mimeType === "text/plain" ? ".txt" : ""}"`,
+      "Content-Disposition": `attachment; filename="${downloadFilename(doc)}"`,
       "X-Content-Type-Options": "nosniff",
     },
   })

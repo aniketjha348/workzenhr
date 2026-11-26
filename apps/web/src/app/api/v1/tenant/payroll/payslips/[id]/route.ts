@@ -29,7 +29,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   })
   if (!payslip) throw new ApiError(404, "Payslip not found")
 
-  const isPayrollStaff = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN"].includes(ctx.user.role)
+  const isPayrollStaff = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN", "HR_MANAGER"].includes(ctx.user.role)
   const isOwn = Boolean(ctx.user.employeeId) && ctx.user.employeeId === payslip.employeeId
   if (!isPayrollStaff && !isOwn) throw new ApiError(403, "You can only download your own payslip", "NO_PERMISSION")
   // Employees see a payslip only after payroll is marked paid.
