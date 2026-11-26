@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { orderAmountForPlan } from "../src/lib/plans"
+import { exceedsOnlinePaymentLimit, MAX_ONLINE_PAYMENT_INR, orderAmountForPlan } from "../src/lib/plans"
 
 describe("order amount (server-side billing math)", () => {
   const professional = { priceMonthly: 45, priceAnnual: 450 }
@@ -23,5 +23,11 @@ describe("order amount (server-side billing math)", () => {
 
   test("amounts are whole rupees", () => {
     expect(Number.isInteger(orderAmountForPlan({ priceMonthly: 37.5, priceAnnual: 375 }, "MONTHLY", 3))).toBe(true)
+  })
+
+  test("online Razorpay checkout is capped at ₹1,00,000", () => {
+    expect(MAX_ONLINE_PAYMENT_INR).toBe(100_000)
+    expect(exceedsOnlinePaymentLimit(100_000)).toBe(false)
+    expect(exceedsOnlinePaymentLimit(100_001)).toBe(true)
   })
 })

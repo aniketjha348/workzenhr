@@ -3,7 +3,7 @@
 // (Razorpay or explicit mock mode) and invoice history.
 import { useState } from "react"
 import { toast } from "sonner"
-import { BadgeCheck, Loader2, Lock, Sparkles } from "lucide-react"
+import { BadgeCheck, Loader2, Lock, Mail, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InvoiceHistory } from "./tenant-billing/invoice-history"
 import { MockCheckoutDialog, type MockOrder } from "./tenant-billing/mock-checkout-dialog"
@@ -11,7 +11,7 @@ import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { PageHeader, LoadingRows, EmptyState, ErrorState, StatusBadge, ConfirmDialog } from "@/components/hrms/primitives"
 import { money, fmtDate } from "@/lib/client/format"
-import { MODULES } from "@/lib/plans"
+import { exceedsOnlinePaymentLimit, MAX_ONLINE_PAYMENT_INR, MODULES } from "@/lib/plans"
 import { loadRazorpay } from "@/lib/client/razorpay"
 import { cn } from "@/lib/utils"
 
@@ -209,6 +209,8 @@ export function BillingPage() {
             const current = p.code === currentCode
             const price = cycle === "ANNUAL" ? p.priceAnnual : p.priceMonthly
             const total = price * data.seats
+            const estimatedWithGst = Math.round(total * 1.18)
+            const overOnlineLimit = price > 0 && exceedsOnlinePaymentLimit(estimatedWithGst)
             const seatBlocked = p.maxEmployees > 0 && data.seats > p.maxEmployees
             return (
               <div key={p.id} className={cn("flex flex-col rounded-lg border bg-white p-4", current ? "border-emerald-600 ring-1 ring-emerald-600" : "border-stone-200")}>
@@ -232,20 +234,33 @@ export function BillingPage() {
                     </li>
                   ))}
                 </ul>
-                <Button
-                  onClick={() => startCheckout(p)}
-                  disabled={current || seatBlocked || busyPlan !== null}
-                  className={cn("mt-4 h-9 w-full text-xs", current ? "bg-stone-100 text-stone-400" : "bg-emerald-700 text-white hover:bg-emerald-800")}
-                  title={seatBlocked ? `Reduce headcount to ${p.maxEmployees} or fewer to switch to this plan` : undefined}
-                >
-                  {busyPlan === p.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : current ? null : <Sparkles className="mr-1.5 h-3.5 w-3.5" />}
-                  {current ? "Current plan" : seatBlocked ? `Seat limit ${p.maxEmployees}` : price === 0 ? "Switch to Free" : sub && p.priceMonthly > sub.plan.priceMonthly ? "Upgrade" : "Switch"}
-                </Button>
+                {!current && !seatBlocked && overOnlineLimit ? (
+                  <Button asChild variant="outline" className="mt-4 h-9 w-full border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100">
+                    <a
+                      href={`mailto:support@workzenhr.in?subject=${encodeURIComponent(`WorkZenHR ${p.name} (${cycle}) — ${data.seats} seats`)}`}
+                    >
+                      <Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      Contact for billing (₹1L+)
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => startCheckout(p)}
+                    disabled={current || seatBlocked || busyPlan !== null}
+                    className={cn("mt-4 h-9 w-full text-xs", current ? "bg-stone-100 text-stone-400" : "bg-emerald-700 text-white hover:bg-emerald-800")}
+                    title={seatBlocked ? `Reduce headcount to ${p.maxEmployees} or fewer to switch to this plan` : undefined}
+                  >
+                    {busyPlan === p.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : current ? null : <Sparkles className="mr-1.5 h-3.5 w-3.5" />}
+                    {current ? "Current plan" : seatBlocked ? `Seat limit ${p.maxEmployees}` : price === 0 ? "Switch to Free" : sub && p.priceMonthly > sub.plan.priceMonthly ? "Upgrade" : "Switch"}
+                  </Button>
+                )}
               </div>
             )
           })}
         </div>
-        <p className="mt-3 text-xs text-stone-400">Prices in INR, exclusive of 18% GST. Charges are computed server-side as plan price × active employees.</p>
+        <p className="mt-3 text-xs text-stone-400">
+          Prices in INR, exclusive of 18% GST. Charges are computed server-side as plan price × active employees. Online Razorpay checkout is available up to {inr(MAX_ONLINE_PAYMENT_INR)} (incl. GST); larger orders are handled via direct contact.
+        </p>
       </div>
 
       {/* Invoices */}

@@ -221,3 +221,13 @@ export function orderAmountForPlan(
   const perSeat = billingCycle === "ANNUAL" ? plan.priceAnnual : plan.priceMonthly
   return Math.round(perSeat * Math.max(1, seats))
 }
+
+/**
+ * Maximum total INR (inclusive of GST) accepted via online Razorpay checkout.
+ * Orders above this threshold are handled via direct contact/assisted billing.
+ */
+export const MAX_ONLINE_PAYMENT_INR = 100_000
+
+export function exceedsOnlinePaymentLimit(totalInr: number): boolean {
+  return totalInr > MAX_ONLINE_PAYMENT_INR
+}

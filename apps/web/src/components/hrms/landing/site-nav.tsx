@@ -9,10 +9,12 @@ export function SiteNav({
   navigate,
   scrolled,
   activeNav,
+  openDemo,
 }: {
   navigate: (to: string) => void
   scrolled: boolean
   activeNav: string | null
+  openDemo: () => void
 }) {
   return (
     <header className="sticky top-0 z-50 w-full">
@@ -55,19 +57,13 @@ export function SiteNav({
           ))}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-4 lg:flex">
-          <Link
-            href="/finder"
-            className="text-[13px] font-medium text-stone-600 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-          >
-            Sign in
-          </Link>
+        <div className="hidden shrink-0 items-center lg:flex">
           <Button
             size="sm"
             className="bg-emerald-800 px-4 text-white hover:bg-emerald-900"
-            onClick={() => navigate("/signup?plan=STARTER")}
+            onClick={openDemo}
           >
-            Create free workspace
+            Book now
           </Button>
         </div>
 
@@ -77,12 +73,6 @@ export function SiteNav({
           aria-label="Mobile"
           className="custom-scrollbar ml-3 flex min-w-0 flex-1 items-stretch gap-3 overflow-x-auto px-1 py-1 lg:hidden"
         >
-          <Link
-            href="/finder"
-            className="flex shrink-0 items-center whitespace-nowrap py-2 text-[12px] font-medium text-stone-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-          >
-            Sign in
-          </Link>
           {NAV_LINKS.map((link) => (
             <Link
               key={link.label}
@@ -108,9 +98,9 @@ export function SiteNav({
         <Button
           size="sm"
           className="ml-2 shrink-0 bg-emerald-800 text-white hover:bg-emerald-900 lg:hidden"
-          onClick={() => navigate("/signup?plan=STARTER")}
+          onClick={openDemo}
         >
-          Create free workspace
+          Book now
         </Button>
       </div>
     </header>

@@ -3,7 +3,7 @@ import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { createRazorpayOrder, getRazorpayConfig } from "@/lib/server/razorpay"
 import { rememberPaymentOrder } from "@/lib/server/payment-orders"
-import { orderAmountForPlan } from "@/lib/plans"
+import { exceedsOnlinePaymentLimit, MAX_ONLINE_PAYMENT_INR, orderAmountForPlan } from "@/lib/plans"
 import { computeGst, gstBreakupJson } from "@/lib/server/gst"
 
 const orderSchema = z.object({
@@ -61,6 +61,13 @@ export const POST = route(async (req) => {
   }
 
   const config = getRazorpayConfig()
+  if (exceedsOnlinePaymentLimit(tax.total)) {
+    throw new ApiError(
+      409,
+      `Online checkout supports orders up to ₹${MAX_ONLINE_PAYMENT_INR.toLocaleString("en-IN")}. Please contact support@workzenhr.in for orders above this limit.`,
+      "ONLINE_LIMIT_EXCEEDED",
+    )
+  }
   const order = await createRazorpayOrder({
     amount: tax.total,
     currency: "INR",
