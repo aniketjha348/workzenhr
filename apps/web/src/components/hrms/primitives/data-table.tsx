@@ -5,11 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronLeft, ChevronRight, Search } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { ErrorState } from "./states"
-import { LoadingRows } from "./states"
-import { EmptyState } from "./states"
+import { EmptyState, ErrorState, LoadingRows } from "./states"
 
 export interface Column<T> {
   key: string
@@ -26,6 +24,29 @@ export interface TableFilter<T = unknown> {
   options: { value: string; label: string }[]
   /** Extract the comparable value when the field is not a primitive (e.g. department.name). */
   filterValue?: (row: T) => string
+}
+
+const PLURALS: Record<string, string> = {
+  status: "statuses",
+  category: "categories",
+  department: "departments",
+  role: "roles",
+  type: "types",
+  stage: "stages",
+}
+
+function pluralizeFilterLabel(label: string): string {
+  const lower = label.trim().toLowerCase()
+  if (PLURALS[lower]) return PLURALS[lower]
+  if (/(?:s|x|z|ch|sh)$/.test(lower)) return lower.endsWith("es") || lower.endsWith("s") ? lower : `${lower}es`
+  if (/[^aeiou]y$/.test(lower)) return `${lower.slice(0, -1)}ies`
+  return `${lower}s`
+}
+
+function isInteractiveTarget(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement) || target === currentTarget) return false
+  const interactive = target.closest("button, a, input, select, textarea, [role='button'], [role='combobox'], [role='link']")
+  return Boolean(interactive && interactive !== currentTarget)
 }
 
 export function DataTable<T extends { id?: string }>({ columns, rows, loading, error, onRetry, searchKeys, filters, pageSize = 10, toolbar, onRowClick, emptyTitle = "Nothing here yet", emptyDescription, emptyAction }: {
@@ -50,6 +71,8 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
   const [page, setPage] = useState(1)
   const doSearch = (v: string) => { setSearch(v); setPage(1) }
   const doFilter = (key: string, v: string) => { setFilterVals((prev) => ({ ...prev, [key]: v })); setPage(1) }
+  const hasActiveFilters = search.trim().length > 0 || Object.values(filterVals).some((v) => v && v !== "ALL")
+  const resetAllFilters = () => { setSearch(""); setFilterVals({}); setPage(1) }
 
   const filtered = useMemo(() => {
     let out = rows
@@ -89,53 +112,88 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
           <div className="flex flex-1 flex-wrap items-center gap-2">
             {searchKeys && (
               <div className="relative w-full max-w-xs">
-                <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-                <Input value={search} onChange={(e) => doSearch(e.target.value)} placeholder="Search…" className="h-9 border-stone-200 pl-8" aria-label="Search table" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  value={search}
+                  onChange={(e) => doSearch(e.target.value)}
+                  placeholder="Search…"
+                  className={cn("h-9 border-border bg-card pl-8", search && "pr-8")}
+                  aria-label="Search table"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => doSearch("")}
+                    aria-label="Clear search"
+                    className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             )}
             {filters?.map((f) => (
               <Select key={f.key} value={filterVals[f.key] || "ALL"} onValueChange={(v) => doFilter(f.key, v)}>
-                <SelectTrigger className="h-9 w-auto min-w-[130px] border-stone-200" aria-label={f.label}>
+                <SelectTrigger className="h-9 w-auto min-w-[130px] border-border bg-card" aria-label={f.label}>
                   <SelectValue placeholder={f.label} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All {f.label.toLowerCase()}</SelectItem>
+                  <SelectItem value="ALL">All {pluralizeFilterLabel(f.label)}</SelectItem>
                   {f.options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             ))}
+            {hasActiveFilters && (
+              <Button type="button" variant="ghost" size="sm" onClick={resetAllFilters} className="h-9 text-xs text-muted-foreground hover:text-foreground">
+                Clear filters
+              </Button>
+            )}
           </div>
           {toolbar && <div className="flex items-center gap-2">{toolbar}</div>}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-stone-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
         {loading ? (
           <div className="p-4"><LoadingRows rows={6} /></div>
         ) : pageRows.length === 0 ? (
-          <div className="p-2"><EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} /></div>
+          <div className="p-2">
+            {rows.length > 0 && hasActiveFilters ? (
+              <EmptyState
+                title="No matching results"
+                description="Try adjusting your search or filter criteria."
+                action={<Button variant="outline" size="sm" onClick={resetAllFilters}>Reset filters</Button>}
+              />
+            ) : (
+              <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+            )}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="border-stone-200 bg-stone-50/80 hover:bg-stone-50/80">
+                <TableRow className="border-border bg-muted/50 hover:bg-muted/50">
                   {columns.map((c) => (
                     <TableHead
                       key={c.key}
                       aria-sort={sortKey === c.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
-                      className={cn("h-9 text-xs font-medium text-stone-500", c.hideOnMobile && "hidden md:table-cell", c.className)}
+                      className={cn("h-9 text-xs font-medium text-muted-foreground", c.hideOnMobile && "hidden md:table-cell", c.className)}
                     >
                       {c.sortValue ? (
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 rounded-sm hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                          className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => {
                             if (sortKey === c.key) setSortDir((d) => (d === "asc" ? "desc" : "asc"))
                             else { setSortKey(c.key); setSortDir("asc") }
                           }}
                         >
                           {c.header}
-                          <span aria-hidden>{sortKey === c.key ? (sortDir === "asc" ? "↑" : "↓") : "↕"}</span>
+                          {sortKey === c.key ? (
+                            sortDir === "asc" ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <ArrowUpDown className="h-3 w-3 opacity-60" aria-hidden="true" />
+                          )}
                         </button>
                       ) : c.header}
                     </TableHead>
@@ -147,11 +205,19 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
                   <TableRow
                     key={row.id || i}
                     tabIndex={onRowClick ? 0 : undefined}
-                    role={onRowClick ? "link" : undefined}
-                    aria-label={onRowClick ? "Open details" : undefined}
-                    className={cn("border-stone-100", onRowClick && "cursor-pointer hover:bg-stone-50 focus:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600")}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row) } } : undefined}
+                    data-clickable={onRowClick ? "true" : undefined}
+                    className={cn("border-border/60", onRowClick && "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+                    onClick={onRowClick ? (e) => {
+                      if (isInteractiveTarget(e.target, e.currentTarget)) return
+                      onRowClick(row)
+                    } : undefined}
+                    onKeyDown={onRowClick ? (e) => {
+                      if (e.target !== e.currentTarget) return
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        onRowClick(row)
+                      }
+                    } : undefined}
                   >
                     {columns.map((c) => (
                       <TableCell key={c.key} className={cn("py-2.5 text-sm", c.hideOnMobile && "hidden md:table-cell", c.className)}>
@@ -171,11 +237,11 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
           <span className="tabular-nums">Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length}</span>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" className="h-8 w-8" disabled={safePage <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <span className="px-2 tabular-nums">{safePage} / {totalPages}</span>
             <Button variant="outline" size="icon" className="h-8 w-8" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)} aria-label="Next page">
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </div>

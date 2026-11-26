@@ -1,5 +1,5 @@
 "use client"
-// Page header with breadcrumbs — moved from primitives.tsx.
+// Page header with semantic breadcrumbs — moved from primitives.tsx.
 import type { ReactNode } from "react"
 
 export function PageHeader({ title, description, breadcrumbs, actions }: { title: string; description?: string; breadcrumbs?: string[]; actions?: ReactNode }) {
@@ -7,16 +7,21 @@ export function PageHeader({ title, description, breadcrumbs, actions }: { title
     <div className="flex flex-col gap-3 pb-5 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
-            {breadcrumbs.map((b, i) => (
-              <span key={i} className="flex items-center gap-1">
-                {i > 0 && <span className="text-stone-300">/</span>}
-                <span>{b}</span>
-              </span>
-            ))}
+          <nav aria-label="Breadcrumb" className="mb-1.5">
+            <ol className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+              {breadcrumbs.map((b, i) => {
+                const isLast = i === breadcrumbs.length - 1
+                return (
+                  <li key={`${b}-${i}`} className="flex items-center gap-1">
+                    {i > 0 && <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">/</span>}
+                    <span aria-current={isLast ? "page" : undefined} className={isLast ? "font-medium text-foreground" : undefined}>{b}</span>
+                  </li>
+                )
+              })}
+            </ol>
           </nav>
         )}
-        <h1 className="text-balance text-xl font-semibold tracking-tight text-stone-900">{title}</h1>
+        <h1 className="text-balance text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
