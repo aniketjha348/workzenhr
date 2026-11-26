@@ -45,6 +45,20 @@ mock.module("bullmq", () => ({
   },
 }))
 
+// The worker must run the REAL payroll service, but this suite must not depend on
+// which Prisma datasource happened to be generated locally (SQLite vs Postgres)
+// or on the contents of the dev database. Stub only the two reads preparePayrollRun()
+// makes for an unknown tenant, so it deterministically reaches its own domain error.
+mock.module("@/lib/db", () => {
+  const empty = { findMany: async () => [] }
+  const stub = {
+    salaryStructure: empty,
+    payrollRule: empty,
+    payrollRun: { updateMany: async () => ({ count: 0 }) },
+  }
+  return { db: stub, platformDb: stub }
+})
+
 const ENV_KEYS = ["REDIS_URL", "REDIS_HOST", "PAYROLL_QUEUE_DISABLED", "ENABLE_WORKZEN_WORKERS"] as const
 const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
 process.env.REDIS_URL = "redis://127.0.0.1:6379"
