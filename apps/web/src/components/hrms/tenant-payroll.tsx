@@ -20,11 +20,13 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
   const isEmployee = role === "EMPLOYEE"
   const canManage = role === "OWNER" || role === "PAYROLL_ADMIN"
   const canApprove = role === "OWNER" || role === "HR_ADMIN"
+  // Matches the server: cancel is destructive (deletes unpublished payslips)
+  // and is limited to payroll staff / approvers.
+  const canCancel = role === "OWNER" || role === "HR_ADMIN" || role === "PAYROLL_ADMIN"
 
   const { data: runs, loading, error, refresh } = useApi<{ runs: RunRow[] }>(isEmployee ? null : "/api/v1/tenant/payroll/runs")
   const { data: structures, refresh: refreshStructures } = useApi<{ structures: Array<{ id: string; employeeId: string; effectiveFrom: string; grossMonthly: number; basicPercent: number; hraPercent: number; components: Array<{ name: string; type: string; amount: number }>; employee: { firstName: string; lastName: string; employeeCode: string; department: { name: string } | null } }> }>(canManage ? "/api/v1/tenant/payroll/structures" : null)
   const { data: rules, refresh: refreshRules } = useApi<{ rules: RuleRow[] }>(isEmployee ? null : "/api/v1/tenant/payroll/rules")
-  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }> }>(canManage ? "/api/v1/tenant/employees?pageSize=200" : null)
 
   // employee payslips (ESS scope)
   const { data: myPayslips } = useApi<{ payslips: Array<{ id: string; payrollRunId: string; netPay: number; payrollRun: { period: string; status: string } }> }>(isEmployee ? "/api/v1/tenant/ess" : null)
@@ -63,6 +65,20 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
     setWorking(true)
     try {
       const res = await mutate<{ message: string }>(`/api/v1/tenant/payroll/runs/${r.id}`, "PATCH", { action: "approve" })
+      toast.success(res.message)
+      setRunDetail(null)
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const cancelRun = async (r: RunRow) => {
+    setWorking(true)
+    try {
+      const res = await mutate<{ message: string }>(`/api/v1/tenant/payroll/runs/${r.id}`, "PATCH", { action: "cancel" })
       toast.success(res.message)
       setRunDetail(null)
       refresh()
@@ -126,14 +142,14 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
       <StatutoryRulesPanel rules={rules?.rules || []} loading={!rules} canManage={canManage} onEdit={(key, name, config) => setRuleEdit({ key, name, config })} />
 
       {/* run detail */}
-      <RunDetailDialog run={runDetail} onOpenChange={(v) => !v && setRunDetail(null)} canManage={canManage} canApprove={canApprove}
-        onApprove={approveRun} onPay={payRun} working={working} onOpenPayslip={onOpenPayslip} />
+      <RunDetailDialog run={runDetail} onOpenChange={(v) => !v && setRunDetail(null)} canManage={canManage} canApprove={canApprove} canCancel={canCancel}
+        onApprove={approveRun} onPay={payRun} onCancel={cancelRun} working={working} onOpenPayslip={onOpenPayslip} />
 
       {/* create run */}
       <CreateRunDialog open={createOpen} onOpenChange={setCreateOpen} onDone={refresh} />
 
       {/* structure create */}
-      <StructureDialog open={structureOpen} onOpenChange={setStructureOpen} employees={empList?.employees || []} onDone={refreshStructures} />
+      <StructureDialog open={structureOpen} onOpenChange={setStructureOpen} onDone={refreshStructures} />
 
       {/* rule editor */}
       <RuleDialog edit={ruleEdit} onOpenChange={(v) => !v && setRuleEdit(null)} onDone={refreshRules} />

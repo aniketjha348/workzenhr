@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { mutate, ApiClientError } from "@/lib/client/api"
 import { Loader2 } from "lucide-react"
 
-export function SimpleCreateDialog({ dialog, onOpenChange, employees, onDone }: {
+export function SimpleCreateDialog({ dialog, onOpenChange, onDone }: {
   dialog: { kind: "dept" | "desig" | "shift" | "holiday" } | null; onOpenChange: (v: boolean) => void
-  employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>; onDone: () => void
+  onDone: () => void
 }) {
   const [form, setForm] = useState<Record<string, string>>({})
   const [working, setWorking] = useState(false)

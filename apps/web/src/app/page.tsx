@@ -1,5 +1,6 @@
 import AppRoot from "@/components/hrms/app-root"
 import type { Metadata } from "next"
+import { safeJsonLd } from "@/lib/seo"
 
 export const metadata: Metadata = {
   title: { absolute: "WorkZenHR — HR and payroll for Indian organizations" },
@@ -55,7 +56,7 @@ const jsonLd = {
 export default function Home() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <AppRoot />
     </>
   )

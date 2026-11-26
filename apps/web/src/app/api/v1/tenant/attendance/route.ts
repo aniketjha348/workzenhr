@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { isoDateSchema } from "@/lib/payroll-engine/validation"
-import { ok, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
+import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
 import { localNow } from "@/lib/time-ist"
 
@@ -97,6 +97,16 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, bulkSchema)
   const validEmployees = await db.employee.findMany({ where: { tenantId: tid, deletedAt: null }, select: { id: true } })
   const valid = new Set(validEmployees.map((e) => e.id))
+  // Managers may only mark their own attendance and their team's — attendance
+  // feeds LOP/payroll, so out-of-scope marks are rejected, not silently dropped.
+  const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
+  const allowed = scope === null ? null : new Set([...scope, ...(ctx.user.employeeId ? [ctx.user.employeeId] : [])])
+  for (const mark of body.marks) {
+    if (!valid.has(mark.employeeId)) throw new ApiError(422, "Unknown employee in attendance marks")
+    if (allowed && !allowed.has(mark.employeeId)) {
+      throw new ApiError(403, "You can only mark attendance for yourself and your team", "NO_PERMISSION")
+    }
+  }
   const validMarks = body.marks.filter((m) => valid.has(m.employeeId))
   await db.$transaction(async (tx) => {
     for (const m of validMarks) {

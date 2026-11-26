@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { useSessionStore } from "@/components/hrms/app-root"
+import { can } from "@/lib/rbac"
 import { fmtDate, localDateInput } from "@/lib/client/format"
 import { PageHeader, StatCard, StatusBadge, DataTable, LoadingRows, EmptyState, type Column } from "@/components/hrms/primitives"
 import { CalendarCheck, Download, Loader2, CalendarRange } from "lucide-react"
@@ -26,6 +28,10 @@ interface RangeRow {
 const MARK_OPTIONS = ["PRESENT", "ABSENT", "LEAVE", "HALF_DAY", "LATE"] as const
 
 export function AttendancePage() {
+  const role = useSessionStore((state) => state.session?.user?.role) || "EMPLOYEE"
+  // Attendance marking is server-gated by attendance:write. Read-only roles
+  // (PAYROLL_ADMIN, EMPLOYEE) must not be offered editable selects that 403.
+  const canMark = can(role, "attendance:write")
   const [date, setDate] = useState(() => localDateInput())
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
   const [marks, setMarks] = useState<Record<string, string>>({})
@@ -69,7 +75,7 @@ export function AttendancePage() {
   const columnsDay: Column<DayRow>[] = [    { key: "name", header: "Employee", sortValue: (r) => r.name, render: (r) => <div><p className="font-medium">{r.name}</p><p className="text-xs text-stone-400">{r.code} · {r.department}</p></div> },
     {
       key: "status", header: "Status", sortValue: (r) => r.status,
-      render: (r) => (
+      render: (r) => canMark ? (
         <Select value={marks[r.employeeId] || r.status} onValueChange={(v) => setMarks((m) => ({ ...m, [r.employeeId]: v }))}>
           <SelectTrigger className={`h-8 w-[130px] border-stone-200 text-xs ${marks[r.employeeId] && marks[r.employeeId] !== r.status ? "border-emerald-500 ring-1 ring-emerald-500" : ""}`}>
             <SelectValue />
@@ -79,6 +85,8 @@ export function AttendancePage() {
             <SelectItem value="NOT_MARKED">Not marked</SelectItem>
           </SelectContent>
         </Select>
+      ) : (
+        <StatusBadge status={r.status} />
       ),
     },
     { key: "in", header: "In", render: (r) => r.checkInAt ? <span className="tabular-nums">{r.checkInAt}</span> : <span className="text-stone-300">—</span> },
@@ -154,7 +162,7 @@ export function AttendancePage() {
             searchKeys={(r) => `${r.name} ${r.code} ${r.department}`}
             emptyTitle="No employees found"
           />
-          {dirty && (
+          {dirty && canMark && (
             <div className="sticky bottom-4 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 shadow-md sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-emerald-900">{Object.keys(marks).length} pending change(s)</p>
               <div className="flex gap-2">

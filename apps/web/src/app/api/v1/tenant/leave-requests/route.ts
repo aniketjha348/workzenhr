@@ -13,6 +13,7 @@ export const GET = route(async (req) => {
   const status = enumParam(url.searchParams.get("status"), ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const, "status")
   const mine = url.searchParams.get("mine") === "1"
   const employeeId = url.searchParams.get("employeeId") || ""
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 80)
 
   // employees only ever see their own requests
   const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
@@ -21,13 +22,24 @@ export const GET = route(async (req) => {
   if (scope && requestedEmployeeId && !scope.includes(requestedEmployeeId)) {
     throw new ApiError(403, "You cannot view leave requests for this employee", "NO_PERMISSION")
   }
-  const where = {
+  // Status cards reflect the user's scope, not the active filter/search.
+  const baseWhere = {
     tenantId: tid,
     ...(scope ? { employeeId: { in: scope } } : {}),
-    ...(status ? { status } : {}),
-    ...(requestedEmployeeId ? { AND: [{ employeeId: requestedEmployeeId }] } : {}),
+    ...(requestedEmployeeId ? { employeeId: requestedEmployeeId } : {}),
   }
-  const [total, requests] = await Promise.all([
+  const where = {
+    ...baseWhere,
+    ...(status ? { status } : {}),
+    ...(q ? { OR: [
+      { employee: { firstName: { contains: q } } },
+      { employee: { lastName: { contains: q } } },
+      { employee: { employeeCode: { contains: q } } },
+      { leaveType: { name: { contains: q } } },
+      { reason: { contains: q } },
+    ] } : {}),
+  }
+  const [total, requests, counts] = await Promise.all([
     db.leaveRequest.count({ where }),
     db.leaveRequest.findMany({
       where, orderBy: { createdAt: "desc" }, skip, take,
@@ -36,8 +48,10 @@ export const GET = route(async (req) => {
         leaveType: { select: { id: true, name: true, code: true, paid: true } },
       },
     }),
+    db.leaveRequest.groupBy({ by: ["status"], where: baseWhere, _count: { _all: true } }),
   ])
-  return ok({ total, page, pageSize, requests, isEmployeeScope: isEmployeeOnly || mine })
+  const statusCounts = Object.fromEntries(counts.map((c) => [c.status, c._count._all]))
+  return ok({ total, page, pageSize, requests, statusCounts, isEmployeeScope: isEmployeeOnly || mine })
 })
 
 const createSchema = z.object({

@@ -1,7 +1,22 @@
 import React, { useState, useEffect } from "react"
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, ActivityIndicator, Alert, RefreshControl } from "react-native"
 import { api } from "../lib/api"
-import { Wallet, Download, ShieldCheck, CheckCircle2 } from "lucide-react-native"
+import { Download, ShieldCheck } from "lucide-react-native"
+
+type SlipLine = { name?: string; amount?: number }
+
+// `earnings` / `deductions` / `taxBreakup` are JSON strings on the Payslip model.
+function parseLines(value: unknown): SlipLine[] {
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value) : value
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((line): line is SlipLine => !!line && typeof line === "object")
+  } catch {
+    return []
+  }
+}
+
+const money = (v: unknown) => (typeof v === "number" ? `₹${v.toLocaleString("en-IN")}` : "—")
 
 export function PayslipsScreen() {
   const [loading, setLoading] = useState(true)
@@ -42,51 +57,56 @@ export function PayslipsScreen() {
 
       {payslips.length > 0 ? (
         payslips.map((p: any) => {
-          const net = p.netPay
-          const gross = p.grossSalary
-          const epf = p.epfEmployee
-          const esi = p.esiEmployee
-          const pt = p.professionalTax
-          const money = (v: any) => typeof v === "number" ? `₹${v.toLocaleString("en-IN")}` : "—"
+          const deductionLines = parseLines(p.deductions)
+          const earningLines = parseLines(p.earnings)
 
           return (
             <View key={p.id} style={styles.slipCard}>
               <View style={styles.slipHeader}>
                 <View>
-                  <Text style={styles.periodText}>{p.payrollRun?.period || "October 2026"}</Text>
-                  <Text style={styles.disbursedText}>Disbursed via Direct Bank NEFT</Text>
+                  <Text style={styles.periodText}>{p.payrollRun?.period || "—"}</Text>
+                  <Text style={styles.disbursedText}>
+                    {p.payrollRun?.status === "PAID" ? "Paid via bank transfer" : p.payrollRun?.status || "Payslip"}
+                  </Text>
                 </View>
                 <View style={styles.verifiedBadge}>
                   <ShieldCheck size={12} color="#047857" />
-                  <Text style={styles.verifiedText}>Tax Compliant</Text>
+                  <Text style={styles.verifiedText}>Statutory</Text>
                 </View>
               </View>
 
               <View style={styles.netRow}>
                 <Text style={styles.netLabel}>Net Take-Home Pay</Text>
-                <Text style={styles.netAmount}>{money(net)}</Text>
+                <Text style={styles.netAmount}>{money(p.netPay)}</Text>
               </View>
 
-              {/* Deductions breakdown */}
+              {/* Earnings and deductions breakdown */}
               <View style={styles.breakdownBox}>
                 <View style={styles.breakdownRow}>
                   <Text style={styles.breakdownLabel}>Gross Earnings:</Text>
-                  <Text style={styles.breakdownVal}>{money(gross)}</Text>
+                  <Text style={styles.breakdownVal}>{money(p.gross)}</Text>
                 </View>
-                <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Employee EPF (12%):</Text>
-                  <Text style={styles.breakdownDeduct}>{typeof epf === "number" ? `-₹${epf.toLocaleString("en-IN")}` : "—"}</Text>
-                </View>
-                <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Professional Tax (PT):</Text>
-                  <Text style={styles.breakdownDeduct}>{typeof pt === "number" ? `-₹${pt}` : "—"}</Text>
-                </View>
-                {esi > 0 && (
+                {earningLines.length > 0 && earningLines.map((line, i) => (
+                  <View key={`earn-${line.name || i}`} style={styles.breakdownRow}>
+                    <Text style={styles.breakdownLabel}>{line.name || "Earning"}</Text>
+                    <Text style={styles.breakdownVal}>{money(line.amount)}</Text>
+                  </View>
+                ))}
+                {deductionLines.length > 0 ? deductionLines.map((line, i) => (
+                  <View key={`ded-${line.name || i}`} style={styles.breakdownRow}>
+                    <Text style={styles.breakdownLabel}>{line.name || "Deduction"}</Text>
+                    <Text style={styles.breakdownDeduct}>{typeof line.amount === "number" ? `-₹${line.amount.toLocaleString("en-IN")}` : "—"}</Text>
+                  </View>
+                )) : (
                   <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>ESIC (0.75%):</Text>
-                    <Text style={styles.breakdownDeduct}>{typeof esi === "number" ? `-₹${esi}` : "—"}</Text>
+                    <Text style={styles.breakdownLabel}>Deductions</Text>
+                    <Text style={styles.breakdownVal}>None this month</Text>
                   </View>
                 )}
+                <View style={styles.breakdownRow}>
+                  <Text style={styles.breakdownLabel}>Total Deductions:</Text>
+                  <Text style={styles.breakdownDeduct}>{money(p.totalDeductions)}</Text>
+                </View>
               </View>
 
               <TouchableOpacity

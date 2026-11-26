@@ -8,6 +8,7 @@ import {
   StatusBar,
   Platform,
   ActivityIndicator,
+  Alert,
 } from "react-native"
 import { api, AuthSession, API_BASE_URL, getApiWorkspace, setApiConfig, setAuthToken, setOnUnauthorized } from "./src/lib/api"
 import { clearSession, loadSession, saveSession, type StoredSession } from "./src/lib/session-storage"
@@ -48,14 +49,32 @@ export default function App() {
         if (saved?.session?.token) {
           setApiConfig(saved.baseUrl, saved.workspace)
           setAuthToken(saved.session.token)
+          // Only keep the session if the server still accepts it and the user is
+          // an employee: platform users and unlinked accounts cannot use ESS.
+          const current = await api.getSession()
+          const eligible = current.authenticated && current.surface === "tenant" && Boolean(current.user?.employeeId)
+          if (!eligible) throw new Error("SESSION_INELIGIBLE")
           setSession(saved.session as AuthSession)
         }
-      } catch { /* corrupted storage — fall through to login */ }
+      } catch {
+        // Corrupt, expired, or ineligible session — start clean at login.
+        await clearSession().catch(() => {})
+        setAuthToken(null)
+        setApiConfig(undefined, "")
+      }
       finally { setRestoring(false) }
     })()
   }, [])
 
   const handleLoginSuccess = async (sess: AuthSession) => {
+    if (!sess.tenant || !sess.user?.employeeId) {
+      setAuthToken(null)
+      Alert.alert(
+        "Employee profile required",
+        "This account is not linked to an employee record. Ask your HR administrator to link it before using the mobile app.",
+      )
+      return
+    }
     setSession(sess)
     try {
       const stored: StoredSession = { session: sess, baseUrl: API_BASE_URL, workspace: getApiWorkspace() }

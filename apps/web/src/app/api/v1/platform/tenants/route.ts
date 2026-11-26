@@ -1,3 +1,4 @@
+import { passwordSchema } from "@/lib/password-policy"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform, pageParams, enumParam } from "@/lib/server/api"
@@ -11,7 +12,7 @@ const createSchema = z.object({
   ownerPhone: z.string().optional(),
   companySize: z.string().optional(),
   industry: z.string().optional(),
-  password: z.string().min(8, "Initial admin password must be at least 8 characters"),
+  password: passwordSchema,
   planCode: z.string().trim().min(2).max(30).transform((value) => value.toUpperCase()),
   trial: z.boolean().default(true),
 })

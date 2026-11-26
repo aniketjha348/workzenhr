@@ -20,6 +20,10 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  // Universal sign-in runs on the marketing host: platform admins sign in by
+  // email alone, tenant users must name their workspace (the server refuses to
+  // scan every tenant by email).
+  const [universalWorkspace, setUniversalWorkspace] = useState("")
 
   // OTP state
   const [otpIdentifier, setOtpIdentifier] = useState("")
@@ -101,7 +105,12 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
     try {
       const res = await api<{ redirect: string }>("/api/v1/auth/login", {
         method: "POST",
-        json: { mode, email, password },
+        // Universal sign-in omits `mode`: the server accepts only platform|tenant.
+        json: {
+          ...(mode === "universal" ? {} : { mode }),
+          email, password,
+          ...(mode === "universal" && universalWorkspace.trim() ? { workspace: universalWorkspace.trim() } : {}),
+        },
       })
       toast.success("Welcome back")
       await useSessionStore.getState().load()
@@ -136,7 +145,7 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
         method: "POST",
         json: {
           identifier: clean,
-          workspace: workspaceSlug,
+          workspace: workspaceSlug || (isUniversal ? universalWorkspace.trim() || undefined : undefined),
         },
       })
       setOtpSent(true)
@@ -173,7 +182,7 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
         json: {
           identifier: otpIdentifier.trim(),
           code: cleanCode,
-          workspace: workspaceSlug,
+          workspace: workspaceSlug || (isUniversal ? universalWorkspace.trim() || undefined : undefined),
         },
       })
       toast.success("Authentication successful! Welcome back.")
@@ -190,6 +199,7 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
   return {
     authMethod, setAuthMethod,
     email, setEmail, password, setPassword, showPassword, setShowPassword,
+    universalWorkspace, setUniversalWorkspace,
     otpIdentifier, setOtpIdentifier, otpChannel, otpSent, setOtpSent, otpCode, setOtpCode,
     otpDestination, simulatedOtp, otpCountdown,
     submitting, error, setError, workspaceName, emailHint, emailRef,

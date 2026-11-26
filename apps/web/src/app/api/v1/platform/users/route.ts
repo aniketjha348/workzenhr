@@ -1,3 +1,4 @@
+import { passwordSchema } from "@/lib/password-policy"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
@@ -7,7 +8,7 @@ const createSchema = z.object({
   email: z.string().email(),
   name: z.string().min(2).max(80),
   role: z.enum(["SUPER_ADMIN", "SUPPORT", "FINANCE"]),
-  password: z.string().min(8),
+  password: passwordSchema,
 })
 
 export const GET = route(async (req) => {

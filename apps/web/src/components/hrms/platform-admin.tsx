@@ -197,7 +197,9 @@ interface HealthData {
 }
 
 export function MonitoringPage() {
-  const { data, loading, error, refresh } = useApi<HealthData>("/api/v1/platform/health")
+  // `?detail=1` is required for the service/metrics payload; the bare route is
+  // the public liveness probe and returns only `{ status, uptimeSeconds }`.
+  const { data, loading, error, refresh } = useApi<HealthData>("/api/v1/platform/health?detail=1")
   if (loading) return <LoadingRows rows={6} />
   if (error || !data) return <ErrorState message={error || "Failed to load health"} onRetry={refresh} />
 

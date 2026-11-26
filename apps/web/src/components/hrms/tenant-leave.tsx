@@ -1,6 +1,6 @@
 "use client"
 // Leave management — requests inbox, apply, balances, holidays view
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,9 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { fmtDate } from "@/lib/client/format"
 import { PageHeader, StatCard, DataTable, EmployeeAvatar, ConfirmDialog, LoadingRows, type Column } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
+import { can } from "@/lib/rbac"
 import { PlaneTakeoff, Plus, Loader2, CalendarDays, CheckCircle2, XCircle } from "lucide-react"
 
 interface LeaveReqRow {
@@ -20,13 +22,32 @@ interface LeaveReqRow {
   leaveType: { id: string; name: string; code: string; paid: boolean }
 }
 
+const LEAVE_PAGE_SIZE = 20
+
 export function LeavePage({ role, employeeId }: { role: string; employeeId: string | null }) {
-  const canApprove = ["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(role)
-  const { data, loading, error, refresh } = useApi<{ total: number; requests: LeaveReqRow[]; isEmployeeScope: boolean }>("/api/v1/tenant/leave-requests?pageSize=100")
+  const canApprove = can(role, "leave:approve")
+  const [page, setPage] = useState(1)
+  const [searchInput, setSearchInput] = useState("")
+  const [search, setSearch] = useState("")
+  const [status, setStatus] = useState("ALL")
+
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(1) }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const params = new URLSearchParams({ page: String(page), pageSize: String(LEAVE_PAGE_SIZE) })
+  if (search) params.set("q", search)
+  if (status !== "ALL") params.set("status", status)
+  const { data, loading, error, refresh } = useApi<{
+    total: number
+    requests: LeaveReqRow[]
+    statusCounts: Record<string, number>
+    isEmployeeScope: boolean
+  }>(`/api/v1/tenant/leave-requests?${params.toString()}`)
   const { data: balances, refresh: refreshBalances } = useApi<{ balances: Array<{ id: string; entitled: number; used: number; employee: { id: string; firstName: string; lastName: string }; leaveType: { name: string; code: string } }> }>("/api/v1/tenant/leave-balances")
   const { data: types } = useApi<{ leaveTypes: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }> }>("/api/v1/tenant/leave-types")
   const { data: holidays } = useApi<{ holidays: Array<{ id: string; name: string; date: string; type: string }> }>("/api/v1/tenant/holidays?year=" + new Date().getFullYear())
-  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }> }>(canApprove ? "/api/v1/tenant/employees?pageSize=200" : null)
 
   const [applyOpen, setApplyOpen] = useState(false)
   const [decision, setDecision] = useState<{ row: LeaveReqRow; action: "approve" | "reject" } | null>(null)
@@ -34,14 +55,16 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
   const [note, setNote] = useState("")
   const [working, setWorking] = useState(false)
 
-  const apply = async (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }) => {
+  const apply = async (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }): Promise<boolean> => {
     try {
       const res = await mutate<{ message: string }>("/api/v1/tenant/leave-requests", "POST", payload)
       toast.success(res.message)
       setApplyOpen(false)
       refresh(); refreshBalances()
+      return true
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.message : "Failed")
+      return false
     }
   }
 
@@ -80,13 +103,17 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
     {
       key: "actions", header: "", render: (r) => (
         <div className="flex justify-end gap-1.5">
-          {r.status === "PENDING" && canApprove && (
+          {/* Separation of duties: nobody decides their own request except the
+              Owner (the server enforces the same rule). Self-service requests
+              are withdrawn with Cancel instead. */}
+          {r.status === "PENDING" && canApprove && (r.employee.id !== employeeId || role === "OWNER") && (
             <>
               <Button size="sm" className="h-8 bg-emerald-700 px-2 text-xs hover:bg-emerald-800" onClick={() => { setDecision({ row: r, action: "approve" }); setNote("") }}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Approve</Button>
               <Button size="sm" variant="outline" className="h-8 border-rose-200 px-2 text-xs text-rose-600" onClick={() => { setDecision({ row: r, action: "reject" }); setNote("") }}><XCircle className="mr-1 h-3.5 w-3.5" />Reject</Button>
             </>
           )}
-          {(r.status === "PENDING" || r.status === "APPROVED") && (data?.isEmployeeScope || role === "OWNER" || role === "HR_ADMIN") && (
+          {/* Matches the PATCH cancel rule: your own request, or one you can approve. */}
+          {(r.status === "PENDING" || r.status === "APPROVED") && (r.employee.id === employeeId || canApprove) && (
             <Button size="sm" variant="outline" className="h-8 border-stone-200 px-2 text-xs" onClick={() => setCancelTarget(r)}>Cancel</Button>
           )}
         </div>
@@ -107,9 +134,9 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Pending" value={(data?.requests || []).filter((r) => r.status === "PENDING").length} tone="warning" icon={<PlaneTakeoff className="h-5 w-5" />} />
-        <StatCard label="Approved" value={(data?.requests || []).filter((r) => r.status === "APPROVED").length} tone="positive" />
-        <StatCard label="Rejected" value={(data?.requests || []).filter((r) => r.status === "REJECTED").length} tone="danger" />
+        <StatCard label="Pending" value={data?.statusCounts?.PENDING ?? 0} tone="warning" icon={<PlaneTakeoff className="h-5 w-5" />} />
+        <StatCard label="Approved" value={data?.statusCounts?.APPROVED ?? 0} tone="positive" />
+        <StatCard label="Rejected" value={data?.statusCounts?.REJECTED ?? 0} tone="danger" />
         {employeeId
           ? <StatCard label="My balance" value={myBalances.reduce((s, b) => s + Math.max(0, b.entitled - b.used), 0)} sub="total days remaining" />
           : <StatCard label="Leave types" value={types?.leaveTypes.length ?? "—"} sub="configured for workspace" />}
@@ -131,15 +158,24 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
       )}
 
       <DataTable
-        columns={columns} rows={data?.requests || []} loading={loading} error={error} onRetry={refresh} pageSize={10}
-        searchKeys={(r) => `${r.employee.firstName} ${r.employee.lastName} ${r.leaveType.name} ${r.status}`}
+        columns={columns} rows={data?.requests || []} loading={loading} error={error} onRetry={refresh}
+        server={{
+          total: data?.total ?? 0,
+          page,
+          pageSize: LEAVE_PAGE_SIZE,
+          search: searchInput,
+          onSearchChange: (value) => { setSearchInput(value); setPage(1) },
+          filterValues: { status },
+          onFilterChange: (key, value) => { if (key === "status") { setStatus(value); setPage(1) } },
+          onPageChange: setPage,
+        }}
         filters={[{ key: "status", label: "status", options: ["PENDING", "APPROVED", "REJECTED", "CANCELLED"].map((s) => ({ value: s, label: s.toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) })) }]}
         emptyTitle="No leave requests" emptyDescription="Requests appear here as employees apply."
       />
 
       <ApplyLeaveDialog
         open={applyOpen} onOpenChange={setApplyOpen}
-        types={types?.leaveTypes || []} employees={empList?.employees || []} canFileForOthers={canApprove} hasSelf={Boolean(employeeId)} onApply={apply}
+        types={types?.leaveTypes || []} canFileForOthers={canApprove} hasSelf={Boolean(employeeId)} onApply={apply}
       />
 
       <Dialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)}>
@@ -186,40 +222,45 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
   )
 }
 
-function ApplyLeaveDialog({ open, onOpenChange, types, employees, canFileForOthers, hasSelf, onApply }: {
+function ApplyLeaveDialog({ open, onOpenChange, types, canFileForOthers, hasSelf, onApply }: {
   open: boolean; onOpenChange: (v: boolean) => void
   types: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }>
-  employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>
   canFileForOthers: boolean
   hasSelf: boolean
-  onApply: (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }) => void
+  onApply: (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }) => Promise<boolean>
 }) {
   const [form, setForm] = useState({ employeeId: "", leaveTypeId: "", startDate: "", endDate: "", reason: "", halfDay: false })
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const needsEmployee = !hasSelf
 
-  const submit = () => {
-    if (!form.leaveTypeId || !form.startDate || !form.endDate) return
-    if (needsEmployee && !form.employeeId) return
-    onApply({
+  const submit = async () => {
+    const endDate = form.halfDay ? form.startDate : form.endDate
+    if (!form.leaveTypeId || !form.startDate || !endDate) { setFormError("Select a leave type and both dates."); return }
+    if (needsEmployee && !form.employeeId) { setFormError("Select the employee this request is for."); return }
+    if (endDate < form.startDate) { setFormError("The end date cannot be before the start date."); return }
+    setFormError(null)
+    setSubmitting(true)
+    // Only clear the form once the server accepts the request; any 4xx/5xx
+    // must preserve every value the user entered.
+    const ok = await onApply({
       employeeId: form.employeeId || undefined, leaveTypeId: form.leaveTypeId,
-      startDate: form.startDate, endDate: form.halfDay ? form.startDate : form.endDate,
+      startDate: form.startDate, endDate,
       reason: form.reason || undefined, halfDay: form.halfDay || undefined,
     })
-    setForm({ employeeId: "", leaveTypeId: "", startDate: "", endDate: "", reason: "", halfDay: false })
+    setSubmitting(false)
+    if (ok) setForm({ employeeId: "", leaveTypeId: "", startDate: "", endDate: "", reason: "", halfDay: false })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) setFormError(null); onOpenChange(v) }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>Apply for leave</DialogTitle></DialogHeader>
         <div className="grid gap-3.5 py-1">
           {canFileForOthers && (
             <div className="space-y-1">
               <Label htmlFor="leave-employee">Employee {hasSelf ? <span className="text-stone-400">(you, unless selected)</span> : <span className="text-rose-600">*</span>}</Label>
-              <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-                <SelectTrigger id="leave-employee" className="border-stone-200"><SelectValue placeholder={hasSelf ? "Myself" : "Select employee"} /></SelectTrigger>
-                <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
-              </Select>
+              <EmployeePicker id="leave-employee" value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder={hasSelf ? "Myself (default)" : "Search employee…"} />
             </div>
           )}
           <div className="space-y-1">
@@ -240,9 +281,10 @@ function ApplyLeaveDialog({ open, onOpenChange, types, employees, canFileForOthe
           <div className="space-y-1"><Label htmlFor="leave-reason">Reason</Label><Textarea id="leave-reason" rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} className="border-stone-200" placeholder="Optional" /></div>
           <p className="text-xs text-stone-400"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />Weekends are excluded from the day count automatically. Paid leave is checked against your balance.</p>
         </div>
+        {formError && <p role="alert" className="text-xs font-medium text-rose-600">{formError}</p>}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit} disabled={!form.leaveTypeId || !form.startDate || !form.endDate || (needsEmployee && !form.employeeId)} className="bg-emerald-700 hover:bg-emerald-800">Submit request</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
+          <Button onClick={submit} disabled={submitting || !form.leaveTypeId || !form.startDate || !form.endDate || (needsEmployee && !form.employeeId)} className="bg-emerald-700 hover:bg-emerald-800">{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Submit request</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

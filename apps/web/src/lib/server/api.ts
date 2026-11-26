@@ -10,6 +10,21 @@ import { runWithTenantContext } from "./tenant-context"
 import { moduleForPermission, effectiveModulesForPlan, cheapestPlanWithModule, MODULES } from "@/lib/plans"
 import { reconcileSubscription } from "./subscription-lifecycle"
 
+/**
+ * Auth is resolved once per request: `route()` primes this cache and the
+ * `requireTenant`/`requirePlatform` guard reuses it instead of repeating the
+ * session + user + tenant lookups.
+ */
+const authByRequest = new WeakMap<Request, ReturnType<typeof getAuth>>()
+function cachedAuth(req: Request) {
+  let pending = authByRequest.get(req)
+  if (!pending) {
+    pending = getAuth(req).catch(() => null)
+    authByRequest.set(req, pending)
+  }
+  return pending
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message) }
 }
@@ -22,11 +37,40 @@ export function fail(status: number, message: string, code?: string) {
   return NextResponse.json({ error: message, code }, { status })
 }
 
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
+
+/**
+ * CSRF defense-in-depth. Session cookies are shared across `*.rootdomain`, so
+ * a same-site script (e.g. XSS on one tenant subdomain) would otherwise be able
+ * to send credentialed writes to another subdomain — SameSite=Lax does not stop
+ * those. Browsers always attach `Origin` to mutating requests; when present it
+ * must match the request host. Requests with neither Origin nor Referer (CLI,
+ * mobile clients, server-to-server) are not cookie-driven browser requests and
+ * are allowed through.
+ */
+export function assertSameOrigin(req: Request) {
+  if (!MUTATING_METHODS.has(req.method.toUpperCase())) return
+  const host = (req.headers.get("host") || "").split(",")[0].trim().toLowerCase()
+  if (!host) return // no host transport (unit-style direct invocation)
+  const source = req.headers.get("origin") || req.headers.get("referer")
+  if (!source) return
+  let sourceHost: string
+  try {
+    sourceHost = new URL(source).host.toLowerCase()
+  } catch {
+    throw new ApiError(403, "Invalid request origin", "CSRF")
+  }
+  if (sourceHost !== host) {
+    throw new ApiError(403, "Cross-origin request blocked", "CSRF")
+  }
+}
+
 // wraps a handler; converts thrown ApiError/ZodError into clean responses
 export function route<T extends unknown[]>(handler: (req: Request, ...args: T) => Promise<Response>) {
   return async (req: Request, ...args: T): Promise<Response> => {
     try {
-      const auth = await getAuth(req).catch(() => null)
+      assertSameOrigin(req)
+      const auth = await cachedAuth(req)
       if (auth?.kind === "TENANT") {
         return await runWithTenantContext(auth.tenant.id, () => handler(req, ...args))
       }
@@ -40,6 +84,8 @@ export function route<T extends unknown[]>(handler: (req: Request, ...args: T) =
   }
 }
 
+let warnedMissingProxyHeader = false
+
 export function clientIp(req: Request): string {
   const configuredHops = Number.parseInt(process.env.TRUSTED_PROXY_HOPS || "0", 10)
   const trustedHops = Number.isFinite(configuredHops) && configuredHops > 0 ? configuredHops : 0
@@ -49,12 +95,20 @@ export function clientIp(req: Request): string {
     if (parts.length >= trustedHops) return parts[parts.length - trustedHops]
   }
   // Never trust an unconfigured client-supplied X-Forwarded-For header.
-  return req.headers.get("x-real-ip")?.trim() || "local"
+  const realIp = req.headers.get("x-real-ip")?.trim()
+  if (realIp) return realIp
+  if (process.env.NODE_ENV === "production" && !warnedMissingProxyHeader) {
+    warnedMissingProxyHeader = true
+    console.warn(
+      "[api] No client IP header (X-Real-IP / trusted X-Forwarded-For) — rate limits are shared across all clients. Set TRUSTED_PROXY_HOPS and have the proxy send X-Forwarded-For.",
+    )
+  }
+  return "local"
 }
 
 // ---------- guards ----------
 export async function requirePlatform(req: Request, roles?: string[]): Promise<PlatformCtx> {
-  const ctx = await getAuth(req)
+  const ctx = await cachedAuth(req)
   if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
   if (ctx.kind !== "PLATFORM") throw new ApiError(403, "Platform administration access required", "FORBIDDEN")
   if (roles && !roles.includes(ctx.user.role)) throw new ApiError(403, "Insufficient platform privileges", "FORBIDDEN")
@@ -69,7 +123,7 @@ export async function requirePlatform(req: Request, roles?: string[]): Promise<P
 }
 
 export async function requireTenant(req: Request, perm?: Permission): Promise<TenantCtx> {
-  const ctx = await getAuth(req)
+  const ctx = await cachedAuth(req)
   if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
   if (ctx.kind !== "TENANT") throw new ApiError(403, "Tenant workspace access required", "FORBIDDEN")
   if (perm && !can(ctx.user.role, perm)) throw new ApiError(403, `You do not have permission for this action (${perm})`, "NO_PERMISSION")
@@ -210,9 +264,16 @@ export async function notifyTenantUsers(tenantId: string, opts: { toRoles?: stri
 }
 
 // ---------- pagination helper ----------
+/**
+ * Upper bound for list endpoints. Directory and picker screens request this
+ * ceiling so the whole roster is available; anything larger must paginate on
+ * the server and surface `total` to the client instead of silently truncating.
+ */
+export const MAX_PAGE_SIZE = 500
+
 export function pageParams(url: URL, defaultSize = 25) {
   const page = Math.max(1, parseInt(url.searchParams.get("page") || "1") || 1)
-  const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get("pageSize") || String(defaultSize)) || defaultSize))
+  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(url.searchParams.get("pageSize") || String(defaultSize)) || defaultSize))
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize }
 }
 

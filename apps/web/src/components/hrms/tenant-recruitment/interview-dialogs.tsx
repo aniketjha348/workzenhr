@@ -8,10 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { mutate, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { Loader2 } from "lucide-react"
 import type { AppRow, InterviewRow } from "./types"
 
-export function ScheduleInterviewDialog({ interview, onOpenChange, employees, onDone }: { interview: { app: AppRow } | null; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string }>; onDone: () => void }) {
+export function ScheduleInterviewDialog({ interview, onOpenChange, onDone }: { interview: { app: AppRow } | null; onOpenChange: (v: boolean) => void; onDone: () => void }) {
   const [form, setForm] = useState({ round: "1", scheduledFor: "", mode: "VIDEO", interviewerId: "" })
   const [working, setWorking] = useState(false)
   if (!interview) return null
@@ -49,10 +50,7 @@ export function ScheduleInterviewDialog({ interview, onOpenChange, employees, on
           <div className="space-y-1"><Label>Date & time *</Label><Input type="datetime-local" value={form.scheduledFor} onChange={(e) => setForm((f) => ({ ...f, scheduledFor: e.target.value }))} className="border-stone-200" /></div>
           <div className="space-y-1">
             <Label>Interviewer</Label>
-            <Select value={form.interviewerId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, interviewerId: v }))}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select interviewer" /></SelectTrigger>
-              <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
-            </Select>
+            <EmployeePicker id="interview-interviewer" value={form.interviewerId} onChange={(id) => setForm((f) => ({ ...f, interviewerId: id }))} placeholder="Search interviewer…" />
           </div>
         </div>
         <DialogFooter>

@@ -4,12 +4,12 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { mutate, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { Loader2 } from "lucide-react"
 
-export function StructureDialog({ open, onOpenChange, employees, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>; onDone: () => void }) {
+export function StructureDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
   const [form, setForm] = useState({ employeeId: "", grossMonthly: "", basicPercent: "50", hraPercent: "20", effectiveFrom: new Date().toISOString().slice(0, 10), note: "" })
   const [working, setWorking] = useState(false)
 
@@ -38,10 +38,7 @@ export function StructureDialog({ open, onOpenChange, employees, onDone }: { ope
         <div className="grid gap-3.5 py-1">
           <div className="space-y-1">
             <Label>Employee</Label>
-            <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select employee" /></SelectTrigger>
-              <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName} ({e.employeeCode})</SelectItem>)}</SelectContent>
-            </Select>
+            <EmployeePicker id="structure-employee" value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Search employee…" />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1"><Label>Gross ₹/mo</Label><Input type="number" value={form.grossMonthly} onChange={(e) => setForm((f) => ({ ...f, grossMonthly: e.target.value }))} className="border-stone-200" /></div>

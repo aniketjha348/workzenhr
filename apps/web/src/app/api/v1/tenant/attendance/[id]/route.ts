@@ -2,6 +2,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { notifyTenantUsers } from "@/lib/server/api"
+import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
 
 // attendance correction requests (HR approves)
 const schema = z.object({
@@ -17,6 +18,11 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const tid = ctx.tenant.id
   const rec = await db.attendanceRecord.findFirst({ where: { id, tenantId: tid } })
   if (!rec) throw new ApiError(404, "Attendance record not found")
+  // Managers may correct only their own/team records (same scope as GET/POST).
+  const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
+  if (scope !== null && !scope.includes(rec.employeeId) && rec.employeeId !== ctx.user.employeeId) {
+    throw new ApiError(403, "You can only correct attendance for yourself and your team", "NO_PERMISSION")
+  }
   const body = await parseBody(req, schema)
 
   const updated = await db.attendanceRecord.update({

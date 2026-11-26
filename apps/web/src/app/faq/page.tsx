@@ -1,5 +1,5 @@
 import AppRoot from "@/components/hrms/app-root"
-import { pageMetadata } from "@/lib/seo"
+import { pageMetadata, safeJsonLd } from "@/lib/seo"
 import { FAQS } from "@/lib/marketing-content"
 
 export const metadata = pageMetadata({
@@ -22,7 +22,7 @@ const faqJsonLd = {
 export default function Page() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />
       <AppRoot initialSection="faq" />
     </>
   )

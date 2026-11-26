@@ -29,7 +29,10 @@ interface EmpDetail {
 export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: () => void; role: string }) {
   const { data, loading, error, refresh } = useApi<EmpDetail>(`/api/v1/tenant/employees/${id}`)
   const [editOpen, setEditOpen] = useState(false)
-  const { data: listData } = useApi<{ employees: EmployeeRow[]; departments: Array<{ id: string; name: string }>; designations: Array<{ id: string; title: string }> }>(`/api/v1/tenant/employees?pageSize=200`)
+  // Only org metadata is needed here; the manager field resolves employees
+  // through the searchable picker instead of a 500-row snapshot.
+  const { data: deptData } = useApi<{ departments: Array<{ id: string; name: string }> }>("/api/v1/tenant/departments")
+  const { data: desigData } = useApi<{ designations: Array<{ id: string; title: string }> }>("/api/v1/tenant/designations")
 
   if (loading) return <LoadingRows rows={8} />
   if (error || !data) return <div className="p-6"><EmptyState title={error || "Employee not found"} /></div>
@@ -190,11 +193,11 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
 
       <EmployeeFormDialog
         open={editOpen} onOpenChange={setEditOpen} mode="edit"
-        initial={{ id: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email || "", phone: e.phone || "", dob: e.dob || "", gender: e.gender || "", departmentId: listData?.departments.find((d) => d.name === data.department?.name)?.id || "", designationId: listData?.designations.find((d) => d.title === data.designation?.title)?.id || "", managerId: data.manager?.id || "", joiningDate: e.joiningDate, employmentStatus: e.employmentStatus, employmentType: e.employmentType, workLocation: e.workLocation || "",
+        initial={{ id: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email || "", phone: e.phone || "", dob: e.dob || "", gender: e.gender || "", departmentId: deptData?.departments.find((d) => d.name === data.department?.name)?.id || "", designationId: desigData?.designations.find((d) => d.title === data.designation?.title)?.id || "", managerId: data.manager?.id || "", joiningDate: e.joiningDate, employmentStatus: e.employmentStatus, employmentType: e.employmentType, workLocation: e.workLocation || "",
           exitDate: e.exitDate || "", pan: e.pan || "", uan: e.uan || "", esiNumber: e.esiNumber || "",
           bankName: e.bankName || "", bankAccountNumber: e.bankAccountNumber || "", bankIfsc: e.bankIfsc || "",
           taxRegime: e.taxRegime || "NEW", ptState: e.ptState || "" }}
-        departments={listData?.departments || []} designations={listData?.designations || []} employees={listData?.employees || []}
+        departments={deptData?.departments || []} designations={desigData?.designations || []}
         onDone={refresh}
       />
     </div>

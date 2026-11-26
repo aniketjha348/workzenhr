@@ -136,7 +136,11 @@ export function BillingPage() {
                 <StatusBadge status={sub.status} />
               </div>
               <p className="mt-1 text-sm text-stone-500">
-                {sub.plan.priceMonthly === 0 ? "Free" : `${inr(sub.plan.priceMonthly)}/employee/month`} · {data.seats} billable seat{data.seats === 1 ? "" : "s"} · {sub.billingCycle === "ANNUAL" ? "annual" : "monthly"} billing
+                {sub.plan.priceMonthly === 0
+                  ? "Free"
+                  : sub.billingCycle === "ANNUAL"
+                    ? `${inr(sub.plan.priceAnnual)}/employee/year`
+                    : `${inr(sub.plan.priceMonthly)}/employee/month`} · {data.seats} billable seat{data.seats === 1 ? "" : "s"} · {sub.billingCycle === "ANNUAL" ? "annual" : "monthly"} billing
               </p>
               <p className="mt-1 text-xs text-stone-400">
                 {sub.status === "TRIALING" ? `Trial ends ${fmtDate(sub.trialEndsAt)}` : sub.renewsAt ? `Renews ${fmtDate(sub.renewsAt)}` : "No renewal scheduled"}

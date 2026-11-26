@@ -114,9 +114,10 @@ export default function AppRoot({ initialSection }: { initialSection?: string } 
   if (path === "/finder" || (initialSection === "finder" && path === "/")) {
     return <WorkspaceFinder navigate={navigate} />
   }
-  // /login on marketing site → workspace finder
-  if (path === "/login") {
-    return <WorkspaceFinder navigate={navigate} />
+  // Universal sign-in on the marketing host: the API resolves platform vs
+  // tenant by email, so /login must not be redirected to the finder.
+  if (path === "/login" || (initialSection === "login" && path === "/")) {
+    return <LoginView navigate={navigate} />
   }
   const sectionPath = path === "/solutions" ? "/industries" : path
   const resolvedFromPath = ["/features", "/compliance", "/pricing", "/faq"]

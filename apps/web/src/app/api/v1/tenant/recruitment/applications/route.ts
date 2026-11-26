@@ -7,9 +7,11 @@ export const GET = route(async (req) => {
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
-  const stage = enumParam(url.searchParams.get("stage"), ["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED"] as const, "stage")
+  const STAGES = ["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED"] as const
+  const stage = enumParam(url.searchParams.get("stage"), STAGES, "stage")
   const jobId = url.searchParams.get("jobOpeningId") || ""
-  const where = { tenantId: tid, ...(stage ? { stage } : {}), ...(jobId ? { jobOpeningId: jobId } : {}) }
+  const baseWhere = { tenantId: tid, ...(jobId ? { jobOpeningId: jobId } : {}) }
+  const where = { ...baseWhere, ...(stage ? { stage } : {}) }
   const [total, applications] = await Promise.all([
     db.application.count({ where }),
     db.application.findMany({
@@ -21,7 +23,11 @@ export const GET = route(async (req) => {
       },
     }),
   ])
-  return ok({ total, page, pageSize, applications })
+  // Per-stage totals so a paged board can still label each column honestly.
+  const stageCounts = await Promise.all(STAGES.map((s) => db.application.count({ where: { ...baseWhere, stage: s } })))
+  const stageCountsByStage: Record<string, number> = {}
+  STAGES.forEach((s, index) => { stageCountsByStage[s] = stageCounts[index] })
+  return ok({ total, page, pageSize, applications, stageCounts: stageCountsByStage })
 })
 
 const createSchema = z.object({ jobOpeningId: z.string().min(1), candidateId: z.string().min(1) })

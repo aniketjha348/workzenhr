@@ -3,21 +3,26 @@ import { ok, ApiError, requireTenant, route, auditTenant } from "@/lib/server/ap
 import { parseCsv } from "@/lib/server/csv"
 
 // CSV bulk import: columns — firstName,lastName,email,joiningDate[,department,designation,employmentType,workLocation,phone]
+const MAX_CSV_BYTES = 2 * 1024 * 1024
+
 export const POST = route(async (req) => {
   const ctx = await requireTenant(req, "employees:write")
   const tid = ctx.tenant.id
   const contentType = req.headers.get("content-type") || ""
+  const declared = Number(req.headers.get("content-length") || 0)
+  if (Number.isFinite(declared) && declared > MAX_CSV_BYTES) throw new ApiError(413, "CSV file must be under 2 MB")
   let csvText = ""
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData()
     const file = form.get("file")
     if (!(file instanceof File)) throw new ApiError(422, "Attach a CSV file in the 'file' field")
-    if (file.size > 2 * 1024 * 1024) throw new ApiError(413, "CSV file must be under 2 MB")
+    if (file.size > MAX_CSV_BYTES) throw new ApiError(413, "CSV file must be under 2 MB")
     csvText = await file.text()
   } else {
     const body = (await req.json().catch(() => ({}))) as { csv?: string }
     csvText = body.csv || ""
   }
+  if (Buffer.byteLength(csvText, "utf8") > MAX_CSV_BYTES) throw new ApiError(413, "CSV content must be under 2 MB")
   if (!csvText.trim()) throw new ApiError(422, "CSV content is empty")
 
   const rows = parseCsv(csvText)

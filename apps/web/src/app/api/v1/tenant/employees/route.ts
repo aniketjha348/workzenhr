@@ -59,6 +59,15 @@ export const GET = route(async (req) => {
   const q = url.searchParams.get("q") || ""
   const dept = url.searchParams.get("departmentId") || ""
   const status = enumParam(url.searchParams.get("employmentStatus"), ["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"] as const, "employmentStatus")
+  // Server-side ordering so the directory never sorts only the page it holds.
+  const dir: "asc" | "desc" = url.searchParams.get("dir") === "asc" ? "asc" : "desc"
+  const sort = url.searchParams.get("sort") || "created"
+  const orderBy =
+    sort === "name" ? [{ firstName: dir }, { lastName: dir }]
+    : sort === "code" ? { employeeCode: dir }
+    : sort === "joined" ? { joiningDate: dir }
+    : sort === "status" ? { employmentStatus: dir }
+    : { createdAt: "desc" as const }
 
   const where = {
     tenantId: tid, deletedAt: null,
@@ -66,12 +75,14 @@ export const GET = route(async (req) => {
     ...(dept ? { departmentId: dept } : {}),
     ...(status ? { employmentStatus: status } : {}),
   }
-  const [total, employees] = await Promise.all([
+  const [total, employees, activeCount, probationCount] = await Promise.all([
     db.employee.count({ where }),
     db.employee.findMany({
-      where, orderBy: { createdAt: "desc" }, skip, take,
+      where, orderBy, skip, take,
       include: { department: { select: { id: true, name: true } }, designation: { select: { id: true, title: true } }, manager: { select: { id: true, firstName: true, lastName: true } } },
     }),
+    db.employee.count({ where: { tenantId: tid, deletedAt: null, employmentStatus: "ACTIVE" } }),
+    db.employee.count({ where: { tenantId: tid, deletedAt: null, employmentStatus: "PROBATION" } }),
   ])
   const [depts, desigs] = await Promise.all([
     db.department.findMany({ where: { tenantId: tid }, orderBy: { name: "asc" } }),
@@ -80,6 +91,7 @@ export const GET = route(async (req) => {
   const sensitive = canViewSensitiveEmployee(ctx)
   return ok({
     total, page, pageSize,
+    statusCounts: { ACTIVE: activeCount, PROBATION: probationCount },
     employees: employees.map((e) => ({
       ...e,
       emergencyContact: sensitive && e.emergencyContact ? JSON.parse(e.emergencyContact) : null,

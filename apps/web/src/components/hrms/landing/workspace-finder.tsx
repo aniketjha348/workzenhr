@@ -10,8 +10,10 @@ import { api } from "@/lib/client/api"
 
 type SlugLookupResult = {
   available: boolean
-  tenantName?: string
-  error?: string
+  error?: string | null
+  subdomain?: string
+  workspaceName?: string | null
+  workspaceStatus?: string | null
 }
 
 export function WorkspaceFinder({ navigate }: { navigate: (to: string) => void }) {
@@ -32,12 +34,17 @@ export function WorkspaceFinder({ navigate }: { navigate: (to: string) => void }
     setFoundTenant(null)
     try {
       const res = await api<SlugLookupResult>(`/api/v1/auth/slugs/${encodeURIComponent(clean)}`)
-      if (res.error) {
-        setError(res.error)
-      } else if (res.available) {
+      // The lookup endpoint answers HTTP 200 with `available`, `workspaceName`
+      // and `workspaceStatus`; `error` is informational ("already taken") and
+      // must not be treated as a failed lookup for a real workspace.
+      if (res.available) {
         setError(`No active workspace found at ${clean}.${ROOT_DOMAIN.split(":")[0]}.`)
+      } else if (res.workspaceStatus === "SUSPENDED") {
+        setError(`The ${clean} workspace is suspended. Contact your workspace administrator.`)
+      } else if (res.workspaceName) {
+        setFoundTenant({ slug: clean, name: res.workspaceName })
       } else {
-        setFoundTenant({ slug: clean, name: res.tenantName || clean })
+        setError(res.error || "Could not verify workspace")
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not verify workspace")

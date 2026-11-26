@@ -1,3 +1,4 @@
+import { passwordSchema } from "@/lib/password-policy"
 import { z } from "zod"
 import { NextResponse } from "next/server"
 import { provisionTenant, validateSlug } from "@/lib/server/provisioning"
@@ -16,11 +17,7 @@ const schema = z.object({
   companySize: z.string().optional(),
   industry: z.string().optional(),
   primaryFocus: z.string().optional(),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(128, "Password is too long")
-    .refine((value) => /[A-Za-z]/.test(value) && /[0-9]/.test(value), "Use at least one letter and one number"),
+  password: passwordSchema,
   planCode: z.enum(["STARTER", "PROFESSIONAL", "BUSINESS"]),
 })
 

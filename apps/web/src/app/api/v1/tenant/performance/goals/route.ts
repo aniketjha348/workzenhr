@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
-import { employeeScope } from "@/lib/server/authorization"
+import { canManageEmployee, employeeScope } from "@/lib/server/authorization"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "performance:read")
@@ -42,6 +42,9 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, createSchema)
   const employee = await db.employee.findFirst({ where: { id: body.employeeId, tenantId: tid, deletedAt: null } })
   if (!employee) throw new ApiError(404, "Employee not found")
+  if (body.employeeId !== ctx.user.employeeId && !(await canManageEmployee(ctx, body.employeeId))) {
+    throw new ApiError(403, "You can only assign goals to yourself and your team", "NO_PERMISSION")
+  }
   const goal = await db.goal.create({ data: { tenantId: tid, employeeId: body.employeeId, title: body.title, description: body.description || null, metric: body.metric || null, target: body.target || null, dueDate: body.dueDate || null } })
   return ok({ ok: true, goal, message: `Goal assigned to ${employee.firstName}.` }, 201)
 })

@@ -8,14 +8,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { mutate, ApiClientError } from "@/lib/client/api"
 import { Loader2 } from "lucide-react"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { STATUSES, TYPES, emptyForm, type EmpFormData } from "./types"
 
 // ---------------- create / edit dialog ----------------
-export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departments, designations, employees, onDone }: {
+export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departments, designations, onDone }: {
   open: boolean; onOpenChange: (v: boolean) => void; mode: "create" | "edit"
   initial?: Partial<EmpFormData> & { id?: string }
   departments: Array<{ id: string; name: string }>; designations: Array<{ id: string; title: string }>
-  employees: Array<{ id: string; firstName: string; lastName: string }>
   onDone: () => void
 }) {
   const [form, setForm] = useState<EmpFormData>({ ...emptyForm, ...initial })
@@ -92,12 +92,7 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
           </div>
           <div className="space-y-1">
             <Label htmlFor="emp-manager">Reporting manager</Label>
-            <Select value={form.managerId || undefined} onValueChange={(v) => set("managerId", v)}>
-              <SelectTrigger id="emp-manager" className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
-              <SelectContent className="max-h-56">
-                {employees.filter((e) => e.id !== initial?.id).map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <EmployeePicker id="emp-manager" value={form.managerId} onChange={(id) => set("managerId", id)} placeholder="Search manager…" excludeId={initial?.id} />
           </div>
           <p className="col-span-full mt-1 border-t border-stone-100 pt-4 text-xs font-semibold uppercase tracking-wider text-stone-500">Employment</p>
           <div className="space-y-1"><Label htmlFor="emp-location">Work location</Label><Input id="emp-location" value={form.workLocation} onChange={(e) => set("workLocation", e.target.value)} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>

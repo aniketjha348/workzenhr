@@ -1,5 +1,13 @@
 import { db } from "@/lib/db"
 import { ok, ApiError, assertPayrollReporter, requireTenant, route } from "@/lib/server/api"
+import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
+
+/** Organization-wide workforce analytics: HR/payroll only, never team leads. */
+function assertOrgReporter(ctx: { user: { role: string } }) {
+  if (!["OWNER", "HR_ADMIN", "HR_MANAGER", "PAYROLL_ADMIN"].includes(ctx.user.role)) {
+    throw new ApiError(403, "Organization-wide reports are restricted to HR and payroll roles", "NO_PERMISSION")
+  }
+}
 
 // Reports & analytics — computed from real tenant data, never hardcoded
 export const GET = route(async (req) => {
@@ -8,6 +16,7 @@ export const GET = route(async (req) => {
   const type = new URL(req.url).searchParams.get("type") || "headcount"
 
   if (type === "headcount") {
+    assertOrgReporter(ctx)
     const [byDept, byStatus, byType, byMonth] = await Promise.all([
       db.employee.groupBy({ by: ["departmentId"], where: { tenantId: tid, deletedAt: null }, _count: { _all: true } }),
       db.employee.groupBy({ by: ["employmentStatus"], where: { tenantId: tid, deletedAt: null }, _count: { _all: true } }),
@@ -22,10 +31,16 @@ export const GET = route(async (req) => {
       const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`
       hires.push({ month: dt.toLocaleString("en", { month: "short" }), count: byMonth.filter((e) => e.joiningDate.startsWith(key)).length })
     }
+    const totalCount = byDept.reduce((s, r) => s + r._count._all, 0)
+    const assigned = depts.reduce((s, d) => s + (byDept.find((r) => r.departmentId === d.id)?._count._all || 0), 0)
     return ok({
       type,
-      total: byDept.reduce((s, r) => s + r._count._all, 0),
-      byDepartment: depts.map((d) => ({ name: d.name, count: byDept.find((r) => r.departmentId === d.id)?._count._all || 0 })),
+      total: totalCount,
+      byDepartment: [
+        ...depts.map((d) => ({ name: d.name, count: byDept.find((r) => r.departmentId === d.id)?._count._all || 0 })),
+        // Employees without a department must still appear so buckets sum to total.
+        ...(totalCount > assigned ? [{ name: "Unassigned", count: totalCount - assigned }] : []),
+      ],
       byStatus: byStatus.map((r) => ({ status: r.employmentStatus, count: r._count._all })),
       byType: byType.map((r) => ({ type: r.employmentType, count: r._count._all })),
       hires,
@@ -33,8 +48,11 @@ export const GET = route(async (req) => {
   }
 
   if (type === "attendance") {
+    const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
     const from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
-    const records = await db.attendanceRecord.findMany({ where: { tenantId: tid, date: { gte: from } } })
+    const records = await db.attendanceRecord.findMany({
+      where: { tenantId: tid, date: { gte: from }, ...(scope ? { employeeId: { in: scope } } : {}) },
+    })
     const byStatus: Record<string, number> = {}
     for (const r of records) byStatus[r.status] = (byStatus[r.status] || 0) + 1
     const daily: { date: string; present: number; absent: number }[] = []
@@ -47,10 +65,12 @@ export const GET = route(async (req) => {
   }
 
   if (type === "leave") {
+    const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
+    const scoped = scope ? { employeeId: { in: scope } } : {}
     const [byStatus, byType, requests] = await Promise.all([
-      db.leaveRequest.groupBy({ by: ["status"], where: { tenantId: tid }, _count: { _all: true } }),
-      db.leaveRequest.groupBy({ by: ["leaveTypeId"], where: { tenantId: tid }, _count: { _all: true } }),
-      db.leaveRequest.findMany({ where: { tenantId: tid }, include: { leaveType: { select: { name: true, code: true } }, employee: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" }, take: 50 }),
+      db.leaveRequest.groupBy({ by: ["status"], where: { tenantId: tid, ...scoped }, _count: { _all: true } }),
+      db.leaveRequest.groupBy({ by: ["leaveTypeId"], where: { tenantId: tid, ...scoped }, _count: { _all: true } }),
+      db.leaveRequest.findMany({ where: { tenantId: tid, ...scoped }, include: { leaveType: { select: { name: true, code: true } }, employee: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" }, take: 50 }),
     ])
     const types = await db.leaveType.findMany({ where: { tenantId: tid } })
     return ok({
@@ -72,6 +92,7 @@ export const GET = route(async (req) => {
   }
 
   if (type === "attrition") {
+    assertOrgReporter(ctx)
     const exited = await db.employee.findMany({ where: { tenantId: tid, deletedAt: { not: null } }, select: { deletedAt: true, joiningDate: true, departmentId: true } })
     const active = await db.employee.count({ where: { tenantId: tid, deletedAt: null } })
     const now = new Date()

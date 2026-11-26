@@ -2,7 +2,7 @@
 
 import { WWW_HOST, hostUrl } from "@/lib/host"
 
-export function LoginFooter({ isUniversal, navigate }: { isUniversal: boolean; navigate: (to: string) => void }) {
+export function LoginFooter({ isUniversal, isPlatform, navigate }: { isUniversal: boolean; isPlatform: boolean; navigate: (to: string) => void }) {
   return (
         <div className="border-t border-stone-100 pt-4 text-center text-xs text-stone-500 space-y-1.5">
           {isUniversal ? (
@@ -10,7 +10,7 @@ export function LoginFooter({ isUniversal, navigate }: { isUniversal: boolean; n
               Know your dedicated workspace address?{" "}
               <button
                 type="button"
-                onClick={() => navigate("/finder")}
+                onClick={() => navigate(hostUrl(WWW_HOST, "/finder"))}
                 className="font-semibold text-emerald-700 hover:underline"
               >
                 Workspace finder
@@ -18,13 +18,13 @@ export function LoginFooter({ isUniversal, navigate }: { isUniversal: boolean; n
             </p>
           ) : (
             <p>
-              Not a platform admin?{" "}
+              {isPlatform ? "Not a platform admin?" : "Not your workspace?"}{" "}
               <button
                 type="button"
-                onClick={() => navigate("/login")}
+                onClick={() => navigate(hostUrl(WWW_HOST, "/finder"))}
                 className="font-semibold text-emerald-700 hover:underline"
               >
-                Workspace sign-in
+                Find your workspace
               </button>
             </p>
           )}

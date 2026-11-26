@@ -7,20 +7,20 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { money, periodLabel } from "@/lib/client/format"
-import { LoadingRows, EmptyState, StatusBadge, DataTable, ConfirmDialog, type Column } from "@/components/hrms/primitives"
+import { LoadingRows, ErrorState, StatusBadge, DataTable, ConfirmDialog, type Column } from "@/components/hrms/primitives"
 import { Loader2 } from "lucide-react"
 import { fmtEffective } from "./rule-panel"
 import type { RunRow } from "./types"
 
 export interface PendingAction { title: string; desc: string; run: (r: RunRow) => void | Promise<void>; runRow: RunRow }
 
-export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onApprove, onPay, working, onOpenPayslip }: {
-  run: RunRow | null; onOpenChange: (v: boolean) => void; canManage: boolean; canApprove: boolean
-  onApprove: (r: RunRow) => void; onPay: (r: RunRow) => void; working: boolean
+export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canCancel, onApprove, onPay, onCancel, working, onOpenPayslip }: {
+  run: RunRow | null; onOpenChange: (v: boolean) => void; canManage: boolean; canApprove: boolean; canCancel: boolean
+  onApprove: (r: RunRow) => void; onPay: (r: RunRow) => void; onCancel: (r: RunRow) => void; working: boolean
   onOpenPayslip: (runId: string, payslipId: string) => void
 }) {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
-  const { data, loading, error } = useApi<{
+  const { data, loading, error, refresh } = useApi<{
     run: RunRow
     payslips: Array<{ id: string; gross: number; totalEarnings: number; totalDeductions: number; netPay: number; employee: { id: string; firstName: string; lastName: string; employeeCode: string; department: { name: string } | null }; earnings: Array<{ name: string; amount: number }>; deductions: Array<{ name: string; amount: number }>; taxBreakup: Record<string, Record<string, unknown>> }>
   }>(run ? `/api/v1/tenant/payroll/runs/${run.id}` : null, [run?.id])
@@ -47,11 +47,15 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onAp
     <>
     <Dialog open={!!run} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        {run && data && (
+        <DialogHeader>
+          <DialogTitle>Payroll{run ? ` — ${periodLabel(run.period)}` : ""}</DialogTitle>
+        </DialogHeader>
+        {run && (error ? (
+          <ErrorState message={error} onRetry={refresh} />
+        ) : loading || !data ? (
+          <LoadingRows rows={5} />
+        ) : (
           <>
-            <DialogHeader>
-              <DialogTitle>Payroll — {periodLabel(run.period)}</DialogTitle>
-            </DialogHeader>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={data.run.status} />
               <span className="text-sm text-stone-500">{data.run.employeeCount} employees · net {money(data.run.totalNet)}</span>
@@ -71,6 +75,9 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onAp
               {canApprove && data.run.status === "APPROVED" && (
                 <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" disabled={working} onClick={() => setPendingAction({ title: "Mark payroll as paid?", desc: `This publishes payslips for ${data.run.employeeCount} employees. Confirm only after the bank payout is complete.`, run: onPay, runRow: data.run })}>{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Mark paid & publish payslips</Button>
               )}
+              {canCancel && (data.run.status === "DRAFT" || data.run.status === "APPROVED") && (
+                <Button size="sm" variant="outline" className="border-rose-200 text-rose-600 hover:bg-rose-50" disabled={working} onClick={() => setPendingAction({ title: "Cancel payroll run?", desc: `Cancel the ${periodLabel(data.run.period)} run? Unpublished payslips for ${data.run.employeeCount} employees will be deleted. This cannot be undone.`, run: onCancel, runRow: data.run })}>Cancel run</Button>
+              )}
               {data.run.status === "PAID" && <p className="rounded-md bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 ring-1 ring-inset ring-emerald-600/20">Paid — payslips are visible to employees in self-service.</p>}
             </div>
             {data.run.status !== "CANCELLED" && (
@@ -83,12 +90,10 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onAp
                 ))}
               </div>
             )}
-            {loading ? <LoadingRows rows={5} /> : error ? <EmptyState title={error} /> : (
-              <DataTable columns={columns} rows={data.payslips} pageSize={8} onRowClick={(p) => { onOpenChange(false); onOpenPayslip(run.id, p.id) }}
-                searchKeys={(p) => `${p.employee.firstName} ${p.employee.lastName} ${p.employee.employeeCode}`} />
-            )}
+            <DataTable columns={columns} rows={data.payslips} pageSize={8} onRowClick={(p) => { onOpenChange(false); onOpenPayslip(run.id, p.id) }}
+              searchKeys={(p) => `${p.employee.firstName} ${p.employee.lastName} ${p.employee.employeeCode}`} />
           </>
-        )}
+        ))}
       </DialogContent>
     </Dialog>
     <ConfirmDialog
@@ -96,7 +101,8 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, onAp
       onOpenChange={(v) => { if (!v) setPendingAction(null) }}
       title={pendingAction?.title || ""}
       description={pendingAction?.desc}
-      confirmLabel={pendingAction?.title.includes("Approve") ? "Approve" : "Mark paid"}
+      confirmLabel={pendingAction?.title.includes("Cancel") ? "Cancel run" : pendingAction?.title.includes("Approve") ? "Approve" : "Mark paid"}
+      destructive={pendingAction?.title.includes("Cancel")}
       loading={working}
       onConfirm={() => {
         if (!pendingAction) return

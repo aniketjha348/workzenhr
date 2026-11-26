@@ -18,7 +18,6 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
   const isEmployee = role === "EMPLOYEE"
   const { data, loading, error, refresh } = useApi<{ total: number; reviews: ReviewRow[] }>("/api/v1/tenant/performance/reviews?pageSize=100")
   const { data: goalData, refresh: refreshGoals } = useApi<{ total: number; goals: GoalRow[] }>("/api/v1/tenant/performance/goals?pageSize=100")
-  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }> }>(canManage && !isEmployee ? "/api/v1/tenant/employees?pageSize=200" : null)
 
   const [newReview, setNewReview] = useState(false)
   const [newGoal, setNewGoal] = useState(false)
@@ -103,8 +102,8 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
         </TabsContent>
       </Tabs>
 
-      <NewReviewDialog open={newReview} onOpenChange={setNewReview} employees={empList?.employees || []} onDone={refresh} />
-      <NewGoalDialog open={newGoal} onOpenChange={setNewGoal} employees={empList?.employees || []} onDone={refreshGoals} />
+      <NewReviewDialog open={newReview} onOpenChange={setNewReview} onDone={refresh} />
+      <NewGoalDialog open={newGoal} onOpenChange={setNewGoal} onDone={refreshGoals} />
       <ReviewFeedbackDialog review={feedback} onOpenChange={(v) => !v && setFeedback(null)} onDone={refresh} />
       <GoalProgressDialog goal={goalProgress} onOpenChange={(v) => !v && setGoalProgress(null)} onDone={refreshGoals} />
     </div>

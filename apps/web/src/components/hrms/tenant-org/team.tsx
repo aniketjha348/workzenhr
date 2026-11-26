@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { fmtDateTime } from "@/lib/client/format"
 import { PageHeader, DataTable, StatusBadge, ConfirmDialog, EmployeeAvatar, type Column } from "@/components/hrms/primitives"
 import { Plus, KeyRound, Mail, Loader2 } from "lucide-react"
@@ -15,7 +16,6 @@ import type { TeamUserRow } from "./types"
 
 export function TeamPage({ currentUserId }: { currentUserId: string }) {
   const { data, loading, error, refresh } = useApi<{ users: TeamUserRow[] }>("/api/v1/tenant/team")
-  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string; email: string | null }> }>("/api/v1/tenant/employees?pageSize=200")
   const [inviteOpen, setInviteOpen] = useState(false)
   const [form, setForm] = useState({ email: "", name: "", role: "EMPLOYEE", employeeId: "" })
   const [working, setWorking] = useState(false)
@@ -24,14 +24,16 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
   const invite = async () => {
     setWorking(true)
     try {
-      const res = await mutate<{ message: string; inviteToken: string; emailSent?: boolean }>("/api/v1/tenant/team", "POST", { ...form, employeeId: form.employeeId || null })
+      const res = await mutate<{ message: string; inviteToken?: string; emailSent?: boolean }>("/api/v1/tenant/team", "POST", { ...form, employeeId: form.employeeId || null })
       if (res.emailSent) {
         toast.success("Invitation emailed", { description: res.message })
-      } else {
+      } else if (res.inviteToken) {
         // Email is not configured/degraded: surface the single-use link so the
         // admin can share it instead of silently losing the invitation.
         const link = `${window.location.origin}/invite/accept?token=${res.inviteToken}`
         toast.info("Share this invite link", { description: link, duration: 30000 })
+      } else {
+        toast.success("Invitation created", { description: res.message })
       }
       setInviteOpen(false)
       setForm({ email: "", name: "", role: "EMPLOYEE", employeeId: "" })
@@ -46,8 +48,8 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
   const updateUser = async (userId: string, payload: Record<string, unknown>, successMsg: string) => {
     try {
       const res = await mutate<{ message?: string; resetToken?: string }>("/api/v1/tenant/team", "PATCH", { userId, ...payload })
-      if (res.resetToken) toast.info("Password reset", { description: `${res.message} Token: ${res.resetToken}`, duration: 15000 })
-      else toast.success(successMsg)
+      if (res.resetToken) toast.info("Share this reset link", { description: `${res.message} Token: ${res.resetToken}`, duration: 30000 })
+      else toast.success(res.message || successMsg)
       refresh()
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.message : "Failed")
@@ -115,12 +117,11 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
             </div>
             <div className="space-y-1">
               <Label>Link to employee record <span className="text-stone-400">(optional — required for ESS)</span></Label>
-              <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v, email: empList?.employees.find((x) => x.id === v)?.email || f.email }))}>
-                <SelectTrigger className="border-stone-200"><SelectValue placeholder="None" /></SelectTrigger>
-                <SelectContent className="max-h-56">
-                  {empList?.employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName} ({e.employeeCode})</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <EmployeePicker
+                value={form.employeeId}
+                onChange={(id, employee) => setForm((f) => ({ ...f, employeeId: id, email: employee?.email || f.email }))}
+                placeholder="Search employee…"
+              />
             </div>
             <p className="text-xs text-stone-400">A single-use invitation token is generated. Share it securely; it expires in 24 hours.</p>
           </div>

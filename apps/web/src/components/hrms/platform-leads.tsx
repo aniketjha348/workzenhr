@@ -15,6 +15,7 @@ interface LeadLog {
   meta: {
     leadName?: string; email?: string; phone?: string; orgName?: string
     teamSize?: string; preferredSlot?: string; requestedAt?: string
+    piiPurged?: boolean
   } | null
 }
 
@@ -24,7 +25,10 @@ export function LeadsPage() {
   )
   const [q, setQ] = useState("")
 
+  // Rows past the retention window are anonymised in place; they stay in the
+  // audit trail but are not leads any more.
   const leads = (data?.logs || []).filter((l) => {
+    if (l.meta?.piiPurged) return false
     if (!q.trim()) return true
     const hay = `${l.meta?.leadName || ""} ${l.meta?.orgName || ""} ${l.meta?.email || ""} ${l.meta?.phone || ""}`.toLowerCase()
     return hay.includes(q.trim().toLowerCase())
@@ -34,7 +38,7 @@ export function LeadsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Demo leads"
-        description="Live-demo requests from the marketing site — newest first."
+        description="Live-demo requests from the marketing site — newest first. Contact details are purged automatically after the retention window."
         breadcrumbs={["Customers", "Leads"]}
         actions={
           <div className="flex items-center gap-2">

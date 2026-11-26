@@ -1,5 +1,5 @@
 "use client"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useApi, mutate, upload, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { fmtDate } from "@/lib/client/format"
 import { PageHeader, DataTable, EmptyState, ConfirmDialog, type Column } from "@/components/hrms/primitives"
 import { FileText, Upload, Download, Trash2, Loader2 } from "lucide-react"
@@ -16,9 +17,29 @@ interface DocRow { id: string; name: string; category: string; fileName: string 
 const DOC_CATEGORIES = ["OFFER_LETTER", "CONTRACT", "ID_PROOF", "CERTIFICATE", "POLICY", "OTHER"]
 const ACCESS_LEVELS = ["ADMIN_ONLY", "HR", "MANAGER", "SELF"]
 
+// One page of the vault at a time — the API never streams the whole archive.
+const DOC_PAGE_SIZE = 20
+
 export function DocumentsPage({ role }: { role: string }) {
   const canManage = ["OWNER", "HR_ADMIN", "HR_MANAGER"].includes(role)
-  const { data, loading, error, refresh } = useApi<{ documents: DocRow[]; employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }>; expiringSoon: Array<{ id: string; name: string; expiresOn: string }> }>("/api/v1/tenant/documents")
+  const [page, setPage] = useState(1)
+  const [searchInput, setSearchInput] = useState("")
+  const [search, setSearch] = useState("")
+  const [category, setCategory] = useState("ALL")
+
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(1) }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const params = new URLSearchParams({ page: String(page), pageSize: String(DOC_PAGE_SIZE) })
+  if (search) params.set("q", search)
+  if (category !== "ALL") params.set("category", category)
+  const { data, loading, error, refresh } = useApi<{
+    documents: DocRow[]
+    expiringSoon: Array<{ id: string; name: string; expiresOn: string }>
+    total: number
+  }>(`/api/v1/tenant/documents?${params.toString()}`)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<DocRow | null>(null)
 
@@ -54,19 +75,28 @@ export function DocumentsPage({ role }: { role: string }) {
         </div>
       )}
 
-      <DataTable columns={columns} rows={data?.documents || []} loading={loading} error={error} onRetry={refresh} pageSize={10}
-        searchKeys={(r) => `${r.name} ${r.category} ${r.employee?.firstName || ""} ${r.employee?.lastName || ""}`}
+      <DataTable columns={columns} rows={data?.documents || []} loading={loading} error={error} onRetry={refresh}
+        server={{
+          total: data?.total ?? 0,
+          page,
+          pageSize: DOC_PAGE_SIZE,
+          search: searchInput,
+          onSearchChange: (value) => { setSearchInput(value); setPage(1) },
+          filterValues: { category },
+          onFilterChange: (key, value) => { if (key === "category") { setCategory(value); setPage(1) } },
+          onPageChange: setPage,
+        }}
         filters={[{ key: "category", label: "category", options: DOC_CATEGORIES.map((c) => ({ value: c, label: c.replace(/_/g, " ").toLowerCase().replace(/^\w/, (x) => x.toUpperCase()) })) }]}
         emptyTitle="No documents" emptyDescription="Upload policies, offer letters and certificates." />
 
-      <UploadDocDialog open={uploadOpen} onOpenChange={setUploadOpen} employees={data?.employees || []} onDone={refresh} />
+      <UploadDocDialog open={uploadOpen} onOpenChange={setUploadOpen} onDone={refresh} />
       <ConfirmDialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)} title={`Delete "${deleteTarget?.name}"?`} confirmLabel="Delete" destructive
         onConfirm={async () => { if (deleteTarget) { try { await mutate(`/api/v1/tenant/documents/${deleteTarget.id}`, "DELETE"); toast.success("Deleted"); setDeleteTarget(null); refresh() } catch (e) { toast.error(e instanceof Error ? e.message : "Failed") } } }} />
     </div>
   )
 }
 
-export function UploadDocDialog({ open, onOpenChange, employees, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string }>; onDone: () => void }) {
+export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
   const [form, setForm] = useState({ name: "", category: "POLICY", employeeId: "", accessLevel: "HR", issuedOn: "", expiresOn: "" })
   const [file, setFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
@@ -120,10 +150,7 @@ export function UploadDocDialog({ open, onOpenChange, employees, onDone }: { ope
           </div>
           <div className="space-y-1">
             <Label>Link to employee <span className="text-stone-400">(optional)</span></Label>
-            <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Organization-level" /></SelectTrigger>
-              <SelectContent className="max-h-48">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
-            </Select>
+            <EmployeePicker value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Organization-level — search to link…" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1"><Label>Issued on</Label><Input type="date" value={form.issuedOn} onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))} className="border-stone-200" /></div>

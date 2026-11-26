@@ -18,7 +18,7 @@ interface TenantDetail {
     createdAt: string; provisionedAt: string; customDomain: string | null; branding: Record<string, unknown>
     leadMetadata?: Record<string, any>; deletedAt: string | null
   }
-  subscription: { id: string; status: string; billingCycle: string; trialEndsAt: string | null; renewsAt: string | null; plan: { id: string; name: string; code: string; priceMonthly: number; features: string[] } } | null
+  subscription: { id: string; status: string; billingCycle: string; trialEndsAt: string | null; renewsAt: string | null; plan: { id: string; name: string; code: string; priceMonthly: number; priceAnnual: number; features: string[] } } | null
   usage: { employees: number; users: number; documents: number; attendanceRecords: number; platformEvents: number }
   users: Array<{ id: string; email: string; name: string; role: string; status: string; lastLoginAt: string | null; createdAt: string }>
   auditLogs: Array<{ id: string; actorEmail: string; action: string; createdAt: string; entityType: string | null }>
@@ -34,11 +34,18 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
     if (!confirm) return
     setWorking(true)
     try {
-      const res = await mutate<{ message?: string; resetToken?: string }>(`/api/v1/platform/tenants/${id}/actions`, "POST", { action: confirm.action, userId: confirm.userId })
-      if (res.resetToken) {
-        toast.success("Access reset", { description: `${res.message} Token: ${res.resetToken}`, duration: 15000 })
+      // Soft-delete lives on DELETE /platform/tenants/[id]; the actions route
+      // only accepts suspend/activate/restore/reset-admin.
+      if (confirm.action === "delete") {
+        const res = await mutate<{ message?: string }>(`/api/v1/platform/tenants/${id}`, "DELETE")
+        toast.success(res.message || "Workspace deleted")
       } else {
-        toast.success(res.message || "Done")
+        const res = await mutate<{ message?: string; resetToken?: string }>(`/api/v1/platform/tenants/${id}/actions`, "POST", { action: confirm.action, userId: confirm.userId })
+        if (res.resetToken) {
+          toast.success("Access reset", { description: `${res.message} Token: ${res.resetToken}`, duration: 15000 })
+        } else {
+          toast.success(res.message || "Done")
+        }
       }
       setConfirm(null)
       refresh()
@@ -168,7 +175,12 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
               <div><dt className="text-xs text-stone-400">Attendance records</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.attendanceRecords}</dd></div>
               <div><dt className="text-xs text-stone-400">Owner</dt><dd className="mt-0.5 truncate text-sm">{t.ownerName} · {t.ownerEmail}</dd></div>
               <div><dt className="text-xs text-stone-400">Provisioned</dt><dd className="mt-0.5 text-sm">{fmtDate(t.provisionedAt)}</dd></div>
-              <div><dt className="text-xs text-stone-400">Monthly fee</dt><dd className="mt-0.5 text-sm">{sub ? money(sub.plan.priceMonthly * data.usage.employees) : "—"}</dd></div>
+              <div>
+                <dt className="text-xs text-stone-400">{sub?.billingCycle === "ANNUAL" ? "Annual fee" : "Monthly fee"}</dt>
+                <dd className="mt-0.5 text-sm">
+                  {sub ? money((sub.billingCycle === "ANNUAL" ? sub.plan.priceAnnual : sub.plan.priceMonthly) * data.usage.employees) : "—"}
+                </dd>
+              </div>
               <div><dt className="text-xs text-stone-400">Platform events</dt><dd className="mt-0.5 text-sm tabular-nums">{data.usage.platformEvents}</dd></div>
             </dl>
             {t.status === "DELETED" && <p className="mt-4 rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-500 ring-1 ring-inset ring-stone-200">Deleted {fmtDateTime(t.deletedAt)} — restorable.</p>}

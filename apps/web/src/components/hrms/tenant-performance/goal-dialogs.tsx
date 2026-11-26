@@ -4,14 +4,14 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { mutate, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { Loader2 } from "lucide-react"
 import type { GoalRow } from "./types"
 
-export function NewGoalDialog({ open, onOpenChange, employees, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string }>; onDone: () => void }) {
+export function NewGoalDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
   const [form, setForm] = useState({ employeeId: "", title: "", description: "", target: "", dueDate: "" })
   const [working, setWorking] = useState(false)
   const submit = async () => {
@@ -34,10 +34,7 @@ export function NewGoalDialog({ open, onOpenChange, employees, onDone }: { open:
         <div className="grid gap-3.5 py-1">
           <div className="space-y-1">
             <Label>Employee</Label>
-            <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
-              <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
-            </Select>
+            <EmployeePicker id="goal-employee" value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Search employee…" />
           </div>
           <div className="space-y-1"><Label>Title *</Label><Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="border-stone-200" placeholder="Ship design-system v2" /></div>
           <div className="grid grid-cols-2 gap-3">

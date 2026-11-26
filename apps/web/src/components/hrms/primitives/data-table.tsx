@@ -18,6 +18,17 @@ export interface Column<T> {
   hideOnMobile?: boolean
 }
 
+export interface ServerTableControl {
+  total: number
+  page: number
+  pageSize: number
+  search: string
+  onSearchChange: (value: string) => void
+  filterValues: Record<string, string>
+  onFilterChange: (key: string, value: string) => void
+  onPageChange: (page: number) => void
+}
+
 export interface TableFilter<T = unknown> {
   key: string
   label: string
@@ -49,7 +60,7 @@ function isInteractiveTarget(target: EventTarget | null, currentTarget: EventTar
   return Boolean(interactive && interactive !== currentTarget)
 }
 
-export function DataTable<T extends { id?: string }>({ columns, rows, loading, error, onRetry, searchKeys, filters, pageSize = 10, toolbar, onRowClick, emptyTitle = "Nothing here yet", emptyDescription, emptyAction }: {
+export function DataTable<T extends { id?: string }>({ columns, rows, loading, error, onRetry, searchKeys, filters, pageSize = 10, toolbar, onRowClick, server, emptyTitle = "Nothing here yet", emptyDescription, emptyAction }: {
   columns: Column<T>[]
   rows: T[]
   loading?: boolean
@@ -60,6 +71,8 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
   pageSize?: number
   toolbar?: ReactNode
   onRowClick?: (row: T) => void
+  /** When present the caller owns filtering/paging; rows are already one page. */
+  server?: ServerTableControl
   emptyTitle?: string
   emptyDescription?: string
   emptyAction?: ReactNode
@@ -69,12 +82,28 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
   const [page, setPage] = useState(1)
-  const doSearch = (v: string) => { setSearch(v); setPage(1) }
-  const doFilter = (key: string, v: string) => { setFilterVals((prev) => ({ ...prev, [key]: v })); setPage(1) }
-  const hasActiveFilters = search.trim().length > 0 || Object.values(filterVals).some((v) => v && v !== "ALL")
-  const resetAllFilters = () => { setSearch(""); setFilterVals({}); setPage(1) }
+  const activeSearch = server ? server.search : search
+  const activeFilters = server ? server.filterValues : filterVals
+  const doSearch = (v: string) => {
+    if (server) server.onSearchChange(v)
+    else { setSearch(v); setPage(1) }
+  }
+  const doFilter = (key: string, v: string) => {
+    if (server) server.onFilterChange(key, v)
+    else { setFilterVals((prev) => ({ ...prev, [key]: v })); setPage(1) }
+  }
+  const hasActiveFilters = activeSearch.trim().length > 0 || Object.values(activeFilters).some((v) => v && v !== "ALL")
+  const resetAllFilters = () => {
+    if (server) {
+      server.onSearchChange("")
+      filters?.forEach((f) => server.onFilterChange(f.key, "ALL"))
+      return
+    }
+    setSearch(""); setFilterVals({}); setPage(1)
+  }
 
   const filtered = useMemo(() => {
+    if (server) return rows
     let out = rows
     if (search && searchKeys) {
       const s = search.toLowerCase()
@@ -97,30 +126,32 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
       }
     }
     return out
-  }, [rows, search, filterVals, sortKey, sortDir, columns, searchKeys, filters])
+  }, [rows, search, filterVals, sortKey, sortDir, columns, searchKeys, filters, server])
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const safePage = Math.min(page, totalPages)
-  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const effectivePageSize = server ? server.pageSize : pageSize
+  const rowCount = server ? server.total : filtered.length
+  const totalPages = Math.max(1, Math.ceil(rowCount / effectivePageSize))
+  const safePage = server ? Math.min(server.page, totalPages) : Math.min(page, totalPages)
+  const pageRows = server ? rows : filtered.slice((safePage - 1) * effectivePageSize, safePage * effectivePageSize)
 
   if (error) return <ErrorState message={error} onRetry={onRetry} />
 
   return (
     <div className="space-y-3">
-      {(searchKeys || filters || toolbar) && (
+      {(searchKeys || filters || toolbar || server) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-2">
-            {searchKeys && (
+            {(searchKeys || server) && (
               <div className="relative w-full max-w-xs">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
-                  value={search}
+                  value={activeSearch}
                   onChange={(e) => doSearch(e.target.value)}
                   placeholder="Search…"
-                  className={cn("h-9 border-border bg-card pl-8", search && "pr-8")}
+                  className={cn("h-9 border-border bg-card pl-8", activeSearch && "pr-8")}
                   aria-label="Search table"
                 />
-                {search && (
+                {activeSearch && (
                   <button
                     type="button"
                     onClick={() => doSearch("")}
@@ -133,7 +164,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
               </div>
             )}
             {filters?.map((f) => (
-              <Select key={f.key} value={filterVals[f.key] || "ALL"} onValueChange={(v) => doFilter(f.key, v)}>
+              <Select key={f.key} value={activeFilters[f.key] || "ALL"} onValueChange={(v) => doFilter(f.key, v)}>
                 <SelectTrigger className="h-9 w-auto min-w-[130px] border-border bg-card" aria-label={f.label}>
                   <SelectValue placeholder={f.label} />
                 </SelectTrigger>
@@ -179,7 +210,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
                       aria-sort={sortKey === c.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
                       className={cn("h-9 text-xs font-medium text-muted-foreground", c.hideOnMobile && "hidden md:table-cell", c.className)}
                     >
-                      {c.sortValue ? (
+                      {c.sortValue && !server ? (
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -232,15 +263,15 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
         )}
       </div>
 
-      {filtered.length > pageSize && (
+      {rowCount > effectivePageSize && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span className="tabular-nums">Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length}</span>
+          <span className="tabular-nums">Showing {(safePage - 1) * effectivePageSize + 1}–{Math.min(safePage * effectivePageSize, rowCount)} of {rowCount}</span>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="h-8 w-8" disabled={safePage <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">
+            <Button variant="outline" size="icon" className="h-8 w-8" disabled={safePage <= 1} onClick={() => server ? server.onPageChange(safePage - 1) : setPage((p) => p - 1)} aria-label="Previous page">
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <span className="px-2 tabular-nums">{safePage} / {totalPages}</span>
-            <Button variant="outline" size="icon" className="h-8 w-8" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)} aria-label="Next page">
+            <Button variant="outline" size="icon" className="h-8 w-8" disabled={safePage >= totalPages} onClick={() => server ? server.onPageChange(safePage + 1) : setPage((p) => p + 1)} aria-label="Next page">
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>

@@ -1,6 +1,8 @@
 "use client"
 
 import { WWW_HOST, hostUrl } from "@/lib/host"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { SplitAuthShell } from "@/components/hrms/auth/shared"
 import { useLoginState, type LoginMode } from "@/components/hrms/auth/login/login-state"
 import { TenantNotFound, TenantSuspended, LoginHeader } from "@/components/hrms/auth/login/login-header"
@@ -40,6 +42,20 @@ export function LoginView({
           setEmail={s.setEmail} setError={s.setError} emailRef={s.emailRef} navigate={navigate}
         />
 
+        {s.isUniversal && (
+          <div className="space-y-1">
+            <Label htmlFor="login-workspace">Workspace <span className="font-normal text-stone-400">(optional for platform admins)</span></Label>
+            <Input
+              id="login-workspace"
+              value={s.universalWorkspace}
+              onChange={(e) => s.setUniversalWorkspace(e.target.value)}
+              placeholder="your-company"
+              autoComplete="organization"
+              className="border-stone-200"
+            />
+          </div>
+        )}
+
         {s.authMethod === "password" && (
           <PasswordForm
             email={s.email} setEmail={s.setEmail} password={s.password} setPassword={s.setPassword}
@@ -60,7 +76,7 @@ export function LoginView({
           />
         )}
 
-        <LoginFooter isUniversal={s.isUniversal} navigate={navigate} />
+        <LoginFooter isUniversal={s.isUniversal} isPlatform={s.isPlatform} navigate={navigate} />
       </div>
     </SplitAuthShell>
   )

@@ -7,18 +7,22 @@ import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate, fmtDateTime, money } from "@/lib/client/format"
 import { PageHeader, StatusBadge, DataTable, EmployeeAvatar, EmptyState, LoadingRows, type Column } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
-import { Plus, Loader2, Trash2, CalendarClock } from "lucide-react"
+import { Plus, Loader2, Trash2, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { JobDialog } from "./tenant-recruitment/job-dialog"
 import { CandidateDialog } from "./tenant-recruitment/candidate-dialog"
 import { ScheduleInterviewDialog, FeedbackDialog } from "./tenant-recruitment/interview-dialogs"
 import { STAGES, type JobRow, type AppRow, type InterviewRow } from "./tenant-recruitment/types"
 
+const PIPELINE_PAGE_SIZE = 100
+
 export function RecruitmentPage() {
   const { data: jobData, loading: jobsLoading, error, refresh } = useApi<{ total: number; jobs: JobRow[] }>("/api/v1/tenant/recruitment/jobs?pageSize=100")
-  const { data: appData, refresh: refreshApps } = useApi<{ total: number; applications: AppRow[] }>("/api/v1/tenant/recruitment/applications?pageSize=200")
+  const [page, setPage] = useState(1)
+  const { data: appData, refresh: refreshApps } = useApi<{ total: number; applications: AppRow[]; stageCounts?: Record<string, number> }>(
+    `/api/v1/tenant/recruitment/applications?page=${page}&pageSize=${PIPELINE_PAGE_SIZE}`,
+  )
   const { data: interviewData, refresh: refreshInterviews } = useApi<{ total: number; interviews: InterviewRow[] }>("/api/v1/tenant/recruitment/interviews?pageSize=100")
-  const { data: empList } = useApi<{ employees: Array<{ id: string; firstName: string; lastName: string; employeeCode: string }> }>("/api/v1/tenant/employees?pageSize=200")
 
   const [jobOpen, setJobOpen] = useState(false)
   const [candOpen, setCandOpen] = useState(false)
@@ -90,7 +94,7 @@ export function RecruitmentPage() {
                   <div key={stage} className="rounded-lg border border-stone-200 bg-white">
                     <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
                       <StatusPill status={stage} />
-                      <span className="text-xs text-stone-400 tabular-nums">{apps.length}</span>
+                      <span className="text-xs text-stone-400 tabular-nums" title={`${apps.length} shown on this page`}>{appData?.stageCounts?.[stage] ?? apps.length}</span>
                     </div>
                     <ul className="max-h-80 space-y-1.5 overflow-y-auto p-2 custom-scrollbar">
                       {apps.map((a) => (
@@ -104,13 +108,18 @@ export function RecruitmentPage() {
                           </div>
                           <div className="mt-2 flex items-center justify-between">
                             <span className="text-[10px] text-stone-400">{a.candidate.source.replace(/_/g, " ").toLowerCase()}{a._count.interviews ? ` · ${a._count.interviews} interview(s)` : ""}</span>
-                            <div className="flex gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
-                              {STAGES.filter((s) => s !== stage).slice(0, 2).map((s) => (
-                                <button key={s} onClick={() => moveStage(a, s)} className="flex h-8 min-w-8 items-center justify-center rounded bg-stone-100 px-2 text-xs font-medium text-stone-600 hover:bg-emerald-50 hover:text-emerald-700">
-                                  → {s.toLowerCase().replace(/_/g, " ")}
-                                </button>
+                            <select
+                              key={`${a.id}-${stage}`}
+                              aria-label={`Move ${a.candidate.firstName} ${a.candidate.lastName} to another stage`}
+                              defaultValue=""
+                              onChange={(e) => { const next = e.target.value; if (next) void moveStage(a, next) }}
+                              className="h-8 rounded border border-stone-200 bg-white px-1.5 text-base text-stone-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30 sm:text-xs"
+                            >
+                              <option value="">Move to…</option>
+                              {STAGES.filter((s) => s !== stage).map((s) => (
+                                <option key={s} value={s}>{s.toLowerCase().replace(/_/g, " ")}</option>
                               ))}
-                            </div>
+                            </select>
                           </div>
                           {stage === "INTERVIEW" && (
                             <button onClick={() => setInterviewOpen({ app: a })} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded bg-stone-50 py-1 text-[11px] font-medium text-stone-600 hover:bg-emerald-50 hover:text-emerald-700">
@@ -119,11 +128,27 @@ export function RecruitmentPage() {
                           )}
                         </li>
                       ))}
-                      {apps.length === 0 && <li className="py-6 text-center text-xs text-stone-300">Empty stage</li>}
+                      {apps.length === 0 && <li className="py-6 text-center text-xs text-stone-300">No one in this stage on this page</li>}
                     </ul>
                   </div>
                 )
               })}
+            </div>
+          )}
+          {appData && appData.total > PIPELINE_PAGE_SIZE && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-stone-500">
+              <span className="tabular-nums">
+                Showing {(page - 1) * PIPELINE_PAGE_SIZE + 1}–{Math.min(page * PIPELINE_PAGE_SIZE, appData.total)} of {appData.total} applications · most recently updated first
+              </span>
+              <div className="flex items-center gap-1">
+                <Button variant="outline" size="icon" className="h-8 w-8" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous applications page">
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <span className="px-2 tabular-nums">{page} / {Math.max(1, Math.ceil(appData.total / PIPELINE_PAGE_SIZE))}</span>
+                <Button variant="outline" size="icon" className="h-8 w-8" disabled={page >= Math.ceil(appData.total / PIPELINE_PAGE_SIZE)} onClick={() => setPage((p) => p + 1)} aria-label="Next applications page">
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
           )}
         </TabsContent>
@@ -145,7 +170,7 @@ export function RecruitmentPage() {
 
       <JobDialog open={jobOpen} onOpenChange={setJobOpen} onDone={refresh} />
       <CandidateDialog open={candOpen} onOpenChange={setCandOpen} jobs={jobData?.jobs || []} onDone={() => { refreshApps(); refresh() }} />
-      <ScheduleInterviewDialog interview={interviewOpen} onOpenChange={(v) => !v && setInterviewOpen(null)} employees={empList?.employees || []} onDone={() => { refreshInterviews(); refreshApps() }} />
+      <ScheduleInterviewDialog interview={interviewOpen} onOpenChange={(v) => !v && setInterviewOpen(null)} onDone={() => { refreshInterviews(); refreshApps() }} />
       <FeedbackDialog interview={feedbackOpen} onOpenChange={(v) => !v && setFeedbackOpen(null)} onDone={() => { refreshInterviews(); refreshApps() }} />
     </div>
   )

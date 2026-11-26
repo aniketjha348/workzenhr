@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
-import { employeeScope } from "@/lib/server/authorization"
+import { canManageEmployee, employeeScope } from "@/lib/server/authorization"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "performance:read")
@@ -42,9 +42,16 @@ export const POST = route(async (req) => {
   const body = await parseBody(req, createSchema)
   const employee = await db.employee.findFirst({ where: { id: body.employeeId, tenantId: tid, deletedAt: null } })
   if (!employee) throw new ApiError(404, "Employee not found")
+  if (body.employeeId !== ctx.user.employeeId && !(await canManageEmployee(ctx, body.employeeId))) {
+    throw new ApiError(403, "You can only start reviews for yourself and your team", "NO_PERMISSION")
+  }
   if (body.reviewerId) {
     const reviewer = await db.employee.findFirst({ where: { id: body.reviewerId, tenantId: tid, deletedAt: null } })
     if (!reviewer) throw new ApiError(422, "Invalid reviewer")
+    // Reviewers must be the caller or someone in their management scope.
+    if (body.reviewerId !== ctx.user.employeeId && !(await canManageEmployee(ctx, body.reviewerId))) {
+      throw new ApiError(422, "Reviewer must be you or someone in your reporting line")
+    }
   }
   const review = await db.performanceReview.create({
     data: { tenantId: tid, employeeId: body.employeeId, cycle: body.cycle, reviewerId: body.reviewerId || null, dueDate: body.dueDate || null, status: "ACTIVE" },

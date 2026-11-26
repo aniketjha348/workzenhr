@@ -4,6 +4,7 @@ import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/li
 import { hashPassword, verifyPassword } from "@/lib/server/passwords"
 import { createInvitation } from "@/lib/server/tokens"
 import { sendTransactionalEmail, tenantUrl, emailConfigured } from "@/lib/server/mailer"
+import { passwordSchema } from "@/lib/password-policy"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "team:manage")
@@ -71,8 +72,9 @@ export const POST = route(async (req) => {
   return ok({
     ok: true,
     user: { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status },
-    inviteToken: invite.token,
-    inviteExpiresAt: invite.expiresAt,
+    // The raw token is a bearer credential — only hand it back when email could
+    // not be delivered, so an admin can share the link out-of-band.
+    ...(mail.ok ? {} : { inviteToken: invite.token, inviteExpiresAt: invite.expiresAt }),
     emailSent: mail.ok,
     message: mail.ok
       ? `Invitation emailed to ${email}.`
@@ -95,6 +97,11 @@ export const PATCH = route(async (req) => {
   if (!target) throw new ApiError(404, "User not found")
   if ((body.role === "OWNER" || target.role === "OWNER") && ctx.user.role !== "OWNER") {
     throw new ApiError(403, "Only the organization Owner can manage Owner accounts", "FORBIDDEN")
+  }
+  // Resetting an admin-tier account hands over that account: Owner only.
+  const PRIVILEGED_ROLES = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN"]
+  if (body.resetPassword && PRIVILEGED_ROLES.includes(target.role) && ctx.user.role !== "OWNER") {
+    throw new ApiError(403, "Only the Owner can reset an administrator's password", "FORBIDDEN")
   }
   if (target.role === "OWNER" && body.role && body.role !== "OWNER") {
     const owners = await db.tenantUser.count({ where: { tenantId: tid, role: "OWNER", status: "ACTIVE" } })
@@ -119,21 +126,38 @@ export const PATCH = route(async (req) => {
   if (body.status === "SUSPENDED" || body.resetPassword) {
     await platformDb.authSession.deleteMany({ where: { tenantUserId: target.id } })
   }
-  await auditTenant(tid, ctx.user, "user.updated", { entityType: "TenantUser", entityId: target.id, meta: { email: target.email, ...body } })
+  // Email the reset link, exactly like the forgot-password flow. The raw token
+  // is returned only when delivery is unavailable.
+  let mail: { ok: boolean } | null = null
+  if (resetToken) {
+    const resetLink = tenantUrl(ctx.tenant.slug, `/reset-password?token=${resetToken}`)
+    mail = await sendTransactionalEmail({
+      to: target.email,
+      subject: `Reset your WorkZenHR password for ${ctx.tenant.name}`,
+      text: `Hi ${target.name},\n\n${ctx.user.name} initiated a password reset for your account.\n\nSet a new password: ${resetLink}\n\nThis link expires in 24 hours. If you weren't expecting this, contact your organization Owner.`,
+    })
+  }
+  await auditTenant(tid, ctx.user, "user.updated", { entityType: "TenantUser", entityId: target.id, meta: { email: target.email, ...body, emailSent: mail?.ok ?? null } })
+  const delivered = mail?.ok ?? false
   return ok({
     ok: true,
-    message: body.resetPassword ? `Password reset requested for ${target.email}.` : "User updated.",
-    ...(resetToken ? { resetToken } : {}),
+    message: !body.resetPassword
+      ? "User updated."
+      : delivered
+        ? `Password reset link emailed to ${target.email}.`
+        : `Password reset created, but email delivery is ${emailConfigured() ? "failing" : "not configured"} — share the reset link securely.`,
+    ...(resetToken && !delivered ? { resetToken } : {}),
+    ...(mail ? { emailSent: delivered } : {}),
   })
 })
 
-const passwordSchema = z.object({ currentPassword: z.string(), newPassword: z.string().min(8) })
+const passwordSchemaChange = z.object({ currentPassword: z.string(), newPassword: passwordSchema })
 
 export const PUT = route(async (req) => {
   const ctx = await requireTenant(req)
   const user = await db.tenantUser.findUnique({ where: { id: ctx.user.id } })
   if (!user) throw new ApiError(404, "User not found")
-  const body = await parseBody(req, passwordSchema)
+  const body = await parseBody(req, passwordSchemaChange)
   if (!verifyPassword(body.currentPassword, user.passwordHash)) throw new ApiError(409, "Current password is incorrect")
   if (body.newPassword === body.currentPassword) throw new ApiError(422, "New password must be different")
   await db.tenantUser.update({

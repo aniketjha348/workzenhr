@@ -5,13 +5,31 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 const localRoot = resolve(process.cwd(), "db", "storage")
 let s3: S3Client | null = null
 
+/** Bucket from either env name; exported so deployment config is testable. */
+export function storageBucketName(): string {
+  // `.env.production` ships S3_BUCKET; older/local templates use S3_BUCKET_NAME.
+  return process.env.S3_BUCKET_NAME || process.env.S3_BUCKET || ""
+}
+
 function s3Client(): S3Client {
-  if (!s3) s3 = new S3Client({ region: process.env.S3_REGION || process.env.AWS_REGION || "ap-south-1" })
+  if (!s3) {
+    const accessKeyId = process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID
+    const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY
+    const endpoint = process.env.S3_ENDPOINT
+    s3 = new S3Client({
+      region: process.env.S3_REGION || process.env.AWS_REGION || "ap-south-1",
+      // Static S3_* credentials win when present; otherwise the default chain
+      // (ECS task role / instance profile) supplies them.
+      ...(accessKeyId && secretAccessKey ? { credentials: { accessKeyId, secretAccessKey } } : {}),
+      // Custom endpoints (MinIO, R2, localstack) need path-style addressing.
+      ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+    })
+  }
   return s3
 }
 
 function hasS3(): boolean {
-  return !!process.env.S3_BUCKET_NAME
+  return !!storageBucketName()
 }
 
 function localPath(key: string): string {
@@ -22,7 +40,7 @@ function localPath(key: string): string {
 
 export async function putDocument(key: string, data: Buffer, mimeType: string): Promise<void> {
   if (hasS3()) {
-    await s3Client().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: key, Body: data, ContentType: mimeType }))
+    await s3Client().send(new PutObjectCommand({ Bucket: storageBucketName(), Key: key, Body: data, ContentType: mimeType }))
     return
   }
   if (process.env.NODE_ENV === "production" && process.env.ALLOW_LOCAL_DOCUMENT_STORAGE !== "true") throw new Error("S3_BUCKET_NAME is required for document storage in production")
@@ -34,7 +52,7 @@ export async function putDocument(key: string, data: Buffer, mimeType: string): 
 export async function getDocument(key: string, tenantId?: string): Promise<Buffer> {
   if (hasS3()) {
     try {
-      const result = await s3Client().send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: key }))
+      const result = await s3Client().send(new GetObjectCommand({ Bucket: storageBucketName(), Key: key }))
       if (!result.Body) throw new Error("Stored document has no body")
       return Buffer.from(await result.Body.transformToByteArray())
     } catch (error) {
@@ -47,7 +65,7 @@ export async function getDocument(key: string, tenantId?: string): Promise<Buffe
 
 export async function deleteDocument(key: string, tenantId?: string): Promise<void> {
   if (hasS3() && (key.includes("/") || process.env.ALLOW_LOCAL_DOCUMENT_STORAGE !== "true")) {
-    await s3Client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: key }))
+    await s3Client().send(new DeleteObjectCommand({ Bucket: storageBucketName(), Key: key }))
     return
   }
   await unlink(localPath(tenantId && !key.includes("/") ? `${tenantId}/${key}` : key)).catch((error: NodeJS.ErrnoException) => {

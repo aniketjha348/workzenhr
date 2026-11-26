@@ -1,5 +1,7 @@
+import { createHash, timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import { sweepSubscriptions } from "@/lib/server/subscription-lifecycle"
+import { purgeExpiredLeadPii } from "@/lib/server/lead-retention"
 
 /**
  * Maintenance sweep for an external scheduler (ECS scheduled task / cron):
@@ -7,6 +9,7 @@ import { sweepSubscriptions } from "@/lib/server/subscription-lifecycle"
  *
  * Transitions: trial/renewal due → PAST_DUE, past-due grace exhausted →
  * tenant SUSPENDED + sessions revoked, scheduled cancellations → CANCELLED.
+ * Also enforces the demo-lead PII retention window (see lead-retention.ts).
  * Idempotent; safe to run as often as every minute.
  */
 async function handle(req: Request) {
@@ -15,13 +18,18 @@ async function handle(req: Request) {
     return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 })
   }
   const supplied = req.headers.get("x-cron-secret") || ""
-  if (supplied !== secret) {
+  // Constant-time comparison over fixed-length digests (length differences
+  // must not leak through timing).
+  const expectedDigest = createHash("sha256").update(secret).digest()
+  const suppliedDigest = createHash("sha256").update(supplied).digest()
+  if (!timingSafeEqual(expectedDigest, suppliedDigest)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
   const startedAt = Date.now()
-  const result = await sweepSubscriptions()
-  return NextResponse.json({ ok: true, ...result, durationMs: Date.now() - startedAt })
+  const [result, leads] = await Promise.all([sweepSubscriptions(), purgeExpiredLeadPii()])
+  return NextResponse.json({ ok: true, ...result, leads, durationMs: Date.now() - startedAt })
 }
 
-export const GET = handle
+// Mutations only — a GET must never trigger subscription/session side effects
+// (prefetchers, link scanners and crawlers all issue GET requests).
 export const POST = handle

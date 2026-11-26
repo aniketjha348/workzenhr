@@ -32,8 +32,26 @@ import { Platform } from "react-native"
 // For Physical Device: Use LAN IP (e.g. http://192.168.1.100:3000) or production domain
 // Base URL is the API origin; every endpoint below already includes /api/v1.
 const DEV_DEFAULT_URL = Platform.OS === "android" ? "http://10.0.2.2:3000" : "http://localhost:3000"
-export let API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? DEV_DEFAULT_URL : "https://workzenhr.in")).replace(/\/+$/, "")
 const ROOT_DOMAIN = (process.env.EXPO_PUBLIC_ROOT_DOMAIN || "workzenhr.in").replace(/^https?:\/\//, "").replace(/\/+$/, "")
+const DEFAULT_PROD_URL = `https://${ROOT_DOMAIN.split(":")[0]}`
+export let API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? DEV_DEFAULT_URL : DEFAULT_PROD_URL)).replace(/\/+$/, "")
+
+// Production resolves the workspace from the real Host header, so native
+// requests must target `{slug}.{root}` — the virtual-host header is ignored
+// outside development unless the server opts in. Localhost / emulator origins
+// cannot carry a tenant subdomain, so development keeps the header transport.
+function workspaceOrigin(workspace: string): string | null {
+  if (!workspace || __DEV__) return null
+  const root = ROOT_DOMAIN.split(":")[0]
+  const explicit = process.env.EXPO_PUBLIC_API_URL
+  if (explicit) {
+    // A root-domain override still needs tenant subdomains; only a genuinely
+    // different API host (e.g. api.example.com) keeps its own origin.
+    const explicitHost = explicit.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].toLowerCase()
+    if (explicitHost !== root && explicitHost !== `www.${root}`) return null
+  }
+  return `https://${workspace.toLowerCase().trim()}.${root}`
+}
 
 let currentToken: string | null = null
 let currentWorkspace = ""
@@ -58,7 +76,8 @@ export function setAuthToken(token: string | null) {
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`
+  const origin = (currentWorkspace ? workspaceOrigin(currentWorkspace) : null) || API_BASE_URL
+  const url = `${origin}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
@@ -161,7 +180,7 @@ export const api = {
       attendanceThisMonth: { present: number; absent: number; leave: number; late: number }
       balances: Array<{ id: string; leaveTypeId?: string; leaveType: { id?: string; name: string; code: string }; entitled: number; used: number }>
       leaveRequests: Array<{ id: string; startDate: string; endDate: string; status: string; reason?: string; leaveType: { name: string } }>
-      payslips: Array<{ id: string; month: number; year: number; netPay: number; generatedAt: string; payrollRun: { period: string } }>
+      payslips: Array<{ id: string; month: number; year: number; gross: number; totalEarnings: number; totalDeductions: number; netPay: number; earnings: string; deductions: string; taxBreakup: string; generatedAt: string; payrollRun: { period: string; status: string } }>
       announcements: Array<{ id: string; title: string; content: string; createdAt: string }>
       upcomingHolidays: Array<{ id: string; name: string; date: string }>
     }>("/api/v1/tenant/ess")
@@ -199,7 +218,17 @@ export const api = {
     })
   },
 
-  // 6. Logout
+  // 6. Session introspection — validates a restored token on startup.
+  getSession: async () => {
+    return request<{
+      authenticated: boolean
+      surface: "tenant" | "platform" | null
+      user?: SessionUser
+      tenant?: SessionTenant
+    }>("/api/v1/auth/session")
+  },
+
+  // 7. Logout
   logout: async () => {
     try {
       await request("/api/v1/auth/logout", { method: "POST" })

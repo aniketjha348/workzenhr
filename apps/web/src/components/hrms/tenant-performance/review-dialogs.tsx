@@ -8,10 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { mutate, ApiClientError } from "@/lib/client/api"
+import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { Star, Loader2 } from "lucide-react"
 import type { ReviewRow } from "./types"
 
-export function NewReviewDialog({ open, onOpenChange, employees, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employees: Array<{ id: string; firstName: string; lastName: string }>; onDone: () => void }) {
+export function NewReviewDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
   const [form, setForm] = useState({ employeeId: "", cycle: `FY${new Date().getFullYear()}-H2`, dueDate: "" })
   const [working, setWorking] = useState(false)
   const submit = async () => {
@@ -34,10 +35,7 @@ export function NewReviewDialog({ open, onOpenChange, employees, onDone }: { ope
         <div className="grid gap-3.5 py-1">
           <div className="space-y-1">
             <Label>Employee</Label>
-            <Select value={form.employeeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-              <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
-              <SelectContent className="max-h-56">{employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent>
-            </Select>
+            <EmployeePicker id="review-employee" value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Search employee…" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1"><Label>Cycle</Label><Input value={form.cycle} onChange={(e) => setForm((f) => ({ ...f, cycle: e.target.value }))} className="border-stone-200" /></div>

@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   // the server boots from a minimal dependency graph without scanning the
   // full node_modules tree.
   output: "standalone",
+  // nodemailer loads transports dynamically, so keep it a runtime dependency
+  // instead of letting the server bundle rewrite its requires.
+  serverExternalPackages: ["nodemailer"],
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -29,6 +32,22 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
   },
   async headers() {
+    const isDev = process.env.NODE_ENV === "development"
+    const csp = [
+      // Fallback stays first-party only; script/style/img widen deliberately.
+      "default-src 'self'",
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https: blob:`,
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https:",
+      `connect-src 'self' ${isDev ? "http: https: ws: wss:" : "https: wss:"}`,
+      "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+      ...(isDev ? [] : ["upgrade-insecure-requests"]),
+    ].join("; ")
     return [
       {
         source: "/:path*",
@@ -39,7 +58,8 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
           { key: "X-XSS-Protection", value: "0" },
-          { key: "Content-Security-Policy", value: `default-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval' " : ""}data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' ${process.env.NODE_ENV === "production" ? "https: wss:" : "http: https: ws: wss:"};` },
+          ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" }]),
+          { key: "Content-Security-Policy", value: csp },
         ],
       },
     ];
