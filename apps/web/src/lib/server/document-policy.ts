@@ -80,8 +80,7 @@ export async function documentVisibilityWhere(ctx: TenantCtx): Promise<Prisma.Do
       tenantId,
       OR: [
         { accessLevel: "HR" },
-        { accessLevel: "SELF", employeeId: null },
-        ...(own ? [{ accessLevel: "SELF", employeeId: own }] : []),
+        ...employeeIs([own], (id) => ({ accessLevel: "SELF", ...id })),
       ],
     }
   }
