@@ -211,6 +211,7 @@ export function BillingPage() {
             const total = price * data.seats
             const estimatedWithGst = Math.round(total * 1.18)
             const overOnlineLimit = price > 0 && exceedsOnlinePaymentLimit(estimatedWithGst)
+            const requiresDirectContact = price > 0 && (cycle === "ANNUAL" || overOnlineLimit)
             const seatBlocked = p.maxEmployees > 0 && data.seats > p.maxEmployees
             return (
               <div key={p.id} className={cn("flex flex-col rounded-lg border bg-white p-4", current ? "border-emerald-600 ring-1 ring-emerald-600" : "border-stone-200")}>
@@ -234,13 +235,13 @@ export function BillingPage() {
                     </li>
                   ))}
                 </ul>
-                {!current && !seatBlocked && overOnlineLimit ? (
+                {!current && !seatBlocked && requiresDirectContact ? (
                   <Button asChild variant="outline" className="mt-4 h-9 w-full border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100">
                     <a
                       href={`mailto:support@workzenhr.in?subject=${encodeURIComponent(`WorkZenHR ${p.name} (${cycle}) — ${data.seats} seats`)}`}
                     >
                       <Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                      Contact for billing (₹1L+)
+                      {cycle === "ANNUAL" ? "Contact for annual plan" : "Contact for billing (₹1L+)"}
                     </a>
                   </Button>
                 ) : (
@@ -259,7 +260,7 @@ export function BillingPage() {
           })}
         </div>
         <p className="mt-3 text-xs text-stone-400">
-          Prices in INR, exclusive of 18% GST. Charges are computed server-side as plan price × active employees. Online Razorpay checkout is available up to {inr(MAX_ONLINE_PAYMENT_INR)} (incl. GST); larger orders are handled via direct contact.
+          Prices in INR, exclusive of 18% GST. Charges are computed server-side as plan price × active employees. Online Razorpay checkout is available for monthly plans up to {inr(MAX_ONLINE_PAYMENT_INR)} (incl. GST); annual plans and larger orders are handled via direct contact.
         </p>
       </div>
 

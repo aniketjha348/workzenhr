@@ -8,6 +8,7 @@ import { PRICING_PLANS, PRICING_MODULES } from "./data-content"
 export function PricingSection({
   billingCycle,
   setBillingCycle,
+  openDemo,
 }: {
   navigate: (to: string) => void
   billingCycle: "monthly" | "annual"
@@ -121,17 +122,32 @@ export function PricingSection({
                   ))}
                 </ul>
 
-                <Link
-                  href={`/signup?plan=${plan.key}`}
-                  className={cn(
-                    "mt-6 inline-flex h-10 w-full items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                    plan.popular
-                      ? "bg-emerald-800 text-white hover:bg-emerald-900"
-                      : "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
-                  )}
-                >
-                  {plan.cta}
-                </Link>
+                {billingCycle === "annual" && price > 0 ? (
+                  <button
+                    type="button"
+                    onClick={openDemo}
+                    className={cn(
+                      "mt-6 inline-flex h-10 w-full items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
+                      plan.popular
+                        ? "bg-emerald-800 text-white hover:bg-emerald-900"
+                        : "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
+                    )}
+                  >
+                    Contact for annual plan
+                  </button>
+                ) : (
+                  <Link
+                    href={`/signup?plan=${plan.key}`}
+                    className={cn(
+                      "mt-6 inline-flex h-10 w-full items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
+                      plan.popular
+                        ? "bg-emerald-800 text-white hover:bg-emerald-900"
+                        : "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
+                    )}
+                  >
+                    {plan.cta}
+                  </Link>
+                )}
               </div>
             )
           })}

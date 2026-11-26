@@ -61,6 +61,13 @@ export const POST = route(async (req) => {
   }
 
   const config = getRazorpayConfig()
+  if (body.billingCycle === "ANNUAL") {
+    throw new ApiError(
+      409,
+      "Annual plans are billed via direct contact. Please email support@workzenhr.in to set up annual billing.",
+      "ANNUAL_CONTACT_REQUIRED",
+    )
+  }
   if (exceedsOnlinePaymentLimit(tax.total)) {
     throw new ApiError(
       409,
