@@ -57,7 +57,7 @@ export function SiteNav({
 
         <div className="hidden shrink-0 items-center gap-4 lg:flex">
           <Link
-            href="/login"
+            href="/finder"
             className="text-[13px] font-medium text-stone-600 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
           >
             Sign in
@@ -78,7 +78,7 @@ export function SiteNav({
           className="custom-scrollbar ml-3 flex min-w-0 flex-1 items-stretch gap-3 overflow-x-auto px-1 py-1 lg:hidden"
         >
           <Link
-            href="/login"
+            href="/finder"
             className="flex shrink-0 items-center whitespace-nowrap py-2 text-[12px] font-medium text-stone-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
           >
             Sign in

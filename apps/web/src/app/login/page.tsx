@@ -1,4 +1,7 @@
+import { headers } from "next/headers"
+import { notFound } from "next/navigation"
 import AppRoot from "@/components/hrms/app-root"
+import { classifyHost, HOST_HEADER } from "@/lib/host"
 import { pageMetadata } from "@/lib/seo"
 
 export const metadata = pageMetadata({
@@ -8,6 +11,11 @@ export const metadata = pageMetadata({
   noIndex: true,
 })
 
-export default function Page() {
+export default async function Page() {
+  const h = await headers()
+  const { kind } = classifyHost(h.get(HOST_HEADER) ?? h.get("host"))
+  if (kind !== "admin" && kind !== "tenant") {
+    notFound()
+  }
   return <AppRoot initialSection="login" />
 }

@@ -177,16 +177,21 @@ describe("wave 2 audit fixes", () => {
     expect(read("apps/mobile/src/lib/api.ts")).toContain("getSession: async () =>")
   })
 
-  test("marketing /login serves universal sign-in with cross-host footer links", () => {
+  test("www host does not serve /login and routes sign-in to /finder", () => {
+    const loginPage = read("apps/web/src/app/login/page.tsx")
+    expect(loginPage).toContain('if (kind !== "admin" && kind !== "tenant")')
+    expect(loginPage).toContain("notFound()")
     const root = read("apps/web/src/components/hrms/app-root.tsx")
-    expect(root).toContain("initialSection === \"login\"")
-    const state = read("apps/web/src/components/hrms/auth/login/login-state.ts")
-    expect(state).toContain('...(mode === "universal" ? {} : { mode })')
-    expect(state).toContain("universalWorkspace")
-    expect(state).toContain("workspace: universalWorkspace.trim()")
-    const footer = read("apps/web/src/components/hrms/auth/login/login-footer.tsx")
-    expect(footer).toContain('hostUrl(WWW_HOST, "/finder")')
-    expect(footer).toContain("Not your workspace?")
+    expect(root).not.toContain('initialSection === "login"')
+    const nav = read("apps/web/src/components/hrms/landing/site-nav.tsx")
+    expect(nav).not.toContain('href="/login"')
+    expect(nav).toContain('href="/finder"')
+    const footer = read("apps/web/src/components/hrms/landing/site-footer.tsx")
+    expect(footer).not.toContain('href="/login"')
+    expect(footer).toContain('href="/finder"')
+    const loginFooter = read("apps/web/src/components/hrms/auth/login/login-footer.tsx")
+    expect(loginFooter).toContain('hostUrl(WWW_HOST, "/finder")')
+    expect(loginFooter).toContain("Not your workspace?")
   })
 
   test("directory pagination ceiling matches the UI requests", () => {

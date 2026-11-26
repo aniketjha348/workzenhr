@@ -66,7 +66,7 @@ export function SiteFooter() {
                 </li>
                 <li>
                   <Link
-                    href="/login"
+                    href="/finder"
                     className="rounded-sm hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                   >
                     Sign in
