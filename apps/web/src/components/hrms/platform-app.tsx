@@ -82,6 +82,9 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
 
   return (
     <div className="min-h-screen bg-white text-stone-900">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-emerald-500">
+        Skip to main content
+      </a>
       {/* topbar */}
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
         <div className="flex h-14 items-center justify-between px-4 lg:px-6">
@@ -154,7 +157,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
         {/* content */}
-        <main className="min-w-0 flex-1 p-4 lg:p-6">
+        <main id="main-content" className="min-w-0 flex-1 p-4 lg:p-6" tabIndex={-1}>
           {pageKey === "dashboard" && <OverviewPage go={go} />}
           {pageKey === "tenants" && (detailId
             ? <TenantDetailPage id={detailId} onBack={() => go("tenants")} />

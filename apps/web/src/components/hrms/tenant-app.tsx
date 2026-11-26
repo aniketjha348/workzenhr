@@ -150,6 +150,9 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
   return (
     <div className="min-h-screen bg-white text-stone-900">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-emerald-500">
+        Skip to main content
+      </a>
       <TenantTopbar
         tenant={tenant}
         user={user}
@@ -206,7 +209,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         </aside>
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
-        <main className="min-w-0 flex-1 p-4 lg:p-6">
+        <main id="main-content" className="min-w-0 flex-1 p-4 lg:p-6" tabIndex={-1}>
           {/* breadcrumbs */}
           <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-stone-500">
             <button onClick={() => go("dashboard")} className="hover:text-stone-900">Workspace</button>
