@@ -7,6 +7,7 @@ import { BadgeCheck, Loader2, Lock, Mail, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InvoiceHistory } from "./tenant-billing/invoice-history"
 import { MockCheckoutDialog, type MockOrder } from "./tenant-billing/mock-checkout-dialog"
+import { ContactBillingDialog, type ContactBillingTarget } from "./tenant-billing/contact-billing-dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { PageHeader, LoadingRows, EmptyState, ErrorState, StatusBadge, ConfirmDialog } from "@/components/hrms/primitives"
@@ -43,6 +44,8 @@ export function BillingPage() {
   const [confirming, setConfirming] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [contactTarget, setContactTarget] = useState<ContactBillingTarget | null>(null)
+  const session = useSessionStore((s) => s.session)
 
   if (loading && !data) return <LoadingRows rows={6} />
   if (error || !data) return <ErrorState message={error || "Failed to load billing"} onRetry={refresh} />
@@ -236,13 +239,21 @@ export function BillingPage() {
                   ))}
                 </ul>
                 {!current && !seatBlocked && requiresDirectContact ? (
-                  <Button asChild variant="outline" className="mt-4 h-9 w-full border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100">
-                    <a
-                      href={`mailto:support@workzenhr.in?subject=${encodeURIComponent(`WorkZenHR ${p.name} (${cycle}) — ${data.seats} seats`)}`}
-                    >
-                      <Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                      {cycle === "ANNUAL" ? "Contact for annual plan" : "Contact for billing (₹1L+)"}
-                    </a>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setContactTarget({
+                        planName: p.name,
+                        cycle,
+                        seats: data.seats,
+                        estimatedTotalInr: estimatedWithGst,
+                      })
+                    }
+                    className="mt-4 h-9 w-full border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100"
+                  >
+                    <Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    {cycle === "ANNUAL" ? "Contact for annual plan" : "Contact for billing (₹1L+)"}
                   </Button>
                 ) : (
                   <Button
@@ -283,6 +294,14 @@ export function BillingPage() {
         destructive
         loading={cancelling}
         onConfirm={() => { setCancelOpen(false); void cancelSubscription() }}
+      />
+      <ContactBillingDialog
+        key={contactTarget ? `${contactTarget.planName}-${contactTarget.cycle}` : "closed"}
+        target={contactTarget}
+        defaultName={session?.user?.name ?? ""}
+        defaultEmail={session?.user?.email ?? ""}
+        defaultOrgName={session?.tenant?.name ?? ""}
+        onClose={() => setContactTarget(null)}
       />
     </div>
   )
