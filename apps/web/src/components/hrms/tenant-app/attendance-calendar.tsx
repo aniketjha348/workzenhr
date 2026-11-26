@@ -1,15 +1,7 @@
 "use client"
 // Month-at-a-glance attendance calendar for ESS (works on small screens).
 import { cn } from "@/lib/utils"
-
-const STATUS_STYLE: Record<string, string> = {
-  PRESENT: "bg-emerald-100 text-emerald-800 ring-emerald-200",
-  LATE: "bg-amber-100 text-amber-800 ring-amber-200",
-  ABSENT: "bg-rose-100 text-rose-700 ring-rose-200",
-  LEAVE: "bg-sky-100 text-sky-800 ring-sky-200",
-  HALF_DAY: "bg-violet-100 text-violet-800 ring-violet-200",
-  HOLIDAY: "bg-stone-100 text-stone-500 ring-stone-200",
-}
+import { localDateInput, statusClass, statusLabel } from "@/lib/client/format"
 
 const LEGEND: Array<[string, string]> = [
   ["PRESENT", "Present"], ["LATE", "Late"], ["HALF_DAY", "Half-day"], ["LEAVE", "Leave"], ["ABSENT", "Absent"],
@@ -24,7 +16,7 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
   const firstDow = (new Date(year, month, 1).getDay() + 6) % 7
   const byDate = new Map(days.map((d) => [d.date, d.status]))
   const monthLabel = now.toLocaleDateString("en-IN", { month: "long", year: "numeric" })
-  const todayStr = now.toISOString().slice(0, 10)
+  const todayStr = localDateInput(now)
 
   return (
     <div className="rounded-lg border border-stone-200 bg-white p-5">
@@ -33,7 +25,7 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
         <div className="hidden flex-wrap gap-2 sm:flex">
           {LEGEND.map(([k, label]) => (
             <span key={k} className="inline-flex items-center gap-1 text-[10px] text-stone-500">
-              <span className={cn("h-2.5 w-2.5 rounded-sm ring-1 ring-inset", STATUS_STYLE[k])} />{label}
+              <span className={cn("h-2.5 w-2.5 rounded-sm ring-1 ring-inset", statusClass(k))} />{label}
             </span>
           ))}
         </div>
@@ -54,10 +46,10 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
           return (
             <div
               key={day}
-              title={status ? `${dateStr}: ${status.replace(/_/g, " ")}` : dateStr}
+              title={status ? `${dateStr}: ${statusLabel(status)}` : dateStr}
               className={cn(
                 "flex aspect-square items-center justify-center rounded-md text-[11px] font-medium tabular-nums ring-1 ring-inset sm:text-xs",
-                status ? STATUS_STYLE[status] || "bg-stone-50 text-stone-500 ring-stone-200"
+                status ? statusClass(status)
                   : isFuture ? "bg-white text-stone-300 ring-stone-100"
                   : isWeekend ? "bg-stone-50 text-stone-400 ring-stone-100"
                   : "bg-white text-stone-400 ring-stone-200",
@@ -72,7 +64,7 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
       <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
         {LEGEND.map(([k, label]) => (
           <span key={k} className="inline-flex items-center gap-1 text-[10px] text-stone-500">
-            <span className={cn("h-2.5 w-2.5 rounded-sm ring-1 ring-inset", STATUS_STYLE[k])} />{label}
+            <span className={cn("h-2.5 w-2.5 rounded-sm ring-1 ring-inset", statusClass(k))} />{label}
           </span>
         ))}
       </div>

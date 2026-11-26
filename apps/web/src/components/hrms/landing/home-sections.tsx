@@ -32,7 +32,7 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
             <Button
               size="lg"
               className="h-11 rounded-md bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
-              onClick={() => navigate("/signup")}
+              onClick={() => navigate("/signup?plan=STARTER")}
             >
               Start free
             </Button>

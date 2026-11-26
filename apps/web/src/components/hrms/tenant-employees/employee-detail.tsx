@@ -4,10 +4,11 @@ import { useApi } from "@/lib/client/api"
 import { fmtDate, fmtDateTime, money } from "@/lib/client/format"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { EmployeeAvatar, StatusBadge, StatCard, LoadingRows, EmptyState } from "@/components/hrms/primitives"
+import { EmployeeAvatar, StatusBadge, StatCard, LoadingRows, ErrorState } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
 import { CalendarDays, Wallet, Mail, Phone, MapPin } from "lucide-react"
 import { EmployeeFormDialog } from "./employee-form-dialog"
+import { can } from "@/lib/rbac"
 import type { EmployeeRow } from "./types"
 
 // ---------------- employee detail ----------------
@@ -35,9 +36,11 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
   const { data: desigData } = useApi<{ designations: Array<{ id: string; title: string }> }>("/api/v1/tenant/designations")
 
   if (loading) return <LoadingRows rows={8} />
-  if (error || !data) return <div className="p-6"><EmptyState title={error || "Employee not found"} /></div>
+  if (error) return <div className="p-6"><ErrorState message={error} onRetry={refresh} /></div>
+  if (!data) return <div className="p-6"><ErrorState message="Employee not found" /></div>
 
   const e = data.employee
+  const canEdit = can(role, "employees:write")
   const canSeeSalary = data.salary != null
   const att30 = data.attStats.reduce((s, a) => s + a.count, 0)
   const present30 = data.attStats.find((a) => a.status === "PRESENT" || a.status === "LATE")?.count || 0
@@ -56,9 +59,9 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
               <div className="mt-1.5 flex flex-wrap gap-1.5"><StatusBadge status={e.employmentStatus} /> <StatusBadge status={e.employmentType} label={e.employmentType.replace(/_/g, " ")} /></div>
             </div>
           </div>
-          <div className="flex gap-2">
+          {canEdit && <div className="flex gap-2">
             <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setEditOpen(true)}>Edit profile</Button>
-          </div>
+          </div>}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-stone-100 pt-4 text-sm sm:grid-cols-4">
           <div><p className="flex items-center gap-1.5 text-xs text-stone-400"><Mail className="h-3.5 w-3.5" />Email</p><p className="mt-0.5 truncate">{e.email || "—"}</p></div>
@@ -191,7 +194,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
         </TabsContent>
       </Tabs>
 
-      <EmployeeFormDialog
+      {canEdit && <EmployeeFormDialog
         open={editOpen} onOpenChange={setEditOpen} mode="edit"
         initial={{ id: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email || "", phone: e.phone || "", dob: e.dob || "", gender: e.gender || "", departmentId: deptData?.departments.find((d) => d.name === data.department?.name)?.id || "", designationId: desigData?.designations.find((d) => d.title === data.designation?.title)?.id || "", managerId: data.manager?.id || "", joiningDate: e.joiningDate, employmentStatus: e.employmentStatus, employmentType: e.employmentType, workLocation: e.workLocation || "",
           exitDate: e.exitDate || "", pan: e.pan || "", uan: e.uan || "", esiNumber: e.esiNumber || "",
@@ -199,7 +202,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
           taxRegime: e.taxRegime || "NEW", ptState: e.ptState || "" }}
         departments={deptData?.departments || []} designations={desigData?.designations || []}
         onDone={refresh}
-      />
+      />}
     </div>
   )
 }

@@ -31,18 +31,18 @@ export function FinalCta({ navigate }: { navigate: (to: string) => void }) {
               id="final-cta-heading"
               className="relative mx-auto max-w-2xl text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl"
             >
-              See your payroll run before you commit
+              Start with people ops. Add payroll when you need it.
             </h2>
             <p className="relative mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-emerald-50/85 sm:text-base">
-              Create a workspace on the free plan, invite your team and verify attendance,
-              leave and payroll on your own data.
+              Create a workspace on the free plan, invite your team and verify attendance
+              and leave on your own data. Payroll is available as a paid add-on or plan.
             </p>
 
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button
                 size="lg"
                 className="h-11 rounded-lg bg-white px-8 text-[15px] font-semibold text-emerald-800 shadow-md shadow-emerald-950/20 hover:bg-emerald-50"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
               >
                 Create free workspace <ArrowRight className="ml-2 h-4 w-4" />
               </Button>

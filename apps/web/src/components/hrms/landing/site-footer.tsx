@@ -58,10 +58,18 @@ export function SiteFooter() {
               <ul className="mt-3 space-y-2 text-sm text-stone-600">
                 <li>
                   <Link
-                    href="/signup"
+                    href="/signup?plan=STARTER"
                     className="rounded-sm hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                   >
                     Create free workspace
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/login"
+                    className="rounded-sm hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+                  >
+                    Sign in
                   </Link>
                 </li>
                 <li>

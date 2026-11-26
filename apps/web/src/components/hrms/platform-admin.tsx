@@ -47,7 +47,7 @@ export function PlatformUsersPage() {
       key: "role", header: "Role",
       render: (r) => (
         <Select value={r.role} onValueChange={(v) => changeRole(r.id, v)}>
-          <SelectTrigger className="h-8 w-[150px] border-stone-200 text-sm"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={`Role for ${r.name}`} className="h-8 w-[150px] border-stone-200 text-sm focus-visible:ring-2 focus-visible:ring-ring"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
             <SelectItem value="SUPPORT">Support Agent</SelectItem>
@@ -94,7 +94,7 @@ export function AuditLogsPage() {
   ]
   return (
     <div className="space-y-5">
-      <PageHeader title="Audit logs" description="Every privileged platform action, recorded immutably." />
+      <PageHeader title="Audit logs" description="Privileged platform actions recorded for review." />
       <DataTable columns={columns} rows={data?.logs || []} loading={loading} error={error} onRetry={refresh}
         searchKeys={(r) => `${r.actorEmail} ${r.action} ${r.tenantSlug || ""}`} pageSize={15} emptyTitle="No audit events" />
     </div>
@@ -148,9 +148,9 @@ export function PlatformSettingsPage() {
       <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
         <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight"><ShieldCheck className="h-4 w-4 text-emerald-700" />Branding & domain</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1"><Label>Brand name</Label><Input value={form.brandName} onChange={(e) => setForm({ ...form, brandName: e.target.value })} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Root domain</Label><Input value={form.rootDomain} onChange={(e) => setForm({ ...form, rootDomain: e.target.value })} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Support email</Label><Input value={form.supportEmail} onChange={(e) => setForm({ ...form, supportEmail: e.target.value })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="settings-brand-name">Brand name</Label><Input id="settings-brand-name" value={form.brandName} onChange={(e) => setForm({ ...form, brandName: e.target.value })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="settings-root-domain">Root domain</Label><Input id="settings-root-domain" value={form.rootDomain} onChange={(e) => setForm({ ...form, rootDomain: e.target.value })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="settings-support-email">Support email</Label><Input id="settings-support-email" type="email" value={form.supportEmail} onChange={(e) => setForm({ ...form, supportEmail: e.target.value })} className="border-stone-200" /></div>
         </div>
       </div>
       <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
@@ -181,7 +181,7 @@ export function PlatformSettingsPage() {
           <h3 className="text-sm font-semibold tracking-tight text-amber-900">Maintenance mode</h3>
           <p className="mt-1 text-xs text-amber-700">Blocks tenant logins during platform maintenance windows.</p>
         </div>
-        <Switch checked={form.maintenanceMode} onCheckedChange={(v) => setForm({ ...form, maintenanceMode: v })} />
+        <Switch aria-label="Maintenance mode" checked={form.maintenanceMode} onCheckedChange={(v) => setForm({ ...form, maintenanceMode: v })} />
       </div>
       <div className="flex justify-end">
         <Button onClick={save} disabled={saving} className="bg-emerald-700 hover:bg-emerald-800">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>

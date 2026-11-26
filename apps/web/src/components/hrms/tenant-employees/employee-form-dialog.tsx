@@ -1,11 +1,11 @@
 "use client"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { mutate, ApiClientError } from "@/lib/client/api"
 import { Loader2 } from "lucide-react"
 import { EmployeePicker } from "@/components/hrms/employee-picker"
@@ -20,11 +20,12 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
 }) {
   const [form, setForm] = useState<EmpFormData>({ ...emptyForm, ...initial })
   const [saving, setSaving] = useState(false)
-  const [lastId, setLastId] = useState<string | undefined>(undefined)
-  if (open && initial?.id !== lastId) {
-    setLastId(initial?.id)
-    setForm({ ...emptyForm, ...initial } as EmpFormData)
-  }
+
+  // Reset on the closed → open transition (not during render).
+  useEffect(() => {
+    if (!open) return
+    void Promise.resolve().then(() => setForm({ ...emptyForm, ...initial } as EmpFormData))
+  }, [open, initial?.id])
 
   const set = (k: keyof EmpFormData, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -60,9 +61,12 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>{mode === "create" ? "Add employee" : `Edit — ${initial?.firstName} ${initial?.lastName}`}</DialogTitle></DialogHeader>
-        <div className="grid gap-3.5 py-1 sm:grid-cols-2">
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{mode === "create" ? "Add employee" : `Edit — ${initial?.firstName} ${initial?.lastName}`}</DialogTitle>
+          <DialogDescription>{mode === "create" ? "Add a person to your organization's directory." : "Update this employee's profile details."}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-3.5 py-1 sm:grid-cols-2">
           <p className="col-span-full text-xs font-semibold uppercase tracking-wider text-stone-500">Personal details</p>
           <div className="space-y-1"><Label htmlFor="emp-first-name">First name *</Label><Input id="emp-first-name" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className="border-stone-200" /></div>
           <div className="space-y-1"><Label htmlFor="emp-last-name">Last name *</Label><Input id="emp-last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className="border-stone-200" /></div>
@@ -127,7 +131,7 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
             </Select>
           </div>
           <div className="space-y-1"><Label htmlFor="emp-pt">PT state code</Label><Input id="emp-pt" value={form.ptState} onChange={(e) => set("ptState", e.target.value.toUpperCase())} className="border-stone-200" placeholder="KA / MH / WB" maxLength={2} /></div>
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
           <Button onClick={submit} disabled={saving || !form.firstName || !form.lastName || !form.email || !form.joiningDate} className="bg-emerald-700 hover:bg-emerald-800">

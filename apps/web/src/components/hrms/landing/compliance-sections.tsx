@@ -76,7 +76,7 @@ export function FullComplianceSection({
               <Button
                 type="button"
                 size="lg"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
                 className="h-11 bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
               >
                 Start free
@@ -181,7 +181,7 @@ export function FullComplianceSection({
               </Button>
               <Button
                 type="button"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
                 className="bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
               >
                 Create free workspace

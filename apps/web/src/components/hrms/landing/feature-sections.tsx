@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Check, Lock, ShieldCheck, Users, UserCheck, Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -84,6 +84,7 @@ export function FullFeaturesSection({
 }) {
   const [activeTab, setActiveTab] = useState<(typeof SHOWCASE_TABS)[number]["id"]>("payroll-run")
   const [category, setCategory] = useState<Category>("all")
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
 
   const allModules = [...LARGE_FEATURES, ...MEDIUM_FEATURES]
   const visibleModules =
@@ -109,7 +110,7 @@ export function FullFeaturesSection({
               <Button
                 type="button"
                 size="lg"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
                 className="h-11 bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
               >
                 Start free
@@ -139,18 +140,20 @@ export function FullFeaturesSection({
                 aria-orientation="horizontal"
                 onKeyDown={(e) => {
                   const idx = SHOWCASE_TABS.findIndex((t) => t.id === activeTab)
-                  if (e.key === "ArrowRight") {
+                  const nextId =
+                    e.key === "ArrowRight"
+                      ? SHOWCASE_TABS[(idx + 1) % SHOWCASE_TABS.length].id
+                      : e.key === "ArrowLeft"
+                        ? SHOWCASE_TABS[(idx - 1 + SHOWCASE_TABS.length) % SHOWCASE_TABS.length].id
+                        : e.key === "Home"
+                          ? SHOWCASE_TABS[0].id
+                          : e.key === "End"
+                            ? SHOWCASE_TABS[SHOWCASE_TABS.length - 1].id
+                            : null
+                  if (nextId) {
                     e.preventDefault()
-                    setActiveTab(SHOWCASE_TABS[(idx + 1) % SHOWCASE_TABS.length].id)
-                  } else if (e.key === "ArrowLeft") {
-                    e.preventDefault()
-                    setActiveTab(SHOWCASE_TABS[(idx - 1 + SHOWCASE_TABS.length) % SHOWCASE_TABS.length].id)
-                  } else if (e.key === "Home") {
-                    e.preventDefault()
-                    setActiveTab(SHOWCASE_TABS[0].id)
-                  } else if (e.key === "End") {
-                    e.preventDefault()
-                    setActiveTab(SHOWCASE_TABS[SHOWCASE_TABS.length - 1].id)
+                    setActiveTab(nextId)
+                    tabRefs.current[nextId]?.focus()
                   }
                 }}
                 className="flex flex-wrap gap-1.5"
@@ -161,6 +164,7 @@ export function FullFeaturesSection({
                     <button
                       key={tab.id}
                       id={`tab-${tab.id}`}
+                      ref={(el) => { tabRefs.current[tab.id] = el }}
                       role="tab"
                       type="button"
                       aria-selected={selected}
@@ -182,49 +186,57 @@ export function FullFeaturesSection({
               <p className="text-xs text-stone-600">{currentTab.caption}</p>
             </div>
 
-            <div role="tabpanel" id={`panel-${currentTab.id}`} aria-labelledby={`tab-${currentTab.id}`}>
-            {currentTab.mobile ? (
-              <div className="mt-5 flex justify-center rounded-xl bg-stone-50/80 py-8">
-                <div className="w-full max-w-[300px] overflow-hidden rounded-[2rem] border-4 border-emerald-900 bg-white shadow-xl shadow-emerald-950/15">
-                  <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-5 py-2.5 text-[11px] font-medium text-stone-600">
-                    <span>{currentTab.url}</span>
-                    <span className="text-emerald-800">Live</span>
+            {SHOWCASE_TABS.map((tab) => (
+              <div
+                key={tab.id}
+                role="tabpanel"
+                id={`panel-${tab.id}`}
+                aria-labelledby={`tab-${tab.id}`}
+                hidden={tab.id !== activeTab}
+              >
+                {tab.mobile ? (
+                  <div className="mt-5 flex justify-center rounded-xl bg-stone-50/80 py-8">
+                    <div className="w-full max-w-[300px] overflow-hidden rounded-[2rem] border-4 border-emerald-900 bg-white shadow-xl shadow-emerald-950/15">
+                      <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-5 py-2.5 text-[11px] font-medium text-stone-600">
+                        <span>{tab.url}</span>
+                        <span className="text-emerald-800">Sample screenshot</span>
+                      </div>
+                      <img
+                        src={tab.src}
+                        alt={tab.alt}
+                        width={300}
+                        height={600}
+                        loading="lazy"
+                        className="block w-full"
+                      />
+                    </div>
                   </div>
-                  <img
-                    src={currentTab.src}
-                    alt={currentTab.alt}
-                    width={300}
-                    height={600}
-                    loading="lazy"
-                    className="block w-full"
-                  />
-                </div>
+                ) : (
+                  <div className="mt-5 overflow-hidden rounded-xl border border-stone-200 bg-white">
+                    <div className="flex items-center gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                      </div>
+                      <div className="mx-auto flex items-center gap-1.5 rounded border border-stone-200 bg-white px-3 py-0.5">
+                        <Lock className="h-3 w-3 text-emerald-800" />
+                        <span className="font-mono text-[11px] text-stone-500">{tab.url}</span>
+                      </div>
+                      <div className="hidden w-10 sm:block" aria-hidden="true" />
+                    </div>
+                    <img
+                      src={tab.src}
+                      alt={tab.alt}
+                      width={1280}
+                      height={720}
+                      loading="lazy"
+                      className="block max-h-[520px] w-full object-contain object-top"
+                    />
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="mt-5 overflow-hidden rounded-xl border border-stone-200 bg-white">
-                <div className="flex items-center gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                  </div>
-                  <div className="mx-auto flex items-center gap-1.5 rounded border border-stone-200 bg-white px-3 py-0.5">
-                    <Lock className="h-3 w-3 text-emerald-800" />
-                    <span className="font-mono text-[11px] text-stone-500">{currentTab.url}</span>
-                  </div>
-                  <div className="hidden w-10 sm:block" aria-hidden="true" />
-                </div>
-                <img
-                  src={currentTab.src}
-                  alt={currentTab.alt}
-                  width={1280}
-                  height={720}
-                  loading="lazy"
-                  className="block max-h-[520px] w-full object-contain object-top"
-                />
-              </div>
-            )}
-            </div>
+            ))}
           </div>
         </div>
 
@@ -339,7 +351,7 @@ export function FullFeaturesSection({
               </Button>
               <Button
                 type="button"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
                 className="bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
               >
                 Create free workspace

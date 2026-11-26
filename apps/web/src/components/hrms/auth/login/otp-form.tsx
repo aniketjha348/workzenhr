@@ -83,7 +83,7 @@ export function OtpForm({
                         setOtpSent(false)
                         setError(null)
                       }}
-                      className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                      className="rounded-sm text-[11px] font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       Change
                     </button>
@@ -104,7 +104,7 @@ export function OtpForm({
                         setOtpCode(simulatedOtp)
                         setError(null)
                       }}
-                      className="rounded bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-300"
+                      className="rounded bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       Fill Code
                     </button>
@@ -156,7 +156,7 @@ export function OtpForm({
                       setOtpSent(false)
                       setOtpCode("")
                     }}
-                    className="hover:text-stone-800"
+                    className="rounded-sm hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     ← Back
                   </button>
@@ -167,7 +167,7 @@ export function OtpForm({
                       type="button"
                       onClick={handleSendOtp}
                       disabled={submitting}
-                      className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                      className="inline-flex items-center gap-1 rounded-sm font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       <RefreshCw className="h-3 w-3" /> Resend OTP
                     </button>

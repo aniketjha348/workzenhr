@@ -177,7 +177,7 @@ export function PlansPage() {
           </div>
         ))}
       </div>
-      <PlanDialog plan={edit} open={!!edit || createOpen} onOpenChange={(v) => { if (!v) { setEdit(null); setCreateOpen(false) } }} onDone={refresh} />
+      <PlanDialog key={edit?.id ?? "new"} plan={edit} open={!!edit || createOpen} onOpenChange={(v) => { if (!v) { setEdit(null); setCreateOpen(false) } }} onDone={refresh} />
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(v) => !v && setDeleteTarget(null)}

@@ -2,7 +2,7 @@
 import { useApi } from "@/lib/client/api"
 import { fmtDate, money, periodLabel } from "@/lib/client/format"
 import { Button } from "@/components/ui/button"
-import { LoadingRows, EmptyState } from "@/components/hrms/primitives"
+import { LoadingRows, ErrorState } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
 import { Printer, ArrowLeft, FileText } from "lucide-react"
 import type { PayslipData } from "./types"
@@ -94,11 +94,12 @@ function StatutoryBreakdown({ tb }: { tb: Record<string, Record<string, unknown>
 }
 
 export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: string; payslipId: string; onBack: () => void; role: string }) {
-  const { data, loading, error } = useApi<PayslipData>(`/api/v1/tenant/payroll/runs/${runId}/payslips/${payslipId}`)
+  const { data, loading, error, refresh } = useApi<PayslipData>(`/api/v1/tenant/payroll/runs/${runId}/payslips/${payslipId}`)
   const isEmployee = role === "EMPLOYEE"
 
   if (loading) return <LoadingRows rows={6} />
-  if (error || !data) return <div className="p-6"><EmptyState title={error || "Payslip unavailable"} description={isEmployee ? "You can only view your own payslips." : undefined} /></div>
+  if (error) return <div className="p-6"><ErrorState message={error} onRetry={refresh} /></div>
+  if (!data) return <div className="p-6"><ErrorState message={isEmployee ? "You can only view your own payslips." : "Payslip unavailable"} /></div>
 
   const p = data.payslip
   return (

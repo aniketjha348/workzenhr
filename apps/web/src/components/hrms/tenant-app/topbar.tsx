@@ -16,7 +16,7 @@ export function TenantTopbar({
   notifications: Array<{ id: string; title: string; body: string | null; readAt: string | null; createdAt: string }>
   notifOpen: boolean
   sidebarOpen: boolean
-  onToggleSidebar: () => void
+  onToggleSidebar: (toggleRef: HTMLButtonElement | null) => void
   onGoDashboard: () => void
   onSearch: () => void
   onToggleNotif: () => void
@@ -25,6 +25,15 @@ export function TenantTopbar({
   onLogout: () => void
 }) {
   const notifRef = useRef<HTMLDivElement>(null)
+  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
+  const notifTriggerRef = useRef<HTMLButtonElement>(null)
+  const notifDialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!notifOpen) return
+    notifDialogRef.current?.focus()
+    return () => { notifTriggerRef.current?.focus() }
+  }, [notifOpen])
 
   useEffect(() => {
     if (!notifOpen) return
@@ -44,7 +53,7 @@ export function TenantTopbar({
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
       <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
         <div className="flex items-center gap-3">
-          <button className="flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100 lg:hidden" onClick={onToggleSidebar} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>
+          <button ref={(el) => { sidebarToggleRef.current = el }} className="flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100 lg:hidden" onClick={(e) => onToggleSidebar(e.currentTarget)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>
             {sidebarOpen ? <X className="h-5 w-5 text-stone-600" aria-hidden /> : <Menu className="h-5 w-5 text-stone-600" aria-hidden />}
           </button>
           <button onClick={onGoDashboard} className="-mx-1.5 flex min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-stone-100">
@@ -67,12 +76,12 @@ export function TenantTopbar({
           </button>
 
           <div className="relative" ref={notifRef}>
-            <button className="relative flex h-9 w-9 max-lg:h-11 max-lg:w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100" onClick={onToggleNotif} aria-label="Notifications" aria-expanded={notifOpen} aria-haspopup="dialog">
+            <button ref={notifTriggerRef} className="relative flex h-9 w-9 max-lg:h-11 max-lg:w-11 items-center justify-center rounded-md transition-colors hover:bg-stone-100" onClick={onToggleNotif} aria-label="Notifications" aria-expanded={notifOpen} aria-haspopup="dialog">
               <Bell className="h-5 w-5 text-stone-600" aria-hidden />
               {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold tabular-nums text-white">{unread}</span>}
             </button>
             {notifOpen && (
-              <div role="dialog" aria-label="Notifications" className="absolute right-0 top-11 z-40 w-80 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-md">
+              <div ref={notifDialogRef} role="dialog" aria-label="Notifications" tabIndex={-1} className="absolute right-0 top-11 z-40 w-80 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-md outline-none">
                 <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
                   <p className="text-sm font-semibold">Notifications</p>
                   {unread > 0 && <button className="text-xs font-medium text-emerald-700 hover:underline" onClick={onMarkAllRead}>Mark all read</button>}

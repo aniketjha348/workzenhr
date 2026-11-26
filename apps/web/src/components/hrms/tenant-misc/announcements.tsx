@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Textarea } from "@/components/ui/textarea"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate } from "@/lib/client/format"
-import { PageHeader, LoadingRows, EmptyState, ConfirmDialog } from "@/components/hrms/primitives"
+import { PageHeader, LoadingRows, EmptyState, ErrorState, ConfirmDialog } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
 import { Megaphone, Plus, Trash2, Loader2 } from "lucide-react"
 
@@ -26,7 +26,7 @@ export function AnnouncementsPage({ role }: { role: string }) {
       <PageHeader title="Announcements" description="Company-wide and department communications." breadcrumbs={["Communicate", "Announcements"]}
         actions={canManage && <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New announcement</Button>} />
 
-      {loading ? <LoadingRows rows={5} /> : error ? <EmptyState title={error} /> : (
+      {loading ? <LoadingRows rows={5} /> : error ? <ErrorState message={error} onRetry={refresh} /> : (
         <div className="grid gap-4 lg:grid-cols-2">
           {data?.announcements.map((a) => (
             <div key={a.id} className="group rounded-xl border border-stone-200 bg-white p-5">

@@ -107,3 +107,30 @@ export async function mutate<T = { ok: boolean; message?: string }>(
 export async function upload<T = { ok: boolean; message?: string }>(path: string, formData: FormData): Promise<T> {
   return api<T>(path, { method: "POST", body: formData })
 }
+
+/**
+ * Download a file through `api()` so sandbox requests carry the virtual-host
+ * header (a plain <a href>/window.open URL cannot set it and resolves against
+ * the www host). The blob URL is revoked once the browser has started the
+ * download. Pass `openInNewTab` for documents meant to be viewed inline.
+ */
+export async function downloadViaApi(path: string, filename: string, openInNewTab = false): Promise<void> {
+  const vHost = currentVirtualHost()
+  const res = await fetch(path, {
+    headers: vHost ? { [HOST_HEADER]: vHost } : {},
+  })
+  if (!res.ok) throw new ApiClientError(res.status, `Download failed (${res.status})`)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement("a")
+  anchor.href = url
+  if (!openInNewTab) anchor.download = filename
+  if (openInNewTab) {
+    anchor.target = "_blank"
+    anchor.rel = "noopener noreferrer"
+  }
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

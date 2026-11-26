@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { useApi, mutate, ApiClientError } from "@/lib/client/api"
+import { useApi, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { can } from "@/lib/rbac"
 import { fmtDate, localDateInput } from "@/lib/client/format"
@@ -34,6 +34,8 @@ export function AttendancePage() {
   const canMark = can(role, "attendance:write")
   const [date, setDate] = useState(() => localDateInput())
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
+  // Marks are keyed by date + employee so unsaved edits can never be applied
+  // to a different day after the date input changes.
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [dept, setDept] = useState("")
@@ -55,12 +57,30 @@ export function AttendancePage() {
     ? `/api/v1/tenant/attendance/export?from=${range.from}&to=${range.to}`
     : `/api/v1/tenant/attendance/export?date=${date}`
 
+  const markKey = (employeeId: string) => `${date}:${employeeId}`
   const dirty = Object.keys(marks).length > 0
+  const changeDate = (next: string) => {
+    if (dirty && !window.confirm("You have unsaved attendance changes. Changing the date will discard them. Continue?")) return
+    setMarks({})
+    setDate(next)
+  }
+  const toggleRange = () => {
+    if (dirty && !window.confirm("You have unsaved attendance changes. Switching views will discard them. Continue?")) return
+    setMarks({})
+    setRange(range ? null : { from: localDateInput(new Date(Date.now() - 14 * 86_400_000)), to: localDateInput() })
+  }
+  const exportCsv = async () => {
+    try {
+      await downloadViaApi(exportUrl, range ? `attendance-${range.from}-to-${range.to}.csv` : `attendance-${date}.csv`)
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Export failed")
+    }
+  }
 
   const saveMarks = async () => {
     setSaving(true)
     try {
-      const payload = Object.entries(marks).map(([employeeId, status]) => ({ employeeId, status }))
+      const payload = Object.entries(marks).map(([key, status]) => ({ employeeId: key.slice(date.length + 1), status }))
       const res = await mutate<{ message: string; updated: number }>("/api/v1/tenant/attendance", "POST", { date, marks: payload })
       toast.success(res.message || `Marked ${res.updated} employees`)
       setMarks({})
@@ -76,8 +96,8 @@ export function AttendancePage() {
     {
       key: "status", header: "Status", sortValue: (r) => r.status,
       render: (r) => canMark ? (
-        <Select value={marks[r.employeeId] || r.status} onValueChange={(v) => setMarks((m) => ({ ...m, [r.employeeId]: v }))}>
-          <SelectTrigger className={`h-8 w-[130px] border-stone-200 text-xs ${marks[r.employeeId] && marks[r.employeeId] !== r.status ? "border-emerald-500 ring-1 ring-emerald-500" : ""}`}>
+        <Select value={marks[markKey(r.employeeId)] || r.status} onValueChange={(v) => setMarks((m) => ({ ...m, [markKey(r.employeeId)]: v }))}>
+          <SelectTrigger className={`h-8 w-[130px] border-stone-200 text-xs ${marks[markKey(r.employeeId)] && marks[markKey(r.employeeId)] !== r.status ? "border-emerald-500 ring-1 ring-emerald-500" : ""}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -115,11 +135,11 @@ export function AttendancePage() {
         breadcrumbs={["Time", "Attendance"]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {!range && <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-9 w-40 border-stone-200" aria-label="Attendance date" />}
-            <Button variant={range ? "default" : "outline"} size="sm" className={range ? "" : "border-stone-200"} onClick={() => setRange(range ? null : { from: localDateInput(new Date(Date.now() - 14 * 86_400_000)), to: localDateInput() })}>
+            {!range && <Input type="date" value={date} onChange={(e) => changeDate(e.target.value)} className="h-9 w-40 border-stone-200" aria-label="Attendance date" />}
+            <Button variant={range ? "default" : "outline"} size="sm" className={range ? "" : "border-stone-200"} onClick={toggleRange}>
               <CalendarRange className="mr-1.5 h-4 w-4" />{range ? "Back to daily" : "Range report"}
             </Button>
-            <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.open(exportUrl, "_blank")} aria-label="Export attendance CSV"><Download className="mr-1.5 h-4 w-4" />CSV</Button>
+            <Button variant="outline" size="sm" className="border-stone-200" onClick={exportCsv} aria-label="Export attendance CSV"><Download className="mr-1.5 h-4 w-4" />CSV</Button>
           </div>
         }
       />

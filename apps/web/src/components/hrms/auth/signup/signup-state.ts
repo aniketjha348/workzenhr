@@ -17,7 +17,7 @@ export function useSignupState({ navigate }: UseSignupStateArgs) {
       const p = fromHash || fromSearch
       if (p && ["STARTER", "PROFESSIONAL", "BUSINESS"].includes(p)) return p
     }
-    return "PROFESSIONAL"
+    return "STARTER"
   })
   const [orgName, setOrgName] = useState("")
   const [slug, setSlug] = useState("")
@@ -60,6 +60,7 @@ export function useSignupState({ navigate }: UseSignupStateArgs) {
   // Debounced live slug check
   useEffect(() => {
     if (!slug) return
+    void Promise.resolve().then(() => setSlugState({ checking: true, available: null, error: null }))
     const t = setTimeout(async () => {
       try {
         const res = await api<{ available: boolean; error: string | null; subdomain?: string }>(

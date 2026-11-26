@@ -178,7 +178,7 @@ export function ComparisonSection({
               )}
               <Button
                 type="button"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
                 className="bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
               >
                 Create free workspace

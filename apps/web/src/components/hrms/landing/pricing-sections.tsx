@@ -181,6 +181,7 @@ export function PricingSection({
             <h2 className="text-lg font-semibold text-stone-900">Every plan is a bundle of modules</h2>
             <p className="mt-1 text-sm text-stone-600">
               Each module has a transparent per-employee price. A plan costs the exact sum of its modules — no hidden tiers or paywalled basics.
+              {billingCycle === "annual" && " Prices below show the annual-equivalent monthly rate (annual price ÷ 12)."}
             </p>
           </div>
           <div className="mt-7 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -189,7 +190,9 @@ export function PricingSection({
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-sm font-semibold text-stone-900">{m.name}</p>
                   <p className="shrink-0 font-mono text-xs font-semibold text-emerald-800">
-                    {m.priceMonthly === 0 ? "Included" : `₹${m.priceMonthly}/emp`}
+                    {m.priceMonthly === 0
+                      ? "Included"
+                      : `₹${billingCycle === "annual" ? (m.priceMonthly * 10 / 12).toFixed(2) : m.priceMonthly}/emp`}
                   </p>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{m.tagline}</p>
@@ -205,7 +208,7 @@ export function PricingSection({
         </div>
 
         <p className="mt-6 text-xs text-stone-500">
-          All prices in INR, exclusive of 18% GST (added at checkout with a GST invoice). Annual plans are billed once per year. Paid plans start with a 14-day trial.
+          All prices in INR, exclusive of 18% GST (added at checkout with a GST invoice). Annual plans are billed once per year. Starter is free forever for up to 10 employees.
         </p>
       </div>
     </section>

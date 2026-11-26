@@ -89,7 +89,7 @@ export function OnboardingAndTrustSection({ navigate }: { navigate: (to: string)
             <Button
               size="sm"
               className="shrink-0 bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
-              onClick={() => navigate("/signup")}
+              onClick={() => navigate("/signup?plan=STARTER")}
             >
               Start free
             </Button>

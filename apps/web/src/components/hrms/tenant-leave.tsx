@@ -24,12 +24,17 @@ interface LeaveReqRow {
 
 const LEAVE_PAGE_SIZE = 20
 
-export function LeavePage({ role, employeeId }: { role: string; employeeId: string | null }) {
+export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: string; employeeId: string | null; initialStatus?: string | null; focusId?: string }) {
   const canApprove = can(role, "leave:approve")
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
-  const [status, setStatus] = useState("ALL")
+  const [status, setStatus] = useState(() => (initialStatus && ["PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(initialStatus) ? initialStatus : "ALL"))
+  const [applyOpen, setApplyOpen] = useState(false)
+  const [decision, setDecision] = useState<{ row: LeaveReqRow; action: "approve" | "reject" } | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<LeaveReqRow | null>(null)
+  const [note, setNote] = useState("")
+  const [working, setWorking] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(1) }, 300)
@@ -49,11 +54,18 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
   const { data: types } = useApi<{ leaveTypes: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }> }>("/api/v1/tenant/leave-types")
   const { data: holidays } = useApi<{ holidays: Array<{ id: string; name: string; date: string; type: string }> }>("/api/v1/tenant/holidays?year=" + new Date().getFullYear())
 
-  const [applyOpen, setApplyOpen] = useState(false)
-  const [decision, setDecision] = useState<{ row: LeaveReqRow; action: "approve" | "reject" } | null>(null)
-  const [cancelTarget, setCancelTarget] = useState<LeaveReqRow | null>(null)
-  const [note, setNote] = useState("")
-  const [working, setWorking] = useState(false)
+  // Deep links from the dashboard carry a request id: open its decision dialog
+  // once the paged list has loaded, or fall back to highlighting the row.
+  useEffect(() => {
+    if (!focusId || !data?.requests.length) return
+    const row = data.requests.find((r) => r.id === focusId)
+    if (!row) return
+    if (canApprove && row.status === "PENDING" && row.employee.id !== employeeId) {
+      void Promise.resolve().then(() => { setDecision({ row, action: "approve" }); setNote("") })
+    } else {
+      document.getElementById(`leave-request-${focusId}`)?.scrollIntoView({ block: "center" })
+    }
+  }, [focusId, data?.requests, canApprove, employeeId])
 
   const apply = async (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }): Promise<boolean> => {
     try {
@@ -158,7 +170,7 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
       )}
 
       <DataTable
-        columns={columns} rows={data?.requests || []} loading={loading} error={error} onRetry={refresh}
+        columns={columns.map((col) => col.key === "employee" ? { ...col, render: (r: LeaveReqRow) => <div id={`leave-request-${r.id}`}>{col.render(r)}</div> } : col)} rows={data?.requests || []} loading={loading} error={error} onRetry={refresh}
         server={{
           total: data?.total ?? 0,
           page,
@@ -190,7 +202,7 @@ export function LeavePage({ role, employeeId }: { role: string; employeeId: stri
                 <p className="mt-0.5 text-xs text-stone-500">{decision.row.days} day(s) · {fmtDate(decision.row.startDate)} → {fmtDate(decision.row.endDate)}</p>
                 {decision.row.reason && <p className="mt-1 text-xs text-stone-500">Reason: {decision.row.reason}</p>}
               </div>
-              <div className="space-y-1"><Label>Note to employee (optional)</Label><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" /></div>
+              <div className="space-y-1"><Label htmlFor="leave-decision-note">Note to employee (optional)</Label><Textarea id="leave-decision-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" /></div>
             </div>
           )}
           <DialogFooter>

@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate, fmtDateTime, money } from "@/lib/client/format"
 import { PageHeader, StatusBadge, ConfirmDialog, LoadingRows, ErrorState, EmptyState } from "@/components/hrms/primitives"
-import { ArrowLeft, Ban, CircleCheck, Trash2, RotateCcw, KeyRound, ExternalLink } from "lucide-react"
+import { ArrowLeft, Ban, CircleCheck, Trash2, RotateCcw, KeyRound, ExternalLink, Copy, Phone, MessageCircle, Mail } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 // ---------------- tenant detail ----------------
 interface TenantDetail {
@@ -28,6 +29,7 @@ interface TenantDetail {
 export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, loading, error, refresh } = useApi<TenantDetail>(`/api/v1/platform/tenants/${id}`)
   const [confirm, setConfirm] = useState<{ action: string; title: string; description: string; destructive?: boolean; userId?: string } | null>(null)
+  const [resetToken, setResetToken] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
 
   const runAction = async () => {
@@ -42,7 +44,7 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
       } else {
         const res = await mutate<{ message?: string; resetToken?: string }>(`/api/v1/platform/tenants/${id}/actions`, "POST", { action: confirm.action, userId: confirm.userId })
         if (res.resetToken) {
-          toast.success("Access reset", { description: `${res.message} Token: ${res.resetToken}`, duration: 15000 })
+          setResetToken(res.resetToken)
         } else {
           toast.success(res.message || "Done")
         }
@@ -127,7 +129,7 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
                       href={`tel:+91${t.leadMetadata.ownerPhone}`}
                       className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-sm hover:bg-stone-50"
                     >
-                      📞 Call (+91 {t.leadMetadata.ownerPhone})
+                      <Phone className="h-3.5 w-3.5" aria-hidden /> Call (+91 {t.leadMetadata.ownerPhone})
                     </a>
                   ) : null}
                   {t.leadMetadata.ownerPhone ? (
@@ -137,14 +139,14 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"
                     >
-                      💬 WhatsApp Lead
+                      <MessageCircle className="h-3.5 w-3.5" aria-hidden /> WhatsApp lead
                     </a>
                   ) : null}
                   <a
                     href={`mailto:${t.ownerEmail}?subject=${encodeURIComponent(`Special Upgrade Offer for ${t.name} on WorkZenHR`)}`}
                     className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-stone-800"
                   >
-                    ✉️ Email Upgrade Offer
+                    <Mail className="h-3.5 w-3.5" aria-hidden /> Email upgrade offer
                   </a>
                 </div>
               </div>
@@ -246,6 +248,19 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
         title={confirm?.title || ""} description={confirm?.description}
         confirmLabel={confirm?.action} destructive={confirm?.destructive} loading={working} onConfirm={runAction}
       />
+      <Dialog open={!!resetToken} onOpenChange={(v) => { if (!v) setResetToken(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Access reset</DialogTitle>
+            <DialogDescription>Copy this one-time token now. It will not be shown again after you close this dialog.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <code className="block break-all rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">{resetToken}</code>
+            <Button variant="outline" size="sm" onClick={() => { if (resetToken) void navigator.clipboard.writeText(resetToken); toast.success("Token copied") }}><Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden />Copy token</Button>
+          </div>
+          <DialogFooter><Button onClick={() => setResetToken(null)}>I have saved this token</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

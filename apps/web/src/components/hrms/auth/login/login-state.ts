@@ -36,7 +36,6 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [workspaceName, setWorkspaceName] = useState<string | null>(null)
-  const [emailHint, setEmailHint] = useState<string | null>(null)
   const emailRef = useRef<HTMLInputElement | null>(null)
 
   const isPlatform = mode === "platform"
@@ -49,38 +48,40 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
     exists: boolean
     status: string | null
     name: string | null
+    error: string | null
   }>({
     loaded: !isTenant || !workspaceSlug,
     exists: true,
     status: null,
     name: null,
+    error: null,
   })
 
   // Resolve display name and existence for the tenant workspace
   useEffect(() => {
     if (!isTenant || !workspaceSlug) return
     let active = true
-    api<{ available: boolean; workspaceName: string | null; workspaceStatus: string | null; emailHint?: string | null }>(
+    api<{ available: boolean; workspaceName: string | null; workspaceStatus: string | null }>(
       `/api/v1/auth/slugs/${encodeURIComponent(workspaceSlug)}`
     )
       .then((r) => {
         if (!active) return
         if (r.available) {
           // Slug is available -> meaning workspace does NOT exist
-          setTenantResolution({ loaded: true, exists: false, status: null, name: null })
+          setTenantResolution({ loaded: true, exists: false, status: null, name: null, error: null })
         } else {
           setTenantResolution({
             loaded: true,
             exists: true,
             status: r.workspaceStatus,
             name: r.workspaceName,
+            error: null,
           })
           if (r.workspaceName) setWorkspaceName(r.workspaceName)
-          if (isTenant && r.emailHint) setEmailHint(r.emailHint)
         }
       })
       .catch(() => {
-        if (active) setTenantResolution({ loaded: true, exists: true, status: null, name: null })
+        if (active) setTenantResolution({ loaded: true, exists: false, status: null, name: null, error: "Could not verify this workspace. Check your connection and try again." })
       })
     return () => {
       active = false
@@ -202,7 +203,7 @@ export function useLoginState({ navigate, mode, workspaceSlug }: UseLoginStateAr
     universalWorkspace, setUniversalWorkspace,
     otpIdentifier, setOtpIdentifier, otpChannel, otpSent, setOtpSent, otpCode, setOtpCode,
     otpDestination, simulatedOtp, otpCountdown,
-    submitting, error, setError, workspaceName, emailHint, emailRef,
+    submitting, error, setError, workspaceName, emailRef,
     isPlatform, isTenant, isUniversal, isProduction, tenantResolution,
     submitPassword, handleSendOtp, handleVerifyOtp,
   }

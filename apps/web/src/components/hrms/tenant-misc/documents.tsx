@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { useApi, mutate, upload, ApiClientError } from "@/lib/client/api"
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useApi, mutate, upload, downloadViaApi, ApiClientError } from "@/lib/client/api"
 import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { fmtDate } from "@/lib/client/format"
 import { PageHeader, DataTable, EmptyState, ConfirmDialog, type Column } from "@/components/hrms/primitives"
@@ -55,7 +55,7 @@ export function DocumentsPage({ role }: { role: string }) {
     { key: "expires", header: "Expires", sortValue: (r) => r.expiresOn || "", render: (r) => r.expiresOn ? <span className={`text-xs ${new Date(r.expiresOn).getTime() - Date.now() < 30 * 86400000 ? "text-rose-600 font-medium" : "text-stone-500"}`}>{fmtDate(r.expiresOn)}</span> : <span className="text-stone-300">—</span> },
     { key: "actions", header: "", render: (r) => (
       <div className="flex justify-end gap-1.5">
-        {r.fileName && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => window.open(`/api/v1/tenant/documents/${r.id}`, "_blank")}><Download className="mr-1 h-3.5 w-3.5" />Download</Button>}
+        {r.fileName && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => downloadViaApi(`/api/v1/tenant/documents/${r.id}`, r.fileName || r.name).catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Download failed"))}><Download className="mr-1 h-3.5 w-3.5" />Download</Button>}
         {canManage && <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={() => setDeleteTarget(r)} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
       </div>
     ), className: "text-right" },
@@ -129,21 +129,24 @@ export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Add document</DialogTitle></DialogHeader>
-        <div className="grid gap-3.5 py-1">
-          <div className="space-y-1"><Label>Name *</Label><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="border-stone-200" /></div>
+        <DialogHeader>
+          <DialogTitle>Add document</DialogTitle>
+          <DialogDescription>Upload a file to the secure document vault.</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-3.5 py-1">
+          <div className="space-y-1"><Label htmlFor="doc-name">Name *</Label><Input id="doc-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="border-stone-200" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>Category</Label>
+              <Label htmlFor="doc-category">Category</Label>
               <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
-                <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="doc-category" className="border-stone-200"><SelectValue /></SelectTrigger>
                 <SelectContent>{DOC_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c.replace(/_/g, " ").toLowerCase().replace(/^\w/, (x) => x.toUpperCase())}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Access level</Label>
+              <Label htmlFor="doc-access">Access level</Label>
               <Select value={form.accessLevel} onValueChange={(v) => setForm((f) => ({ ...f, accessLevel: v }))}>
-                <SelectTrigger className="border-stone-200"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="doc-access" className="border-stone-200"><SelectValue /></SelectTrigger>
                 <SelectContent>{ACCESS_LEVELS.map((a) => <SelectItem key={a} value={a}>{a.replace(/_/g, " ").toLowerCase().replace(/^\w/, (x) => x.toUpperCase())}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -157,11 +160,11 @@ export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean;
             <div className="space-y-1"><Label>Expires on</Label><Input type="date" value={form.expiresOn} onChange={(e) => setForm((f) => ({ ...f, expiresOn: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="space-y-1">
-            <Label>File <span className="text-stone-400">(PDF, image, txt, doc — max 5 MB)</span></Label>
-            <input ref={fileRef} type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <Label htmlFor="doc-file">File <span className="text-stone-400">(PDF, image, txt, doc — max 5 MB)</span></Label>
+            <input ref={fileRef} id="doc-file" type="file" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
             <Button variant="outline" className="border-stone-200" onClick={() => fileRef.current?.click()}><Upload className="mr-2 h-4 w-4" />{file ? file.name : "Choose file"}</Button>
           </div>
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
           <Button onClick={submit} disabled={working || !form.name} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save document</Button>

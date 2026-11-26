@@ -50,7 +50,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
   const t = data.today
   const deptChart = data.deptStats.filter((d) => d.count > 0)
   const actions: PriorityAction[] = []
-  if (data.pendingApprovals.leaves > 0) actions.push({ id: "leave", icon: UserCheck, title: "Leave approvals", detail: `${data.pendingApprovals.leaves} request${data.pendingApprovals.leaves === 1 ? "" : "s"} waiting on you`, count: data.pendingApprovals.leaves, tone: "amber", onClick: () => go("leave") })
+  if (data.pendingApprovals.leaves > 0) actions.push({ id: "leave", icon: UserCheck, title: "Leave approvals", detail: `${data.pendingApprovals.leaves} request${data.pendingApprovals.leaves === 1 ? "" : "s"} waiting on you`, count: data.pendingApprovals.leaves, tone: "amber", onClick: () => go("leave?status=PENDING") })
   if (data.pendingApprovals.interviews > 0) actions.push({ id: "interviews", icon: CalendarDays, title: "Interviews to review", detail: `${data.pendingApprovals.interviews} scheduled interview${data.pendingApprovals.interviews === 1 ? "" : "s"}`, count: data.pendingApprovals.interviews, tone: "emerald", onClick: () => go("recruitment") })
   if (t.notMarked > 0 && !t.isWeekend) actions.push({ id: "attendance", icon: ClipboardCheck, title: "Attendance not marked", detail: `${t.notMarked} employee${t.notMarked === 1 ? "" : "s"} without a punch today`, count: t.notMarked, tone: "rose", onClick: () => go("attendance") })
   if (data.payroll && data.payroll.status === "DRAFT") actions.push({ id: "payroll", icon: Wallet, title: "Payroll draft ready", detail: `${periodLabel(data.payroll.period)} · ${money(data.payroll.totalNet)} net`, tone: "amber", onClick: () => go("payroll") })
@@ -93,7 +93,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
           ) : (
             <ul className="divide-y divide-stone-100">
               {data.pendingLeaveRequests.slice(0, 4).map((r) => (
-                <LeaveApprovalRow key={r.id} name={`${r.employee.firstName} ${r.employee.lastName}`} code={r.employee.employeeCode} meta={`${r.leaveType.code} · ${r.days}d from ${fmtDate(r.startDate)}`} onClick={() => go("leave")} />
+                <LeaveApprovalRow key={r.id} name={`${r.employee.firstName} ${r.employee.lastName}`} code={r.employee.employeeCode} meta={`${r.leaveType.code} · ${r.days}d from ${fmtDate(r.startDate)}`} onClick={() => go(`leave/${r.id}?status=PENDING`)} />
               ))}
             </ul>
           )}

@@ -44,7 +44,7 @@ const SECTIONS: Array<{ h: string; body: string[] }> = [
   {
     h: "6. Availability and liability",
     body: [
-      "We target 99.9% uptime for Enterprise plans; other plans are provided on a commercially reasonable-efforts basis. To the maximum extent permitted by law, our aggregate liability is limited to the fees paid by you in the 3 months preceding the claim. We are not liable for indirect losses, or for payroll decisions made without review.",
+      "The service is provided on a commercially reasonable-efforts basis; no uptime percentage or service-level guarantee is promised. To the maximum extent permitted by law, our aggregate liability is limited to the fees paid by you in the 3 months preceding the claim. We are not liable for indirect losses, or for payroll decisions made without review.",
     ],
   },
   {

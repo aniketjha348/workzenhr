@@ -45,13 +45,13 @@ export function PasswordForm({
                   Password
                 </Label>
                 <span className="flex items-center gap-3">
-                  <a href="/forgot-password" className="text-xs font-medium text-stone-500 hover:text-stone-800 hover:underline">
+                  <a href="/forgot-password" className="rounded-sm text-xs font-medium text-stone-500 hover:text-stone-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                     Forgot password?
                   </a>
                   <button
                     type="button"
                     onClick={() => { setAuthMethod("otp"); setError(null) }}
-                    className="text-xs font-medium text-emerald-700 hover:underline"
+                    className="rounded-sm text-xs font-medium text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     Sign in with OTP
                   </button>
@@ -72,7 +72,7 @@ export function PasswordForm({
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-sm text-stone-400 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

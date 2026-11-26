@@ -12,7 +12,7 @@ const DEMO_FORM_INITIAL = {
   phone: "",
   orgName: "",
   teamSize: "16-50 employees",
-  slot: "Tomorrow 11:00 AM",
+  slot: "This Week (Flexible)",
 }
 
 export function useDemoDialog() {
@@ -111,10 +111,10 @@ export function DemoDialog({
                 <Video className="h-4 w-4" /> 1-on-1 Product Walkthrough
               </div>
               <DialogTitle className="text-xl font-bold text-stone-900">
-                Book a live demo of WorkZen
+                Request a demo of WorkZen
               </DialogTitle>
               <DialogDescription className="text-xs text-stone-500">
-                See how WorkZen handles Indian payroll, mobile attendance and versioned EPF/ESI/TDS rules in 15 minutes.
+                Tell us what you would like to see and when you are free. Our team will confirm a slot with you.
               </DialogDescription>
             </DialogHeader>
 
@@ -203,16 +203,16 @@ export function DemoDialog({
                   </NativeSelect>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="demo-slot" className="text-xs font-semibold text-stone-700">Preferred Slot</Label>
+                  <Label htmlFor="demo-slot" className="text-xs font-semibold text-stone-700">Preferred slot (subject to confirmation)</Label>
                   <NativeSelect
                     id="demo-slot"
                     value={demoForm.slot}
                     onChange={(e) => setDemoForm((f) => ({ ...f, slot: e.target.value }))}
                     className="h-9 px-2.5 py-1.5"
                   >
-                    <option value="Tomorrow 11:00 AM">Tomorrow 11:00 AM</option>
-                    <option value="Tomorrow 3:00 PM">Tomorrow 3:00 PM</option>
                     <option value="This Week (Flexible)">Flexible this week</option>
+                    <option value="Morning (IST)">Morning (IST)</option>
+                    <option value="Afternoon (IST)">Afternoon (IST)</option>
                   </NativeSelect>
                 </div>
               </div>
@@ -223,7 +223,7 @@ export function DemoDialog({
               disabled={demoSubmitting || !demoForm.name || !demoForm.email || demoForm.phone.length < 10}
               className="h-10 w-full bg-emerald-800 font-medium text-white shadow-sm hover:bg-emerald-900"
             >
-              {demoSubmitting ? "Sending request…" : "Book 15-minute demo"}
+              {demoSubmitting ? "Sending request…" : "Request a demo"}
             </Button>
           </form>
         )}

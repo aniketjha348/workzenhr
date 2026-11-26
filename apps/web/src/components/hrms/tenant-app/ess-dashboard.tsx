@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { useApi, mutate } from "@/lib/client/api"
 import { Button } from "@/components/ui/button"
 import { PageHeader, ErrorState } from "@/components/hrms/primitives"
-import { fmtDate, periodLabel } from "@/lib/client/format"
+import { fmtDate, periodLabel, money } from "@/lib/client/format"
 import { StatusPill } from "./status-pill"
 import { AttendanceCalendar } from "./attendance-calendar"
 import { Clock, MapPin, ArrowRight, CalendarDays, Wallet, Bell, Target } from "lucide-react"
@@ -135,7 +135,7 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
             {data.payslips.slice(0, 2).map((p) => (
               <li key={p.id}>
                 <button onClick={() => go(`payroll/payslip/${p.payrollRunId}/${p.id}`)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm transition-colors hover:bg-stone-50">
-                  <span>{periodLabel(p.payrollRun.period)}</span><span className="font-medium tabular-nums">₹{p.netPay.toLocaleString("en-IN")}</span>
+                  <span>{periodLabel(p.payrollRun.period)}</span><span className="font-medium tabular-nums">{money(p.netPay)}</span>
                 </button>
               </li>
             ))}

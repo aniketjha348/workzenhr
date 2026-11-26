@@ -143,7 +143,7 @@ export function WorkspaceFinder({ navigate }: { navigate: (to: string) => void }
           Setting up a new organization?{" "}
           <button
             type="button"
-            onClick={() => navigate("/signup")}
+            onClick={() => navigate("/signup?plan=STARTER")}
             className="font-semibold text-emerald-700 hover:underline"
           >
             Create a free workspace

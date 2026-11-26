@@ -38,7 +38,7 @@ export function MobileShowcaseSection({ navigate }: { navigate: (to: string) => 
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button
                 className="bg-emerald-800 text-white hover:bg-emerald-900"
-                onClick={() => navigate("/signup")}
+                onClick={() => navigate("/signup?plan=STARTER")}
               >
                 Create free workspace
               </Button>
@@ -54,7 +54,7 @@ export function MobileShowcaseSection({ navigate }: { navigate: (to: string) => 
                 <span>WorkZenHR ESS</span>
                 <span className="flex items-center gap-1 text-emerald-700">
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Live
+                  Sample screenshot
                 </span>
               </div>
               <img

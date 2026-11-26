@@ -54,7 +54,7 @@ export function SettingsPage() {
     <div className="max-w-2xl space-y-5">
       <PageHeader title="Organization settings" description="Company profile and workspace defaults." breadcrumbs={["Admin", "Settings"]} />
       <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
-        <div className="space-y-1"><Label>Organization name</Label><Input value={form.orgName} onChange={(e) => setForm({ ...form, orgName: e.target.value })} className="border-stone-200" /></div>
+        <div className="space-y-1"><Label htmlFor="org-name">Organization name</Label><Input id="org-name" value={form.orgName} onChange={(e) => setForm({ ...form, orgName: e.target.value })} className="border-stone-200" /></div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1"><Label>Employee code prefix</Label><Input value={form.employeeCodePrefix} onChange={(e) => setForm({ ...form, employeeCodePrefix: e.target.value.toUpperCase() })} className="border-stone-200" /></div>
           <div className="space-y-1"><Label>Work hours / day</Label><Input type="number" value={form.workHoursPerDay} onChange={(e) => setForm({ ...form, workHoursPerDay: +e.target.value })} className="border-stone-200" /></div>

@@ -4,9 +4,9 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { useApi, mutate, ApiClientError } from "@/lib/client/api"
-import { money, periodLabel } from "@/lib/client/format"
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useApi, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api"
+import { money, periodLabel, localDateInput } from "@/lib/client/format"
 import { LoadingRows, ErrorState, StatusBadge, DataTable, ConfirmDialog, type Column } from "@/components/hrms/primitives"
 import { Loader2 } from "lucide-react"
 import { fmtEffective } from "./rule-panel"
@@ -46,16 +46,17 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canC
   return (
     <>
     <Dialog open={!!run} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Payroll{run ? ` — ${periodLabel(run.period)}` : ""}</DialogTitle>
+          <DialogDescription>Run details, payslips and statutory export files.</DialogDescription>
         </DialogHeader>
         {run && (error ? (
           <ErrorState message={error} onRetry={refresh} />
         ) : loading || !data ? (
           <LoadingRows rows={5} />
         ) : (
-          <>
+          <DialogBody className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={data.run.status} />
               <span className="text-sm text-stone-500">{data.run.employeeCount} employees · net {money(data.run.totalNet)}</span>
@@ -84,15 +85,15 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canC
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-stone-50 px-3 py-2 text-xs ring-1 ring-inset ring-stone-200">
                 <span className="font-medium text-stone-600">Statutory files:</span>
                 {([["ecr", "EPF ECR"], ["esi", "ESI"], ["bank", "Bank transfer"], ["tds", "TDS (24Q)"]] as const).map(([type, label]) => (
-                  <a key={type} href={`/api/v1/tenant/payroll/runs/${data.run.id}/export?type=${type}`} download className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
+                  <button key={type} type="button" onClick={() => downloadViaApi(`/api/v1/tenant/payroll/runs/${data.run.id}/export?type=${type}`, `payroll-${data.run.period}-${type}`).catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Export failed"))} className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
                     {label}
-                  </a>
+                  </button>
                 ))}
               </div>
             )}
             <DataTable columns={columns} rows={data.payslips} pageSize={8} onRowClick={(p) => { onOpenChange(false); onOpenPayslip(run.id, p.id) }}
               searchKeys={(p) => `${p.employee.firstName} ${p.employee.lastName} ${p.employee.employeeCode}`} />
-          </>
+          </DialogBody>
         ))}
       </DialogContent>
     </Dialog>
@@ -116,7 +117,7 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canC
 }
 
 export function CreateRunDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
-  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7))
+  const [period, setPeriod] = useState(() => localDateInput().slice(0, 7))
   const [note, setNote] = useState("")
   const [confirmMissing, setConfirmMissing] = useState(false)
   const [working, setWorking] = useState(false)
@@ -138,10 +139,13 @@ export function CreateRunDialog({ open, onOpenChange, onDone }: { open: boolean;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Create payroll run</DialogTitle></DialogHeader>
-        <div className="grid gap-3.5 py-1">
-          <div className="space-y-1"><Label>Period (month)</Label><Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Note</Label><Input value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" placeholder="Optional" /></div>
+        <DialogHeader>
+          <DialogTitle>Create payroll run</DialogTitle>
+          <DialogDescription>Process payroll for a calendar month using the statutory rules in force for that period.</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-3.5 py-1">
+          <div className="space-y-1"><Label htmlFor="run-period">Period (month)</Label><Input id="run-period" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="run-note">Note</Label><Input id="run-note" value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" placeholder="Optional" /></div>
           <label className="flex items-start gap-2.5 rounded-md bg-amber-50 px-3 py-2.5 text-xs text-amber-900 ring-1 ring-inset ring-amber-200">
             <input type="checkbox" checked={confirmMissing} onChange={(e) => setConfirmMissing(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-amber-700" />
             <span>Process employees even if they have <strong>no attendance</strong> recorded for this month. Leave unticked to stop and record attendance first.</span>
@@ -149,7 +153,7 @@ export function CreateRunDialog({ open, onOpenChange, onDone }: { open: boolean;
           <p className="text-xs leading-relaxed text-stone-400">
             Payslips are computed from each employee&apos;s active salary structure with the statutory rules <strong className="font-medium text-stone-600">in force for that month</strong>. Absent days and half-days reduce pay (LOP), and mid-month joinings prorate automatically. Approval is a separate step (separation of duties).
           </p>
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
           <Button onClick={submit} disabled={working} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Process run</Button>

@@ -36,7 +36,7 @@ export function HeroPreview() {
   return (
     <div
       role="img"
-      aria-label="Preview of WorkZen HR workspace: headcount, attendance, payroll KPIs, and live attendance"
+      aria-label="Illustrative preview of WorkZen HR workspace: headcount, attendance, payroll KPIs, and sample attendance"
       className="relative overflow-hidden rounded-2xl border border-stone-200/90 bg-white text-left shadow-2xl shadow-emerald-950/15 ring-1 ring-emerald-600/10"
     >
       {/* Browser Chrome Header */}
@@ -89,7 +89,7 @@ export function HeroPreview() {
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-700/20">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" />
-                Live preview
+                Sample screenshot
               </span>
             </div>
 

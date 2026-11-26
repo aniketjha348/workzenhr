@@ -55,20 +55,27 @@ export function SiteNav({
           ))}
         </nav>
 
-        <div className="hidden shrink-0 items-center lg:flex">
+        <div className="hidden shrink-0 items-center gap-4 lg:flex">
+          <Link
+            href="/login"
+            className="text-[13px] font-medium text-stone-600 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+          >
+            Sign in
+          </Link>
           <Button
             size="sm"
             className="bg-emerald-800 px-4 text-white hover:bg-emerald-900"
-            onClick={() => navigate("/signup")}
+            onClick={() => navigate("/signup?plan=STARTER")}
           >
             Start free
           </Button>
         </div>
 
         {/* Mobile: compact links in a horizontal scroll row */}
+        <span aria-hidden="true" className="ml-2 shrink-0 text-[11px] text-stone-400 lg:hidden">Swipe →</span>
         <nav
           aria-label="Mobile"
-          className="custom-scrollbar ml-3 flex min-w-0 flex-1 items-stretch gap-3 overflow-x-auto px-1 py-1 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="custom-scrollbar ml-3 flex min-w-0 flex-1 items-stretch gap-3 overflow-x-auto px-1 py-1 lg:hidden"
         >
           {NAV_LINKS.map((link) => (
             <Link
@@ -95,7 +102,7 @@ export function SiteNav({
         <Button
           size="sm"
           className="ml-2 shrink-0 bg-emerald-800 text-white hover:bg-emerald-900 lg:hidden"
-          onClick={() => navigate("/signup")}
+          onClick={() => navigate("/signup?plan=STARTER")}
         >
           Start free
         </Button>

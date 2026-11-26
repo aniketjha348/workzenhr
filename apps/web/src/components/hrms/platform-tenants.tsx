@@ -1,12 +1,12 @@
 "use client"
 // Platform admin — organizations (tenants): list, create/provision, detail with lifecycle actions.
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate } from "@/lib/client/format"
 import { PageHeader, StatusBadge, DataTable, StatCard, type Column } from "@/components/hrms/primitives"
@@ -108,22 +108,31 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
 export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated?: () => void }) {
   const [form, setForm] = useState({ name: "", slug: "", ownerName: "", ownerEmail: "", ownerPhone: "", password: "", planCode: "PROFESSIONAL", trial: true })
   const [slugState, setSlugState] = useState<{ checking: boolean; available: boolean | null; error: string | null }>({ checking: false, available: null, error: null })
+  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }))
 
-  // slug availability
-  useState(() => 0)
-  const checkSlug = async (slug: string) => {
+  // slug availability — debounced with stale-response protection
+  const slugCheckSeq = useRef(0)
+  const slugCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (slugCheckTimer.current) clearTimeout(slugCheckTimer.current) }, [])
+  const checkSlug = (slug: string) => {
+    if (slugCheckTimer.current) clearTimeout(slugCheckTimer.current)
     if (!slug) { setSlugState({ checking: false, available: null, error: null }); return }
     setSlugState({ checking: true, available: null, error: null })
-    try {
-      const res = await fetch(`/api/v1/auth/slugs/${encodeURIComponent(slug)}`)
-      const data = await res.json()
-      setSlugState({ checking: false, available: data.available, error: data.error })
-    } catch {
-      setSlugState({ checking: false, available: null, error: "Check failed" })
-    }
+    const seq = ++slugCheckSeq.current
+    slugCheckTimer.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/v1/auth/slugs/${encodeURIComponent(slug)}`)
+        const data = await res.json()
+        if (seq !== slugCheckSeq.current) return
+        setSlugState({ checking: false, available: data.available, error: data.error })
+      } catch {
+        if (seq !== slugCheckSeq.current) return
+        setSlugState({ checking: false, available: null, error: "Check failed" })
+      }
+    }, 300)
   }
 
   const submit = async () => {
@@ -133,6 +142,7 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
       toast.success(res.message || "Workspace provisioned")
       onOpenChange(false)
       setForm({ name: "", slug: "", ownerName: "", ownerEmail: "", ownerPhone: "", password: "", planCode: "PROFESSIONAL", trial: true })
+      setShowPassword(false)
       onCreated?.()
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.message : "Provisioning failed")
@@ -148,7 +158,7 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
         <DialogHeader>
           <DialogTitle>Provision a tenant workspace</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3.5 py-1">
+        <DialogBody className="grid gap-3.5 py-1">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1"><Label htmlFor="tenant-name">Organization name</Label><Input id="tenant-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Acme Industries" className="border-stone-200" /></div>
             <div className="space-y-1">
@@ -180,7 +190,13 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label htmlFor="tenant-password">Initial admin password</Label><Input id="tenant-password" value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="min 8 characters" className="border-stone-200" /></div>
+            <div className="space-y-1">
+              <Label htmlFor="tenant-password">Initial admin password</Label>
+              <div className="relative">
+                <Input id="tenant-password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="min 8 characters" className="border-stone-200 pr-16" />
+                <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button>
+              </div>
+            </div>
             <div className="space-y-1">
               <Label htmlFor="tenant-plan">Plan</Label>
               <Select value={form.planCode} onValueChange={(v) => set("planCode", v)}>
@@ -193,7 +209,7 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
             <input type="checkbox" checked={form.trial} onChange={(e) => set("trial", e.target.checked)} className="h-4 w-4 rounded border-stone-300" />
             Start on trial (if plan supports it)
           </label>
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
           <Button onClick={submit} disabled={submitting || !slugOk || !form.name || !form.ownerEmail || form.password.length < 8} className="bg-emerald-700 hover:bg-emerald-800">

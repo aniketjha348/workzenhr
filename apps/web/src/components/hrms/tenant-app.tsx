@@ -4,11 +4,11 @@
 // chrome, and each module (employees/payroll/recruitment/...) compiles and
 // downloads the first time its page is opened - keeps the workspace light
 // on cold starts and under scale-out.
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { tenantHost, hostUrl, hostSubPath } from "@/lib/host"
-import { permissionsFor, ROLE_LABELS } from "@/lib/rbac"
+import { can, permissionsFor, ROLE_LABELS } from "@/lib/rbac"
 import { useApi, mutate } from "@/lib/client/api"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -23,7 +23,7 @@ import { EssDashboard } from "./tenant-app/ess-dashboard"
 import { PlanUpgradeNotice } from "./tenant-app/plan-gate"
 import { CommandPalette } from "./tenant-app/command-palette"
 import { TenantTopbar } from "./tenant-app/topbar"
-import { ALL_MODULE_KEYS, MODULES, cheapestPlanWithModule, moduleForNavKey } from "@/lib/plans"
+import { MODULES, cheapestPlanWithModule, effectiveModulesForPlan, moduleForNavKey } from "@/lib/plans"
 
 const TenantDashboardPage = dynamic(() => import("@/components/hrms/tenant-dashboard").then((m) => m.TenantDashboardPage), { ssr: false, loading: PageChunk })
 const EmployeeListPage = dynamic(() => import("@/components/hrms/tenant-employees").then((m) => m.EmployeeListPage), { ssr: false, loading: PageChunk })
@@ -69,7 +69,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const { session, logout } = useSessionStore()
   const user = session?.user
   const tenant = session?.tenant
-  const perms = useMemo(() => new Set(permissionsFor(user?.role || "EMPLOYEE")), [user?.role])
+  const perms = useMemo(() => new Set(permissionsFor(user?.role || "EMPLOYEE")), [user?.role ?? "EMPLOYEE"])
 
   const base = tenantHost(tenant?.slug || "")
   const readRoute = () => hostSubPath(window.location.hash, base, "dashboard")
@@ -77,14 +77,20 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen(true) }
+      if (e.key === "Escape" && sidebarOpen) {
+        setSidebarOpen(false)
+        sidebarToggleRef.current?.focus()
+      }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  }, [sidebarOpen])
 
   useEffect(() => {
     const onHash = () => queueMicrotask(() => setRoute(readRoute()))
@@ -93,8 +99,9 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   }, [base])
 
   const go = (r: string) => {
-    window.location.assign(r === "dashboard" ? `#${base}` : `#${base}/${r}`)
-    setRoute(r)
+    const target = r === "dashboard" ? base : `${base}/${r}`
+    window.location.assign(`#${target}`)
+    setRoute(target.slice(base.length + 1) || "dashboard")
     setSidebarOpen(false)
     setNotifOpen(false)
   }
@@ -102,8 +109,10 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const { data: notifData, refresh: refreshNotifs } = useApi<{ notifications: Array<{ id: string; title: string; body: string | null; kind: string; readAt: string | null; createdAt: string }>; unread: number }>("/api/v1/tenant/notifications")
   const unread = notifData?.unread || 0
 
-  const [pageKey, ...rest] = route.split("/")
+  const [routePath, queryString = ""] = route.split("?")
+  const [pageKey, ...rest] = routePath.split("/")
   const param = rest.join("/")
+  const routeQuery = new URLSearchParams(queryString)
 
   // Hide self-service from accounts that have no employee record; the ESS API
   // correctly rejects them, so offering the page would only produce an error.
@@ -123,7 +132,10 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
   // Plan-module gating: modules not in the tenant's plan render locked and
   // deep-linking to them shows an upgrade notice (the API enforces the same).
-  const planModules = session?.plan?.modules ?? ALL_MODULE_KEYS
+  // Fail closed: no/unknown subscription status or a missing plan never unlocks
+  // paid modules. TRIALING and custom plans are handled by effectiveModulesForPlan.
+  const planModules = effectiveModulesForPlan(session?.plan?.code, session?.plan?.status)
+  const canManageBilling = can(user?.role || "EMPLOYEE", "settings:manage")
   const lockedModule = (navKey: string): string | null => {
     const m = moduleForNavKey(navKey)
     return m && !planModules.includes(m) ? m : null
@@ -133,9 +145,12 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
     if (!m) return false
     const mod = MODULES.find((x) => x.key === m)
     const plan = cheapestPlanWithModule(m)
-    toast.info(`${mod?.name ?? "This module"} is available${plan ? ` from the ${plan.name} plan (₹${plan.priceMonthly}/employee/month)` : ""}.`, {
-      action: { label: "View plans", onClick: () => go("billing") },
-    })
+    const message = `${mod?.name ?? "This module"} is available${plan ? ` from the ${plan.name} plan (₹${plan.priceMonthly}/employee/month)` : ""}.`
+    if (canManageBilling) {
+      toast.info(message, { action: { label: "View plans", onClick: () => go("billing") } })
+    } else {
+      toast.info(`${message} Ask an administrator to upgrade this workspace.`)
+    }
     return true
   }
 
@@ -150,9 +165,13 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
   return (
     <div className="min-h-screen bg-white text-stone-900">
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-emerald-500">
+      <button
+        type="button"
+        onClick={() => mainRef.current?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-emerald-500"
+      >
         Skip to main content
-      </a>
+      </button>
       <TenantTopbar
         tenant={tenant}
         user={user}
@@ -161,7 +180,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         notifications={notifData?.notifications || []}
         notifOpen={notifOpen}
         sidebarOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        onToggleSidebar={(toggleRef) => { sidebarToggleRef.current = toggleRef; setSidebarOpen((v) => !v) }}
         onGoDashboard={() => go("dashboard")}
         onSearch={() => setSearchOpen(true)}
         onToggleNotif={() => setNotifOpen((v) => !v)}
@@ -209,7 +228,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         </aside>
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
-        <main id="main-content" className="min-w-0 flex-1 p-4 lg:p-6" tabIndex={-1}>
+        <main ref={mainRef} id="main-content" className="min-w-0 flex-1 p-4 lg:p-6" tabIndex={-1}>
           {/* breadcrumbs */}
           <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-stone-500">
             <button onClick={() => go("dashboard")} className="hover:text-stone-900">Workspace</button>
@@ -227,7 +246,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
             : <EmployeeListPage onOpen={(id) => go(`employees/${id}`)} />)}
           {effectivePage === "org" && <OrgStructurePage />}
           {effectivePage === "attendance" && <AttendancePage />}
-          {effectivePage === "leave" && <LeavePage role={user.role} employeeId={user.employeeId ?? null} />}
+          {effectivePage === "leave" && <LeavePage role={user.role} employeeId={user.employeeId ?? null} initialStatus={routeQuery.get("status")} focusId={param || undefined} />}
           {effectivePage === "payroll" && (param.startsWith("payslip/")
             ? <PayslipViewPage runId={param.split("/")[1]} payslipId={param.split("/")[2]} onBack={() => go("payroll")} role={user.role} />
             : <PayrollPage role={user.role} employeeId={user.employeeId ?? null} onOpenPayslip={(runId, pid) => go(`payroll/payslip/${runId}/${pid}`)} />)}
@@ -243,7 +262,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           {effectivePage === "audit" && <AuditLogPage />}
           </>
           ) : (
-            <PlanUpgradeNotice moduleKey={lockedModule(effectivePage)!} onUpgrade={() => go("billing")} />
+            <PlanUpgradeNotice moduleKey={lockedModule(effectivePage)!} canUpgrade={canManageBilling} onUpgrade={() => go("billing")} />
           )}
         </main>
       </div>

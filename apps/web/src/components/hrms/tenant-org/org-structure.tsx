@@ -9,7 +9,7 @@ import { PageHeader, DataTable, StatusBadge, ConfirmDialog, EmployeeAvatar, Load
 import { Plus, Trash2, Building2, Clock } from "lucide-react"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { can } from "@/lib/rbac"
-import { ALL_MODULE_KEYS } from "@/lib/plans"
+import { effectiveModulesForPlan } from "@/lib/plans"
 import { renderChartLevel } from "./chart-helpers"
 import { SimpleCreateDialog } from "./simple-create-dialog"
 import type { DeptRow, DesigRow, ShiftRow, HolidayRow } from "./types"
@@ -19,7 +19,7 @@ export function OrgStructurePage() {
   const role = session?.user?.role || "EMPLOYEE"
   const canManageOrg = can(role, "org:manage")
   const canManageLeave = can(role, "leave:manage")
-  const planModules = session?.plan?.modules ?? ALL_MODULE_KEYS
+  const planModules = effectiveModulesForPlan(session?.plan?.code, session?.plan?.status)
   const hasShifts = planModules.includes("attendancePro")
 
   const { data: deptData, refresh: refreshDepts } = useApi<{ departments: DeptRow[] }>("/api/v1/tenant/departments")
@@ -143,7 +143,7 @@ export function OrgStructurePage() {
             columns={[
               { key: "date", header: "Date", sortValue: (r) => r.date, render: (r) => <span className="font-medium">{fmtDate(r.date)}</span> },
               { key: "name", header: "Holiday", render: (r) => r.name },
-              { key: "type", header: "Type", render: (r) => <StatusBadge status={r.type === "PUBLIC" ? "ACTIVE" : r.type === "OPTIONAL" ? "DRAFT" : "HIGH"} label={r.type} /> },
+              { key: "type", header: "Type", render: (r) => <StatusBadge status="SCHEDULED" label={r.type} /> },
               { key: "actions", header: "", render: (r) => canManageLeave ? <div className="text-right"><Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={() => setDeleteTarget({ kind: "holiday", id: r.id, name: r.name })} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button></div> : null },
             ] as Column<HolidayRow>[]}
             rows={holidayData?.holidays || []} pageSize={12}

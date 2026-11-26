@@ -1,8 +1,8 @@
 "use client"
 import { useState } from "react"
 import { useApi } from "@/lib/client/api"
-import { money, compactMoney } from "@/lib/client/format"
-import { PageHeader, StatCard, DataTable, EmptyState, LoadingRows, type Column } from "@/components/hrms/primitives"
+import { money, compactMoney, periodLabel } from "@/lib/client/format"
+import { PageHeader, StatCard, DataTable, EmptyState, ErrorState, LoadingRows, type Column } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Users, FileText, Wallet, CalendarCheck, UserSearch, TrendingDown } from "lucide-react"
@@ -10,7 +10,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 
 export function ReportsPage() {
   const [type, setType] = useState("headcount")
-  const { data, loading, error } = useApi<Record<string, unknown>>(`/api/v1/tenant/reports?type=${type}`, [type])
+  const { data, loading, error, refresh } = useApi<Record<string, unknown>>(`/api/v1/tenant/reports?type=${type}`, [type])
 
   const REPORTS = [
     { key: "headcount", label: "Headcount", icon: Users },
@@ -30,7 +30,7 @@ export function ReportsPage() {
         </TabsList>
       </Tabs>
 
-      {loading ? <LoadingRows rows={6} /> : error ? <EmptyState title={error} /> : data ? (
+      {loading ? <LoadingRows rows={6} /> : error ? <ErrorState message={error} onRetry={refresh} /> : data ? (
         <div className="space-y-4">
           {type === "headcount" && (
             <>
@@ -123,7 +123,7 @@ export function ReportsPage() {
               <StatCard label="Total paid out" value={compactMoney(Number(data.totalPaid))} tone="positive" />
               <DataTable
                 columns={[
-                  { key: "period", header: "Period", render: (r) => <span className="font-medium">{String(r.period)}</span> },
+                  { key: "period", header: "Period", render: (r) => <span className="font-medium">{periodLabel(String(r.period))}</span> },
                   { key: "status", header: "Status", render: (r) => <StatusPill status={String(r.status)} /> },
                   { key: "employees", header: "Employees", render: (r) => <span className="tabular-nums">{String(r.employees)}</span> },
                   { key: "gross", header: "Gross", render: (r) => <span className="tabular-nums">{money(Number(r.gross))}</span> },

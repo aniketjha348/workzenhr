@@ -4,7 +4,7 @@ import { ArrowUpRight, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { MODULES, cheapestPlanWithModule } from "@/lib/plans"
 
-export function PlanUpgradeNotice({ moduleKey, onUpgrade }: { moduleKey: string; onUpgrade: () => void }) {
+export function PlanUpgradeNotice({ moduleKey, canUpgrade, onUpgrade }: { moduleKey: string; canUpgrade: boolean; onUpgrade: () => void }) {
   const mod = MODULES.find((m) => m.key === moduleKey)
   const plan = cheapestPlanWithModule(moduleKey)
   return (
@@ -19,10 +19,16 @@ export function PlanUpgradeNotice({ moduleKey, onUpgrade }: { moduleKey: string;
           Included from <strong>{plan.name}</strong> — ₹{plan.priceMonthly}/employee/month.
         </p>
       )}
-      <Button onClick={onUpgrade} className="mt-5 bg-emerald-700 text-white hover:bg-emerald-800">
-        View plans & upgrade <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden />
-      </Button>
-      <p className="mt-3 text-xs text-stone-400">Settings → Subscription. Upgrades apply immediately after payment.</p>
+      {canUpgrade ? (
+        <>
+          <Button onClick={onUpgrade} className="mt-5 bg-emerald-700 text-white hover:bg-emerald-800">
+            View plans & upgrade <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden />
+          </Button>
+          <p className="mt-3 text-xs text-stone-400">Billing → Change plan. Upgrades apply immediately after payment.</p>
+        </>
+      ) : (
+        <p className="mt-5 text-sm text-stone-500">Ask an organization administrator to upgrade this workspace in Billing.</p>
+      )}
     </div>
   )
 }

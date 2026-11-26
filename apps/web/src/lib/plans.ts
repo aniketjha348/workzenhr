@@ -133,7 +133,7 @@ export const PLANS: PlanDef[] = [
       "GST invoices & email support",
     ],
     popular: true,
-    cta: "Start 14-day trial",
+    cta: "Choose Professional",
   },
   {
     code: "BUSINESS",
@@ -152,7 +152,7 @@ export const PLANS: PlanDef[] = [
       "Headcount, attrition & payroll analytics",
       "Priority support",
     ],
-    cta: "Start 14-day trial",
+    cta: "Choose Business",
   },
 ]
 

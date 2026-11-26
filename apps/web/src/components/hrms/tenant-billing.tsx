@@ -9,7 +9,7 @@ import { InvoiceHistory } from "./tenant-billing/invoice-history"
 import { MockCheckoutDialog, type MockOrder } from "./tenant-billing/mock-checkout-dialog"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { useSessionStore } from "@/components/hrms/app-root"
-import { PageHeader, LoadingRows, EmptyState, ErrorState, StatusBadge } from "@/components/hrms/primitives"
+import { PageHeader, LoadingRows, EmptyState, ErrorState, StatusBadge, ConfirmDialog } from "@/components/hrms/primitives"
 import { money, fmtDate } from "@/lib/client/format"
 import { MODULES } from "@/lib/plans"
 import { loadRazorpay } from "@/lib/client/razorpay"
@@ -42,6 +42,7 @@ export function BillingPage() {
   const [mockOrder, setMockOrder] = useState<(OrderRes & MockOrder) | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
 
   if (loading && !data) return <LoadingRows rows={6} />
   if (error || !data) return <ErrorState message={error || "Failed to load billing"} onRetry={refresh} />
@@ -155,8 +156,8 @@ export function BillingPage() {
               {sub.status !== "CANCELLED" && sub.plan.priceMonthly > 0 && (
                 <button
                   type="button"
-                  onClick={cancelSubscription}
-                  disabled={cancelling}
+                  onClick={() => setCancelOpen(true)}
+                  disabled={cancelling || !!sub.cancelledAt}
                   className="mt-2 text-[11px] font-medium text-stone-500 hover:text-rose-700 disabled:opacity-60"
                 >
                   {cancelling ? "Cancelling…" : sub.cancelledAt ? "Cancellation scheduled" : "Cancel subscription"}
@@ -256,6 +257,16 @@ export function BillingPage() {
         confirming={confirming}
         onCancel={() => setMockOrder(null)}
         onConfirm={confirmMock}
+      />
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={(v) => { if (!cancelling) setCancelOpen(v) }}
+        title="Cancel subscription?"
+        description="Your paid modules stay active until the end of the current billing period, then the workspace falls back to the free plan."
+        confirmLabel="Cancel subscription"
+        destructive
+        loading={cancelling}
+        onConfirm={() => { setCancelOpen(false); void cancelSubscription() }}
       />
     </div>
   )

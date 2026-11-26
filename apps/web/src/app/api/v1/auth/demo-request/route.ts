@@ -24,7 +24,7 @@ export const POST = route(async (req) => {
 
   const body = await parseBody(req, schema)
 
-  // Record the demo booking request in platform audit trail for sales outreach
+  // Record the demo request in platform audit trail for sales outreach
   await auditPlatform(
     { email: body.email, role: "DEMO_LEAD" },
     "lead.demo_requested",
@@ -36,7 +36,7 @@ export const POST = route(async (req) => {
         phone: body.phone,
         orgName: body.orgName,
         teamSize: body.teamSize || "16-50 employees",
-        preferredSlot: body.slot || "Tomorrow 11:00 AM",
+        preferredSlot: body.slot || "This Week (Flexible)",
         requestedAt: new Date().toISOString(),
       },
     }
@@ -44,6 +44,6 @@ export const POST = route(async (req) => {
 
   return ok({
     ok: true,
-    message: "Live demo requested successfully. Our product specialist will connect on WhatsApp and email shortly.",
+    message: "Demo request received. Our product specialist will confirm a slot with you shortly.",
   })
 })

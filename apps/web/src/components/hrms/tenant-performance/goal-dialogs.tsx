@@ -62,15 +62,15 @@ export function GoalProgressDialog({ goal, onOpenChange, onDone }: { goal: GoalR
         <DialogHeader><DialogTitle>Update goal progress</DialogTitle></DialogHeader>
         <p className="text-sm text-stone-600">{goal.title}</p>
         <div className="py-1">
-          <input type="range" min={0} max={100} value={progress || goal.progress} onChange={(e) => setProgress(+e.target.value)} className="w-full accent-emerald-700" aria-label="Progress percent" />
-          <p className="mt-1 text-center text-sm font-medium tabular-nums">{progress || goal.progress}%</p>
+          <input type="range" min={0} max={100} value={progress ?? goal.progress} onChange={(e) => setProgress(+e.target.value)} className="w-full accent-emerald-700" aria-label="Progress percent" />
+          <p className="mt-1 text-center text-sm font-medium tabular-nums">{progress ?? goal.progress}%</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
           <Button onClick={async () => {
             setWorking(true)
             try {
-              await mutate(`/api/v1/tenant/performance/goals/${goal.id}`, "PATCH", { progress: progress || goal.progress })
+              await mutate(`/api/v1/tenant/performance/goals/${goal.id}`, "PATCH", { progress: progress ?? goal.progress })
               toast.success("Progress updated")
               onOpenChange(false)
               onDone()

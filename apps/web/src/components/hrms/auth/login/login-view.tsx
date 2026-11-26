@@ -4,6 +4,7 @@ import { WWW_HOST, hostUrl } from "@/lib/host"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SplitAuthShell } from "@/components/hrms/auth/shared"
+import { Button } from "@/components/ui/button"
 import { useLoginState, type LoginMode } from "@/components/hrms/auth/login/login-state"
 import { TenantNotFound, TenantSuspended, LoginHeader } from "@/components/hrms/auth/login/login-header"
 import { PasswordForm } from "@/components/hrms/auth/login/password-form"
@@ -21,6 +22,18 @@ export function LoginView({
 }) {
   const s = useLoginState({ navigate, mode, workspaceSlug })
 
+  if (s.isTenant && s.tenantResolution.loaded && s.tenantResolution.error) {
+    return (
+      <SplitAuthShell onBack={() => navigate(hostUrl(WWW_HOST, "/"))} backLabel="Back to home">
+        <div className="space-y-5 py-6 text-center">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">Workspace check failed</h1>
+          <p className="text-sm text-stone-600">{s.tenantResolution.error}</p>
+          <Button onClick={() => window.location.reload()} className="bg-emerald-700 hover:bg-emerald-800">Try again</Button>
+        </div>
+      </SplitAuthShell>
+    )
+  }
+
   if (s.isTenant && s.tenantResolution.loaded && !s.tenantResolution.exists) {
     return <TenantNotFound navigate={navigate} workspaceSlug={workspaceSlug} />
   }
@@ -37,9 +50,9 @@ export function LoginView({
       <div className="space-y-6">
         <LoginHeader
           isPlatform={s.isPlatform} isTenant={s.isTenant} workspaceName={s.workspaceName}
-          workspaceSlug={workspaceSlug} emailHint={s.emailHint}
+          workspaceSlug={workspaceSlug}
           authMethod={s.authMethod} setAuthMethod={s.setAuthMethod}
-          setEmail={s.setEmail} setError={s.setError} emailRef={s.emailRef} navigate={navigate}
+          setError={s.setError} navigate={navigate}
         />
 
         {s.isUniversal && (

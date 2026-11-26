@@ -2,7 +2,7 @@
 import { useApi, mutate } from "@/lib/client/api"
 import { fmtDateTime } from "@/lib/client/format"
 import { Button } from "@/components/ui/button"
-import { PageHeader, LoadingRows, EmptyState } from "@/components/hrms/primitives"
+import { PageHeader, LoadingRows, EmptyState, ErrorState } from "@/components/hrms/primitives"
 import { Bell } from "lucide-react"
 
 // ---------------- Notifications page ----------------
@@ -16,7 +16,7 @@ export function NotificationsPage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <PageHeader title="Notifications" description="Approvals, alerts and system events for your account." breadcrumbs={["Notifications"]}
         actions={data && data.unread > 0 && <Button variant="outline" size="sm" className="border-stone-200" onClick={markAll}>Mark all read</Button>} />
-      {loading ? <LoadingRows rows={6} /> : error ? <EmptyState title={error} /> : (
+      {loading ? <LoadingRows rows={6} /> : error ? <ErrorState message={error} onRetry={refresh} /> : (
         <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
           {data?.notifications.map((n) => (
             <li key={n.id} className={`flex items-start gap-3 px-5 py-3.5 ${!n.readAt ? "bg-emerald-50/40" : ""}`}>

@@ -17,7 +17,7 @@ export function StructureDialog({ open, onOpenChange, onDone }: { open: boolean;
     setWorking(true)
     try {
       const res = await mutate<{ message: string }>("/api/v1/tenant/payroll/structures", "POST", {
-        employeeId: form.employeeId, grossMonthly: parseInt(form.grossMonthly) || 0,
+        employeeId: form.employeeId, grossMonthly: Number(form.grossMonthly),
         basicPercent: parseInt(form.basicPercent) || 50, hraPercent: parseInt(form.hraPercent) || 20,
         effectiveFrom: form.effectiveFrom, note: form.note || undefined, components: [],
       })
@@ -50,7 +50,7 @@ export function StructureDialog({ open, onOpenChange, onDone }: { open: boolean;
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.employeeId || !form.grossMonthly} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save structure</Button>
+          <Button onClick={submit} disabled={working || !form.employeeId || !(Number(form.grossMonthly) > 0)} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save structure</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

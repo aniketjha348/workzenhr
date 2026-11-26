@@ -70,13 +70,13 @@ export function TenantSuspended({ navigate, workspaceSlug }: Pick<UseLoginStateA
 }
 
 export function LoginHeader({
-  isPlatform, isTenant, workspaceName, workspaceSlug, emailHint,
-  authMethod, setAuthMethod, setEmail, setError, emailRef, navigate,
+  isPlatform, isTenant, workspaceName, workspaceSlug,
+  authMethod, setAuthMethod, setError, navigate,
 }: {
   isPlatform: boolean; isTenant: boolean; workspaceName: string | null; workspaceSlug?: string
-  emailHint: string | null; authMethod: "password" | "otp"
-  setAuthMethod: (m: "password" | "otp") => void; setEmail: (v: string) => void
-  setError: (e: string | null) => void; emailRef: React.RefObject<HTMLInputElement | null>
+  authMethod: "password" | "otp"
+  setAuthMethod: (m: "password" | "otp") => void
+  setError: (e: string | null) => void
   navigate: (to: string) => void
 }) {
   return (
@@ -101,20 +101,6 @@ export function LoginHeader({
               </div>
             </div>
 
-            {emailHint && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                <span>
-                  Suggested account: <span className="font-mono font-semibold">{emailHint}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setAuthMethod("password"); setEmail(emailHint); setError(null); emailRef.current?.focus() }}
-                  className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
-                >
-                  Use this email
-                </button>
-              </div>
-            )}
           </div>
         ) : isPlatform ? (
           <div className="rounded-xl border border-stone-800 bg-stone-900 p-3.5 flex items-center gap-3 text-white">
@@ -138,7 +124,7 @@ export function LoginHeader({
           </h1>
           <p className="mt-1.5 text-sm text-stone-600">
             {isPlatform
-              ? "Authorized platform personnel only. Access attempts are audit-logged."
+              ? "Authorized platform personnel only."
               : isTenant
                 ? "Enter your work credentials to access your dashboard and records."
                 : "Enter your work email and password to access your workspace."}
@@ -155,7 +141,7 @@ export function LoginHeader({
               setError(null)
             }}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-md py-1.5 transition-all",
+              "flex items-center justify-center gap-1.5 rounded-md py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               authMethod === "password"
                 ? "bg-white text-stone-900 font-semibold shadow-xs"
                 : "text-stone-600 hover:text-stone-900"
@@ -172,7 +158,7 @@ export function LoginHeader({
               setError(null)
             }}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-md py-1.5 transition-all",
+              "flex items-center justify-center gap-1.5 rounded-md py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               authMethod === "otp"
                 ? "bg-white text-emerald-800 font-semibold shadow-xs"
                 : "text-stone-600 hover:text-stone-900"

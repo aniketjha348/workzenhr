@@ -40,8 +40,11 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
     { key: "actions", header: "", render: (r) => (
       <div className="flex justify-end gap-1.5">
         {canManage && r.status !== "COMPLETED" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setFeedback(r)}>Review</Button>}
-        {canManage && r.status === "ACTIVE" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
-          try { await mutate(`/api/v1/tenant/performance/reviews/${r.id}`, "PATCH", { status: "COMPLETED", overallRating: r.managerRating || r.selfRating || 3 }); toast.success("Review completed"); refresh() }
+        {canManage && r.status === "ACTIVE" && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!r.managerRating && !r.selfRating} title={!r.managerRating && !r.selfRating ? "Add a rating in Review before completing" : undefined} onClick={async () => {
+          const rating = r.managerRating ?? r.selfRating
+          if (!rating) { toast.error("Add a rating in Review before completing"); return }
+          if (!window.confirm(`Complete this review with an overall rating of ${rating}/5?`)) return
+          try { await mutate(`/api/v1/tenant/performance/reviews/${r.id}`, "PATCH", { status: "COMPLETED", overallRating: rating }); toast.success("Review completed"); refresh() }
           catch (e) { toast.error(e instanceof Error ? e.message : "Failed") }
         }}>Complete</Button>}
       </div>
