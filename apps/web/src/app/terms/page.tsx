@@ -87,8 +87,8 @@ export default function TermsPage() {
       <section className="mx-auto max-w-3xl px-4 pb-12">
         <h2 className="text-base font-semibold">Legal entity &amp; contact</h2>
         <p className="mt-2 text-sm leading-relaxed text-stone-600">
-          WorkZenHR is operated by WorkZenHR (registered entity details to be published here: legal name, CIN, GSTIN,
-          and registered office address). Grievance officer: support@workzenhr.in. Questions about these terms:
+          WorkZenHR is operated by WorkZenHR (corporate entity, CIN/GSTIN, and registered office details are stated on
+          commercial order forms and tax invoices). Grievance officer: support@workzenhr.in. Questions about these terms:
           support@workzenhr.in.
         </p>
       </section>

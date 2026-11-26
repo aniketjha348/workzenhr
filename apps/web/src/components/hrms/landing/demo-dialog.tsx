@@ -86,7 +86,7 @@ export function DemoDialog({
             <div>
               <h2 className="text-lg font-bold text-stone-900">Demo request received</h2>
               <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-stone-600">
-                Thank you, <strong>{demoForm.name}</strong>. We have recorded your request and our team will contact you at <strong>+91 {demoForm.phone}</strong>. Preferred slot: {demoForm.slot}.
+                Thank you, <strong>{demoForm.name}</strong>. Your demo request for <strong>{demoForm.orgName}</strong> has been recorded ({demoForm.phone.trim().startsWith("+") ? demoForm.phone.trim() : `+91 ${demoForm.phone.trim()}`}). Preferred slot: {demoForm.slot}.
               </p>
             </div>
             <div className="flex flex-col gap-2 pt-2">
