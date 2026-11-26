@@ -227,6 +227,32 @@ jobs:
           NODE
         env:
           TASK_DEFINITION_PATH: ${{ steps.task-def.outputs.task-definition }}
+      # The live task definition may predate the worker container (terraform has
+      # not been applied yet). Render the web container into a worker definition
+      # when it is missing so the rollout is self-contained and cannot stall here.
+      - name: Ensure worker container exists
+        env:
+          TASK_DEFINITION_PATH: ${{ steps.task-def.outputs.task-definition }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs")
+          const path = process.env.TASK_DEFINITION_PATH
+          const td = JSON.parse(fs.readFileSync(path, "utf8"))
+          const containers = td.containerDefinitions || []
+          if (!containers.some((c) => c.name === "worker")) {
+            const web = containers.find((c) => c.name === "web")
+            if (!web) throw new Error("Rendered task definition is missing the web container")
+            const worker = JSON.parse(JSON.stringify(web))
+            worker.name = "worker"
+            worker.essential = false
+            worker.command = ["node", "/app/worker.mjs"]
+            delete worker.portMappings
+            containers.push(worker)
+            td.containerDefinitions = containers
+            fs.writeFileSync(path, JSON.stringify(td))
+            console.log("Added worker container definition derived from web")
+          }
+          NODE
       # Same image, second container. The payroll queue has no consumer without it,
       # so the worker image is rolled together with the web image.
       - name: Render worker container

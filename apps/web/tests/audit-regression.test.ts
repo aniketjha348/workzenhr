@@ -42,6 +42,13 @@ describe("audit regression guards", () => {
     expect(terraform).toContain('"/app/worker.mjs"')
   })
 
+  test("deploy workflow registers a missing worker container", () => {
+    const deploy = read(".github/workflows/deploy.yml")
+    expect(deploy).toContain("name: Ensure worker container exists")
+    expect(deploy).toContain("container-name: worker")
+    expect(deploy).toContain('worker.command = ["node", "/app/worker.mjs"]')
+  })
+
   test("404 page uses brand system not dark slate", () => {
     const nf = read("apps/web/src/app/not-found.tsx")
     expect(nf).not.toContain("slate-950")
