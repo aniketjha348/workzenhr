@@ -94,7 +94,7 @@ RUN mkdir -p .next/standalone/.next && \
 # Background worker bundle: a second process from the SAME source, run against
 # the same node_modules as the web container. Prisma/bullmq/ioredis stay
 # external so they resolve from the runtime image instead of being bundled twice.
-RUN bun build src/worker.ts --target=node --outdir=dist \
+RUN bun build src/worker.ts --target=node --outfile=dist/worker.mjs \
     --external @prisma/client --external bullmq --external ioredis --external pg
 
 

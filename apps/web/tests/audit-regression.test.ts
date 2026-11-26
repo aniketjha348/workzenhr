@@ -30,6 +30,18 @@ describe("audit regression guards", () => {
     expect(dockerfile).toContain("ARG NEXT_PUBLIC_OTP_DEMO_MODE=false")
   })
 
+  test("worker bundle filename matches the runtime entrypoint", () => {
+    const dockerfile = read("infra/docker/Dockerfile")
+    const compose = read("infra/docker/docker-compose.yml")
+    const terraform = read("infra/terraform/main.tf")
+    // bun build emits dist/worker.js unless --outfile pins the extension; both
+    // runtime entrypoints invoke /app/worker.mjs.
+    expect(dockerfile).toContain("--outfile=dist/worker.mjs")
+    expect(dockerfile).toContain("/app/dist/worker.mjs ./worker.mjs")
+    expect(compose).toContain('"/app/worker.mjs"')
+    expect(terraform).toContain('"/app/worker.mjs"')
+  })
+
   test("404 page uses brand system not dark slate", () => {
     const nf = read("apps/web/src/app/not-found.tsx")
     expect(nf).not.toContain("slate-950")
