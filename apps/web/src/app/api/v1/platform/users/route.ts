@@ -3,6 +3,7 @@ import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
 import { hashPassword } from "@/lib/server/passwords"
+import { PLATFORM_ADMIN_ROLES } from "@/lib/platform-roles"
 
 const createSchema = z.object({
   email: z.string().email(),
@@ -12,7 +13,8 @@ const createSchema = z.object({
 })
 
 export const GET = route(async (req) => {
-  await requirePlatform(req)
+  // The staff directory (emails + roles) is super-admin only.
+  await requirePlatform(req, PLATFORM_ADMIN_ROLES)
   const users = await db.platformUser.findMany({ orderBy: { createdAt: "asc" } })
   return ok({
     users: users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, status: u.status, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt })),

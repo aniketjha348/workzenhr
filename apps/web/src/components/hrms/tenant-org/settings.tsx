@@ -14,17 +14,21 @@ export function SettingsPage() {
   const { data, loading, error, refresh } = useApi<SettingsData>("/api/v1/tenant/settings")
   const [form, setForm] = useState<{
     orgName: string; workHoursPerDay: number; fiscalYearStart: string; address: string; employeeCodePrefix: string
-    gstin: string; gstState: string; allowHolidayPunch: boolean
+    gstin: string; gstState: string; allowHolidayPunch: boolean; requireSelfiePunch: boolean
     geoLat: string; geoLng: string; geoRadius: string
+    branches: Array<{ name: string; lat: string; lng: string; radius: string }>
   } | null>(null)
   const [saving, setSaving] = useState(false)
   if (data && !form) {
     const geo = data.settings.geofence || undefined
+    const legacy = geo && !Array.isArray(geo) ? geo : undefined
+    const list = Array.isArray(geo) ? geo : []
     setForm({
       orgName: data.tenant.name, workHoursPerDay: data.settings.workHoursPerDay || 8, fiscalYearStart: data.settings.fiscalYearStart || "APRIL",
       address: data.settings.address || "", employeeCodePrefix: data.settings.employeeCodePrefix || "",
-      gstin: data.settings.gstin || "", gstState: data.settings.gstState || "", allowHolidayPunch: data.settings.allowHolidayPunch !== false,
-      geoLat: geo?.latitude != null ? String(geo.latitude) : "", geoLng: geo?.longitude != null ? String(geo.longitude) : "", geoRadius: geo?.radiusMeters != null ? String(geo.radiusMeters) : "",
+      gstin: data.settings.gstin || "", gstState: data.settings.gstState || "", allowHolidayPunch: data.settings.allowHolidayPunch !== false, requireSelfiePunch: data.settings.requireSelfiePunch === true,
+      geoLat: legacy?.latitude != null ? String(legacy.latitude) : "", geoLng: legacy?.longitude != null ? String(legacy.longitude) : "", geoRadius: legacy?.radiusMeters != null ? String(legacy.radiusMeters) : "",
+      branches: list.map((b) => ({ name: b.name || "", lat: String(b.latitude), lng: String(b.longitude), radius: String(b.radiusMeters) })),
     })
   }
   if (loading && !form) return <LoadingRows rows={6} />
@@ -33,13 +37,17 @@ export function SettingsPage() {
   const save = async () => {
     setSaving(true)
     try {
-      const geofence = form.geoLat && form.geoLng && form.geoRadius
-        ? { latitude: Number(form.geoLat), longitude: Number(form.geoLng), radiusMeters: Number(form.geoRadius) }
-        : null
+      const legacy = form.geoLat && form.geoLng && form.geoRadius
+        ? [{ latitude: Number(form.geoLat), longitude: Number(form.geoLng), radiusMeters: Number(form.geoRadius) }]
+        : []
+      const branches = form.branches
+        .filter((b) => b.lat && b.lng && b.radius)
+        .map((b) => ({ ...(b.name ? { name: b.name } : {}), latitude: Number(b.lat), longitude: Number(b.lng), radiusMeters: Number(b.radius) }))
+      const geofence = branches.length > 0 ? branches : legacy.length > 0 ? legacy : null
       await mutate("/api/v1/tenant/settings", "PATCH", {
         orgName: form.orgName, workHoursPerDay: form.workHoursPerDay, fiscalYearStart: form.fiscalYearStart,
         address: form.address, employeeCodePrefix: form.employeeCodePrefix,
-        gstin: form.gstin || null, gstState: form.gstState || null, allowHolidayPunch: form.allowHolidayPunch, geofence,
+        gstin: form.gstin || null, gstState: form.gstState || null, allowHolidayPunch: form.allowHolidayPunch, requireSelfiePunch: form.requireSelfiePunch, geofence,
       })
       toast.success("Settings saved")
       refresh()
@@ -80,12 +88,30 @@ export function SettingsPage() {
           <span className="text-stone-600">Allow attendance punches on public holidays</span>
           <input type="checkbox" checked={form.allowHolidayPunch} onChange={(e) => setForm({ ...form, allowHolidayPunch: e.target.checked })} className="h-4 w-4 accent-emerald-700" />
         </label>
+        <label className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
+          <span className="text-stone-600">Require a selfie with every punch</span>
+          <input type="checkbox" checked={form.requireSelfiePunch} onChange={(e) => setForm({ ...form, requireSelfiePunch: e.target.checked })} className="h-4 w-4 accent-emerald-700" />
+        </label>
+        <p className="text-xs text-stone-400">Selfies are stored with the attendance record and visible to the employee and their managers.</p>
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1"><Label>Office latitude</Label><Input value={form.geoLat} onChange={(e) => setForm({ ...form, geoLat: e.target.value })} className="border-stone-200" placeholder="12.9716" inputMode="decimal" /></div>
           <div className="space-y-1"><Label>Office longitude</Label><Input value={form.geoLng} onChange={(e) => setForm({ ...form, geoLng: e.target.value })} className="border-stone-200" placeholder="77.5946" inputMode="decimal" /></div>
           <div className="space-y-1"><Label>Radius (metres)</Label><Input value={form.geoRadius} onChange={(e) => setForm({ ...form, geoRadius: e.target.value })} className="border-stone-200" placeholder="200" inputMode="numeric" /></div>
         </div>
-        <p className="text-xs text-stone-400">When set, mobile punches are rejected outside this radius. Leave all three blank to disable geofencing.</p>
+        <p className="text-xs text-stone-400">Main office geofence. When set, mobile punches are rejected outside this radius. Leave all three blank to disable geofencing.</p>
+
+        <p className="border-t border-stone-100 pt-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Other office locations (multi-branch)</p>
+        {form.branches.map((b, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_1fr_80px_36px] items-end gap-2">
+            <div className="space-y-1"><Label>Name</Label><Input value={b.name} onChange={(e) => setForm((f) => (f ? { ...f, branches: f.branches.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) } : f))} className="border-stone-200" placeholder="Branch office" /></div>
+            <div className="space-y-1"><Label>Latitude</Label><Input value={b.lat} onChange={(e) => setForm((f) => (f ? { ...f, branches: f.branches.map((x, j) => (j === i ? { ...x, lat: e.target.value } : x)) } : f))} className="border-stone-200" inputMode="decimal" /></div>
+            <div className="space-y-1"><Label>Longitude</Label><Input value={b.lng} onChange={(e) => setForm((f) => (f ? { ...f, branches: f.branches.map((x, j) => (j === i ? { ...x, lng: e.target.value } : x)) } : f))} className="border-stone-200" inputMode="decimal" /></div>
+            <div className="space-y-1"><Label>Radius</Label><Input value={b.radius} onChange={(e) => setForm((f) => (f ? { ...f, branches: f.branches.map((x, j) => (j === i ? { ...x, radius: e.target.value } : x)) } : f))} className="border-stone-200" inputMode="numeric" /></div>
+            <Button variant="outline" size="sm" className="h-9 border-stone-200 px-2 text-rose-600" onClick={() => setForm((f) => (f ? { ...f, branches: f.branches.filter((_, j) => j !== i) } : f))} aria-label={`Remove branch ${b.name || i + 1}`}>×</Button>
+          </div>
+        ))}
+        <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setForm((f) => (f ? { ...f, branches: [...f.branches, { name: "", lat: "", lng: "", radius: "" }] } : f))}>+ Add office location</Button>
+        <p className="text-xs text-stone-400">Punch counts as inside if it falls within ANY office's radius — up to 20 locations.</p>
         <div className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
           <span className="flex items-center gap-2 text-stone-600"><Network className="h-4 w-4" />Workspace address</span>
           <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.in</code>

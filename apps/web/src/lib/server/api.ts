@@ -1,34 +1,50 @@
 // ---------------------------------------------------------------------------
 // API plumbing: typed responses, guards, validation, audit, rate limiting.
 // ---------------------------------------------------------------------------
+import { PAYROLL_STAFF_ROLES } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { db, platformDb } from "@/lib/db"
-import { getAuth, resolveVirtualHost, type PlatformCtx, type TenantCtx } from "./auth"
+import { getAuth, resolveVirtualHost, AuthBackendError, type PlatformCtx, type TenantCtx } from "./auth"
 import { can, type Permission } from "@/lib/rbac"
 import { runWithTenantContext } from "./tenant-context"
+import { ApiError } from "./errors"
 import { moduleForPermission, effectiveModulesForPlan, cheapestPlanWithModule, MODULES } from "@/lib/plans"
-import { reconcileSubscription } from "./subscription-lifecycle"
+import { reconcileSubscription, PAST_DUE_GRACE_DAYS } from "./subscription-lifecycle"
+import { getGlobalSettings, disabledModuleKeys } from "./global-settings"
 
 /**
  * Auth is resolved once per request: `route()` primes this cache and the
  * `requireTenant`/`requirePlatform` guard reuses it instead of repeating the
  * session + user + tenant lookups.
+ *
+ * INVARIANT: the cached auth promise is never mutated during a request. A
+ * backend failure (AuthBackendError) is re-thrown instead of being cached as
+ * "not authenticated", so infrastructure outages surface as 503.
  */
 const authByRequest = new WeakMap<Request, ReturnType<typeof getAuth>>()
 function cachedAuth(req: Request) {
   let pending = authByRequest.get(req)
   if (!pending) {
-    pending = getAuth(req).catch(() => null)
+    pending = getAuth(req).catch((error) => {
+      if (error instanceof AuthBackendError) throw error
+      return null
+    })
     authByRequest.set(req, pending)
   }
   return pending
 }
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string) { super(message) }
-}
+export { ApiError } from "./errors"
 
+/**
+ * Serialises whatever the route returns — there is no response schema.
+ *
+ * EXPLICIT CONTRACT: a Prisma field added to a model is therefore exposed to API
+ * clients the moment it is selected/include-d. Payloads that carry employee,
+ * payroll or billing data must strip sensitive fields before calling ok(), or
+ * use an explicit select/mapper. See employees/route.ts for the masking pattern.
+ */
 export function ok(data: unknown, status = 200) {
   return NextResponse.json(data, { status })
 }
@@ -53,6 +69,11 @@ export function assertSameOrigin(req: Request) {
   const host = (req.headers.get("host") || "").split(",")[0].trim().toLowerCase()
   if (!host) return // no host transport (unit-style direct invocation)
   const source = req.headers.get("origin") || req.headers.get("referer")
+  // EXPLICIT CONTRACT: origin checking only covers browser clients that send
+  // Origin/Referer. Non-browser clients (mobile app, curl, server-to-server)
+  // omit them on purpose. CSRF safety for those paths therefore rests on
+  // httpOnly + SameSite=lax session cookies — never relax SameSite to "none"
+  // without adding a separate CSRF token scheme.
   if (!source) return
   let sourceHost: string
   try {
@@ -77,6 +98,10 @@ export function route<T extends unknown[]>(handler: (req: Request, ...args: T) =
       return await handler(req, ...args)
     } catch (e) {
       if (e instanceof ApiError) return fail(e.status, e.message, e.code)
+      if (e instanceof AuthBackendError) {
+        console.error("[api] auth backend unavailable", e.message)
+        return fail(503, "Authentication service is temporarily unavailable. Please retry shortly.", "AUTH_BACKEND_UNAVAILABLE")
+      }
       if (e instanceof z.ZodError) return fail(422, e.issues[0]?.message || "Invalid input", "VALIDATION")
       console.error("[api]", e)
       return fail(500, "Internal server error", "INTERNAL")
@@ -94,8 +119,10 @@ export function clientIp(req: Request): string {
     const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean)
     if (parts.length >= trustedHops) return parts[parts.length - trustedHops]
   }
-  // Never trust an unconfigured client-supplied X-Forwarded-For header.
-  const realIp = req.headers.get("x-real-ip")?.trim()
+  // X-Real-IP is only meaningful when a trusted proxy sets it. Previously any
+  // client could send it and choose its own rate-limit bucket (signup, demo
+  // leads, invite accept are IP-keyed).
+  const realIp = trustedHops > 0 ? req.headers.get("x-real-ip")?.trim() : null
   if (realIp) return realIp
   if (process.env.NODE_ENV === "production" && !warnedMissingProxyHeader) {
     warnedMissingProxyHeader = true
@@ -107,7 +134,7 @@ export function clientIp(req: Request): string {
 }
 
 // ---------- guards ----------
-export async function requirePlatform(req: Request, roles?: string[]): Promise<PlatformCtx> {
+export async function requirePlatform(req: Request, roles?: readonly string[]): Promise<PlatformCtx> {
   const ctx = await cachedAuth(req)
   if (!ctx) throw new ApiError(401, "Authentication required", "UNAUTHENTICATED")
   if (ctx.kind !== "PLATFORM") throw new ApiError(403, "Platform administration access required", "FORBIDDEN")
@@ -144,15 +171,17 @@ export async function requireTenant(req: Request, perm?: Permission): Promise<Te
   }
   // Anti-spoofing: any OTHER tenant identifier supplied by the client must match
   // the server-resolved tenant (host header analog in production subdomain mode).
+  let url: URL
   try {
-    const url = new URL(req.url)
-    const qSlug = url.searchParams.get("tenantSlug") || url.searchParams.get("workspace")
-    if (qSlug) assertTenantMatch(ctx, qSlug)
-    const hSlug = req.headers.get("x-tenant-slug")
-    if (hSlug) assertTenantMatch(ctx, hSlug)
-  } catch (e) {
-    if (e instanceof ApiError) throw e
+    url = new URL(req.url)
+  } catch {
+    // Fail closed: an unparseable URL used to skip every anti-spoofing check.
+    throw new ApiError(400, "Malformed request URL", "BAD_REQUEST")
   }
+  const qSlug = url.searchParams.get("tenantSlug") || url.searchParams.get("workspace")
+  if (qSlug) assertTenantMatch(ctx, qSlug)
+  const hSlug = req.headers.get("x-tenant-slug")
+  if (hSlug) assertTenantMatch(ctx, hSlug)
   return ctx
 }
 
@@ -174,7 +203,7 @@ function needsReconcile(sub: SubscriptionForGating, now = new Date()): boolean {
     (sub.status === "TRIALING" && sub.trialEndsAt && sub.trialEndsAt <= now) ||
       (sub.status === "ACTIVE" && sub.renewsAt && sub.renewsAt <= now) ||
       (sub.status === "ACTIVE" && sub.cancelledAt && sub.renewsAt && sub.renewsAt <= now) ||
-      (sub.status === "PAST_DUE" && sub.pastDueSince && sub.pastDueSince.getTime() + 30 * 86_400_000 <= now.getTime()),
+      (sub.status === "PAST_DUE" && sub.pastDueSince && sub.pastDueSince.getTime() + PAST_DUE_GRACE_DAYS * 86_400_000 <= now.getTime()),
   )
 }
 
@@ -184,15 +213,20 @@ function needsReconcile(sub: SubscriptionForGating, now = new Date()): boolean {
  * reflects the real state even without a scheduler running.
  */
 export async function assertPlanModule(ctx: TenantCtx, moduleKey: string) {
-  const load = () => db.subscription.findFirst({ where: { tenantId: ctx.tenant.id }, include: { plan: { select: { code: true } } } })
+  const load = () => db.subscription.findFirst({ where: { tenantId: ctx.tenant.id }, include: { plan: { select: { code: true, modules: true } } } })
   let sub = await load()
   if (sub && needsReconcile(sub)) {
     await reconcileSubscription(ctx.tenant.id)
     sub = await load()
   }
-  const modules = effectiveModulesForPlan(sub?.plan?.code ?? null, sub?.status)
-  if (modules.includes(moduleKey)) return
   const moduleDef = MODULES.find((m) => m.key === moduleKey)
+  const modules = effectiveModulesForPlan(sub?.plan?.code ?? null, sub?.status, sub?.plan?.modules)
+  // Platform feature flags are kill switches: a disabled module wins over any plan.
+  const settings = await getGlobalSettings()
+  if (disabledModuleKeys(settings.featureFlags).has(moduleKey)) {
+    throw new ApiError(503, `${moduleDef?.name ?? moduleKey} is temporarily disabled by the platform.`, "MODULE_DISABLED")
+  }
+  if (modules.includes(moduleKey)) return
   const upgrade = cheapestPlanWithModule(moduleKey)
   throw new ApiError(
     402,
@@ -221,7 +255,7 @@ export function assertPayrollStaff(ctx: TenantCtx) {
 
 /** Organization-wide payroll aggregates are restricted to payroll staff. */
 export function assertPayrollReporter(ctx: TenantCtx) {
-  if (!["OWNER", "HR_ADMIN", "PAYROLL_ADMIN", "HR_MANAGER"].includes(ctx.user.role)) {
+  if (!PAYROLL_STAFF_ROLES.has(ctx.user.role)) {
     throw new ApiError(403, "You do not have permission to view organization payroll reports", "NO_PERMISSION")
   }
 }

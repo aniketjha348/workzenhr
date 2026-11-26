@@ -1,7 +1,8 @@
+import { HR_ROLES } from "@/lib/roles"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
-import { canManageEmployee, employeeScope } from "@/lib/server/authorization"
+import {canManageEmployee, employeeScope, employeeScopeWhere} from "@/lib/server/authorization"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "performance:read")
@@ -10,10 +11,10 @@ export const GET = route(async (req) => {
   const { page, pageSize, skip, take } = pageParams(url)
   const status = enumParam(url.searchParams.get("status"), ["ACTIVE", "ACHIEVED", "AT_RISK", "CLOSED"] as const, "status")
   const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
-  const scope = await employeeScope(ctx, new Set(["OWNER", "HR_ADMIN", "HR_MANAGER"]))
+  const scope = await employeeScope(ctx, HR_ROLES)
   const where = {
     tenantId: tid,
-    ...(scope ? { employeeId: { in: scope } } : {}),
+    ...employeeScopeWhere(scope),
     ...(status ? { status } : {}),
     ...(isEmployeeOnly ? { employeeId: ctx.user.employeeId || "none" } : {}),
   }

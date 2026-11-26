@@ -1,8 +1,11 @@
+import { readJson, readJsonArray } from "@/lib/server/json"
 import { platformDb as db } from "@/lib/db"
 import { ok, requirePlatform, route } from "@/lib/server/api"
+import { PLATFORM_FINANCE_ROLES } from "@/lib/platform-roles"
 
 export const GET = route(async (req) => {
-  await requirePlatform(req)
+  // MRR, payments and revenue: finance-side staff only.
+  await requirePlatform(req, PLATFORM_FINANCE_ROLES)
 
   const [tenants, subsWithPlan, employeesByTenant, recentLogs, payments, plans] = await Promise.all([
     db.tenant.findMany({ where: { deletedAt: null }, select: { id: true, slug: true, name: true, status: true, createdAt: true, ownerEmail: true } }),
@@ -74,7 +77,7 @@ export const GET = route(async (req) => {
   const tenantBySlug = new Map(tenants.map((t) => [t.slug, t]))
   const enrichedLogs = recentLogs.map((l) => ({
     ...l,
-    meta: l.meta ? JSON.parse(l.meta) : null,
+    meta: readJson<Record<string, unknown> | null>(l.meta, null),
     tenantName: l.tenantSlug ? tenantBySlug.get(l.tenantSlug)?.name ?? l.tenantSlug : null,
   }))
 
@@ -92,7 +95,7 @@ export const GET = route(async (req) => {
       }).length,
     },
     planBreakdown,
-    plans: plans.map((p) => ({ ...p, features: JSON.parse(p.features) })),
+    plans: plans.map((p) => ({ ...p, features: readJsonArray<string>(p.features) })),
     growth, revenue, recentActivities: enrichedLogs,
   })
 })

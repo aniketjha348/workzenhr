@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react"
 import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native"
 import * as Location from "expo-location"
+import * as ImagePicker from "expo-image-picker"
 import { api } from "../lib/api"
 import { styles } from "./home-screen.styles"
 import { HOME_ERRORS } from "./home/home-data"
@@ -48,12 +49,30 @@ export function HomeScreen({ onLogout, onNavigate }: { onLogout: () => void; onN
         return
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
+
+      // Selfie verification: open the camera before punching. Cancelling is
+      // allowed — workspaces that require a selfie will reject the punch with
+      // a clear message (SELFIE_REQUIRED).
+      let selfieImage: string | undefined
+      const permission = await ImagePicker.requestCameraPermissionsAsync()
+      if (permission.granted) {
+        const shot = await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          quality: 0.4,
+          base64: true,
+        })
+        if (!shot.canceled && shot.assets[0]?.base64) {
+          selfieImage = `data:image/jpeg;base64,${shot.assets[0].base64}`
+        }
+      }
+
       const res = await api.punchAttendance({
         action,
         method: "MOBILE_GPS",
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
         accuracy: pos.coords.accuracy ?? undefined,
+        selfieImage,
       })
       Alert.alert("Attendance Recorded", res.message)
       await loadData()

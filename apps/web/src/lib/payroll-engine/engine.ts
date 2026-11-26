@@ -14,6 +14,9 @@ export { pickEffectiveRules, unworkedDaysForPeriod } from "./statutory"
 export function computePayslip(input: StructureInput, rules: StatutoryConfigs): PayslipComputation {
   const period = typeof input.period === "string" && /^\d{4}-\d{2}$/.test(input.period) ? input.period : undefined
   if (input.period && !period) throw new Error(`Invalid payroll period: ${input.period}`)
+  // A missing period used to fall back to a 30-day month with factor 1, i.e. no
+  // LOP/joining proration at all — a silent overpayment. It is now required.
+  if (!period) throw new Error("Payroll period is required (YYYY-MM): proration, days-in-month and February PT depend on it")
   const grossFull = Math.round(asNum(input.grossMonthly))
   // LOP days can be fractional (a half-day is 0.5, not 1)
   const lopDays = Math.max(0, asNum(input.lopDays))
@@ -30,16 +33,28 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   const customEarnings = (input.components || []).filter((c) => c.type === "EARNING")
   // Round each line once so the stored line items and the gross-balancing
   // allowance always sum to the same integer total.
-  const customEarningsTotal = customEarnings.reduce((s, c) => s + Math.max(0, Math.round(asNum(c.amount) * scale)), 0)
+  const customEarningsRaw = customEarnings.reduce((s, c) => s + Math.max(0, Math.round(asNum(c.amount) * scale)), 0)
+  // Defence for rows that bypass the API (seed, CSV import, legacy JSON): custom
+  // earnings can never push total earnings above gross, otherwise the payslip
+  // stops balancing and statutory wages exceed the structure. The cap is applied
+  // to the LINE ITEMS, not just the total, or the printed payslip would still
+  // show the unbounded amounts.
+  const customEarningsCap = Math.max(0, gross - basic - hra)
+  const customEarningsCapped = customEarningsRaw > customEarningsCap
+  const customEarningsTotal = customEarningsCapped ? customEarningsCap : customEarningsRaw
   // Fixed allowances are part of gross — never let them push earnings above it.
-  const fixedAllowanceFull = round(1600 + 1250)
+  // Configurable per tenant (settings.payslipAllowances); the legacy values stay
+  // as the documented fallback so existing structures compute identically.
+  const conveyanceFull = Math.max(0, Math.round(asNum(input.allowances?.conveyance, 1600)))
+  const medicalFull = Math.max(0, Math.round(asNum(input.allowances?.medical, 1250)))
+  const fixedAllowanceFull = round(conveyanceFull + medicalFull)
   const fixedAllowanceEarned = round(fixedAllowanceFull * (factor < 1 ? factor : 1))
   const availableForAllowances = Math.max(0, gross - basic - hra - customEarningsTotal)
   const allowanceScale = fixedAllowanceEarned > availableForAllowances && fixedAllowanceEarned > 0
     ? availableForAllowances / fixedAllowanceEarned
     : 1
-  const conveyance = Math.max(0, round(1600 * (factor < 1 ? factor : 1) * allowanceScale))
-  const medical = Math.max(0, round(1250 * (factor < 1 ? factor : 1) * allowanceScale))
+  const conveyance = Math.max(0, round(conveyanceFull * (factor < 1 ? factor : 1) * allowanceScale))
+  const medical = Math.max(0, round(medicalFull * (factor < 1 ? factor : 1) * allowanceScale))
   const special = Math.max(0, gross - basic - hra - conveyance - medical - customEarningsTotal)
 
   const earnings: Line[] = [
@@ -47,7 +62,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
     { name: "House Rent Allowance", amount: hra },
     { name: "Conveyance Allowance", amount: conveyance },
     { name: "Medical Allowance", amount: medical },
-    ...customEarnings.map((c) => ({ name: c.name, amount: Math.max(0, Math.round(asNum(c.amount) * scale)) })),
+    ...clampCustomLines(customEarnings, scale, customEarningsTotal),
   ]
   if (special > 0) earnings.push({ name: "Special Allowance", amount: special })
   const totalEarnings = earnings.reduce((s, e) => s + e.amount, 0)
@@ -118,20 +133,42 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
   // TDS — regime-aware annual projection on the current monthly run-rate
   const tdsCfg = (rules.TDS || {}) as Record<string, unknown>
   const tdsEnabled = tdsCfg.enabled === true
-  const regime = input.taxRegime === "OLD" ? "OLD" : input.taxRegime === "NEW" ? "NEW" : tdsCfg.regime === "OLD" ? "OLD" : "NEW"
+  // Tax regime is PER EMPLOYEE. The tenant rule's `regime` key is not consulted:
+  // every employee row carries NEW or OLD, so the setting could never take effect
+  // and only misled admins.
+  const regime = input.taxRegime === "OLD" ? "OLD" : "NEW"
   const monthsRemaining = Math.max(1, Math.min(12, asNum(input.monthsRemaining, 12)))
   const annualGross = Math.max(0, asNum(input.ytdGross, 0)) + gross + grossFull * (monthsRemaining - 1)
   const stdDeduction = regime === "OLD"
     ? asNum(tdsCfg.standardDeductionOld, 50000)
     : asNum(tdsCfg.standardDeduction, 75000)
   let annualTaxable: number
+  // Employee-declared annual deductions (OLD regime only). Each item is clamped
+  // to its statutory/config cap so an inflated declaration cannot go unchecked.
+  const decl = input.declarations || {}
+  const declAnnual = (key: keyof NonNullable<StructureInput["declarations"]>): number =>
+    Math.max(0, Math.round(asNum(decl[key])))
+  const declared = {
+    section80C: declAnnual("section80C"),
+    section80CCD1B: declAnnual("section80CCD1B"),
+    section80D: declAnnual("section80D"),
+    homeLoanInterest: declAnnual("homeLoanInterest"),
+    hraExemption: declAnnual("hraExemption"),
+  }
   if (regime === "OLD") {
-    // OLD regime: 80C-style deduction up to a cap (employee EPF qualifies)
+    // OLD regime: chapter VI-A deductions (80C incl. employee EPF, 80CCD(1B),
+    // 80D, home-loan interest §24(b), declared HRA exemption).
     const d80c = tdsCfg.deduction80C as Record<string, unknown> | undefined
     const cap80c = asNum(d80c?.cap, 150000)
     const includeEPF = d80c?.includeEPf !== undefined ? d80c.includeEPf !== false : d80c?.includeEPF !== false
     const epfAnnual = includeEPF ? epf * 12 : 0
-    annualTaxable = Math.max(0, annualGross - stdDeduction - Math.min(cap80c, epfAnnual))
+    const total80c = Math.min(cap80c, epfAnnual + declared.section80C)
+    const cap80ccd1b = asNum((tdsCfg.deduction80CCD1B as Record<string, unknown> | undefined)?.cap, 50000)
+    const nps1b = Math.min(cap80ccd1b, declared.section80CCD1B)
+    const hliCap = asNum(tdsCfg.homeLoanInterestCap, 200000)
+    const homeLoan = Math.min(hliCap, declared.homeLoanInterest)
+    const hraExempt = declared.hraExemption
+    annualTaxable = Math.max(0, annualGross - stdDeduction - total80c - nps1b - declared.section80D - homeLoan - hraExempt)
   } else {
     // NEW regime: no chapter VI-A deductions — standard deduction only
     annualTaxable = Math.max(0, annualGross - stdDeduction)
@@ -219,6 +256,7 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
       GRATUITY: { enabled: gratuityEnabled, rate: gratuityRate, provision: gratuityProvision },
       TDS: {
         enabled: tdsEnabled, regime, annualGross, standardDeduction: stdDeduction, annualTaxable,
+        declaredDeductions: regime === "OLD" && input.declarations ? declared : null,
         slabTax: round(slabTax), surcharge: surchargeCalc.surcharge, surchargeRate: surchargeCalc.rate, marginalRelief: surchargeCalc.relief,
         rebate87A: round(rebate), marginalRelief87A: round(marginal87A), ytdTds,
         cess: cess, cessRate, annualTax: round(annualTax), monthly: tds,
@@ -226,4 +264,22 @@ export function computePayslip(input: StructureInput, rules: StatutoryConfigs): 
       employerCost,
     },
   }
+}
+
+/**
+ * Scales custom earning lines down to a hard cap, keeping the printed lines
+ * equal to the computed total. The last line absorbs the rounding remainder so
+ * the payslip always balances to the rupee.
+ */
+function clampCustomLines(components: SalaryComponentInput[], scale: number, cap: number): Line[] {
+  const raw = components.map((c) => ({ name: c.name, amount: Math.max(0, Math.round(asNum(c.amount) * scale)) }))
+  const total = raw.reduce((sum, line) => sum + line.amount, 0)
+  if (total <= cap || total === 0) return raw
+  let remaining = cap
+  return raw.map((line, index) => {
+    const isLast = index === raw.length - 1
+    const amount = isLast ? Math.max(0, remaining) : Math.min(line.amount, Math.max(0, Math.floor((line.amount * cap) / total)))
+    remaining -= amount
+    return { name: line.name, amount }
+  })
 }

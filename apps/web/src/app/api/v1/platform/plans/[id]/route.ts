@@ -1,6 +1,8 @@
+import { readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
+import { ALL_MODULE_KEYS, parsePlanModules } from "@/lib/plans"
 
 const patchSchema = z.object({
   name: z.string().min(2).max(40).optional(),
@@ -10,6 +12,10 @@ const patchSchema = z.object({
   maxEmployees: z.number().int().min(0).optional(),
   trialDays: z.number().int().min(0).optional(),
   features: z.array(z.string()).optional(),
+  modules: z
+    .array(z.string())
+    .refine((keys) => keys.every((k) => ALL_MODULE_KEYS.includes(k)), "Unknown module key")
+    .optional(),
   isActive: z.boolean().optional(),
 })
 
@@ -19,13 +25,17 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const body = await parseBody(req, patchSchema)
   const plan = await db.plan.findUnique({ where: { id } })
   if (!plan) throw new ApiError(404, "Plan not found")
-  const { features, ...rest } = body
+  const { features, modules, ...rest } = body
   const updated = await db.plan.update({
     where: { id },
-    data: { ...rest, ...(features ? { features: JSON.stringify(features) } : {}) },
+    data: {
+      ...rest,
+      ...(features ? { features: JSON.stringify(features) } : {}),
+      ...(modules ? { modules: JSON.stringify(parsePlanModules(modules)) } : {}),
+    },
   })
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "plan.updated", { entityType: "Plan", entityId: id, meta: body as Record<string, unknown> })
-  return ok({ ok: true, plan: { ...updated, features: JSON.parse(updated.features) } })
+  return ok({ ok: true, plan: { ...updated, features: readJsonArray<string>(updated.features), modules: parsePlanModules(updated.modules) } })
 })
 
 // soft-disable instead of hard delete (subscriptions may reference it)

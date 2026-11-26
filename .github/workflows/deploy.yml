@@ -227,10 +227,23 @@ jobs:
           NODE
         env:
           TASK_DEFINITION_PATH: ${{ steps.task-def.outputs.task-definition }}
+      # Same image, second container. The payroll queue has no consumer without it,
+      # so the worker image is rolled together with the web image.
+      - name: Render worker container
+        id: task-def-worker
+        uses: aws-actions/amazon-ecs-render-task-definition@8d79160660ad39c402a16e5fc7cd2a32e8f7d6b7 # v1
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          container-name: worker
+          image: ${{ needs.build-and-push.outputs.image_uri }}
+          environment-variables: |
+            NODE_ENV=production
+            ENABLE_WORKZEN_WORKERS=true
       - name: Deploy to Amazon ECS
         uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2
         with:
-          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          # Rendered after the worker step, so both containers carry the new image.
+          task-definition: ${{ steps.task-def-worker.outputs.task-definition }}
           service: ${{ env.ECS_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true

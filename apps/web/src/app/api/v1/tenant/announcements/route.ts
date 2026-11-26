@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
+import { ORG_ATTENDANCE_ROLES } from "@/lib/roles"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers, pageParams } from "@/lib/server/api"
 import { currentEmployeeDepartment } from "@/lib/server/authorization"
 
@@ -8,7 +9,7 @@ export const GET = route(async (req) => {
   const tid = ctx.tenant.id
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url, 15)
-  const canViewAll = ["OWNER", "HR_ADMIN", "HR_MANAGER", "PAYROLL_ADMIN"].includes(ctx.user.role)
+  const canViewAll = ORG_ATTENDANCE_ROLES.has(ctx.user.role)
   const departmentId = canViewAll ? null : await currentEmployeeDepartment(ctx)
   const where = {
     tenantId: tid,

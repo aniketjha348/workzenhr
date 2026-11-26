@@ -35,6 +35,10 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
   const [cancelTarget, setCancelTarget] = useState<LeaveReqRow | null>(null)
   const [note, setNote] = useState("")
   const [working, setWorking] = useState(false)
+  const canManageLeave = can(role, "leave:manage")
+  const [adjustTarget, setAdjustTarget] = useState<{ employeeId: string; leaveTypeId: string; employeeName: string; leaveTypeName: string } | null>(null)
+  const [adjustForm, setAdjustForm] = useState({ adjustment: "0", reason: "" })
+  const [carryOpen, setCarryOpen] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(1) }, 300)
@@ -50,7 +54,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
     statusCounts: Record<string, number>
     isEmployeeScope: boolean
   }>(`/api/v1/tenant/leave-requests?${params.toString()}`)
-  const { data: balances, refresh: refreshBalances } = useApi<{ balances: Array<{ id: string; entitled: number; used: number; employee: { id: string; firstName: string; lastName: string }; leaveType: { name: string; code: string } }> }>("/api/v1/tenant/leave-balances")
+  const { data: balances, refresh: refreshBalances } = useApi<{ year: number; balances: Array<{ id: string; entitled: number; used: number; carriedOver: number; adjustment: number; employee: { id: string; firstName: string; lastName: string }; leaveType: { id: string; name: string; code: string } }> }>("/api/v1/tenant/leave-balances")
   const { data: types } = useApi<{ leaveTypes: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }> }>("/api/v1/tenant/leave-types")
   const { data: holidays } = useApi<{ holidays: Array<{ id: string; name: string; date: string; type: string }> }>("/api/v1/tenant/holidays?year=" + new Date().getFullYear())
 
@@ -142,7 +146,14 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
         title={data?.isEmployeeScope ? "My leave" : "Leave management"}
         description={data?.isEmployeeScope ? "Your leave requests and balances." : "Requests, approvals, balances and the holiday calendar."}
         breadcrumbs={["Time", "Leave"]}
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setApplyOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Apply for leave</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            {canManageLeave && (
+              <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setCarryOpen(true)}>Carry-forward</Button>
+            )}
+            <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setApplyOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Apply for leave</Button>
+          </div>
+        }
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -150,19 +161,36 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
         <StatCard label="Approved" value={data?.statusCounts?.APPROVED ?? 0} tone="positive" />
         <StatCard label="Rejected" value={data?.statusCounts?.REJECTED ?? 0} tone="danger" />
         {employeeId
-          ? <StatCard label="My balance" value={myBalances.reduce((s, b) => s + Math.max(0, b.entitled - b.used), 0)} sub="total days remaining" />
+          ? <StatCard label="My balance" value={myBalances.reduce((s, b) => s + Math.max(0, b.entitled + (b.carriedOver || 0) + (b.adjustment || 0) - b.used), 0)} sub="total days remaining" />
           : <StatCard label="Leave types" value={types?.leaveTypes.length ?? "—"} sub="configured for workspace" />}
       </div>
 
       {myBalances.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {myBalances.map((b) => {
-            const rem = Math.max(0, b.entitled - b.used)
+            const extras = (b.carriedOver || 0) + (b.adjustment || 0)
+            const total = b.entitled + extras
+            const rem = Math.max(0, total - b.used)
             return (
               <div key={b.id} className="rounded-lg border border-stone-200 bg-white p-4">
-                <p className="text-xs text-stone-400">{b.leaveType.name}</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums">{rem}<span className="text-sm font-normal text-stone-400"> / {b.entitled} days</span></p>
-                <div role="progressbar" aria-label={`${b.leaveType.name} leave used`} aria-valuemin={0} aria-valuemax={b.entitled} aria-valuenow={b.used} className="mt-2 h-1.5 rounded-full bg-stone-100"><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${b.entitled ? (b.used / b.entitled) * 100 : 0}%` }} /></div>
+                <div className="flex items-start justify-between">
+                  <p className="text-xs text-stone-400">{b.leaveType.name}</p>
+                  {canManageLeave && (
+                    <button type="button" aria-label={`Adjust ${b.leaveType.name} balance`} className="text-xs font-medium text-emerald-700 hover:underline"
+                      onClick={() => { setAdjustTarget({ employeeId: b.employee.id, leaveTypeId: b.leaveType.id, employeeName: `${b.employee.firstName} ${b.employee.lastName}`, leaveTypeName: b.leaveType.name }); setAdjustForm({ adjustment: "0", reason: "" }) }}>
+                      Adjust
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{rem}<span className="text-sm font-normal text-stone-400"> / {total} days</span></p>
+                {extras !== 0 && (
+                  <p className="text-[11px] text-stone-400">
+                    {(b.carriedOver || 0) > 0 && `${b.carriedOver} carried forward`}
+                    {(b.carriedOver || 0) > 0 && (b.adjustment || 0) !== 0 && " · "}
+                    {(b.adjustment || 0) !== 0 && `${b.adjustment > 0 ? "+" : ""}${b.adjustment} adjusted`}
+                  </p>
+                )}
+                <div role="progressbar" aria-label={`${b.leaveType.name} leave used`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={b.used} className="mt-2 h-1.5 rounded-full bg-stone-100"><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${total ? (b.used / total) * 100 : 0}%` }} /></div>
               </div>
             )
           })}
@@ -230,6 +258,66 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
           finally { setWorking(false) }
         }}
       />
+      <ConfirmDialog
+        open={carryOpen}
+        onOpenChange={setCarryOpen}
+        title="Process carry-forward?"
+        description={`Unused leave from ${balances?.year ? balances.year - 1 : "the previous year"} will be carried into ${balances?.year ?? "the current year"}, capped by each leave type's carry-forward limit. This is idempotent — re-running never double-counts.`}
+        confirmLabel="Process carry-forward"
+        loading={working}
+        onConfirm={async () => {
+          setWorking(true)
+          try {
+            const res = await mutate<{ message?: string }>("/api/v1/tenant/leave-balances/carry-forward", "POST", {})
+            toast.success(res?.message || "Carry-forward processed")
+            setCarryOpen(false); refreshBalances()
+          } catch (e) { toast.error(e instanceof ApiClientError ? e.message : "Failed") }
+          finally { setWorking(false) }
+        }}
+      />
+
+      <Dialog open={!!adjustTarget} onOpenChange={(v) => !v && setAdjustTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Adjust balance — {adjustTarget?.leaveTypeName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <p className="text-sm text-stone-500">{adjustTarget?.employeeName} · year {balances?.year}</p>
+            <div className="space-y-1">
+              <Label htmlFor="balance-adjustment">Adjustment (days; negative for encashment)</Label>
+              <Input id="balance-adjustment" type="number" step="0.5" value={adjustForm.adjustment} onChange={(e) => setAdjustForm((f) => ({ ...f, adjustment: e.target.value }))} className="border-stone-200" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="balance-reason">Reason *</Label>
+              <Textarea id="balance-reason" rows={2} value={adjustForm.reason} onChange={(e) => setAdjustForm((f) => ({ ...f, reason: e.target.value }))} className="border-stone-200" placeholder="e.g. encashed 3 days, or added missed accrual" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAdjustTarget(null)} disabled={working}>Cancel</Button>
+            <Button
+              className="bg-emerald-700 hover:bg-emerald-800"
+              disabled={working || !adjustTarget || adjustForm.reason.trim().length < 3 || Number.isNaN(Number(adjustForm.adjustment))}
+              onClick={async () => {
+                if (!adjustTarget) return
+                setWorking(true)
+                try {
+                  const res = await mutate<{ message?: string }>("/api/v1/tenant/leave-balances/adjust", "POST", {
+                    employeeId: adjustTarget.employeeId,
+                    leaveTypeId: adjustTarget.leaveTypeId,
+                    adjustment: Number(adjustForm.adjustment),
+                    reason: adjustForm.reason.trim(),
+                  })
+                  toast.success(res?.message || "Adjustment recorded")
+                  setAdjustTarget(null); refreshBalances()
+                } catch (e) { toast.error(e instanceof ApiClientError ? e.message : "Failed") }
+                finally { setWorking(false) }
+              }}
+            >
+              {working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save adjustment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

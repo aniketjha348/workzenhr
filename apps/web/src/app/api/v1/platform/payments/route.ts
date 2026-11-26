@@ -3,9 +3,11 @@ import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, pageParams, enumParam } from "@/lib/server/api"
 import { recordFailedPayment, settlePayment } from "@/lib/server/billing"
 import { computeGst, gstBreakupJson, reverseGst } from "@/lib/server/gst"
+import { PLATFORM_FINANCE_ROLES } from "@/lib/platform-roles"
 
 export const GET = route(async (req) => {
-  await requirePlatform(req)
+  // Payment records are financial data, not general support reading.
+  await requirePlatform(req, PLATFORM_FINANCE_ROLES)
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
   const status = enumParam(url.searchParams.get("status"), ["PENDING", "PAID", "FAILED", "REFUNDED"] as const, "status")

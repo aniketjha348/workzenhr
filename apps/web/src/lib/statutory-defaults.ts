@@ -198,9 +198,20 @@ export const STATUTORY_FY2025_26: StatutoryRuleDef[] = [
   { key: "LWF", name: NAMES.LWF, config: LWF_CFG, version: 1, effectiveFrom: "2025-04-01" },
 ]
 
+/** EPF wage ceiling revision: ₹25,000 from 17 Sep 2026 (EPFO notification).
+ * Wage month September 2026 is split (days before/after the 17th per the EPFO
+ * FAQ); the first full month on the new ceiling is October 2026, so the new
+ * version takes effect 2026-10-01. */
+const EPF_CFG_CEILING_25K = {
+  ...EPF_CFG,
+  epsCeiling: 25000,
+  wageCeiling: 25000,
+}
+
 /** FY 2026-27 rule set (effective 1 Apr 2026) — in force for Nov 2026 payroll. */
 export const STATUTORY_FY2026_27: StatutoryRuleDef[] = [
   { key: "EPF", name: NAMES.EPF, config: EPF_CFG, version: 2, effectiveFrom: "2026-04-01" },
+  { key: "EPF", name: NAMES.EPF, config: EPF_CFG_CEILING_25K, version: 3, effectiveFrom: "2026-10-01" },
   { key: "ESI", name: NAMES.ESI, config: ESI_CFG, version: 2, effectiveFrom: "2026-04-01" },
   { key: "PT", name: NAMES.PT, config: PT_CFG, version: 2, effectiveFrom: "2026-04-01" },
   { key: "TDS", name: NAMES.TDS, config: FY26_TDS, version: 2, effectiveFrom: "2026-04-01" },
@@ -214,6 +225,14 @@ export const STATUTORY_FY2026_27: StatutoryRuleDef[] = [
  */
 export function statutoryRulesEffectiveOn(dateISO: string): StatutoryRuleDef[] {
   const base = dateISO >= "2026-04-01" ? STATUTORY_FY2026_27 : STATUTORY_FY2025_26
+  // Only the latest effective version per key is "in force" on the date — a FY
+  // set can carry mid-year revisions (e.g. the EPF ₹25k ceiling from Oct 2026).
+  const latestByKey = new Map<string, StatutoryRuleDef>()
+  for (const def of base) {
+    if (def.effectiveFrom > dateISO) continue
+    const current = latestByKey.get(def.key)
+    if (!current || def.effectiveFrom >= current.effectiveFrom) latestByKey.set(def.key, def)
+  }
   // re-version as v1 — it is this tenant's first rule set
-  return base.map((r) => ({ ...r, version: 1 }))
+  return [...latestByKey.values()].map((r) => ({ ...r, version: 1 }))
 }

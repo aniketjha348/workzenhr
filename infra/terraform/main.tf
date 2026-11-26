@@ -539,6 +539,52 @@ resource "aws_ecs_task_definition" "app" {
           "awslogs-stream-prefix" = "web"
         }
       }
+    },
+    # Background worker: same image, same DB, no ports. Without this container
+    # the payroll queue has no consumer in production — the web container would
+    # answer 202 and the run would never fill. It is non-essential on purpose:
+    # if it dies the task keeps serving, and the app's consumer probe
+    # (hasPayrollConsumer) falls back to computing payroll inside the request.
+    {
+      name      = "worker"
+      image     = var.app_image
+      essential = false
+      command   = ["node", "/app/worker.mjs"]
+      restartPolicy = {
+        enabled          = true
+        ignoredExitCodes = []
+      }
+      environment = [
+        {
+          name  = "NODE_ENV"
+          value = "production"
+        },
+        {
+          name  = "ENABLE_WORKZEN_WORKERS"
+          value = "true"
+        },
+        {
+          name  = "PAYROLL_WORKER_CONCURRENCY"
+          value = "2"
+        },
+        {
+          name  = "REDIS_URL"
+          value = "redis://${aws_elasticache_cluster.redis.cache_nodes[0].address}:${aws_elasticache_cluster.redis.port}"
+        }
+      ]
+      secrets = [
+        { name = "DATABASE_URL", valueFrom = var.database_url_secret_arn },
+        { name = "PLATFORM_DATABASE_URL", valueFrom = var.platform_database_url_secret_arn },
+        { name = "SESSION_SECRET", valueFrom = var.session_secret_secret_arn }
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.ecs.name
+          "awslogs-region"        = var.aws_region
+          "awslogs-stream-prefix" = "worker"
+        }
+      }
     }
   ])
 
@@ -679,5 +725,20 @@ resource "aws_lb_listener_rule" "wildcard_subdomain" {
         "*.${var.domain_name}"
       ]
     }
+  }
+}
+
+# ---------------------------------------------------------------------------
+# RLS needs two different database roles:
+#   DATABASE_URL          -> plain login role, NOT the owner (RLS enforced)
+#   PLATFORM_DATABASE_URL -> owner / BYPASSRLS role (auth + platform console read
+#                            tenant rows before a tenant context exists)
+# Sharing one role either makes the RLS migration decorative (owner/superuser) or
+# breaks tenant login (owner under FORCE ROW LEVEL SECURITY).
+# ---------------------------------------------------------------------------
+check "rls_planes_use_separate_roles" {
+  assert {
+    condition     = var.database_url_secret_arn != var.platform_database_url_secret_arn
+    error_message = "database_url_secret_arn and platform_database_url_secret_arn must be different secrets: the tenant plane needs an RLS-enforced role and the platform plane a BYPASSRLS role (see doc/POSTGRES_RLS.md)."
   }
 }

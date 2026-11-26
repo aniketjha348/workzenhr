@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { platformDb as db } from "@/lib/db"
 import { ok, requirePlatform, route, pageParams } from "@/lib/server/api"
 
@@ -19,6 +20,6 @@ export const GET = route(async (req) => {
   ])
   return ok({
     total, page, pageSize,
-    logs: logs.map((l) => ({ ...l, meta: l.meta ? JSON.parse(l.meta) : null })),
+    logs: logs.map((l) => ({ ...l, meta: readJson<Record<string, unknown> | null>(l.meta, null) })),
   })
 })

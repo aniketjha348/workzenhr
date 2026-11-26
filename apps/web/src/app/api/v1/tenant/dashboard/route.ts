@@ -1,3 +1,5 @@
+import { PAYROLL_STAFF_ROLES } from "@/lib/roles"
+import { readJson } from "@/lib/server/json"
 import { db } from "@/lib/db"
 import { ok, requireTenant, route } from "@/lib/server/api"
 import { can } from "@/lib/rbac"
@@ -122,7 +124,7 @@ export const GET = route(async (req) => {
   const canSeeLeaveApprovals = can(ctx.user.role, "leave:approve")
   const canSeeRecruitment = can(ctx.user.role, "recruitment:read")
   const canSeeAudit = can(ctx.user.role, "audit:read")
-  const isPayrollStaff = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN", "HR_MANAGER"].includes(ctx.user.role)
+  const isPayrollStaff = PAYROLL_STAFF_ROLES.has(ctx.user.role)
 
   return ok({
     org: { name: ctx.tenant.name, slug: ctx.tenant.slug },
@@ -135,7 +137,7 @@ export const GET = route(async (req) => {
     recruitment: canSeeRecruitment ? { openJobs, totalJobs: jobs.length, stageBreakup } : null,
     payroll: isPayrollStaff && nextPayrollRun ? { period: nextPayrollRun.period, status: nextPayrollRun.status, totalNet: nextPayrollRun.totalNet } : null,
     upcomingHolidays,
-    recentActivities: canSeeAudit ? recentActivities.map((activity) => ({ ...activity, meta: activity.meta ? JSON.parse(activity.meta) : null })) : [],
+    recentActivities: canSeeAudit ? recentActivities.map((activity) => ({ ...activity, meta: readJson<Record<string, unknown> | null>(activity.meta, null) })) : [],
     leaveTypes: leaveTypeRows,
   })
 })

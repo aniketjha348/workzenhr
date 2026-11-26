@@ -69,14 +69,20 @@ describe("LOP proration", () => {
 })
 
 describe("EPF", () => {
-  test("employee 12% on wage capped at ₹15,000", () => {
-    const r = computePayslip(structure({ grossMonthly: 50000 }), rulesFor("2026-11")) // basic 25000
+  test("employee 12% on wage capped at ₹15,000 (pre-Oct 2026 ceiling)", () => {
+    const r = computePayslip(structure({ grossMonthly: 50000 }), rulesFor("2026-08")) // basic 25000
     expect(epf(r).amount).toBe(1800)
     expect(epf(r).wage).toBe(15000)
   })
 
+  test("wage ceiling is ₹25,000 from Oct 2026 (EPFO notification, 17 Sep 2026)", () => {
+    const r = computePayslip(structure({ grossMonthly: 50000 }), rulesFor("2026-11")) // basic 25000
+    expect(epf(r).wage).toBe(25000)
+    expect(epf(r).amount).toBe(3000) // 12% × 25000
+  })
+
   test("employer split: EPS 8.33%, EDLI 0.5%, admin 0.5%, remainder EPF", () => {
-    const r = computePayslip(structure({ grossMonthly: 50000 }), rulesFor("2026-11"))
+    const r = computePayslip(structure({ grossMonthly: 50000 }), rulesFor("2026-08"))
     const employer = epf(r).employer as Record<string, number>
     expect(employer.eps).toBe(1250) // 8.33% × 15000 = 1249.5 → 1250
     expect(employer.edli).toBe(75)
@@ -197,32 +203,35 @@ describe("TDS — NEW regime (FY 2026-27)", () => {
 })
 
 describe("TDS — OLD regime", () => {
-  const oldRules = () => rulesFor("2026-11", { TDS: { regime: "OLD" } })
+  // Regime is an EMPLOYEE attribute (the tenant rule key is not consulted).
+  const oldRules = () => rulesFor("2026-11")
 
   test("uses OLD slabs, ₹50k standard deduction and 80C (employee EPF)", () => {
-    // gross 45,000 → annual 5,40,000 − 50,000 − 21,600 (EPF 1800×12) = 4,68,400
-    const r = computePayslip(structure({ grossMonthly: 45000 }), oldRules())
+    // gross 45,000 → basic 22,500 ≤ new ₹25k ceiling → EPF 2,700/mo.
+    // annual 5,40,000 − 50,000 − 32,400 (EPF 2700×12) = 4,57,600
+    const r = computePayslip(structure({ taxRegime: "OLD", grossMonthly: 45000 }), oldRules())
     expect(tds(r).regime).toBe("OLD")
     expect(tds(r).standardDeduction).toBe(50000)
-    expect(tds(r).annualTaxable).toBe(468400)
-    expect(tds(r).rebate87A).toBe(10920) // OLD §87A: up to ₹5L, max ₹12,500
+    expect(tds(r).annualTaxable).toBe(457600)
+    expect(tds(r).rebate87A).toBe(10380) // OLD §87A: up to ₹5L, max ₹12,500
     expect(tds(r).monthly).toBe(0)
   })
 
   test("OLD regime ₹12L-ish income is taxed on OLD slabs, never NEW slabs", () => {
-    // gross 1,00,000 → annual 12,00,000 − 50,000 − 21,600 = 11,28,400 taxable
-    const r = computePayslip(structure({ grossMonthly: 100000 }), oldRules())
-    expect(tds(r).annualTaxable).toBe(1128400)
-    // OLD: 2.5–5L @5% = 12,500; 5–10L @20% = 1,00,000; 10–11.284L @30% = 38,520
-    expect(tds(r).slabTax).toBe(151020)
+    // gross 1,00,000 → basic 50,000 → EPF wage 25,000 (new ceiling) → EPF 3,000/mo.
+    // annual 12,00,000 − 50,000 − 36,000 = 11,14,000 taxable
+    const r = computePayslip(structure({ taxRegime: "OLD", grossMonthly: 100000 }), oldRules())
+    expect(tds(r).annualTaxable).toBe(1114000)
+    // OLD: 2.5–5L @5% = 12,500; 5–10L @20% = 1,00,000; 10–11.14L @30% = 34,200
+    expect(tds(r).slabTax).toBe(146700)
     expect(tds(r).rebate87A).toBe(0)
-    // cess 4% = 6,040.8 → annual 1,57,060.8 → monthly round(13,088.4) = 13,088
-    expect(tds(r).monthly).toBe(13088)
+    // cess 4% = 5,866.8 → annual 1,52,566.8 → monthly round(12,713.9) = 12,714
+    expect(tds(r).monthly).toBe(12714)
   })
 
   test("NEW regime on the same income gives a different (lower) tax — proves slab sets differ", () => {
-    const old = computePayslip(structure({ grossMonthly: 100000 }), oldRules())
-    const nw = computePayslip(structure({ grossMonthly: 100000 }), rulesFor("2026-11"))
+    const old = computePayslip(structure({ taxRegime: "OLD", grossMonthly: 100000 }), oldRules())
+    const nw = computePayslip(structure({ taxRegime: "NEW", grossMonthly: 100000 }), rulesFor("2026-11"))
     expect(tds(nw).monthly).not.toBe(tds(old).monthly)
     expect(tds(nw).standardDeduction).toBe(75000)
   })

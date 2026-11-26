@@ -1,3 +1,4 @@
+import { generateResetToken, issuePasswordResetToken } from "@/lib/server/password-reset"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
@@ -49,24 +50,25 @@ export const POST = route(async (req, { params }: { params: Promise<{ id: string
   if (!body.userId) throw new ApiError(422, "userId is required for reset-admin")
   const target = await db.tenantUser.findFirst({ where: { id: body.userId, tenantId: id } })
   if (!target) throw new ApiError(404, "Tenant user not found")
-  const invite = createInvitation()
   await db.tenantUser.update({
     where: { id: target.id },
     data: {
-      passwordHash: hashPassword(invite.token), inviteTokenHash: invite.tokenHash,
-      inviteTokenExpiresAt: invite.expiresAt, mustChangePassword: true, status: "INVITED",
+      // Lock the account: only the emailed single-use token opens it again.
+      passwordHash: hashPassword(generateResetToken()), mustChangePassword: true, status: "INVITED",
     },
   })
   await db.authSession.deleteMany({ where: { tenantUserId: target.id } })
-  // Email the reset link exactly like the tenant-side flow; the raw token is
-  // only surfaced when delivery is unavailable.
-  const resetLink = tenantUrl(tenant.slug, `/reset-password?token=${invite.token}`)
-  const mail = await sendTransactionalEmail({
-    to: target.email,
+  // Same token family as /auth/forgot-password, so /auth/reset-password accepts
+  // this link — the invitation token it used before was always rejected.
+  const issued = await issuePasswordResetToken({
+    kind: "TENANT",
+    tenantUserId: target.id,
+    email: target.email,
+    name: target.name,
     subject: `Reset your WorkZenHR password for ${tenant.name}`,
-    text: `Hi ${target.name},\n\nA platform administrator initiated a password reset for your account.\n\nSet a new password: ${resetLink}\n\nThis link expires in 24 hours. If you weren't expecting this, contact your organization Owner.`,
+    link: tenantUrl(tenant.slug, "/reset-password?token="),
   })
-  const delivered = mail.ok
+  const delivered = issued.delivered
   await auditPlatform({ email: admin.user.email, role: admin.user.role }, "tenant.admin_access_reset", {
     entityType: "TenantUser", entityId: target.id, tenantSlug: tenant.slug, meta: { email: target.email, emailSent: delivered },
   })
@@ -75,8 +77,8 @@ export const POST = route(async (req, { params }: { params: Promise<{ id: string
     message: delivered
       ? `Password reset link emailed to ${target.email}.`
       : `Password reset created, but email delivery is ${emailConfigured() ? "failing" : "not configured"} — share the reset link securely.`,
-    ...(delivered ? {} : { resetToken: invite.token }),
-    resetExpiresAt: invite.expiresAt,
+    ...(delivered ? {} : { resetToken: issued.token }),
+    resetExpiresAt: issued.expiresAt,
     emailSent: delivered,
   })
 })

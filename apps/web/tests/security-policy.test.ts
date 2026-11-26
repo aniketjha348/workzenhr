@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
+import { disabledModuleKeys, disabledNavKeys } from "../src/lib/server/global-settings"
 
 const root = join(import.meta.dir, "..", "..", "..")
 const read = (path: string) => readFileSync(join(root, path), "utf8")
@@ -93,24 +94,39 @@ describe("SEC-TOK-01 raw tokens are a delivery fallback only", () => {
   const team = read(`${WEB}/app/api/v1/tenant/team/route.ts`)
   const platform = read(`${WEB}/app/api/v1/platform/tenants/[id]/actions/route.ts`)
   const forgot = read(`${WEB}/app/api/v1/auth/forgot-password/route.ts`)
+  const reset = read(`${WEB}/app/api/v1/auth/reset-password/route.ts`)
+  const shared = read(`${WEB}/lib/server/password-reset.ts`)
 
   test("tenant team returns resetToken only when mail failed", () => {
-    expect(team).toContain("resetToken && !delivered ? { resetToken } : {}")
-    expect(team).toContain("sendTransactionalEmail")
+    expect(team).toContain("resetIssued && !delivered ? { resetToken: resetIssued.token } : {}")
+    expect(team).toContain("issuePasswordResetToken")
   })
 
   test("privileged password resets require the Owner", () => {
-    expect(team).toContain("PRIVILEGED_ROLES.includes(target.role) && ctx.user.role !== \"OWNER\"")
+    expect(team).toContain("TENANT_ADMIN_ROLES.has(target.role) && ctx.user.role !== \"OWNER\"")
   })
 
   test("platform admin reset emails the link and hides the token on success", () => {
-    expect(platform).toContain("sendTransactionalEmail")
-    expect(platform).toContain("...(delivered ? {} : { resetToken: invite.token })")
+    expect(platform).toContain("issuePasswordResetToken")
+    expect(platform).toContain("...(delivered ? {} : { resetToken: issued.token })")
   })
 
-  test("forgot-password never returns the token", () => {
-    expect(forgot).toContain("Never leak the token")
+  test("forgot-password delegates to the shared generator and never returns the token", () => {
+    expect(forgot).toContain("issuePasswordResetToken")
     expect(forgot).not.toContain("return NextResponse.json({ ok: true, token")
+  })
+
+  test("every reset flow issues the token format /auth/reset-password accepts", () => {
+    // The admin flows used to mint base64url invitation tokens that the reset
+    // endpoint (64 hex + password_reset_tokens row) always rejected.
+    expect(shared).toContain('randomBytes(32).toString("hex")')
+    expect(reset).toContain("/^[a-f0-9]{64}$/i")
+    expect(shared).toContain("platformDb.passwordResetToken.create")
+    // The reset branch locks the account with an unknowable hash ...
+    expect(team).toContain("generateResetToken()")
+    // ... and no longer reuses the invitation token as the account password.
+    expect(team).not.toContain("data.passwordHash = hashPassword(invite.token)")
+    expect(platform).not.toContain("createInvitation()")
   })
 })
 
@@ -145,7 +161,9 @@ describe("tenant [id] routes stay tenant-scoped", () => {
     expect(files.length).toBeGreaterThan(10)
     for (const file of files) {
       const source = readFileSync(file, "utf8")
-      expect(source).toContain("tenantId")
+      // either the route scopes by tenantId directly, or it delegates to a
+      // shared loader that does (e.g. the payslip routes)
+      expect(source.includes("tenantId") || source.includes("loadPayslipForViewer")).toBe(true)
     }
   })
 })
@@ -189,6 +207,65 @@ describe("PRIV-DEMO-01 demo-lead retention", () => {
   })
 })
 
+describe("SEC-LEAVE-01 on-behalf leave filing", () => {
+  const leave = read(`${WEB}/app/api/v1/tenant/leave-requests/route.ts`)
+
+  test("POST files for another employee only via canManageEmployee, not a role!=EMPLOYEE bypass", () => {
+    expect(leave).toContain("canManageEmployee(ctx, body.employeeId)")
+    expect(leave).not.toContain('ctx.user.role !== "EMPLOYEE"')
+  })
+
+  test("on-behalf denial is fail-closed with an explicit 403", () => {
+    expect(leave).toContain('"You can only file leave for yourself or employees you manage"')
+    expect(leave).toContain('"NO_PERMISSION")')
+  })
+})
+
+describe("SEC-MAINT-01 maintenance mode enforcement", () => {
+  const login = read(`${WEB}/app/api/v1/auth/login/route.ts`)
+  const signup = read(`${WEB}/app/api/v1/auth/signup/route.ts`)
+
+  test("tenant logins are blocked with 503 while maintenance mode is on", () => {
+    expect(login).toContain("getGlobalSettings")
+    expect(login).toContain('"MAINTENANCE")')
+    expect(login).toContain('kind === "TENANT"')
+  })
+
+  test("self-service signups are paused during maintenance too", () => {
+    expect(signup).toContain("getGlobalSettings")
+    expect(signup).toContain('"MAINTENANCE")')
+  })
+
+  test("platform logins are never blocked by maintenance mode", () => {
+    // the gate sits inside a TENANT-only branch, before any cookie is issued
+    const gate = login.slice(login.indexOf("Maintenance mode blocks tenant logins"), login.indexOf("const token ="))
+    expect(gate).toContain('kind === "TENANT"')
+    expect(gate).not.toContain('kind === "PLATFORM"')
+  })
+})
+
+describe("SEC-FLAG-01 feature flag runtime enforcement", () => {
+  const api = read(`${WEB}/lib/server/api.ts`)
+  const session = read(`${WEB}/app/api/v1/auth/session/route.ts`)
+
+  test("a disabled module wins over any plan in assertPlanModule", () => {
+    expect(api).toContain("disabledModuleKeys(settings.featureFlags)")
+    expect(api).toContain('"MODULE_DISABLED")')
+  })
+
+  test("the session filters disabled modules and exposes disabled nav keys", () => {
+    expect(session).toContain("disabledModuleKeys(settings.featureFlags)")
+    expect(session).toContain("disabledNavKeys(settings.featureFlags)")
+  })
+
+  test("flag → module mapping and fail-open defaults", () => {
+    expect(disabledModuleKeys({})).toEqual(new Set())
+    expect(disabledModuleKeys({ recruitment: true, performance: false, payrollIndia: false })).toEqual(new Set(["performance", "payroll"]))
+    expect(disabledNavKeys({ ess: false, documents: true })).toEqual(new Set(["ess"]))
+    expect(disabledNavKeys({})).toEqual(new Set())
+  })
+})
+
 describe("UX-PAGE-01 server-side pagination", () => {
   const documents = read(`${WEB}/app/api/v1/tenant/documents/route.ts`)
   const documentsUi = read(`${WEB}/components/hrms/tenant-misc/documents.tsx`)
@@ -208,5 +285,30 @@ describe("UX-PAGE-01 server-side pagination", () => {
     expect(leave).toContain("statusCounts")
     expect(leaveUi).toContain("server={{")
     expect(leaveUi).toContain("statusCounts")
+  })
+})
+
+describe("SEC-AUTH-02 staging cannot leak credentials or spoof its own IP", () => {
+  const otp = read(`${WEB}/lib/server/otp/service.ts`)
+  const api = read(`${WEB}/lib/server/api.ts`)
+  const auth = read(`${WEB}/lib/server/auth.ts`)
+
+  test("demo OTP requires an explicit opt-in, not merely a non-production env", () => {
+    expect(otp).toContain('process.env.OTP_DEMO_MODE === "true"')
+    expect(otp).not.toContain("APP_ENV !== \"production\"")
+  })
+
+  test("X-Real-IP is only trusted behind a configured proxy", () => {
+    expect(api).toContain('const realIp = trustedHops > 0 ? req.headers.get("x-real-ip")?.trim() : null')
+  })
+
+  test("conflicting session credentials are rejected, never silently preferred", () => {
+    expect(auth).toContain("CREDENTIAL_CONFLICT")
+    expect(auth).toContain("cookieToken !== bearerToken")
+  })
+
+  test("bearer tokens are not accepted from a browser context", () => {
+    expect(auth).toContain("BEARER_NOT_ALLOWED")
+    expect(auth).toContain('req.headers.get("origin")')
   })
 })

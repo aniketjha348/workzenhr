@@ -64,3 +64,47 @@ describe("financial-year tax projection", () => {
     )).toThrow("deductions exceed earnings")
   })
 })
+
+describe("TDS declaration capture (OLD regime chapter VI-A)", () => {
+  const base = { grossMonthly: 100000, basicPercent: 50, hraPercent: 20, components: [], period: "2026-10", monthsRemaining: 12 }
+  const annualTaxable = (r: ReturnType<typeof computePayslip>) => (r.taxBreakup.TDS as { annualTaxable: number }).annualTaxable
+  const declaredIn = (r: ReturnType<typeof computePayslip>) => (r.taxBreakup.TDS as { declaredDeductions: Record<string, number> | null }).declaredDeductions
+
+  test("declared deductions reduce OLD-regime taxable income", () => {
+    const without = computePayslip({ ...base, taxRegime: "OLD" }, { TDS: tds })
+    const with80c = computePayslip({ ...base, taxRegime: "OLD", declarations: { section80C: 100000 } }, { TDS: tds })
+    expect(annualTaxable(with80c)).toBe(annualTaxable(without) - 100000)
+    // the payslip records exactly what was declared (transparency)
+    expect(declaredIn(with80c)).toMatchObject({ section80C: 100000 })
+    expect(declaredIn(without)).toBeNull()
+  })
+
+  test("80C declaration is capped together with employee EPF", () => {
+    // EPF wage = min(basic 50k, ceiling 15k) = 15k → 1800/mo = 21,600/yr.
+    // Without declarations 21,600 already reduces 80C; declaring 200k lifts the
+    // combined 80C to its 150k cap → net extra reduction = 150,000 − 21,600.
+    const result = computePayslip({ ...base, taxRegime: "OLD", declarations: { section80C: 200000 } }, { TDS: tds })
+    expect(annualTaxable(result)).toBe(annualTaxable(computePayslip({ ...base, taxRegime: "OLD" }, { TDS: tds })) - 128400)
+  })
+
+  test("80CCD(1B), 80D, home-loan interest and HRA exemption stack with caps", () => {
+    const result = computePayslip({
+      ...base, taxRegime: "OLD",
+      declarations: { section80CCD1B: 80000, section80D: 25000, homeLoanInterest: 300000, hraExemption: 96000 },
+    }, { TDS: tds })
+    // 80CCD(1B) capped at 50k, home-loan interest capped at 200k
+    expect(annualTaxable(result)).toBe(annualTaxable(computePayslip({ ...base, taxRegime: "OLD" }, { TDS: tds })) - 371000)
+  })
+
+  test("NEW regime ignores declarations entirely", () => {
+    const without = computePayslip({ ...base, taxRegime: "NEW" }, { TDS: tds })
+    const withDeclarations = computePayslip({ ...base, taxRegime: "NEW", declarations: { section80C: 150000, section80D: 25000 } }, { TDS: tds })
+    expect(annualTaxable(withDeclarations)).toBe(annualTaxable(without))
+    expect(declaredIn(withDeclarations)).toBeNull()
+  })
+
+  test("negative or malformed declarations are treated as zero", () => {
+    const result = computePayslip({ ...base, taxRegime: "OLD", declarations: { section80C: -5000 } }, { TDS: tds })
+    expect(declaredIn(result)?.section80C).toBe(0)
+  })
+})

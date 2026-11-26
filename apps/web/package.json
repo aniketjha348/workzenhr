@@ -13,7 +13,9 @@
     "db:migrate:dev": "prisma migrate dev --schema prisma/schema.postgres.prisma",
     "db:migrate:deploy": "prisma migrate deploy --schema prisma/schema.postgres.prisma",
     "db:baseline": "prisma migrate resolve --applied 0_init --schema prisma/schema.postgres.prisma",
-    "documents:migrate:s3": "bun scripts/migrate-documents-to-s3.ts"
+    "documents:migrate:s3": "bun scripts/migrate-documents-to-s3.ts",
+    "worker": "ENABLE_WORKZEN_WORKERS=true bun run src/worker.ts",
+    "worker:build": "bun build src/worker.ts --target=node --outfile=dist/worker.mjs --external @prisma/client --external bullmq --external ioredis --external pg"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1176.0",
@@ -66,6 +68,7 @@
     "next": "16.4.6",
     "next-themes": "^0.4.6",
     "nodemailer": "^10.6.1",
+    "pdfkit": "^0.21.0",
     "prisma": "^6.19.3",
     "react": "^19.3.1",
     "react-day-picker": "^9.14.0",
@@ -87,6 +90,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.5",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "bun-types": "^1.4.5",

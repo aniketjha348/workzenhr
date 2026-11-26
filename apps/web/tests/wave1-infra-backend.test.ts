@@ -282,7 +282,9 @@ const baseMockDb = {
   leaveRequest: { findMany: async () => [] },
   leaveType: { create: async () => ({}) },
   shift: { create: async () => ({}) },
-  payrollRule: { create: async () => ({}) },
+  // The export route reads the effective EPF rule so a legacy payslip fallback
+  // reproduces the tenant ceiling instead of a hardcoded 15000.
+  payrollRule: { create: async () => ({}), findMany: async () => [] },
   announcement: { create: async () => ({}), findMany: async () => [] },
   holiday: { findMany: async () => [] },
   goal: { findMany: async () => [] },
@@ -303,6 +305,11 @@ const baseMockDb = {
     },
     findMany: async () => dbState.payslips,
     deleteMany: async () => ({ count: 0 }),
+    count: async (args: { where?: { payrollRunId?: string; tenantId?: string } }) =>
+      dbState.payslips.filter(
+        (p) => (!args?.where?.payrollRunId || p.payrollRunId === args.where.payrollRunId)
+          && (!args?.where?.tenantId || p.tenantId === args.where.tenantId),
+      ).length,
   },
   documentFile: {
     findFirst: async (args: { where: { id?: string; tenantId?: string } }) => {
@@ -610,8 +617,11 @@ describe("Wave 1 tenant isolation, timezone, payroll, documents & platform fixes
     )
     expect(esiRes.status).toBe(200)
     const esiLines = (await esiRes.text()).split("\r\n")
-    expect(esiLines[1]).toContain("EMP001,Rohan Shah,,Rohan,16667,0,0,0,Above ESI wage ceiling")
-    expect(esiLines[2]).toContain("EMP002,Neha Roy,31001,Neha,14000,14000,105,455,")
+    // line 0 is the honesty preview banner; data starts at line 1
+    expect(esiLines[0]).toContain("WORKZENHR PREVIEW")
+    expect(esiLines[0]).toContain("NOT an official statutory filing")
+    expect(esiLines[2]).toContain("EMP001,Rohan Shah,,Rohan,16667,0,0,0,Above ESI wage ceiling")
+    expect(esiLines[3]).toContain("EMP002,Neha Roy,31001,Neha,14000,14000,105,455,")
 
     const ecrRes = await payrollExportGet(
       authedReq("http://acme.localhost:3000/api/v1/tenant/payroll/runs/run_1/export?type=ecr"),
@@ -619,12 +629,16 @@ describe("Wave 1 tenant isolation, timezone, payroll, documents & platform fixes
     )
     expect(ecrRes.status).toBe(200)
     const ecrLines = (await ecrRes.text()).trim().split("\r\n")
-    // Custom EPF rule: wageCeiling 20000, employee 10% = 2000, employer 10% = 2000, EPS 8.33% (epsCeiling 15000) = 1250, diff = 750
-    expect(ecrLines[2]).toBe("1003#~#Kiran Das#~#50000#~#20000#~#20000#~#20000#~#2000#~#1250#~#750#~#0#~#0")
+    expect(ecrLines[0]).toContain("WORKZENHR PREVIEW")
+    // Custom EPF rule: wageCeiling 20000, employee 10% = 2000, employer 10% = 2000.
+    // EPS 8.33% of EPS wages (20000, under the ₹25k ceiling since Oct 2026) = 1666, diff = 334.
+    expect(ecrLines[3]).toBe("1003#~#Kiran Das#~#50000#~#20000#~#20000#~#20000#~#2000#~#1666#~#334#~#0#~#0")
   })
 
   test("payroll run PATCH resolves HR_ADMIN deadlock, keeps separation of duties, and enforces payroll module gate", async () => {
-    dbState.payrollRuns = [{ id: "run_1", tenantId: "ten_1", period: "2026-11", status: "DRAFT", totalNet: 100000 }]
+    // Approval now requires payslips to exist and to match the run totals.
+    dbState.payrollRuns = [{ id: "run_1", tenantId: "ten_1", period: "2026-11", status: "DRAFT", totalNet: 100000, employeeCount: 1 }]
+    dbState.payslips = [{ id: "ps_1", tenantId: "ten_1", payrollRunId: "run_1" }]
 
     // HR_ADMIN on PROFESSIONAL plan CAN approve
     dbState.session = { kind: "TENANT", role: "HR_ADMIN", employeeId: "emp_hr", planCode: "PROFESSIONAL", subStatus: "ACTIVE" }
@@ -656,8 +670,16 @@ describe("Wave 1 tenant isolation, timezone, payroll, documents & platform fixes
     )
     expect(cancelRes.status).toBe(200)
 
-    // payslips/[id] shares HR_MANAGER parity with runs/[id]/payslips/[pid]
-    expect(readFileSync(join(root, "apps/web/src/app/api/v1/tenant/payroll/payslips/[id]/route.ts"), "utf8")).toContain('"HR_MANAGER"')
+    // payslips/[id] shares HR_MANAGER parity with runs/[id]/payslips/[pid]:
+    // both routes resolve through the shared, tenant-scoped payslip loader.
+    const loader = readFileSync(join(root, "apps/web/src/lib/server/payslip.ts"), "utf8")
+    // The role set now lives in lib/roles.ts — the loader must reference it, not
+    // carry its own copy.
+    expect(loader).toContain("PAYROLL_STAFF_ROLES")
+    expect(loader).toContain("@/lib/roles")
+    expect(readFileSync(join(root, "apps/web/src/lib/roles.ts"), "utf8")).toContain('"HR_MANAGER"')
+    expect(loader).toContain("tenantId: tid")
+    expect(readFileSync(join(root, "apps/web/src/app/api/v1/tenant/payroll/payslips/[id]/route.ts"), "utf8")).toContain("loadPayslipForViewer")
     expect(typeof payslipHtmlGet).toBe("function")
   })
 

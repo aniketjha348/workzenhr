@@ -48,7 +48,10 @@ export function RuleDialog({ edit, onOpenChange, onDone }: { edit: { key: string
             <textarea value={configText} onChange={(e) => setConfigText(e.target.value)} rows={10}
               className="w-full rounded-md border border-stone-200 bg-stone-50 p-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" />
           </div>
-          <div className="space-y-1"><Label>Effective from</Label><Input type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label>Effective from</Label><Input type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="border-stone-200" />
+            {/* Payroll applies one rule version to a whole period, so a mid-month date is not honoured until the next period. */}
+            <p className="text-xs text-stone-500">A rule takes effect from the first payroll period that starts on or after this date — mid-month dates are not split.</p>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>

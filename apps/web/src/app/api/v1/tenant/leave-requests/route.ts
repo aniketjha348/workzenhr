@@ -1,8 +1,10 @@
+import { readJson } from "@/lib/server/json"
+import { HR_ROLES } from "@/lib/roles"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { isoDateSchema } from "@/lib/payroll-engine/validation"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, notifyTenantUsers, enumParam } from "@/lib/server/api"
-import { employeeScope } from "@/lib/server/authorization"
+import {employeeScope, canManageEmployee, employeeScopeWhere} from "@/lib/server/authorization"
 import { leaveYearFor, proratedEntitlement } from "@/lib/leave-year"
 
 export const GET = route(async (req) => {
@@ -17,7 +19,7 @@ export const GET = route(async (req) => {
 
   // employees only ever see their own requests
   const isEmployeeOnly = ctx.user.role === "EMPLOYEE"
-  const scope = await employeeScope(ctx, new Set(["OWNER", "HR_ADMIN", "HR_MANAGER"]))
+  const scope = await employeeScope(ctx, HR_ROLES)
   const requestedEmployeeId = mine || isEmployeeOnly ? ctx.user.employeeId || "none" : employeeId
   if (scope && requestedEmployeeId && !scope.includes(requestedEmployeeId)) {
     throw new ApiError(403, "You cannot view leave requests for this employee", "NO_PERMISSION")
@@ -25,7 +27,7 @@ export const GET = route(async (req) => {
   // Status cards reflect the user's scope, not the active filter/search.
   const baseWhere = {
     tenantId: tid,
-    ...(scope ? { employeeId: { in: scope } } : {}),
+    ...employeeScopeWhere(scope),
     ...(requestedEmployeeId ? { employeeId: requestedEmployeeId } : {}),
   }
   const where = {
@@ -88,9 +90,14 @@ export const POST = route(async (req) => {
   const tid = ctx.tenant.id
   const body = await parseBody(req, createSchema)
 
-  // employee scope: always self. HR+ may file for others.
+  // employee scope: always self. Only HR/owners/managers-with-scope may file for others.
   let employeeId = ctx.user.employeeId
-  if (body.employeeId && ctx.user.role !== "EMPLOYEE") employeeId = body.employeeId
+  if (body.employeeId && body.employeeId !== employeeId) {
+    if (!(await canManageEmployee(ctx, body.employeeId))) {
+      throw new ApiError(403, "You can only file leave for yourself or employees you manage", "NO_PERMISSION")
+    }
+    employeeId = body.employeeId
+  }
   if (!employeeId) throw new ApiError(422, "Your account is not linked to an employee profile", "NO_EMPLOYEE_PROFILE")
 
   const employee = await db.employee.findFirst({ where: { id: employeeId, tenantId: tid, deletedAt: null } })
@@ -140,13 +147,13 @@ export const POST = route(async (req) => {
 
   // Balance check for paid types, against the tenant's leave year.
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const settings = settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null
+  const settings = settingsRow ? readJson<{ fiscalYearStart?: string }>(settingsRow?.data, {}) : null
   const year = leaveYearFor(body.startDate, settings?.fiscalYearStart)
   const balance = await db.leaveBalance.findFirst({ where: { tenantId: tid, employeeId, leaveTypeId: lt.id, year } })
   const used = balance?.used || 0
   // New joiners get a prorated entitlement even before a balance row exists.
   const entitled = balance
-    ? (balance.entitled || 0) + (balance.carriedOver || 0)
+    ? (balance.entitled || 0) + (balance.carriedOver || 0) + (balance.adjustment || 0)
     : proratedEntitlement(lt.annualDays, employee.joiningDate, year, settings?.fiscalYearStart)
   if (lt.paid && days > entitled - used) {
     throw new ApiError(409, `Insufficient ${lt.name} balance: ${Math.max(0, entitled - used)} day(s) remaining, requested ${days}.`)

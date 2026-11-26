@@ -1,3 +1,5 @@
+import { PAYROLL_STAFF_ROLES } from "@/lib/roles"
+import { readJsonArray, readJson } from "@/lib/server/json"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route } from "@/lib/server/api"
 
@@ -20,7 +22,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string;
     if (!ctx.user.employeeId || payslip.employee.id !== ctx.user.employeeId || payslip.payrollRun.status !== "PAID") {
       throw new ApiError(403, "You can only view your own payslips", "NO_PERMISSION")
     }
-  } else if (!["OWNER", "PAYROLL_ADMIN", "HR_ADMIN", "HR_MANAGER"].includes(ctx.user.role)) {
+  } else if (!PAYROLL_STAFF_ROLES.has(ctx.user.role)) {
     // managers/recruiters etc. have no payroll visibility at all
     throw new ApiError(403, "You do not have permission to view payslips", "NO_PERMISSION")
   }
@@ -28,9 +30,9 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string;
   return ok({
     payslip: {
       ...payslip,
-      earnings: JSON.parse(payslip.earnings),
-      deductions: JSON.parse(payslip.deductions),
-      taxBreakup: JSON.parse(payslip.taxBreakup),
+      earnings: readJsonArray<Record<string, unknown>>(payslip.earnings),
+      deductions: readJsonArray<Record<string, unknown>>(payslip.deductions),
+      taxBreakup: readJson<Record<string, unknown>>(payslip.taxBreakup, {}),
     },
     org: { name: ctx.tenant.name, slug: ctx.tenant.slug },
   })

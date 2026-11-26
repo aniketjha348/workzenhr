@@ -1,11 +1,14 @@
+import { readJson } from "@/lib/server/json"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
+import { PLATFORM_ADMIN_ROLES } from "@/lib/platform-roles"
 
 export const GET = route(async (req) => {
-  await requirePlatform(req)
+  // Global kill switches and feature flags: super-admin only (writes already were).
+  await requirePlatform(req, PLATFORM_ADMIN_ROLES)
   const row = await db.globalSetting.findUnique({ where: { id: "global" } })
-  return ok({ settings: row ? JSON.parse(row.data) : {}, updatedAt: row?.updatedAt ?? null })
+  return ok({ settings: readJson<Record<string, unknown>>(row?.data, {}), updatedAt: row?.updatedAt ?? null })
 })
 
 const schema = z.object({

@@ -1,3 +1,5 @@
+import { PAYROLL_APPROVER_ROLES, PAYROLL_CONTROL_ROLES } from "@/lib/roles"
+import { readJson, readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers, assertPayrollStaff, assertPlanModule } from "@/lib/server/api"
@@ -16,7 +18,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
     include: { employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true, department: { select: { name: true } } } } },
     orderBy: [{ employee: { employeeCode: "asc" } }],
   })
-  return ok({ run, payslips: payslips.map((p) => ({ ...p, earnings: JSON.parse(p.earnings), deductions: JSON.parse(p.deductions), taxBreakup: JSON.parse(p.taxBreakup) })) })
+  return ok({ run, payslips: payslips.map((p) => ({ ...p, earnings: readJsonArray<Record<string, unknown>>(p.earnings), deductions: readJsonArray<Record<string, unknown>>(p.deductions), taxBreakup: readJson<Record<string, unknown>>(p.taxBreakup, {}) })) })
 })
 
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
@@ -31,8 +33,22 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
 
   if (body.action === "approve") {
     // APPROVE is OWNER-only separation of duties (payroll admin prepares, owner approves)
-    if (!["OWNER", "HR_ADMIN"].includes(ctx.user.role)) throw new ApiError(403, "Only the Organization Owner or HR Admin can approve payroll")
+    if (!PAYROLL_APPROVER_ROLES.has(ctx.user.role)) throw new ApiError(403, "Only the Organization Owner or HR Admin can approve payroll")
     if (run.status !== "DRAFT") throw new ApiError(409, `Only draft runs can be approved (current: ${run.status})`)
+    // A queued run is DRAFT and empty until its worker job finishes. Approving it
+    // would freeze numbers that do not exist yet and let the job overwrite an
+    // approved payroll later.
+    const payslipCount = await db.payslip.count({ where: { payrollRunId: id, tenantId: tid } })
+    if (payslipCount === 0) {
+      throw new ApiError(
+        409,
+        "This run has no payslips yet — it is still being processed. Check again once the payslip count is filled in.",
+        "RUN_NOT_READY",
+      )
+    }
+    if (run.employeeCount !== payslipCount) {
+      throw new ApiError(409, "Payslip count does not match the run totals — refresh and try again", "RUN_INCONSISTENT")
+    }
     const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "DRAFT" }, data: { status: "APPROVED", approvedBy: ctx.user.email, approvedAt: new Date() } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")
     await notifyTenantUsers(tid, { toRoles: ["OWNER", "PAYROLL_ADMIN"], title: "Payroll approved", body: `Payroll for ${run.period} was approved by ${ctx.user.name}.`, kind: "SUCCESS" })
@@ -40,7 +56,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     return ok({ ok: true, message: `Payroll for ${run.period} approved.` })
   }
   if (body.action === "pay") {
-    if (!["OWNER", "HR_ADMIN"].includes(ctx.user.role)) throw new ApiError(403, "Only the Organization Owner or HR Admin can mark payroll as paid")
+    if (!PAYROLL_APPROVER_ROLES.has(ctx.user.role)) throw new ApiError(403, "Only the Organization Owner or HR Admin can mark payroll as paid")
     if (run.status !== "APPROVED") throw new ApiError(409, "Approve the run before marking it paid")
     const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "APPROVED" }, data: { status: "PAID", paidAt: new Date() } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")
@@ -49,7 +65,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     return ok({ ok: true, message: `Payroll for ${run.period} marked as paid — payslips published to employees.` })
   }
   // cancel — destructive (deletes payslips) so restrict to payroll staff explicitly
-  if (!["OWNER", "HR_ADMIN", "PAYROLL_ADMIN"].includes(ctx.user.role)) {
+  if (!PAYROLL_CONTROL_ROLES.has(ctx.user.role)) {
     throw new ApiError(403, "Only payroll administrators can cancel a payroll run", "FORBIDDEN")
   }
   if (run.status === "PAID") throw new ApiError(409, "Paid runs cannot be cancelled")

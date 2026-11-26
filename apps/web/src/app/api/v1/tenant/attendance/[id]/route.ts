@@ -3,6 +3,7 @@ import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { notifyTenantUsers } from "@/lib/server/api"
 import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
+import { deriveLopDays } from "@/lib/payroll-engine/lop"
 
 // attendance correction requests (HR approves)
 const schema = z.object({
@@ -25,6 +26,12 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   }
   const body = await parseBody(req, schema)
 
+  // A correction must carry its LOP consequence: changing ABSENT to PRESENT
+  // without touching lopDays used to keep paying the employee a day less.
+  const nextStatus = body.status ?? rec.status
+  const nextNote = body.note !== undefined ? body.note : rec.note
+  const lopDays = deriveLopDays({ status: nextStatus, note: nextNote })
+
   const updated = await db.attendanceRecord.update({
     where: { id },
     data: {
@@ -32,6 +39,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
       ...(body.checkInAt !== undefined ? { checkInAt: body.checkInAt } : {}),
       ...(body.checkOutAt !== undefined ? { checkOutAt: body.checkOutAt } : {}),
       ...(body.note !== undefined ? { note: body.note } : {}),
+      lopDays,
       correctedBy: ctx.user.email,
     },
   })

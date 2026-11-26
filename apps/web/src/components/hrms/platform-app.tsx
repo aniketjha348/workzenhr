@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import dynamic from "next/dynamic"
 import { Button } from "@/components/ui/button"
 import { useSessionStore } from "@/components/hrms/app-root"
+import { canOpenPlatformPage } from "@/lib/platform-roles"
 import { LogoMark } from "@/components/hrms/logo"
 import {
   LayoutDashboard, Building2, CreditCard, ReceiptIndianRupee, Layers, UsersRound, ScrollText, Settings, Activity,
@@ -61,6 +62,15 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
   const { session, logout } = useSessionStore()
   const rawRoute = typeof window !== "undefined" ? hostSubPath(window.location.hash, ADMIN_HOST, "dashboard") : "dashboard"
   const [subRoute, setSubRoute] = useState<AdminRoute>(rawRoute || "dashboard")
+  const role = session?.authenticated && session.surface === "platform" ? session.user?.role ?? null : null
+
+  // Server gates match the sidebar: never park a role on a page whose API
+  // answers 403. SUPPORT has no MRR dashboard, so it renders Customers.
+  // Derived during render — no state write inside an effect.
+  const requestedKey = (subRoute || "dashboard").split("/")[0]
+  const allowedKey = role && !canOpenPlatformPage(role, requestedKey)
+    ? ["tenants", "leads", "audit"].find((candidate) => canOpenPlatformPage(role, candidate)) || "monitoring"
+    : requestedKey
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
@@ -77,7 +87,8 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
     setSidebarOpen(false)
   }
 
-  const [pageKey, ...rest] = subRoute.split("/")
+  const pageKey = allowedKey
+  const rest = subRoute.split("/").slice(1)
   const detailId = rest.join("/")
 
   return (
@@ -128,7 +139,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
                 {group.label && (
                   <p className="mb-1 px-3 text-[11px] font-medium text-stone-500">{group.label}</p>
                 )}
-                {group.items.map((item) => {
+                {group.items.filter((item) => canOpenPlatformPage(role, item.key)).map((item) => {
                   const active = pageKey === item.key
                   return (
                     <button

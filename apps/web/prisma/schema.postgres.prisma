@@ -6,6 +6,12 @@
 //   • native enums for every status/role vocabulary (DB-level integrity on top
 //     of the zod validation the API already performs)
 //   • snake_case table/column names (@@map / @map) matching db/rls-policies.sql
+
+//   • money = Int whole rupees; business dates = YYYY-MM-DD in the tenant
+//     timezone; JSON columns are read via lib/server/json.ts
+//
+// PARITY: field names/types must match prisma/schema.prisma exactly (modulo
+// enum typing and @map names). tests/schema-parity.test.ts enforces this.
 //   • identical Prisma field names (camelCase), so ALL application code runs
 //     unchanged against either provider — only DATABASE_URL differs
 //
@@ -287,6 +293,7 @@ model Plan {
   maxEmployees Int      @default(0) @map("max_employees") // 0 = unlimited
   trialDays    Int      @default(0) @map("trial_days")
   features     String   @default("[]") // JSON array of feature strings
+  modules      String   @default("[]") // JSON array of module keys (custom plans)
   isActive     Boolean  @default(true) @map("is_active")
   sortOrder    Int      @default(0) @map("sort_order")
   createdAt    DateTime @default(now()) @map("created_at")
@@ -325,6 +332,7 @@ model Tenant {
   designations      Designation[]
   shifts            Shift[]
   attendance        AttendanceRecord[]
+  attendanceCorrections AttendanceCorrection[]
   leaveTypes        LeaveType[]
   leaveRequests     LeaveRequest[]
   leaveBalances     LeaveBalance[]
@@ -505,6 +513,8 @@ model Employee {
   bankIfsc         String?          @map("bank_ifsc")
   taxRegime        String           @default("NEW") @map("tax_regime")
   ptState          String?          @map("pt_state")
+  tdsDeclarations  String           @default("{}") @map("tds_declarations") // JSON annual declared deductions
+  shiftId          String?          @map("shift_id") // assigned work shift; null = tenant's first shift (fallback)
   emergencyContact String           @default("{}") @map("emergency_contact") // JSON {name, relation, phone}
   assets           String           @default("[]") // JSON history log [{date, title, detail}]
   deletedAt        DateTime?        @map("deleted_at")
@@ -517,8 +527,10 @@ model Employee {
   manager     Employee?    @relation("OrgHierarchy", fields: [managerId], references: [id])
   reports     Employee[]   @relation("OrgHierarchy")
   headOf      Department[] @relation("DeptHead")
+  shift       Shift?       @relation(fields: [shiftId], references: [id])
 
   attendance      AttendanceRecord[]
+  attendanceCorrections AttendanceCorrection[]
   leaveRequests   LeaveRequest[]
   leaveBalances   LeaveBalance[]
   salaryStructure SalaryStructure[]
@@ -576,7 +588,8 @@ model Shift {
   graceMinutes Int      @default(10) @map("grace_minutes")
   createdAt    DateTime @default(now()) @map("created_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  employees Employee[]
 
   @@unique([tenantId, name])
   @@map("shift")
@@ -596,6 +609,7 @@ model AttendanceRecord {
   overtimeMinutes   Int?             @map("overtime_minutes")
   lopDays           Float            @default(0) @map("lop_days")
   note              String?
+  selfiePath        String?          @map("selfie_path") // stored punch selfie (S3 key or local path), when captured
   correctedBy       String?          @map("corrected_by")
   createdAt         DateTime         @default(now()) @map("created_at")
   updatedAt         DateTime         @updatedAt @map("updated_at")
@@ -608,6 +622,31 @@ model AttendanceRecord {
   @@map("attendance_record")
 }
 
+// Employee-filed attendance correction request — HR/manager approves, then the
+// record is updated with the approver's name. Employees never write records directly.
+model AttendanceCorrection {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  employeeId        String    @map("employee_id")
+  date              String    // YYYY-MM-DD
+  requestedCheckIn  String?   @map("requested_check_in") // "HH:MM"
+  requestedCheckOut String?   @map("requested_check_out")
+  requestedStatus   String    @map("requested_status") // PRESENT | HALF_DAY | LATE | ABSENT
+  reason            String
+  status            String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedBy       String    @map("requested_by") // tenant user email
+  decidedBy         String?   @map("decided_by")
+  decisionNote      String?   @map("decision_note")
+  decidedAt         DateTime? @map("decided_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([tenantId, status])
+  @@map("attendance_correction")
+}
+
 model LeaveType {
   id               String   @id @default(cuid())
   tenantId         String   @map("tenant_id")
@@ -616,6 +655,7 @@ model LeaveType {
   annualDays       Int      @default(0) @map("annual_days")
   paid             Boolean  @default(true)
   requiresApproval Boolean  @default(true) @map("requires_approval")
+  carryForwardCap  Float    @default(0) @map("carry_forward_cap") // max unused days carried into the next leave year; 0 = none
   createdAt        DateTime @default(now()) @map("created_at")
 
   tenant   Tenant         @relation(fields: [tenantId], references: [id])
@@ -659,6 +699,7 @@ model LeaveBalance {
   entitled    Float  @default(0)
   used        Float  @default(0)
   carriedOver Float  @default(0) @map("carried_over")
+  adjustment  Float  @default(0) @map("adjustment") // HR corrections/encashment (negative = days paid out)
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id])
   employee  Employee  @relation(fields: [employeeId], references: [id])
@@ -698,6 +739,7 @@ model SalaryStructure {
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   employee Employee @relation(fields: [employeeId], references: [id])
+  payslips Payslip[]
 
   @@unique([tenantId, employeeId, effectiveFrom])
   @@index([tenantId, employeeId, isActive])
@@ -761,11 +803,13 @@ model Payslip {
   earnings        String   @default("[]") // JSON lines
   deductions      String   @default("[]") // JSON lines
   taxBreakup      String   @default("{}") @map("tax_breakup") // JSON statutory detail
+  structureId     String?  @map("structure_id") // salary structure version this payslip was computed from
   generatedAt     DateTime @default(now()) @map("generated_at")
 
-  tenant     Tenant     @relation(fields: [tenantId], references: [id])
-  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
-  employee   Employee   @relation(fields: [employeeId], references: [id])
+  tenant     Tenant           @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun       @relation(fields: [payrollRunId], references: [id])
+  employee   Employee         @relation(fields: [employeeId], references: [id])
+  structure  SalaryStructure? @relation(fields: [structureId], references: [id])
 
   @@unique([tenantId, payrollRunId, employeeId])
   @@index([tenantId, employeeId])

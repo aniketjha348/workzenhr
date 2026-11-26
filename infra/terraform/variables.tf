@@ -88,12 +88,12 @@ variable "certificate_arn" {
 }
 
 variable "database_url_secret_arn" {
-  description = "Secrets Manager ARN containing the tenant application DATABASE_URL"
+  description = "Secrets Manager ARN containing the tenant application DATABASE_URL (RLS-enforced role, NOT the database owner)"
   type        = string
 }
 
 variable "platform_database_url_secret_arn" {
-  description = "Secrets Manager ARN containing the BYPASSRLS platform DATABASE_URL"
+  description = "Secrets Manager ARN containing the BYPASSRLS platform DATABASE_URL (auth + platform console + cross-tenant sweeps)"
   type        = string
 }
 

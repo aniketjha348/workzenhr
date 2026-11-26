@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 import type { Prisma } from "@prisma/client"
 import type { TenantCtx } from "@/lib/server/auth"
+import { HR_LEAD_ROLES, MANAGER_ROLES as MANAGER_ROLES_SHARED } from "@/lib/roles"
 import { managedEmployeeIds } from "./authorization"
 
 export type DocumentAccessLevel = "ADMIN_ONLY" | "HR" | "MANAGER" | "SELF"
@@ -15,8 +16,8 @@ export interface DocumentPolicyRecord {
   employeeId: string | null
 }
 
-const HR_FULL_ROLES = new Set(["OWNER", "HR_ADMIN"])
-const MANAGER_ROLES = new Set(["DEPT_MANAGER", "TEAM_LEAD"])
+const HR_FULL_ROLES = HR_LEAD_ROLES
+const MANAGER_ROLES = MANAGER_ROLES_SHARED
 
 /** True when the user may read/download this document. */
 export async function canAccessDocument(ctx: TenantCtx, doc: DocumentPolicyRecord): Promise<boolean> {

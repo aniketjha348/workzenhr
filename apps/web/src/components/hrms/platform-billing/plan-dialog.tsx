@@ -7,12 +7,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Switch } from "@/components/ui/switch"
+import { MODULES } from "@/lib/plans"
 import { mutate, ApiClientError } from "@/lib/client/api"
 import { Loader2 } from "lucide-react"
 
 interface PlanRow {
   id: string; code: string; name: string; description: string; priceMonthly: number; priceAnnual: number
-  maxEmployees: number; trialDays: number; features: string[]; isActive: boolean; subscribers: number
+  maxEmployees: number; trialDays: number; features: string[]; modules?: string[]; isActive: boolean; subscribers: number
+  /** True for built-in plan codes whose module bundle is defined in lib/plans.ts. */
+  catalogManaged?: boolean
 }
 
 export function PlanDialog({ plan, open, onOpenChange, onDone }: { plan: PlanRow | null; open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
@@ -21,13 +25,14 @@ export function PlanDialog({ plan, open, onOpenChange, onDone }: { plan: PlanRow
     priceMonthly: plan?.priceMonthly ?? 0, priceAnnual: plan?.priceAnnual ?? 0,
     maxEmployees: plan?.maxEmployees ?? 0, trialDays: plan?.trialDays ?? 0,
     features: (plan?.features || []).join("\n"),
+    modules: plan?.modules || ["core"],
   }))
   const [working, setWorking] = useState(false)
   // reinit when opening for a different plan
   const [lastPlanId, setLastPlanId] = useState<string | null>(null)
   if (open && plan && plan.id !== lastPlanId) {
     setLastPlanId(plan.id)
-    setForm({ code: plan.code, name: plan.name, description: plan.description, priceMonthly: plan.priceMonthly, priceAnnual: plan.priceAnnual, maxEmployees: plan.maxEmployees, trialDays: plan.trialDays, features: plan.features.join("\n") })
+    setForm({ code: plan.code, name: plan.name, description: plan.description, priceMonthly: plan.priceMonthly, priceAnnual: plan.priceAnnual, maxEmployees: plan.maxEmployees, trialDays: plan.trialDays, features: plan.features.join("\n"), modules: plan.modules || ["core"] })
   }
 
   const submit = async () => {
@@ -69,6 +74,32 @@ export function PlanDialog({ plan, open, onOpenChange, onDone }: { plan: PlanRow
             <div className="space-y-1"><Label htmlFor="plan-trial-days">Trial days</Label><Input id="plan-trial-days" type="number" value={form.trialDays} onChange={(e) => setForm((f) => ({ ...f, trialDays: +e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="space-y-1"><Label htmlFor="plan-features">Features (one per line)</Label><Textarea id="plan-features" rows={5} value={form.features} onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))} className="border-stone-200" /></div>
+          <div className="space-y-1.5">
+            <Label>Modules included</Label>
+            <p className="text-xs text-stone-500">Core is always included. Untick everything else to make a core-only plan.</p>
+            {plan?.catalogManaged ? (
+              // Explicit, because saving module changes for a built-in plan silently does nothing.
+              <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                This plan code is catalog-managed: its modules are defined in the application code
+                (lib/plans.ts) and edits here do not change entitlements. Create a custom plan code
+                to manage modules from this screen.
+              </p>
+            ) : null}
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-stone-200 p-2.5">
+              {MODULES.map((m) => (
+                <label key={m.key} className="flex items-center justify-between gap-2 text-sm text-stone-700">
+                  {m.name}
+                  <Switch
+                    checked={m.key === "core" || form.modules.includes(m.key)}
+                    disabled={m.key === "core"}
+                    onCheckedChange={(v) =>
+                      setForm((f) => ({ ...f, modules: v ? [...f.modules, m.key] : f.modules.filter((k) => k !== m.key) }))
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>

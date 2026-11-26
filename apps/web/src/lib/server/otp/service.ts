@@ -4,7 +4,6 @@ import { db, platformDb } from "@/lib/db"
 import { createSession, type AuthCtx } from "../auth"
 import { auditPlatform, ApiError } from "../api"
 import { ADMIN_HOST, tenantHost, type HostKind } from "@/lib/host"
-import { APP_ENV } from "../env"
 import { otpStore, type OtpRecord } from "./store"
 import { sendOtpToChannel } from "./delivery"
 import { findUserByIdentifier } from "./lookup"
@@ -56,8 +55,11 @@ export async function sendOtp(params: {
   // Demo OTP exposure is never allowed in a production runtime, even when a
   // stale deployment variable still asks for it. Fail closed instead of
   // handing a valid login code to an unauthenticated caller.
-  const isDev = process.env.NODE_ENV !== "production"
-    && (process.env.OTP_DEMO_MODE === "true" || APP_ENV !== "production")
+  // Explicit opt-in only. The old fallback treated any non-production APP_ENV as
+  // demo mode, so a staging/preview deployment returned live login codes to an
+  // unauthenticated caller. NODE_ENV is checked as well so a production build
+  // never exposes them even if OTP_DEMO_MODE leaks into the environment.
+  const isDev = process.env.NODE_ENV !== "production" && process.env.OTP_DEMO_MODE === "true"
   const delivered = await sendOtpToChannel(params.channel, {
     to: params.identifier,
     from: params.identifier,

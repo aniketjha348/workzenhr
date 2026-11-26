@@ -11,8 +11,12 @@ import { seedAcme } from "./seed/acme"
 import { seedOtherTenants } from "./seed/other-tenants"
 
 async function main() {
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_SEED !== "true") {
-    throw new Error("Refusing to run destructive seed in production without ALLOW_SEED=true")
+  // The seed deletes every tenant. That is destructive in dev/staging too, so it
+  // now requires an explicit opt-in everywhere (NODE_ENV is not a safety net).
+  if (process.env.ALLOW_SEED !== "true") {
+    throw new Error(
+      "The seed deletes all tenant data. Re-run with ALLOW_SEED=true (or SEED_ALLOWED=1 in CI) to confirm.",
+    )
   }
   console.log("Seeding WorkZenHR platform…")
   const storageRoot = join(process.cwd(), "db", "storage")

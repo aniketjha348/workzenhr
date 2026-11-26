@@ -1,15 +1,17 @@
+import { readJsonArray, readJson } from "@/lib/server/json"
 import { z } from "zod"
 import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
-import { effectiveModulesForPlan, planByCode } from "@/lib/plans"
+import { effectiveModulesForPlan, parsePlanModules, planByCode } from "@/lib/plans"
+import { getGlobalSettings, disabledModuleKeys } from "@/lib/server/global-settings"
 import { reconcileSubscription } from "@/lib/server/subscription-lifecycle"
 
-function parseFeatures(s: string): string[] {
-  try { const v = JSON.parse(s); return Array.isArray(v) ? v : [] } catch { return [] }
+function parseFeatures(s: string | null | undefined): string[] {
+  return readJsonArray<string>(s, [])
 }
 
 function parseSettings(data: string | null | undefined): Record<string, unknown> {
-  try { return data ? (JSON.parse(data) as Record<string, unknown>) : {} } catch { return {} }
+  return readJson<Record<string, unknown>>(data, {})
 }
 
 /** Tenant billing surface: current subscription, seats, modules, invoices. */
@@ -32,6 +34,8 @@ export const GET = route(async (req) => {
   const plans = await platformDb.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } })
   const payments = await db.payment.findMany({ where: { tenantId: tid }, orderBy: { createdAt: "desc" }, take: 12 })
 
+  const globalSettings = await getGlobalSettings()
+  const disabled = disabledModuleKeys(globalSettings.featureFlags)
   return ok({
     subscription: sub
       ? {
@@ -56,7 +60,7 @@ export const GET = route(async (req) => {
         }
       : null,
     seats,
-    modules: effectiveModulesForPlan(sub?.plan.code ?? null, sub?.status),
+    modules: effectiveModulesForPlan(sub?.plan.code ?? null, sub?.status, sub?.plan.modules).filter((m) => !disabled.has(m)),
     taxProfile: {
       gstin: typeof settings.gstin === "string" ? settings.gstin : null,
       gstState: typeof settings.gstState === "string" ? settings.gstState : null,
@@ -72,7 +76,7 @@ export const GET = route(async (req) => {
       priceAnnual: p.priceAnnual,
       maxEmployees: p.maxEmployees,
       features: parseFeatures(p.features),
-      modules: planByCode(p.code)?.modules ?? effectiveModulesForPlan(p.code, null),
+      modules: planByCode(p.code)?.modules ?? parsePlanModules(p.modules),
     })),
     payments: payments.map((p) => ({
       id: p.id,

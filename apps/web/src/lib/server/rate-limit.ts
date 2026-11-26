@@ -8,6 +8,18 @@ interface RateBucket {
 }
 
 const memoryStore = new Map<string, RateBucket>()
+
+// Emitted once per process: the in-memory limiter is a dev-only fallback and
+// must never be mistaken for distributed protection.
+let fallbackWarned = false
+function warnFallbackOnce() {
+  if (fallbackWarned) return
+  fallbackWarned = true
+  console.warn(
+    "[rate-limit] Redis unavailable — using the per-process memory bucket. " +
+      "Production fails closed instead of falling back.",
+  )
+}
 setInterval(() => {
   const cutoff = Date.now() - 10 * 60 * 1000
   for (const [key, bucket] of memoryStore) {
@@ -55,6 +67,9 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
   if (!bucket) {
     bucket = { tokens: limit - 1, lastRefill: now }
     memoryStore.set(key, bucket)
+    // EXPLICIT: without Redis the limiter is per-process only. Shout about it so
+    // an outage does not silently disable brute-force protection.
+    warnFallbackOnce()
     return { success: true, remaining: limit - 1, resetInSeconds: windowSeconds, limit }
   }
   const elapsed = now - bucket.lastRefill

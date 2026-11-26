@@ -26,15 +26,18 @@ export function parseCsv(text: string): string[][] {
   return rows
 }
 
+/** Escapes one field: RFC-4180 quoting + CSV formula-injection guard (CWE-1236). */
+function escapeCell(v: string | number | null | undefined): string {
+  let s = v == null ? "" : String(v)
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+
+/** Headerless rows — for statutory worksheets that carry their own title banner. */
+export function toCsvRows(rows: Array<Array<string | number | null | undefined>>): string {
+  return rows.map((row) => row.map(escapeCell).join(",")).join("\r\n")
+}
+
 export function toCsv(headers: string[], rows: Array<Array<string | number | null | undefined>>): string {
-  const esc = (v: string | number | null | undefined) => {
-    let s = v == null ? "" : String(v)
-    // Defensive sanitization: Prevent CSV Formula Injection (OWASP CWE-1236)
-    // Prefix formulas starting with =, +, -, @, \t, \r with single quote '
-    if (/^[=+\-@\t\r]/.test(s)) {
-      s = `'${s}`
-    }
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-  }
-  return [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\r\n")
+  return [headers.map(escapeCell).join(","), ...rows.map((r) => r.map(escapeCell).join(","))].join("\r\n")
 }

@@ -35,6 +35,11 @@ export const POST = route(async (req) => {
     )
   }
 
+  // Mirror of /otp/send: the workspace must be explicit (host or slug).
+  if (resolveVirtualHost(req).kind !== "tenant" && resolveVirtualHost(req).kind !== "admin" && !body.workspace?.trim()) {
+    return fail(400, "Enter your workspace to sign in with an OTP (e.g. acme).", "WORKSPACE_REQUIRED")
+  }
+
   const result = await verifyOtp({
     identifier: body.identifier,
     code: body.code,

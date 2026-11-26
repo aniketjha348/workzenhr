@@ -6,6 +6,7 @@
 import { createHash, randomBytes } from "crypto"
 import { platformDb } from "@/lib/db"
 import { verifyPassword } from "./passwords"
+import { ApiError } from "./errors"
 import { classifyHost, HOST_HEADER, type HostKind } from "@/lib/host"
 import { AUTH_SESSION_TTL_DAYS, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS } from "./env"
 
@@ -55,9 +56,57 @@ export function extractSessionToken(req: Request): string | null {
   return bearer?.[1]?.trim() || null
 }
 
+/** Both credential sources, so a conflict can be rejected instead of silently picked. */
+export function extractCredentials(req: Request): { cookieToken: string | null; bearerToken: string | null } {
+  const cookieHeader = req.headers.get("cookie") || ""
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`))
+  const authHeader = req.headers.get("authorization") || ""
+  const bearer = authHeader.match(/^Bearer\s+(.+)$/i)
+  return {
+    cookieToken: match?.[1] || null,
+    bearerToken: bearer?.[1]?.trim() || null,
+  }
+}
+
+/**
+ * Thrown when the auth store itself is unavailable (DB outage, bad connection).
+ * Callers must surface this as 503 — NOT as "unauthenticated" — so an incident is
+ * not mistaken for expired sessions.
+ */
+export class AuthBackendError extends Error {
+  constructor(cause: unknown) {
+    super(`Auth backend unavailable: ${cause instanceof Error ? cause.message : String(cause)}`)
+    this.name = "AuthBackendError"
+  }
+}
+
 export async function getAuth(req: Request): Promise<AuthCtx | null> {
-  const token = extractSessionToken(req)
+  const { cookieToken, bearerToken } = extractCredentials(req)
+
+  // Two credentials that disagree mean one of them belongs to a different
+  // identity/tenant (e.g. a WebView sharing cookies while the app sends its own
+  // bearer). Pick neither: silently preferring the cookie authenticates the
+  // wrong user.
+  if (cookieToken && bearerToken && cookieToken !== bearerToken) {
+    throw new ApiError(401, "Conflicting session credentials. Sign in again.", "CREDENTIAL_CONFLICT")
+  }
+  // A bearer token must not be usable from a browser context (an XSS could mint
+  // one and then bypass SameSite/Origin protection with it).
+  if (bearerToken && req.headers.get("origin")) {
+    throw new ApiError(401, "Bearer credentials are not accepted from a browser context. Sign in again.", "BEARER_NOT_ALLOWED")
+  }
+
+  const token = cookieToken || bearerToken
   if (!token) return null
+  try {
+    return await resolveSession(token)
+  } catch (error) {
+    if (error instanceof AuthBackendError) throw error
+    throw new AuthBackendError(error)
+  }
+}
+
+async function resolveSession(token: string): Promise<AuthCtx | null> {
   const session = await platformDb.authSession.findUnique({ where: { token: hashSessionToken(token) } })
   if (!session || session.expiresAt < new Date()) {
     if (session) await destroySession(token)

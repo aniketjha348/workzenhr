@@ -1,13 +1,18 @@
 import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import {
   MODULES,
   PLANS,
   planByCode,
   effectiveModulesForPlan,
+  parsePlanModules,
   moduleForPermission,
   ALL_MODULE_KEYS,
   TRIAL_DAYS,
 } from "../src/lib/plans"
+
+const readSrc = (rel: string) => readFileSync(join(import.meta.dir, "..", "src", rel), "utf8")
 
 describe("module catalog", () => {
   test("every module has a non-negative per-employee price", () => {
@@ -98,8 +103,10 @@ describe("effective modules (gating)", () => {
     expect(effectiveModulesForPlan("PROFESSIONAL", "TRIALING")).toEqual(ALL_MODULE_KEYS)
   })
 
-  test("custom/unknown plan codes are platform-managed and keep all modules", () => {
-    expect(effectiveModulesForPlan("CUSTOM_LEGACY", "ACTIVE")).toEqual(ALL_MODULE_KEYS)
+  test("custom/unknown plan codes are fail-safe: declared bundle or core-only", () => {
+    // was the entitlement hole: unknown codes silently unlocked every module
+    expect(effectiveModulesForPlan("CUSTOM_LEGACY", "ACTIVE")).toEqual(["core"])
+    expect(effectiveModulesForPlan("CUSTOM_LEGACY", "ACTIVE", JSON.stringify(["payroll"]))).toEqual(["core", "payroll"])
   })
 
   test("missing plan code fails open to core only", () => {
@@ -112,14 +119,55 @@ describe("effective modules (gating)", () => {
   })
 })
 
+describe("custom plan module bundles (SEC-PLAN-01)", () => {
+  test("an unknown plan code no longer unlocks every module", () => {
+    // was the entitlement hole: arbitrary codes got ALL_MODULE_KEYS
+    expect(effectiveModulesForPlan("ENTERPRISE-XXL")).toEqual(["core"])
+    expect(effectiveModulesForPlan("ENTERPRISE-XXL", "ACTIVE")).toEqual(["core"])
+  })
+
+  test("a custom plan uses exactly the modules declared on its row, core always included", () => {
+    expect(effectiveModulesForPlan("CUSTOM_DEAL", "ACTIVE", JSON.stringify(["payroll", "reports"]))).toEqual(["core", "payroll", "reports"])
+    // duplicate and unknown keys are dropped, core is never lost
+    expect(parsePlanModules(JSON.stringify(["payroll", "payroll", "sso", "vaporware"]))).toEqual(["core", "payroll"])
+  })
+
+  test("missing, malformed or empty stored bundles fail safe to core-only", () => {
+    expect(parsePlanModules(undefined)).toEqual(["core"])
+    expect(parsePlanModules(null)).toEqual(["core"])
+    expect(parsePlanModules("not json")).toEqual(["core"])
+    expect(parsePlanModules("[]")).toEqual(["core"])
+    expect(parsePlanModules(JSON.stringify([]))).toEqual(["core"])
+    expect(effectiveModulesForPlan("CUSTOM_DEAL", "ACTIVE", "not json")).toEqual(["core"])
+  })
+
+  test("known catalog codes still resolve to their exact bundle", () => {
+    expect(effectiveModulesForPlan("STARTER", "ACTIVE")).toEqual(["core"])
+    expect(effectiveModulesForPlan("PROFESSIONAL", "ACTIVE")).toContain("payroll")
+    expect(effectiveModulesForPlan("PROFESSIONAL", "ACTIVE")).not.toContain("recruitment")
+  })
+
+  test("platform plans CRUD validates module keys", () => {
+    const create = readSrc("app/api/v1/platform/plans/route.ts")
+    const patch = readSrc("app/api/v1/platform/plans/[id]/route.ts")
+    for (const src of [create, patch]) {
+      expect(src).toContain("ALL_MODULE_KEYS.includes(k)")
+      expect(src).toContain("parsePlanModules")
+    }
+  })
+})
+
 describe("permission → module mapping", () => {
   test("payroll processing permissions require the payroll module", () => {
     expect(moduleForPermission("payroll:manage")).toBe("payroll")
     expect(moduleForPermission("payroll:approve")).toBe("payroll")
   })
 
-  test("ESS payslip reading (payroll:read) is never plan-gated", () => {
-    expect(moduleForPermission("payroll:read")).toBeNull()
+  test("org-wide payroll read is plan-gated, self-service is not", () => {
+    // Splitting the two is what stops a free-plan owner from reading and
+    // exporting the whole organisation's payroll.
+    expect(moduleForPermission("payroll:read")).toBe("payroll")
+    expect(moduleForPermission("payroll:self:read")).toBeNull()
   })
 
   test("talent modules map to their modules", () => {

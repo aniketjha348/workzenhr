@@ -48,10 +48,11 @@ export async function seedGlobalAndPlans() {
     trialDays: p.trialDays,
     sortOrder: p.sortOrder,
     features: p.features,
+    modules: p.modules,
   }))
   const plans: Record<string, string> = {}
   for (const p of planData) {
-    const row = await db.plan.upsert({ where: { code: p.code }, create: { ...p, features: JSON.stringify(p.features) }, update: { ...p, features: JSON.stringify(p.features) } })
+    const row = await db.plan.upsert({ where: { code: p.code }, create: { ...p, features: JSON.stringify(p.features), modules: JSON.stringify(p.modules) }, update: { ...p, features: JSON.stringify(p.features), modules: JSON.stringify(p.modules) } })
     plans[p.code] = row.id
   }
   // ---------------- Platform users ----------------

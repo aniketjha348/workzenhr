@@ -1,11 +1,15 @@
 import { db } from "@/lib/db"
 import type { TenantCtx } from "@/lib/server/auth"
+import { HR_ROLES, MANAGER_ROLES, ORG_ATTENDANCE_ROLES } from "@/lib/roles"
 
-const HR_ROLES = new Set(["OWNER", "HR_ADMIN", "HR_MANAGER"])
-const MANAGER_ROLES = new Set(["DEPT_MANAGER", "TEAM_LEAD"])
-const ORG_ATTENDANCE_ROLES = new Set(["OWNER", "HR_ADMIN", "HR_MANAGER", "PAYROLL_ADMIN"])
-
-/** null means organization-wide; an empty array means no accessible employees. */
+/**
+ * Employee visibility for a caller: `null` = whole organisation, `[]` = nobody.
+ *
+ * EXPLICIT CONTRACT: never pass this value directly into a where clause — the
+ * `null` case means "no restriction" and would leak every employee. Always use
+ * `employeeScopeWhere()` (or its documented equivalent) so the empty/null
+ * distinction is handled exactly once.
+ */
 export async function employeeScope(ctx: TenantCtx, organizationRoles: ReadonlySet<string>): Promise<string[] | null> {
   if (organizationRoles.has(ctx.user.role)) return null
   if (ctx.user.role === "EMPLOYEE") return ctx.user.employeeId ? [ctx.user.employeeId] : []
@@ -13,8 +17,7 @@ export async function employeeScope(ctx: TenantCtx, organizationRoles: ReadonlyS
   return []
 }
 
-export async function managedEmployeeIds(ctx: TenantCtx): Promise<string[]> {
-  if (!ctx.user.employeeId) return []
+export async function managedEmployeeIds(ctx: TenantCtx): Promise<string[]> {  if (!ctx.user.employeeId) return []
   const [reports, headedDepartments] = await Promise.all([
     db.employee.findMany({ where: { tenantId: ctx.tenant.id, managerId: ctx.user.employeeId, deletedAt: null }, select: { id: true } }),
     db.department.findMany({ where: { tenantId: ctx.tenant.id, headId: ctx.user.employeeId }, select: { id: true } }),
@@ -63,3 +66,19 @@ export function canViewAnnouncement(
 }
 
 export { ORG_ATTENDANCE_ROLES }
+
+/**
+ * Turns an employeeScope() result into a where-clause fragment.
+ *
+ * This is the only sanctioned way to consume a scope, because the null
+ * (organisation-wide) case must become "no restriction" exactly once. Passing a
+ * raw scope into a query is the bug this helper exists to prevent.
+ */
+export function employeeScopeWhere(scope: string[] | null, field: "employeeId" | "id" = "employeeId"): Record<string, unknown> {
+  return scope ? { [field]: { in: scope } } : {}
+}
+
+/** True when the caller may act on this employee, given a resolved scope. */
+export function scopeAllows(scope: string[] | null, employeeId: string): boolean {
+  return scope === null || scope.includes(employeeId)
+}

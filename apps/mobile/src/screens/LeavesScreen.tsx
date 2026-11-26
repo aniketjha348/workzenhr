@@ -33,7 +33,9 @@ export function LeavesScreen() {
       const res = await api.getEssDashboard()
       setData(res)
       if (res.balances?.length > 0 && !leaveTypeId) {
-        setLeaveTypeId(res.balances[0].leaveTypeId || res.balances[0].leaveType?.id || res.balances[0].id || "")
+        // A balance row id is NOT a leave type id — sending it made the server look up
+        // a LeaveType that does not exist. The ESS payload now includes leaveType.id.
+        setLeaveTypeId(res.balances[0].leaveTypeId || res.balances[0].leaveType?.id || "")
       }
     } catch (err: any) {
       setError(err.message || "Could not load leave data")

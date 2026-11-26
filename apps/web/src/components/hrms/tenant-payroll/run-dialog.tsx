@@ -20,6 +20,7 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canC
   onOpenPayslip: (runId: string, payslipId: string) => void
 }) {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
+  const [emailBusy, setEmailBusy] = useState(false)
   const { data, loading, error, refresh } = useApi<{
     run: RunRow
     payslips: Array<{ id: string; gross: number; totalEarnings: number; totalDeductions: number; netPay: number; employee: { id: string; firstName: string; lastName: string; employeeCode: string; department: { name: string } | null }; earnings: Array<{ name: string; amount: number }>; deductions: Array<{ name: string; amount: number }>; taxBreakup: Record<string, Record<string, unknown>> }>
@@ -83,12 +84,23 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canC
             </div>
             {data.run.status !== "CANCELLED" && (
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-stone-50 px-3 py-2 text-xs ring-1 ring-inset ring-stone-200">
-                <span className="font-medium text-stone-600">Statutory files:</span>
+                <span className="font-medium text-stone-600">Preview worksheets</span>
+                <span className="text-stone-400">— internal exports, not official statutory filings</span>
                 {([["ecr", "EPF ECR"], ["esi", "ESI"], ["bank", "Bank transfer"], ["tds", "TDS (24Q)"]] as const).map(([type, label]) => (
-                  <button key={type} type="button" onClick={() => downloadViaApi(`/api/v1/tenant/payroll/runs/${data.run.id}/export?type=${type}`, `payroll-${data.run.period}-${type}`).catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Export failed"))} className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
+                  <button key={type} type="button" title="Preview worksheet — verify against the official portal format before any submission" onClick={() => downloadViaApi(`/api/v1/tenant/payroll/runs/${data.run.id}/export?type=${type}`, `payroll-${data.run.period}-${type}-preview`).catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Export failed"))} className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
                     {label}
                   </button>
                 ))}
+                {(data.run.status === "APPROVED" || data.run.status === "PAID") && (
+                  <button type="button" onClick={() => downloadViaApi(`/api/v1/tenant/payroll/runs/${data.run.id}/payslips/export`, `payslips-${data.run.period}.zip`).catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Export failed"))} className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
+                    All payslips (ZIP)
+                  </button>
+                )}
+                {data.run.status === "PAID" && (
+                  <button type="button" disabled={emailBusy} onClick={async () => { setEmailBusy(true); try { const res = await mutate<{ message?: string }>(`/api/v1/tenant/payroll/runs/${data.run.id}/payslips/email`, "POST", {}); toast.success(res?.message || "Emails queued") } catch (e) { toast.error(e instanceof ApiClientError ? e.message : "Email failed") } finally { setEmailBusy(false) }} } className="rounded border border-stone-200 bg-white px-2 py-1 font-medium text-emerald-800 hover:bg-emerald-50">
+                    {emailBusy ? "Sending…" : "Email all payslips"}
+                  </button>
+                )}
               </div>
             )}
             <DataTable columns={columns} rows={data.payslips} pageSize={8} onRowClick={(p) => { onOpenChange(false); onOpenPayslip(run.id, p.id) }}

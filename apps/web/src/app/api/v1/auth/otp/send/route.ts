@@ -39,6 +39,12 @@ export const POST = route(async (req) => {
     )
   }
 
+  // No workspace host and no workspace slug: we cannot tell which tenant the
+  // account belongs to, and we must not scan every tenant to guess.
+  if (host.kind !== "tenant" && host.kind !== "admin" && !body.workspace?.trim()) {
+    return fail(400, "Enter your workspace to sign in with an OTP (e.g. acme).", "WORKSPACE_REQUIRED")
+  }
+
   const result = await sendOtp({
     identifier: body.identifier,
     channel: detectOtpChannel(body.identifier),

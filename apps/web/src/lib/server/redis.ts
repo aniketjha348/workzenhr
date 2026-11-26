@@ -9,6 +9,54 @@ import Redis from "ioredis"
 let redisClient: Redis | null = null
 let isConnected = false
 
+/**
+ * Connection options for BullMQ (it opens its own connections).
+ * Derived from REDIS_URL so the queue and the cache client can never point at
+ * different servers — a mismatch that would silently split the worker from the
+ * web container.
+ *
+ * Two profiles, because the two roles have opposite failure requirements:
+ *   producer — must fail FAST so an HTTP request falls back to inline work
+ *              instead of hanging on retries (measured: 4 minutes without this)
+ *   consumer — must keep retrying; BullMQ requires maxRetriesPerRequest: null
+ *              for blocking commands, and a worker should survive a blip.
+ */
+export function redisConnectionOptions(mode: "producer" | "consumer" = "producer"): Record<string, unknown> {
+  const url = process.env.REDIS_URL || "redis://localhost:6379"
+  let host = "localhost"
+  let port = 6379
+  let password: string | undefined
+  let db: number | undefined
+  try {
+    const parsed = new URL(url)
+    host = parsed.hostname
+    port = Number(parsed.port || 6379)
+    if (parsed.password) password = decodeURIComponent(parsed.password)
+    if (parsed.pathname && parsed.pathname !== "/") db = Number(parsed.pathname.slice(1)) || 0
+  } catch {
+    // fall through to defaults
+  }
+
+  const base = { host, port, ...(password ? { password } : {}), ...(db ? { db } : {}) }
+
+  if (mode === "consumer") {
+    return {
+      ...base,
+      maxRetriesPerRequest: null,
+      retryStrategy: (times: number) => Math.min(times * 200, 5000),
+    }
+  }
+
+  return {
+    ...base,
+    connectTimeout: 2000,
+    maxRetriesPerRequest: 1,
+    enableOfflineQueue: false,
+    // Never retry a producer command: the caller runs the job inline instead.
+    retryStrategy: () => null,
+  }
+}
+
 export function getRedisClient(): Redis | null {
   if (redisClient) return redisClient
 
@@ -216,6 +264,10 @@ export async function invalidatePattern(pattern: string): Promise<void> {
 /**
  * Distributed Lock (Redlock pattern simplified)
  * Prevents race conditions during concurrent payroll execution or duplicate webhook events.
+ *
+ * NOTE: nothing in the app calls this yet. It is kept for the multi-instance
+ * paths that need it, and it fails CLOSED so enabling it can never silently
+ * allow two holders: a configured-but-erroring Redis returns null (not a token).
  */
 export async function acquireDistributedLock(lockKey: string, ttlSeconds = 30): Promise<string | null> {
   const token = Math.random().toString(36).substring(2) + Date.now().toString(36)
@@ -228,11 +280,15 @@ export async function acquireDistributedLock(lockKey: string, ttlSeconds = 30): 
       if (acquired === "OK") return token
       return null
     } catch {
-      // If redis is down, fallback to allowed
-      return token
+      // A broken lock is not a lock. Callers must treat null as "someone else
+      // holds it" and refuse the work; returning a token let two instances run
+      // the same payroll at once.
+      console.error(`[WorkZenHR Redis] Lock ${lockKey} unavailable — refusing to grant it`)
+      return null
     }
   }
 
+  // No Redis configured at all: single process, nothing to coordinate.
   return token
 }
 

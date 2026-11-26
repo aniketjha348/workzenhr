@@ -1,3 +1,4 @@
+import { parseJsonStrict } from "@/lib/server/json"
 import { NextResponse } from "next/server"
 import { verifyWebhookSignature } from "@/lib/server/razorpay"
 import { recallPaymentOrder } from "@/lib/server/payment-orders"
@@ -11,7 +12,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 })
     }
 
-    const payload = JSON.parse(rawBody)
+    type WebhookEntity = {
+      id?: string
+      order_id?: string
+      amount?: number
+      amount_paid?: number
+      currency?: string
+      status?: string
+      description?: string
+      error_description?: string
+      error_code?: string
+      notes?: { tenantId?: string; subscriptionId?: string; planId?: string; billingCycle?: string }
+    }
+    type WebhookPayload = { event?: string; payload?: { payment?: { entity?: WebhookEntity }; order?: { entity?: WebhookEntity } } }
+    const payload = parseJsonStrict<WebhookPayload>(rawBody, "webhook body")
     const event = payload.event as string
     const paymentEntity = payload.payload?.payment?.entity
     const orderEntity = payload.payload?.order?.entity
@@ -20,6 +34,8 @@ export async function POST(req: Request) {
     const orderId = paymentEntity?.order_id || orderEntity?.id
     const pending = orderId ? await recallPaymentOrder(orderId) : null
     const tenantId = pending?.tenantId || paymentEntity?.notes?.tenantId || orderEntity?.notes?.tenantId
+    // A payment that cannot be attributed to a workspace must never be settled.
+    if (!tenantId) return NextResponse.json({ error: "Payment is not linked to a workspace" }, { status: 422 })
     const subscriptionId = pending?.subscriptionId || paymentEntity?.notes?.subscriptionId || orderEntity?.notes?.subscriptionId
     const planId = pending?.planId || paymentEntity?.notes?.planId || orderEntity?.notes?.planId
     const cycle = pending?.billingCycle || paymentEntity?.notes?.billingCycle || orderEntity?.notes?.billingCycle

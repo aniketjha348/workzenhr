@@ -1,10 +1,12 @@
 "use client"
-import { useApi } from "@/lib/client/api"
+import { useApi, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api"
 import { fmtDate, money, periodLabel } from "@/lib/client/format"
 import { Button } from "@/components/ui/button"
 import { LoadingRows, ErrorState } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
-import { Printer, ArrowLeft, FileText } from "lucide-react"
+import { Printer, ArrowLeft, FileText, Download, Mail } from "lucide-react"
+import { toast } from "sonner"
+import { useState } from "react"
 import type { PayslipData } from "./types"
 
 function StatutoryBreakdown({ tb }: { tb: Record<string, Record<string, unknown>> }) {
@@ -96,6 +98,31 @@ function StatutoryBreakdown({ tb }: { tb: Record<string, Record<string, unknown>
 export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: string; payslipId: string; onBack: () => void; role: string }) {
   const { data, loading, error, refresh } = useApi<PayslipData>(`/api/v1/tenant/payroll/runs/${runId}/payslips/${payslipId}`)
   const isEmployee = role === "EMPLOYEE"
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [emailBusy, setEmailBusy] = useState(false)
+  const emailPdf = async () => {
+    setEmailBusy(true)
+    try {
+      const res = await mutate<{ message?: string }>(`/api/v1/tenant/payroll/payslips/${payslipId}/email`, "POST", {})
+      toast.success(res?.message || "Payslip emailed")
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Email failed")
+    } finally {
+      setEmailBusy(false)
+    }
+  }
+  const downloadPdf = async () => {
+    setPdfBusy(true)
+    try {
+      const code = data?.payslip?.employee?.employeeCode || "payslip"
+      const period = data?.payslip?.payrollRun?.period || ""
+      await downloadViaApi(`/api/v1/tenant/payroll/payslips/${payslipId}/pdf`, `payslip-${code}-${period}.pdf`)
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "PDF download failed")
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   if (loading) return <LoadingRows rows={6} />
   if (error) return <div className="p-6"><ErrorState message={error} onRetry={refresh} /></div>
@@ -106,7 +133,11 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center justify-between print:hidden">
         <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900"><ArrowLeft className="h-4 w-4" />Back</button>
-        <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" />Print / PDF</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="border-stone-200" onClick={downloadPdf} disabled={pdfBusy} aria-label="Download payslip PDF"><Download className="mr-1.5 h-4 w-4" />{pdfBusy ? "Preparing…" : "Download PDF"}</Button>
+          <Button variant="outline" size="sm" className="border-stone-200" onClick={emailPdf} disabled={emailBusy} aria-label="Email payslip to employee"><Mail className="mr-1.5 h-4 w-4" />{emailBusy ? "Sending…" : "Email"}</Button>
+          <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" />Print / PDF</Button>
+        </div>
       </div>
 
       <div className="payslip-print rounded-xl border border-stone-200 bg-white p-6 sm:p-8">

@@ -1,16 +1,26 @@
 "use client"
 import { useState } from "react"
-import { useApi } from "@/lib/client/api"
 import { money, compactMoney, periodLabel } from "@/lib/client/format"
 import { PageHeader, StatCard, DataTable, EmptyState, ErrorState, LoadingRows, type Column } from "@/components/hrms/primitives"
 import { StatusPill } from "@/components/hrms/tenant-app"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Users, FileText, Wallet, CalendarCheck, UserSearch, TrendingDown } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { useApi, downloadViaApi, ApiClientError } from "@/lib/client/api"
+import { toast } from "sonner"
+import { Users, FileText, Wallet, CalendarCheck, UserSearch, TrendingDown, Download } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 
 export function ReportsPage() {
   const [type, setType] = useState("headcount")
   const { data, loading, error, refresh } = useApi<Record<string, unknown>>(`/api/v1/tenant/reports?type=${type}`, [type])
+
+  const exportCsv = async () => {
+    try {
+      await downloadViaApi(`/api/v1/tenant/reports/export?type=${type}`, `report_${type}_${new Date().toISOString().slice(0, 10)}.csv`)
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Export failed")
+    }
+  }
 
   const REPORTS = [
     { key: "headcount", label: "Headcount", icon: Users },
@@ -23,7 +33,16 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Reports & analytics" description="Computed live from your organization's data. CSV exports available per module." breadcrumbs={["Insights", "Reports"]} />
+      <PageHeader
+        title="Reports & analytics"
+        description="Computed live from your organization's data. CSV exports available per module."
+        breadcrumbs={["Insights", "Reports"]}
+        actions={
+          <Button variant="outline" size="sm" className="border-stone-200" onClick={exportCsv} aria-label={`Export ${type} report as CSV`}>
+            <Download className="mr-1.5 h-4 w-4" />CSV
+          </Button>
+        }
+      />
       <Tabs value={type} onValueChange={setType}>
         <TabsList className="h-auto flex-wrap">
           {REPORTS.map((r) => <TabsTrigger key={r.key} value={r.key} className="text-sm"><r.icon className="mr-1.5 h-4 w-4" />{r.label}</TabsTrigger>)}

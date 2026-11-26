@@ -55,3 +55,27 @@ export function monthsElapsedInLeaveYear(year: number, fiscalYearStart?: string 
   const months = (now.getUTCFullYear() - startYear) * 12 + (now.getUTCMonth() + 1 - startMonth) + 1
   return Math.max(0, Math.min(12, months))
 }
+
+export interface LeaveBalanceTotals {
+  entitled: number
+  used: number
+  carriedOver: number
+  adjustment: number
+}
+
+/** Days still available in the leave year: entitlement + carry-over + HR adjustments − used. */
+export function leaveAvailable(balance: LeaveBalanceTotals): number {
+  return (Number(balance.entitled) || 0) + (Number(balance.carriedOver) || 0) + (Number(balance.adjustment) || 0) - (Number(balance.used) || 0)
+}
+
+/**
+ * Unused days from the previous leave year that carry into the new one,
+ * clamped to the leave type's carry-forward cap (0 = no carry-forward).
+ * Recomputed from the previous year's row every run, so carry-forward is
+ * idempotent — running it twice can never double-count.
+ */
+export function computeCarryForward(prev: LeaveBalanceTotals, cap: number): number {
+  if (!(cap > 0)) return 0
+  const remaining = leaveAvailable(prev)
+  return Math.max(0, Math.min(cap, remaining))
+}

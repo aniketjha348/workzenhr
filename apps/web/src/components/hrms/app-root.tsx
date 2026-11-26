@@ -22,7 +22,7 @@ export type { Session, SessionUser, SessionTenant } from "@/components/hrms/app-
 
 export default function AppRoot({ initialSection }: { initialSection?: string } = {}) {
   const [route, navigate] = useHashRoute()
-  const { session, loading, load } = useSessionStore()
+  const { session, loading, load, error: sessionError } = useSessionStore()
 
   useEffect(() => { load() }, [load])
 
@@ -108,6 +108,30 @@ export default function AppRoot({ initialSection }: { initialSection?: string } 
     }
     return <TenantApp navigate={navigate} />
   }
+
+  // An auth/DB outage is not a logout: show it and offer a retry rather than
+  // bouncing the user to /login (the server answers 503 AUTH_BACKEND_UNAVAILABLE).
+  if (!loading && !session && sessionError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-stone-50 px-6">
+        <div className="max-w-md space-y-3 rounded-xl border border-stone-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold text-stone-900">Can’t reach the server</h1>
+          <p className="text-sm text-stone-600">
+            We could not load your session. You have not been signed out — this is usually a temporary outage.
+          </p>
+          <p className="text-xs text-stone-400">{sessionError}</p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="mt-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    )
+  }
+
 
   // ---------------- marketing host: www.workzenhr.in ----------------
   if (path === "/signup") return <SignupView navigate={navigate} />

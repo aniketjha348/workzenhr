@@ -2,7 +2,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 
-const patchSchema = z.object({ name: z.string().min(1).max(60).optional(), annualDays: z.number().int().min(0).max(365).optional(), paid: z.boolean().optional(), requiresApproval: z.boolean().optional() })
+const patchSchema = z.object({ name: z.string().min(1).max(60).optional(), annualDays: z.number().int().min(0).max(365).optional(), paid: z.boolean().optional(), requiresApproval: z.boolean().optional(), carryForwardCap: z.number().min(0).max(365).optional() })
 
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const ctx = await requireTenant(req, "leave:manage")

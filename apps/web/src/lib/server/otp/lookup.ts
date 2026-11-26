@@ -97,56 +97,13 @@ export async function findUserByIdentifier(
     return null
   }
 
-  // 3. Unscoped search across active tenants without N+1 per-tenant queries
-  if (isEmail) {
-    const u = await platformDb.tenantUser.findFirst({
-      where: { email, status: "ACTIVE", tenant: { status: "ACTIVE" } },
-      include: { tenant: true },
-    })
-    if (u) {
-      return {
-        userType: "TENANT",
-        userId: u.id,
-        userEmail: u.email,
-        userName: u.name,
-        userRole: u.role,
-        tenantId: u.tenant.id,
-        tenantSlug: u.tenant.slug,
-        tenantName: u.tenant.name,
-        employeeId: u.employeeId,
-      }
-    }
-  } else if (phone10) {
-    const employees = await platformDb.employee.findMany({
-      where: { phone: { not: null }, deletedAt: null, tenant: { status: "ACTIVE" } },
-      select: { id: true, email: true, phone: true, tenantId: true, tenant: { select: { id: true, slug: true, name: true } } },
-    })
-    const matchedEmp = employees.find((e) => e.phone && e.phone.replace(/\D/g, "").endsWith(phone10))
-    if (matchedEmp) {
-      let u = await platformDb.tenantUser.findFirst({
-        where: { tenantId: matchedEmp.tenantId, employeeId: matchedEmp.id, status: "ACTIVE" },
-      })
-      if (!u && matchedEmp.email) {
-        u = await platformDb.tenantUser.findFirst({
-          where: { tenantId: matchedEmp.tenantId, email: matchedEmp.email.toLowerCase(), status: "ACTIVE" },
-        })
-      }
-      if (u) {
-        return {
-          userType: "TENANT",
-          userId: u.id,
-          userEmail: u.email,
-          userName: u.name,
-          userRole: u.role,
-          tenantId: matchedEmp.tenant.id,
-          tenantSlug: matchedEmp.tenant.slug,
-          tenantName: matchedEmp.tenant.name,
-          employeeId: u.employeeId,
-        }
-      }
-    }
-  }
-
+  // 3. No tenant context (no workspace slug, no workspace host).
+  //
+  // This used to fall back to a cross-tenant scan: `tenantUser.findFirst({
+  // email, tenant: ACTIVE })` with no ORDER BY, plus a full scan of every
+  // tenant's employees matched by the last 10 phone digits. That contradicted
+  // password login, which refuses to guess (see loginTenantUser), and with a
+  // duplicate email it could bind the OTP to whichever workspace the planner
+  // returned first. Callers must name the workspace they are signing in to.
   return null
 }
-

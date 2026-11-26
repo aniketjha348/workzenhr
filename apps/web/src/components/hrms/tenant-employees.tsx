@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { api, mutate, ApiClientError } from "@/lib/client/api"
+import { api, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api"
 import { fmtDate } from "@/lib/client/format"
 import { PageHeader, StatusBadge, DataTable, EmployeeAvatar, ConfirmDialog, StatCard, type Column } from "@/components/hrms/primitives"
 import { Plus, Download, Upload, Trash2, Users } from "lucide-react"
@@ -158,7 +158,8 @@ export function EmployeeListPage({ onOpen }: { onOpen: (id: string) => void }) {
         actions={(canWrite || canExport) ? (
           <div className="flex flex-wrap gap-2">
             {canWrite && <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setImportOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Import CSV</Button>}
-            {canExport && <Button variant="outline" size="sm" className="border-stone-200" onClick={() => window.open("/api/v1/tenant/employees/export", "_blank")}><Download className="mr-1.5 h-4 w-4" />Export</Button>}
+            {canExport && <Button variant="outline" size="sm" className="border-stone-200" onClick={() => downloadViaApi("/api/v1/tenant/employees/export", "employees.csv")
+              .catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Export failed"))}><Download className="mr-1.5 h-4 w-4" />Export</Button>}
             {canWrite && <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add employee</Button>}
           </div>
         ) : undefined}

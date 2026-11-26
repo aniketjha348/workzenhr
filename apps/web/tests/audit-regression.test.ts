@@ -13,9 +13,11 @@ describe("audit regression guards", () => {
   })
 
   test("payroll run creation converts duplicate race to 409", () => {
-    const route = read("apps/web/src/app/api/v1/tenant/payroll/runs/route.ts")
-    expect(route).toContain('"P2002"')
-    expect(route).toContain("DUPLICATE_RUN")
+    // The write path (and its duplicate-race translation) lives in the payroll
+    // run service so the worker and the HTTP route behave identically.
+    const service = read("apps/web/src/lib/server/payroll-run.ts")
+    expect(service).toContain('"P2002"')
+    expect(service).toContain("DUPLICATE_RUN")
   })
 
   test("docker demo-mode defaults are safe", () => {

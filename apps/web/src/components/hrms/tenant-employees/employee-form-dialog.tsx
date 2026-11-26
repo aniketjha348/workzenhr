@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { mutate, ApiClientError } from "@/lib/client/api"
+import { mutate, ApiClientError, useApi } from "@/lib/client/api"
 import { Loader2 } from "lucide-react"
 import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { STATUSES, TYPES, emptyForm, type EmpFormData } from "./types"
@@ -20,6 +20,7 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
 }) {
   const [form, setForm] = useState<EmpFormData>({ ...emptyForm, ...initial })
   const [saving, setSaving] = useState(false)
+  const { data: shiftData } = useApi<{ shifts: Array<{ id: string; name: string; startTime: string; endTime: string }> }>(open ? "/api/v1/tenant/shifts" : null)
 
   // Reset on the closed → open transition (not during render).
   useEffect(() => {
@@ -38,6 +39,7 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
         phone: form.phone || null, dob: form.dob || null, gender: form.gender || null,
         departmentId: form.departmentId || null, designationId: form.designationId || null, managerId: form.managerId || null,
         workLocation: form.workLocation || null,
+        shiftId: form.shiftId || null,
         exitDate: form.exitDate || null,
         pan: form.pan || null, uan: form.uan || null, esiNumber: form.esiNumber || null,
         bankName: form.bankName || null, bankAccountNumber: form.bankAccountNumber || null, bankIfsc: form.bankIfsc || null,
@@ -99,6 +101,16 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
             <EmployeePicker id="emp-manager" value={form.managerId} onChange={(id) => set("managerId", id)} placeholder="Search manager…" excludeId={initial?.id} />
           </div>
           <p className="col-span-full mt-1 border-t border-stone-100 pt-4 text-xs font-semibold uppercase tracking-wider text-stone-500">Employment</p>
+          <div className="space-y-1">
+            <Label htmlFor="emp-shift">Work shift</Label>
+            <Select value={form.shiftId || undefined} onValueChange={(v) => set("shiftId", v)}>
+              <SelectTrigger id="emp-shift" className="border-stone-200"><SelectValue placeholder="Default (first shift)" /></SelectTrigger>
+              <SelectContent>
+                {(shiftData?.shifts || []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name} ({s.startTime}–{s.endTime})</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-stone-400">Drives grace, late and overtime calculation on punch. Empty = tenant's first shift.</p>
+          </div>
           <div className="space-y-1"><Label htmlFor="emp-location">Work location</Label><Input id="emp-location" value={form.workLocation} onChange={(e) => set("workLocation", e.target.value)} className="border-stone-200" placeholder="Bengaluru / Remote" /></div>
           <div className="space-y-1"><Label htmlFor="emp-joining">Joining date *</Label><Input id="emp-joining" type="date" value={form.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} className="border-stone-200" /></div>
           <div className="space-y-1">

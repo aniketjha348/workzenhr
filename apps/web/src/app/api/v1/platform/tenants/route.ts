@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { passwordSchema } from "@/lib/password-policy"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
@@ -46,8 +47,7 @@ export const GET = route(async (req) => {
   return ok({
     total, page, pageSize,
     tenants: tenants.map((t) => {
-      let leadMeta: any = {}
-      try { leadMeta = JSON.parse(t.settings || "{}") } catch {}
+      const leadMeta = readJson<Record<string, unknown>>(t.settings, {})
       return {
         id: t.id, slug: t.slug, name: t.name, status: t.status,
         ownerEmail: t.ownerEmail, ownerName: t.ownerName,

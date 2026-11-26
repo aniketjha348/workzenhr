@@ -13,7 +13,7 @@ export interface SettingsData {
   tenant: { name: string; slug: string; ownerEmail: string; branding: { logoText?: string } }
   settings: {
     workHoursPerDay?: number; weekStart?: string; workDays?: string[]; fiscalYearStart?: string; address?: string; employeeCodePrefix?: string
-    gstin?: string | null; gstState?: string | null; allowHolidayPunch?: boolean
-    geofence?: { latitude?: number; longitude?: number; radiusMeters?: number } | null
+    gstin?: string | null; gstState?: string | null; allowHolidayPunch?: boolean; requireSelfiePunch?: boolean
+    geofence?: { name?: string; latitude?: number; longitude?: number; radiusMeters?: number } | Array<{ name?: string; latitude?: number; longitude?: number; radiusMeters?: number }> | null
   }
 }

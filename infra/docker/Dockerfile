@@ -91,6 +91,12 @@ RUN mkdir -p .next/standalone/.next && \
     cp -r .next/static .next/standalone/.next/ && \
     cp -r public .next/standalone/
 
+# Background worker bundle: a second process from the SAME source, run against
+# the same node_modules as the web container. Prisma/bullmq/ioredis stay
+# external so they resolve from the runtime image instead of being bundled twice.
+RUN bun build src/worker.ts --target=node --outdir=dist \
+    --external @prisma/client --external bullmq --external ioredis --external pg
+
 
 
 # ------------------------------------------------------------------------------
@@ -120,12 +126,19 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+# Worker process (payroll + future background jobs), started by the worker
+# compose service with ENABLE_WORKZEN_WORKERS=true.
+COPY --from=builder --chown=nextjs:nodejs /app/dist/worker.mjs ./worker.mjs
 # Generated Prisma client and runtime dependencies are included in standalone output.
 
 # Writable storage for explicit local-development document fallback
 RUN mkdir -p /app/db/storage /app/apps/web/db/storage && chown -R nextjs:nodejs /app/db /app/apps/web/db
 
 # Drop root privileges
+# Queue client libraries used by the worker entrypoint (pure JS).
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/bullmq ./node_modules/bullmq
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/ioredis ./node_modules/ioredis
+
 USER nextjs
 
 EXPOSE 3000

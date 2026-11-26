@@ -1,9 +1,11 @@
+import type { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, enumParam, pageParams } from "@/lib/server/api"
 import { randomBytes } from "crypto"
 import { deleteDocument, putDocument } from "@/lib/server/storage"
 import { canManageAdminOnlyDocuments, documentVisibilityWhere } from "@/lib/server/document-policy"
+import { localNow, addDaysISO } from "@/lib/time-ist"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "documents:read")
@@ -36,13 +38,20 @@ export const GET = route(async (req) => {
 
   // One policy for list, download, PATCH and DELETE (document-policy.ts).
   const visibility = await documentVisibilityWhere(ctx)
-  const where = {
-    ...visibility,
-    ...(category ? { category } : {}),
-    ...(searchOR ? { OR: searchOR } : {}),
+  // Visibility is expressed as OR groups, so a search OR must be AND-ed with it.
+  // Spreading both into one object silently dropped access control whenever a
+  // query string was present (the later OR key won).
+  const where: Prisma.DocumentFileWhereInput = {
+    AND: [
+      visibility,
+      ...(category ? [{ category }] : []),
+      ...(searchOR ? [{ OR: searchOR }] : []),
+    ],
   }
-  const today = new Date().toISOString().slice(0, 10)
-  const inThirtyDays = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+  // Business dates must be the workspace's dates. Using the server UTC date here
+  // made expiring-document windows a day off for IST between 00:00 and 05:29.
+  const today = localNow(ctx.tenant.timezone).date
+  const inThirtyDays = addDaysISO(today, 30)
   const [total, documents, expiring] = await Promise.all([
     db.documentFile.count({ where }),
     // One page at a time — the vault must never stream an unbounded archive.

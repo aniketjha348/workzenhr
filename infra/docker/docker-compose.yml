@@ -6,6 +6,7 @@ services:
       target: builder
     command: ["bunx", "prisma", "migrate", "deploy", "--schema", "prisma/schema.postgres.prisma"]
     environment:
+      # DDL needs the owner role — never the RLS runtime role.
       - DATABASE_URL=postgresql://${POSTGRES_USER:-workzen_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public
     depends_on:
       postgres:
@@ -40,7 +41,10 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-workzen_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=30&pool_timeout=15
+      # Tenant plane: RLS-enforced role (non-owner, no BYPASSRLS).
+      - DATABASE_URL=postgresql://${APP_DB_USER:-workzen_app}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=30&pool_timeout=15
+      # Platform plane: owner role — auth/session/platform reads run before a
+      # tenant context exists, so they must bypass RLS.
       - PLATFORM_DATABASE_URL=postgresql://${POSTGRES_USER:-workzen_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=30&pool_timeout=15
       - REDIS_URL=redis://redis:6379
       - NEXT_PUBLIC_APP_ROOT_DOMAIN=${NEXT_PUBLIC_APP_ROOT_DOMAIN:-localhost:3000}
@@ -74,6 +78,44 @@ services:
       start_period: 40s
 
   # ----------------------------------------------------------------------------
+  # 2b. WorkZenHR background worker (same image, same code, no HTTP)
+  #
+  # The web container only enqueues. This process drains the payroll queue
+  # against the same Postgres, so a run and its payslips stay in one
+  # transaction - no saga, no outbox, no cross-service consistency window.
+  # Payrolls below PAYROLL_ASYNC_MIN_EMPLOYEES never reach the queue; they are
+  # computed inside the request so preflight errors stay normal 4xx responses.
+  # ----------------------------------------------------------------------------
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_ROOT_DOMAIN: ${NEXT_PUBLIC_APP_ROOT_DOMAIN:-localhost:3000}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-false}
+    container_name: workzen_worker
+    restart: unless-stopped
+    entrypoint: ["node", "/app/worker.mjs"]
+    environment:
+      - NODE_ENV=production
+      - ENABLE_WORKZEN_WORKERS=true
+      - PAYROLL_WORKER_CONCURRENCY=${PAYROLL_WORKER_CONCURRENCY:-2}
+      # Same split as the web service: jobs run under RLS, sweeps use the platform role.
+      - DATABASE_URL=postgresql://${APP_DB_USER:-workzen_app}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=10&pool_timeout=15
+      - PLATFORM_DATABASE_URL=postgresql://${POSTGRES_USER:-workzen_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=10&pool_timeout=15
+      - REDIS_URL=redis://redis:6379
+      - SESSION_SECRET=${SESSION_SECRET:?set SESSION_SECRET in infra/docker/.env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - workzen_network
+  # ----------------------------------------------------------------------------
   # 2. PostgreSQL 16 Database
   # ----------------------------------------------------------------------------
   postgres:
@@ -84,9 +126,14 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-workzen_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}
       - POSTGRES_DB=${POSTGRES_DB:-workzen_production}
+      # RLS runtime role (created by infra/docker/init/10-rls-app-role.sh)
+      - APP_DB_USER=${APP_DB_USER:-workzen_app}
+      - APP_DB_PASSWORD=${APP_DB_PASSWORD:?set APP_DB_PASSWORD in infra/docker/.env}
       - PGDATA=/var/lib/postgresql/data/pgdata
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # One-shot, empty-volume only: creates the non-superuser runtime role.
+      - ./init:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     networks:

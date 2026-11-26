@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { loginPlatformUser, loginTenantUser, SESSION_COOKIE, resolveVirtualHost } from "@/lib/server/auth"
 import { checkRateLimit, clearRateLimit } from "@/lib/server/rate-limit"
 import { route, fail, clientIp, parseBody, auditPlatform, auditTenant } from "@/lib/server/api"
+import { getGlobalSettings } from "@/lib/server/global-settings"
 import { AUTH_SESSION_TTL_SECONDS, AUTH_COOKIE_SECURE, AUTH_LOGIN_RATE_LIMIT_MAX, AUTH_LOGIN_RATE_LIMIT_WINDOW_MS, getCookieDomain } from "@/lib/server/env"
 import { tenantHost, ADMIN_HOST } from "@/lib/host"
 
@@ -55,6 +56,12 @@ export const POST = route(async (req) => {
     }
   }
 
+  if (!result.ok && host.kind !== "tenant" && host.kind !== "admin" && !body.workspace) {
+    // Apex/www: a tenant account cannot be resolved without a workspace, and we
+    // must not scan every tenant to guess one. Say so explicitly.
+    return fail(401, "Enter your workspace name to sign in.", "WORKSPACE_REQUIRED")
+  }
+
   if (!result.ok) {
     // Host-scoped logins return a generic message to avoid account enumeration;
     // the legacy body-slug path keeps its explicit mismatch message.
@@ -72,6 +79,15 @@ export const POST = route(async (req) => {
             : "Invalid email or password.",
       result.reason,
     )
+  }
+
+  // Maintenance mode blocks tenant logins only — platform staff must always be
+  // able to sign in to turn it off again.
+  if (result.ctx!.kind === "TENANT") {
+    const settings = await getGlobalSettings()
+    if (settings.maintenanceMode) {
+      return fail(503, "WorkZenHR is under scheduled maintenance. Please try again shortly.", "MAINTENANCE")
+    }
   }
   await Promise.all([clearRateLimit(accountKey), clearRateLimit(ipKey)])
 

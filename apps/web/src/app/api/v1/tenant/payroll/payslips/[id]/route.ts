@@ -1,5 +1,6 @@
-import { db } from "@/lib/db"
+import { readJson } from "@/lib/server/json"
 import { ApiError, requireTenant, route } from "@/lib/server/api"
+import { loadPayslipForViewer, parsePayslipLines } from "@/lib/server/payslip"
 
 const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
 const escape = (value: unknown): string =>
@@ -7,40 +8,15 @@ const escape = (value: unknown): string =>
 
 const inr = (amount: number): string => `₹${new Intl.NumberFormat("en-IN").format(Math.round(Number(amount) || 0))}`
 
-function parseLines(raw: string): Array<{ name: string; amount: number }> {
-  try {
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((line) => line && typeof line.name === "string") : []
-  } catch {
-    return []
-  }
-}
-
 export const GET = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
-  const ctx = await requireTenant(req, "payroll:read")
+  const ctx = await requireTenant(req, "payroll:self:read")
   const { id } = await params
-  const tid = ctx.tenant.id
-  const payslip = await db.payslip.findFirst({
-    where: { id, tenantId: tid },
-    include: {
-      employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true, email: true, pan: true, uan: true, bankAccountNumber: true, bankIfsc: true, bankName: true, department: { select: { name: true } }, designation: { select: { title: true } }, joiningDate: true } },
-      payrollRun: { select: { period: true, status: true } },
-    },
-  })
-  if (!payslip) throw new ApiError(404, "Payslip not found")
+  const payslip = await loadPayslipForViewer(ctx, ctx.tenant.id, id)
 
-  const isPayrollStaff = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN", "HR_MANAGER"].includes(ctx.user.role)
-  const isOwn = Boolean(ctx.user.employeeId) && ctx.user.employeeId === payslip.employeeId
-  if (!isPayrollStaff && !isOwn) throw new ApiError(403, "You can only download your own payslip", "NO_PERMISSION")
-  // Employees see a payslip only after payroll is marked paid.
-  if (!isPayrollStaff && payslip.payrollRun.status !== "PAID") {
-    throw new ApiError(409, "This payslip has not been published yet", "PAYSLIP_NOT_PUBLISHED")
-  }
-
-  const earnings = parseLines(payslip.earnings)
-  const deductions = parseLines(payslip.deductions)
+  const earnings = parsePayslipLines(payslip.earnings)
+  const deductions = parsePayslipLines(payslip.deductions)
   const breakup = (() => {
-    try { return JSON.parse(payslip.taxBreakup) as Record<string, unknown> } catch { return {} }
+    try { return readJson<Record<string, unknown>>(payslip.taxBreakup, {}) } catch { return {} }
   })()
   const tds = (breakup.TDS || {}) as Record<string, unknown>
   const pt = (breakup.PT || {}) as Record<string, unknown>

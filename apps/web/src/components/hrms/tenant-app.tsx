@@ -136,13 +136,15 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
   // Hide self-service from accounts that have no employee record; the ESS API
   // correctly rejects them, so offering the page would only produce an error.
-  const visibleNav = NAV.filter((n) => perms.has(n.perm) && (n.key !== "ess" || Boolean(user?.employeeId)))
+  // Platform feature flags can also switch surfaces off for everyone.
+  const disabledNav = new Set(session?.disabledNavKeys || [])
+  const visibleNav = NAV.filter((n) => perms.has(n.perm) && (n.key !== "ess" || Boolean(user?.employeeId)) && !disabledNav.has(n.key))
   const groups = [...new Set(visibleNav.map((n) => n.group))]
 
   // EMPLOYEE lands on self-service; anyone without dashboard access lands on
   // the first page they can actually open instead of hitting a 403.
   const canSeeDashboard = perms.has("dashboard:view")
-  const requestedPage = pageKey === "ess" && !user?.employeeId ? visibleNav[0]?.key || "dashboard" : pageKey
+  const requestedPage = (pageKey === "ess" && !user?.employeeId) || disabledNav.has(pageKey) ? visibleNav[0]?.key || "dashboard" : pageKey
   const effectivePage = requestedPage === "dashboard" && (user?.role === "EMPLOYEE" || !canSeeDashboard)
     ? (user?.employeeId ? "ess" : visibleNav[0]?.key || "dashboard")
     : requestedPage
@@ -153,8 +155,9 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   // Plan-module gating: modules not in the tenant's plan render locked and
   // deep-linking to them shows an upgrade notice (the API enforces the same).
   // Fail closed: no/unknown subscription status or a missing plan never unlocks
-  // paid modules. TRIALING and custom plans are handled by effectiveModulesForPlan.
-  const planModules = effectiveModulesForPlan(session?.plan?.code, session?.plan?.status)
+  // paid modules. The session's modules list already reflects TRIALING, custom
+  // plans and platform feature-flag kill switches.
+  const planModules = session?.plan?.modules ?? effectiveModulesForPlan(session?.plan?.code, session?.plan?.status)
   const canManageBilling = can(user?.role || "EMPLOYEE", "settings:manage")
   const lockedModule = (navKey: string): string | null => {
     const m = moduleForNavKey(navKey)

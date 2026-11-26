@@ -1,3 +1,4 @@
+import { readJson, readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform } from "@/lib/server/api"
@@ -33,11 +34,11 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   return ok({
     tenant: {
       ...tenant,
-      branding: tenant.branding ? JSON.parse(tenant.branding) : {},
-      leadMetadata: tenant.settings ? JSON.parse(tenant.settings) : {},
+      branding: readJson<Record<string, unknown>>(tenant.branding, {}),
+      leadMetadata: readJson<Record<string, unknown>>(tenant.settings, {}),
     },
     subscription: tenant.subscription
-      ? { ...tenant.subscription, plan: { ...tenant.subscription.plan, features: JSON.parse(tenant.subscription.plan.features) } }
+      ? { ...tenant.subscription, plan: { ...tenant.subscription.plan, features: readJsonArray<string>(tenant.subscription.plan.features) } }
       : null,
     usage: { employees: empCount, users: users.length, documents: docs, attendanceRecords: attCount, platformEvents: platformLogs },
     users: users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, status: u.status, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt })),

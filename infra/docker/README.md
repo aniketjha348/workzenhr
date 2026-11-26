@@ -49,18 +49,25 @@ This directory contains the production-ready Docker configuration for WorkZenHR 
 - Docker Compose v2 (`docker compose`)
 
 ### 2. Configure Environment Variables
-You can create a `.env` file in this directory or use the defaults provided in `docker-compose.yml`:
+Copy `.env.example` to `.env` in this directory and fill it in:
 
 ```bash
-# Example overrides:
-APP_DOMAIN=workzenhr.in
-POSTGRES_USER=workzen_user
-POSTGRES_PASSWORD=your_secure_password
-POSTGRES_DB=workzen_production
-SESSION_SECRET=your_32_character_session_secret_key
-RAZORPAY_KEY_ID=rzp_test_1DP5mmOlF5G5ag
-RAZORPAY_KEY_SECRET=s8v1G9Q3rT7wX4yZ2bA6cE8d
+cp .env.example .env
+# then set at least: POSTGRES_PASSWORD, APP_DB_PASSWORD, SESSION_SECRET
 ```
+
+Two database roles are required, and `docker compose` refuses to start without
+them (see `doc/POSTGRES_RLS.md`):
+
+| role | used by | why |
+| --- | --- | --- |
+| `POSTGRES_USER` (owner) | `migrate` job, `PLATFORM_DATABASE_URL` | DDL needs the owner; auth and the platform console read tenant rows **before** a tenant context exists, so they must bypass row-level security |
+| `APP_DB_USER` (`workzen_app`) | `DATABASE_URL` in `web` + `worker` | a plain login role, so the RLS policies are actually enforced for every workspace query and payroll job |
+
+The app role is created once, on an empty data directory, by
+`init/10-rls-app-role.sh`. Pointing both URLs at the same role is the bug this
+split fixes: with a single role the RLS migration is decorative (if that role is
+the superuser) or login fails for every tenant user (if it is not).
 
 ### 3. Build and Run Containers
 

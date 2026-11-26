@@ -1,9 +1,10 @@
 import { z } from "zod"
 import { platformDb as db } from "@/lib/db"
 import { ok, ApiError, requirePlatform, route, parseBody, auditPlatform, pageParams, enumParam } from "@/lib/server/api"
+import { PLATFORM_FINANCE_ROLES } from "@/lib/platform-roles"
 
 export const GET = route(async (req) => {
-  await requirePlatform(req)
+  await requirePlatform(req, PLATFORM_FINANCE_ROLES)
   const url = new URL(req.url)
   const { page, pageSize, skip, take } = pageParams(url)
   const status = enumParam(url.searchParams.get("status"), ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELLED"] as const, "status")

@@ -7,6 +7,7 @@ import { SESSION_COOKIE, loginTenantUser } from "@/lib/server/auth"
 import { AUTH_SESSION_TTL_SECONDS, AUTH_COOKIE_SECURE, getCookieDomain } from "@/lib/server/env"
 import { tenantHost } from "@/lib/host"
 import { checkRateLimit } from "@/lib/server/rate-limit"
+import { getGlobalSettings } from "@/lib/server/global-settings"
 
 const schema = z.object({
   orgName: z.string().min(2, "Organization name is required").max(80),
@@ -23,6 +24,12 @@ const schema = z.object({
 
 export const POST = route(async (req) => {
   const ip = clientIp(req)
+  // Maintenance mode also pauses self-service signups — they end in a tenant
+  // login and provision a new workspace, both of which should be frozen.
+  const settings = await getGlobalSettings()
+  if (settings.maintenanceMode) {
+    return fail(503, "WorkZenHR is under scheduled maintenance. Please try again shortly.", "MAINTENANCE")
+  }
   const ipLimit = await checkRateLimit(`signup:ip:${ip}`, 5, 3600)
   if (!ipLimit.success) {
     return fail(

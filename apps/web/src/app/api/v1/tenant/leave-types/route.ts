@@ -8,6 +8,7 @@ const schema = z.object({
   annualDays: z.number().int().min(0).max(365),
   paid: z.boolean().default(true),
   requiresApproval: z.boolean().default(true),
+  carryForwardCap: z.number().min(0).max(365).default(0),
 })
 
 export const GET = route(async (req) => {

@@ -3,7 +3,7 @@ import { ok, ApiError, requireTenant, route } from "@/lib/server/api"
 import { toCsv } from "@/lib/server/csv"
 
 // CSV export of the employee directory (restricted to HR/Owner/Payroll roles)
-const EXPORT_ROLES = new Set(["OWNER", "HR_ADMIN", "HR_MANAGER", "PAYROLL_ADMIN"])
+import { ORG_ATTENDANCE_ROLES as EXPORT_ROLES } from "@/lib/roles"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "employees:read")

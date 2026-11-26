@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, notifyTenantUsers } from "@/lib/server/api"
@@ -34,7 +35,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   if (!request) throw new ApiError(404, "Leave request not found")
 
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const settings = settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null
+  const settings = settingsRow ? readJson<{ fiscalYearStart?: string }>(settingsRow?.data, {}) : null
   const year = leaveYearFor(request.startDate, settings?.fiscalYearStart)
 
   // permissions: employees may only cancel their OWN pending requests.
@@ -94,7 +95,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
       if (updated.count !== 1) throw new ApiError(409, "Leave request state changed; refresh and try again")
       if (request.leaveType.paid) {
         if (balance) {
-          const limit = (balance.entitled || 0) + (balance.carriedOver || 0)
+          const limit = (balance.entitled || 0) + (balance.carriedOver || 0) + (balance.adjustment || 0)
           const consumed = await tx.leaveBalance.updateMany({
             where: { id: balance.id, tenantId: tid, used: { lte: limit - request.days } },
             data: { used: { increment: request.days } },

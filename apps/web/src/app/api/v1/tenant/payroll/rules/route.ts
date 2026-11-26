@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, assertPayrollStaff } from "@/lib/server/api"
@@ -18,7 +19,7 @@ export const GET = route(async (req) => {
     where: { tenantId: tid, isActive: true },
     orderBy: [{ key: "asc" }, { effectiveFrom: "desc" }, { version: "desc" }],
   })
-  return ok({ rules: rules.map((r) => ({ ...r, config: JSON.parse(r.config) })) })
+  return ok({ rules: rules.map((r) => ({ ...r, config: readJson<Record<string, unknown>>(r.config, {}) })) })
 })
 
 const createSchema = z.object({

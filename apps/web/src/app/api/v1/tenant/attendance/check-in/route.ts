@@ -1,9 +1,12 @@
+import { readJson } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { localNow, parseTimeToMinutes } from "@/lib/time-ist"
+import { putDocument } from "@/lib/server/storage"
 
 // Employee self-service check-in / check-out (ESS) with Mobile GPS & Geofencing support
+const SELFIE_MAX_BYTES = 400 * 1024
 const schema = z.object({
   action: z.enum(["check-in", "check-out"]),
   method: z.enum(["WEB", "MOBILE_GPS", "BIOMETRIC"]).optional(),
@@ -12,7 +15,20 @@ const schema = z.object({
   accuracy: z.number().min(0).max(100000).optional(),
   address: z.string().max(200).optional(),
   note: z.string().max(200).optional(),
+  /** Optional punch selfie as a JPEG data URL — stored and linked to the record. */
+  selfieImage: z.string().max(SELFIE_MAX_BYTES + 200).optional(),
 })
+
+/** Decode and validate a selfie data URL; returns null when absent. */
+function decodeSelfie(dataUrl: string | undefined): { buffer: Buffer } | { error: string } {
+  if (!dataUrl) return { buffer: Buffer.alloc(0) } // caller treats empty as absent
+  const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl)
+  if (!match) return { error: "Selfie must be a JPEG or PNG image" }
+  const buffer = Buffer.from(match[2], "base64")
+  if (buffer.length === 0) return { error: "Selfie image is empty" }
+  if (buffer.length > SELFIE_MAX_BYTES) return { error: "Selfie is too large (max 400 KB)" }
+  return { buffer }
+}
 
 /** Great-circle distance in metres (haversine). */
 function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
@@ -30,7 +46,7 @@ export const POST = route(async (req) => {
 
   const body = await parseBody(req, schema)
 
-  const employee = await db.employee.findFirst({ where: { id: ctx.user.employeeId, tenantId: tid, deletedAt: null }, include: { tenant: { select: { timezone: true } } } })
+  const employee = await db.employee.findFirst({ where: { id: ctx.user.employeeId, tenantId: tid, deletedAt: null }, include: { tenant: { select: { timezone: true } }, shift: true } })
   if (!employee) throw new ApiError(404, "Employee profile not found")
 
   // Attendance date/time in the tenant timezone — UTC defaults make morning
@@ -46,17 +62,23 @@ export const POST = route(async (req) => {
 
   // Tenant settings: geofence enforcement + holiday punching policy.
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const settings = settingsRow ? (JSON.parse(settingsRow.data) as Record<string, unknown>) : {}
-  const geofence = settings.geofence as { latitude?: number; longitude?: number; radiusMeters?: number } | undefined
-  if (geofence && Number.isFinite(geofence.latitude) && Number.isFinite(geofence.longitude) && (geofence.radiusMeters || 0) > 0) {
+  const settings = readJson<Record<string, unknown>>(settingsRow?.data, {})
+  // Multi-branch: geofence may be a list of office locations; a punch passes
+  // when it falls inside ANY branch. The legacy single-location shape is honoured.
+  const rawGeofence = settings.geofence as { latitude?: number; longitude?: number; radiusMeters?: number } | { latitude?: number; longitude?: number; radiusMeters?: number }[] | undefined
+  const geofences = (Array.isArray(rawGeofence) ? rawGeofence : rawGeofence ? [rawGeofence] : [])
+    .filter((g) => Number.isFinite(g.latitude) && Number.isFinite(g.longitude) && (g.radiusMeters || 0) > 0)
+  if (geofences.length > 0) {
     if (typeof body.latitude !== "number" || typeof body.longitude !== "number") {
       throw new ApiError(422, "Location is required to punch attendance for this office. Enable location access and try again.", "LOCATION_REQUIRED")
     }
-    const distance = distanceMeters(geofence.latitude as number, geofence.longitude as number, body.latitude, body.longitude)
-    if (distance > (geofence.radiusMeters as number)) {
+    const distances = geofences.map((g) => ({ name: (g as { name?: string }).name, distance: distanceMeters(g.latitude as number, g.longitude as number, body.latitude as number, body.longitude as number), radius: g.radiusMeters as number }))
+    const inside = distances.find((d) => d.distance <= d.radius)
+    if (!inside) {
+      const nearest = distances.reduce((a, b) => (a.distance <= b.distance ? a : b))
       throw new ApiError(
         403,
-        `You are about ${Math.round(distance)} m from the office; attendance is allowed within ${geofence.radiusMeters} m.`,
+        `You are about ${Math.round(nearest.distance)} m from the nearest office${nearest.name ? ` (${nearest.name})` : ""}; attendance is allowed within ${nearest.radius} m of any office location.`,
         "OUTSIDE_GEOFENCE",
       )
     }
@@ -65,8 +87,22 @@ export const POST = route(async (req) => {
     throw new ApiError(409, `Today is a holiday (${holiday.name}) — attendance cannot be punched.`, "HOLIDAY_PUNCH_BLOCKED")
   }
 
-  // grace period from General shift (configurable per shift in future work)
-  const shift = await db.shift.findFirst({ where: { tenantId: tid } })
+  // Selfie verification: optional unless the tenant requires it. Stored via the
+  // same document storage as employee documents (S3 in production).
+  const selfie = decodeSelfie(body.selfieImage)
+  if ("error" in selfie) throw new ApiError(422, selfie.error, "INVALID_SELFIE")
+  const selfieRequired = settings.requireSelfiePunch === true
+  let selfiePath: string | undefined
+  if (selfie.buffer.length > 0) {
+    selfiePath = `attendance-selfies/${tid}/${employee.id}/${date}-${body.action === "check-in" ? "in" : "out"}.jpg`
+    await putDocument(selfiePath, selfie.buffer, "image/jpeg")
+  } else if (selfieRequired) {
+    throw new ApiError(422, "A selfie is required to punch attendance for this workspace. Allow camera access and try again.", "SELFIE_REQUIRED")
+  }
+
+  // The employee's assigned shift drives grace/late/break/OT math; employees
+  // without an assignment fall back to the tenant's first shift.
+  const shift = employee.shift || (await db.shift.findFirst({ where: { tenantId: tid }, orderBy: { createdAt: "asc" } }))
   const grace = shift?.graceMinutes ?? 15
   const startTime = shift?.startTime || "09:00"
   const nowMins = parseTimeToMinutes(nowTime)
@@ -82,9 +118,9 @@ export const POST = route(async (req) => {
   if (body.action === "check-in") {
     if (existing && existing.checkInAt) throw new ApiError(409, `Already checked in at ${existing.checkInAt} today`)
     const rec = existing
-      ? await db.attendanceRecord.update({ where: { id: existing.id }, data: { checkInAt: nowTime, status: punchStatus, lateMinutes: lateMinutes > 0 ? lateMinutes : null, lopDays: 0, note: combinedNote || undefined } })
-      : await db.attendanceRecord.create({ data: { tenantId: tid, employeeId: employee.id, date, checkInAt: nowTime, status: punchStatus, lateMinutes: lateMinutes > 0 ? lateMinutes : null, lopDays: 0, note: combinedNote || null } })
-    await auditTenant(tid, ctx.user, "attendance.checked_in", { entityType: "AttendanceRecord", entityId: rec.id, meta: { at: nowTime, method: body.method || "WEB", latitude: body.latitude, longitude: body.longitude } })
+      ? await db.attendanceRecord.update({ where: { id: existing.id }, data: { checkInAt: nowTime, status: punchStatus, lateMinutes: lateMinutes > 0 ? lateMinutes : null, lopDays: 0, note: combinedNote || undefined, ...(selfiePath ? { selfiePath } : {}) } })
+      : await db.attendanceRecord.create({ data: { tenantId: tid, employeeId: employee.id, date, checkInAt: nowTime, status: punchStatus, lateMinutes: lateMinutes > 0 ? lateMinutes : null, lopDays: 0, note: combinedNote || null, selfiePath: selfiePath || null } })
+    await auditTenant(tid, ctx.user, "attendance.checked_in", { entityType: "AttendanceRecord", entityId: rec.id, meta: { at: nowTime, method: body.method || "WEB", latitude: body.latitude, longitude: body.longitude, selfie: Boolean(selfiePath) } })
     return ok({ ok: true, record: rec, message: `Checked in at ${nowTime}${lateMinutes > 0 ? ` (${lateMinutes} min late)` : ""}${locNote ? ` via Mobile GPS` : ""}` })
   }
 
@@ -98,9 +134,9 @@ export const POST = route(async (req) => {
   const overtime = Math.max(0, netWorked - 8 * 60)
   const rec = await db.attendanceRecord.update({
     where: { id: existing.id },
-    data: { checkOutAt: nowTime, workedMinutes: netWorked, overtimeMinutes: overtime > 15 ? overtime : null, note: combinedNote || existing.note || undefined },
+    data: { checkOutAt: nowTime, workedMinutes: netWorked, overtimeMinutes: overtime > 15 ? overtime : null, note: combinedNote || existing.note || undefined, ...(selfiePath ? { selfiePath } : {}) },
   })
-  await auditTenant(tid, ctx.user, "attendance.checked_out", { entityType: "AttendanceRecord", entityId: rec.id, meta: { at: nowTime, method: body.method || "WEB", workedMinutes: netWorked, latitude: body.latitude, longitude: body.longitude } })
+  await auditTenant(tid, ctx.user, "attendance.checked_out", { entityType: "AttendanceRecord", entityId: rec.id, meta: { at: nowTime, method: body.method || "WEB", workedMinutes: netWorked, latitude: body.latitude, longitude: body.longitude, selfie: Boolean(selfiePath) } })
   return ok({ ok: true, record: rec, message: `Checked out at ${nowTime} — ${(netWorked / 60).toFixed(1)}h worked${overtime > 15 ? ` (+${overtime}m overtime)` : ""}${locNote ? ` via Mobile GPS` : ""}` })
 })
 

@@ -33,6 +33,12 @@ export interface StructureInput {
   basicPercent: number
   hraPercent: number
   components: SalaryComponentInput[]
+  /**
+   * Tenant-configured fixed allowances. Absent values fall back to the
+   * historical defaults (1600 conveyance + 1250 medical), which used to be
+   * hardcoded in the engine itself.
+   */
+  allowances?: { conveyance?: number; medical?: number }
   /** Payroll period "YYYY-MM" — enables days-in-month proration + PT February. */
   period?: string
   /** Prior paid earnings in the same financial year. */
@@ -49,6 +55,18 @@ export interface StructureInput {
   ptState?: string
   /** Per-employee tax regime override (falls back to the tenant rule config). */
   taxRegime?: "NEW" | "OLD"
+  /**
+   * Employee-declared annual tax-saving investments/deductions (OLD regime).
+   * Amounts are ANNUAL rupees declared by the employee; HR verifies proofs.
+   * Only chapter VI-A items — the NEW regime ignores them entirely.
+   */
+  declarations?: {
+    section80C?: number
+    section80CCD1B?: number
+    section80D?: number
+    homeLoanInterest?: number
+    hraExemption?: number
+  }
 }
 
 export interface StatutoryConfigs {

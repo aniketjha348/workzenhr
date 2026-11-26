@@ -2,14 +2,15 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { isoDateSchema } from "@/lib/payroll-engine/validation"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
-import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
+import {employeeScope, ORG_ATTENDANCE_ROLES, employeeScopeWhere} from "@/lib/server/authorization"
+import { deriveLopDays } from "@/lib/payroll-engine/lop"
 import { localNow } from "@/lib/time-ist"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "attendance:read")
   const tid = ctx.tenant.id
   const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
-  const employeeFilter = scope ? { employeeId: { in: scope } } : {}
+  const employeeFilter = employeeScopeWhere(scope)
   const url = new URL(req.url)
   const date = url.searchParams.get("date") || localNow(ctx.tenant.timezone).date
   const from = url.searchParams.get("from")
@@ -17,7 +18,7 @@ export const GET = route(async (req) => {
   const departmentId = url.searchParams.get("departmentId") || ""
   const q = url.searchParams.get("q") || ""
 
-  const employeeWhere = { tenantId: tid, deletedAt: null, ...(scope ? { id: { in: scope } } : {}), ...(departmentId ? { departmentId } : {}), ...(q ? { OR: [{ firstName: { contains: q } }, { lastName: { contains: q } }, { employeeCode: { contains: q } }] } : {}) }
+  const employeeWhere = { tenantId: tid, deletedAt: null, ...employeeScopeWhere(scope, "id"), ...(departmentId ? { departmentId } : {}), ...(q ? { OR: [{ firstName: { contains: q } }, { lastName: { contains: q } }, { employeeCode: { contains: q } }] } : {}) }
 
   if (from && to) {
     // range report
@@ -112,7 +113,8 @@ export const POST = route(async (req) => {
     for (const m of validMarks) {
       const worked = m.checkInAt && m.checkOutAt ? minutesBetween(m.checkInAt, m.checkOutAt) : null
       // LOP is explicit: unpaid days carry it, paid leave does not.
-      const lopDays = m.status === "ABSENT" ? 1 : m.status === "HALF_DAY" ? 0.5 : 0
+      // Same rule payroll uses — an approved (paid) half-day must not lose pay.
+      const lopDays = deriveLopDays({ status: m.status, note: m.note })
       await tx.attendanceRecord.upsert({
         where: { tenantId_employeeId_date: { tenantId: tid, employeeId: m.employeeId, date: body.date } },
         create: {

@@ -11,7 +11,7 @@ import { useSessionStore } from "@/components/hrms/app-root"
 import { can } from "@/lib/rbac"
 import { fmtDate, localDateInput } from "@/lib/client/format"
 import { PageHeader, StatCard, StatusBadge, DataTable, LoadingRows, EmptyState, type Column } from "@/components/hrms/primitives"
-import { CalendarCheck, Download, Loader2, CalendarRange } from "lucide-react"
+import { CalendarCheck, Download, Loader2, CalendarRange, CheckCircle2 } from "lucide-react"
 
 interface DayRow {
   id?: string
@@ -157,6 +157,8 @@ export function AttendancePage() {
         {(dept || q) && <Button variant="ghost" size="sm" className="h-9 text-xs text-stone-500" onClick={() => { setDept(""); setQ("") }}>Clear filters</Button>}
       </div>
 
+      {!range && s && canMark && <CorrectionsInbox />}
+
       {!range && s && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <StatCard label="Present + Late" value={s.present} tone="positive" icon={<CalendarCheck className="h-5 w-5" />} />
@@ -194,5 +196,59 @@ export function AttendancePage() {
         </>
       )}
     </div>
+  )
+}
+
+// Pending attendance correction requests for the current approver's scope.
+// Approving applies the requested values to the attendance record server-side.
+function CorrectionsInbox() {
+  const { data, loading, error, refresh } = useApi<{
+    total: number; pendingCount: number
+    corrections: Array<{
+      id: string; date: string; requestedStatus: string; requestedCheckIn: string | null; requestedCheckOut: string | null
+      reason: string; status: string; requestedBy: string
+      employee: { firstName: string; lastName: string; employeeCode: string; department: { name: string } | null }
+    }>
+  }>("/api/v1/tenant/attendance/corrections?status=PENDING&pageSize=10")
+  const [busy, setBusy] = useState(false)
+
+  if (loading) return null
+  if (error || !data || data.pendingCount === 0) return null
+
+  const decide = async (id: string, action: "approve" | "reject") => {
+    setBusy(true)
+    try {
+      const res = await mutate<{ message?: string }>(`/api/v1/tenant/attendance/corrections/${id}`, "PATCH", { action })
+      toast.success(res?.message || (action === "approve" ? "Correction approved" : "Correction rejected"))
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Failed")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="corrections-heading" className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
+      <h2 id="corrections-heading" className="text-sm font-semibold text-stone-900">Correction requests <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 text-xs tabular-nums">{data.pendingCount}</span></h2>
+      <ul className="mt-3 space-y-2">
+        {data.corrections.map((c) => (
+          <li key={c.id} className="flex flex-col gap-2 rounded-md border border-stone-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm">
+              <p className="font-medium text-stone-900">{c.employee.firstName} {c.employee.lastName} <span className="font-normal text-stone-400">· {c.employee.employeeCode}{c.employee.department ? ` · ${c.employee.department.name}` : ""}</span></p>
+              <p className="mt-0.5 text-xs text-stone-600">
+                {fmtDate(c.date)} → {c.requestedStatus.charAt(0) + c.requestedStatus.slice(1).toLowerCase().replace("_", " ")}
+                {c.requestedCheckIn ? ` · In ${c.requestedCheckIn}` : ""}{c.requestedCheckOut ? ` · Out ${c.requestedCheckOut}` : ""}
+              </p>
+              <p className="mt-0.5 text-xs text-stone-500">“{c.reason}” — requested by {c.requestedBy}</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" disabled={busy} onClick={() => decide(c.id, "approve")}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button>
+              <Button size="sm" variant="outline" className="border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busy} onClick={() => decide(c.id, "reject")}>Reject</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

@@ -134,7 +134,7 @@ export function PaymentsPage() {
 // ---------------- plans ----------------
 interface PlanRow {
   id: string; code: string; name: string; description: string; priceMonthly: number; priceAnnual: number
-  maxEmployees: number; trialDays: number; features: string[]; isActive: boolean; subscribers: number
+  maxEmployees: number; trialDays: number; features: string[]; modules?: string[]; isActive: boolean; subscribers: number
 }
 
 export function PlansPage() {

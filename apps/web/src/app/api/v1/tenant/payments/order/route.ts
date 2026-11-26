@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { z } from "zod"
 import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
@@ -42,7 +43,7 @@ export const POST = route(async (req) => {
   // Pre-tax amount, then GST on top (prices in the catalog are GST-exclusive).
   const baseAmount = orderAmountForPlan(plan, body.billingCycle, seats)
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tenant.id } })
-  const settings = settingsRow ? (JSON.parse(settingsRow.data) as Record<string, unknown>) : {}
+  const settings = settingsRow ? (readJson<Record<string, unknown>>(settingsRow?.data, {})) : {}
   const buyerState = typeof settings.gstState === "string" ? settings.gstState : null
   const buyerGstin = typeof settings.gstin === "string" ? settings.gstin : null
   const tax = computeGst(baseAmount, buyerState)

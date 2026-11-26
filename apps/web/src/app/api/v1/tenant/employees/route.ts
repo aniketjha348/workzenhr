@@ -1,3 +1,4 @@
+import { readJson, readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, pageParams, enumParam } from "@/lib/server/api"
@@ -11,7 +12,9 @@ const statutoryFields = {
   bankName: z.string().max(60).optional().nullable(),
   bankAccountNumber: z.string().regex(/^[0-9]{6,20}$/, "Bank account must be 6–20 digits").optional().nullable(),
   bankIfsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "IFSC must look like HDFC0001234").optional().nullable(),
-  taxRegime: z.enum(["NEW", "OLD"]).default("NEW"),
+  // No Zod default: the Prisma schema is the single source of these values,
+  // so a change cannot be honoured by one layer and ignored by another.
+  taxRegime: z.enum(["NEW", "OLD"]).optional(),
   ptState: z.string().regex(/^[A-Za-z]{2}$/, "Use the 2-letter state code (e.g. KA)").optional().nullable(),
 }
 
@@ -30,9 +33,10 @@ const createSchema = z.object({
   managerId: z.string().optional().nullable(),
   joiningDate: z.string().min(8, "Joining date required"),
   exitDate: z.string().min(8).optional().nullable(),
-  employmentStatus: z.enum(["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"]).default("ACTIVE"),
-  employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"]).default("FULL_TIME"),
+  employmentStatus: z.enum(["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"]).optional(),
+  employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"]).optional(),
   workLocation: z.string().max(60).optional().nullable(),
+  shiftId: z.string().optional().nullable(),
   emergencyContact: z.object({ name: z.string().optional(), relation: z.string().optional(), phone: z.string().optional() }).optional(),
   ...statutoryFields,
 })
@@ -79,7 +83,7 @@ export const GET = route(async (req) => {
     db.employee.count({ where }),
     db.employee.findMany({
       where, orderBy, skip, take,
-      include: { department: { select: { id: true, name: true } }, designation: { select: { id: true, title: true } }, manager: { select: { id: true, firstName: true, lastName: true } } },
+      include: { department: { select: { id: true, name: true } }, designation: { select: { id: true, title: true } }, manager: { select: { id: true, firstName: true, lastName: true } }, shift: { select: { id: true, name: true, startTime: true, endTime: true } } },
     }),
     db.employee.count({ where: { tenantId: tid, deletedAt: null, employmentStatus: "ACTIVE" } }),
     db.employee.count({ where: { tenantId: tid, deletedAt: null, employmentStatus: "PROBATION" } }),
@@ -94,8 +98,8 @@ export const GET = route(async (req) => {
     statusCounts: { ACTIVE: activeCount, PROBATION: probationCount },
     employees: employees.map((e) => ({
       ...e,
-      emergencyContact: sensitive && e.emergencyContact ? JSON.parse(e.emergencyContact) : null,
-      assets: sensitive && e.assets ? JSON.parse(e.assets) : [],
+      emergencyContact: sensitive ? readJson<Record<string, unknown> | null>(e.emergencyContact, null) : null,
+      assets: sensitive ? readJsonArray<Record<string, unknown>>(e.assets) : [],
       // Bank account / PAN / UAN are payroll-identifying data.
       bankAccountNumber: sensitive ? e.bankAccountNumber : null,
       bankIfsc: sensitive ? e.bankIfsc : null,
@@ -104,6 +108,8 @@ export const GET = route(async (req) => {
       uan: sensitive ? e.uan : null,
       pfNumber: sensitive ? e.pfNumber : null,
       esiNumber: sensitive ? e.esiNumber : null,
+      // Tax declarations are payroll data: never echo them as a raw JSON string.
+      tdsDeclarations: sensitive ? readJson<Record<string, unknown> | null>(e.tdsDeclarations, null) : null,
     })),
     departments: depts, designations: desigs,
   })
@@ -144,7 +150,7 @@ export const POST = route(async (req) => {
 
   // tenant-scoped employee code generation: {PREFIX}-E{seq}
   const settings = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const sData = settings ? JSON.parse(settings.data) as Record<string, unknown> : {}
+  const sData = readJson<Record<string, unknown>>(settings?.data, {})
   const prefix = (sData.employeeCodePrefix as string) || ctx.tenant.slug.toUpperCase().slice(0, 5).replace(/-/g, "")
 
   // guard: referenced org records must belong to this tenant
@@ -166,6 +172,7 @@ export const POST = route(async (req) => {
     exitDate: body.exitDate || null,
     employmentStatus: body.employmentStatus, employmentType: body.employmentType,
     workLocation: body.workLocation || null,
+    shiftId: body.shiftId || null,
     pan: body.pan ? body.pan.toUpperCase() : null,
     uan: body.uan || null,
     pfNumber: body.pfNumber || null,

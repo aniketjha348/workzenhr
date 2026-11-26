@@ -161,25 +161,57 @@ export function planByCode(code: string): PlanDef | undefined {
 }
 
 /**
+ * True when a plan's module bundle is owned by this file (the catalog) rather
+ * than by the Plan row in the database. The admin UI must show this: editing
+ * modules for a catalog plan has no runtime effect.
+ */
+export function isCatalogPlan(code: string | null | undefined): boolean {
+  return Boolean(code && planByCode(code))
+}
+
+/**
+ * Validate a stored/custom module bundle: keep only known keys, always include
+ * core (never lock a tenant out of basic HR), dedupe. Empty/invalid → core-only.
+ */
+export function parsePlanModules(raw: unknown): string[] {
+  let parsed: unknown = raw
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      return ["core"]
+    }
+  }
+  const list = Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string" && ALL_MODULE_KEYS.includes(k)) : []
+  return [...new Set(["core", ...list])]
+}
+
+/**
  * Modules a tenant can actually use right now.
  * - TRIALING subscriptions (legacy/platform-managed only) get the full product.
  * - Known plan codes get exactly their bundle.
- * - Unknown codes are platform-managed custom plans: keep all modules so a
- *   custom deal is never broken by the catalog.
+ * - Unknown (custom) codes use the modules declared on the plan row; a plan
+ *   that declares nothing gets core only — fail safe, never all-modules.
  * - No plan at all: core only (fail safe, never lock out of basic HR).
  */
-export function effectiveModulesForPlan(code: string | null | undefined, subscriptionStatus?: string | null): string[] {
+export function effectiveModulesForPlan(code: string | null | undefined, subscriptionStatus?: string | null, dbModules?: unknown): string[] {
   if (subscriptionStatus === "TRIALING") return [...ALL_MODULE_KEYS]
   if (subscriptionStatus && subscriptionStatus !== "ACTIVE") return ["core"]
   if (!code) return ["core"]
   const plan = planByCode(code)
-  if (!plan) return [...ALL_MODULE_KEYS]
+  if (!plan) return parsePlanModules(dbModules)
   return [...plan.modules]
 }
 
-/** Which module (if any) a permission requires. payroll:read stays ungated so
- * employees can always read their own historical payslips in ESS. */
+/**
+ * Which module (if any) a permission requires.
+ *
+ * payroll:read is the ORGANISATION-wide payroll permission and is gated by the
+ * payroll module. Employees reading their own payslip use payroll:self:read,
+ * which stays ungated so self-service survives on the free plan.
+ */
 const PERM_MODULE: Record<string, string> = {
+  "payroll:read": "payroll",
   "payroll:manage": "payroll",
   "payroll:approve": "payroll",
   "recruitment:read": "recruitment",
@@ -189,6 +221,9 @@ const PERM_MODULE: Record<string, string> = {
   "reports:read": "reports",
   "audit:read": "reports",
 }
+
+/** Permission keys that carry a billing gate. Exposed so a test can lock it down. */
+export const PERM_MODULE_KEYS: string[] = Object.keys(PERM_MODULE)
 
 export function moduleForPermission(perm: string): string | null {
   return PERM_MODULE[perm] ?? null

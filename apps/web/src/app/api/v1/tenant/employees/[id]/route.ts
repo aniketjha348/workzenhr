@@ -1,3 +1,5 @@
+import { WORKFORCE_VIEW_ROLES, SENSITIVE_EMPLOYEE_ROLES } from "@/lib/roles"
+import { readJson, readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
@@ -23,6 +25,7 @@ const patchSchema = z.object({
   employmentStatus: z.enum(["ACTIVE", "PROBATION", "NOTICE_PERIOD", "EXITED", "TERMINATED"]).optional(),
   employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"]).optional(),
   workLocation: z.string().max(60).optional().nullable(),
+  shiftId: z.string().optional().nullable(),
   emergencyContact: z.object({ name: z.string().optional(), relation: z.string().optional(), phone: z.string().optional() }).optional(),
   historyEntry: z.object({ title: z.string().min(1).max(80), detail: z.string().max(200).optional() }).optional(),
   // Statutory & payment identifiers
@@ -35,6 +38,13 @@ const patchSchema = z.object({
   bankIfsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "IFSC must look like HDFC0001234").optional().nullable(),
   taxRegime: z.enum(["NEW", "OLD"]).optional(),
   ptState: z.string().regex(/^[A-Za-z]{2}$/, "Use the 2-letter state code (e.g. KA)").optional().nullable(),
+  tdsDeclarations: z.object({
+    section80C: z.number().min(0).max(10_000_000).optional(),
+    section80CCD1B: z.number().min(0).max(10_000_000).optional(),
+    section80D: z.number().min(0).max(10_000_000).optional(),
+    homeLoanInterest: z.number().min(0).max(10_000_000).optional(),
+    hraExemption: z.number().min(0).max(10_000_000).optional(),
+  }).optional(),
 })
 
 async function getTenantEmployee(tid: string, id: string) {
@@ -48,7 +58,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   const { id } = await params
   const tid = ctx.tenant.id
   const emp = await getTenantEmployee(tid, id)
-  const payrollRole = ["OWNER", "PAYROLL_ADMIN", "HR_ADMIN"].includes(ctx.user.role)
+  const payrollRole = SENSITIVE_EMPLOYEE_ROLES.has(ctx.user.role)
   if (!payrollRole && !await canManageEmployee(ctx, id)) throw new ApiError(403, "You cannot view this employee record", "NO_PERMISSION")
 
   const [reports, department, designation, manager, salary, payslips, goals, reviews, leaveRequests] = await Promise.all([
@@ -68,17 +78,17 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   const [ty, tm, td] = todayStr.split("-").map(Number)
   const thirtyDaysAgo = new Date(Date.UTC(ty, tm - 1, td - 30)).toISOString().slice(0, 10)
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const leaveYear = leaveYearFor(todayStr, (settingsRow ? (JSON.parse(settingsRow.data) as { fiscalYearStart?: string }) : null)?.fiscalYearStart)
+  const leaveYear = leaveYearFor(todayStr, readJson<{ fiscalYearStart?: string }>(settingsRow?.data, {}).fiscalYearStart)
   const balances = await db.leaveBalance.findMany({ where: { employeeId: id, tenantId: tid, year: leaveYear }, include: { leaveType: { select: { name: true, code: true } } } })
   const attStats = await db.attendanceRecord.groupBy({ by: ["status"], where: { tenantId: tid, employeeId: id, date: { gte: thirtyDaysAgo } }, _count: { _all: true } })
 
   const sensitive = canViewSensitiveEmployee(ctx)
-  const workforceDetail = ["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(ctx.user.role)
+  const workforceDetail = WORKFORCE_VIEW_ROLES.has(ctx.user.role)
   return ok({
     employee: {
       ...emp,
-      emergencyContact: sensitive && emp.emergencyContact ? JSON.parse(emp.emergencyContact) : null,
-      assets: sensitive && emp.assets ? JSON.parse(emp.assets) : [],
+      emergencyContact: sensitive ? readJson<Record<string, unknown> | null>(emp.emergencyContact, null) : null,
+      assets: sensitive ? readJsonArray<Record<string, unknown>>(emp.assets) : [],
       bankAccountNumber: sensitive ? emp.bankAccountNumber : null,
       bankIfsc: sensitive ? emp.bankIfsc : null,
       bankName: sensitive ? emp.bankName : null,
@@ -86,16 +96,17 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
       uan: sensitive ? emp.uan : null,
       pfNumber: sensitive ? emp.pfNumber : null,
       esiNumber: sensitive ? emp.esiNumber : null,
+      tdsDeclarations: sensitive ? readJson<Record<string, unknown> | null>(emp.tdsDeclarations, null) : null,
     },
     department, designation, manager, reports,
-    salary: salary ? { ...salary, components: JSON.parse(salary.components) } : null,
+    salary: salary ? { ...salary, components: readJsonArray<Record<string, unknown>>(salary.components) } : null,
     payslips, goals: workforceDetail ? goals : [], reviews: workforceDetail ? reviews : [], leaveRequests: workforceDetail ? leaveRequests : [],
     balances: workforceDetail ? balances : [], attStats: workforceDetail ? attStats.map((a) => ({ status: a.status, count: a._count._all })) : [],
   })
 })
 
 function canSeePayroll(ctx: { user: { role: string } }): boolean {
-  return ["OWNER", "PAYROLL_ADMIN", "HR_ADMIN"].includes(ctx.user.role)
+  return SENSITIVE_EMPLOYEE_ROLES.has(ctx.user.role)
 }
 
 export const PATCH = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
@@ -105,7 +116,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const emp = await getTenantEmployee(tid, id)
   const body = await parseBody(req, patchSchema)
 
-  for (const [field, model] of [["departmentId", db.department], ["designationId", db.designation], ["managerId", db.employee]] as const) {
+  for (const [field, model] of [["departmentId", db.department], ["designationId", db.designation], ["managerId", db.employee], ["shiftId", db.shift]] as const) {
     const v = body[field]
     if (v) {
       const rec = await (model as { findFirst: (a: unknown) => Promise<unknown> }).findFirst({ where: { id: v, tenantId: tid } })
@@ -121,8 +132,8 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   const exitDate = body.exitDate === undefined ? emp.exitDate : body.exitDate
   if (exitDate && exitDate < joiningDate) throw new ApiError(422, "Exit date cannot be before the joining date")
 
-  const { historyEntry, ...rest } = body
-  const history = emp.assets ? JSON.parse(emp.assets) as Array<Record<string, unknown>> : []
+  const { historyEntry, tdsDeclarations, ...rest } = body
+  const history = readJsonArray<Record<string, unknown>>(emp.assets)
   if (historyEntry) history.push({ date: new Date().toISOString(), title: historyEntry.title, detail: historyEntry.detail || `Updated by ${ctx.user.name}` })
 
   await db.employee.update({
@@ -132,6 +143,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
       ...(body.pan !== undefined ? { pan: body.pan ? body.pan.toUpperCase() : null } : {}),
       ...(body.bankIfsc !== undefined ? { bankIfsc: body.bankIfsc ? body.bankIfsc.toUpperCase() : null } : {}),
       ...(body.ptState !== undefined ? { ptState: body.ptState ? body.ptState.toUpperCase() : null } : {}),
+      ...(body.tdsDeclarations !== undefined ? { tdsDeclarations: JSON.stringify(body.tdsDeclarations) } : {}),
       emergencyContact: body.emergencyContact ? JSON.stringify(body.emergencyContact) : undefined,
       assets: JSON.stringify(history),
     },

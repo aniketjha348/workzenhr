@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { db } from "@/lib/db"
 import { ApiError, requireTenant, route } from "@/lib/server/api"
 import { GST_RATE, reverseGst } from "@/lib/server/gst"
@@ -28,7 +29,7 @@ export const GET = route(async (req, { params }: { params: Promise<{ id: string 
   const tenant = await db.tenant.findFirst({ where: { id: tid } })
   if (!tenant) throw new ApiError(404, "Workspace not found")
   const settingsRow = await db.tenantSetting.findUnique({ where: { tenantId: tid } })
-  const settings = settingsRow ? (JSON.parse(settingsRow.data) as Record<string, unknown>) : {}
+  const settings = settingsRow ? (readJson<Record<string, unknown>>(settingsRow?.data, {})) : {}
 
   // Legacy rows (pre-GST) have no breakup — derive it for display only.
   const legacy = !payment.baseAmount

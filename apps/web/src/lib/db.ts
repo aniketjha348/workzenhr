@@ -20,14 +20,23 @@ import { currentTenantId } from "@/lib/server/tenant-context"
 
 const TENANT_OWNED_MODELS = new Set([
   "TenantUser", "Employee", "Department", "Designation", "Shift",
-  "AttendanceRecord", "LeaveType", "LeaveRequest", "LeaveBalance", "Holiday", "SalaryStructure",
+  "AttendanceRecord", "AttendanceCorrection", "LeaveType", "LeaveRequest", "LeaveBalance", "Holiday", "SalaryStructure",
   "PayrollRule", "PayrollRun", "Payslip", "JobOpening", "Candidate", "Application", "Interview",
   "PerformanceReview", "Goal", "Announcement", "DocumentFile", "NotificationMsg", "TenantAuditLog", "TenantSetting",
 ])
-// NOTE: Subscription and Payment are deliberately excluded. They are billing
-// entities owned by the platform (webhooks + platform admin), and tenant-facing
+
+/** Exposed so a test can assert every model with a tenantId field is guarded. */
+export function tenantOwnedModels(): string[] {
+  return [...TENANT_OWNED_MODELS]
+}
+// NOTE: Subscription, Payment, PaymentOrder and OtpCode are deliberately excluded.
+// They live in the PLATFORM database and are written by webhooks, platform admin
+// and pre-authentication OTP flows that have no tenant context. Tenant-facing
 // billing routes always scope by tenantId explicitly. Enforcing the bulk guard
 // here would make every platform billing query throw.
+//
+// MAINTENANCE: tests/implicit-contracts.test.ts fails when a model gains a
+// tenantId field without being listed here or in its documented exemption list.
 
 /** True only for an unambiguous top-level tenant scope or an all-of AND scope. */
 function isScoped(where: unknown): boolean {
@@ -50,6 +59,7 @@ function assertTenantScope(model: string, where: unknown, op: string): void {
 
 function createDb(): { db: PrismaClient; platformDb: PrismaClient } {
   const isDev = process.env.NODE_ENV === "development"
+  const isPostgresRuntime = (process.env.DATABASE_URL || "").startsWith("postgres")
   const base = new PrismaClient({
     log: isDev ? ["warn", "error"] : ["error"],
   })
@@ -61,6 +71,17 @@ function createDb(): { db: PrismaClient; platformDb: PrismaClient } {
     ...(process.env.PLATFORM_DATABASE_URL ? { datasources: { db: { url: process.env.PLATFORM_DATABASE_URL } } } : {}),
     log: isDev ? ["warn", "error"] : ["error"],
   })
+  // Two planes, two roles: tenant queries run under RLS (FORCE ROW LEVEL
+  // SECURITY), while auth and the platform console read tenant rows before a
+  // tenant context exists. Sharing one role makes login return INVALID and every
+  // platform read empty — a failure that looks like bad credentials.
+  if (isPostgresRuntime && process.env.PLATFORM_DATABASE_URL && process.env.PLATFORM_DATABASE_URL === process.env.DATABASE_URL) {
+    console.warn(
+      "[db] PLATFORM_DATABASE_URL is identical to DATABASE_URL. On PostgreSQL the platform plane needs a BYPASSRLS role " +
+        "(see doc/POSTGRES_RLS.md) or authentication and platform reads return no rows.",
+    )
+  }
+
   const extended = base.$extends({
     query: {
       $allModels: {

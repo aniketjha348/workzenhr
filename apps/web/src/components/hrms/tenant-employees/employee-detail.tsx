@@ -199,7 +199,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
         initial={{ id: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email || "", phone: e.phone || "", dob: e.dob || "", gender: e.gender || "", departmentId: deptData?.departments.find((d) => d.name === data.department?.name)?.id || "", designationId: desigData?.designations.find((d) => d.title === data.designation?.title)?.id || "", managerId: data.manager?.id || "", joiningDate: e.joiningDate, employmentStatus: e.employmentStatus, employmentType: e.employmentType, workLocation: e.workLocation || "",
           exitDate: e.exitDate || "", pan: e.pan || "", uan: e.uan || "", esiNumber: e.esiNumber || "",
           bankName: e.bankName || "", bankAccountNumber: e.bankAccountNumber || "", bankIfsc: e.bankIfsc || "",
-          taxRegime: e.taxRegime || "NEW", ptState: e.ptState || "" }}
+          taxRegime: e.taxRegime || "NEW", ptState: e.ptState || "", shiftId: e.shift?.id || "" }}
         departments={deptData?.departments || []} designations={desigData?.designations || []}
         onDone={refresh}
       />}

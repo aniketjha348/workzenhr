@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/server/json"
 import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, auditTenant } from "@/lib/server/api"
 import { parseCsv } from "@/lib/server/csv"
@@ -42,7 +43,7 @@ export const POST = route(async (req) => {
   const deptMap = new Map(depts.map((d) => [d.name.toLowerCase(), d.id]))
   const desigMap = new Map(desigs.map((d) => [d.title.toLowerCase(), d.id]))
   const emailSet = new Set(existingEmails.map((e) => e.email?.toLowerCase()))
-  const sData = settings ? JSON.parse(settings.data) as Record<string, unknown> : {}
+  const sData = readJson<Record<string, unknown>>(settings?.data, {})
   const prefix = (sData.employeeCodePrefix as string) || ctx.tenant.slug.toUpperCase().slice(0, 5).replace(/-/g, "")
 
   const errors: { row: number; error: string }[] = []

@@ -3,6 +3,7 @@ import { permissionsFor as rbacPerms, ROLE_LABELS } from "@/lib/rbac"
 import { route, ok } from "@/lib/server/api"
 import { db } from "@/lib/db"
 import { effectiveModulesForPlan } from "@/lib/plans"
+import { getGlobalSettings, disabledModuleKeys, disabledNavKeys } from "@/lib/server/global-settings"
 
 /**
  * Session introspection, host-bound. A session is only reported for the host
@@ -18,12 +19,25 @@ export const GET = route(async (req) => {
 
   const host = resolveVirtualHost(req)
 
-  // Host-binding rules (only enforced when a virtual host is transported).
+  // Host-binding rules mirror requireTenant/requirePlatform — introspection must
+  // never report a session that every guarded route would reject.
   if (host.kind === "tenant") {
     // On a workspace host, only a session of THAT workspace is valid.
     if (ctx.kind !== "TENANT" || ctx.tenant.slug !== host.slug) {
       return ok({ authenticated: false, surface: null })
     }
+  } else if (host.kind === "admin") {
+    // The platform console is the only surface on the admin host.
+    if (ctx.kind !== "PLATFORM") return ok({ authenticated: false, surface: null })
+  } else if (ctx.kind === "TENANT") {
+    // www / unknown host: workspace APIs are host-bound (HOST_MISMATCH), so a
+    // tenant session here is only a redirect hint. Expose the slug and nothing
+    // else — no profile, permissions or plan data a guard would refuse to serve.
+    return ok({
+      authenticated: true,
+      surface: "tenant-redirect",
+      tenant: { slug: ctx.tenant.slug, name: ctx.tenant.name },
+    })
   }
 
   if (ctx.kind === "PLATFORM") {
@@ -35,8 +49,10 @@ export const GET = route(async (req) => {
   }
   const sub = await db.subscription.findFirst({
     where: { tenantId: ctx.tenant.id },
-    include: { plan: { select: { code: true, name: true } } },
+    include: { plan: { select: { code: true, name: true, modules: true } } },
   })
+  const settings = await getGlobalSettings()
+  const disabled = disabledModuleKeys(settings.featureFlags)
   return ok({
     authenticated: true,
     surface: "tenant",
@@ -50,9 +66,10 @@ export const GET = route(async (req) => {
           billingCycle: sub.billingCycle,
           renewsAt: sub.renewsAt,
           trialEndsAt: sub.trialEndsAt,
-          modules: effectiveModulesForPlan(sub.plan.code, sub.status),
+          modules: effectiveModulesForPlan(sub.plan.code, sub.status, sub.plan.modules).filter((m) => !disabled.has(m)),
         }
       : null,
+    disabledNavKeys: [...disabledNavKeys(settings.featureFlags)],
     permissions: rbacPerms(ctx.user.role),
   })
 })

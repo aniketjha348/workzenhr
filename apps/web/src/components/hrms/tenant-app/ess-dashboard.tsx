@@ -1,5 +1,5 @@
 "use client"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { useApi, mutate } from "@/lib/client/api"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,7 @@ import { PageHeader, ErrorState } from "@/components/hrms/primitives"
 import { fmtDate, periodLabel, money } from "@/lib/client/format"
 import { StatusPill } from "./status-pill"
 import { AttendanceCalendar } from "./attendance-calendar"
+import { CorrectionDialog } from "./correction-dialog"
 import { Clock, MapPin, ArrowRight, CalendarDays, Wallet, Bell, Target } from "lucide-react"
 import { InsightCard } from "@/components/hrms/tenant-dashboard/insight-card"
 
@@ -26,6 +27,8 @@ interface EssData {
 export function EssDashboard({ go }: { go: (r: string) => void }) {
   const { data, loading, error, refresh } = useApi<EssData>("/api/v1/tenant/ess")
   const [busy, setBusy] = useState(false)
+  const [correctionOpen, setCorrectionOpen] = useState(false)
+  const selfieInput = useRef<HTMLInputElement>(null)
 
   const punch = async (action: "check-in" | "check-out") => {
     setBusy(true)
@@ -41,8 +44,20 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
           )
         })
       }
-      const res = await mutate<{ message: string }>("/api/v1/tenant/attendance/check-in", "POST", { action, method: loc ? "MOBILE_GPS" : "WEB", ...(loc || {}) })
+      // Attach the selected selfie (if any) as a data URL.
+      const file = selfieInput.current?.files?.[0] || null
+      let selfieImage: string | undefined
+      if (file) {
+        selfieImage = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result))
+          reader.onerror = () => reject(new Error("Could not read the selfie image"))
+          reader.readAsDataURL(file)
+        })
+      }
+      const res = await mutate<{ message: string }>("/api/v1/tenant/attendance/check-in", "POST", { action, method: loc ? "MOBILE_GPS" : "WEB", ...(loc || {}), ...(selfieImage ? { selfieImage } : {}) })
       toast.success(res.message)
+      if (selfieInput.current) selfieInput.current.value = ""
       refresh()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed")
@@ -80,13 +95,24 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
             </p>
             <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-stone-500"><MapPin className="h-3.5 w-3.5" aria-hidden />{e.workLocation || "Location captured on punch"}</p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-stone-200 px-3 text-sm text-stone-600 hover:bg-stone-50" title="Attach a punch selfie (optional unless your workspace requires it)">
+              Camera
+              <input ref={selfieInput} type="file" accept="image/*" capture="user" className="hidden" aria-label="Attach punch selfie" />
+            </label>
             {!t?.checkInAt && <Button onClick={() => punch("check-in")} disabled={busy} className="bg-emerald-700 hover:bg-emerald-800">Check in</Button>}
             {clockedIn && <Button variant="outline" onClick={() => punch("check-out")} disabled={busy} className="border-stone-300">Check out</Button>}
             {t?.checkOutAt && <span className="inline-flex h-9 items-center rounded-md border border-stone-200 px-3 text-sm text-stone-500">Day complete</span>}
+            <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setCorrectionOpen(true)}>Request correction</Button>
           </div>
         </div>
       </section>
+
+      <CorrectionDialog
+        open={correctionOpen}
+        onOpenChange={setCorrectionOpen}
+        onDone={refresh}
+      />
 
       {/* This month */}
       <section aria-labelledby="month-heading">

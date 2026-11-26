@@ -1,8 +1,10 @@
+import { TENANT_ADMIN_ROLES } from "@/lib/roles"
 import { z } from "zod"
 import { db, platformDb } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { hashPassword, verifyPassword } from "@/lib/server/passwords"
 import { createInvitation } from "@/lib/server/tokens"
+import { generateResetToken, issuePasswordResetToken } from "@/lib/server/password-reset"
 import { sendTransactionalEmail, tenantUrl, emailConfigured } from "@/lib/server/mailer"
 import { passwordSchema } from "@/lib/password-policy"
 
@@ -99,8 +101,7 @@ export const PATCH = route(async (req) => {
     throw new ApiError(403, "Only the organization Owner can manage Owner accounts", "FORBIDDEN")
   }
   // Resetting an admin-tier account hands over that account: Owner only.
-  const PRIVILEGED_ROLES = ["OWNER", "HR_ADMIN", "PAYROLL_ADMIN"]
-  if (body.resetPassword && PRIVILEGED_ROLES.includes(target.role) && ctx.user.role !== "OWNER") {
+  if (body.resetPassword && TENANT_ADMIN_ROLES.has(target.role) && ctx.user.role !== "OWNER") {
     throw new ApiError(403, "Only the Owner can reset an administrator's password", "FORBIDDEN")
   }
   if (target.role === "OWNER" && body.role && body.role !== "OWNER") {
@@ -110,15 +111,13 @@ export const PATCH = route(async (req) => {
   if (target.role === "OWNER" && body.status === "SUSPENDED") throw new ApiError(409, "The organization Owner cannot be suspended")
 
   const data: Record<string, unknown> = {}
-  let resetToken: string | undefined
+  let resetIssued: { token: string; delivered: boolean } | undefined
   if (body.role) data.role = body.role
   if (body.status) data.status = body.status
   if (body.resetPassword) {
-    const invite = createInvitation()
-    resetToken = invite.token
-    data.passwordHash = hashPassword(invite.token)
-    data.inviteTokenHash = invite.tokenHash
-    data.inviteTokenExpiresAt = invite.expiresAt
+    // Lock the account: the stored hash becomes unknowable, so the only way in
+    // is the emailed single-use token.
+    data.passwordHash = hashPassword(generateResetToken())
     data.mustChangePassword = true
     data.status = "INVITED"
   }
@@ -126,19 +125,26 @@ export const PATCH = route(async (req) => {
   if (body.status === "SUSPENDED" || body.resetPassword) {
     await platformDb.authSession.deleteMany({ where: { tenantUserId: target.id } })
   }
-  // Email the reset link, exactly like the forgot-password flow. The raw token
-  // is returned only when delivery is unavailable.
-  let mail: { ok: boolean } | null = null
-  if (resetToken) {
-    const resetLink = tenantUrl(ctx.tenant.slug, `/reset-password?token=${resetToken}`)
-    mail = await sendTransactionalEmail({
-      to: target.email,
+  // Same token family as /auth/forgot-password, so the link this emails is
+  // actually accepted by /auth/reset-password. Previously this flow minted an
+  // invitation token (base64url) that the reset endpoint always rejected.
+  if (body.resetPassword) {
+    const issued = await issuePasswordResetToken({
+      kind: "TENANT",
+      tenantUserId: target.id,
+      email: target.email,
+      name: target.name,
       subject: `Reset your WorkZenHR password for ${ctx.tenant.name}`,
-      text: `Hi ${target.name},\n\n${ctx.user.name} initiated a password reset for your account.\n\nSet a new password: ${resetLink}\n\nThis link expires in 24 hours. If you weren't expecting this, contact your organization Owner.`,
+      link: tenantUrl(ctx.tenant.slug, "/reset-password?token="),
     })
+    resetIssued = { token: issued.token, delivered: issued.delivered }
   }
-  await auditTenant(tid, ctx.user, "user.updated", { entityType: "TenantUser", entityId: target.id, meta: { email: target.email, ...body, emailSent: mail?.ok ?? null } })
-  const delivered = mail?.ok ?? false
+  const delivered = resetIssued?.delivered ?? false
+  await auditTenant(tid, ctx.user, "user.updated", {
+    entityType: "TenantUser",
+    entityId: target.id,
+    meta: { email: target.email, ...body, emailSent: resetIssued ? delivered : null },
+  })
   return ok({
     ok: true,
     message: !body.resetPassword
@@ -146,8 +152,8 @@ export const PATCH = route(async (req) => {
       : delivered
         ? `Password reset link emailed to ${target.email}.`
         : `Password reset created, but email delivery is ${emailConfigured() ? "failing" : "not configured"} — share the reset link securely.`,
-    ...(resetToken && !delivered ? { resetToken } : {}),
-    ...(mail ? { emailSent: delivered } : {}),
+    ...(resetIssued && !delivered ? { resetToken: resetIssued.token } : {}),
+    ...(resetIssued ? { emailSent: delivered } : {}),
   })
 })
 

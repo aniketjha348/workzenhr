@@ -44,3 +44,10 @@ export function daysInPeriod(period: string): number {
   const m = Number(period.slice(5, 7))
   return new Date(y, m, 0).getUTCDate()
 }
+
+/** Adds whole days to a YYYY-MM-DD string (UTC-safe, no timezone shift). */
+export function addDaysISO(date: string, days: number): string {
+  const base = new Date(date + "T00:00:00Z")
+  base.setUTCDate(base.getUTCDate() + days)
+  return base.toISOString().slice(0, 10)
+}

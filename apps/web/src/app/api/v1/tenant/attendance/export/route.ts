@@ -1,21 +1,21 @@
 import { db } from "@/lib/db"
 import { requireTenant, route } from "@/lib/server/api"
 import { localNow } from "@/lib/time-ist"
-import { employeeScope, ORG_ATTENDANCE_ROLES } from "@/lib/server/authorization"
+import {employeeScope, ORG_ATTENDANCE_ROLES, employeeScopeWhere} from "@/lib/server/authorization"
 import { toCsv } from "@/lib/server/csv"
 
 export const GET = route(async (req) => {
   const ctx = await requireTenant(req, "attendance:read")
   const tid = ctx.tenant.id
   const scope = await employeeScope(ctx, ORG_ATTENDANCE_ROLES)
-  const employeeFilter = scope ? { employeeId: { in: scope } } : {}
+  const employeeFilter = employeeScopeWhere(scope)
   const url = new URL(req.url)
   const date = url.searchParams.get("date") || localNow(ctx.tenant.timezone).date
   const from = url.searchParams.get("from")
   const to = url.searchParams.get("to")
 
   const employees = await db.employee.findMany({
-    where: { tenantId: tid, deletedAt: null, ...(scope ? { id: { in: scope } } : {}) },
+    where: { tenantId: tid, deletedAt: null, ...employeeScopeWhere(scope, "id") },
     orderBy: { employeeCode: "asc" },
     select: { id: true, firstName: true, lastName: true, employeeCode: true, department: { select: { name: true } } },
   })

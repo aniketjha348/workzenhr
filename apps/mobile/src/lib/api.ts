@@ -195,6 +195,7 @@ export const api = {
     accuracy?: number
     address?: string
     note?: string
+    selfieImage?: string
   }) => {
     return request<{ ok: boolean; message: string; record: any }>("/api/v1/tenant/attendance/check-in", {
       method: "POST",
@@ -206,6 +207,7 @@ export const api = {
         accuracy: params.accuracy,
         address: params.address,
         note: params.note,
+        selfieImage: params.selfieImage,
       }),
     })
   },

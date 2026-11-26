@@ -1,7 +1,9 @@
+import { readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant, assertPayrollStaff } from "@/lib/server/api"
 import { isoDateSchema } from "@/lib/payroll-engine/validation"
+import { tenantPayslipAllowances } from "@/lib/server/payroll-run"
 import { localNow } from "@/lib/time-ist"
 
 const componentSchema = z.object({ name: z.string().min(1).max(50), type: z.enum(["EARNING", "DEDUCTION"]), amount: z.number().int().min(0) })
@@ -35,7 +37,7 @@ export const GET = route(async (req) => {
   return ok({
     structures: structures.map((s) => ({
       ...s,
-      components: JSON.parse(s.components),
+      components: readJsonArray<Record<string, unknown>>(s.components),
       // Structures dated in the future are valid history; the run ignores them
       // until their effective date is reached.
       effective: s.effectiveFrom <= today,
@@ -53,7 +55,11 @@ export const POST = route(async (req) => {
   const customSum = body.components.reduce((s, c) => s + c.amount, 0)
   const basic = Math.round((body.grossMonthly * body.basicPercent) / 100)
   const hra = Math.round((body.grossMonthly * body.hraPercent) / 100)
-  if (basic + hra + 2850 + customSum > body.grossMonthly) {
+  // Validate against the tenant's configured allowances, not a hardcoded 2850:
+  // the engine scales to payrollAllowances, so a structure that passed this check
+  // could still be computed differently.
+  const allowances = await tenantPayslipAllowances(tid)
+  if (basic + hra + allowances.conveyance + allowances.medical + customSum > body.grossMonthly) {
     throw new ApiError(422, "Basic + HRA + fixed allowances + components exceed the gross monthly amount")
   }
 
@@ -80,6 +86,20 @@ export const POST = route(async (req) => {
       where: { tenantId: tid, employeeId: body.employeeId, effectiveFrom: body.effectiveFrom },
     })
     if (sameDate) {
+      // Paid-period immutability: a structure version that already fed an
+      // approved/paid payslip is frozen history. Re-saving the same date must
+      // not silently rewrite numbers employees were already paid on.
+      const usedByLockedRun = await tx.payslip.findFirst({
+        where: { tenantId: tid, structureId: sameDate.id, payrollRun: { status: { in: ["APPROVED", "PAID"] } } },
+        select: { id: true },
+      })
+      if (usedByLockedRun) {
+        throw new ApiError(
+          409,
+          `This salary revision (${body.effectiveFrom}) is already reflected in approved or paid payslips and cannot be changed. Save a new revision with a later effective date instead.`,
+          "STRUCTURE_LOCKED",
+        )
+      }
       return tx.salaryStructure.update({
         where: { id: sameDate.id },
         data: {

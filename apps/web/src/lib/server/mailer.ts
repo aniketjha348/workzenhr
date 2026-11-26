@@ -49,9 +49,14 @@ export async function sendTransactionalEmail(params: {
   subject: string
   text: string
   html?: string
+  /** SMTP only — the SES simple-send path cannot carry attachments. */
+  attachments?: Array<{ filename: string; content: Buffer }>
 }): Promise<MailResult> {
   if (!params.to) return { ok: false, skipped: true, error: "No recipient address" }
   if (!emailConfigured()) return { ok: false, skipped: true, error: "Email delivery is not configured" }
+  if (params.attachments?.length && !smtpConfigured()) {
+    return { ok: false, skipped: true, error: "Attachment delivery requires SMTP (SES simple send cannot carry attachments)" }
+  }
 
   const html = params.html || `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p>${params.text
     .split("\n")
@@ -87,6 +92,7 @@ export async function sendTransactionalEmail(params: {
       subject: params.subject,
       text: params.text,
       html,
+      ...(params.attachments?.length ? { attachments: params.attachments } : {}),
     })
   } catch (error) {
     console.error("[mail] delivery failed", (error as Error).message)

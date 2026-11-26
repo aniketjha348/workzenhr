@@ -1,5 +1,8 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
+import { HR_ROLES, MANAGER_ROLES } from "@/lib/roles"
+
+const WORKFORCE_MANAGER_ROLES: ReadonlySet<string> = new Set([...HR_ROLES, ...MANAGER_ROLES])
 import { ok, ApiError, requireTenant, route, parseBody, auditTenant } from "@/lib/server/api"
 import { canManageEmployee } from "@/lib/server/authorization"
 
@@ -32,7 +35,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     return ok({ ok: true, message: "Self-rating submitted." })
   }
 
-  if (!["OWNER", "HR_ADMIN", "HR_MANAGER", "DEPT_MANAGER", "TEAM_LEAD"].includes(ctx.user.role)) {
+  if (!WORKFORCE_MANAGER_ROLES.has(ctx.user.role)) {
     throw new ApiError(403, "You do not have permission to update reviews")
   }
   if (!await canManageEmployee(ctx, review.employeeId)) {
