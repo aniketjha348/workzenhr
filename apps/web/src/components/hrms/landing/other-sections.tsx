@@ -173,7 +173,7 @@ export function ComparisonSection({
                   onClick={openDemo}
                   className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
                 >
-                  Book a demo
+                  Request a demo
                 </Button>
               )}
               <Button

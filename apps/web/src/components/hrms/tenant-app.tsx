@@ -78,6 +78,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const [notifOpen, setNotifOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
   const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
@@ -87,6 +88,25 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         setSidebarOpen(false)
         sidebarToggleRef.current?.focus()
       }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [sidebarOpen])
+
+  useEffect(() => {
+    if (!sidebarOpen || typeof window === "undefined") return
+    const focusables = () => Array.from(
+      sidebarRef.current?.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])") || [],
+    )
+    focusables()[0]?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return
+      const items = focusables()
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
@@ -191,7 +211,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
 
       <div className="flex">
         {/* sidebar */}
-        <aside className={cn(
+        <aside ref={sidebarRef} className={cn(
           "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-stone-200 bg-white transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
           sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
         )}>

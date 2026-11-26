@@ -34,7 +34,7 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
               className="h-11 rounded-md bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
               onClick={() => navigate("/signup?plan=STARTER")}
             >
-              Start free
+              Create free workspace
             </Button>
             <Button
               size="lg"
@@ -43,7 +43,7 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
               onClick={openDemo}
             >
               <Video className="mr-2 h-4 w-4 text-emerald-800" />
-              Book a demo
+              Request a demo
             </Button>
           </div>
 

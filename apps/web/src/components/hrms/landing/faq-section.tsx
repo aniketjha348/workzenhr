@@ -49,7 +49,7 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
             {openDemo && (
               <Button type="button" size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={openDemo}>
                 <Video className="mr-1.5 h-3.5 w-3.5" />
-                Book walkthrough
+                Request a demo
               </Button>
             )}
           </div>

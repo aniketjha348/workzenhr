@@ -113,7 +113,7 @@ export function FullFeaturesSection({
                 onClick={() => navigate("/signup?plan=STARTER")}
                 className="h-11 bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
               >
-                Start free
+                Create free workspace
               </Button>
             )}
             <Button
@@ -124,7 +124,7 @@ export function FullFeaturesSection({
               className="h-11 border-stone-300 bg-white px-6 text-[15px] text-stone-700 hover:bg-stone-50"
             >
               <Video className="mr-2 h-4 w-4 text-emerald-800" />
-              Book a demo
+              Request a demo
             </Button>
           </div>
         </div>
