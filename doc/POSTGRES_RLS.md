@@ -52,6 +52,18 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO workzen_platform;
 On RDS/Aurora use the master user for `workzen_platform` (it has `BYPASSRLS` in
 effect as `rds_superuser`) and a plain login role for `workzen_app`.
 
+Production currently runs on Supabase, and the same two roles are used: the
+connection strings live in Secrets Manager and the Terraform module refuses a plan
+where both secret ARNs are the same. Two details matter there:
+
+- The pooler port (6543) runs PgBouncer in transaction mode. That is compatible
+  with this design because `src/lib/db.ts` sets the tenant with
+  `set_config('app.tenant_id', $1, true)`, which is transaction-local - a
+  session-level `SET` would leak one tenant's context into the next checkout.
+- Supabase's per-role connection limit is small; the shipped strings set
+  `connection_limit=10` (tenant) and `5` (platform). Raise them only with the
+  plan's pooler limits in mind.
+
 ## What the worker needs
 
 The payroll worker is a separate process. It must call

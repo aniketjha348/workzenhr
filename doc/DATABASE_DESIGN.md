@@ -1,138 +1,193 @@
 # WorkZenHR — Database Design
 
-Prisma schema: `prisma/schema.prisma` (~30 models). Runtime in the sandbox is
-SQLite (`db/custom.db`); the schema is written to be PostgreSQL-portable.
-Enum-like fields are plain strings validated with zod at the API layer because
-SQLite has no native enums. IDs are Prisma `cuid()` strings. JSON-shaped fields
-(branding, settings, rule configs, payslip lines, feature lists) are stored as
-JSON strings and parsed at the boundary.
+**37 Prisma models**, defined twice by hand:
 
-## 1. Modeling Choice
+| Schema | Used by | Shape |
+|---|---|---|
+| `apps/web/prisma/schema.prisma` | local dev, tests, CI (`bun test`) | SQLite, camelCase tables, `String` where Postgres would use an enum |
+| `apps/web/prisma/schema.postgres.prisma` | production, Docker Compose, ECS | PostgreSQL, snake_case `@@map`/`@map`, native enums |
 
-Shared database, shared schema with `tenantId` scoping (see MULTI_TENANCY.md for
-the rationale versus schema-per-tenant). Two groups of tables:
+Model and field names are identical in both; only mapping and typing differ. **All application code is provider-agnostic** — swapping `DATABASE_URL` is the whole migration.
 
-- **Platform tables** — no tenantId; owned by the SaaS operator.
-- **Tenant tables** — every row carries `tenantId`, enforced in every query.
+Conventions:
 
-## 2. Entity Catalog
+- IDs are `cuid()` strings everywhere, so rows move between databases without collision.
+- JSON-shaped values (`branding`, `config`, `components`, `earnings`, `deductions`, `taxBreakup`, `settings`, `meta`) are stored as JSON **text** in both schemas and read through `src/lib/server/json.ts` (`readJson`, `readJsonArray`, `parseJsonStrict`). Raw `JSON.parse` is banned in route handlers and asserted by a test.
+- Enum-like `String` columns are validated by Zod at the API boundary. The SQLite schema cannot enforce them, so an invalid value passes tests and fails only in production — this is why the two schemas are compared field-by-field in CI.
+- Money: payroll amounts are integer **rupees**; payment amounts are integer **paise**.
 
-### 2.1 Platform (SaaS owner)
+---
+
+## 1. Modeling choice
+
+**Shared database, shared schema, `tenantId` scoping.** Every tenant row carries `tenantId`; no schema-per-tenant, no database-per-tenant. The rationale versus alternatives is in [MULTI_TENANCY.md](MULTI_TENANCY.md).
+
+Two groups:
+
+- **Platform tables (11)** — owned by the operator; several carry a `tenantId` reference but are deliberately *not* in the app-layer tenant guard because they are written before a tenant context exists.
+- **Tenant tables (26)** — every row carries `tenantId` and every query is tenant-scoped.
+
+---
+
+## 2. Platform models (11)
 
 | Model | Purpose | Notable fields / constraints |
 |---|---|---|
-| PlatformUser | SaaS staff identity (SUPER_ADMIN, SUPPORT, FINANCE) | `email @unique`, scrypt `passwordHash`, status ACTIVE/SUSPENDED, lastLoginAt |
-| AuthSession | Server-side session tokens | `token @unique`, `kind` PLATFORM|TENANT, exactly one of platformUserId / tenantUserId, expiresAt, ip, userAgent; index (kind, expiresAt) |
-| Plan | Subscription plan catalog | `code @unique` (STARTER, PROFESSIONAL, BUSINESS), priceMonthly/priceAnnual (INR per employee, ex-GST), maxEmployees (0 = unlimited), trialDays, features JSON |
-| Tenant | Workspace root | `slug @unique` (future subdomain), status TRIALING/ACTIVE/SUSPENDED/DELETED, ownerName/Email, country/currency/timezone, branding JSON, settings JSON, customDomain?, deletedAt (soft delete) |
-| Subscription | Tenant's plan binding | `tenantId @unique` (1:1), status TRIALING/ACTIVE/PAST_DUE/CANCELLED, billingCycle, trialEndsAt, renewsAt, cancelledAt |
-| Payment | Billing ledger | `invoiceNumber @unique` (INV-YYYY-####), amount, status PENDING/PAID/FAILED/REFUNDED, provider MANUAL/RAZORPAY, reference; index (tenantId, createdAt) |
-| PlatformAuditLog | Privileged-action trail | actorEmail, actorRole, action, entityType/entityId, tenantSlug FK by slug, meta JSON; index createdAt |
-| GlobalSetting | Singleton row (`id: "global"`) | brandName, supportEmail, rootDomain, email config, notification toggles, feature flags, maintenanceMode |
+| `PlatformUser` | SaaS staff identity | `email @unique`, scrypt `passwordHash`, role `SUPER_ADMIN` \| `SUPPORT` \| `FINANCE`, status, `lastLoginAt` |
+| `AuthSession` | Server-side session tokens, both planes | `token @unique`, `kind` `PLATFORM`\|`TENANT`, exactly one of `platformUserId`/`tenantUserId`, `expiresAt`, `ip`, `userAgent` |
+| `PasswordResetToken` | Single-use reset / invite links | `tokenHash @unique` (never the raw token), `kind`, one user reference, `expiresAt`, `usedAt` |
+| `OtpCode` | DB-backed OTP store | `key @id`, `codeHash`, `normalizedIdentifier`, `userType`, denormalised user + tenant fields, `attempts`, `expiresAt` |
+| `Plan` | Pricing catalogue | `code @unique`, `priceMonthly`/`priceAnnual` (INR per employee, ex-GST), `maxEmployees` (0 = unlimited), `modules` (JSON array of module keys), `trialDays`, `features`, `sortOrder` |
+| `Tenant` | Workspace root | `slug @unique`, status `TRIALING`\|`ACTIVE`\|`SUSPENDED`\|`DELETED`, `ownerName`/`ownerEmail`, `branding`, `settings`, `customDomain`, `deletedAt` |
+| `Subscription` | A tenant's plan binding | `tenantId @unique` (1:1), status `TRIALING`\|`ACTIVE`\|`PAST_DUE`\|`CANCELLED`, `billingCycle`, `seats`, `trialEndsAt`, `renewsAt`, `cancelledAt`, `pastDueSince` |
+| `Payment` | Settled billing ledger | `invoiceNumber @unique`, amount, status `PENDING`\|`PAID`\|`FAILED`\|`REFUNDED`, provider `MANUAL`\|`RAZORPAY`, GST breakup, reference |
+| `PaymentOrder` | Checkout intent (pre-payment) | `orderId @id`, amount inclusive of GST, `baseAmount`, `taxJson`, `seats`, `expiresAt`, `consumedAt` — makes verification idempotent |
+| `PlatformAuditLog` | Operator action trail | `actorEmail`, `actorRole`, `action`, `entityType`/`entityId`, `meta` JSON |
+| `GlobalSetting` | Singleton (`id: "global"`) | `data` JSON: brand, support email, platform flags, maintenance switch |
 
-### 2.2 Tenant (HRMS workspace)
+> `Plan.trialDays` still defaults to 14 at the schema level for historical rows, but the product ships **no free trial**: `TRIAL_DAYS = 0` in `src/lib/plans.ts` and newly provisioned tenants start `ACTIVE`.
+
+---
+
+## 3. Tenant models (26)
+
+### Identity and workspace
 
 | Model | Purpose | Notable fields / constraints |
 |---|---|---|
-| TenantUser | Workspace login identity | `@@unique([tenantId, email])`, role (8 tenant roles), status ACTIVE/INVITED/SUSPENDED, tempPassword (invite/reset; cleared on first login), employeeId link; index (tenantId, role) |
-| Employee | Core HR record | `@@unique([tenantId, employeeCode])`, auto code `{PREFIX}-E###`, department/designation/manager FKs (self-relation "OrgHierarchy"), employmentStatus/Type, emergencyContact + assets JSON, `deletedAt` soft delete; indexes (tenantId, deletedAt), (tenantId, departmentId), (tenantId, employmentStatus) |
-| Department | Org unit | `@@unique([tenantId, name])`, headId -> Employee ("DeptHead") |
-| Designation | Job title | `@@unique([tenantId, title])`, level int, departmentId |
-| Shift | Working-time definition | `@@unique([tenantId, name])`, startTime/endTime "HH:MM", breakMinutes, graceMinutes |
-| AttendanceRecord | One row per employee-day | `@@unique([tenantId, employeeId, date])`, status PRESENT/ABSENT/LEAVE/HALF_DAY/LATE/HOLIDAY/WEEKEND, checkIn/Out "HH:MM", worked/late/earlyLeave/overtime minutes, correctedBy; index (tenantId, date) |
-| LeaveType | Policy definition | `@@unique([tenantId, code])` (CL, SL, EL, LWP...), annualDays, paid, requiresApproval |
-| LeaveRequest | Workflow item | status PENDING/APPROVED/REJECTED/CANCELLED, days (weekend-excluding, half-day capable), approverId, decisionNote; indexes (tenantId, status), (tenantId, employeeId) |
-| LeaveBalance | Yearly accrual ledger | `@@unique([tenantId, employeeId, leaveTypeId, year])`, entitled, used, carriedOver |
-| Holiday | Calendar entry | `@@unique([tenantId, date, name])`, type PUBLIC/OPTIONAL/COMPANY |
-| SalaryStructure | Per-employee pay setup | `@@unique([tenantId, employeeId, effectiveFrom])`, grossMonthly, basicPercent, hraPercent, components JSON; index (tenantId, employeeId, isActive) |
-| PayrollRule | Versioned statutory config | `@@unique([tenantId, key, version])` for EPF/ESI/PT/TDS/..., config JSON (rates, ceilings, slabs), effectiveFrom, isActive |
-| PayrollRun | Monthly processing batch | `@@unique([tenantId, period])` (YYYY-MM), status DRAFT/APPROVED/PAID/CANCELLED, totals, processedBy/approvedBy + timestamps |
-| Payslip | Per-employee result | `@@unique([tenantId, payrollRunId, employeeId])`, earnings/deductions JSON lines, taxBreakup JSON, netPay; index (tenantId, employeeId) |
-| JobOpening | Requisition | status OPEN/ON_HOLD/CLOSED, hiringManagerId, salary band; index (tenantId, status) |
-| Candidate | Applicant master | `@@unique([tenantId, email])`, source, resumeName |
-| Application | Candidate x job | `@@unique([tenantId, jobOpeningId, candidateId])`, stage pipeline, rating, notes |
-| Interview | Round scheduling | round, scheduledFor ISO string, mode, status, interviewerId, feedback, rating; index (tenantId, scheduledFor) |
-| PerformanceReview | Cycle appraisal | cycle (e.g. FY2025-H1), self/manager/overall ratings, strengths/improvements/summary; index (tenantId, status) |
-| Goal | Objective tracking | title, metric, target, progress, status ACTIVE/ACHIEVED/AT_RISK/CLOSED; index (tenantId, status) |
-| Announcement | Comms | audience ALL/DEPARTMENT (+departmentId), priority, publishedAt; index (tenantId, publishedAt) |
-| DocumentFile | Metadata for stored files | `employeeId null` = org-level, category, fileName in `db/storage/<tenantId>/`, accessLevel ADMIN_ONLY/HR/MANAGER/SELF; index (tenantId, category) |
-| NotificationMsg | In-app alert | per TenantUser, kind INFO/SUCCESS/WARNING/ERROR, readAt; index (tenantId, tenantUserId, readAt) |
-| TenantAuditLog | Workspace action trail | actorEmail, actorRole, action, entity, meta; index (tenantId, createdAt) |
-| TenantSetting | Singleton per tenant | `tenantId @unique`, data JSON (workHoursPerDay, weekStart, workDays, fiscalYearStart, employeeCodePrefix) |
+| `TenantUser` | Workspace login identity | `@@unique([tenantId, email])`, `role` (8 roles), status `ACTIVE`\|`INVITED`\|`SUSPENDED`, `inviteTokenHash`, `mustChangePassword`, `employeeId` link |
+| `TenantSetting` | Singleton per tenant | `tenantId @unique`, `data` JSON: work hours, week start/days, fiscal year start, employee-code prefix, address |
+| `TenantAuditLog` | Workspace action trail | `actorEmail`, `actorRole`, `action`, `entity`, `meta` JSON |
 
-## 3. Tenant Scoping Rules
+### People and organisation
 
-1. **tenantId on every tenant-owned row** — written server-side from the session
-   context; client-supplied tenant identifiers are never trusted (the
-   `assertTenantMatch` guard rejects mismatched slugs/ids with 403).
-2. **Composite uniques** make natural keys tenant-relative: (tenantId, employeeCode),
-   (tenantId, email) for users/candidates, (tenantId, name) for departments/
-   designations/shifts, (tenantId, employeeId, date) for attendance,
-   (tenantId, employeeId, leaveTypeId, year) for balances, (tenantId, period) for
-   payroll runs, (tenantId, payrollRunId, employeeId) for payslips,
-   (tenantId, key, version) for payroll rules. These are the last-line defense:
-   even a buggy query cannot create a duplicate key collision across tenants.
-3. **Composite indexes** lead with `tenantId` so every workspace query is an
-   index seek; secondary columns match access patterns (status filters,
-   department filters, date ranges).
-4. **Soft deletes**: `Tenant.deletedAt` (restore supported) and
-   `Employee.deletedAt` (exit history feeds attrition reporting); all tenant
-   queries filter `deletedAt: null`. Payroll cancellation deletes draft payslips
-   explicitly; paid runs are immutable.
-5. **Transactions**: provisioning wraps tenant + settings + subscription + owner
-   + seed data in one `db.$transaction`; the in-transaction duplicate-slug check
-   plus the unique index makes it idempotent under races (P2002 -> 409).
-6. **Referential guards**: create/update handlers verify that referenced
-   departments/designations/managers belong to the same tenant (422 otherwise);
-   bulk attendance ignores employee ids not in the tenant's valid set.
+| Model | Purpose | Notable fields / constraints |
+|---|---|---|
+| `Employee` | Core HR record | `@@unique([tenantId, employeeCode])`; department/designation/manager (self-relation `OrgHierarchy`); `joiningDate`, `exitDate` (drives payroll proration), `employmentStatus`, `employmentType`; statutory IDs `pan`/`uan`/`pfNumber`/`esiNumber`/bank fields; `taxRegime`, `ptState`, `tdsDeclarations` JSON, `shiftId`; `emergencyContact`, `assets` JSON; `deletedAt` soft delete |
+| `Department` | Org unit | `@@unique([tenantId, name])`, `headId` → Employee |
+| `Designation` | Job title | `@@unique([tenantId, title])`, `level`, `departmentId` |
+| `Shift` | Working-time definition | `@@unique([tenantId, name])`, `startTime`/`endTime` `HH:MM`, `breakMinutes`, `graceMinutes` |
 
-## 4. SQLite to PostgreSQL Migration Path (production kit is shipped)
+### Time and attendance
 
-The sandbox runtime is SQLite (`prisma/schema.prisma`). Production artifacts
-are **in the repository and ready to deploy**:
+| Model | Purpose | Notable fields / constraints |
+|---|---|---|
+| `AttendanceRecord` | One row per employee-day | `@@unique([tenantId, employeeId, date])`, status `PRESENT`\|`ABSENT`\|`LEAVE`\|`HALF_DAY`\|`LATE`\|`HOLIDAY`\|`WEEKEND`, `checkInAt`/`checkOutAt`, worked/late/early/overtime minutes, `lopDays` (loss of pay, feeds payroll), `selfiePath`, `correctedBy` |
+| `AttendanceCorrection` | Employee-filed correction request | status `PENDING`\|`APPROVED`\|`REJECTED`, requested check-in/out and status, `reason`, `requestedBy`, `decidedBy`/`decisionNote`/`decidedAt`. Employees never write `AttendanceRecord` directly |
+| `LeaveType` | Policy definition | `@@unique([tenantId, code])` (EL/CL/SL/LWP…), `annualDays`, `paid`, `requiresApproval` |
+| `LeaveRequest` | Approval workflow item | status `PENDING`\|`APPROVED`\|`REJECTED`\|`CANCELLED`, weekend-excluding `days` with half-day support, `approverId`, `decisionNote` |
+| `LeaveBalance` | Yearly accrual ledger | `@@unique([tenantId, employeeId, leaveTypeId, year])`, `entitled`, `used`, `carriedOver`, `adjustment` (negative = encashment) |
+| `Holiday` | Calendar entry | `@@unique([tenantId, date, name])`, type `PUBLIC`\|`OPTIONAL`\|`COMPANY` |
 
-| Artifact | Purpose |
-| --- | --- |
-| `prisma/schema.postgres.prisma` | Full PostgreSQL schema: native enums for every status/role vocabulary + snake_case `@@map`/`@map` table/column names. Field names stay camelCase, so **all application code runs unchanged** — only `DATABASE_URL` differs. |
-| `db/rls-policies.sql` | **Planned, not shipped.** The intended production hardening is `ENABLE` + `FORCE ROW LEVEL SECURITY` with a `tenant_isolation` policy keyed on `current_setting('app.tenant_id', true)` (fail-closed when unset). The file does not exist in this repository yet — do not rely on RLS until it is written and applied by a migration. |
-| `src/lib/db.ts` | App-layer tenant guard (Prisma client extension) active in BOTH runtimes: bulk operations on tenant-owned models without a `tenantId` scope throw loudly. Defense-in-depth matching the RLS policies. |
+### Payroll
 
-Deploy steps:
+| Model | Purpose | Notable fields / constraints |
+|---|---|---|
+| `SalaryStructure` | Per-employee pay setup, versioned by date | `@@unique([tenantId, employeeId, effectiveFrom])`, `grossMonthly` (INR), `basicPercent`, `hraPercent`, `components` JSON, `isActive` |
+| `PayrollRule` | Versioned statutory configuration | `@@unique([tenantId, key, version])` for `EPF`/`ESI`/`PT`/`TDS`/`GRATUITY`/`LWF`, `config` JSON, `effectiveFrom`, `isActive`. **Rates are never hardcoded in the engine.** |
+| `PayrollRun` | Monthly processing batch | `@@unique([tenantId, period])` (`YYYY-MM`), status `DRAFT`\|`APPROVED`\|`PAID`\|`CANCELLED`, totals, `processedBy`/`approvedBy` + timestamps, `note` |
+| `Payslip` | Per-employee result | `@@unique([tenantId, payrollRunId, employeeId])`, `earnings`/`deductions` JSON lines, `taxBreakup` JSON (every rate, ceiling and rule version used), `structureId` stamp for immutability, `netPay` |
 
-1. `DATABASE_URL=postgresql://workzenhr_app:…@host:5432/workzenhr?schema=public`
-2. Fresh databases: `prisma migrate deploy --schema prisma/schema.postgres.prisma`.
-   Existing `db push` databases must be baselined once with
-   `prisma migrate resolve --applied 0_init` after verifying schema parity.
-3. Migrations create integrity constraints, dedicated roles, grants, and RLS.
-4. Per request, the tenant id comes from the **server-resolved session** (never
-   the client) and is pushed to PostgreSQL as a transaction-local setting:
+### Talent
 
-   ```ts
-   await prisma.$transaction(async (tx) => {
-     await tx.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenant.id}, true)`
-     return tx.employee.findMany({ where: { tenantId: ctx.tenant.id } })
-   })
-   ```
+| Model | Purpose | Notable fields / constraints |
+|---|---|---|
+| `JobOpening` | Requisition | status `OPEN`\|`ON_HOLD`\|`CLOSED`, `hiringManagerId`, salary band |
+| `Candidate` | Applicant master | `@@unique([tenantId, email])`, `source`, `resumeName` |
+| `Application` | Candidate × job | `@@unique([tenantId, jobOpeningId, candidateId])`, `stage`, `rating`, `notes` |
+| `Interview` | Round scheduling | `round`, `scheduledFor`, `mode`, `status`, `interviewerId`, `feedback`, `rating` |
+| `PerformanceReview` | Cycle appraisal | `cycle` (e.g. `FY2026-H1`), self/manager/overall ratings, strengths/improvements/summary |
+| `Goal` | Objective tracking | `title`, `metric`, `target`, `progress`, status `ACTIVE`\|`ACHIEVED`\|`AT_RISK`\|`CLOSED` |
 
-5. Connection roles: the tenant-facing app connects as a **non-superuser**
-   (`FORCE` RLS also binds the table owner); platform-admin flows connect via a
-   `BYPASSRLS` role (`workzenhr_platform`) — they legitimately aggregate across
-   tenants (billing, dashboards) while every platform query still carries
-   explicit `where: { tenantId }` scopes.
+### Content and files
 
-Notes:
-- JSON-string columns (`config`, `taxBreakup`, `settings`, `components`,
-  `features`, `branding`, `meta`) intentionally stay `String`/`text` in both
-  schemas so the engine's `JSON.parse/stringify` code is provider-portable.
-- Import sandbox data if desired (id columns are strings, so cross-database
-  FKs import cleanly), then re-run the seed for the demo tenants.
+| Model | Purpose | Notable fields / constraints |
+|---|---|---|
+| `Announcement` | Internal comms | audience `ALL`\|`DEPARTMENT` (+`departmentId`), `priority`, `publishedAt` |
+| `DocumentFile` | Metadata for stored files | `employeeId` null = org-level, `category`, `fileName` (S3 key or local path), `accessLevel` `ADMIN_ONLY`\|`HR`\|`MANAGER`\|`SELF`, `issuedOn`/`expiresOn` |
+| `NotificationMsg` | In-app alert | per `TenantUser`, `kind` `INFO`\|`SUCCESS`\|`WARNING`\|`ERROR`, `readAt` |
 
-## 5. Data Volumes and Retention (guidance)
+---
 
-- Hot tenant data (attendance, notifications, audit logs) grows daily; retention
-  policies should archive TenantAuditLog/PlatformAuditLog older than the audit
-  window to cold storage.
-- Payslips are immutable financial records; retain for the statutory period and
-  archive the underlying files to object storage.
-- Sessions are short-lived; a scheduled cleanup deletes expired AuthSession rows
-  (production job via BullMQ).
+## 4. Tenant scoping rules
+
+1. **`tenantId` on every tenant-owned row**, written server-side from the session context. Client-supplied tenant identifiers are never trusted.
+2. **Composite uniques make natural keys tenant-relative** — `(tenantId, employeeCode)`, `(tenantId, email)`, `(tenantId, name)`, `(tenantId, employeeId, date)`, `(tenantId, employeeId, leaveTypeId, year)`, `(tenantId, period)`, `(tenantId, payrollRunId, employeeId)`, `(tenantId, key, version)`. Even a buggy query cannot collide keys across tenants.
+3. **Composite indexes lead with `tenantId`**, so workspace queries are index seeks.
+4. **Soft deletes** — `Tenant.deletedAt` and `Employee.deletedAt` (exit history feeds attrition reporting). Tenant queries filter `deletedAt: null`.
+5. **Transactions** — provisioning wraps tenant + settings + subscription + owner + seed data in one `db.$transaction`; the duplicate-slug check plus the unique index makes it idempotent under races (`P2002` → `409 SLUG_TAKEN`).
+6. **Referential guards** — handlers verify referenced departments/designations/managers belong to the same tenant (`422` otherwise).
+
+### 4.1 The app-layer guard
+
+`src/lib/db.ts` exports the guarded `db` client. `TENANT_OWNED_MODELS` lists the 26 tenant models; any `findMany` / `updateMany` / `deleteMany` on one of them **without** a `tenantId` scope throws instead of returning another tenant's rows. `AttendanceCorrection` exists in this list because it once shipped without it and bulk queries were unguarded.
+
+Deliberately exempt (written by webhooks, the platform console, or pre-auth flows with no tenant context): `Subscription`, `Payment`, `PaymentOrder`, `OtpCode`.
+
+### 4.2 Two clients, two planes
+
+| Client | URL | Access |
+|---|---|---|
+| `db` | `DATABASE_URL` | Tenant plane — RLS enforced, every query inside a tenant context |
+| `platformDb` | `PLATFORM_DATABASE_URL` | Platform plane — `BYPASSRLS`, for auth, billing, console, cross-tenant sweeps |
+
+`PLATFORM_DATABASE_URL` is **required** when `NODE_ENV=production`; `db.ts` throws otherwise, and warns at startup if both URLs are identical (which silently disables RLS). Full reasoning in [POSTGRES_RLS.md](POSTGRES_RLS.md).
+
+---
+
+## 5. Migrations
+
+`apps/web/prisma/migrations/` — eleven migrations, applied to the PostgreSQL schema:
+
+| Migration | Adds |
+|---|---|
+| `0_init` | Full baseline schema |
+| `1_hardening_rls` | `ENABLE` + `FORCE` RLS and `tenant_isolation` policies on every tenant table |
+| `2_payment_orders` | `PaymentOrder` (idempotent checkout) |
+| `3_payment_order_id` | Links `Payment` back to its order |
+| `4_ship_readiness` | Constraints and indexes for launch |
+| `5_plan_modules` | `Plan.modules` — composable per-module pricing |
+| `6_leave_balance_adjustments` | `LeaveBalance.adjustment` |
+| `7_payslip_structure_stamp` | `Payslip.structureId` (immutability) |
+| `8_tds_declarations` | `Employee.taxRegime`, `ptState`, `tdsDeclarations` |
+| `9_shift_assignment_corrections` | `Employee.shiftId`, `AttendanceCorrection` |
+| `10_attendance_selfie` | `AttendanceRecord.selfiePath` |
+
+Deploy:
+
+```bash
+# fresh production database
+bun --cwd apps/web x prisma migrate deploy --schema prisma/schema.postgres.prisma
+
+# an existing database created with `db push` must be baselined once
+bun --cwd apps/web x prisma migrate resolve --applied 0_init
+```
+
+The `migrate` service in `infra/docker/docker-compose.yml` runs the deploy step automatically before `web` starts.
+
+---
+
+## 6. Row-level security
+
+`apps/web/db/rls-policies.sql` (the reference policy set) and migration `1_hardening_rls` put `ENABLE` + `FORCE ROW LEVEL SECURITY` on every tenant table with a `tenant_isolation` policy keyed on `current_setting('app.tenant_id', true)` — fail-closed when unset, so a query outside a tenant context returns **zero rows** rather than everything.
+
+Per transaction, `runWithTenantContext()` pushes the id:
+
+```ts
+await db.$transaction(async (tx) => {
+  await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`
+  return tx.employee.findMany({ where: { tenantId } })
+})
+```
+
+The tenant plane must connect as a **non-owner, non-superuser** role for this to bind; the platform plane uses a `BYPASSRLS` role. Verification steps are in [POSTGRES_RLS.md](POSTGRES_RLS.md).
+
+---
+
+## 7. Retention and volume
+
+- **Hot tables** — `AttendanceRecord`, `NotificationMsg`, `TenantAuditLog`, `AuthSession` grow continuously. Audit logs should be archived to cold storage past the retention window.
+- **Payslips are immutable financial records** — retain for the statutory period; archive the PDFs to object storage rather than regenerating them.
+- **Sessions** — expiry is enforced on read and rows are deleted when stale.
+- **Leads** — demo-request PII is purged by `purgeExpiredLeadPii()` (default `LEAD_RETENTION_DAYS=180`), run from the maintenance cron endpoint.
+- **OTP rows** — short-lived by design; stale keys are overwritten by `key` and expire naturally.

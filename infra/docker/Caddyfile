@@ -1,63 +1,80 @@
 {
-    # Global server configuration
-    admin off
+	# Global server configuration
+	admin off
+}
+
+# ------------------------------------------------------------------------------
+# Shared blocks (Caddy snippets). Defined once, imported by both sites so the
+# hardening set cannot drift between localhost and production.
+# ------------------------------------------------------------------------------
+(secure_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		X-XSS-Protection "0"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# Content-hashed build assets: safe to cache for a year. HTML is left alone so a
+# deploy is picked up on the next navigation.
+(static_cache) {
+	@immutable path /_next/static/* /icons/* /fonts/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+}
+
+(upstream) {
+	reverse_proxy web:3000 {
+		header_up Host {host}
+		# X-Forwarded-For/Proto/Host are set by Caddy itself. Overriding XFF with
+		# {remote_host} would drop the chain the app walks with
+		# TRUSTED_PROXY_HOPS=1, so leave the default (append) behaviour alone.
+		header_up X-Real-IP {remote_host}
+		# Fail fast on a dead container instead of holding the socket; stay
+		# patient on payroll/report responses, which legitimately run long.
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 120s
+		}
+		# Stream instead of buffering: progress endpoints and SSE keep working.
+		flush_interval -1
+	}
 }
 
 # ------------------------------------------------------------------------------
 # 1. Localhost Development (Plain HTTP - No Self-Signed Certificate Warnings)
 # ------------------------------------------------------------------------------
 http://localhost, http://*.localhost {
-    log {
-        output stdout
-        format console
-        level INFO
-    }
+	log {
+		output stdout
+		format console
+		level INFO
+	}
 
-    # Security headers
-    header {
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "SAMEORIGIN"
-        X-XSS-Protection "0"
-        Referrer-Policy "strict-origin-when-cross-origin"
-        -Server
-    }
-
-    # Proxy to Next.js container
-    reverse_proxy web:3000 {
-        header_up Host {host}
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
-        header_up X-Forwarded-Host {host}
-    }
+	import secure_headers
+	import static_cache
+	encode zstd gzip
+	import upstream
 }
 
 # ------------------------------------------------------------------------------
 # 2. Production Domain Routing (Wildcard SSL via Cloudflare / Let's Encrypt)
 # ------------------------------------------------------------------------------
 {$APP_DOMAIN:workzenhr.in}, *.{$APP_DOMAIN:workzenhr.in} {
-    log {
-        output stdout
-        format console
-        level INFO
-    }
+	log {
+		output stdout
+		format console
+		level INFO
+	}
 
-    # Strict Production Security headers
-    header {
-        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "SAMEORIGIN"
-        X-XSS-Protection "0"
-        Referrer-Policy "strict-origin-when-cross-origin"
-        -Server
-    }
+	import secure_headers
+	import static_cache
+	encode zstd gzip
 
-    # Proxy to web container on internal docker network
-    reverse_proxy web:3000 {
-        header_up Host {host}
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
-        header_up X-Forwarded-Host {host}
-    }
+	# HSTS only over TLS: sending it from the plain-HTTP localhost site would be
+	# meaningless at best and lock a developer out of a local hostname at worst.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+	import upstream
 }

@@ -1,59 +1,61 @@
-# WorkZenHR Documentation Index
+# WorkZenHR Documentation
 
-Welcome to the **WorkZenHR** documentation repository. This directory contains complete architectural, engineering, statutory compliance, and operational specifications for the WorkZenHR multi-tenant HRMS and Indian payroll SaaS platform.
+Everything in this directory describes the code in `apps/` and `infra/` as it exists today. When a document and the code disagree, the code wins — please fix the document.
 
----
+| Document | Read it when you need… |
+|---|---|
+| [PRD.md](PRD.md) | Product scope, personas, modules, pricing model, success metrics |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Runtime topology, routing/surface model, auth flow, payroll engine, queues, deployment |
+| [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | The 37 Prisma models, tenancy keys, dual SQLite/PostgreSQL schemas, migrations |
+| [API_SPECIFICATION.md](API_SPECIFICATION.md) | Every `/api/v1` endpoint — auth, permissions, request/response, errors |
+| [MULTI_TENANCY.md](MULTI_TENANCY.md) | Host resolution, provisioning, subscription lifecycle, the five isolation layers |
+| [SECURITY.md](SECURITY.md) | Threat model, authentication factors, CSRF, rate limiting, secrets, headers |
+| [POSTGRES_RLS.md](POSTGRES_RLS.md) | Why production needs two database roles, and how to verify a deployment |
+| [COMPLIANCE.md](COMPLIANCE.md) | EPF/ESI/PT/TDS/Gratuity/LWF matrix and the per-financial-year review checklist |
+| [IMPLICIT_CONTRACTS.md](IMPLICIT_CONTRACTS.md) | Load-bearing invariants (50 of them) and the tests that enforce each |
+| [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) | What shipped, what is left, and the order to do it in |
+| [TASKS.md](TASKS.md) | Archive index for the historical build logs |
+| [LINE_LIMIT_POLICY.md](LINE_LIMIT_POLICY.md) | The 250-line-per-file rule, its exceptions, and current measurements |
+| [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md) | Component inventory, layout shell, patterns for new screens |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Tokens, typography, shape/elevation, status semantics |
+| [DESIGN_AUDIT.md](DESIGN_AUDIT.md) | The audit snapshot that drove the design passes (historical) |
+| [DESIGN_IMPROVEMENTS.md](DESIGN_IMPROVEMENTS.md) | The ranked improvement plan and its completion status |
+| [ICLOUDEMS_ARCHITECTURE_ANALYSIS.md](ICLOUDEMS_ARCHITECTURE_ANALYSIS.md) | Reference analysis of the multi-tenant/OTP patterns this product follows |
 
-## Table of Contents
+## Historical build logs
 
-| Specification Document | Area | Summary |
-| :--- | :--- | :--- |
-| [PRD.md](./PRD.md) | Product | Product Requirements Document, persona definitions, and core HRMS features. |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Architecture | Next.js 16 modular monolith structure, domain boundaries, and runtime design. |
-| [MULTI_TENANCY.md](./MULTI_TENANCY.md) | Multi-Tenancy | Subdomain routing (`<tenant>.workzenhr.in`), shared-schema row-level isolation, and tenant resolution. |
-| [ICLOUDEMS_ARCHITECTURE_ANALYSIS.md](./ICLOUDEMS_ARCHITECTURE_ANALYSIS.md) | Architecture Analysis | In-depth multi-tenant analysis of iCloudEMS (domain separation, branding, RBAC, Keycloak/OTP) and WorkZenHR adoption. |
-| [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) | Database | Prisma schema (~30 models), relational modeling, index design, and PostgreSQL compatibility. |
-| [API_SPECIFICATION.md](./API_SPECIFICATION.md) | API | REST API endpoints under `/api/v1` for auth, tenants, employees, payroll, attendance, and compliance. |
-| [COMPLIANCE.md](./COMPLIANCE.md) | Compliance | Indian statutory payroll rules for FY 2026-27 (PF, ESI, PT, TDS, Gratuity, Bonus, and LWF). |
-| [SECURITY.md](./SECURITY.md) | Security | Threat model, trust boundaries, RBAC permissions, encrypted secrets, and session management. |
-| [UI_DESIGN_SYSTEM.md](./UI_DESIGN_SYSTEM.md) | UI / UX | Design tokens, component primitives, typography, theme rules, and responsive layouts. |
-| [IMPLEMENTATION_ROADMAP.md](./IMPLEMENTATION_ROADMAP.md) | Roadmap | Phased implementation plan, delivered scope, and acceptance criteria table. |
-| [TASKS.md](./TASKS.md) | Execution Log | Granular development checklist and execution progress tracked against milestones. |
+`doc/tasks/` records the implementation waves in the order they happened. They are useful as design rationale and useless as a description of the current code — read the documents above first.
 
----
+| File | Covered |
+|---|---|
+| [tasks/01-foundation.md](tasks/01-foundation.md) | Schema, auth, RBAC, payroll engine, API skeleton |
+| [tasks/02-design-passes.md](tasks/02-design-passes.md) | Design system passes 1–10 |
+| [tasks/03-reference-replica.md](tasks/03-reference-replica.md) | Replicating the reference HRMS surface-by-surface |
+| [tasks/04-nov2026-upgrade.md](tasks/04-nov2026-upgrade.md) | Nov 2026 hardening: queues, RLS, OTP, billing, compliance refresh |
 
-## Detailed Document Guides
+## Reading order for a new engineer
 
-### 1. Product & Architecture
-- **[Product Requirements Document (PRD.md)](./PRD.md)**  
-  Covers business goals, target SME personas, modules (Core HR, ESS, Leave, Attendance, Payroll, Performance, Recruitment), and functional requirements.
-- **[System Architecture (ARCHITECTURE.md)](./ARCHITECTURE.md)**  
-  Describes the modular monolith structure, directory layout, server/client boundaries, caching strategy, and integration layers.
-- **[Multi-Tenancy Architecture (MULTI_TENANCY.md)](./MULTI_TENANCY.md)**  
-  Details tenant onboarding, subdomain resolution (`subdomain.workzenhr.in`), session context injection, database query scoping via `tenantId`, and data isolation enforcement.
-- **[iCloudEMS Architecture Analysis (ICLOUDEMS_ARCHITECTURE_ANALYSIS.md)](./ICLOUDEMS_ARCHITECTURE_ANALYSIS.md)**  
-  Deconstructs the multi-tenant architecture of iCloudEMS (apex vs institution subdomains, dynamic institution branding, student/staff RBAC, Keycloak/SMS OTP) and how WorkZenHR adopts these identical patterns for Indian enterprises.
+1. [ARCHITECTURE.md](ARCHITECTURE.md) — get the shape of the system.
+2. [MULTI_TENANCY.md](MULTI_TENANCY.md) — understand why every query carries a `tenantId`.
+3. [DATABASE_DESIGN.md](DATABASE_DESIGN.md) — then open `apps/web/prisma/schema.prisma` next to it.
+4. [API_SPECIFICATION.md](API_SPECIFICATION.md) — then read `apps/web/src/lib/server/api.ts`.
+5. [SECURITY.md](SECURITY.md) and [IMPLICIT_CONTRACTS.md](IMPLICIT_CONTRACTS.md) — the rules that will bite you.
+6. [COMPLIANCE.md](COMPLIANCE.md) before touching anything under `src/lib/payroll-engine/`.
 
-### 2. Data & APIs
-- **[Database Design & Schema (DATABASE_DESIGN.md)](./DATABASE_DESIGN.md)**  
-  Provides Prisma entity-relationship documentation, tenant scoping keys, indexing strategies, and portable schema configurations for SQLite and PostgreSQL.
-- **[API Specification (API_SPECIFICATION.md)](./API_SPECIFICATION.md)**  
-  Comprehensive endpoint reference for `/api/v1/*` routes including request/response payloads, authentication mechanisms (`mhr_session` cookies), error responses, and pagination formats.
+## Conventions used here
 
-### 3. Payroll & Statutory Compliance
-- **[Indian Statutory Compliance Matrix (COMPLIANCE.md)](./COMPLIANCE.md)**  
-  Defines legal limits, wage ceilings, contribution calculation formulas, and state-specific matrices for Provident Fund (PF), Employee State Insurance (ESI), Professional Tax (PT), Tax Deducted at Source (TDS), and Labour Welfare Fund (LWF).
+- Paths are repository-relative (`apps/web/src/...`), not absolute.
+- "Tenant" is the customer organisation; "platform" is the SaaS operator plane.
+- Money is stored as integer **paise** at rest in payment tables and integer **rupees** in payroll amounts; the document that covers the table says which.
+- Endpoint lists name the file path, so a rename is easy to spot.
+- `doc/tool-results/` is scratch output from audit runs (screenshots, raw command dumps), not documentation. Nothing links to it and it can be cleared at any time.
 
-### 4. Security & Access Control
-- **[Security Architecture (SECURITY.md)](./SECURITY.md)**  
-  Outlines the multi-tenant threat model, role-based access control (RBAC: `PLATFORM_ADMIN`, `SUPER_ADMIN`, `HR_ADMIN`, `PAYROLL_ADMIN`, `MANAGER`, `EMPLOYEE`), session security, CSRF protection, and audit logging.
+## Instructions for coding agents
 
-### 5. UI & Design System
-- **[UI Design System (UI_DESIGN_SYSTEM.md)](./UI_DESIGN_SYSTEM.md)**  
-  Specifies the visual language, color tokens, typography, Radix/shadcn-based UI components, responsive behavior across mobile and desktop, and accessibility criteria (WCAG 2.1 AA).
+`AGENTS.md` at the repository root carries repo-wide rules and the command table;
+`apps/web/AGENTS.md` adds the schema, API and component conventions for the web app.
+Both point back here rather than duplicating these documents.
 
-### 6. Project Planning & Execution
-- **[Implementation Roadmap (IMPLEMENTATION_ROADMAP.md)](./IMPLEMENTATION_ROADMAP.md)**  
-  Tracks the 7 implementation phases from foundational tenancy to enterprise production readiness.
-- **[Task Execution Checklist (TASKS.md)](./TASKS.md)**  
-  Maintains step-by-step task logs, completed implementation details, and verification results across all application features.
+## Keeping these documents honest
+
+Several documents carry claims that a test enforces: model/field parity between the two Prisma schemas, presence of every `tenantId` model in `TENANT_OWNED_MODELS`, absence of `JSON.parse` in routes, the permission→module map, and pricing arithmetic. `apps/web/tests/implicit-contracts.test.ts` is the fastest way to find out that a code change invalidated a document.

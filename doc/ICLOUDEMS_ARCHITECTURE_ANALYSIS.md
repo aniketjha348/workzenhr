@@ -1,8 +1,8 @@
 # Architectural Analysis: iCloudEMS Multi-Tenant Architecture & WorkZenHR Adoption
 
-> **Document Version:** 1.0  
-> **Status:** Production Reference  
-> **Focus:** Multi-tenancy, Dynamic Subdomains, White-Label Branding, RBAC Separation, and OTP Authentication Architecture
+> **Document Version:** 1.1  
+> **Status:** Reference analysis - iCloudEMS is an external product, described here as a comparison point, not as a dependency. WorkZenHR sections describe the current tree.  
+> **Focus:** Multi-tenancy, dynamic subdomains, white-label branding, RBAC separation and OTP authentication
 
 ---
 
@@ -56,10 +56,10 @@ flowchart TD
 
 1. **DNS Level:** A wildcard `CNAME` record (`*.workzenhr.in`) or `A` record points directly to the ingress load balancer.
 2. **Reverse Proxy (Caddy / ALB):** The reverse proxy terminates TLS with a wildcard certificate (`*.workzenhr.in` + `workzenhr.in`) and forwards the standard `Host`, `X-Forwarded-Host`, and `X-Forwarded-Proto` headers to Next.js.
-3. **Next.js Host Resolution:** Next.js middleware and server utilities (`src/lib/host.ts`) parse the host string:
+3. **Next.js Host Resolution:** `src/proxy.ts` handles the one redirect the host model needs (`/` to `/login` on admin and tenant hosts); `src/lib/host.ts` (`classifyHost`) parses the host string for everything else:
    - If hostname matches `workzenhr.in` or `localhost:3000`, route to the public landing page.
    - If hostname matches `admin.workzenhr.in` or `admin.localhost:3000`, route to platform console.
-   - Otherwise, extract the subdomain token (`tokens[0]`), query the tenant record from SQLite/PostgreSQL, and bind the tenant context to the request.
+   - Otherwise, extract the subdomain token (`tokens[0]`), resolve the tenant through the platform (bypass-RLS) client - PostgreSQL in production, SQLite in dev and tests - and bind the tenant context to the request via `runWithTenantContext`.
 
 ---
 
@@ -198,7 +198,7 @@ To allow seamless navigation between apex marketing, platform admin, and tenant 
    - `HttpOnly`: Prevents JavaScript XSS access to session tokens.
    - `Secure`: Transmitted exclusively over TLS/HTTPS.
    - `SameSite=Lax`: Defends against Cross-Site Request Forgery (CSRF) while allowing normal link navigation.
-3. **Session Payload:** The session stores the authenticated `userId`, `tenantId`, `role`, and `email`, allowing server-side middleware to instantly authorize requests across all subdomains.
+3. **Session Payload:** The cookie carries an opaque random token, not a JWT. The session row (`AuthSession`) holds `userId`, `tenantId`, `role` and expiry, so revocation is immediate and the role is never taken from the client. Every request resolves it in `getAuth()` before any handler runs.
 
 ---
 
@@ -228,10 +228,10 @@ The following matrix summarizes how iCloudEMS and WorkZenHR solve core enterpris
 | **Multi-Tenancy Strategy** | Shared Application, Subdomain Routing | Shared Next.js 16 Monolith, Host Header Subdomain Routing |
 | **Database Isolation** | Multi-schema / Shared DB with Institute ID | Shared Database with `tenantId` Row Scoping + PostgreSQL RLS |
 | **Subdomain Ingress** | `<institution>.icloudems.com` | `<tenant>.workzenhr.in` |
-| **Branding Engine** | Dynamic institutional crest, colors, banners | Dynamic CSS variable theming, custom logo endpoints, tenant headers |
+| **Branding Engine** | Dynamic institutional crest, colors, banners | Tenant `branding` JSON (`logoText`, `accent`) surfaced in the tenant header and settings; no per-tenant CSS variables or logo upload yet |
 | **Authentication Modes** | Password + Mobile/Email OTP | Password + Mobile/Email OTP (dual-mode tabs) |
-| **IAM Core** | Keycloak / Custom IAM server | Integrated Next.js Auth Gateway with Webhook & JWT session cookies |
-| **Mobile Access** | Dedicated Native App (`iCloudEMSV2`) | Mobile-responsive PWA + Next.js responsive Tailwind interface |
+| **IAM Core** | Keycloak / Custom IAM server | First-party auth in the app: scrypt passwords, DB-backed sessions, hashed OTP codes, no external IdP |
+| **Mobile Access** | Dedicated Native App (`iCloudEMSV2`) | Dedicated Expo/React Native ESS app (`apps/mobile`) plus a responsive web workspace |
 | **Statutory Rules** | University UGC / AICTE examination rules | Indian statutory payroll rules (PF, ESI, PT, TDS, Gratuity, LWF) |
 
 ---

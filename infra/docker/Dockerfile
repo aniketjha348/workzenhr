@@ -16,8 +16,8 @@
 # ------------------------------------------------------------------------------
 FROM node:22.14.0-alpine AS base
 
-# Install libc6-compat and openssl for Prisma query engine on Alpine Linux
-RUN apk add --no-cache libc6-compat openssl curl
+# Install libc6-compat and openssl for Prisma's query engine on Alpine.
+RUN apk add --no-cache libc6-compat openssl
 
 # Install Bun binary directly from official image (fast, zero npm overhead)
 COPY --from=oven/bun:1.4.4-alpine /usr/local/bin/bun /usr/local/bin/bun
@@ -86,24 +86,36 @@ RUN cp ./prisma/schema.postgres.prisma ./prisma/schema.prisma
 RUN --mount=type=cache,target=/app/.next/cache \
     bunx next build
 
-# Ensure static files and public directory are copied into standalone directory
+# Ensure static files and public directory are copied into standalone directory,
+# and prune the Prisma WASM engines. @prisma/client/runtime ships one
+# base64-encoded engine per database vendor (sqlite, mysql, sqlserver,
+# cockroachdb, postgresql) as both .js and .mjs - ~29 MB this server never
+# loads, because a Node runtime uses .prisma/client/libquery_engine-*.so.node.
+# Pruning here (not in the runner) is what actually shrinks the image: a
+# delete in a later layer only adds a whiteout.
 RUN mkdir -p .next/standalone/.next && \
     cp -r .next/static .next/standalone/.next/ && \
-    cp -r public .next/standalone/
+    cp -r public .next/standalone/ && \
+    rm -f .next/standalone/node_modules/@prisma/client/runtime/query_engine_bg.*
 
-# Background worker bundle: a second process from the SAME source, run against
-# the same node_modules as the web container. Prisma/bullmq/ioredis stay
-# external so they resolve from the runtime image instead of being bundled twice.
+# Background worker bundle: a second process from the SAME source. Everything
+# the worker needs is inlined except @prisma/client (engine binary + generated
+# code, which lives in the standalone output). Keeping bullmq/ioredis external
+# looked smaller but shipped them without their transitive deps (tslib,
+# cron-parser, msgpackr, uuid), so `node worker.mjs` died with MODULE_NOT_FOUND.
 RUN bun build src/worker.ts --target=node --outfile=dist/worker.mjs \
-    --external @prisma/client --external bullmq --external ioredis --external pg
-
-
+    --external @prisma/client
 
 # ------------------------------------------------------------------------------
 # 4. Runner - Minimal secure production runtime image
 # ------------------------------------------------------------------------------
 FROM node:22.14.0-alpine AS runner
 WORKDIR /app
+
+LABEL org.opencontainers.image.title="WorkZenHR" \
+      org.opencontainers.image.description="Multi-tenant HRMS: Next.js standalone server plus payroll worker" \
+      org.opencontainers.image.source="https://workzenhr.in" \
+      org.opencontainers.image.licenses="Proprietary"
 
 # Install libc6-compat and openssl for Prisma query engine on Alpine, plus curl for health checks
 RUN apk add --no-cache libc6-compat openssl curl
@@ -117,9 +129,8 @@ ENV HOSTNAME="0.0.0.0"
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-# Copy entrypoint script
-COPY infra/docker/entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+# Copy entrypoint script (mode set at copy time: no extra layer)
+COPY --chmod=755 infra/docker/entrypoint.sh /app/entrypoint.sh
 
 # Copy standalone build output and static assets
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
@@ -131,21 +142,23 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/dist/worker.mjs ./worker.mjs
 # Generated Prisma client and runtime dependencies are included in standalone output.
 
-# Writable storage for explicit local-development document fallback
-RUN mkdir -p /app/db/storage /app/apps/web/db/storage && chown -R nextjs:nodejs /app/db /app/apps/web/db
+# Writable paths for the unprivileged user: the local document fallback and
+# Next's own cache (image optimization + ISR write to .next/cache; without
+# this the first optimized image request fails with EACCES).
+RUN mkdir -p /app/db/storage /app/apps/web/db/storage /app/.next/cache && \
+    chown -R nextjs:nodejs /app/db /app/apps/web/db /app/.next/cache
 
 # Drop root privileges
-# Queue client libraries used by the worker entrypoint (pure JS).
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/bullmq ./node_modules/bullmq
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/ioredis ./node_modules/ioredis
-
 USER nextjs
 
 EXPOSE 3000
 
-# Container healthcheck — public liveness endpoint (no auth required)
+# Container healthcheck - public liveness endpoint (no auth required).
+# Uses Node's own fetch so the probe does not depend on curl surviving in the
+# base image; 127.0.0.1 is explicit because localhost can resolve to ::1 while
+# the server listens on 0.0.0.0 (IPv4 only). Verified: exit 0 on 200, 1 on 503.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD curl -f http://localhost:3000/api/v1/platform/health || exit 1
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/v1/platform/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # Launch through entrypoint
 ENTRYPOINT ["/app/entrypoint.sh"]

@@ -1,9 +1,12 @@
 # WorkZenHR — UI Design System
 
 Applies to all three surfaces (marketing, platform console, tenant HRMS).
-Reference implementation: `apps/web/src/components/hrms/primitives.tsx`,
-`apps/web/src/app/globals.css`, and the shadcn/radix primitives in `apps/web/src/components/ui/*`.
-Mobile reference: `apps/mobile/src/screens/*` (React Native StyleSheet tokens mirror these values).
+Reference implementation: `apps/web/src/components/hrms/primitives.tsx` (barrel over
+`components/hrms/primitives/*`), `apps/web/src/app/globals.css` (the only token
+source), and the shadcn/radix primitives in `apps/web/src/components/ui/*`.
+Mobile reference: `apps/mobile/src/screens/*` (React Native StyleSheet tokens mirror
+these values); shared tokens live in `login-screen.styles.ts` and
+`home-screen.styles.ts`.
 
 ## 1. Design Principles
 
@@ -47,9 +50,9 @@ figures. Scale:
 |---|---|---|
 | `--background` / `--foreground` | white / near-black (oklch neutrals) | Page canvas |
 | `--primary` | oklch(0.508 0.118 165) | Buttons, links, focus ring, active nav |
-| `--border` / `--input` | oklch(0.922 0 0) | Card/table borders, inputs |
-| `--muted-foreground` | oklch(0.556 0 0) | Secondary text |
-| `--destructive` | rose scale (oklch 0.577 0.245 27.325) | Destructive buttons, errors |
+| `--border` / `--input` | oklch(0.923 0.003 48.717) | Card/table borders, inputs |
+| `--muted-foreground` | oklch(0.49 0.012 58) | Secondary text |
+| `--destructive` | rose (oklch 0.586 0.253 17.585) | Destructive buttons, errors |
 | stone-50/100/200 | Tailwind stone | Table header bg, row borders, card borders |
 | emerald-50/700 | Tailwind emerald | Positive tone (StatCard icons, success badges) |
 | amber-50/700, rose-50/700 | Tailwind amber/rose | Warning/danger tones |
@@ -141,8 +144,8 @@ row consistent with the app's hairline aesthetic.
 - **Focus rings**: global `outline-ring/50` on interactive elements with the
   emerald `--ring` token — visible keyboard focus everywhere.
 - **Contrast**: stone-900 on white and white on emerald-700 body pairs meet
-  WCAG AA; muted text (oklch 0.556) is reserved for secondary strings at
-  readable sizes.
+  WCAG AA; muted text (`--muted-foreground`, oklch 0.49 0.012 58) is reserved for
+  secondary strings at readable sizes.
 - **Keyboard**: native button/input semantics, radix primitives ship focus
   management for dialogs/menus; table sort headers are clickable with hover
   cues and arrow indicators (icon + direction) rather than color alone.

@@ -224,15 +224,15 @@ resource "aws_elasticache_subnet_group" "redis" {
 }
 
 resource "aws_elasticache_cluster" "redis" {
-  cluster_id         = "${var.project_name}-${var.environment}-redis"
-  engine             = "redis"
-  engine_version     = "7.1"
-  node_type          = "cache.t4g.micro"
-  num_cache_nodes    = 1
+  cluster_id           = "${var.project_name}-${var.environment}-redis"
+  engine               = "redis"
+  engine_version       = "7.1"
+  node_type            = "cache.t4g.micro"
+  num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
-  subnet_group_name  = aws_elasticache_subnet_group.redis.name
-  security_group_ids = [aws_security_group.redis.id]
-  port               = 6379
+  subnet_group_name    = aws_elasticache_subnet_group.redis.name
+  security_group_ids   = [aws_security_group.redis.id]
+  port                 = 6379
 
   tags = {
     Name = "${var.project_name}-${var.environment}-redis"
@@ -275,6 +275,59 @@ resource "aws_s3_bucket_public_access_block" "documents" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+# Deny every request that is not HTTPS. The app only ever talks to S3 over TLS,
+# so this closes the one plaintext path to payslips and employee documents.
+resource "aws_s3_bucket_policy" "documents_tls_only" {
+  bucket     = aws_s3_bucket.documents.id
+  depends_on = [aws_s3_bucket_public_access_block.documents]
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource = [
+        aws_s3_bucket.documents.arn,
+        "${aws_s3_bucket.documents.arn}/*"
+      ]
+      Condition = {
+        Bool = { "aws:SecureTransport" = "false" }
+      }
+    }]
+  })
+}
+
+# Uploads are presigned PUTs: a browser that abandons an upload leaves parts
+# behind forever, and every version of every payslip is retained. Both are
+# unbounded growth on a bucket nobody watches.
+resource "aws_s3_bucket_lifecycle_configuration" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  rule {
+    id     = "abort-incomplete-multipart"
+    status = "Enabled"
+
+    filter {}
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+  }
 }
 
 # RDS PostgreSQL - REMOVED (using Supabase for PostgreSQL)
@@ -495,6 +548,12 @@ resource "aws_ecs_task_definition" "app" {
           value = "true"
         },
         {
+          # One ALB in front of the task: without this every rate limit keys on
+          # the ALB's private address and one client exhausts the bucket for all.
+          name  = "TRUSTED_PROXY_HOPS"
+          value = "1"
+        },
+        {
           name  = "S3_BUCKET_NAME"
           value = aws_s3_bucket.documents.id
         },
@@ -550,6 +609,9 @@ resource "aws_ecs_task_definition" "app" {
       image     = var.app_image
       essential = false
       command   = ["node", "/app/worker.mjs"]
+      # SIGTERM drains the queue, but a run in flight needs longer than the 30s
+      # default before ECS escalates to SIGKILL and strands it IN_PROGRESS.
+      stopTimeout = 60
       restartPolicy = {
         enabled          = true
         ignoredExitCodes = []
@@ -644,6 +706,10 @@ resource "aws_lb" "main" {
 
   enable_deletion_protection = var.environment == "production" ? true : false
 
+  # Drop malformed/duplicated headers at the edge instead of forwarding them
+  # (request-smuggling hardening; AWS default keeps them).
+  drop_invalid_header_fields = true
+
   tags = {
     Name = "${var.project_name}-${var.environment}-alb"
   }
@@ -658,16 +724,16 @@ resource "aws_lb_target_group" "app" {
   target_type = "ip"
 
   # Replaced targets drain in 30s instead of the 300s default; cuts ~4.5min/rollout.
-  deregistration_delay {
-    timeout_seconds = 30
-  }
+  # Attribute, not a block: `deregistration_delay { ... }` fails validate.
+  deregistration_delay = 30
 
   health_check {
-    enabled             = true
-    path                = "/api/v1/platform/health"
-    port                = tostring(var.app_port)
-    protocol            = "HTTP"
-    matcher             = "200-399"
+    enabled  = true
+    path     = "/api/v1/platform/health"
+    port     = tostring(var.app_port)
+    protocol = "HTTP"
+    # The health route answers 200. A 3xx here means the app is misrouting, not healthy.
+    matcher             = "200"
     interval            = 30
     timeout             = 5
     healthy_threshold   = 2
@@ -778,4 +844,82 @@ resource "aws_appautoscaling_policy" "web_cpu" {
     scale_out_cooldown = 60
     scale_in_cooldown  = 300
   }
+}
+
+# ------------------------------------------------------------------------------
+# Opt-in alerting. There is no alarm by default because an alarm without an
+# action is decoration; set alarm_email and the three failure modes that page
+# someone (edge 5xx, app 5xx, tasks failing health checks) get an SNS topic.
+# ------------------------------------------------------------------------------
+locals {
+  alarms_enabled = var.alarm_email == "" ? 0 : 1
+}
+
+resource "aws_sns_topic" "alerts" {
+  count = local.alarms_enabled
+  name  = "${var.project_name}-${var.environment}-alerts"
+}
+
+resource "aws_sns_topic_subscription" "alerts_email" {
+  count     = local.alarms_enabled
+  topic_arn = aws_sns_topic.alerts[0].arn
+  protocol  = "email"
+  endpoint  = var.alarm_email
+}
+
+resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
+  count               = local.alarms_enabled
+  alarm_name          = "${var.project_name}-${var.environment}-alb-5xx"
+  alarm_description   = "The load balancer returned 5xx: nothing is answering on 443."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "HTTPCode_ELB_5XX_Count"
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 5
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions          = { LoadBalancer = aws_lb.main.arn_suffix }
+  alarm_actions       = [aws_sns_topic.alerts[0].arn]
+  ok_actions          = [aws_sns_topic.alerts[0].arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "target_5xx" {
+  count               = local.alarms_enabled
+  alarm_name          = "${var.project_name}-${var.environment}-app-5xx"
+  alarm_description   = "The Next.js server answered 5xx: check the web container log group."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "HTTPCode_Target_5XX_Count"
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 5
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions = {
+    LoadBalancer = aws_lb.main.arn_suffix
+    TargetGroup  = aws_lb_target_group.app.arn_suffix
+  }
+  alarm_actions = [aws_sns_topic.alerts[0].arn]
+  ok_actions    = [aws_sns_topic.alerts[0].arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
+  count               = local.alarms_enabled
+  alarm_name          = "${var.project_name}-${var.environment}-unhealthy-tasks"
+  alarm_description   = "Every task is failing the health check; the service is down."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "UnHealthyHostCount"
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions = {
+    LoadBalancer = aws_lb.main.arn_suffix
+    TargetGroup  = aws_lb_target_group.app.arn_suffix
+  }
+  alarm_actions = [aws_sns_topic.alerts[0].arn]
+  ok_actions    = [aws_sns_topic.alerts[0].arn]
 }

@@ -1,3 +1,11 @@
+# Shared log policy: without this the json-file driver grows without limit and
+# eventually fills the host disk (a classic self-inflicted outage).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   migrate:
     build:
@@ -12,6 +20,7 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+    logging: *default-logging
     networks:
       - workzen_network
 
@@ -35,9 +44,22 @@ services:
         NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-false}
     container_name: workzen_web
     restart: unless-stopped
+    # Give in-flight requests time to finish on redeploy.
+    stop_grace_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2048M
     ports:
       - "127.0.0.1:3000:3000"
     environment:
+      # NODE_ENV is baked into the server bundle at build time: setting it here
+      # does not turn the production checks off. Those checks (src/instrumentation.ts)
+      # refuse RAZORPAY_MOCK=true / OTP_DEMO_MODE=true outright, so both default
+      # to empty here - empty skips the Razorpay key requirement instead of
+      # tripping it.
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
@@ -54,13 +76,37 @@ services:
       - AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE:-false}
       - SESSION_SECRET=${SESSION_SECRET:?set SESSION_SECRET in infra/docker/.env}
       - ALLOW_LOCAL_DOCUMENT_STORAGE=${ALLOW_LOCAL_DOCUMENT_STORAGE:-false}
-      # Explicit mock payments for local demos (no real Razorpay keys).
-      - RAZORPAY_MOCK=${RAZORPAY_MOCK:-false}
-      # Explicit demo OTP exposure for local deployments without SMTP/SMS.
-      - OTP_DEMO_MODE=${OTP_DEMO_MODE:-false}
+      # Not "true": production refuses mocks. Not "false" either: that value
+      # makes the Razorpay trio mandatory. Empty skips the check, and checkout
+      # simply reports itself unconfigured at runtime.
+      - RAZORPAY_MOCK=${RAZORPAY_MOCK:-}
+      - OTP_DEMO_MODE=${OTP_DEMO_MODE:-}
       - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
       - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
       - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
+      - NEXT_PUBLIC_RAZORPAY_KEY_ID=${NEXT_PUBLIC_RAZORPAY_KEY_ID:-}
+      # Document storage. Leaving S3_BUCKET_NAME empty only boots when
+      # ALLOW_LOCAL_DOCUMENT_STORAGE=true (development).
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - S3_REGION=${S3_REGION:-ap-south-1}
+      - S3_ENDPOINT=${S3_ENDPOINT:-}
+      # OTP delivery (SES). OTP_DEMO_MODE=true is the local fallback.
+      - OTP_AWS_SES_REGION=${OTP_AWS_SES_REGION:-}
+      - OTP_SES_FROM=${OTP_SES_FROM:-}
+      - OTP_AWS_PHONE_REGION=${OTP_AWS_PHONE_REGION:-}
+      - OTP_PHONE_NUMBER_TO_POOL=${OTP_PHONE_NUMBER_TO_POOL:-}
+      # SMTP (invites, payslip mail). Optional: mail is skipped when unset.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_SECURE=${SMTP_SECURE:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      # Shared secret for the maintenance/cron endpoint; empty disables it.
+      - CRON_SECRET=${CRON_SECRET:-}
+      # Number of trusted proxies in front of the app. Behind Caddy: 1.
+      - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-0}
+      - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +142,15 @@ services:
         NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-false}
     container_name: workzen_worker
     restart: unless-stopped
+    # A payroll run is one long transaction; 30s SIGTERM handling would kill it
+    # mid-flight and leave the run IN_PROGRESS. Docker allows up to 120s here.
+    stop_grace_period: 60s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
     entrypoint: ["node", "/app/worker.mjs"]
     environment:
       - NODE_ENV=production
@@ -106,6 +161,18 @@ services:
       - PLATFORM_DATABASE_URL=postgresql://${POSTGRES_USER:-workzen_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}@postgres:5432/${POSTGRES_DB:-workzen_production}?schema=public&connection_limit=10&pool_timeout=15
       - REDIS_URL=redis://redis:6379
       - SESSION_SECRET=${SESSION_SECRET:?set SESSION_SECRET in infra/docker/.env}
+      # Payslip PDFs are uploaded by the job, not by the request thread.
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - S3_REGION=${S3_REGION:-ap-south-1}
+      - S3_ENDPOINT=${S3_ENDPOINT:-}
+      - ALLOW_LOCAL_DOCUMENT_STORAGE=${ALLOW_LOCAL_DOCUMENT_STORAGE:-false}
+      # Payslip emails leave from the worker, not the web process.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_SECURE=${SMTP_SECURE:-}
+      - SMTP_FROM=${SMTP_FROM:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,6 +189,16 @@ services:
     image: postgres:16-alpine
     container_name: workzen_postgres
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2048M
+    # Both Prisma pools (web 2x30, worker 2x10) plus psql sessions exceed the
+    # stock max_connections=100. shm_size keeps parallel sort/hash from failing.
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    shm_size: "256mb"
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-workzen_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/docker/.env}
@@ -152,6 +229,12 @@ services:
     image: redis:7-alpine
     container_name: workzen_redis
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis_data:/data
@@ -172,6 +255,12 @@ services:
     image: caddy:2-alpine
     container_name: workzen_caddy
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
     ports:
       - "80:80"
       - "443:443"
@@ -186,6 +275,13 @@ services:
         condition: service_healthy
     networks:
       - workzen_network
+    healthcheck:
+      # Parses the mounted Caddyfile; a typo fails `docker compose up` instead
+      # of leaving a container that runs but serves nothing.
+      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres_data:

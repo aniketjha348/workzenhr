@@ -23,7 +23,9 @@ Canonical tokens are in `apps/web/src/app/globals.css`:
 
 Semantic status colors are centralized in `apps/web/src/lib/client/format.ts` through `statusClass()`. Status presentation must use `StatusBadge`.
 
-`apps/web/src/components/common/themes/theme.css` defines a parallel `--wz-*` token set. It is not canonical for the authenticated HRMS. New product UI must not use it directly.
+`globals.css` is the only token source. There is no second theme file and no parallel `--wz-*` set; an earlier revision of the product carried one under `components/common/themes/`, and both that file and the directory are gone. Do not reintroduce a private palette.
+
+Dark mode: `.dark` overrides exist in `globals.css` and every token resolves through the same variables, but the product ships light-only and has no theme switch. Do not build UI that assumes a dark surface until that switch exists.
 
 ## Typography
 
@@ -50,10 +52,11 @@ Avoid introducing a second type scale.
 Canonical shared components:
 
 - `Button`, `Input`, `Label`, `Select`, `Dialog`, `Table`, `Skeleton`, `Switch`, `Badge`, `Card` from `components/ui`.
-- `PageHeader`, `StatCard`, `StatusBadge`, `DataTable`, `EmptyState`, `ErrorState`, `LoadingRows`, `ConfirmDialog`, `Avatar` from `components/hrms/primitives`.
-- `InsightCard` for dashboard metric cards.
-- `TenantTopbar` and grouped sidebar in `tenant-app.tsx` for workspace chrome.
-- `CommandPalette` for global workspace search.
+- `PageHeader`, `StatCard`, `StatusBadge`, `DataTable`, `EmptyState`, `ErrorState`, `LoadingRows`, `ConfirmDialog`, `Avatar`, `Reveal` from `components/hrms/primitives` (a barrel over `primitives/*.tsx`, so both the folder import and the barrel path work).
+- `InsightCard` (`components/hrms/tenant-dashboard/insight-card.tsx`) for dashboard metric cards.
+- `TenantTopbar` and the grouped sidebar inside `tenant-app.tsx` for workspace chrome.
+- `CommandPalette` (`components/hrms/tenant-app/command-palette.tsx`) for global workspace search.
+- `Spinner` (`components/hrms/spinner.tsx`) for the boot screen while the session resolves.
 
 Rules:
 

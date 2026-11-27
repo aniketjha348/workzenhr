@@ -1,181 +1,143 @@
-# WorkZenHR — Multi-Tenancy Design
+# WorkZenHR — Multi-Tenancy
 
-## 1. Tenancy Model
+## 1. Tenancy model
 
-**Shared database, shared schema with `tenantId` scoping.** Every tenant-owned
-table carries a `tenantId` column; natural keys are made tenant-relative with
-composite uniques; application queries are always scoped by the server-resolved
-session tenant.
+**Shared database, shared schema, `tenantId` scoping.** Every tenant-owned table carries `tenantId`; natural keys are made tenant-relative with composite uniques; every query is scoped by the tenant resolved from the server-side session. PostgreSQL row-level security adds a structural backstop in production.
 
-### Why not schema-per-tenant (or database-per-tenant)
+### Why not schema-per-tenant
 
-| Criterion | Shared schema | Schema-per-tenant |
+| Criterion | Shared schema (chosen) | Schema-per-tenant |
 |---|---|---|
-| Migrations | One migration applies to all tenants instantly | N schemas to migrate per release |
-| Cross-tenant platform analytics (MRR, employee counts, growth) | Simple aggregates | Cross-schema UNION queries or ETL |
-| Connection pool / resource profile | Single pool | Pool or search_path juggling per request |
-| Backup / restore of one tenant | Row-level export via tenantId | Cleaner (schema dump) |
-| Isolation strength | Application-enforced + composite uniques (+ RLS in production) | Structural (schema boundary) |
-| Fit for the product | Hundreds-to-thousands of small/mid tenants, frequent releases | Better for few large, compliance-heavy tenants |
+| Migrations | One migration applies to every tenant at once | N schemas per release |
+| Platform analytics (MRR, headcount, churn) | Plain aggregates | Cross-schema UNIONs or ETL |
+| Connection pooling | One pool | `search_path` juggling per request |
+| Per-tenant export | `where: { tenantId }` | Cleaner (schema dump) |
+| Isolation | App guard + composite uniques + RLS | Structural |
+| Fits | Many small/mid tenants, frequent releases | Few large compliance-heavy tenants |
 
-The product targets many small/mid organizations with rapid iteration and needs
-rich platform-level analytics over all tenants, so shared schema wins. The
-isolation gap versus schema-per-tenant is closed with four enforcement layers
-(section 5) and, in production, PostgreSQL row-level security as a fifth.
+The product targets many small and mid-sized Indian employers and needs cross-tenant analytics in the operator console, so shared schema wins. The isolation gap is closed with five layers (§6).
 
-## 2. Tenant Identity
+---
 
-- `Tenant.slug` is the human-facing identity (`acme`, `technova`, `northwind` in
-  the demo seed) and becomes `{slug}.workzenhr.io` in production.
-- `Tenant.customDomain` is reserved for vanity domains (path in section 6).
-- Internally, every row references the opaque `Tenant.id` (cuid); slugs are
-  never stored on tenant-owned rows (only the platform audit log references
-  `tenantSlug` for readability).
+## 2. Tenant identity
 
-## 3. Provisioning Flow
+- `Tenant.slug` is the human-facing identity and becomes `{slug}.<root domain>` (`acme.workzenhr.in`). Validated by `validateSlug()` in `src/lib/server/provisioning.ts`: `^[a-z0-9][a-z0-9-]{1,29}$`, no consecutive hyphens, and not in `RESERVED_SLUGS` (`www`, `admin`, `api`, `app`, `platform`, `support`, `mail`, `blog`, `status`, `docs`, `help`, `auth`, `cdn`, `assets`, `static`, `demo`, `test`, `root`, `workzenhr`).
+- Internally every row references the opaque `Tenant.id` (cuid). Slugs are never stored on tenant-owned rows; `PlatformAuditLog` records `tenantSlug` purely for human readability.
+- `Tenant.customDomain` exists and is editable, but **host resolution does not yet map arbitrary domains to a tenant** — `classifyHost()` is a pure function over the configured root domain and does not consult the database. Custom domains require wiring at the edge (TLS + `Host` rewrite) before they work. Treat the field as reserved.
 
-Used by both self-signup (`POST /api/v1/auth/signup`) and platform creation
-(`POST /api/v1/platform/tenants`) — one shared, transactional, idempotent
-implementation (`src/lib/server/provisioning.ts`).
+---
 
-1. **Slug validation**: `^[a-z0-9][a-z0-9-]{1,29}$`, no consecutive hyphens,
-   max 30 chars. Reserved subdomains rejected: www, admin, api, app, platform,
-   support, mail, blog, status, docs, help, auth, cdn, assets, static, demo,
-   test, root, workzenhr.
-2. **Availability check**: unique lookup on `Tenant.slug`; the UI also calls
-   `GET /api/v1/auth/slugs/[slug]` for live feedback.
-3. **Plan validation**: plan code must exist and be active.
-4. **Transactional creation** (`db.$transaction`):
-   - duplicate-slug check inside the transaction (race defense);
-   - create Tenant (TRIALING on trial, else ACTIVE) with branding
-     (`{logoText, accent: "emerald"}`);
-   - create TenantSetting (8h work day, MON-FRI, APRIL fiscal start, employee
-     code prefix from slug);
-   - create Subscription (TRIALING/ACTIVE, trialEndsAt from plan.trialDays);
-   - create OWNER TenantUser (scrypt-hashed password, ACTIVE);
-   - seed defaults so the workspace is usable immediately: leave types
-     EL (15) / CL (12) / SL (10) / LWP (0, unpaid), shift "General 9-6"
-     (45 min break, 15 min grace), statutory PayrollRules EPF / ESI / PT / TDS
-     (versioned, effectiveFrom fiscal-year start, TDS disabled by default),
-     welcome announcement, `workspace.provisioned` audit row.
-5. **Failure handling**: any failure rolls back the whole transaction; unique
-   constraint violation (P2002) maps to a friendly 409 `SLUG_TAKEN`.
-6. **Completion**: signup path auto-logs the owner in; platform path writes the
-   `tenant.created` platform audit entry.
+## 3. Host resolution
 
-**Idempotency**: the unique slug is the idempotency key. Retrying provisioning
-with the same slug cannot create a second workspace — it aborts (in-transaction
-check) or conflicts (P2002 -> 409).
+`apps/web/src/lib/host.ts` is the single classifier used by pages, the proxy, the API guards and the browser.
 
-## 4. Tenant Lifecycle
-
-```
-                 signup / create (trial)
-                        |
-                        v
-                    TRIALING ---> (PAID payment recorded) ---> ACTIVE
-                        |                                        |
-             (platform suspend)                    (platform suspend)
-                        v                                        v
-                    SUSPENDED  <-------------------------------  |
-                        |                                        |
-                  (activate) ---> ACTIVE                        |
-                        |                                        |
-                  (soft delete: DELETED, deletedAt set)
-                        |
-                  (restore) ---> SUSPENDED  ---> (activate) ---> ACTIVE
-```
-
-| Transition | Trigger | Effects |
+| Host | Kind | Surface |
 |---|---|---|
-| TRIALING -> ACTIVE | Payment recorded as PAID (auto-settles subscription) or subscription renewed | renewsAt set; users regain/keep access |
-| ACTIVE -> SUSPENDED | Platform admin `suspend` | All tenant sessions deleted immediately; logins blocked (getAuth returns null) |
-| SUSPENDED -> ACTIVE | Platform admin `activate` | Access restored; users log in again |
-| ACTIVE/SUSPENDED -> DELETED | Soft delete | `deletedAt` set; excluded from platform lists/aggregates; hidden from tenant queries |
-| DELETED -> SUSPENDED | Platform admin `restore` | Returns as SUSPENDED; admin activates deliberately |
+| `localhost`, `127.0.0.1`, `www.localhost`, `<root>`, `www.<root>` | `www` | Marketing, auth, signup, legal |
+| `admin.localhost`, `admin.<root>` | `admin` | Platform console |
+| `{slug}.localhost`, `{slug}.<root>` | `tenant` | Tenant workspace |
+| reserved subdomain (`api`, `mail`, `ftp`, `ns1`, `ns2`, …) | `invalid` | Rejected |
+| anything else | `invalid` | Rejected |
 
-Guard rails: cannot suspend a deleted tenant; cannot activate a deleted tenant
-(restore first); restoring always lands in SUSPENDED, never silently ACTIVE.
+`ROOT_HOST` and `PORT_SUFFIX` are derived from `NEXT_PUBLIC_APP_ROOT_DOMAIN`, so `localhost:3000` and `workzenhr.in` run identical logic — no DNS needed for local development.
 
-## 5. Session Binding and Isolation Enforcement
+### 3.1 The legacy virtual-host header
 
-**Session binding**: a tenant session is bound to one `TenantUser`, and the
-tenant context (`tenant.id`, `slug`, `name`, `status`, `branding`) is derived
-only from that user's record on every request (`getAuth`). The client never
-declares which tenant it belongs to; the optional `workspace` slug at login is
-verified against the user's actual tenant, not used to select it.
+`lib/client/api.ts` sends `x-workzenhr-host` so the browser can name the surface it believes it is on. In production that header is **ignored**: `server/auth.ts` reads it only when `NODE_ENV !== "production"` or `ALLOW_VIRTUAL_HOST_HEADER=true`, and `instrumentation.ts` refuses to boot production with that flag set. Outside development the real `Host` header is authoritative.
 
-Isolation is enforced in depth, so a single missed check does not leak data:
+Note this header has never been a security boundary — the tenant always comes from the session record. It exists so single-origin previews could exercise the subdomain model.
 
-1. **API guard** — `requireTenant` resolves identity and tenant from the session;
-   wrong surface or suspended tenant -> 401/403 before any logic.
-2. **Query scoping** — every tenant query embeds `tenantId: ctx.tenant.id`; id
-   lookups are scoped `findFirst` (foreign ids -> 404); bulk writes validate or
-   filter references against the tenant's own rows.
-3. **Composite uniques** — (tenantId, employeeCode/email/name/date/period...)
-   make cross-tenant key collisions impossible at the storage layer.
-4. **Spoofing guard** — `assertTenantMatch` rejects client-supplied tenant
-   identifiers that do not equal the session tenant (403 TENANT_MISMATCH).
-5. **(Production) PostgreSQL RLS** — `USING (tenant_id = current_setting('app.tenant_id')::text)`
-   policies as a database-level backstop (DATABASE_DESIGN.md).
+### 3.2 Server routing
 
-## 6. Production Subdomain Architecture
+`apps/web/src/proxy.ts` runs on the `/` matcher only: on a tenant or admin host it redirects `/` to `/login`, so marketing preloads never render on login-only surfaces. Everything else is ordinary App Router routing.
 
-- **DNS**: wildcard record `*.workzenhr.io` -> load balancer / Caddy. The apex
-  (`workzenhr.io`) serves marketing + login; each tenant workspace resolves as
-  `{tenant}.workzenhr.io`.
-- **TLS**: wildcard certificate `*.workzenhr.io`, provisioned and renewed
-  automatically by Caddy (or certbot + Nginx). Custom domains use per-host
-  certificates (Caddy handles issuance via ACME automatically).
-- **Resolution middleware** (Next.js `middleware.ts`, replaces hash routing):
+---
 
-```ts
-// middleware.ts — resolve tenant from hostname, keep API auth session-based
-import { NextRequest, NextResponse } from "next/server"
+## 4. Provisioning
 
-const RESERVED = new Set(["www", "app", "admin", "api", "auth", "workzenhr"])
+One transactional implementation (`src/lib/server/provisioning.ts`) serves both self-signup (`POST /api/v1/auth/signup`) and operator creation (`POST /api/v1/platform/tenants`).
 
-export function middleware(req: NextRequest) {
-  const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "")
-    .split(":")[0].toLowerCase()
-  const sub = host.endsWith(".workzenhr.io") ? host.slice(0, -".workzenhr.io".length) : null
-
-  const res = NextResponse.next()
-  if (sub && !RESERVED.has(sub)) {
-    // rewrite the SPA to the tenant surface; the API still derives tenantId
-    // ONLY from the session user record (see SECURITY.md / API_SPECIFICATION.md)
-    res.headers.set("x-tenant-slug", sub)
-    if (req.nextUrl.pathname === "/") {
-      return NextResponse.rewrite(new URL("/#app", req.url))
-    }
-  }
-  return res
-}
+```text
+1. validateSlug()                          -> 422 INVALID_SLUG
+2. plan lookup, must be active             -> 422 INVALID_PLAN
+3. db.$transaction:
+     duplicate slug check                  -> 409 SLUG_TAKEN
+     Tenant          status ACTIVE
+     TenantSetting   (8h day, Mon–Fri, April FY start, code prefix = slug)
+     Subscription    status ACTIVE, plan, billing cycle, seats
+     TenantUser      OWNER, scrypt password
+     LeaveTypes      EL 15 / CL 12 / SL 10 / LWP 0 (unpaid)
+     Shift           "General (9–6)", 45 min break, 15 min grace
+     PayrollRules    statutory set effective today (version 1 of each key)
+     Announcement    welcome message
+     TenantAuditLog  workspace.provisioned
+4. invalidate the slug-lookup cache
 ```
 
-  Note: `x-tenant-slug` is used purely for UX (pre-filling the workspace on the
-  login view). The API continues to ignore it for authorization —
-  `assertTenantMatch` compares any client-claimed slug with the session tenant,
-  so a forged host header cannot grant access to another workspace.
-- **Routing map**: apex hosts the marketing page + platform console (platform
-  console can additionally be locked to an internal host or VPN); tenant hosts
-  render the tenant HRMS surface directly (`app` root instead of `#/app`).
-- **Custom domain path**: tenant adds `CNAME {custom-domain} -> tenants.workzenhr.io`;
-  admin records the domain on the Tenant row; TLS issued per-domain by Caddy;
-  middleware matches host against `Tenant.customDomain` with the same
-  session-based authorization (no trust in the hostname itself).
+**Trial semantics.** `TRIAL_DAYS = 0` in `src/lib/plans.ts`, so self-serve signup is `ACTIVE` immediately. A trial only happens when an operator explicitly passes `trial: true` **and** the plan's `trialDays > 0` — `status: TRIALING` with `trialEndsAt` set.
 
-## 7. Operational Notes
+**Idempotency.** `Tenant.slug` is the idempotency key: the in-transaction duplicate check aborts, and a raced `P2002` maps to the same friendly `409 SLUG_TAKEN`.
 
-- **Suspend = kill switch**: suspending a tenant deletes its sessions
-  immediately; combined with getAuth's status check, access ends within one
-  request.
-- **Per-tenant config**: branding and workspace settings live on the Tenant /
-  TenantSetting rows; the SPA renders `branding.logoText` in shells, so white-
-  labeling requires no per-tenant deployments.
-- **Plan limits**: employee-count ceilings are enforced when assigning plans
-  (409 when the tenant exceeds the cap) and can be surfaced in the tenant UI via
-  the subscription status.
-- **Demo data**: the seed provisions acme, technova and northwind through the
-  same provisioning logic, which keeps the multi-tenant paths exercised in
-  development.
+---
+
+## 5. Lifecycle
+
+Two state machines run in parallel: the tenant (access) and the subscription (billing).
+
+```text
+tenant:        ACTIVE ──suspend──> SUSPENDED ──activate──> ACTIVE
+                  │                     │
+                  └──── soft delete ────> DELETED ──restore──> SUSPENDED
+
+subscription:  ACTIVE ──renewal missed──> PAST_DUE ──grace exhausted──> SUSPENDED tenant
+                  └── scheduled cancel ──> CANCELLED
+```
+
+| Transition | Trigger | Effect |
+|---|---|---|
+| `ACTIVE` → `SUSPENDED` | Operator `suspend`, or subscription grace exhausted | All tenant sessions deleted; `getAuth` returns null on the next request |
+| `SUSPENDED` → `ACTIVE` | Operator `activate` | Access restored; users sign in again |
+| → `DELETED` | Operator soft delete | `deletedAt` set; hidden from platform lists and tenant queries |
+| `DELETED` → `SUSPENDED` | Operator restore | Always lands in SUSPENDED, never silently ACTIVE |
+| `ACTIVE` → `PAST_DUE` | Renewal date passed | Grace window starts (`pastDueSince`) |
+| `PAST_DUE` → `ACTIVE` | Payment settles | Grace cleared |
+| `ACTIVE` → `CANCELLED` | Scheduled cancellation reached | Ends without suspension |
+
+Guard rails: a deleted tenant cannot be suspended or activated directly (restore first); suspension is a kill switch that takes effect within one request.
+
+The sweeper is `sweepSubscriptions()` in `src/lib/server/subscription-lifecycle.ts`, invoked by `POST /api/v1/platform/cron/maintenance` (authenticated with `x-cron-secret`, POST only, idempotent, safe to run every minute).
+
+---
+
+## 6. Isolation layers
+
+A single missed check must not leak data, so isolation is enforced five times:
+
+1. **API guard** — `requireTenant()` resolves identity *and* tenant from the session, verifies the session tenant matches the request host, and rejects the wrong surface or a suspended tenant before any logic runs.
+2. **Query scoping** — every tenant query embeds `tenantId: ctx.tenant.id`; id lookups use scoped `findFirst` (a foreign id is a 404, not a 403 that confirms existence); bulk writes validate references against the tenant's own rows.
+3. **Composite uniques** — `(tenantId, employeeCode)`, `(tenantId, email)`, `(tenantId, name)`, `(tenantId, employeeId, date)`, `(tenantId, employeeId, leaveTypeId, year)`, `(tenantId, period)`, `(tenantId, payrollRunId, employeeId)`, `(tenantId, key, version)`.
+4. **App-layer guard** — `TENANT_OWNED_MODELS` in `src/lib/db.ts` throws when a bulk operation on one of the 26 tenant models is issued without a `tenantId` scope.
+5. **PostgreSQL RLS** — `ENABLE` + `FORCE ROW LEVEL SECURITY` with a `tenant_isolation` policy keyed on `current_setting('app.tenant_id', true)`. Fail-closed: outside a tenant context the role sees **zero rows**. Requires the tenant plane to connect as a non-owner, non-superuser role — see [POSTGRES_RLS.md](POSTGRES_RLS.md).
+
+**Session binding.** A tenant session is bound to exactly one `TenantUser`. The workspace slug supplied at login is *verified against* that user's tenant (mismatch → `TENANT_MISMATCH`); it is never used to select the tenant.
+
+---
+
+## 7. Plans, modules and seat limits
+
+`src/lib/plans.ts` owns the contract:
+
+- **Modules** priced per employee/month: core 0, payroll 25, attendancePro 10, reports 10, recruitment 15, performance 15.
+- **Plans**: Starter ₹0 (core only, 10 employees), Professional ₹45/month or ₹450/year (core + payroll + attendancePro + reports, unlimited), Business ₹75/month (adds recruitment + performance).
+- **Enforcement** — `PERM_MODULE` maps a permission to a module; `requireTenant()` therefore answers `402 PLAN_MODULE_REQUIRED` (with the cheapest upgrade in the message) when the tenant's plan does not include it, and `503 MODULE_DISABLED` when a platform feature flag has killed the module. Employee-count ceilings are checked when a plan is assigned or seats are changed.
+- **Seat-based order amount** — `orderAmountForPlan()` computes `per-employee price × seats`, plus GST, **server-side**. A client-supplied amount is never trusted.
+
+---
+
+## 8. Operational notes
+
+- **Suspension is the kill switch** — sessions for the tenant are deleted immediately, and `getAuth` rejects suspended tenants on every subsequent request.
+- **Per-tenant branding** — `Tenant.branding` (JSON: `logoText`, `accent`) is rendered by the shell; white-labelling needs no per-tenant deployment.
+- **Tenant settings** — `TenantSetting.data` holds work hours, working days, fiscal year start, employee-code prefix and address.
+- **Demo data** — the seed provisions `acme` (ACTIVE, six role-scoped users), `technova` (TRIALING) and `northwind` (SUSPENDED) through the same code paths, which keeps multi-tenant behaviour exercised in development.
+- **Worker contexts** — every BullMQ job body runs inside `runWithTenantContext(tenantId, …)`; the orphan sweeper is the one deliberate cross-tenant job and enumerates tenants through `platformDb` before entering each tenant context.

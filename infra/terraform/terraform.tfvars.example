@@ -35,3 +35,7 @@ razorpay_webhook_secret_secret_arn = "arn:aws:secretsmanager:ap-south-1:12345678
 otp_ses_from             = "noreply@workzenhr.in"
 otp_phone_number_to_pool = ""
 
+# Optional alerting: leave empty for no alarms. With an address, an SNS topic and
+# three alarms (ALB 5xx, app 5xx, unhealthy tasks) are created and mailed here.
+alarm_email = ""
+

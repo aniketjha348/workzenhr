@@ -128,3 +128,9 @@ variable "otp_phone_number_to_pool" {
   type        = string
   default     = ""
 }
+
+variable "alarm_email" {
+  description = "Email for CloudWatch alarm notifications. Empty creates no alarms (an alarm without an action is decoration)."
+  type        = string
+  default     = ""
+}

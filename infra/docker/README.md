@@ -1,126 +1,146 @@
-# WorkZenHR Docker Infrastructure
+# Docker deployment
 
-This directory contains the production-ready Docker configuration for WorkZenHR multi-tenant HRMS.
+A six-service Compose stack and the production image it runs. Everything is built
+from the repository root, because the image needs `apps/web` and `infra/docker`
+together.
 
-## Architecture Overview
+## Services
 
-```
-                      Internet / Browser
-                              │
-               ┌──────────────┴──────────────┐
-               │    Port 80 / 443 (HTTP/S)   │
-                              ▼
-            ┌───────────────────────────────────┐
-            │         Caddy Reverse Proxy       │
-            │  - Automatic TLS / Let's Encrypt  │
-            │  - Wildcard Subdomains (*.domain) │
-            │  - Localhost testing support      │
-            └─────────────────┬─────────────────┘
-                              │ Port 3000 (Internal)
-                              ▼
-            ┌───────────────────────────────────┐
-            │       WorkZenHR Web App           │
-            │  - Next.js Standalone Runner      │
-            │  - Multi-tenant Session Resolver  │
-            └───────────┬───────────────┬───────┘
-                        │               │
-       PostgreSQL Port  │               │ Redis Port
-       5432             ▼               ▼ 6379
-            ┌───────────────┐       ┌───────────────┐
-            │ PostgreSQL 16 │       │ Redis Cache   │
-            │  Shared DB /  │       │  Sessions &   │
-            │  Shared Schema│       │  Rate Limits  │
-            └───────────────┘       └───────────────┘
-```
+| Service | Image / build | Role |
+|---|---|---|
+| `migrate` | same image, `target: builder` | Runs `prisma migrate deploy` once, then exits. Uses the **owner** role because DDL needs it |
+| `web` | same image (runner) | Next.js standalone server on 3000. Bound to `127.0.0.1:3000` |
+| `worker` | same image, `entrypoint: node /app/worker.mjs` | BullMQ consumer for payroll and the orphan sweep. No ports |
+| `postgres` | `postgres:16-alpine` | Database. Bound to `127.0.0.1:5432` |
+| `redis` | `redis:7-alpine` | Rate limits, queue backend, cache. AOF on, 256 MB, `allkeys-lru` |
+| `caddy` | `caddy:2-alpine` | Reverse proxy on 80/443, wildcard vhosts, TLS |
 
-## Services Included
+`web` waits for `postgres` and `redis` to be healthy, and for `migrate` to exit 0.
+`caddy` waits for `web` to be healthy, so the proxy never fronts a booting app.
 
-1. **`web`**: Next.js 16 standalone application built with multi-stage Docker build on Alpine Linux with Node 20 & Bun.
-2. **`postgres`**: PostgreSQL 16 Alpine database with health checks and persistent storage volume.
-3. **`redis`**: Redis 7 Alpine for session caching, rate limiting, and pub/sub.
-4. **`caddy`**: Caddy 2 reverse proxy with automatic SSL and wildcard subdomain routing (`*.workzenhr.in` and `*.localhost`).
-
----
-
-## Quickstart Guide
-
-### 1. Prerequisites
-- Docker (version 24.0 or newer)
-- Docker Compose v2 (`docker compose`)
-
-### 2. Configure Environment Variables
-Copy `.env.example` to `.env` in this directory and fill it in:
+## First run
 
 ```bash
+cd infra/docker
 cp .env.example .env
-# then set at least: POSTGRES_PASSWORD, APP_DB_PASSWORD, SESSION_SECRET
-```
-
-Two database roles are required, and `docker compose` refuses to start without
-them (see `doc/POSTGRES_RLS.md`):
-
-| role | used by | why |
-| --- | --- | --- |
-| `POSTGRES_USER` (owner) | `migrate` job, `PLATFORM_DATABASE_URL` | DDL needs the owner; auth and the platform console read tenant rows **before** a tenant context exists, so they must bypass row-level security |
-| `APP_DB_USER` (`workzen_app`) | `DATABASE_URL` in `web` + `worker` | a plain login role, so the RLS policies are actually enforced for every workspace query and payroll job |
-
-The app role is created once, on an empty data directory, by
-`init/10-rls-app-role.sh`. Pointing both URLs at the same role is the bug this
-split fixes: with a single role the RLS migration is decorative (if that role is
-the superuser) or login fails for every tenant user (if it is not).
-
-### 3. Build and Run Containers
-
-From the repository root or the `infra/docker/` directory:
-
-```bash
-# From infra/docker/
+# edit: POSTGRES_PASSWORD, APP_DB_PASSWORD, SESSION_SECRET (>= 32 chars)
 docker compose up -d --build
-```
-
-To view logs:
-```bash
+docker compose ps            # migrate: exited (0); web/worker/postgres/redis/caddy: running
 docker compose logs -f web
 ```
 
-To stop all services:
-```bash
-docker compose down
-```
+Compose refuses to start without the three required values (they are referenced with
+`:?`), so a missing password is a startup error, not a runtime mystery.
 
----
+The application's own boot check is stricter (`apps/web/src/instrumentation.ts`,
+production only). A production image refuses to start when:
 
-## Database Migrations
+- `RAZORPAY_MOCK=true` or `OTP_DEMO_MODE=true` - refused on purpose
+- `RAZORPAY_MOCK=false` and a key is missing
+- neither `S3_BUCKET_NAME` nor `ALLOW_LOCAL_DOCUMENT_STORAGE=true`
+- neither `OTP_AWS_SES_REGION` nor `AWS_REGION`
 
-Once PostgreSQL is up and healthy, initialize your database schema and seed data using Prisma:
+`NODE_ENV` is inlined into the server bundle at build time, so setting it to
+`development` at runtime does **not** relax any of this. The shipped `.env.example`
+therefore describes a profile that boots: local document storage on (compose itself
+keeps it off, so a deployment without a bucket fails loudly), a placeholder
+SES region, and `RAZORPAY_MOCK`/`OTP_DEMO_MODE` left unset (empty skips the key
+requirement; `false` would make the keys mandatory). OTP delivery will still fail
+until real AWS credentials exist - use `bun run dev` for OTP/mock-payment demos.
 
-```bash
-# Run migrations inside the web container
-docker compose exec web bunx prisma migrate deploy
+Then browse `http://acme.localhost:3000` (tenant) and
+`http://admin.localhost:3000` (platform console). Wildcard `*.localhost` resolves
+to 127.0.0.1 in Chrome and Edge; Firefox needs `network.dns.localDomains`.
 
-# (Optional) Seed demo tenant data (Acme, TechNova, Northwind)
-docker compose exec web bun run prisma/seed.ts
-```
+Helper scripts from the repository root: `bun run docker:up`, `docker:status`,
+`docker:logs`, `docker:migrate`, `docker:down`.
 
----
+## Two database roles
 
-## Subdomain & Multi-Tenancy Testing
+| Variable | Points at | Why |
+|---|---|---|
+| `DATABASE_URL` | `workzen_app` (created on first boot) | Non-owner, no `BYPASSRLS`, so every tenant query is subject to RLS |
+| `PLATFORM_DATABASE_URL` | `workzen_user` (owner) | Auth and platform reads happen before a tenant context exists |
 
-Caddy is configured to route wildcard subdomains:
+`init/10-rls-app-role.sh` runs only against an empty data volume - Postgres ignores
+`docker-entrypoint-initdb.d` once the cluster exists. Recreating the role means
+either editing that script and starting from a fresh volume, or running its SQL by
+hand.
 
-- **Local Development**:
-  Modern browsers automatically route any `*.localhost` to `127.0.0.1`:
-  - `http://localhost:80` (Marketing / Platform Admin)
-  - `http://acme.localhost` (Acme HRMS Workspace)
-  - `http://technova.localhost` (TechNova HRMS Workspace)
+## The image
 
-- **Production**:
-  Set your DNS provider with an `A` or `CNAME` record pointing `*.workzenhr.in` and `workzenhr.in` to your host's public IP address. Caddy will automatically issue and renew wildcard Let's Encrypt certificates.
+`Dockerfile`, three stages, `node:22.14.0-alpine` plus a Bun binary copied from
+`oven/bun:1.4.4-alpine`:
 
----
+1. **deps** - copies only `package.json`, `bun.lock`, and `schema.postgres.prisma`
+   (renamed to `prisma/schema.prisma`), then `bun install --frozen-lockfile`. The
+   SQLite schema is deliberately not used here: production tables are lowercase
+   snake_case via `@@map`, and the SQLite schema is unmapped.
+2. **builder** - `prisma generate`, then `next build` with `output: standalone`, then
+   copies `.next/static` and `public` into the standalone tree and deletes the
+   Prisma WASM engines (`@prisma/client/runtime/query_engine_bg.*`, ~29 MB of
+   per-vendor base64 engines a Node runtime never loads), then bundles the
+   worker with `bun build src/worker.ts --target=node --outfile=dist/worker.mjs
+   --external @prisma/client`. Everything else (bullmq, ioredis and their own
+   dependencies) is inlined. Keeping them external was the earlier design and it
+   produced a `worker.mjs` that died at startup with `Cannot find module 'tslib'`:
+   the standalone `node_modules` only carries what Next traced, and the hand-copied
+   package directories never included their transitive deps.
+3. **runner** - standalone output, `prisma/`, `worker.mjs`, a writable
+   `/app/.next/cache` (Next writes optimized images and ISR payloads there; without
+   it the first such request fails with `EACCES` under uid 1001), and the local
+   document directory. Runs as `nextjs` (uid 1001). `HEALTHCHECK` hits the public
+   liveness endpoint `/api/v1/platform/health` with Node's own fetch against
+   `127.0.0.1`, so it does not depend on curl surviving in the base image.
 
-## Production Security Notes
+`NEXT_PUBLIC_APP_ROOT_DOMAIN`, `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_OTP_DEMO_MODE`
+are **build** args - they are inlined into the client bundle. Changing the domain
+requires a rebuild, not a restart.
 
-1. **Secrets Management**: Replace default passwords and `SESSION_SECRET` with strong, randomly generated keys in production.
-2. **Database Isolation**: In production, do not expose port `5432` publicly; keep it bound only to the internal Docker network.
-3. **Health Checks**: All containers feature built-in health checks for zero-downtime rolling updates.
+`entrypoint.sh` does not migrate or seed; it prints a notice and execs `server.js`.
+Schema changes belong to the `migrate` service.
+
+Build context is the repository root. The effective ignore file is the **root**
+`.dockerignore` (it excludes `.env*`, `apps/mobile`, `infra/terraform`, `tests`);
+`infra/docker/.dockerignore` is not read because the context root is two levels up.
+
+## Caddy
+
+Two site blocks:
+
+- `http://localhost, http://*.localhost` - plain HTTP for local work, no
+  certificate warnings.
+- `{$APP_DOMAIN:workzenhr.in}` and `*.{$APP_DOMAIN}` - production, HSTS preload,
+  automatic TLS (point DNS at the host; wildcard certificates need a DNS challenge
+  or Cloudflare in front).
+
+Both import the same snippets (`secure_headers`, `static_cache`, `upstream`), so the
+hardening set cannot drift between them. Compression (`zstd`, then `gzip`) is on,
+`/_next/static/*` is served `max-age=31536000, immutable` (filenames are content
+hashed), upstream dial times out in 5s, response headers in 120s, and responses
+stream instead of buffering.
+
+Caddy sets `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` itself and
+appends to an incoming `X-Forwarded-For` chain; overriding them with `{remote_host}`
+breaks the chain the app walks. It does add `X-Real-IP`, which the app reads as a
+fallback. Set `TRUSTED_PROXY_HOPS=1` in this topology, otherwise every rate limit
+keys on the proxy address.
+
+## Limits
+
+Every service has a `deploy.resources.limits` cap (web 2 CPU / 2 GB, worker 1 / 1 GB,
+Postgres 2 / 2 GB, Redis 0.5 / 512 MB, Caddy 1 / 256 MB) and shares the `x-logging`
+anchor (10 MB x 3 files), so one runaway process cannot take the host down or fill
+the disk with logs. `postgres` runs with `max_connections=200`: the Prisma pools
+alone reserve 80, so the stock 100 leaves no room for psql or a backup session.
+`worker` gets a 60s stop grace period so a payroll run can commit instead of being
+killed mid-transaction; `web` gets 30s for in-flight requests.
+
+## Production notes
+
+- `AUTH_COOKIE_SECURE=true` and `COOKIE_DOMAIN=.workzenhr.in` in a real deployment.
+- `RAZORPAY_MOCK=false`, `OTP_DEMO_MODE=false`, `ALLOW_LOCAL_DOCUMENT_STORAGE=false`.
+- `S3_BUCKET_NAME` (plus `S3_REGION`, optional `S3_ENDPOINT`) for document storage.
+- `.env.production` is a template of the production variables and is gitignored
+  (`**/.env.*`, with `!**/.env.example`). Never bake it into an image; secrets
+  belong in a secret store.

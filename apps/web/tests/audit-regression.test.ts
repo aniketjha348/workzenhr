@@ -23,10 +23,18 @@ describe("audit regression guards", () => {
   test("docker demo-mode defaults are safe", () => {
     const compose = read("infra/docker/docker-compose.yml")
     const dockerfile = read("infra/docker/Dockerfile")
-    expect(compose).toContain("OTP_DEMO_MODE=${OTP_DEMO_MODE:-false}")
-    expect(compose).toContain("RAZORPAY_MOCK=${RAZORPAY_MOCK:-false}")
+    // Empty, not "false": a production build refuses "true" outright and treats
+    // "false" as "real Razorpay", which makes the key trio mandatory at boot.
+    expect(compose).toContain("OTP_DEMO_MODE=${OTP_DEMO_MODE:-}")
+    expect(compose).toContain("RAZORPAY_MOCK=${RAZORPAY_MOCK:-}")
+    expect(compose).not.toContain("OTP_DEMO_MODE=${OTP_DEMO_MODE:-true}")
+    expect(compose).not.toContain("RAZORPAY_MOCK=${RAZORPAY_MOCK:-true}")
     expect(compose).toContain("NEXT_PUBLIC_OTP_DEMO_MODE: ${NEXT_PUBLIC_OTP_DEMO_MODE:-false}")
+    // Off by default, so a deployment without a bucket fails the boot check
+    // instead of quietly losing documents on the container filesystem. The
+    // shipped .env.example turns it on for the local stack.
     expect(compose).toContain("ALLOW_LOCAL_DOCUMENT_STORAGE=${ALLOW_LOCAL_DOCUMENT_STORAGE:-false}")
+    expect(read("infra/docker/.env.example")).toContain("ALLOW_LOCAL_DOCUMENT_STORAGE=true")
     expect(dockerfile).toContain("ARG NEXT_PUBLIC_OTP_DEMO_MODE=false")
   })
 
