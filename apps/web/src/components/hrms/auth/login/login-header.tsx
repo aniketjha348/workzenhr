@@ -93,7 +93,7 @@ export function LoginHeader({
                   <p className="truncate text-sm font-semibold text-stone-900">
                     {workspaceName || `${workspaceSlug} Workspace`}
                   </p>
-                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-800">
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.2 text-3xs font-semibold text-emerald-800">
                     Verified
                   </span>
                 </div>
@@ -109,7 +109,7 @@ export function LoginHeader({
             </span>
             <div>
               <p className="text-sm font-semibold text-white">Platform Administration</p>
-              <p className="font-mono text-xs text-stone-400">{ADMIN_HOST}</p>
+              <p className="font-mono text-xs text-stone-500">{ADMIN_HOST}</p>
             </div>
           </div>
         ) : null}

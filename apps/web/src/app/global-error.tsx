@@ -26,7 +26,7 @@ export default function GlobalError({
             A critical error stopped this page from loading. Reloading is safe and will not change your data.
           </p>
           {error.digest && (
-            <p className="mt-3 inline-block rounded border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-500">
+            <p className="mt-3 inline-block rounded border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-2xs text-stone-500">
               Reference {error.digest}
             </p>
           )}

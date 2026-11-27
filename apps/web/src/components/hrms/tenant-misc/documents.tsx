@@ -47,7 +47,7 @@ export function DocumentsPage({ role }: { role: string }) {
     { key: "name", header: "Document", sortValue: (r) => r.name, render: (r) => (
       <div className="flex items-center gap-2.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-md bg-stone-100 text-stone-500"><FileText className="h-4 w-4" /></span>
-        <div><p className="font-medium">{r.name}</p><p className="text-xs text-stone-400">{r.category.replace(/_/g, " ").toLowerCase()}{r.employee ? ` · ${r.employee.firstName} ${r.employee.lastName}` : ""}</p></div>
+        <div><p className="font-medium">{r.name}</p><p className="text-xs text-stone-500">{r.category.replace(/_/g, " ").toLowerCase()}{r.employee ? ` · ${r.employee.firstName} ${r.employee.lastName}` : ""}</p></div>
       </div>
     ) },
     { key: "file", header: "File", hideOnMobile: true, render: (r) => r.fileName ? <span className="text-xs text-stone-500">{((r.sizeBytes ?? 0) / 1024).toFixed(1)} KB</span> : <span className="text-xs text-amber-600">no file</span> },
@@ -56,7 +56,7 @@ export function DocumentsPage({ role }: { role: string }) {
     { key: "actions", header: "", render: (r) => (
       <div className="flex justify-end gap-1.5">
         {r.fileName && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => downloadViaApi(`/api/v1/tenant/documents/${r.id}`, r.fileName || r.name).catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Download failed"))}><Download className="mr-1 h-3.5 w-3.5" />Download</Button>}
-        {canManage && <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={() => setDeleteTarget(r)} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
+        {canManage && <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-500 hover:text-rose-600" onClick={() => setDeleteTarget(r)} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
       </div>
     ), className: "text-right" },
   ]
@@ -158,7 +158,7 @@ export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean;
             </div>
           </div>
           <div className="space-y-1">
-            <Label>Link to employee <span className="text-stone-400">(optional)</span></Label>
+            <Label>Link to employee <span className="text-stone-500">(optional)</span></Label>
             <EmployeePicker value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Organization-level — search to link…" />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -166,7 +166,7 @@ export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean;
             <div className="space-y-1"><Label htmlFor="doc-expires">Expires on</Label><Input id="doc-expires" type="date" value={form.expiresOn} onChange={(e) => setForm((f) => ({ ...f, expiresOn: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="doc-file">File <span className="text-stone-400">(PDF, image, txt, doc — max 5 MB)</span></Label>
+            <Label htmlFor="doc-file">File <span className="text-stone-500">(PDF, image, txt, doc — max 5 MB)</span></Label>
             <input ref={fileRef} id="doc-file" type="file" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
             <Button variant="outline" className="border-stone-200" onClick={() => fileRef.current?.click()}><Upload className="mr-2 h-4 w-4" />{file ? file.name : "Choose file"}</Button>
             {fileError && <p role="alert" className="text-xs font-medium text-rose-600">{fileError}</p>}

@@ -35,13 +35,13 @@ export function AnnouncementsPage({ role }: { role: string }) {
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><Megaphone className="h-4 w-4" /></span>
                   <div>
                     <p className="font-medium">{a.title}</p>
-                    <p className="text-xs text-stone-400">{a.audience === "ALL" ? "Everyone" : a.department?.name || "Department"} · {fmtDate(a.publishedAt || a.createdAt)}</p>
+                    <p className="text-xs text-stone-500">{a.audience === "ALL" ? "Everyone" : a.department?.name || "Department"} · {fmtDate(a.publishedAt || a.createdAt)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <StatusBadge status={a.priority} />
                   {canManage && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-400 group-hover:text-rose-600" onClick={() => setDeleteTarget(a)} aria-label={`Delete ${a.title}`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-500 group-hover:text-rose-600" onClick={() => setDeleteTarget(a)} aria-label={`Delete ${a.title}`}><Trash2 className="h-3.5 w-3.5" /></Button>
                   )}
                 </div>
               </div>
@@ -111,7 +111,7 @@ export function AnnouncementDialog({ open, onOpenChange, onDone }: { open: boole
           )}
           {form.audience === "DEPARTMENT" && !form.departmentId && <p role="alert" className="text-xs font-medium text-rose-600">Select a department before publishing.</p>}
           {(!form.title || !form.body) && <p className="text-xs text-muted-foreground">Title and body are required to publish.</p>}
-          <p className="text-xs text-stone-400">In-app notifications are sent to the audience immediately.</p>
+          <p className="text-xs text-stone-500">In-app notifications are sent to the audience immediately.</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>

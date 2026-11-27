@@ -24,7 +24,7 @@ export function NotificationsPage() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{n.title}</p>
                 {n.body && <p className="mt-0.5 text-sm text-stone-500">{n.body}</p>}
-                <p className="mt-1 text-[11px] text-stone-400">{fmtDateTime(n.createdAt)}</p>
+                <p className="mt-1 text-2xs text-stone-500">{fmtDateTime(n.createdAt)}</p>
               </div>
             </li>
           ))}

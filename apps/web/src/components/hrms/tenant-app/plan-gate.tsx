@@ -24,7 +24,7 @@ export function PlanUpgradeNotice({ moduleKey, canUpgrade, onUpgrade }: { module
           <Button onClick={onUpgrade} className="mt-5 bg-emerald-700 text-white hover:bg-emerald-800">
             View plans & upgrade <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden />
           </Button>
-          <p className="mt-3 text-xs text-stone-400">Billing → Change plan. Upgrades apply immediately after payment.</p>
+          <p className="mt-3 text-xs text-stone-500">Billing → Change plan. Upgrades apply immediately after payment.</p>
         </>
       ) : (
         <p className="mt-5 text-sm text-stone-500">Ask an organization administrator to upgrade this workspace in Billing.</p>

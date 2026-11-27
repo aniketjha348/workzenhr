@@ -65,14 +65,14 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
           </div>}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-stone-100 pt-4 text-sm sm:grid-cols-4">
-          <div><p className="flex items-center gap-1.5 text-xs text-stone-400"><Mail className="h-3.5 w-3.5" />Email</p><p className="mt-0.5 truncate">{e.email || "—"}</p></div>
-          <div><p className="flex items-center gap-1.5 text-xs text-stone-400"><Phone className="h-3.5 w-3.5" />Phone</p><p className="mt-0.5">{e.phone || "—"}</p></div>
-          <div><p className="flex items-center gap-1.5 text-xs text-stone-400"><MapPin className="h-3.5 w-3.5" />Location</p><p className="mt-0.5">{e.workLocation || "—"}</p></div>
-          <div><p className="flex items-center gap-1.5 text-xs text-stone-400"><CalendarDays className="h-3.5 w-3.5" />Joined</p><p className="mt-0.5">{fmtDate(e.joiningDate)}</p></div>
-          <div><p className="text-xs text-stone-400">Manager</p><p className="mt-0.5">{data.manager ? `${data.manager.firstName} ${data.manager.lastName}` : "—"}</p></div>
-          <div><p className="text-xs text-stone-400">Direct reports</p><p className="mt-0.5">{data.reports.length}</p></div>
-          <div><p className="text-xs text-stone-400">DOB</p><p className="mt-0.5">{fmtDate(e.dob)}</p></div>
-          <div><p className="text-xs text-stone-400">Emergency contact</p><p className="mt-0.5">{e.emergencyContact?.name ? `${e.emergencyContact.name} (${e.emergencyContact.relation || "—"}) ${e.emergencyContact.phone || ""}` : "—"}</p></div>
+          <div><p className="flex items-center gap-1.5 text-xs text-stone-500"><Mail className="h-3.5 w-3.5" />Email</p><p className="mt-0.5 truncate">{e.email || "—"}</p></div>
+          <div><p className="flex items-center gap-1.5 text-xs text-stone-500"><Phone className="h-3.5 w-3.5" />Phone</p><p className="mt-0.5">{e.phone || "—"}</p></div>
+          <div><p className="flex items-center gap-1.5 text-xs text-stone-500"><MapPin className="h-3.5 w-3.5" />Location</p><p className="mt-0.5">{e.workLocation || "—"}</p></div>
+          <div><p className="flex items-center gap-1.5 text-xs text-stone-500"><CalendarDays className="h-3.5 w-3.5" />Joined</p><p className="mt-0.5">{fmtDate(e.joiningDate)}</p></div>
+          <div><p className="text-xs text-stone-500">Manager</p><p className="mt-0.5">{data.manager ? `${data.manager.firstName} ${data.manager.lastName}` : "—"}</p></div>
+          <div><p className="text-xs text-stone-500">Direct reports</p><p className="mt-0.5">{data.reports.length}</p></div>
+          <div><p className="text-xs text-stone-500">DOB</p><p className="mt-0.5">{fmtDate(e.dob)}</p></div>
+          <div><p className="text-xs text-stone-500">Emergency contact</p><p className="mt-0.5">{e.emergencyContact?.name ? `${e.emergencyContact.name} (${e.emergencyContact.relation || "—"}) ${e.emergencyContact.phone || ""}` : "—"}</p></div>
         </div>
       </div>
 
@@ -106,7 +106,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
                     <span className="tabular-nums text-stone-500">{b.entitled - b.used} / {b.entitled} remaining</span>
                   </li>
                 ))}
-                {data.balances.length === 0 && <li className="text-sm text-stone-400">No balances</li>}
+                {data.balances.length === 0 && <li className="text-sm text-stone-500">No balances</li>}
               </ul>
             </div>
             <div className="rounded-lg border border-stone-200 bg-white p-5">
@@ -118,7 +118,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
                     <StatusBadge status={r.status} />
                   </li>
                 ))}
-                {data.leaveRequests.length === 0 && <li className="text-sm text-stone-400">No requests</li>}
+                {data.leaveRequests.length === 0 && <li className="text-sm text-stone-500">No requests</li>}
               </ul>
             </div>
           </div>
@@ -130,10 +130,10 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
               <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4 text-emerald-700" />Current salary structure</h3>
               <p className="mb-4 text-xs text-muted-foreground">Effective from {fmtDate(data.salary.effectiveFrom)} · salary details are restricted by your organization's access policy.</p>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div><p className="text-xs text-stone-400">Gross monthly</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{money(data.salary.grossMonthly)}</p></div>
-                <div><p className="text-xs text-stone-400">Basic</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.salary.basicPercent}%</p></div>
-                <div><p className="text-xs text-stone-400">HRA</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.salary.hraPercent}%</p></div>
-                <div><p className="text-xs text-stone-400">Payslips</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.payslips.length}</p></div>
+                <div><p className="text-xs text-stone-500">Gross monthly</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{money(data.salary.grossMonthly)}</p></div>
+                <div><p className="text-xs text-stone-500">Basic</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.salary.basicPercent}%</p></div>
+                <div><p className="text-xs text-stone-500">HRA</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.salary.hraPercent}%</p></div>
+                <div><p className="text-xs text-stone-500">Payslips</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.payslips.length}</p></div>
               </div>
               {data.payslips.length > 0 && (
                 <ul className="mt-4 divide-y divide-stone-100 border-t border-stone-100">
@@ -162,7 +162,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
                   </div>
                 </li>
               ))}
-              {data.reviews.length === 0 && <li className="text-sm text-stone-400">No reviews yet</li>}
+              {data.reviews.length === 0 && <li className="text-sm text-stone-500">No reviews yet</li>}
             </ul>
           </div>
           <div className="rounded-lg border border-stone-200 bg-white p-5">
@@ -174,7 +174,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
                   <div className="mt-1 h-1.5 rounded-full bg-stone-100" role="progressbar" aria-label={`${g.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={g.progress}><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${g.progress}%` }} /></div>
                 </li>
               ))}
-              {data.goals.length === 0 && <li className="text-sm text-stone-400">No goals assigned</li>}
+              {data.goals.length === 0 && <li className="text-sm text-stone-500">No goals assigned</li>}
             </ul>
           </div>
         </TabsContent>
@@ -186,10 +186,10 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
               {e.assets.map((h, i) => (
                 <li key={i} className="flex gap-3 text-sm">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-stone-300" />
-                  <div><p className="font-medium">{h.title}</p><p className="text-xs text-stone-400">{fmtDateTime(h.date)}{h.detail ? ` · ${h.detail}` : ""}</p></div>
+                  <div><p className="font-medium">{h.title}</p><p className="text-xs text-stone-500">{fmtDateTime(h.date)}{h.detail ? ` · ${h.detail}` : ""}</p></div>
                 </li>
               ))}
-              {e.assets.length === 0 && <li className="text-sm text-stone-400">No history entries</li>}
+              {e.assets.length === 0 && <li className="text-sm text-stone-500">No history entries</li>}
             </ul>
           </div>
         </TabsContent>

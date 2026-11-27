@@ -92,7 +92,7 @@ export default function TermsPage() {
           support@workzenhr.in.
         </p>
       </section>
-      <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-400">
+      <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-500">
         © {new Date().getFullYear()} WorkZenHR · <Link href="/privacy" className="hover:text-stone-600">Privacy Policy</Link>
       </footer>
     </div>

@@ -75,7 +75,7 @@ const POSITIVE_CLS = "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg
 const WARNING_CLS = "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-500/30"
 const DANGER_CLS = "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-500/30"
 const NEUTRAL_CLS = "bg-stone-100 text-stone-600 ring-stone-400/25 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-600/40"
-const MUTED_CLS = "bg-stone-100 text-stone-500 ring-stone-400/20 dark:bg-stone-800/80 dark:text-stone-400 dark:ring-stone-600/30"
+const MUTED_CLS = "bg-stone-100 text-stone-500 ring-stone-400/20 dark:bg-stone-800/80 dark:text-stone-500 dark:ring-stone-600/30"
 
 export const STATUS_COLORS: Record<string, string> = {
   ACTIVE: POSITIVE_CLS,

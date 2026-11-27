@@ -169,7 +169,7 @@ export function EmployeeFormDialog({ open, onOpenChange, mode, initial, departme
                     {(shiftData?.shifts || []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name} ({s.startTime}–{s.endTime})</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground">Drives grace, late and overtime calculation on punch.</p>
+                <p className="text-2xs text-muted-foreground">Drives grace, late and overtime calculation on punch.</p>
               </div>
               <div className="space-y-1"><Label htmlFor="emp-location">Work location</Label><Input id="emp-location" value={form.workLocation} onChange={(e) => set("workLocation", e.target.value)} placeholder="Bengaluru / Remote" /></div>
               <div className="space-y-1">

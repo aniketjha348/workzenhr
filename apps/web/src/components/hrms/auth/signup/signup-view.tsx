@@ -45,7 +45,7 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
                   ? "border-b-2 border-emerald-800 pb-1 font-bold text-emerald-800"
                   : s.step > item.num
                   ? "text-stone-800"
-                  : "text-stone-400"
+                  : "text-stone-500"
               )}
             >
               {item.label}

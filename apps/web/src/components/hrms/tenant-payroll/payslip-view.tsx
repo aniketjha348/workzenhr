@@ -144,19 +144,19 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
         <div className="flex items-start justify-between border-b border-stone-100 pb-5">
           <div>
             <p className="text-lg font-semibold text-stone-900">{data.org.name}</p>
-            <p className="text-xs text-stone-400">{data.org.slug}.workzenhr.in, payslip for {periodLabel(p.payrollRun.period)}</p>
+            <p className="text-xs text-stone-500">{data.org.slug}.workzenhr.in, payslip for {periodLabel(p.payrollRun.period)}</p>
           </div>
           <div className="text-right">
             <StatusBadge status={p.payrollRun.status} />
-            {p.payrollRun.paidAt && <p className="mt-1 text-[11px] text-stone-400">paid {fmtDate(p.payrollRun.paidAt)}</p>}
+            {p.payrollRun.paidAt && <p className="mt-1 text-2xs text-stone-500">paid {fmtDate(p.payrollRun.paidAt)}</p>}
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4 border-b border-stone-100 py-4 text-sm sm:grid-cols-4">
-          <div><p className="text-xs text-stone-400">Employee</p><p className="mt-0.5 font-medium">{p.employee.firstName} {p.employee.lastName}</p></div>
-          <div><p className="text-xs text-stone-400">Employee ID</p><p className="mt-0.5">{p.employee.employeeCode}</p></div>
-          <div><p className="text-xs text-stone-400">Designation</p><p className="mt-0.5">{p.employee.designation?.title || "—"}</p></div>
-          <div><p className="text-xs text-stone-400">Department</p><p className="mt-0.5">{p.employee.department?.name || "—"}</p></div>
+          <div><p className="text-xs text-stone-500">Employee</p><p className="mt-0.5 font-medium">{p.employee.firstName} {p.employee.lastName}</p></div>
+          <div><p className="text-xs text-stone-500">Employee ID</p><p className="mt-0.5">{p.employee.employeeCode}</p></div>
+          <div><p className="text-xs text-stone-500">Designation</p><p className="mt-0.5">{p.employee.designation?.title || "—"}</p></div>
+          <div><p className="text-xs text-stone-500">Department</p><p className="mt-0.5">{p.employee.department?.name || "—"}</p></div>
         </div>
 
         <div className="grid gap-6 py-4 sm:grid-cols-2">
@@ -171,7 +171,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
             <p className="mb-2 text-sm font-semibold text-stone-900">Deductions</p>
             <ul className="divide-y divide-stone-100 text-sm">
               {p.deductions.map((l) => <li key={l.name} className="flex justify-between py-1.5"><span className="text-stone-600">{l.name}</span><span className="tabular-nums">{money(l.amount)}</span></li>)}
-              {p.deductions.length === 0 && <li className="py-1.5 text-sm text-stone-400">No deductions this period</li>}
+              {p.deductions.length === 0 && <li className="py-1.5 text-sm text-stone-500">No deductions this period</li>}
               <li className="flex justify-between pt-1.5 font-medium"><span>Total deductions</span><span className="tabular-nums text-rose-700">{money(p.totalDeductions)}</span></li>
             </ul>
           </div>
@@ -180,7 +180,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
         <div className="flex items-center justify-between rounded-lg bg-stone-900 px-5 py-4 text-white">
           <div>
             <p className="text-xs text-stone-300">Net pay</p>
-            <p className="text-xs text-stone-400">Gross {money(p.gross)} − deductions {money(p.totalDeductions)}</p>
+            <p className="text-xs text-stone-500">Gross {money(p.gross)} − deductions {money(p.totalDeductions)}</p>
           </div>
           <p className="text-2xl font-semibold tabular-nums">{money(p.netPay)}</p>
         </div>
@@ -193,7 +193,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
           </div>
         </details>
 
-        <p className="mt-4 flex items-center gap-1.5 text-[11px] text-stone-400"><FileText className="h-3 w-3" />System-generated payslip, computed from versioned statutory rules in force for this period. © {new Date().getFullYear()} WorkZenHR</p>
+        <p className="mt-4 flex items-center gap-1.5 text-2xs text-stone-500"><FileText className="h-3 w-3" />System-generated payslip, computed from versioned statutory rules in force for this period. © {new Date().getFullYear()} WorkZenHR</p>
       </div>
     </div>
   )

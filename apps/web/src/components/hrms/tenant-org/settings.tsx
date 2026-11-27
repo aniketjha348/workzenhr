@@ -92,7 +92,7 @@ export function SettingsPage() {
           <div className="space-y-1"><Label>GSTIN</Label><Input value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} className="border-stone-200" placeholder="22AAAAA0000A1Z5" maxLength={15} /></div>
           <div className="space-y-1"><Label>GST state code</Label><Input value={form.gstState} onChange={(e) => setForm({ ...form, gstState: e.target.value.toUpperCase() })} className="border-stone-200" placeholder="KA / MH / WB" maxLength={2} /></div>
         </div>
-        <p className="text-xs text-stone-400">Used on subscription invoices. CGST + SGST apply inside your state; IGST applies outside it.</p>
+        <p className="text-xs text-stone-500">Used on subscription invoices. CGST + SGST apply inside your state; IGST applies outside it.</p>
 
         <p className="border-t border-stone-100 pt-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Attendance controls</p>
         <label className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
@@ -103,14 +103,14 @@ export function SettingsPage() {
           <span className="text-stone-600">Require a selfie with every punch</span>
           <input type="checkbox" checked={form.requireSelfiePunch} onChange={(e) => setForm({ ...form, requireSelfiePunch: e.target.checked })} className="h-4 w-4 accent-emerald-700" />
         </label>
-        <p className="text-xs text-stone-400">Selfies are stored with the attendance record and visible to the employee and their managers.</p>
+        <p className="text-xs text-stone-500">Selfies are stored with the attendance record and visible to the employee and their managers.</p>
         {invalid && <p role="alert" className="text-xs font-medium text-rose-600">Enter valid work hours (1–24) and geofence values (latitude −90..90, longitude −180..180, radius &gt; 0).</p>}
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1"><Label htmlFor="geo-lat">Office latitude</Label><Input id="geo-lat" value={form.geoLat} onChange={(e) => setForm({ ...form, geoLat: e.target.value })} className="border-stone-200" placeholder="12.9716" inputMode="decimal" /></div>
           <div className="space-y-1"><Label htmlFor="geo-lng">Office longitude</Label><Input id="geo-lng" value={form.geoLng} onChange={(e) => setForm({ ...form, geoLng: e.target.value })} className="border-stone-200" placeholder="77.5946" inputMode="decimal" /></div>
           <div className="space-y-1"><Label htmlFor="geo-radius">Radius (metres)</Label><Input id="geo-radius" value={form.geoRadius} onChange={(e) => setForm({ ...form, geoRadius: e.target.value })} className="border-stone-200" placeholder="200" inputMode="numeric" /></div>
         </div>
-        <p className="text-xs text-stone-400">Main office geofence. When set, mobile punches are rejected outside this radius. Leave all three blank to disable geofencing.</p>
+        <p className="text-xs text-stone-500">Main office geofence. When set, mobile punches are rejected outside this radius. Leave all three blank to disable geofencing.</p>
 
         <p className="border-t border-stone-100 pt-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Other office locations (multi-branch)</p>
         {form.branches.map((b, i) => (
@@ -123,7 +123,7 @@ export function SettingsPage() {
           </div>
         ))}
         <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setForm((f) => (f ? { ...f, branches: [...f.branches, { name: "", lat: "", lng: "", radius: "" }] } : f))}>+ Add office location</Button>
-        <p className="text-xs text-stone-400">Punch counts as inside if it falls within ANY office's radius — up to 20 locations.</p>
+        <p className="text-xs text-stone-500">Punch counts as inside if it falls within ANY office's radius — up to 20 locations.</p>
         <div className="flex items-center justify-between rounded-md bg-stone-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-stone-200">
           <span className="flex items-center gap-2 text-stone-600"><Network className="h-4 w-4" />Workspace address</span>
           <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.in</code>

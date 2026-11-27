@@ -25,7 +25,7 @@ export function StepWorkspace({
                 Organization / Company Name
               </Label>
               <div className="relative">
-                <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
                 <Input
                   id="signup-org"
                   required
@@ -62,7 +62,7 @@ export function StepWorkspace({
                 </span>
               </div>
               <div className="min-h-[22px] text-xs pt-0.5" aria-live="polite">
-                {slugState.checking && <span className="text-stone-400">Verifying availability…</span>}
+                {slugState.checking && <span className="text-stone-500">Verifying availability…</span>}
                 {!slugState.checking && slugOk && (
                   <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
                     <Check className="h-3.5 w-3.5" />

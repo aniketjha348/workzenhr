@@ -28,13 +28,13 @@ export function OtpForm({
                     <Label htmlFor="otp-identifier" className="text-xs font-semibold text-stone-700">
                       Work Email or 10-Digit Mobile Number
                     </Label>
-                    <span className="text-[11px] text-stone-500">Passwordless OTP</span>
+                    <span className="text-2xs text-stone-500">Passwordless OTP</span>
                   </div>
                   <div className="relative">
                     {looksLikePhone ? (
                       <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600" />
                     ) : (
-                      <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                      <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
                     )}
                     <Input
                       id="otp-identifier"
@@ -47,11 +47,11 @@ export function OtpForm({
                       autoFocus
                     />
                   </div>
-                  <p className="flex items-center gap-1.5 text-[11px] text-stone-500">
+                  <p className="flex items-center gap-1.5 text-2xs text-stone-500">
                     {looksLikePhone ? (
                       <><Smartphone className="h-3 w-3 text-emerald-600" /> We&apos;ll text the code to this mobile number</>
                     ) : (
-                      <><Mail className="h-3 w-3 text-stone-400" /> We&apos;ll email the code to this address</>
+                      <><Mail className="h-3 w-3 text-stone-500" /> We&apos;ll email the code to this address</>
                     )}
                   </p>
                 </div>
@@ -83,7 +83,7 @@ export function OtpForm({
                         setOtpSent(false)
                         setError(null)
                       }}
-                      className="rounded-sm text-[11px] font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="rounded-sm text-2xs font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       Change
                     </button>
@@ -104,7 +104,7 @@ export function OtpForm({
                         setOtpCode(simulatedOtp)
                         setError(null)
                       }}
-                      className="rounded bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="rounded bg-amber-200 px-2 py-0.5 text-2xs font-semibold text-amber-900 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       Fill Code
                     </button>
@@ -116,7 +116,7 @@ export function OtpForm({
                     Enter 6-Digit Code
                   </Label>
                   <div className="relative">
-                    <Hash className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                    <Hash className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
                     <Input
                       id="otp-code"
                       type="text"
@@ -161,7 +161,7 @@ export function OtpForm({
                     Back
                   </button>
                   {otpCountdown > 0 ? (
-                    <span className="text-stone-400">Resend code in {otpCountdown}s</span>
+                    <span className="text-stone-500">Resend code in {otpCountdown}s</span>
                   ) : (
                     <button
                       type="button"

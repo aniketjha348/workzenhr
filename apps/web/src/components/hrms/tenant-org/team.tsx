@@ -60,7 +60,7 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
     { key: "name", header: "User", sortValue: (r) => r.name, render: (r) => (
       <div className="flex items-center gap-2.5">
         <EmployeeAvatar name={r.name} id={r.id} size="sm" />
-        <div><p className="font-medium">{r.name}{r.id === currentUserId && <span className="ml-1.5 text-[10px] font-normal text-stone-400">(you)</span>}</p><p className="text-xs text-stone-400">{r.email}</p></div>
+        <div><p className="font-medium">{r.name}{r.id === currentUserId && <span className="ml-1.5 text-3xs font-normal text-stone-500">(you)</span>}</p><p className="text-xs text-stone-500">{r.email}</p></div>
       </div>
     ) },
     {
@@ -116,14 +116,14 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Link to employee record <span className="text-stone-400">(optional — required for ESS)</span></Label>
+              <Label>Link to employee record <span className="text-stone-500">(optional — required for ESS)</span></Label>
               <EmployeePicker
                 value={form.employeeId}
                 onChange={(id, employee) => setForm((f) => ({ ...f, employeeId: id, email: employee?.email || f.email }))}
                 placeholder="Search employee…"
               />
             </div>
-            <p className="text-xs text-stone-400">A single-use invitation token is generated. Share it securely; it expires in 24 hours.</p>
+            <p className="text-xs text-stone-500">A single-use invitation token is generated. Share it securely; it expires in 24 hours.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInviteOpen(false)} disabled={working}>Cancel</Button>

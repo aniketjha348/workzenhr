@@ -20,7 +20,7 @@ export function StepContact({
                 Your Full Name (Founder / HR Head)
               </Label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
                 <Input
                   id="signup-owner"
                   required
@@ -38,7 +38,7 @@ export function StepContact({
                 Work Email Address
               </Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
                 <Input
                   id="signup-email"
                   type="email"

@@ -55,7 +55,7 @@ export default function NotFound() {
         </p>
       </main>
 
-      <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-400">
+      <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-500">
         © {new Date().getFullYear()} WorkZenHR · Built in India
       </footer>
     </div>

@@ -108,10 +108,10 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                    <span className="text-2xs font-bold uppercase tracking-wider text-emerald-800">
                       Lead Intelligence & Upgrade Follow-up
                     </span>
-                    <Badge variant="outline" className="border-emerald-300 bg-emerald-100/70 text-[10px] font-semibold text-emerald-900">
+                    <Badge variant="outline" className="border-emerald-300 bg-emerald-100/70 text-3xs font-semibold text-emerald-900">
                       {t.leadMetadata.leadStatus || "Free Trial Lead"}
                     </Badge>
                   </div>
@@ -168,22 +168,22 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
               {sub && <Badge variant="outline" className="border-stone-300 text-stone-600">{sub.plan.name} · {sub.billingCycle.toLowerCase()}</Badge>}
               {sub?.status && <StatusBadge status={sub.status} />}
               {sub?.trialEndsAt && <span className="text-xs text-amber-700">trial ends {fmtDate(sub.trialEndsAt)}</span>}
-              {sub?.renewsAt && <span className="text-xs text-stone-400">renews {fmtDate(sub.renewsAt)}</span>}
+              {sub?.renewsAt && <span className="text-xs text-stone-500">renews {fmtDate(sub.renewsAt)}</span>}
             </div>
             <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-              <div><dt className="text-xs text-stone-400">Employees</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.employees}</dd></div>
-              <div><dt className="text-xs text-stone-400">Workspace users</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.users}</dd></div>
-              <div><dt className="text-xs text-stone-400">Documents</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.documents}</dd></div>
-              <div><dt className="text-xs text-stone-400">Attendance records</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.attendanceRecords}</dd></div>
-              <div><dt className="text-xs text-stone-400">Owner</dt><dd className="mt-0.5 truncate text-sm">{t.ownerName} · {t.ownerEmail}</dd></div>
-              <div><dt className="text-xs text-stone-400">Provisioned</dt><dd className="mt-0.5 text-sm">{fmtDate(t.provisionedAt)}</dd></div>
+              <div><dt className="text-xs text-stone-500">Employees</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.employees}</dd></div>
+              <div><dt className="text-xs text-stone-500">Workspace users</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.users}</dd></div>
+              <div><dt className="text-xs text-stone-500">Documents</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.documents}</dd></div>
+              <div><dt className="text-xs text-stone-500">Attendance records</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{data.usage.attendanceRecords}</dd></div>
+              <div><dt className="text-xs text-stone-500">Owner</dt><dd className="mt-0.5 truncate text-sm">{t.ownerName} · {t.ownerEmail}</dd></div>
+              <div><dt className="text-xs text-stone-500">Provisioned</dt><dd className="mt-0.5 text-sm">{fmtDate(t.provisionedAt)}</dd></div>
               <div>
-                <dt className="text-xs text-stone-400">{sub?.billingCycle === "ANNUAL" ? "Annual fee" : "Monthly fee"}</dt>
+                <dt className="text-xs text-stone-500">{sub?.billingCycle === "ANNUAL" ? "Annual fee" : "Monthly fee"}</dt>
                 <dd className="mt-0.5 text-sm">
                   {sub ? money((sub.billingCycle === "ANNUAL" ? sub.plan.priceAnnual : sub.plan.priceMonthly) * data.usage.employees) : "—"}
                 </dd>
               </div>
-              <div><dt className="text-xs text-stone-400">Platform events</dt><dd className="mt-0.5 text-sm tabular-nums">{data.usage.platformEvents}</dd></div>
+              <div><dt className="text-xs text-stone-500">Platform events</dt><dd className="mt-0.5 text-sm tabular-nums">{data.usage.platformEvents}</dd></div>
             </dl>
             {t.status === "DELETED" && <p className="mt-4 rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-500 ring-1 ring-inset ring-stone-200">Deleted {fmtDateTime(t.deletedAt)} — restorable.</p>}
           </CardContent>
@@ -192,13 +192,13 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
         <Card className="border-stone-200 shadow-none">
           <CardContent className="p-5">
             <h3 className="text-sm font-semibold">Workspace users</h3>
-            <p className="mb-3 text-xs text-stone-400">Reset access generates a one-time temporary password.</p>
+            <p className="mb-3 text-xs text-stone-500">Reset access generates a one-time temporary password.</p>
             <ul className="custom-scrollbar max-h-64 space-y-2 overflow-y-auto pr-1">
               {data.users.map((u) => (
                 <li key={u.id} className="flex items-center justify-between gap-2 rounded-md border border-stone-100 px-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{u.name}</p>
-                    <p className="truncate text-xs text-stone-400">{u.email} · {u.role.replace(/_/g, " ")}</p>
+                    <p className="truncate text-xs text-stone-500">{u.email} · {u.role.replace(/_/g, " ")}</p>
                   </div>
                   <Button variant="outline" size="sm" className="h-8 shrink-0 text-xs" onClick={() => setConfirm({ action: "reset-admin", userId: u.id, title: `Reset access for ${u.email}?`, description: "Their sessions are terminated and a temporary password is generated.", destructive: false })}>
                     <KeyRound className="mr-1 h-3.5 w-3.5" />Reset
@@ -218,7 +218,7 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
               <ul className="divide-y divide-stone-100">
                 {data.payments.map((p) => (
                   <li key={p.id} className="flex items-center justify-between py-2.5 text-sm">
-                    <div><p className="font-medium">{p.invoiceNumber}</p><p className="text-xs text-stone-400">{p.provider} · {p.failureReason || (p.paidAt ? `paid ${fmtDate(p.paidAt)}` : fmtDate(p.createdAt))}</p></div>
+                    <div><p className="font-medium">{p.invoiceNumber}</p><p className="text-xs text-stone-500">{p.provider} · {p.failureReason || (p.paidAt ? `paid ${fmtDate(p.paidAt)}` : fmtDate(p.createdAt))}</p></div>
                     <div className="text-right"><p className="font-medium tabular-nums">{money(p.amount)}</p><StatusBadge status={p.status} /></div>
                   </li>
                 ))}
@@ -234,7 +234,7 @@ export function TenantDetailPage({ id, onBack }: { id: string; onBack: () => voi
                 {data.auditLogs.map((l) => (
                   <li key={l.id} className="flex items-center justify-between gap-2 py-1">
                     <span className="min-w-0 truncate"><span className="text-stone-500">{l.actorEmail}</span> <span className="font-medium">{l.action.replace(/[._]/g, " ")}</span></span>
-                    <span className="shrink-0 text-xs text-stone-400">{fmtDateTime(l.createdAt)}</span>
+                    <span className="shrink-0 text-xs text-stone-500">{fmtDateTime(l.createdAt)}</span>
                   </li>
                 ))}
               </ul>

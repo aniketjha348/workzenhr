@@ -49,8 +49,8 @@ export function SubscriptionsPage() {
   }
 
   const columns: Column<SubRow>[] = [
-    { key: "tenant", header: "Organization", sortValue: (r) => r.tenant.name, render: (r) => <div><p className="font-medium">{r.tenant.name}</p><p className="text-xs text-stone-400">{r.tenant.slug}.workzenhr.in</p></div> },
-    { key: "plan", header: "Plan", render: (r) => <div><p className="text-sm">{r.plan.name}</p><p className="text-xs text-stone-400">{money(r.billingCycle === "ANNUAL" ? r.plan.priceAnnual : r.plan.priceMonthly)}/emp/{r.billingCycle === "ANNUAL" ? "yr" : "mo"} · {r.billingCycle.toLowerCase()}</p></div> },
+    { key: "tenant", header: "Organization", sortValue: (r) => r.tenant.name, render: (r) => <div><p className="font-medium">{r.tenant.name}</p><p className="text-xs text-stone-500">{r.tenant.slug}.workzenhr.in</p></div> },
+    { key: "plan", header: "Plan", render: (r) => <div><p className="text-sm">{r.plan.name}</p><p className="text-xs text-stone-500">{money(r.billingCycle === "ANNUAL" ? r.plan.priceAnnual : r.plan.priceMonthly)}/emp/{r.billingCycle === "ANNUAL" ? "yr" : "mo"} · {r.billingCycle.toLowerCase()}</p></div> },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "renews", header: "Renews / Trial ends", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.renewsAt || r.trialEndsAt) || "—"}</span> },
     {
@@ -106,7 +106,7 @@ export function PaymentsPage() {
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "provider", header: "Provider", hideOnMobile: true, render: (r) => <span className="text-sm text-stone-600">{r.provider}</span> },
     { key: "date", header: "Date", sortValue: (r) => r.createdAt, hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.paidAt || r.createdAt)}</span> },
-    { key: "detail", header: "", hideOnMobile: true, render: (r) => r.failureReason ? <span className="text-xs text-rose-600">{r.failureReason}</span> : <span className="text-xs text-stone-400">{r.description}</span> },
+    { key: "detail", header: "", hideOnMobile: true, render: (r) => r.failureReason ? <span className="text-xs text-rose-600">{r.failureReason}</span> : <span className="text-xs text-stone-500">{r.description}</span> },
   ]
 
   const total = (data?.payments || []).filter((p) => p.status === "PAID").reduce((s, p) => s + p.amount, 0)
@@ -120,9 +120,9 @@ export function PaymentsPage() {
         actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setRecordOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Record payment</Button>}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-400">Collected (visible)</p><p className="mt-1 text-2xl font-semibold tabular-nums">{compactMoney(total)}</p></div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-400">Invoices</p><p className="mt-1 text-2xl font-semibold tabular-nums">{data?.total ?? "—"}</p></div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-400">Failed payments</p><p className="mt-1 text-2xl font-semibold tabular-nums text-rose-600">{failed}</p></div>
+        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-500">Collected (visible)</p><p className="mt-1 text-2xl font-semibold tabular-nums">{compactMoney(total)}</p></div>
+        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-500">Invoices</p><p className="mt-1 text-2xl font-semibold tabular-nums">{data?.total ?? "—"}</p></div>
+        <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-500">Failed payments</p><p className="mt-1 text-2xl font-semibold tabular-nums text-rose-600">{failed}</p></div>
       </div>
       <DataTable columns={columns} rows={data?.payments || []} loading={loading} error={error} onRetry={refresh}
         searchKeys={(r) => `${r.invoiceNumber} ${r.tenant.name} ${r.status}`} pageSize={12} emptyTitle="No payments recorded" />
@@ -159,13 +159,13 @@ export function PlansPage() {
           <div key={p.id} className={`flex flex-col rounded-xl border bg-white p-5 shadow-sm ${p.isActive ? "border-stone-200" : "border-stone-200 opacity-60"}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">{p.name}</h3>
-              <span className="text-xs text-stone-400">{p.subscribers} orgs</span>
+              <span className="text-xs text-stone-500">{p.subscribers} orgs</span>
             </div>
-            <div className="mt-2 text-2xl font-semibold">{p.priceMonthly === 0 ? "Free" : `INR ${p.priceMonthly}`}<span className="text-xs font-normal text-stone-400">{p.priceMonthly > 0 ? "/emp/mo" : ""}</span></div>
+            <div className="mt-2 text-2xl font-semibold">{p.priceMonthly === 0 ? "Free" : `INR ${p.priceMonthly}`}<span className="text-xs font-normal text-stone-500">{p.priceMonthly > 0 ? "/emp/mo" : ""}</span></div>
             <p className="mt-2 line-clamp-2 text-xs text-stone-500">{p.description}</p>
             <ul className="mt-3 flex-1 space-y-1.5 text-xs text-stone-600">
               {p.features.slice(0, 4).map((f) => <li key={f} className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />{f}</li>)}
-              {p.features.length > 4 && <li className="text-stone-400">+{p.features.length - 4} more</li>}
+              {p.features.length > 4 && <li className="text-stone-500">+{p.features.length - 4} more</li>}
             </ul>
             <div className="mt-3 flex gap-2 border-t border-stone-100 pt-3">
               <Button variant="outline" size="sm" className="h-7 flex-1 text-xs" onClick={() => setEdit(p)}>Edit</Button>
@@ -173,7 +173,7 @@ export function PlansPage() {
                 {p.isActive ? "Deactivate" : "Delete"}
               </Button>
             </div>
-            {!p.isActive && <p className="mt-2 text-center text-[11px] text-stone-400">inactive</p>}
+            {!p.isActive && <p className="mt-2 text-center text-2xs text-stone-500">inactive</p>}
           </div>
         ))}
       </div>

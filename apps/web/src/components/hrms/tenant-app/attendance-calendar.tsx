@@ -25,13 +25,13 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
         <h3 className="text-sm font-semibold">My attendance - {monthLabel}</h3>
         <div className="hidden flex-wrap gap-2 sm:flex">
           {LEGEND.map(([k, label]) => (
-            <span key={k} className="inline-flex items-center gap-1 text-[10px] text-stone-500">
+            <span key={k} className="inline-flex items-center gap-1 text-3xs text-stone-500">
               <span className={cn("h-2.5 w-2.5 rounded-sm", statusDotClass(k))} />{label}
             </span>
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-stone-400">
+      <div className="grid grid-cols-7 gap-1 text-center text-3xs font-medium text-stone-500">
         {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => <div key={d} className="py-1">{d}</div>)}
       </div>
       <div className="grid grid-cols-7 gap-1">
@@ -51,11 +51,11 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
               title={label}
               aria-label={label}
               className={cn(
-                "flex aspect-square items-center justify-center rounded-md text-[11px] font-medium tabular-nums ring-1 ring-inset sm:text-xs",
+                "flex aspect-square items-center justify-center rounded-md text-2xs font-medium tabular-nums ring-1 ring-inset sm:text-xs",
                 status ? statusClass(status)
                   : isFuture ? "bg-white text-stone-300 ring-stone-100"
-                  : isWeekend ? "bg-stone-50 text-stone-400 ring-stone-100"
-                  : "bg-white text-stone-400 ring-stone-200",
+                  : isWeekend ? "bg-stone-50 text-stone-500 ring-stone-100"
+                  : "bg-white text-stone-500 ring-stone-200",
                 isToday && "ring-2 ring-emerald-600",
               )}
             >
@@ -66,7 +66,7 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
       </div>
       <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
         {LEGEND.map(([k, label]) => (
-          <span key={k} className="inline-flex items-center gap-1 text-[10px] text-stone-500">
+          <span key={k} className="inline-flex items-center gap-1 text-3xs text-stone-500">
             <span className={cn("h-2.5 w-2.5 rounded-sm", statusDotClass(k))} />{label}
           </span>
         ))}

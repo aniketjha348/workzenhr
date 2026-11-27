@@ -245,7 +245,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
               <div key={g} className="mb-5">
-                <p className={cn("px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80", sidebarCollapsed && "lg:sr-only")}>{g}</p>
+                <p className={cn("px-2.5 pb-1.5 text-3xs font-semibold uppercase tracking-[0.12em] text-muted-foreground/80", sidebarCollapsed && "lg:sr-only")}>{g}</p>
                 {visibleNav.filter((n) => n.group === g).map((item) => {
                   const locked = lockedModule(item.key) !== null
                   const Icon = item.icon
@@ -336,7 +336,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
               onClick={() => { if (!openLocked(item.key)) go(item.key) }}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[11px] font-medium transition-colors",
+                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-2xs font-medium transition-colors",
                 locked
                   ? "text-muted-foreground/60"
                   : isActive
@@ -357,7 +357,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
           onClick={() => setSidebarOpen((v) => !v)}
           aria-expanded={sidebarOpen}
           className={cn(
-            "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[11px] font-medium transition-colors",
+            "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-2xs font-medium transition-colors",
             sidebarOpen ? "text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >

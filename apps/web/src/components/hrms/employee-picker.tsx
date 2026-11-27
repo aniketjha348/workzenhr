@@ -110,14 +110,14 @@ export function EmployeePicker({
         <div className="flex items-center justify-between gap-2 rounded-md border border-stone-200 bg-white px-3 py-2 text-sm">
           <span className="min-w-0 truncate">
             {selected.firstName} {selected.lastName}{" "}
-            <span className="text-xs text-stone-400">({selected.employeeCode})</span>
+            <span className="text-xs text-stone-500">({selected.employeeCode})</span>
           </span>
           {clearable && !disabled && (
             <button
               type="button"
               onClick={clear}
               aria-label={`Clear ${selected.firstName} ${selected.lastName}`}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-stone-400 hover:bg-stone-100 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-stone-500 hover:bg-stone-100 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -175,11 +175,11 @@ export function EmployeePicker({
           className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border border-stone-200 bg-white py-1 shadow-lg"
         >
           {loading ? (
-            <p className="flex items-center gap-2 px-3 py-2 text-xs text-stone-400">
+            <p className="flex items-center gap-2 px-3 py-2 text-xs text-stone-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Searching…
             </p>
           ) : options.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-stone-400">
+            <p className="px-3 py-2 text-xs text-stone-500">
               No employees match{query.trim() ? ` “${query.trim()}”` : ""}.
             </p>
           ) : (
@@ -199,10 +199,10 @@ export function EmployeePicker({
                 <span className="truncate">
                   {employee.firstName} {employee.lastName}
                   {employee.employmentStatus && employee.employmentStatus !== "ACTIVE" && (
-                    <span className="ml-1.5 text-[11px] text-stone-400">{employee.employmentStatus.toLowerCase()}</span>
+                    <span className="ml-1.5 text-2xs text-stone-500">{employee.employmentStatus.toLowerCase()}</span>
                   )}
                 </span>
-                <span className="shrink-0 text-xs text-stone-400">{employee.employeeCode}</span>
+                <span className="shrink-0 text-xs text-stone-500">{employee.employeeCode}</span>
               </button>
             ))
           )}

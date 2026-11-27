@@ -8,7 +8,7 @@ export function PageHeader({ title, description, breadcrumbs, actions }: { title
       <div className="min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="mb-1.5">
-            <ol className="flex flex-wrap items-center gap-1 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+            <ol className="flex flex-wrap items-center gap-1 text-2xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
               {breadcrumbs.map((b, i) => {
                 const isLast = i === breadcrumbs.length - 1
                 return (

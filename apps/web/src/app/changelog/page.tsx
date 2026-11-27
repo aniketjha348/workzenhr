@@ -41,7 +41,7 @@ export default function ChangelogPage() {
           ))}
         </div>
       </main>
-      <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-400">
+      <footer className="border-t border-stone-100 py-6 text-center text-xs text-stone-500">
         © {new Date().getFullYear()} WorkZenHR · <Link href="/security" className="hover:text-stone-600">Security</Link> · <Link href="/privacy" className="hover:text-stone-600">Privacy</Link>
       </footer>
     </div>

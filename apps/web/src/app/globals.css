@@ -44,6 +44,9 @@
   --color-status-info: var(--status-info);
   --color-status-info-subtle: var(--status-info-subtle);
   --text-2xs: 0.6875rem;
+  --text-3xs: 0.625rem;
+  --font-size-2xs: var(--text-2xs);
+  --font-size-3xs: var(--text-3xs);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

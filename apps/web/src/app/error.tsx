@@ -30,7 +30,7 @@ export default function ErrorBoundary({
           Something failed while rendering this view. Your data was not changed - retrying usually resolves it.
         </p>
         {error.digest && (
-          <p className="mt-3 inline-block rounded border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-500">
+          <p className="mt-3 inline-block rounded border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-2xs text-stone-500">
             Reference {error.digest}
           </p>
         )}

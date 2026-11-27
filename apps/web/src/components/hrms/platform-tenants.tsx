@@ -37,7 +37,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
       render: (r) => (
         <div className="min-w-0">
           <p className="truncate font-medium text-stone-900">{r.name}</p>
-          <p className="flex items-center gap-1 text-xs text-stone-400"><Globe className="h-3 w-3" />{r.slug}.workzenhr.in</p>
+          <p className="flex items-center gap-1 text-xs text-stone-500"><Globe className="h-3 w-3" />{r.slug}.workzenhr.in</p>
         </div>
       ),
     },
@@ -45,7 +45,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
     { key: "plan", header: "Plan", hideOnMobile: true, render: (r) => (
       <div>
         <p className="text-sm font-medium">{r.plan || "-"}</p>
-        {r.subscriptionStatus && <p className="text-xs text-stone-400">{r.subscriptionStatus.toLowerCase()}</p>}
+        {r.subscriptionStatus && <p className="text-xs text-stone-500">{r.subscriptionStatus.toLowerCase()}</p>}
       </div>
     ) },
     { key: "employees", header: "Employees", sortValue: (r) => r.employees, hideOnMobile: true, render: (r) => <span className="tabular-nums font-medium">{r.employees}</span> },
@@ -61,13 +61,13 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
             <a
               href={`tel:+91${r.ownerPhone}`}
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+              className="inline-flex items-center gap-1 text-2xs font-semibold text-emerald-700 hover:underline"
             >
               +91 {r.ownerPhone}
             </a>
           ) : null}
           {r.companySize && (
-            <span className="block text-[10px] text-stone-400 truncate">
+            <span className="block text-3xs text-stone-500 truncate">
               {r.companySize} · {r.industry || "General"}
             </span>
           )}
@@ -164,8 +164,8 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
             <div className="space-y-1">
               <Label htmlFor="tenant-slug">Subdomain</Label>
               <Input id="tenant-slug" value={form.slug} onChange={(e) => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30); set("slug", v); checkSlug(v) }} placeholder="acme" className="border-stone-200" />
-              <div className="min-h-[16px] text-[11px]" aria-live="polite">
-                {slugState.checking ? <span className="text-stone-400">Checking...</span> : slugOk ? <span className="text-emerald-700">Available</span> : form.slug && slugState.available === false ? <span className="text-rose-600">{slugState.error}</span> : null}
+              <div className="min-h-[16px] text-2xs" aria-live="polite">
+                {slugState.checking ? <span className="text-stone-500">Checking...</span> : slugOk ? <span className="text-emerald-700">Available</span> : form.slug && slugState.available === false ? <span className="text-rose-600">{slugState.error}</span> : null}
               </div>
             </div>
           </div>

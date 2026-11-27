@@ -50,7 +50,7 @@ export function CandidateDialog({ open, onOpenChange, jobs, onDone }: { open: bo
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Add to job <span className="text-stone-400">(optional)</span></Label>
+              <Label>Add to job <span className="text-stone-500">(optional)</span></Label>
               <Select value={form.jobOpeningId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, jobOpeningId: v }))}>
                 <SelectTrigger className="border-stone-200"><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>{jobs.filter((j) => j.status === "OPEN").map((j) => <SelectItem key={j.id} value={j.id}>{j.title}</SelectItem>)}</SelectContent>

@@ -189,7 +189,7 @@ export function FullFeaturesSection({
                 {tab.mobile ? (
                   <div className="mt-5 flex justify-center rounded-xl bg-stone-50/80 py-8">
                     <div className="w-full max-w-[300px] overflow-hidden rounded-[2rem] border-4 border-emerald-900 bg-white shadow-xl shadow-emerald-950/15">
-                      <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-5 py-2.5 text-[11px] font-medium text-stone-600">
+                      <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-5 py-2.5 text-2xs font-medium text-stone-600">
                         <span>{tab.url}</span>
                         <span className="text-emerald-800">Sample screenshot</span>
                       </div>
@@ -213,7 +213,7 @@ export function FullFeaturesSection({
                       </div>
                       <div className="mx-auto flex items-center gap-1.5 rounded border border-stone-200 bg-white px-3 py-0.5">
                         <Lock className="h-3 w-3 text-emerald-800" />
-                        <span className="font-mono text-[11px] text-stone-500">{tab.url}</span>
+                        <span className="font-mono text-2xs text-stone-500">{tab.url}</span>
                       </div>
                       <div className="hidden w-10 sm:block" aria-hidden="true" />
                     </div>

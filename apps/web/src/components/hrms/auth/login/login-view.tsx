@@ -57,7 +57,7 @@ export function LoginView({
 
         {s.isUniversal && (
           <div className="space-y-1">
-            <Label htmlFor="login-workspace">Workspace <span className="font-normal text-stone-400">(optional for platform admins)</span></Label>
+            <Label htmlFor="login-workspace">Workspace <span className="font-normal text-stone-500">(optional for platform admins)</span></Label>
             <Input
               id="login-workspace"
               value={s.universalWorkspace}

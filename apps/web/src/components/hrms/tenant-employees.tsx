@@ -130,7 +130,7 @@ export function EmployeeListPage({ onOpen }: { onOpen: (id: string) => void }) {
           <EmployeeAvatar name={`${r.firstName} ${r.lastName}`} id={r.employeeCode} size="sm" />
           <div className="min-w-0">
             <p className="truncate font-medium text-stone-900">{r.firstName} {r.lastName}</p>
-            <p className="text-xs text-stone-400">{r.employeeCode}</p>
+            <p className="text-xs text-stone-500">{r.employeeCode}</p>
           </div>
         </div>
       ),
@@ -142,7 +142,7 @@ export function EmployeeListPage({ onOpen }: { onOpen: (id: string) => void }) {
     { key: "email", header: "Contact", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.email || "—"}</span> },
     { key: "actions", header: "", render: (r) => canDelete ? (
       <div className="flex justify-end">
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={(ev) => { ev.stopPropagation(); setDeleteTarget(r) }} aria-label={`Exit ${r.firstName} ${r.lastName}`} title={`Exit ${r.firstName} ${r.lastName}`}>
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-500 hover:text-rose-600" onClick={(ev) => { ev.stopPropagation(); setDeleteTarget(r) }} aria-label={`Exit ${r.firstName} ${r.lastName}`} title={`Exit ${r.firstName} ${r.lastName}`}>
           <UserMinus className="h-3.5 w-3.5" />
         </Button>
       </div>

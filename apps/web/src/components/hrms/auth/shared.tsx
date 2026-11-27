@@ -89,7 +89,7 @@ export function SplitAuthShell({
           {children}
         </div>
 
-        <div className="relative mx-auto w-full max-w-md px-6 py-4 text-center text-xs text-stone-400 sm:px-8">
+        <div className="relative mx-auto w-full max-w-md px-6 py-4 text-center text-xs text-stone-500 sm:px-8">
           © {new Date().getFullYear()} WorkZen HR · Statutory Indian HRMS
         </div>
       </div>

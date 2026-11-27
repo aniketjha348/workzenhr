@@ -119,7 +119,7 @@ export function AttendancePage() {
     }
   }
 
-  const columnsDay: Column<DayRow>[] = [    { key: "name", header: "Employee", sortValue: (r) => r.name, render: (r) => <div><p className="font-medium">{r.name}</p><p className="text-xs text-stone-400">{r.code} · {r.department}</p></div> },
+  const columnsDay: Column<DayRow>[] = [    { key: "name", header: "Employee", sortValue: (r) => r.name, render: (r) => <div><p className="font-medium">{r.name}</p><p className="text-xs text-stone-500">{r.code} · {r.department}</p></div> },
     {
       key: "status", header: "Status", sortValue: (r) => r.status,
       render: (r) => canMark ? (
@@ -140,11 +140,11 @@ export function AttendancePage() {
     { key: "out", header: "Out", render: (r) => r.checkOutAt ? <span className="tabular-nums">{r.checkOutAt}</span> : <span className="text-stone-300">—</span> },
     { key: "late", header: "Late", hideOnMobile: true, render: (r) => r.lateMinutes ? <span className="text-amber-700 tabular-nums">{r.lateMinutes}m</span> : <span className="text-stone-300">—</span> },
     { key: "ot", header: "OT", hideOnMobile: true, render: (r) => r.overtimeMinutes ? <span className="text-emerald-700 tabular-nums">{r.overtimeMinutes}m</span> : <span className="text-stone-300">—</span> },
-    { key: "note", header: "Note", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-400">{r.note || "—"}</span> },
+    { key: "note", header: "Note", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.note || "—"}</span> },
   ]
 
   const columnsRange: Column<RangeRow>[] = [
-    { key: "emp", header: "Employee", sortValue: (r) => r.employee.firstName, render: (r) => <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-400">{r.employee.employeeCode}</p></div> },
+    { key: "emp", header: "Employee", sortValue: (r) => r.employee.firstName, render: (r) => <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-500">{r.employee.employeeCode}</p></div> },
     { key: "present", header: "Present", sortValue: (r) => r.present, render: (r) => <span className="tabular-nums">{r.present}</span> },
     { key: "late", header: "Late", sortValue: (r) => r.late, render: (r) => <span className="tabular-nums text-amber-700">{r.late}</span> },
     { key: "absent", header: "Absent", sortValue: (r) => r.absent, render: (r) => <span className="tabular-nums text-rose-600">{r.absent}</span> },
@@ -281,7 +281,7 @@ function CorrectionsInbox() {
         {data.corrections.map((c) => (
           <li key={c.id} className="flex flex-col gap-2 rounded-md border border-stone-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm">
-              <p className="font-medium text-stone-900">{c.employee.firstName} {c.employee.lastName} <span className="font-normal text-stone-400">· {c.employee.employeeCode}{c.employee.department ? ` · ${c.employee.department.name}` : ""}</span></p>
+              <p className="font-medium text-stone-900">{c.employee.firstName} {c.employee.lastName} <span className="font-normal text-stone-500">· {c.employee.employeeCode}{c.employee.department ? ` · ${c.employee.department.name}` : ""}</span></p>
               <p className="mt-0.5 text-xs text-stone-600">
                 {fmtDate(c.date)} to {c.requestedStatus.charAt(0) + c.requestedStatus.slice(1).toLowerCase().replace("_", " ")}
                 {c.requestedCheckIn ? ` · In ${c.requestedCheckIn}` : ""}{c.requestedCheckOut ? ` · Out ${c.requestedCheckOut}` : ""}

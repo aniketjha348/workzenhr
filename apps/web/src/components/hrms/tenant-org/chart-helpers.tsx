@@ -31,9 +31,9 @@ function renderSubtree(
           <EmployeeAvatar name={c.name} id={c.code} size="sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{c.name}</p>
-            <p className="truncate text-xs text-stone-400">{c.title}{c.department ? ` · ${c.department}` : ""}</p>
+            <p className="truncate text-xs text-stone-500">{c.title}{c.department ? ` · ${c.department}` : ""}</p>
           </div>
-          <span className="text-[10px] text-stone-400">{c.code}</span>
+          <span className="text-3xs text-stone-500">{c.code}</span>
         </div>
         {renderSubtree(byManager, c.id, depth + 1, nextVisited)}
       </div>

@@ -116,7 +116,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
               </span>
               <div className="leading-tight">
                 <p className="text-sm font-semibold tracking-tight">WorkZenHR <span className="font-normal text-stone-500">Platform</span></p>
-                <p className="text-[11px] text-stone-500">admin.workzenhr.in</p>
+                <p className="text-2xs text-stone-500">admin.workzenhr.in</p>
               </div>
             </div>
           </div>
@@ -154,7 +154,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
             {NAV_GROUPS.map((group) => (
               <div key={group.label ?? "overview"} className={group.label ? "mt-5" : undefined}>
                 {group.label && (
-                  <p className={cn("mb-1 px-3 text-[11px] font-medium text-stone-500", sidebarCollapsed && "lg:sr-only")}>{group.label}</p>
+                  <p className={cn("mb-1 px-3 text-2xs font-medium text-stone-500", sidebarCollapsed && "lg:sr-only")}>{group.label}</p>
                 )}
                 {group.items.filter((item) => canOpenPlatformPage(role, item.key)).map((item) => {
                   const active = pageKey === item.key
@@ -179,9 +179,9 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
             ))}
           </nav>
           <div className={cn("mx-3 mb-3 rounded-lg border border-stone-200 bg-stone-50 p-3", sidebarCollapsed && "lg:sr-only")}>
-            <p className="text-[11px] font-medium text-stone-500">Signed in as</p>
+            <p className="text-2xs font-medium text-stone-500">Signed in as</p>
             <p className="mt-1 truncate text-xs text-stone-700">{session?.user?.email}</p>
-            <p className="truncate text-[11px] text-stone-500">{session?.user?.roleLabel}</p>
+            <p className="truncate text-2xs text-stone-500">{session?.user?.roleLabel}</p>
           </div>
         </aside>
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}

@@ -146,22 +146,22 @@ export function BillingPage() {
                     ? `${inr(sub.plan.priceAnnual)}/employee/year`
                     : `${inr(sub.plan.priceMonthly)}/employee/month`} · {data.seats} billable seat{data.seats === 1 ? "" : "s"} · {sub.billingCycle === "ANNUAL" ? "annual" : "monthly"} billing
               </p>
-              <p className="mt-1 text-xs text-stone-400">
+              <p className="mt-1 text-xs text-stone-500">
                 {sub.status === "TRIALING" ? `Trial ends ${fmtDate(sub.trialEndsAt)}` : sub.renewsAt ? `Renews ${fmtDate(sub.renewsAt)}` : "No renewal scheduled"}
               </p>
             </div>
             <div className="text-right text-sm">
-              <p className="text-xs text-stone-400">Estimated {cycle === "ANNUAL" ? "annual" : "monthly"} total</p>
+              <p className="text-xs text-stone-500">Estimated {cycle === "ANNUAL" ? "annual" : "monthly"} total</p>
               <p className="text-lg font-bold text-stone-900">
                 {inr((cycle === "ANNUAL" ? sub.plan.priceAnnual : sub.plan.priceMonthly) * data.seats)}
               </p>
-              <p className="text-[11px] text-stone-400">+ 18% GST at checkout</p>
+              <p className="text-2xs text-stone-500">+ 18% GST at checkout</p>
               {sub.status !== "CANCELLED" && sub.plan.priceMonthly > 0 && (
                 <button
                   type="button"
                   onClick={() => setCancelOpen(true)}
                   disabled={cancelling || !!sub.cancelledAt}
-                  className="mt-2 text-[11px] font-medium text-stone-500 hover:text-rose-700 disabled:opacity-60"
+                  className="mt-2 text-2xs font-medium text-stone-500 hover:text-rose-700 disabled:opacity-60"
                 >
                   {cancelling ? "Cancelling…" : sub.cancelledAt ? "Cancellation scheduled" : "Cancel subscription"}
                 </button>
@@ -175,8 +175,8 @@ export function BillingPage() {
                 <span
                   key={m.key}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset",
-                    included ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-stone-50 text-stone-400 ring-stone-200",
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium ring-1 ring-inset",
+                    included ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-stone-50 text-stone-500 ring-stone-200",
                   )}
                   title={included ? "Included in your plan" : "Not in your plan — upgrade to enable"}
                 >
@@ -222,20 +222,20 @@ export function BillingPage() {
               <div key={p.id} className={cn("flex flex-col rounded-lg border bg-white p-4", current ? "border-emerald-600 ring-1 ring-emerald-600" : "border-stone-200")}>
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-semibold text-stone-900">{p.name}</h4>
-                  {current && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">Current</span>}
+                  {current && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-3xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">Current</span>}
                 </div>
                 <p className="mt-1 min-h-[32px] text-xs text-stone-500">{p.description}</p>
                 <p className="mt-2 text-xl font-bold text-stone-900">
                   {price === 0 ? "Free" : inr(price)}
-                  {price > 0 && <span className="text-xs font-normal text-stone-400">/emp/{cycle === "ANNUAL" ? "yr" : "mo"}</span>}
+                  {price > 0 && <span className="text-xs font-normal text-stone-500">/emp/{cycle === "ANNUAL" ? "yr" : "mo"}</span>}
                 </p>
-                <p className="mt-0.5 text-[11px] text-stone-400">
+                <p className="mt-0.5 text-2xs text-stone-500">
                   {p.maxEmployees > 0 ? `Up to ${p.maxEmployees} employees` : "Unlimited employees"}
                   {price > 0 && <> · {inr(total)} total</>}
                 </p>
                 <ul className="mt-3 flex-1 space-y-1.5 border-t border-stone-100 pt-3">
                   {p.features.slice(0, 6).map((f) => (
-                    <li key={f} className="flex items-start gap-1.5 text-[11px] text-stone-600">
+                    <li key={f} className="flex items-start gap-1.5 text-2xs text-stone-600">
                       <BadgeCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden />{f}
                     </li>
                   ))}
@@ -261,7 +261,7 @@ export function BillingPage() {
                   <Button
                     onClick={() => startCheckout(p)}
                     disabled={current || seatBlocked || busyPlan !== null}
-                    className={cn("mt-4 h-9 w-full text-xs", current ? "bg-stone-100 text-stone-400" : "bg-emerald-700 text-white hover:bg-emerald-800")}
+                    className={cn("mt-4 h-9 w-full text-xs", current ? "bg-stone-100 text-stone-500" : "bg-emerald-700 text-white hover:bg-emerald-800")}
                     title={seatBlocked ? `Reduce headcount to ${p.maxEmployees} or fewer to switch to this plan` : undefined}
                   >
                     {busyPlan === p.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : current ? null : <Sparkles className="mr-1.5 h-3.5 w-3.5" />}
@@ -272,7 +272,7 @@ export function BillingPage() {
             )
           })}
         </div>
-        <p className="mt-3 text-xs text-stone-400">
+        <p className="mt-3 text-xs text-stone-500">
           Prices in INR, exclusive of 18% GST. Charges are computed server-side as plan price × active employees. Online Razorpay checkout is available for monthly plans up to {inr(MAX_ONLINE_PAYMENT_INR)} (incl. GST); annual plans and larger orders are handled via direct contact.
         </p>
       </div>

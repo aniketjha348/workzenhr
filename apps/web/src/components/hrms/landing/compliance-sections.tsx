@@ -67,7 +67,7 @@ export function FullComplianceSection({
               </div>
               <div className="mx-auto flex items-center gap-1.5 rounded border border-stone-200 bg-white px-3 py-0.5">
                 <Lock className="h-3 w-3 text-emerald-800" />
-                <span className="font-mono text-[11px] text-stone-500">acme.workzenhr.in/payroll/rules</span>
+                <span className="font-mono text-2xs text-stone-500">acme.workzenhr.in/payroll/rules</span>
               </div>
               <div className="hidden w-10 sm:block" aria-hidden="true" />
             </div>

@@ -41,14 +41,14 @@ export function RecruitmentPage() {
   }
 
   const jobColumns: Column<JobRow>[] = [
-    { key: "title", header: "Role", sortValue: (r) => r.title, render: (r) => <div><p className="font-medium">{r.title}</p><p className="text-xs text-stone-400">{r.department?.name || "—"} · {r.location || "—"}</p></div> },
+    { key: "title", header: "Role", sortValue: (r) => r.title, render: (r) => <div><p className="font-medium">{r.title}</p><p className="text-xs text-stone-500">{r.department?.name || "—"} · {r.location || "—"}</p></div> },
     { key: "type", header: "Type", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.employmentType.replace(/_/g, " ").toLowerCase()}</span> },
     { key: "openings", header: "Openings", sortValue: (r) => r.openings, render: (r) => <span className="tabular-nums">{r.openings}</span> },
     { key: "apps", header: "Applicants", sortValue: (r) => r._count.applications, render: (r) => <span className="tabular-nums">{r._count.applications}</span> },
     { key: "salary", header: "Range", hideOnMobile: true, render: (r) => r.minSalary ? <span className="text-xs text-stone-500 tabular-nums">{money(r.minSalary)}–{money(r.maxSalary)}</span> : <span className="text-stone-300">—</span> },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "actions", header: "", render: (r) => (
-      <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" disabled={r._count.applications > 0}
+      <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-500 hover:text-rose-600" disabled={r._count.applications > 0}
         onClick={async () => { try { await mutate(`/api/v1/tenant/recruitment/jobs/${r.id}`, "DELETE"); toast.success("Job removed"); refresh() } catch (e) { toast.error(e instanceof Error ? e.message : "Failed") } }} aria-label={`Delete ${r.title}`}>
         <Trash2 className="h-3.5 w-3.5" />
       </Button>
@@ -56,7 +56,7 @@ export function RecruitmentPage() {
   ]
 
   const interviewColumns: Column<InterviewRow>[] = [
-    { key: "who", header: "Candidate", render: (r) => <div><p className="font-medium">{r.application.candidate.firstName} {r.application.candidate.lastName}</p><p className="text-xs text-stone-400">{r.application.jobOpening.title}</p></div> },
+    { key: "who", header: "Candidate", render: (r) => <div><p className="font-medium">{r.application.candidate.firstName} {r.application.candidate.lastName}</p><p className="text-xs text-stone-500">{r.application.jobOpening.title}</p></div> },
     { key: "round", header: "Round", render: (r) => <span className="tabular-nums">R{r.round}</span> },
     { key: "when", header: "Scheduled", sortValue: (r) => r.scheduledFor, render: (r) => <span className="text-xs text-stone-500">{fmtDateTime(r.scheduledFor)}</span> },
     { key: "mode", header: "Mode", hideOnMobile: true, render: (r) => <span className="text-xs">{r.mode}</span> },
@@ -94,7 +94,7 @@ export function RecruitmentPage() {
                   <Panel key={stage} className="">
                     <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
                       <StatusBadge status={stage} />
-                      <span className="text-xs text-stone-400 tabular-nums" title={`${apps.length} shown on this page`}>{appData?.stageCounts?.[stage] ?? apps.length}</span>
+                      <span className="text-xs text-stone-500 tabular-nums" title={`${apps.length} shown on this page`}>{appData?.stageCounts?.[stage] ?? apps.length}</span>
                     </div>
                     <ul className="max-h-80 space-y-1.5 overflow-y-auto p-2 custom-scrollbar">
                       {apps.map((a) => (
@@ -103,11 +103,11 @@ export function RecruitmentPage() {
                             <EmployeeAvatar name={`${a.candidate.firstName} ${a.candidate.lastName}`} id={a.candidate.id} size="sm" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">{a.candidate.firstName} {a.candidate.lastName}</p>
-                              <p className="truncate text-xs text-stone-400">{a.jobOpening.title}</p>
+                              <p className="truncate text-xs text-stone-500">{a.jobOpening.title}</p>
                             </div>
                           </div>
                           <div className="mt-2 flex items-center justify-between">
-                            <span className="text-[10px] text-stone-400">{a.candidate.source.replace(/_/g, " ").toLowerCase()}{a._count.interviews ? ` · ${a._count.interviews} interview(s)` : ""}</span>
+                            <span className="text-3xs text-stone-500">{a.candidate.source.replace(/_/g, " ").toLowerCase()}{a._count.interviews ? ` · ${a._count.interviews} interview(s)` : ""}</span>
                             <select
                               key={`${a.id}-${stage}`}
                               aria-label={`Move ${a.candidate.firstName} ${a.candidate.lastName} to another stage`}
@@ -122,7 +122,7 @@ export function RecruitmentPage() {
                             </select>
                           </div>
                           {stage === "INTERVIEW" && (
-                            <button onClick={() => setInterviewOpen({ app: a })} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded bg-stone-50 py-1 text-[11px] font-medium text-stone-600 hover:bg-emerald-50 hover:text-emerald-700">
+                            <button onClick={() => setInterviewOpen({ app: a })} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded bg-stone-50 py-1 text-2xs font-medium text-stone-600 hover:bg-emerald-50 hover:text-emerald-700">
                               <CalendarClock className="h-3 w-3" />Schedule interview
                             </button>
                           )}

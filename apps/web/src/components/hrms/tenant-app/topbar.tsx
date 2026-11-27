@@ -79,7 +79,7 @@ export function TenantTopbar({
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">{tenant.name.slice(0, 2).toUpperCase()}</span>
             <span className="min-w-0 max-w-[124px] leading-tight sm:max-w-none">
               <span className="block truncate text-sm font-semibold tracking-tight text-foreground">{tenant.name}</span>
-              <span className="block truncate text-[11px] text-muted-foreground">{tenant.slug}.workzenhr.in</span>
+              <span className="block truncate text-2xs text-muted-foreground">{tenant.slug}.workzenhr.in</span>
             </span>
           </button>
         </div>
@@ -88,7 +88,7 @@ export function TenantTopbar({
           <button onClick={onSearch} className="hidden h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex" aria-label="Search workspace ⌘K">
             <Search className="h-4 w-4" aria-hidden />
             <span className="text-xs">Search</span>
-            <kbd className="ml-2 rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">⌘K</kbd>
+            <kbd className="ml-2 rounded border border-border bg-muted/60 px-1.5 py-0.5 text-3xs text-muted-foreground">⌘K</kbd>
           </button>
           <button onClick={onSearch} className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted sm:hidden" aria-label="Search workspace">
             <Search className="h-4 w-4" aria-hidden />
@@ -97,7 +97,7 @@ export function TenantTopbar({
           <div className="relative" ref={notifRef}>
             <button ref={notifTriggerRef} className="relative flex h-9 w-9 max-lg:h-11 max-lg:w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted" onClick={onToggleNotif} aria-label={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`} aria-expanded={notifOpen} aria-haspopup="dialog">
               <Bell className="h-5 w-5" aria-hidden />
-              {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold tabular-nums text-white">{unread}</span>}
+              {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-3xs font-semibold tabular-nums text-white">{unread}</span>}
             </button>
             {notifOpen && (
               <div ref={notifDialogRef} role="dialog" aria-modal="true" aria-label="Notifications" tabIndex={-1} className="absolute right-0 top-11 z-40 w-80 overflow-hidden rounded-lg border border-border bg-card shadow-md outline-none">
@@ -112,7 +112,7 @@ export function TenantTopbar({
                       {!n.readAt && <span className="sr-only">Unread: </span>}
                       <p className="text-sm font-medium text-foreground">{n.title}</p>
                       {n.body && <p className="mt-0.5 text-xs text-muted-foreground">{n.body}</p>}
-                      <p className="mt-1 text-[11px] text-muted-foreground">{new Date(n.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+                      <p className="mt-1 text-2xs text-muted-foreground">{new Date(n.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
                     </li>
                   ))}
                 </ul>
@@ -124,7 +124,7 @@ export function TenantTopbar({
           <div className="flex items-center gap-2 border-l border-border pl-2">
             <div className="hidden text-right leading-tight sm:block">
               <p className="text-sm font-medium text-foreground">{user.name}</p>
-              <p className="text-[11px] text-muted-foreground">{roleLabel}</p>
+              <p className="text-2xs text-muted-foreground">{roleLabel}</p>
             </div>
             <Button variant="ghost" size="icon" className="h-9 w-9 max-lg:h-11 max-lg:w-11 text-muted-foreground" onClick={onLogout} aria-label="Log out">
               <LogOut className="h-4 w-4" aria-hidden />

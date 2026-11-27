@@ -75,10 +75,10 @@ export function StatutoryRulesPanel({ rules, loading, canManage, onEdit }: { rul
             <Panel key={key} className="flex flex-col p-5">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Landmark className="h-4 w-4 text-stone-400" />
+                  <Landmark className="h-4 w-4 text-stone-500" />
                   <h3 className="text-sm font-semibold">{cur.name}</h3>
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${inForce ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/20" : "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/25"}`}>
+                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${inForce ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/20" : "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/25"}`}>
                   v{cur.version}{inForce ? " - in force" : " - future"}
                 </span>
               </div>
@@ -86,9 +86,9 @@ export function StatutoryRulesPanel({ rules, loading, canManage, onEdit }: { rul
                 {ruleSummaryLines(key, cur.config).map((l) => <li key={l} className="flex gap-1.5"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-stone-300" />{l}</li>)}
               </ul>
               <div className="mt-auto space-y-2.5">
-                <p className="text-[11px] text-stone-400">Effective {fmtEffective(cur.effectiveFrom)}</p>
+                <p className="text-2xs text-stone-500">Effective {fmtEffective(cur.effectiveFrom)}</p>
                 {history.length > 0 && (
-                  <p className="flex items-center gap-1.5 text-[11px] text-stone-400"><History className="h-3 w-3" />{history.map((h) => `v${h.version} effective ${fmtEffective(h.effectiveFrom)}`).join(" - ")}</p>
+                  <p className="flex items-center gap-1.5 text-2xs text-stone-500"><History className="h-3 w-3" />{history.map((h) => `v${h.version} effective ${fmtEffective(h.effectiveFrom)}`).join(" - ")}</p>
                 )}
                 {canManage && (
                   <button onClick={() => onEdit(cur.key, cur.name, cur.config)} className="text-xs font-medium text-emerald-700 underline-offset-2 hover:underline">

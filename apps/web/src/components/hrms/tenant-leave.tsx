@@ -109,15 +109,15 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
     {
       key: "employee", header: data?.isEmployeeScope ? "Leave" : "Employee", sortValue: (r) => r.employee.firstName,
       render: (r) => data?.isEmployeeScope ? (
-        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-400">{fmtDate(r.startDate)} to {fmtDate(r.endDate)}</p></div>
+        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-500">{fmtDate(r.startDate)} to {fmtDate(r.endDate)}</p></div>
       ) : (
         <div className="flex items-center gap-2.5">
           <EmployeeAvatar name={`${r.employee.firstName} ${r.employee.lastName}`} id={r.employee.employeeCode} size="sm" />
-          <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-400">{r.employee.employeeCode}{r.employee.department ? ` · ${r.employee.department.name}` : ""}</p></div>
+          <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-500">{r.employee.employeeCode}{r.employee.department ? ` · ${r.employee.department.name}` : ""}</p></div>
         </div>
       ),
     },
-    { key: "type", header: "Type", render: (r) => <div><p className="text-sm">{r.leaveType.code}</p><p className="text-xs text-stone-400">{r.leaveType.paid ? "paid" : "unpaid"}</p></div> },
+    { key: "type", header: "Type", render: (r) => <div><p className="text-sm">{r.leaveType.code}</p><p className="text-xs text-stone-500">{r.leaveType.paid ? "paid" : "unpaid"}</p></div> },
     { key: "days", header: "Days", sortValue: (r) => r.days, render: (r) => <span className="tabular-nums">{r.days}</span> },
     { key: "dates", header: "Dates", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.startDate)} to {fmtDate(r.endDate)}</span> },
     { key: "reason", header: "Reason", hideOnMobile: true, render: (r) => <span className="line-clamp-1 max-w-[180px] text-xs text-stone-500">{r.reason || "—"}</span> },
@@ -180,7 +180,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
             return (
               <div key={b.id} className="rounded-lg border border-stone-200 bg-white p-4">
                 <div className="flex items-start justify-between">
-                  <p className="text-xs text-stone-400">{b.leaveType.name}</p>
+                  <p className="text-xs text-stone-500">{b.leaveType.name}</p>
                   {canManageLeave && (
                     <button type="button" aria-label={`Adjust ${b.leaveType.name} balance`} className="text-xs font-medium text-emerald-700 hover:underline"
                       onClick={() => { setAdjustTarget({ employeeId: b.employee.id, leaveTypeId: b.leaveType.id, employeeName: `${b.employee.firstName} ${b.employee.lastName}`, leaveTypeName: b.leaveType.name }); setAdjustForm({ adjustment: "0", reason: "" }) }}>
@@ -188,9 +188,9 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
                     </button>
                   )}
                 </div>
-                <p className="mt-1 text-xl font-semibold tabular-nums">{rem}<span className="text-sm font-normal text-stone-400"> / {total} days</span></p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{rem}<span className="text-sm font-normal text-stone-500"> / {total} days</span></p>
                 {extras !== 0 && (
-                  <p className="text-[11px] text-stone-400">
+                  <p className="text-2xs text-stone-500">
                     {(b.carriedOver || 0) > 0 && `${b.carriedOver} carried forward`}
                     {(b.carriedOver || 0) > 0 && (b.adjustment || 0) !== 0 && " · "}
                     {(b.adjustment || 0) !== 0 && `${b.adjustment > 0 ? "+" : ""}${b.adjustment} adjusted`}
@@ -390,7 +390,7 @@ function ApplyLeaveDialog({ open, onOpenChange, types, myBalances, canFileForOth
         <div className="grid gap-3.5 py-1">
           {canFileForOthers && (
             <div className="space-y-1">
-              <Label htmlFor="leave-employee">Employee {hasSelf ? <span className="text-stone-400">(you, unless selected)</span> : <span className="text-rose-600">*</span>}</Label>
+              <Label htmlFor="leave-employee">Employee {hasSelf ? <span className="text-stone-500">(you, unless selected)</span> : <span className="text-rose-600">*</span>}</Label>
               <EmployeePicker id="leave-employee" value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder={hasSelf ? "Myself (default)" : "Search employee…"} />
             </div>
           )}
@@ -432,7 +432,7 @@ function ApplyLeaveDialog({ open, onOpenChange, types, myBalances, canFileForOth
             Half-day (0.5 days)
           </label>
           <div className="space-y-1"><Label htmlFor="leave-reason">Reason</Label><Textarea id="leave-reason" rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} className="border-stone-200" placeholder="Optional" /></div>
-          <p className="text-xs text-stone-400"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />Weekends are excluded from the day count automatically. Paid leave is checked against your balance.</p>
+          <p className="text-xs text-stone-500"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />Weekends are excluded from the day count automatically. Paid leave is checked against your balance.</p>
         </div>
         {formError && <p role="alert" className="text-xs font-medium text-rose-600">{formError}</p>}
         <DialogFooter>

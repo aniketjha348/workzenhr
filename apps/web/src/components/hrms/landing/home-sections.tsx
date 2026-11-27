@@ -86,8 +86,8 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
                     <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                   </div>
-                  <span className="mx-auto rounded-full bg-white px-3 py-0.5 font-mono text-[11px] text-stone-500 ring-1 ring-stone-200/70">acme.workzenhr.in/dashboard</span>
-                  <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800 ring-1 ring-emerald-700/15 sm:block">Live workspace</span>
+                  <span className="mx-auto rounded-full bg-white px-3 py-0.5 font-mono text-2xs text-stone-500 ring-1 ring-stone-200/70">acme.workzenhr.in/dashboard</span>
+                  <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-3xs font-medium text-emerald-800 ring-1 ring-emerald-700/15 sm:block">Live workspace</span>
                 </div>
                 <img
                   src="/screens/audit-payrolladmin-dash.png"

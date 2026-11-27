@@ -126,7 +126,7 @@ export default function AppRoot({ initialSection, serverHost }: { initialSection
           <p className="text-sm text-stone-600">
             We could not load your session. You have not been signed out — this is usually a temporary outage.
           </p>
-          <p className="text-xs text-stone-400">{sessionError}</p>
+          <p className="text-xs text-stone-500">{sessionError}</p>
           <button
             type="button"
             onClick={() => void load()}

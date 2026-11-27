@@ -70,7 +70,7 @@ export function OrgStructurePage() {
                 <div className="flex items-start justify-between">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{d.name}</p>
-                    <p className="mt-0.5 line-clamp-1 text-xs text-stone-400">{d.description || "No description"}</p>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-stone-500">{d.description || "No description"}</p>
                   </div>
                   {canManageOrg && <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-300 group-hover:text-rose-500" onClick={() => setDeleteTarget({ kind: "dept", id: d.id, name: d.name })} aria-label={`Delete ${d.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
                 </div>
@@ -91,7 +91,7 @@ export function OrgStructurePage() {
               { key: "level", header: "Level", sortValue: (r) => r.level, render: (r) => <span className="tabular-nums text-stone-500">L{r.level}</span> },
               { key: "dept", header: "Department", hideOnMobile: true, render: (r) => r.department?.name || <span className="text-stone-300">—</span> },
               { key: "count", header: "Employees", sortValue: (r) => r.employeeCount, render: (r) => <span className="tabular-nums">{r.employeeCount}</span> },
-              { key: "actions", header: "", render: (r) => canManageOrg ? <div className="text-right"><Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={() => setDeleteTarget({ kind: "desig", id: r.id, name: r.title })} aria-label={`Delete ${r.title}`}><Trash2 className="h-3.5 w-3.5" /></Button></div> : null },
+              { key: "actions", header: "", render: (r) => canManageOrg ? <div className="text-right"><Button variant="ghost" size="icon" className="h-7 w-7 text-stone-500 hover:text-rose-600" onClick={() => setDeleteTarget({ kind: "desig", id: r.id, name: r.title })} aria-label={`Delete ${r.title}`}><Trash2 className="h-3.5 w-3.5" /></Button></div> : null },
             ] as Column<DesigRow>[]}
             rows={desigData?.designations || []} pageSize={10}
             toolbar={canManageOrg ? <Button size="sm" variant="outline" className="border-stone-200" onClick={() => setDialog({ kind: "desig" })}><Plus className="mr-1.5 h-4 w-4" />Designation</Button> : undefined}
@@ -126,7 +126,7 @@ export function OrgStructurePage() {
                     {canManageOrg && <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-300 group-hover:text-rose-500" onClick={() => setDeleteTarget({ kind: "shift", id: s.id, name: s.name })} aria-label={`Delete ${s.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
                   </div>
                   <p className="mt-2 text-sm text-stone-500">{s.startTime} – {s.endTime}</p>
-                  <p className="text-xs text-stone-400">{s.breakMinutes} min break · {s.graceMinutes} min grace</p>
+                  <p className="text-xs text-stone-500">{s.breakMinutes} min break · {s.graceMinutes} min grace</p>
                 </div>
               ))}
               {canManageOrg && (
@@ -144,7 +144,7 @@ export function OrgStructurePage() {
               { key: "date", header: "Date", sortValue: (r) => r.date, render: (r) => <span className="font-medium">{fmtDate(r.date)}</span> },
               { key: "name", header: "Holiday", render: (r) => r.name },
               { key: "type", header: "Type", render: (r) => <StatusBadge status="SCHEDULED" label={r.type} /> },
-              { key: "actions", header: "", render: (r) => canManageLeave ? <div className="text-right"><Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={() => setDeleteTarget({ kind: "holiday", id: r.id, name: r.name })} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button></div> : null },
+              { key: "actions", header: "", render: (r) => canManageLeave ? <div className="text-right"><Button variant="ghost" size="icon" className="h-7 w-7 text-stone-500 hover:text-rose-600" onClick={() => setDeleteTarget({ kind: "holiday", id: r.id, name: r.name })} aria-label={`Delete ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></Button></div> : null },
             ] as Column<HolidayRow>[]}
             rows={holidayData?.holidays || []} pageSize={12}
             toolbar={canManageLeave ? <Button size="sm" variant="outline" className="border-stone-200" onClick={() => setDialog({ kind: "holiday" })}><Plus className="mr-1.5 h-4 w-4" />Holiday</Button> : undefined}

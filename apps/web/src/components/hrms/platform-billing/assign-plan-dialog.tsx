@@ -59,7 +59,7 @@ export function AssignPlanDialog({ open, onOpenChange, onDone }: { open: boolean
             </Select>
           </div>
           <label className="flex items-center justify-between rounded-md border border-stone-200 px-3 py-2 text-sm">
-            <span>Start as trial <span className="text-xs text-stone-400">(if plan supports)</span></span>
+            <span>Start as trial <span className="text-xs text-stone-500">(if plan supports)</span></span>
             <Switch checked={form.trial} onCheckedChange={(v) => setForm((f) => ({ ...f, trial: v }))} />
           </label>
         </div>

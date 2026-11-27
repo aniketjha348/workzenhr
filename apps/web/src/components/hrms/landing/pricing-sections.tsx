@@ -67,7 +67,7 @@ export function PricingSection({
             className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium sm:text-sm", billingCycle === "annual" ? "text-stone-900" : "text-stone-500")}
           >
             Annual billing
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-700/20">
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-2xs font-semibold text-emerald-800 ring-1 ring-emerald-700/20">
               Save 2 months
             </span>
           </span>
@@ -93,7 +93,7 @@ export function PricingSection({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-semibold text-stone-900">{plan.name}</h3>
                   {plan.popular && (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-700/20">
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-2xs font-semibold text-emerald-800 ring-1 ring-emerald-700/20">
                       Recommended for payroll teams
                     </span>
                   )}
@@ -112,7 +112,7 @@ export function PricingSection({
                 </div>
                 <p className="mt-1 text-xs font-medium text-emerald-800">{plan.maxEmployees}</p>
                 {billingCycle === "annual" && price > 0 && (
-                  <p className="mt-1 text-[11px] text-stone-500">Billed ₹{price * 12} per employee per year</p>
+                  <p className="mt-1 text-2xs text-stone-500">Billed ₹{price * 12} per employee per year</p>
                 )}
 
                 <ul className="mt-6 flex-1 space-y-2.5 border-t border-stone-100 pt-5">
@@ -145,7 +145,7 @@ export function PricingSection({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-semibold text-stone-900">Custom plan</h3>
-              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-stone-700">Tailored modules &amp; billing</span>
+              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-2xs font-medium text-stone-700">Tailored modules &amp; billing</span>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-stone-600">
               Need a custom module bundle, 250+ employees, or direct invoice billing above the ₹1,00,000 online checkout limit? Our team configures custom plans directly for your workspace.
@@ -239,7 +239,7 @@ export function PricingSection({
                       : `₹${billingCycle === "annual" ? ((m.priceMonthly * 10 / 12) % 1 === 0 ? m.priceMonthly * 10 / 12 : (m.priceMonthly * 10 / 12).toFixed(2)) : m.priceMonthly}/emp`}
                   </p>
                 </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-stone-600">{m.tagline}</p>
+                <p className="mt-1 text-2xs leading-relaxed text-stone-600">{m.tagline}</p>
               </div>
             ))}
           </div>

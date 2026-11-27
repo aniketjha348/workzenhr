@@ -29,7 +29,7 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
     { key: "emp", header: "Employee", sortValue: (r) => r.employee.firstName, render: (r) => (
       <div className="flex items-center gap-2.5">
         <EmployeeAvatar name={`${r.employee.firstName} ${r.employee.lastName}`} id={r.employee.employeeCode} size="sm" />
-        <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-400">{r.cycle}{r.employee.department ? ` · ${r.employee.department.name}` : ""}</p></div>
+        <div><p className="font-medium">{r.employee.firstName} {r.employee.lastName}</p><p className="text-xs text-stone-500">{r.cycle}{r.employee.department ? ` · ${r.employee.department.name}` : ""}</p></div>
       </div>
     ) },
     { key: "self", header: "Self", hideOnMobile: true, render: (r) => r.selfRating ? <span className="text-amber-500">{"★".repeat(r.selfRating)}</span> : <span className="text-stone-300">—</span> },
@@ -52,7 +52,7 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
   ]
 
   const goalColumns: Column<GoalRow>[] = [
-    { key: "goal", header: "Goal", sortValue: (r) => r.title, render: (r) => <div><p className="font-medium">{r.title}</p><p className="text-xs text-stone-400">{r.employee.firstName} {r.employee.lastName}{r.dueDate ? ` · due ${fmtDate(r.dueDate)}` : ""}</p></div> },
+    { key: "goal", header: "Goal", sortValue: (r) => r.title, render: (r) => <div><p className="font-medium">{r.title}</p><p className="text-xs text-stone-500">{r.employee.firstName} {r.employee.lastName}{r.dueDate ? ` · due ${fmtDate(r.dueDate)}` : ""}</p></div> },
     { key: "progress", header: "Progress", sortValue: (r) => r.progress, render: (r) => (
       <div className="flex items-center gap-2">
         <div className="h-1.5 w-24 rounded-full bg-stone-100"><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${r.progress}%` }} /></div>

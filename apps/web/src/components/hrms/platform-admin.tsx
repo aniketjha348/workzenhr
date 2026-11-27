@@ -88,7 +88,7 @@ export function AuditLogsPage() {
     { key: "when", header: "When", sortValue: (r) => r.createdAt, render: (r) => <span className="whitespace-nowrap text-xs tabular-nums text-stone-500">{fmtDateTime(r.createdAt)}</span> },
     { key: "actor", header: "Actor", render: (r) => <div><p className="text-sm font-medium text-stone-900">{r.actorEmail}</p><p className="text-xs text-stone-500">{r.actorRole ?? "—"}</p></div> },
     { key: "action", header: "Action", render: (r) => <span className="rounded-md bg-stone-100 px-1.5 py-0.5 font-mono text-xs text-stone-700">{r.action}</span> },
-    { key: "tenant", header: "Tenant", hideOnMobile: true, render: (r) => r.tenantSlug ? <span className="text-sm font-medium text-stone-700">{r.tenantSlug}</span> : <span className="text-stone-400">—</span> },
+    { key: "tenant", header: "Tenant", hideOnMobile: true, render: (r) => r.tenantSlug ? <span className="text-sm font-medium text-stone-700">{r.tenantSlug}</span> : <span className="text-stone-500">—</span> },
     { key: "entity", header: "Entity", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.entityType ? `${r.entityType}${r.entityId ? ` · ${r.entityId.slice(0, 10)}` : ""}` : "—"}</span> },
     { key: "meta", header: "", hideOnMobile: true, render: (r) => r.meta ? <span className="font-mono text-xs text-stone-500">{JSON.stringify(r.meta).slice(0, 40)}…</span> : null },
   ]

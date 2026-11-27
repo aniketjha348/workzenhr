@@ -71,7 +71,7 @@ export function StepPlan({
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm text-stone-900">{p.name}</span>
                         {p.popular && (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-3xs font-semibold text-emerald-800">
                             Recommended
                           </span>
                         )}
@@ -86,10 +86,10 @@ export function StepPlan({
 
             <div className="space-y-1.5">
               <Label htmlFor="signup-pwd" className="text-xs font-semibold text-stone-700">
-                Admin Password <span className="text-stone-400 font-normal">(min 8 characters)</span>
+                Admin Password <span className="text-stone-500 font-normal">(min 8 characters)</span>
               </Label>
               <div className="relative">
-                <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
                 <Input
                   id="signup-pwd"
                   type={showPassword ? "text" : "password"}
@@ -104,7 +104,7 @@ export function StepPlan({
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-700"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -114,14 +114,14 @@ export function StepPlan({
 
             {/* Billing & DPDP guarantee */}
             {needsAssistedBilling ? (
-              <div className="rounded-lg bg-amber-50/80 p-3 text-[11px] text-amber-950 ring-1 ring-amber-200 flex items-start gap-2">
+              <div className="rounded-lg bg-amber-50/80 p-3 text-2xs text-amber-950 ring-1 ring-amber-200 flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
                 <span>
                   <strong>Direct / assisted billing:</strong> Based on {companySize}, your estimated monthly total exceeds the ₹{MAX_ONLINE_PAYMENT_INR.toLocaleString("en-IN")} online checkout limit. Your workspace will still be created now and our sales team will reach out to activate billing.
                 </span>
               </div>
             ) : (
-              <div className="rounded-lg bg-emerald-50/70 p-3 text-[11px] text-emerald-900 ring-1 ring-emerald-200/60 flex items-start gap-2">
+              <div className="rounded-lg bg-emerald-50/70 p-3 text-2xs text-emerald-900 ring-1 ring-emerald-200/60 flex items-start gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
                 <span>
                   {selectedPlan.priceMonthly === 0 ? (

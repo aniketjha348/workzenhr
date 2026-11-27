@@ -27,7 +27,7 @@ export function RunDetailDialog({ run, onOpenChange, canManage, canApprove, canC
   }>(run ? `/api/v1/tenant/payroll/runs/${run.id}` : null, [run?.id])
 
   const columns: Column<NonNullable<typeof data>["payslips"][number]>[] = [
-    { key: "emp", header: "Employee", sortValue: (p) => p.employee.employeeCode, render: (p) => <div><p className="font-medium">{p.employee.firstName} {p.employee.lastName}</p><p className="text-xs text-stone-400">{p.employee.employeeCode}{p.employee.department ? ` · ${p.employee.department.name}` : ""}</p></div> },
+    { key: "emp", header: "Employee", sortValue: (p) => p.employee.employeeCode, render: (p) => <div><p className="font-medium">{p.employee.firstName} {p.employee.lastName}</p><p className="text-xs text-stone-500">{p.employee.employeeCode}{p.employee.department ? ` · ${p.employee.department.name}` : ""}</p></div> },
     { key: "days", header: "Days", hideOnMobile: true, sortValue: (p) => Number(p.taxBreakup?.lopDays ?? 0), render: (p) => {
       const lop = Number(p.taxBreakup?.lopDays ?? 0)
       const dim = Number(p.taxBreakup?.daysInPeriod ?? 0)
@@ -202,7 +202,7 @@ function RunDetailBody<T extends { id: string; employee: { firstName: string; la
         {data.run.approvedBy && <span className="text-xs text-muted-foreground">approved by {data.run.approvedBy}</span>}
       </div>
       {stamps.length > 0 && (
-        <p className="rounded-md bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground ring-1 ring-inset ring-border">
+        <p className="rounded-md bg-muted/50 px-3 py-2 text-2xs leading-relaxed text-muted-foreground ring-1 ring-inset ring-border">
           Rule set applied: {stamps.map((s) => `${s.key} v${s.version} — effective ${fmtEffective(s.effectiveFrom)}`).join(" · ")}
           {lopCount > 0 && ` — ${lopCount} payslip${lopCount > 1 ? "s" : ""} prorated for LOP / joining`}
         </p>

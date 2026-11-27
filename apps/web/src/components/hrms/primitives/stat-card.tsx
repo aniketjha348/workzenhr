@@ -16,7 +16,7 @@ export function StatCard({ label, value, sub, icon, tone = "default", onClick }:
   const content = (
     <CardContent className="flex items-start justify-between gap-3 p-4 sm:p-5">
       <div className="min-w-0">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
+        <p className="text-3xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
         <p className="mt-2 text-[26px] leading-none font-semibold tracking-tight text-foreground tabular-nums">{value}</p>
         {sub && <p className="mt-2 text-xs text-muted-foreground">{sub}</p>}
       </div>

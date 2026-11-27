@@ -139,7 +139,7 @@ export function WorkflowSection({ openDemo }: { openDemo: () => void }) {
               {WORKFLOW.map((step, i) => (
                 <div key={step.label} className="relative flex flex-col rounded-xl border border-stone-200/90 bg-white p-5 transition-colors hover:border-emerald-300">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex h-6 items-center rounded-full bg-emerald-50 px-2 font-mono text-[11px] font-semibold text-emerald-800">0{i + 1}</span>
+                    <span className="inline-flex h-6 items-center rounded-full bg-emerald-50 px-2 font-mono text-2xs font-semibold text-emerald-800">0{i + 1}</span>
                     <step.icon className="h-4 w-4 text-emerald-800" aria-hidden="true" />
                   </div>
                   <h3 className="mt-4 text-sm font-semibold text-stone-900">{step.label}</h3>
@@ -149,7 +149,7 @@ export function WorkflowSection({ openDemo }: { openDemo: () => void }) {
             </div>
             <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-stone-100 pt-6 sm:flex-row sm:items-center">
               <p className="text-sm text-stone-600">
-                <span className="mr-2 inline-flex items-center gap-1.5 rounded-full bg-[#f8e9be] px-2 py-0.5 text-[11px] font-semibold text-[#7a5b12]">
+                <span className="mr-2 inline-flex items-center gap-1.5 rounded-full bg-[#f8e9be] px-2 py-0.5 text-2xs font-semibold text-[#7a5b12]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#b45309]" />
                   Exceptions stay visible
                 </span>
@@ -250,7 +250,7 @@ export function ReportsSection() {
                     <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                   </div>
-                  <span className="mx-auto font-mono text-[11px] text-stone-500">acme.workzenhr.in/payroll/runs</span>
+                  <span className="mx-auto font-mono text-2xs text-stone-500">acme.workzenhr.in/payroll/runs</span>
                 </div>
                 <img
                   src="/screens/audit-run-detail.png"

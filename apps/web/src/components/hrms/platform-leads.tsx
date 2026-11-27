@@ -62,24 +62,24 @@ export function LeadsPage() {
                   <p className="text-sm font-semibold text-stone-900">{l.meta?.leadName || l.actorEmail}</p>
                   <p className="text-xs text-stone-500">{l.meta?.orgName || "—"}</p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-3xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
                   {l.meta?.teamSize || "—"}
                 </span>
               </div>
               <div className="mt-3 space-y-1.5 text-xs text-stone-600">
                 <a href={`mailto:${l.meta?.email || l.actorEmail}`} className="flex items-center gap-2 hover:text-emerald-700">
-                  <Mail className="h-3.5 w-3.5 text-stone-400" />{l.meta?.email || l.actorEmail}
+                  <Mail className="h-3.5 w-3.5 text-stone-500" />{l.meta?.email || l.actorEmail}
                 </a>
                 {l.meta?.phone && (
                   <a href={`tel:+91${l.meta.phone}`} className="flex items-center gap-2 hover:text-emerald-700">
-                    <Phone className="h-3.5 w-3.5 text-stone-400" />+91 {l.meta.phone}
+                    <Phone className="h-3.5 w-3.5 text-stone-500" />+91 {l.meta.phone}
                   </a>
                 )}
-                <p className="flex items-center gap-2 text-stone-400">
+                <p className="flex items-center gap-2 text-stone-500">
                   <Users className="h-3.5 w-3.5" />Slot: {l.meta?.preferredSlot || "flexible"}
                 </p>
               </div>
-              <p className="mt-3 border-t border-stone-100 pt-2 text-[11px] text-stone-400">{fmtDateTime(l.createdAt)}</p>
+              <p className="mt-3 border-t border-stone-100 pt-2 text-2xs text-stone-500">{fmtDateTime(l.createdAt)}</p>
             </div>
           ))}
         </div>

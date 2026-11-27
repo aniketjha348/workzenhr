@@ -104,7 +104,7 @@ export function CommandPalette({ open, onClose, items, onSelect, canSearchEmploy
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-stone-950/40 p-4 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <Panel role="dialog" aria-modal="true" aria-label="Search workspace" className="w-full max-w-lg overflow-hidden shadow-xl">
         <div className="flex items-center gap-2 border-b border-stone-200 px-4">
-          <Search className="h-4 w-4 text-stone-400" aria-hidden />
+          <Search className="h-4 w-4 text-stone-500" aria-hidden />
           <input
             ref={inputRef}
             autoFocus
@@ -117,7 +117,7 @@ export function CommandPalette({ open, onClose, items, onSelect, canSearchEmploy
             role="combobox"
             aria-expanded
             aria-controls="command-results"
-            className="h-12 flex-1 bg-transparent text-sm text-stone-900 outline-none placeholder:text-stone-400"
+            className="h-12 flex-1 bg-transparent text-sm text-stone-900 outline-none placeholder:text-stone-500"
           />
           <button onClick={onClose} aria-label="Close search" className="rounded p-1 text-stone-400 hover:bg-stone-100"><X className="h-4 w-4" aria-hidden /></button>
         </div>
@@ -143,7 +143,7 @@ export function CommandPalette({ open, onClose, items, onSelect, canSearchEmploy
             )
           })}
         </div>
-        <div className="border-t border-stone-100 px-4 py-2 text-[11px] text-stone-400">Up/Down to navigate - Enter to open - Esc to close</div>
+        <div className="border-t border-stone-100 px-4 py-2 text-2xs text-stone-500">Up/Down to navigate - Enter to open - Esc to close</div>
       </Panel>
     </div>
   )
