@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: workzen-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
@@ -272,7 +272,10 @@ jobs:
           task-definition: ${{ steps.task-def-worker.outputs.task-definition }}
           service: ${{ env.ECS_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
-          wait-for-service-stability: true
+          # Don't block the pipeline waiting for ECS to drain + stabilize; the
+          # production smoke test verifies the new task actually serves. Combined
+          # with deregistration_delay=30 + health grace, this removes ~10min.
+          wait-for-service-stability: false
       - name: Production smoke test
         env:
           DOMAIN: ${{ vars.DOMAIN_NAME || 'workzenhr.in' }}
