@@ -5,15 +5,24 @@ import { ArrowRight, Building2, CalendarDays, ClipboardCheck, ClipboardList, Use
 import { Panel } from "@/components/hrms/primitives"
 
 const SETUP_STEPS = [
-  { label: "Complete company profile", go: "settings", icon: Building2 },
-  { label: "Configure departments and teams", go: "org", icon: Users },
-  { label: "Add or import employees", go: "employees", icon: UserCheck },
-  { label: "Configure attendance and shifts", go: "attendance", icon: ClipboardCheck },
-  { label: "Configure leave policies", go: "leave", icon: CalendarDays },
-  { label: "Configure payroll", go: "payroll", icon: Wallet },
-]
+  { label: "Complete company profile", go: "settings", icon: Building2, perm: "settings:manage" },
+  { label: "Configure departments and teams", go: "org", icon: Users, perm: "org:read" },
+  { label: "Add or import employees", go: "employees", icon: UserCheck, perm: "employees:read" },
+  { label: "Configure attendance", go: "attendance", icon: ClipboardCheck, perm: "attendance:read" },
+  { label: "Configure leave policies", go: "leave", icon: CalendarDays, perm: "leave:read" },
+  { label: "Configure payroll", go: "payroll", icon: Wallet, perm: "payroll:read" },
+] as const
 
-export function SetupChecklist({ go }: { go: (r: string) => void }) {
+export function SetupChecklist({ go, perms }: { go: (r: string) => void; perms: Set<string> }) {
+  const steps = SETUP_STEPS.filter((s) => perms.has(s.perm))
+  if (steps.length === 0) {
+    return (
+      <Panel className="p-5 sm:p-6">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Workspace is ready</h2>
+        <p className="mt-1 text-sm text-muted-foreground">No employees have been added yet. Your manager or HR admin will set up the workspace.</p>
+      </Panel>
+    )
+  }
   return (
     <Panel className="p-5 sm:p-6">
       <div className="max-w-2xl">
@@ -25,7 +34,7 @@ export function SetupChecklist({ go }: { go: (r: string) => void }) {
           Add your first employees to unlock attendance, leave and payroll insights. These steps are available now.
         </p>
         <ol className="mt-5 grid gap-2 sm:grid-cols-2">
-          {SETUP_STEPS.map((step, i) => (
+          {steps.map((step, i) => (
             <li key={step.go}>
               <button
                 type="button"

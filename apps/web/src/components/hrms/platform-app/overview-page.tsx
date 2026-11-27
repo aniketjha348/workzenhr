@@ -36,8 +36,8 @@ export function OverviewPage({ go }: { go: (r: string) => void }) {
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} />
-        <StatCard label="Paying organizations" value={s.activePaid} sub={`${s.trialing} on trial, ${s.pastDue} past due`} tone="positive" />
-        <StatCard label="Trial organizations" value={s.trialing} sub={`${s.trialConversions} active subscriptions`} />
+        <StatCard label="Paying organizations" value={s.activePaid} sub="Active paid subscriptions" tone="positive" />
+        <StatCard label="Trial organizations" value={s.trialing} sub={`${s.pastDue} past due · ${s.suspended} suspended`} />
         <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)} · ${s.totalEmployees.toLocaleString("en-IN")} billable seats`} />
       </div>
 

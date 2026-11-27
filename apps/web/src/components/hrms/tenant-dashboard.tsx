@@ -1,12 +1,13 @@
 "use client"
 // Tenant organization dashboard — enterprise 3-zone layout:
 // 1) Today at a glance  2) Needs your action  3) Insights & context
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { formatDistanceToNow } from "date-fns"
 import { useApi } from "@/lib/client/api"
 import { fmtDate, money, periodLabel } from "@/lib/client/format"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { PAYROLL_STAFF_ROLES } from "@/lib/roles"
+import { permissionsFor } from "@/lib/rbac"
 import { PageHeader, StatCard, StatusBadge, EmptyState, ErrorState, Panel } from "@/components/hrms/primitives"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 import { Activity, ArrowRight, Award, CalendarDays, Cake, ClipboardCheck, RefreshCw, UserCheck, Users, Wallet } from "lucide-react"
@@ -47,15 +48,18 @@ function timeAgo(iso: string): string {
 export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
   const userName = useSessionStore((s) => s.session?.user?.name)
   const role = useSessionStore((s) => s.session?.user?.role) || "EMPLOYEE"
+  const perms = useMemo(() => new Set(permissionsFor(role)), [role])
   const firstName = userName?.trim().split(/\s+/)[0]
   const { data, loading, error, refresh } = useApi<DashData>("/api/v1/tenant/dashboard")
   const [reviewLeave, setReviewLeave] = useState<PendingLeave | null>(null)
-  const todayDate = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
-  const currentPeriod = new Date().toISOString().slice(0, 7)
   if (loading) return <DashboardSkeleton />
   if (error || !data) return <ErrorState message={error || "Couldn't load the dashboard"} onRetry={refresh} />
 
   const t = data.today
+  // Derive display date and payroll period from the API's tenant-local date,
+  // not the browser/server UTC clock (India can be a month ahead at midnight).
+  const todayDate = new Date(`${t.date}T12:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+  const currentPeriod = t.date.slice(0, 7)
   const isNewWorkspace = t.total === 0
   const todayPct = t.total > 0 ? Math.round((t.present / t.total) * 100) : 0
   const deptChart = data.deptStats.filter((d) => d.count > 0)
@@ -91,7 +95,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
       />
 
       {isNewWorkspace ? (
-        <SetupChecklist go={go} />
+        <SetupChecklist go={go} perms={perms} />
       ) : (
         <>
       {/* ZONE 1 — Today at a glance */}
