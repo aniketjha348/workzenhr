@@ -275,8 +275,12 @@ export async function auditPlatform(actor: { email: string; role: string }, acti
 }
 
 export async function auditTenant(tenantId: string, actor: { email: string; role: string }, action: string, opts?: { entityType?: string; entityId?: string; meta?: Record<string, unknown> }) {
-  await db.tenantAuditLog.create({
-    data: { tenantId, actorEmail: actor.email, actorRole: actor.role, action, entityType: opts?.entityType, entityId: opts?.entityId, meta: opts?.meta ? JSON.stringify(opts.meta) : null },
+  // tenantAuditLog is RLS-protected; on auth paths (e.g. login) no tenant
+  // context is active yet, so set it explicitly or Postgres rejects the insert.
+  await runWithTenantContext(tenantId, async () => {
+    await db.tenantAuditLog.create({
+      data: { tenantId, actorEmail: actor.email, actorRole: actor.role, action, entityType: opts?.entityType, entityId: opts?.entityId, meta: opts?.meta ? JSON.stringify(opts.meta) : null },
+    })
   })
 }
 
