@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate, fmtDateTime, money, compactMoney } from "@/lib/client/format"
 import { PageHeader, StatusBadge, DataTable, ConfirmDialog, EmptyState, ErrorState, LoadingRows, type Column } from "@/components/hrms/primitives"
-import { Loader2, Plus, ReceiptIndianRupee, Wallet } from "lucide-react"
+import { Check, Loader2, Plus, ReceiptIndianRupee, Wallet } from "lucide-react"
 
 // Dialogs live in ./platform-billing/; imported and re-exported to preserve import paths.
 import { AssignPlanDialog } from "./platform-billing/assign-plan-dialog"
@@ -161,10 +161,10 @@ export function PlansPage() {
               <h3 className="text-sm font-semibold">{p.name}</h3>
               <span className="text-xs text-stone-400">{p.subscribers} orgs</span>
             </div>
-            <div className="mt-2 text-2xl font-semibold">{p.priceMonthly === 0 ? "Free" : `â‚¹${p.priceMonthly}`}<span className="text-xs font-normal text-stone-400">{p.priceMonthly > 0 ? "/emp/mo" : ""}</span></div>
+            <div className="mt-2 text-2xl font-semibold">{p.priceMonthly === 0 ? "Free" : `INR ${p.priceMonthly}`}<span className="text-xs font-normal text-stone-400">{p.priceMonthly > 0 ? "/emp/mo" : ""}</span></div>
             <p className="mt-2 line-clamp-2 text-xs text-stone-500">{p.description}</p>
             <ul className="mt-3 flex-1 space-y-1.5 text-xs text-stone-600">
-              {p.features.slice(0, 4).map((f) => <li key={f} className="flex gap-1.5"><span className="text-emerald-600">âœ“</span>{f}</li>)}
+              {p.features.slice(0, 4).map((f) => <li key={f} className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />{f}</li>)}
               {p.features.length > 4 && <li className="text-stone-400">+{p.features.length - 4} more</li>}
             </ul>
             <div className="mt-3 flex gap-2 border-t border-stone-100 pt-3">

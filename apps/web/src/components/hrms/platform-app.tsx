@@ -72,6 +72,11 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
     ? ["tenants", "leads", "audit"].find((candidate) => canOpenPlatformPage(role, candidate)) || "monitoring"
     : requestedKey
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const routeTitle = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.key === allowedKey)?.label || "Dashboard"
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.title = `${routeTitle} - WorkZenHR Admin`
+  }, [routeTitle])
 
   useEffect(() => {
     const onHash = () => {

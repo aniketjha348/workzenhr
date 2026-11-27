@@ -154,7 +154,12 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   // Employees see their own payslips under the payroll permission, not payroll admin.
   const navLabel = (item: { key: string; label: string }) => (item.key === "payroll" && user?.role === "EMPLOYEE" ? "My payslips" : item.label)
   const pageTitle = PAGE_TITLES[effectivePage] || navLabel(visibleNav.find((n) => n.key === effectivePage) || { key: effectivePage, label: "Dashboard" })
-  void pageTitle
+
+  // Keep the browser tab in sync with the open module; without this every page
+  // showed the login title after a client-side navigation.
+  useEffect(() => {
+    if (typeof document !== "undefined") document.title = `${pageTitle} - WorkZenHR`
+  }, [pageTitle])
 
   // Plan-module gating: modules not in the tenant's plan render locked and
   // deep-linking to them shows an upgrade notice (the API enforces the same).

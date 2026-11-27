@@ -69,7 +69,7 @@ export function OtpForm({
                   className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium"
                 >
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
-                  {submitting ? "Sending OTP…" : "Send 6-Digit OTP"}
+                  {submitting ? "Sending OTP..." : "Send 6-Digit OTP"}
                 </Button>
               </form>
             ) : (
@@ -126,7 +126,7 @@ export function OtpForm({
                       required
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      placeholder="• • • • • •"
+                      placeholder="------"
                       className="h-11 pl-9 text-center font-mono text-lg font-bold tracking-[0.3em] border-stone-200 focus-visible:ring-emerald-600"
                       autoFocus
                     />
@@ -146,7 +146,7 @@ export function OtpForm({
                   className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium"
                 >
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-                  {submitting ? "Verifying Code…" : "Verify & Sign In"}
+                  {submitting ? "Verifying Code..." : "Verify & Sign In"}
                 </Button>
 
                 <div className="flex items-center justify-between text-xs text-stone-500 pt-1">
@@ -158,7 +158,7 @@ export function OtpForm({
                     }}
                     className="rounded-sm hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    â† Back
+                    Back
                   </button>
                   {otpCountdown > 0 ? (
                     <span className="text-stone-400">Resend code in {otpCountdown}s</span>

@@ -41,12 +41,12 @@ export function StructureDialog({ open, onOpenChange, onDone }: { open: boolean;
             <EmployeePicker id="structure-employee" value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Search employee…" />
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1"><Label>Gross â‚¹/mo</Label><Input type="number" value={form.grossMonthly} onChange={(e) => setForm((f) => ({ ...f, grossMonthly: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label>Gross INR/mo</Label><Input type="number" value={form.grossMonthly} onChange={(e) => setForm((f) => ({ ...f, grossMonthly: e.target.value }))} className="border-stone-200" /></div>
             <div className="space-y-1"><Label>Basic %</Label><Input type="number" value={form.basicPercent} onChange={(e) => setForm((f) => ({ ...f, basicPercent: e.target.value }))} className="border-stone-200" /></div>
             <div className="space-y-1"><Label>HRA %</Label><Input type="number" value={form.hraPercent} onChange={(e) => setForm((f) => ({ ...f, hraPercent: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="space-y-1"><Label>Effective from</Label><Input type="date" value={form.effectiveFrom} onChange={(e) => setForm((f) => ({ ...f, effectiveFrom: e.target.value }))} className="border-stone-200" /></div>
-          <p className="text-xs text-stone-400">Conveyance (â‚¹1,600) and medical (â‚¹1,250) allowances are added automatically; the remainder becomes Special Allowance. Creating a new structure deactivates the previous one.</p>
+          <p className="text-xs text-stone-400">Conveyance (INR 1,600) and medical (INR 1,250) allowances are added automatically; the remainder becomes Special Allowance. Creating a new structure deactivates the previous one.</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>

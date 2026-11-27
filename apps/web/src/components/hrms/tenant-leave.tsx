@@ -109,7 +109,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
     {
       key: "employee", header: data?.isEmployeeScope ? "Leave" : "Employee", sortValue: (r) => r.employee.firstName,
       render: (r) => data?.isEmployeeScope ? (
-        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-400">{fmtDate(r.startDate)} â†’ {fmtDate(r.endDate)}</p></div>
+        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-400">{fmtDate(r.startDate)} to {fmtDate(r.endDate)}</p></div>
       ) : (
         <div className="flex items-center gap-2.5">
           <EmployeeAvatar name={`${r.employee.firstName} ${r.employee.lastName}`} id={r.employee.employeeCode} size="sm" />
@@ -119,7 +119,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
     },
     { key: "type", header: "Type", render: (r) => <div><p className="text-sm">{r.leaveType.code}</p><p className="text-xs text-stone-400">{r.leaveType.paid ? "paid" : "unpaid"}</p></div> },
     { key: "days", header: "Days", sortValue: (r) => r.days, render: (r) => <span className="tabular-nums">{r.days}</span> },
-    { key: "dates", header: "Dates", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.startDate)} â†’ {fmtDate(r.endDate)}</span> },
+    { key: "dates", header: "Dates", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.startDate)} to {fmtDate(r.endDate)}</span> },
     { key: "reason", header: "Reason", hideOnMobile: true, render: (r) => <span className="line-clamp-1 max-w-[180px] text-xs text-stone-500">{r.reason || "—"}</span> },
     { key: "status", header: "Status", sortValue: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
     {
@@ -235,7 +235,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
             <div className="space-y-3 py-1 text-sm">
               <div className="rounded-md bg-stone-50 p-3 ring-1 ring-inset ring-stone-200">
                 <p className="font-medium">{decision.row.employee.firstName} {decision.row.employee.lastName} · {decision.row.leaveType.name}</p>
-                <p className="mt-0.5 text-xs text-stone-500">{decision.row.days} day(s) · {fmtDate(decision.row.startDate)} â†’ {fmtDate(decision.row.endDate)}</p>
+                <p className="mt-0.5 text-xs text-stone-500">{decision.row.days} day(s) · {fmtDate(decision.row.startDate)} to {fmtDate(decision.row.endDate)}</p>
                 {decision.row.reason && <p className="mt-1 text-xs text-stone-500">Reason: {decision.row.reason}</p>}
                 {decision.action === "approve" && (
                   <p className="mt-2 border-t border-stone-200 pt-2 text-xs text-muted-foreground">

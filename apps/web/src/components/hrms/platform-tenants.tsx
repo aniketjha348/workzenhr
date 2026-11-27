@@ -75,7 +75,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
       ),
     },
     { key: "createdAt", header: "Created", sortValue: (r) => r.createdAt, hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.createdAt)}</span> },
-    { key: "actions", header: "", render: () => <span className="text-xs font-medium text-emerald-700">Manage â†’</span>, className: "text-right" },
+    { key: "actions", header: "", render: () => <span className="text-xs font-medium text-emerald-700">Manage</span>, className: "text-right" },
   ]
 
   const stats = data?.tenants || []

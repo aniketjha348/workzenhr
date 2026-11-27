@@ -43,7 +43,7 @@ export function RecordPaymentDialog({ open, onOpenChange, onDone }: { open: bool
             </Select>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label htmlFor="record-amount">Amount (â‚¹)</Label><Input id="record-amount" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="record-amount">Amount (INR)</Label><Input id="record-amount" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="border-stone-200" /></div>
             <div className="space-y-1">
               <Label htmlFor="record-status">Status</Label>
               <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}>

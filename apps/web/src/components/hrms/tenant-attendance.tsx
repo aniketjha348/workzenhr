@@ -283,7 +283,7 @@ function CorrectionsInbox() {
             <div className="text-sm">
               <p className="font-medium text-stone-900">{c.employee.firstName} {c.employee.lastName} <span className="font-normal text-stone-400">· {c.employee.employeeCode}{c.employee.department ? ` · ${c.employee.department.name}` : ""}</span></p>
               <p className="mt-0.5 text-xs text-stone-600">
-                {fmtDate(c.date)} â†’ {c.requestedStatus.charAt(0) + c.requestedStatus.slice(1).toLowerCase().replace("_", " ")}
+                {fmtDate(c.date)} to {c.requestedStatus.charAt(0) + c.requestedStatus.slice(1).toLowerCase().replace("_", " ")}
                 {c.requestedCheckIn ? ` · In ${c.requestedCheckIn}` : ""}{c.requestedCheckOut ? ` · Out ${c.requestedCheckOut}` : ""}
               </p>
               <p className="mt-0.5 text-xs text-stone-500">“{c.reason}” — requested by {c.requestedBy}</p>
