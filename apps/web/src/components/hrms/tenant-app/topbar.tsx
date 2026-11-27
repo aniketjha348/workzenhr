@@ -66,10 +66,10 @@ export function TenantTopbar({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button onClick={onSearch} className="hidden h-9 items-center gap-2 rounded-md border border-stone-200 px-3 text-sm text-stone-500 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:flex" aria-label="Search workspace">
+          <button onClick={onSearch} className="hidden h-9 items-center gap-2 rounded-md border border-stone-200 px-3 text-sm text-stone-500 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:flex" aria-label="Search workspace ⌘K">
             <Search className="h-4 w-4" aria-hidden />
             <span className="text-xs">Search</span>
-            <kbd className="ml-2 rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] text-stone-400">⌘K</kbd>
+            <kbd className="ml-2 rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] text-stone-600">⌘K</kbd>
           </button>
           <button onClick={onSearch} className="flex h-9 w-9 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 sm:hidden" aria-label="Search workspace">
             <Search className="h-4 w-4" aria-hidden />
