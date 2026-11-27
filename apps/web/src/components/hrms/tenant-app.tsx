@@ -239,8 +239,8 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         )}>
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
-              <div key={g} className="mb-4">
-                <p className="px-3 pb-1.5 text-[11px] font-medium text-muted-foreground">{g}</p>
+              <div key={g} className="mb-5">
+                <p className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">{g}</p>
                 {visibleNav.filter((n) => n.group === g).map((item) => {
                   const locked = lockedModule(item.key) !== null
                   const Icon = item.icon
@@ -251,12 +251,12 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
                       onClick={() => { if (!openLocked(item.key)) go(item.key) }}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "mb-0.5 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors max-lg:py-3",
+                        "mb-0.5 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors max-lg:py-3",
                         locked
                           ? "text-muted-foreground/70 hover:bg-muted/60"
                           : isActive
-                            ? "bg-primary/10 font-medium text-primary"
-                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                            ? "bg-primary/10 font-medium text-primary shadow-[inset_2px_0_0_0_var(--primary)]"
+                            : "text-foreground/70 hover:bg-muted hover:text-foreground",
                       )}
                       title={locked ? "Not in your plan — click to see upgrade options" : undefined}
                     >
@@ -272,7 +272,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         </aside>
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
-        <main ref={mainRef} id="main-content" className="min-w-0 flex-1 p-4 pb-20 lg:p-6 lg:pb-6" tabIndex={-1}>
+        <main ref={mainRef} id="main-content" className="mx-auto min-w-0 w-full max-w-[1440px] flex-1 px-4 pb-20 pt-4 lg:px-8 lg:pb-8 lg:pt-6" tabIndex={-1}>
           {/* ESS payslip deep-links are never plan-gated: employees keep access
               to their own historical payslips even after a downgrade. */}
           {(effectivePage === "payroll" && param.startsWith("payslip/")) || !lockedModule(effectivePage) ? (

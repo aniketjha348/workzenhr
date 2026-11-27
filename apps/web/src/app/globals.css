@@ -349,3 +349,24 @@
   .payslip-print, .payslip-print * { visibility: visible; }
   .payslip-print { position: absolute; left: 0; top: 0; width: 100%; border: none !important; }
 }
+/* Workspace density: enterprise apps read as a grid of aligned figures, not
+   editorial prose. Scoped to the authenticated main region so the marketing
+   site keeps its larger type. */
+#main-content table thead th {
+  height: 2.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#main-content table td { font-size: 0.8125rem; }
+#main-content table tbody tr { transition: background-color 120ms ease; }
+#main-content :is(input, select, textarea) { font-size: 0.8125rem; }
+
+::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); }
+
+/* Thin, quiet scrollbars on the two scrolling app panes. */
+aside, #main-content { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent) transparent; }
+aside::-webkit-scrollbar, #main-content::-webkit-scrollbar { width: 8px; height: 8px; }
+aside::-webkit-scrollbar-thumb, #main-content::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in oklab, var(--muted-foreground) 26%, transparent); }
+aside::-webkit-scrollbar-track, #main-content::-webkit-scrollbar-track { background: transparent; }

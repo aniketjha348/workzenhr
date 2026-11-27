@@ -58,7 +58,7 @@ export function TenantTopbar({
   }, [notifOpen, onToggleNotif])
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
         <div className="flex items-center gap-3">
           <button ref={(el) => { sidebarToggleRef.current = el }} className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted lg:hidden" onClick={(e) => onToggleSidebar(e.currentTarget)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>
