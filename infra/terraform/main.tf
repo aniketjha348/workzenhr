@@ -606,6 +606,10 @@ resource "aws_ecs_service" "web" {
     rollback = true
   }
 
+  # Faster rollouts: don't wait 300s to drain replaced targets, and don't start
+  # ALB health checks against a task that is still booting.
+  health_check_grace_period_seconds = 60
+
   network_configuration {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.ecs.id]
@@ -652,6 +656,11 @@ resource "aws_lb_target_group" "app" {
   protocol    = "HTTP"
   vpc_id      = aws_vpc.main.id
   target_type = "ip"
+
+  # Replaced targets drain in 30s instead of the 300s default; cuts ~4.5min/rollout.
+  deregistration_delay {
+    timeout_seconds = 30
+  }
 
   health_check {
     enabled             = true
