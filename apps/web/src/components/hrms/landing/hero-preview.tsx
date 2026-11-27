@@ -130,17 +130,17 @@ export function HeroPreview() {
               <div className="space-y-1.5 rounded-xl border border-stone-100 p-3 lg:col-span-2">
                 <p className="text-xs font-semibold text-stone-800 mb-2">Today&apos;s Punches</p>
                 {ATTENDANCE_ROWS.map((row) => (
-                  <div key={row.name} className="flex items-center justify-between rounded-lg border border-stone-50 bg-stone-50/30 p-2 text-xs">
-                    <div className="flex items-center gap-2">
+                  <div key={row.name} className="flex items-center justify-between gap-2 rounded-lg border border-stone-50 bg-stone-50/30 p-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold", row.tint)}>
                         {row.initials}
                       </span>
-                      <div>
-                        <p className="font-medium text-stone-900 leading-tight">{row.name}</p>
-                        <p className="text-[10px] text-stone-400">{row.team}</p>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-stone-900 leading-tight">{row.name}</p>
+                        <p className="truncate text-[10px] text-stone-400">{row.team}</p>
                       </div>
                     </div>
-                    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", row.statusBadge)}>
+                    <span className={cn("shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium", row.statusBadge)}>
                       {row.status}
                     </span>
                   </div>

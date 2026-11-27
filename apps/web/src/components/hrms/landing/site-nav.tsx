@@ -17,20 +17,20 @@ export function SiteNav({
   openDemo: () => void
 }) {
   return (
-    <header className="sticky top-0 z-50 w-full">
+    <header className={cn("sticky top-0 z-50 w-full", !scrolled && "bg-[#0b1714]")}>
       <div
         className={cn(
           "mx-auto flex w-full items-center justify-between transition-[background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out",
           scrolled
             ? "h-16 max-w-6xl border-b border-stone-200 bg-white/95 px-4 shadow-sm backdrop-blur-md sm:px-6"
-            : "h-16 max-w-6xl border-b border-white/10 bg-[#0b1714]/85 px-4 backdrop-blur-md sm:px-6"
+            : "h-16 max-w-full border-b border-white/10 bg-[#0b1714]/95 px-4 backdrop-blur-md sm:px-8 lg:px-12"
         )}
       >
         <span className="shrink-0 lg:hidden">
-          <WorkZenLogo onClick={() => navigate("/")} size="sm" showWordmark={false} />
+          <WorkZenLogo onClick={() => navigate("/")} size="sm" dark={!scrolled} />
         </span>
         <span className="hidden shrink-0 lg:block">
-          <WorkZenLogo onClick={() => navigate("/")} size={scrolled ? "sm" : "md"} />
+          <WorkZenLogo onClick={() => navigate("/")} size={scrolled ? "sm" : "md"} dark={!scrolled} />
         </span>
 
         {/* Desktop Nav Links */}
@@ -103,7 +103,7 @@ export function SiteNav({
           Book now
         </Button>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#0b1714]/95 px-4 py-2 backdrop-blur-md min-[420px]:hidden">
+      <div className={cn("flex items-center justify-between gap-3 border-t px-4 py-2 backdrop-blur-md min-[420px]:hidden", scrolled ? "border-stone-200 bg-white/95" : "border-white/10 bg-[#0b1714]/95")}>
         <nav
           aria-label="Mobile compact"
           className="custom-scrollbar flex min-w-0 flex-1 items-stretch gap-4 overflow-x-auto px-1 py-1"
