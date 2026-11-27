@@ -234,7 +234,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
       <div className="flex">
         {/* sidebar */}
         <aside ref={sidebarRef} className={cn(
-          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-border bg-card transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
+          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-border bg-sidebar transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
           sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
         )}>
           <nav className="p-3" aria-label="HRMS navigation">

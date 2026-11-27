@@ -8,7 +8,7 @@ import { useSessionStore } from "@/components/hrms/app-root"
 import { PAYROLL_STAFF_ROLES } from "@/lib/roles"
 import { PageHeader, StatCard, StatusBadge, EmptyState, ErrorState } from "@/components/hrms/primitives"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
-import { Activity, ArrowRight, Award, CalendarDays, Cake, ClipboardCheck, UserCheck, Users, Wallet } from "lucide-react"
+import { Activity, ArrowRight, Award, CalendarDays, Cake, ClipboardCheck, RefreshCw, UserCheck, Users, Wallet } from "lucide-react"
 import { PriorityActions, LeaveApprovalRow, type PriorityAction } from "@/components/hrms/tenant-dashboard/priority-actions"
 import { DashboardSkeleton } from "@/components/hrms/tenant-dashboard/skeleton"
 
@@ -73,6 +73,16 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
       <PageHeader
         title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${firstName || data.org.name}`}
         description={`${data.org.name} · ${todayDate}`}
+        actions={
+          <button
+            type="button"
+            onClick={refresh}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
+          </button>
+        }
       />
 
       {/* ZONE 1 — Today at a glance */}
