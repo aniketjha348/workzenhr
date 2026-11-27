@@ -261,7 +261,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
                         locked
                           ? "text-muted-foreground/70 hover:bg-muted/60"
                           : isActive
-                            ? "bg-primary/10 font-medium text-primary shadow-[inset_2px_0_0_0_var(--primary)]"
+                            ? "bg-emerald-50 font-medium text-emerald-700"
                             : "text-foreground/70 hover:bg-muted hover:text-foreground",
                       )}
                       title={sidebarCollapsed ? navLabel(item) : locked ? "Not in your plan — click to see upgrade options" : undefined}

@@ -11,6 +11,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTool
 import { Activity, ArrowRight, Award, CalendarDays, Cake, ClipboardCheck, RefreshCw, UserCheck, Users, Wallet } from "lucide-react"
 import { PriorityActions, LeaveApprovalRow, type PriorityAction } from "@/components/hrms/tenant-dashboard/priority-actions"
 import { DashboardSkeleton } from "@/components/hrms/tenant-dashboard/skeleton"
+import { SetupChecklist } from "@/components/hrms/tenant-dashboard/setup-checklist"
 
 interface DashData {
   org: { name: string; slug: string }
@@ -52,6 +53,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
   if (error || !data) return <ErrorState message={error || "Couldn't load the dashboard"} onRetry={refresh} />
 
   const t = data.today
+  const isNewWorkspace = t.total === 0
   const todayPct = t.total > 0 ? Math.round((t.present / t.total) * 100) : 0
   const deptChart = data.deptStats.filter((d) => d.count > 0)
   const actions: PriorityAction[] = []
@@ -85,12 +87,16 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
         }
       />
 
+      {isNewWorkspace ? (
+        <SetupChecklist go={go} />
+      ) : (
+        <>
       {/* ZONE 1 — Today at a glance */}
       <section aria-labelledby="today-heading">
         <h2 id="today-heading" className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Today at a glance</h2>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           <StatCard label="Headcount" value={t.total} sub="Active employees" icon={<Users className="h-4 w-4" />} onClick={() => go("employees")} />
-          <StatCard label="Present today" value={t.present} sub={`${todayPct}% today · ${t.attendanceRate}% 14d avg`} icon={<Activity className="h-4 w-4" />} tone="positive" onClick={() => go("attendance")} />
+          <StatCard label="Present today" value={t.present} sub={t.total > 0 ? `${todayPct}% today · ${t.attendanceRate}% 14d avg` : "No employees yet"} icon={<Activity className="h-4 w-4" />} tone="positive" onClick={() => go("attendance")} />
           <StatCard label="On leave" value={t.onLeave} sub={t.absent > 0 ? `${t.absent} marked absent` : "Approved leave today"} icon={<CalendarDays className="h-4 w-4" />} onClick={() => go("leave")} />
           <StatCard label="Not marked" value={t.notMarked} sub={t.isWeekend ? "Weekend" : t.notMarked > 0 ? "Needs attention" : "All marked"} icon={<ClipboardCheck className="h-4 w-4" />} tone={t.notMarked > 0 && !t.isWeekend ? "warning" : "default"} onClick={() => go("attendance")} />
         </div>
@@ -186,6 +192,8 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
           <CompactList title="Recent activity" icon={Activity} items={data.recentActivities.map((a) => ({ id: a.id, label: `${a.actorEmail.split("@")[0]} ${a.action.replace(/[._]/g, " ")}`, meta: timeAgo(a.createdAt) }))} empty="No activity yet" />
         </div>
       </section>
+        </>
+      )}
     </div>
   )
 }

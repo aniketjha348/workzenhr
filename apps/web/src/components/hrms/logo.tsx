@@ -14,7 +14,7 @@ export function LogoMark({
   return (
     <div
       className={cn(
-        "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[26%] bg-emerald-700 text-white shadow-sm",
+        "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[26%] bg-primary text-white shadow-sm",
         ring && "ring-1 ring-black/10 dark:ring-white/15",
         className
       )}
@@ -28,7 +28,7 @@ export function LogoMark({
         />
         {/* W — the work inside the calm */}
         <path
-          d="M11.5 19.5L13.7 13.5L16 18.7L18.3 13.5L20.5 19.5"
+          d="M11.5 13.5L13.7 19.5L16 14.3L18.3 19.5L20.5 13.5"
           stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"
         />
         {/* the spark in the opening */}
@@ -87,7 +87,7 @@ export function WorkZenLogo({
         type="button"
         onClick={onClick}
         aria-label={ariaLabel}
-        className={cn("flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600", className)}
+        className={cn("flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
       >
         {content}
       </button>

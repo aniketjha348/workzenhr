@@ -14,7 +14,7 @@ const PRICE_MAX = Math.max(...PAID_PRICES)
 // ---------------- Dashboard ----------------
 export function OverviewPage({ go }: { go: (r: string) => void }) {
   const { data, loading, error, refresh } = useApi<{
-    stats: { totalTenants: number; active: number; trialing: number; suspended: number; pastDue: number; totalEmployees: number; mrr: number; arr: number; newThisMonth: number }
+    stats: { totalTenants: number; active: number; trialing: number; suspended: number; pastDue: number; totalEmployees: number; mrr: number; arr: number; newThisMonth: number; activePaid: number; trialConversions: number }
     growth: { month: string; count: number }[]
     revenue: { month: string; amount: number }[]
     planBreakdown: Record<string, number>
@@ -36,9 +36,9 @@ export function OverviewPage({ go }: { go: (r: string) => void }) {
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} />
-        <StatCard label="Live workspaces" value={s.active + s.trialing} sub={`${s.trialing} trialing, ${s.suspended} suspended, ${s.pastDue} past due`} />
-        <StatCard label="Total employees" value={s.totalEmployees.toLocaleString("en-IN")} sub={`Across ${s.totalTenants} workspaces`} />
-        <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)}, ${s.totalEmployees.toLocaleString("en-IN")} seats`} />
+        <StatCard label="Paying organizations" value={s.activePaid} sub={`${s.trialing} on trial, ${s.pastDue} past due`} tone="positive" />
+        <StatCard label="Trial organizations" value={s.trialing} sub={`${s.trialConversions} active subscriptions`} />
+        <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)} · ${s.totalEmployees.toLocaleString("en-IN")} billable seats`} />
       </div>
 
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
