@@ -17,11 +17,12 @@ Premium minimalist: the interface stays out of the way of dense HR data.
 - **Stone neutrals**: all grays derive from the Tailwind stone palette
   (borders stone-200, table rows stone-100, headers stone-50, text stone-900/
   stone-500) for warmth over pure gray.
-- **Single accent**: one refined emerald brand color
-  (`--primary: oklch(0.508 0.118 165)`), used for primary actions, focus rings,
-  and positive states. Semantic amber (warning) and rose (danger/destructive)
+- **Single accent**: one refined brand green (`--primary: #205f50`),
+  used for primary actions, focus rings, and positive states. Product surfaces
+  use `bg-primary` / `text-primary` / `focus-visible:ring-ring`, never literal
+  `emerald-*` or `bg-[#205f50]`. Semantic amber (warning) and rose (danger)
   appear only in status and error contexts.
-- **Small radii and subtle elevation**: `--radius: 0.625rem` with smaller
+- **Small radii and subtle elevation**: `--radius: 0.75rem` with smaller
   derivatives; cards use `shadow-none` with border separation, never heavy
   drop shadows.
 - **No glassmorphism, no gradients**: flat surfaces, solid colors, crisp
@@ -81,6 +82,7 @@ renders consistent state pills via the shared `StatusBadge`.
 | Component | Purpose | Key details |
 |---|---|---|
 | PageHeader | Page title block | Optional breadcrumbs (`nav aria-label="Breadcrumb"`), description, right-aligned action cluster |
+| Panel | Universal surface | `rounded-lg border border-stone-200 bg-white`; polymorphic via `as` (div/button/section/ul); callers add only padding/layout/interaction classes |
 | StatCard | KPI tile | Label, big tabular value, sub-line, tone icon (default/positive/warning/danger); optional onClick with hover affordance |
 | DataTable | Universal list view | Client-side search (`searchKeys`), select filters, sortable columns (arrow indicator), pagination (pageSize 10 default), toolbar slot, row click |
 | EmptyState | Zero-data state | Dashed stone border panel, icon circle, title, description, optional action |
@@ -94,6 +96,28 @@ renders consistent state pills via the shared `StatusBadge`.
 
 Supporting shadcn components (Dialog, Select, Tabs, Table, Skeleton, Toast/sonner,
 Tooltip, etc.) are styled to the same tokens rather than introducing new palettes.
+
+### Application shell and navigation
+
+Both authenticated surfaces (tenant HRMS and platform admin) share one shell
+contract but keep their own branding, navigation and data:
+
+- Topbar: 56px (`h-14`), sticky, one border-bottom hairline. Tenant carries the
+  org identity, search (⌘K), notifications and user menu; platform carries the
+  platform brand, "View marketing site" and admin menu.
+- Sidebar: 248px expanded (`lg:w-[248px]`), 68px collapsed (`lg:w-[68px]`).
+  Collapse is a desktop-only (`lg:`) affordance toggled from the topbar
+  (`PanelLeftClose` / `PanelLeftOpen`); the preference is persisted per surface
+  in `localStorage` by `shell/use-sidebar-collapse.ts`. Collapsed mode hides
+  section labels and text, centres icons, and keeps accessible names via
+  `title` + `sr-only` text. Below `lg` the sidebar is an off-canvas drawer with
+  focus trap; collapse classes do not apply there.
+- Active state: soft `--primary` tint with an inset left bar (tenant) or
+  emerald-50 tint (platform); locked modules show a lock icon and stay visible.
+- Never add a navigation item without a working route. Contextual tabs must
+  map to implemented functionality (e.g. Organization tabs in
+  `tenant-org/org-structure.tsx`); features behind a plan add-on (Shifts →
+  `attendancePro`) are documented, not faked.
 
 ## 6. Interaction States
 

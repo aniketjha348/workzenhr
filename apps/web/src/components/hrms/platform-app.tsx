@@ -11,11 +11,12 @@ import { canOpenPlatformPage } from "@/lib/platform-roles"
 import { LogoMark } from "@/components/hrms/logo"
 import {
   LayoutDashboard, Building2, CreditCard, ReceiptIndianRupee, Layers, UsersRound, ScrollText, Settings, Activity,
-  Menu, X, LogOut, Inbox,
+  Menu, X, LogOut, Inbox, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ADMIN_HOST, hostUrl, hostSubPath } from "@/lib/host"
 
+import { useSidebarCollapse } from "@/components/hrms/shell/use-sidebar-collapse"
 import { PageChunk } from "@/components/hrms/platform-app/page-chunk"
 import { OverviewPage } from "@/components/hrms/platform-app/overview-page"
 
@@ -72,6 +73,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
     ? ["tenants", "leads", "audit"].find((candidate) => canOpenPlatformPage(role, candidate)) || "monitoring"
     : requestedKey
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { collapsed: sidebarCollapsed, toggle: toggleSidebarCollapse } = useSidebarCollapse("platform")
   const routeTitle = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.key === allowedKey)?.label || "Dashboard"
 
   useEffect(() => {
@@ -119,6 +121,15 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapse}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-pressed={sidebarCollapsed}
+              className="hidden h-9 w-9 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
+            </button>
             <Button variant="outline" size="sm" className="hidden border-stone-200 text-stone-700 sm:inline-flex" onClick={() => navigate("/")}>
               View marketing site
             </Button>
@@ -135,14 +146,15 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
       <div className="flex">
         {/* sidebar */}
         <aside className={cn(
-          "fixed inset-y-14 left-0 z-20 flex w-60 shrink-0 flex-col border-r border-stone-200 bg-white transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
+          "fixed inset-y-14 left-0 z-20 flex w-60 shrink-0 flex-col border-r border-stone-200 bg-white transition-[transform,visibility,width] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
           sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
+          sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[248px]",
         )}>
           <nav className="flex-1 overflow-y-auto p-3" aria-label="Platform admin">
             {NAV_GROUPS.map((group) => (
               <div key={group.label ?? "overview"} className={group.label ? "mt-5" : undefined}>
                 {group.label && (
-                  <p className="mb-1 px-3 text-[11px] font-medium text-stone-500">{group.label}</p>
+                  <p className={cn("mb-1 px-3 text-[11px] font-medium text-stone-500", sidebarCollapsed && "lg:sr-only")}>{group.label}</p>
                 )}
                 {group.items.filter((item) => canOpenPlatformPage(role, item.key)).map((item) => {
                   const active = pageKey === item.key
@@ -154,17 +166,19 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
                       className={cn(
                         "mb-0.5 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm transition-colors duration-150 ease-out",
                         active ? "bg-emerald-50 font-medium text-emerald-700" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
+                        sidebarCollapsed && "lg:justify-center lg:px-0",
                       )}
+                      title={sidebarCollapsed ? item.label : undefined}
                     >
-                      <item.icon className="h-4 w-4" />
-                      {item.label}
+                      <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                      <span className={cn(sidebarCollapsed && "lg:sr-only")}>{item.label}</span>
                     </button>
                   )
                 })}
               </div>
             ))}
           </nav>
-          <div className="mx-3 mb-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
+          <div className={cn("mx-3 mb-3 rounded-lg border border-stone-200 bg-stone-50 p-3", sidebarCollapsed && "lg:sr-only")}>
             <p className="text-[11px] font-medium text-stone-500">Signed in as</p>
             <p className="mt-1 truncate text-xs text-stone-700">{session?.user?.email}</p>
             <p className="truncate text-[11px] text-stone-500">{session?.user?.roleLabel}</p>

@@ -18,6 +18,7 @@ import {
   Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, UserCircle, CreditCard, Lock, Menu,
 } from "lucide-react"
 import { toast } from "sonner"
+import { useSidebarCollapse } from "./shell/use-sidebar-collapse"
 import { PageChunk } from "./tenant-app/page-chunk"
 import { EssDashboard } from "./tenant-app/ess-dashboard"
 import { PlanUpgradeNotice } from "./tenant-app/plan-gate"
@@ -75,6 +76,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   const readRoute = () => hostSubPath(window.location.hash, base, "dashboard")
   const [route, setRoute] = useState(() => (typeof window !== "undefined" ? readRoute() : "dashboard"))
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { collapsed: sidebarCollapsed, toggle: toggleSidebarCollapse } = useSidebarCollapse("tenant")
   const [notifOpen, setNotifOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
@@ -222,7 +224,9 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         notifications={notifData?.notifications || []}
         notifOpen={notifOpen}
         sidebarOpen={sidebarOpen}
+        sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={(toggleRef) => { sidebarToggleRef.current = toggleRef; setSidebarOpen((v) => !v) }}
+        onToggleCollapse={toggleSidebarCollapse}
         onGoDashboard={() => go("dashboard")}
         onSearch={() => setSearchOpen(true)}
         onToggleNotif={() => setNotifOpen((v) => !v)}
@@ -234,13 +238,14 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
       <div className="flex">
         {/* sidebar */}
         <aside ref={sidebarRef} className={cn(
-          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-border bg-sidebar transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
+          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-border bg-sidebar transition-[transform,visibility,width] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
           sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
+          "lg:w-[248px]", !sidebarCollapsed ? "lg:w-[248px]" : "lg:w-[68px]",
         )}>
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
               <div key={g} className="mb-5">
-                <p className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">{g}</p>
+                <p className={cn("px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80", sidebarCollapsed && "lg:sr-only")}>{g}</p>
                 {visibleNav.filter((n) => n.group === g).map((item) => {
                   const locked = lockedModule(item.key) !== null
                   const Icon = item.icon
@@ -252,17 +257,18 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         "mb-0.5 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors max-lg:py-3",
+                        sidebarCollapsed && "lg:justify-center lg:px-0",
                         locked
                           ? "text-muted-foreground/70 hover:bg-muted/60"
                           : isActive
                             ? "bg-primary/10 font-medium text-primary shadow-[inset_2px_0_0_0_var(--primary)]"
                             : "text-foreground/70 hover:bg-muted hover:text-foreground",
                       )}
-                      title={locked ? "Not in your plan — click to see upgrade options" : undefined}
+                      title={sidebarCollapsed ? navLabel(item) : locked ? "Not in your plan — click to see upgrade options" : undefined}
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-left">{navLabel(item)}</span>
-                      {locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />}
+                      <span className={cn("min-w-0 flex-1 truncate text-left", sidebarCollapsed && "lg:sr-only")}>{navLabel(item)}</span>
+                      {locked && <Lock className={cn("h-3.5 w-3.5 shrink-0 opacity-60", sidebarCollapsed && "lg:hidden")} aria-hidden />}
                     </button>
                   )
                 })}

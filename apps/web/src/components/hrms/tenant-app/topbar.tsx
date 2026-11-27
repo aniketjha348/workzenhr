@@ -1,13 +1,13 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import { Bell, LogOut, Menu, Search, X } from "lucide-react"
+import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 export function TenantTopbar({
-  tenant, user, roleLabel, unread, notifications, notifOpen, sidebarOpen,
-  onToggleSidebar, onGoDashboard, onSearch, onToggleNotif, onMarkAllRead, onViewNotifications, onLogout,
+  tenant, user, roleLabel, unread, notifications, notifOpen, sidebarOpen, sidebarCollapsed,
+  onToggleSidebar, onToggleCollapse, onGoDashboard, onSearch, onToggleNotif, onMarkAllRead, onViewNotifications, onLogout,
 }: {
   tenant: { name: string; slug: string }
   user: { name: string; role: string }
@@ -16,7 +16,9 @@ export function TenantTopbar({
   notifications: Array<{ id: string; title: string; body: string | null; readAt: string | null; createdAt: string }>
   notifOpen: boolean
   sidebarOpen: boolean
+  sidebarCollapsed: boolean
   onToggleSidebar: (toggleRef: HTMLButtonElement | null) => void
+  onToggleCollapse: () => void
   onGoDashboard: () => void
   onSearch: () => void
   onToggleNotif: () => void
@@ -63,6 +65,15 @@ export function TenantTopbar({
         <div className="flex items-center gap-3">
           <button ref={(el) => { sidebarToggleRef.current = el }} className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted lg:hidden" onClick={(e) => onToggleSidebar(e.currentTarget)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>
             {sidebarOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-pressed={sidebarCollapsed}
+            className="hidden h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
           </button>
           <button onClick={onGoDashboard} className="-mx-1.5 flex min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-muted">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">{tenant.name.slice(0, 2).toUpperCase()}</span>
