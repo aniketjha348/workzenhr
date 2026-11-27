@@ -1,6 +1,7 @@
 "use client"
 // Tenant organization dashboard — enterprise 3-zone layout:
 // 1) Today at a glance  2) Needs your action  3) Insights & context
+import { useState } from "react"
 import { formatDistanceToNow } from "date-fns"
 import { useApi } from "@/lib/client/api"
 import { fmtDate, money, periodLabel } from "@/lib/client/format"
@@ -12,6 +13,7 @@ import { Activity, ArrowRight, Award, CalendarDays, Cake, ClipboardCheck, Refres
 import { PriorityActions, LeaveApprovalRow, type PriorityAction } from "@/components/hrms/tenant-dashboard/priority-actions"
 import { DashboardSkeleton } from "@/components/hrms/tenant-dashboard/skeleton"
 import { SetupChecklist } from "@/components/hrms/tenant-dashboard/setup-checklist"
+import { LeaveRequestDrawer, type PendingLeave } from "@/components/hrms/tenant-dashboard/leave-request-drawer"
 
 interface DashData {
   org: { name: string; slug: string }
@@ -47,6 +49,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
   const role = useSessionStore((s) => s.session?.user?.role) || "EMPLOYEE"
   const firstName = userName?.trim().split(/\s+/)[0]
   const { data, loading, error, refresh } = useApi<DashData>("/api/v1/tenant/dashboard")
+  const [reviewLeave, setReviewLeave] = useState<PendingLeave | null>(null)
   const todayDate = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
   const currentPeriod = new Date().toISOString().slice(0, 7)
   if (loading) return <DashboardSkeleton />
@@ -127,7 +130,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
           ) : (
             <ul className="divide-y divide-border/60">
               {data.pendingLeaveRequests.slice(0, 4).map((r) => (
-                <LeaveApprovalRow key={r.id} name={`${r.employee.firstName} ${r.employee.lastName}`} code={r.employee.employeeCode} meta={`${r.leaveType.code} · ${r.days}d from ${fmtDate(r.startDate)}`} onClick={() => go(`leave/${r.id}?status=PENDING`)} />
+                <LeaveApprovalRow key={r.id} name={`${r.employee.firstName} ${r.employee.lastName}`} code={r.employee.employeeCode} meta={`${r.leaveType.code} · ${r.days}d from ${fmtDate(r.startDate)}`} onClick={() => setReviewLeave(r)} />
               ))}
             </ul>
           )}
@@ -194,6 +197,11 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
       </section>
         </>
       )}
+      <LeaveRequestDrawer
+        request={reviewLeave}
+        onClose={() => setReviewLeave(null)}
+        onOpenFull={(id) => { setReviewLeave(null); go(`leave/${id}?status=PENDING`) }}
+      />
     </div>
   )
 }

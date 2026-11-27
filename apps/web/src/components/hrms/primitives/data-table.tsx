@@ -204,9 +204,9 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[70vh] overflow-auto">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-muted/50">
                 <TableRow className="border-border bg-muted/50 hover:bg-muted/50">
                   {columns.map((c) => (
                     <TableHead
