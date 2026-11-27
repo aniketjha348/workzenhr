@@ -12,57 +12,53 @@ type HomeSectionsProps = {
 
 export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
   return (
-    <section aria-labelledby="hero-heading" className="marketing-hero relative overflow-x-hidden bg-[#0b1714] pt-12 pb-16 text-white sm:pt-16 sm:pb-20">
-      <div aria-hidden="true" className="marketing-orb pointer-events-none absolute -top-40 right-[-8rem] h-[34rem] w-[34rem] rounded-full bg-emerald-400/15 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.18] [background-image:radial-gradient(rgba(255,255,255,.22)_1px,transparent_1px)] [background-size:24px_24px]" />
+    <section aria-labelledby="hero-heading" className="marketing-hero relative overflow-x-hidden bg-stone-50/50 pt-12 pb-16 sm:pt-16 sm:pb-20">
+      <div aria-hidden="true" className="marketing-orb pointer-events-none absolute -top-32 right-[-8rem] h-[28rem] w-[28rem] rounded-full bg-emerald-300/20 blur-3xl" />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-white/5 px-3 py-1 text-xs font-medium text-emerald-200 backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              HR · PAYROLL · MADE FOR INDIA
-            </span>
-            <h1
-              id="hero-heading"
-              className="mt-5 text-balance text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[56px] lg:leading-[1.06]"
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1 text-xs font-medium text-emerald-800 shadow-sm backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+            Attendance → payroll, without Excel
+          </span>
+          <h1
+            id="hero-heading"
+            className="mt-5 text-balance text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl lg:text-[56px] lg:leading-[1.06]"
+          >
+            One punch. One payslip. Zero spreadsheet tax.
+          </h1>
+
+          <p className="mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-stone-600 sm:text-lg">
+            Attendance, leave and Indian payroll in one calm workspace. Versioned EPF, ESIC,
+            professional tax and TDS rules turn verified punches into payslips your finance team can audit.
+          </p>
+
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Button
+              size="lg"
+              className="marketing-cta h-11 rounded-md bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
+              onClick={() => navigate("/signup?plan=STARTER")}
             >
-              One punch.
-              <br /><span className="text-emerald-300">One payslip.</span>
-              <br />Zero spreadsheet tax.
-            </h1>
-
-            <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-emerald-50/75 sm:text-lg">
-              Attendance, leave and Indian payroll in one calm workspace. Versioned EPF, ESIC,
-              professional tax and TDS rules turn verified punches into payslips your finance team can audit.
-            </p>
-
-            <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row">
-              <Button
-                size="lg"
-                className="marketing-cta h-11 rounded-md bg-emerald-300 px-6 text-[15px] font-semibold text-emerald-950 hover:bg-emerald-200"
-                onClick={() => navigate("/signup?plan=STARTER")}
-              >
-                Create free workspace
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="marketing-cta h-11 rounded-md border-white/25 bg-white/5 px-6 text-[15px] font-medium text-white hover:bg-white/10 hover:text-white"
-                onClick={openDemo}
-              >
-                <Video className="mr-2 h-4 w-4 text-emerald-300" />
-                Book a demo
-              </Button>
-            </div>
-
-            <p className="mt-4 text-xs text-emerald-100/60">
-              Free forever for up to 10 employees · No credit card required
-            </p>
+              Create free workspace
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="marketing-cta h-11 rounded-md border-stone-300 bg-white px-6 text-[15px] font-medium text-stone-700 hover:bg-stone-50"
+              onClick={openDemo}
+            >
+              <Video className="mr-2 h-4 w-4 text-emerald-800" />
+              Request a demo
+            </Button>
           </div>
 
-          <Reveal delayMs={80} className="relative w-full">
-            <div className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-emerald-400/10 blur-2xl" />
-            <div className="relative overflow-hidden rounded-2xl shadow-[0_32px_80px_-28px_rgba(0,0,0,0.7)] ring-1 ring-white/10">
+          <p className="mt-4 text-xs text-stone-500">
+            Free forever for up to 10 employees. No credit card required.
+          </p>
+        </div>
+
+        <div className="mt-10 sm:mt-12">
+          <Reveal delayMs={80} className="relative mx-auto w-full max-w-5xl">
+            <div className="relative rounded-2xl shadow-[0_24px_60px_-24px_rgba(6,78,59,0.22)]">
               <HeroPreview />
             </div>
           </Reveal>

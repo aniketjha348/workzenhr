@@ -23,7 +23,7 @@ export function SiteNav({
           "mx-auto flex w-full items-center justify-between transition-[background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out",
           scrolled
             ? "h-16 max-w-6xl border-b border-stone-200 bg-white/95 px-4 shadow-sm backdrop-blur-md sm:px-6"
-            : "h-16 max-w-6xl border-b border-white/10 bg-[#0b1714]/85 px-4 backdrop-blur-md sm:px-6"
+            : "h-16 max-w-6xl border-b border-stone-100 bg-white/90 px-4 backdrop-blur-sm sm:px-6"
         )}
       >
         <span className="shrink-0 lg:hidden">
@@ -46,7 +46,7 @@ export function SiteNav({
               aria-current={activeNav === link.target ? "page" : undefined}
               className={cn(
                 "relative px-3 py-2 text-[13px] font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                activeNav === link.target ? "text-emerald-300" : "text-stone-300 hover:text-white"
+                activeNav === link.target ? "text-emerald-800" : "text-stone-600 hover:text-stone-900"
               )}
             >
               {link.label}
@@ -60,7 +60,7 @@ export function SiteNav({
         <div className="hidden shrink-0 items-center lg:flex">
           <Button
             size="sm"
-            className="bg-emerald-300 px-4 font-semibold text-emerald-950 hover:bg-emerald-200"
+            className="bg-emerald-800 px-4 text-white hover:bg-emerald-900"
             onClick={openDemo}
           >
             Book now
@@ -84,7 +84,7 @@ export function SiteNav({
               aria-current={activeNav === link.target ? "page" : undefined}
               className={cn(
                 "relative flex shrink-0 items-center whitespace-nowrap py-2 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                activeNav === link.target ? "text-emerald-300" : "text-stone-300"
+                activeNav === link.target ? "text-emerald-800" : "text-stone-500"
               )}
             >
               {link.label}
@@ -97,13 +97,13 @@ export function SiteNav({
 
         <Button
           size="sm"
-          className="ml-2 shrink-0 bg-emerald-300 font-semibold text-emerald-950 hover:bg-emerald-200 max-[419px]:hidden lg:hidden"
+          className="ml-2 shrink-0 bg-emerald-800 text-white hover:bg-emerald-900 max-[419px]:hidden lg:hidden"
           onClick={openDemo}
         >
           Book now
         </Button>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#0b1714]/95 px-4 py-2 backdrop-blur-md min-[420px]:hidden">
+      <div className="flex items-center justify-between gap-3 border-t border-stone-100 bg-white/95 px-4 py-2 backdrop-blur-md min-[420px]:hidden">
         <nav
           aria-label="Mobile compact"
           className="custom-scrollbar flex min-w-0 flex-1 items-stretch gap-4 overflow-x-auto px-1 py-1"
@@ -119,7 +119,7 @@ export function SiteNav({
               aria-current={activeNav === link.target ? "page" : undefined}
               className={cn(
                 "relative flex shrink-0 items-center whitespace-nowrap py-1 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                activeNav === link.target ? "text-emerald-300" : "text-stone-300"
+                activeNav === link.target ? "text-emerald-800" : "text-stone-500"
               )}
             >
               {link.label}
@@ -131,7 +131,7 @@ export function SiteNav({
         </nav>
         <Button
           size="sm"
-          className="shrink-0 bg-emerald-300 font-semibold text-emerald-950 hover:bg-emerald-200"
+          className="shrink-0 bg-emerald-800 text-white hover:bg-emerald-900"
           onClick={openDemo}
         >
           Book now
