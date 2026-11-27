@@ -98,7 +98,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
 
   return (
     <div className="min-h-screen bg-white text-stone-900">
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-emerald-500">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-ring">
         Skip to main content
       </a>
       {/* topbar */}
@@ -109,7 +109,7 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-emerald-700 text-white">
+              <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-primary text-white">
                 <LogoMark className="h-[18px] w-[18px]" />
               </span>
               <div className="leading-tight">
@@ -135,8 +135,8 @@ export default function PlatformApp({ navigate }: { navigate: (to: string) => vo
       <div className="flex">
         {/* sidebar */}
         <aside className={cn(
-          "fixed inset-y-14 left-0 z-20 flex w-60 shrink-0 flex-col border-r border-stone-200 bg-white transition-transform lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-14 left-0 z-20 flex w-60 shrink-0 flex-col border-r border-stone-200 bg-white transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
+          sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
         )}>
           <nav className="flex-1 overflow-y-auto p-3" aria-label="Platform admin">
             {NAV_GROUPS.map((group) => (

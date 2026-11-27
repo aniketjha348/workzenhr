@@ -1,7 +1,7 @@
 "use client"
 import { useState } from "react"
 import { money, compactMoney, periodLabel } from "@/lib/client/format"
-import { PageHeader, StatCard, StatusBadge, DataTable, EmptyState, ErrorState, LoadingRows, type Column } from "@/components/hrms/primitives"
+import {PageHeader, StatCard, StatusBadge, DataTable, EmptyState, ErrorState, LoadingRows, type Column, Panel } from "@/components/hrms/primitives"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { useApi, downloadViaApi, ApiClientError } from "@/lib/client/api"
@@ -62,7 +62,7 @@ export function ReportsPage() {
                 <StatCard label="Total employees" value={String(data.total)} />
                 <StatCard label="Departments" value={String((data.byDepartment as Array<{ name: string; count: number }>).length)} />
               </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              <Panel className="p-5">
                 <h3 className="mb-4 text-sm font-semibold">Hires — last 12 months</h3>
                 {(data.hires as Array<{ month: string; count: number }>).length > 0 ? (
                   <div className="h-56">
@@ -77,9 +77,9 @@ export function ReportsPage() {
                     </ResponsiveContainer>
                   </div>
                 ) : panelEmpty("No hires in the last 12 months")}
-              </div>
+              </Panel>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-lg border border-stone-200 bg-white p-5">
+                <Panel className="p-5">
                   <h3 className="mb-3 text-sm font-semibold">By department</h3>
                   {(data.byDepartment as Array<{ name: string; count: number }>).length ? (
                     <ul className="space-y-1.5 text-sm">
@@ -88,8 +88,8 @@ export function ReportsPage() {
                       ))}
                     </ul>
                   ) : panelEmpty("No departments to report")}
-                </div>
-                <div className="rounded-lg border border-stone-200 bg-white p-5">
+                </Panel>
+                <Panel className="p-5">
                   <h3 className="mb-3 text-sm font-semibold">By employment type</h3>
                   {(data.byType as Array<{ type: string; count: number }>).length ? (
                     <ul className="space-y-1.5 text-sm">
@@ -98,7 +98,7 @@ export function ReportsPage() {
                       ))}
                     </ul>
                   ) : panelEmpty("No employment types to report")}
-                </div>
+                </Panel>
               </div>
             </>
           )}
@@ -109,7 +109,7 @@ export function ReportsPage() {
                 <StatCard label="Attendance rate (30d)" value={`${data.attendanceRate}%`} tone="positive" />
                 <StatCard label="Records" value={String(data.totalRecords)} />
               </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              <Panel className="p-5">
                 <h3 className="mb-4 text-sm font-semibold">Daily attendance — last 14 days</h3>
                 {(data.daily as Array<{ date: string; present: number; absent: number }>).length > 0 ? (
                   <div className="h-56">
@@ -125,13 +125,13 @@ export function ReportsPage() {
                     </ResponsiveContainer>
                   </div>
                 ) : panelEmpty("No attendance records in the last 14 days")}
-              </div>
+              </Panel>
             </>
           )}
 
           {type === "leave" && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              <Panel className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">By status</h3>
                 {(data.byStatus as Array<{ status: string; count: number }>).length ? (
                   <ul className="space-y-1.5 text-sm">
@@ -140,8 +140,8 @@ export function ReportsPage() {
                     ))}
                   </ul>
                 ) : panelEmpty("No leave requests to report")}
-              </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              </Panel>
+              <Panel className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">By leave type</h3>
                 {(data.byType as Array<{ name: string; count: number }>).length ? (
                   <ul className="space-y-1.5 text-sm">
@@ -150,7 +150,7 @@ export function ReportsPage() {
                     ))}
                   </ul>
                 ) : panelEmpty("No leave types to report")}
-              </div>
+              </Panel>
             </div>
           )}
 
@@ -178,28 +178,28 @@ export function ReportsPage() {
                 <StatCard label="Attrition rate" value={`${data.attritionRate}%`} tone="warning" />
                 <StatCard label="Avg tenure" value={`${data.avgTenureMonths} mo`} />
               </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              <Panel className="p-5">
                 <h3 className="mb-4 text-sm font-semibold">Exits — last 12 months</h3>
                 {(data.exits as Array<{ month: string; count: number }>).length > 0 ? (
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={data.exits as Array<{ month: string; count: number }>} margin={{ top: 4, right: 4, bottom: 0, left: -22 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                         <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#78716c" }} axisLine={false} tickLine={false} />
                         <YAxis tick={{ fontSize: 11, fill: "#78716c" }} axisLine={false} tickLine={false} allowDecimals={false} />
                         <ChartTooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e7e5e4" }} />
-                        <Line type="monotone" dataKey="count" name="Exits" stroke="#e11d48" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="count" name="Exits" stroke="var(--status-danger)" strokeWidth={2} dot={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
                 ) : panelEmpty("No exits in the last 12 months")}
-              </div>
+              </Panel>
             </>
           )}
 
           {type === "recruitment" && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              <Panel className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">Pipeline by stage</h3>
                 {(data.byStage as Array<{ stage: string; count: number }>).length ? (
                   <ul className="space-y-1.5 text-sm">
@@ -208,8 +208,8 @@ export function ReportsPage() {
                     ))}
                   </ul>
                 ) : panelEmpty("No applications in the pipeline")}
-              </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-5">
+              </Panel>
+              <Panel className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">Applications per job</h3>
                 {(data.jobs as Array<{ title: string; applications: number }>).length ? (
                   <ul className="space-y-1.5 text-sm">
@@ -218,7 +218,7 @@ export function ReportsPage() {
                     ))}
                   </ul>
                 ) : panelEmpty("No job openings to report")}
-              </div>
+              </Panel>
             </div>
           )}
         </div>

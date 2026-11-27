@@ -5,8 +5,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { money, periodLabel } from "@/lib/client/format"
-import { PageHeader, StatCard, StatusBadge, DataTable, ConfirmDialog, EmptyState, type Column } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
+import { PageHeader, StatCard, StatusBadge, DataTable, ConfirmDialog, EmptyState, Panel, type Column } from "@/components/hrms/primitives"
+
 import { Wallet, Plus, ChevronRight } from "lucide-react"
 import { StatutoryRulesPanel } from "./tenant-payroll/rule-panel"
 import { RunDetailView, CreateRunDialog } from "./tenant-payroll/run-dialog"
@@ -46,14 +46,14 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
         {myPayslips && myPayslips.payslips.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {myPayslips.payslips.map((p) => (
-              <button key={p.id} onClick={() => onOpenPayslip(p.payrollRunId, p.id)} className="group rounded-lg border border-stone-200 bg-white p-4 text-left transition-colors hover:border-emerald-400">
+              <Panel as="button" key={p.id} onClick={() => onOpenPayslip(p.payrollRunId, p.id)} className="group p-4 text-left transition-colors hover:border-emerald-400">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium">{periodLabel(p.payrollRun.period)}</p>
                   <ChevronRight className="h-4 w-4 text-stone-300 group-hover:text-emerald-600" />
                 </div>
                 <p className="mt-2 text-xl font-semibold tabular-nums">{money(p.netPay)}</p>
-                <div className="mt-1"><StatusPill status={p.payrollRun.status} /></div>
-              </button>
+                <div className="mt-1"><StatusBadge status={p.payrollRun.status} /></div>
+              </Panel>
             ))}
           </div>
         ) : <EmptyState title="No payslips yet" description="Payslips appear here once your organization approves and publishes payroll." icon={<Wallet className="h-5 w-5" />} />}

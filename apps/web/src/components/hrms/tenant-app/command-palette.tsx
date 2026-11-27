@@ -5,6 +5,7 @@ import { Search, User, X } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { api } from "@/lib/client/api"
 import { cn } from "@/lib/utils"
+import { Panel } from "@/components/hrms/primitives"
 
 export interface CommandItem {
   key: string
@@ -65,7 +66,7 @@ export function CommandPalette({ open, onClose, items, onSelect, canSearchEmploy
           setEmpResults((res.employees || []).map((e) => ({
             key: `employees/${e.id}`,
             label: `${e.firstName} ${e.lastName}`,
-            group: `Employee · ${e.employeeCode}`,
+            group: `Employee - ${e.employeeCode}`,
             icon: User,
           })))
         })
@@ -101,7 +102,7 @@ export function CommandPalette({ open, onClose, items, onSelect, canSearchEmploy
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-stone-950/40 p-4 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label="Search workspace" className="w-full max-w-lg overflow-hidden rounded-lg border border-stone-200 bg-white shadow-xl">
+      <Panel role="dialog" aria-modal="true" aria-label="Search workspace" className="w-full max-w-lg overflow-hidden shadow-xl">
         <div className="flex items-center gap-2 border-b border-stone-200 px-4">
           <Search className="h-4 w-4 text-stone-400" aria-hidden />
           <input
@@ -142,8 +143,8 @@ export function CommandPalette({ open, onClose, items, onSelect, canSearchEmploy
             )
           })}
         </div>
-        <div className="border-t border-stone-100 px-4 py-2 text-[11px] text-stone-400">↑↓ to navigate · Enter to open · Esc to close</div>
-      </div>
+        <div className="border-t border-stone-100 px-4 py-2 text-[11px] text-stone-400">Up/Down to navigate - Enter to open - Esc to close</div>
+      </Panel>
     </div>
   )
 }

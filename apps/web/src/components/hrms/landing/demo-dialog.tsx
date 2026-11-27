@@ -112,7 +112,7 @@ export function DemoDialog({
                 <Video className="h-4 w-4" /> 1-on-1 Product Walkthrough
               </div>
               <DialogTitle className="text-xl font-bold text-stone-900">
-                Book a demo of WorkZen
+                Book a demo
               </DialogTitle>
               <DialogDescription className="text-xs text-stone-500">
                 Tell us what you would like to see and when you are free. Our team will confirm a slot with you.
@@ -224,7 +224,7 @@ export function DemoDialog({
               disabled={demoSubmitting || !demoForm.name || !demoForm.email || demoForm.phone.length < 10}
               className="marketing-cta marketing-primary h-10 w-full rounded-full font-medium"
             >
-              {demoSubmitting ? "Sending request…" : "Book a Demo"}
+              {demoSubmitting ? "Sending request…" : "Book a demo"}
             </Button>
           </form>
         )}

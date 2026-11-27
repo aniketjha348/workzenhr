@@ -9,8 +9,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Textarea } from "@/components/ui/textarea"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate } from "@/lib/client/format"
-import { PageHeader, LoadingRows, EmptyState, ErrorState, ConfirmDialog } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
+import {PageHeader, LoadingRows, EmptyState, ErrorState, ConfirmDialog, StatusBadge } from "@/components/hrms/primitives"
+
 import { Megaphone, Plus, Trash2, Loader2 } from "lucide-react"
 
 interface AnnRow { id: string; title: string; body: string; audience: string; priority: string; publishedAt: string | null; createdAt: string; department: { name: string } | null; createdBy: string | null }
@@ -39,7 +39,7 @@ export function AnnouncementsPage({ role }: { role: string }) {
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <StatusPill status={a.priority} />
+                  <StatusBadge status={a.priority} />
                   {canManage && (
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-400 group-hover:text-rose-600" onClick={() => setDeleteTarget(a)} aria-label={`Delete ${a.title}`}><Trash2 className="h-3.5 w-3.5" /></Button>
                   )}

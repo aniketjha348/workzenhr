@@ -115,7 +115,7 @@ export function FullFeaturesSection({
               className="h-11 rounded-full border-stone-300 bg-white px-6 text-[15px] text-stone-700 hover:bg-stone-50"
             >
               <Video className="mr-2 h-4 w-4 text-emerald-800" />
-              Request a demo
+              Book a demo
             </Button>
           </div>
         </div>

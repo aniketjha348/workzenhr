@@ -43,11 +43,13 @@ export default function LandingPage({
   useEffect(() => {
     const ids = ["features", "compliance", "why", "pricing", "faq"]
     const onScroll = () => {
-      const marker = window.scrollY + 160
+      const marker = 160
       let current: string | null = null
       for (const id of ids) {
         const el = document.getElementById(id)
-        if (el && el.offsetTop <= marker) current = id
+        // getBoundingClientRect is viewport-relative, so the nav morph cannot
+        // perturb the active-section calculation.
+        if (el && el.getBoundingClientRect().top <= marker) current = id
       }
       setActiveNav(current)
     }

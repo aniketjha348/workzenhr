@@ -2,8 +2,8 @@
 import { useApi, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api"
 import { fmtDate, money, periodLabel } from "@/lib/client/format"
 import { Button } from "@/components/ui/button"
-import { LoadingRows, ErrorState } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
+import {LoadingRows, ErrorState, StatusBadge } from "@/components/hrms/primitives"
+
 import { Printer, ArrowLeft, FileText, Download, Mail } from "lucide-react"
 import { toast } from "sonner"
 import { useState } from "react"
@@ -147,7 +147,7 @@ export function PayslipViewPage({ runId, payslipId, onBack, role }: { runId: str
             <p className="text-xs text-stone-400">{data.org.slug}.workzenhr.in, payslip for {periodLabel(p.payrollRun.period)}</p>
           </div>
           <div className="text-right">
-            <StatusPill status={p.payrollRun.status} />
+            <StatusBadge status={p.payrollRun.status} />
             {p.payrollRun.paidAt && <p className="mt-1 text-[11px] text-stone-400">paid {fmtDate(p.payrollRun.paidAt)}</p>}
           </div>
         </div>

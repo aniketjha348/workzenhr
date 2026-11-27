@@ -5,8 +5,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useApi, mutate } from "@/lib/client/api"
 import { fmtDate } from "@/lib/client/format"
-import { PageHeader, StatCard, DataTable, EmployeeAvatar, type Column } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
+import {PageHeader, StatCard, DataTable, EmployeeAvatar, type Column, StatusBadge } from "@/components/hrms/primitives"
+
 import { Target, Plus } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { NewReviewDialog, ReviewFeedbackDialog } from "./tenant-performance/review-dialogs"
@@ -36,7 +36,7 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
     { key: "mgr", header: "Manager", hideOnMobile: true, render: (r) => r.managerRating ? <span className="text-amber-500">{"★".repeat(r.managerRating)}</span> : <span className="text-stone-300">—</span> },
     { key: "overall", header: "Overall", sortValue: (r) => r.overallRating || 0, render: (r) => r.overallRating ? <span className="font-medium text-amber-600">{"★".repeat(r.overallRating)}</span> : <span className="text-stone-300">—</span> },
     { key: "due", header: "Due", sortValue: (r) => r.dueDate || "", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.dueDate)}</span> },
-    { key: "status", header: "Status", render: (r) => <StatusPill status={r.status} /> },
+    { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "actions", header: "", render: (r) => (
       <div className="flex justify-end gap-1.5">
         {canManage && r.status !== "COMPLETED" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setFeedback(r)}>Review</Button>}
@@ -59,7 +59,7 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
         <span className="text-xs tabular-nums text-stone-500">{r.progress}%</span>
       </div>
     ) },
-    { key: "status", header: "Status", render: (r) => <StatusPill status={r.status} /> },
+    { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "actions", header: "", render: (r) => (
       <div className="flex justify-end gap-1.5">
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setGoalProgress(r)}>Update</Button>

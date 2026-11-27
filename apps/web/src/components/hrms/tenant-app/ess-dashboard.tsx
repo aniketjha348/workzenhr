@@ -3,7 +3,7 @@ import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { useApi, mutate } from "@/lib/client/api"
 import { Button } from "@/components/ui/button"
-import { PageHeader, StatCard, StatusBadge, ErrorState } from "@/components/hrms/primitives"
+import {PageHeader, StatCard, StatusBadge, ErrorState, Panel } from "@/components/hrms/primitives"
 import { fmtDate, periodLabel, money } from "@/lib/client/format"
 import { AttendanceCalendar } from "./attendance-calendar"
 import { CorrectionDialog } from "./correction-dialog"
@@ -86,7 +86,7 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
       />
 
       {/* My Day — punch hero */}
-      <section aria-labelledby="my-day-heading" className="overflow-hidden rounded-lg border border-stone-200 bg-white">
+      <Panel as="section" aria-labelledby="my-day-heading" className="overflow-hidden">
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 id="my-day-heading" className="flex items-center gap-2 text-sm font-semibold text-stone-900"><Clock className="h-4 w-4 text-emerald-700" aria-hidden />My day</h2>
@@ -130,7 +130,7 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
             <Button variant="outline" size="sm" onClick={() => setCorrectionOpen(true)}>Request correction</Button>
           </div>
         </div>
-      </section>
+      </Panel>
 
       <CorrectionDialog
         open={correctionOpen}
@@ -230,12 +230,12 @@ export function EssDashboard({ go }: { go: (r: string) => void }) {
 
 function EssPanel({ title, action, icon: Icon, children }: { title: string; action?: { label: string; onClick: () => void }; icon?: typeof Bell; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-5">
+    <Panel className="p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">{Icon && <Icon className="h-4 w-4 text-stone-500" aria-hidden />}{title}</h2>
         {action && <button onClick={action.onClick} className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline">{action.label}<ArrowRight className="h-3.5 w-3.5" aria-hidden /></button>}
       </div>
       {children}
-    </div>
+    </Panel>
   )
 }

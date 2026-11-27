@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button"
 import { useApi } from "@/lib/client/api"
 import { compactMoney, fmtDateTime, money } from "@/lib/client/format"
-import { PageHeader, StatCard, EmptyState, ErrorState, LoadingRows } from "@/components/hrms/primitives"
+import {PageHeader, StatCard, EmptyState, ErrorState, LoadingRows, Panel } from "@/components/hrms/primitives"
 import { Plus } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 import { PLANS } from "@/lib/plans"
@@ -28,62 +28,62 @@ export function OverviewPage({ go }: { go: (r: string) => void }) {
   const s = data.stats
   const planTotal = Object.values(data.planBreakdown).reduce((a, b) => a + b, 0)
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="Platform dashboard"
         description="Health of the WorkZenHR SaaS business — organizations, subscriptions and revenue."
         actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => go("tenants")}><Plus className="mr-1.5 h-4 w-4" />New organization</Button>}
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} />
         <StatCard label="Live workspaces" value={s.active + s.trialing} sub={`${s.trialing} trialing, ${s.suspended} suspended, ${s.pastDue} past due`} />
         <StatCard label="Total employees" value={s.totalEmployees.toLocaleString("en-IN")} sub={`Across ${s.totalTenants} workspaces`} />
         <StatCard label="MRR" value={compactMoney(s.mrr)} sub={`ARR ${compactMoney(s.arr)}, ${s.totalEmployees.toLocaleString("en-IN")} seats`} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-stone-200 bg-white p-5">
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+        <Panel className="p-4 sm:p-5">
           <div className="mb-4 flex items-baseline justify-between">
             <h3 className="text-sm font-semibold tracking-tight">Tenant growth</h3>
-            <span className="text-xs text-stone-500">last 12 months</span>
+            <span className="text-xs text-muted-foreground">last 12 months</span>
           </div>
-          <div className="h-48">
+          <div className="h-48 sm:h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.growth} margin={{ top: 18, right: 4, bottom: 0, left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#78716c" }} axisLine={false} tickLine={false} interval={"preserveStartEnd"} />
-                <YAxis tick={{ fontSize: 11, fill: "#78716c" }} axisLine={false} tickLine={false} allowDecimals={false} domain={[0, "dataMax"]} width={28} />
-                <ChartTooltip cursor={{ fill: "#f5f5f4" }} contentStyle={{ fontSize: 12, borderRadius: 6, border: "1px solid #e7e5e4", background: "#ffffff", padding: "6px 10px" }} />
-                <Bar dataKey="count" name="New tenants" fill="#059669" radius={[3, 3, 0, 0]} maxBarSize={24}>
-                  <LabelList dataKey="count" position="top" style={{ fontSize: 11, fill: "#78716c", fontWeight: 600 }} formatter={(v: number) => v} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} interval={"preserveStartEnd"} />
+                <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} allowDecimals={false} domain={[0, "dataMax"]} width={28} />
+                <ChartTooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ fontSize: 12, borderRadius: 6, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)", padding: "6px 10px" }} />
+                <Bar dataKey="count" name="New tenants" fill="var(--chart-1)" radius={[3, 3, 0, 0]} maxBarSize={24}>
+                  <LabelList dataKey="count" position="top" style={{ fontSize: 11, fill: "var(--muted-foreground)", fontWeight: 600 }} formatter={(v: number) => v} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-white p-5">
+        </Panel>
+        <Panel className="p-4 sm:p-5">
           <div className="mb-4 flex items-baseline justify-between">
             <h3 className="text-sm font-semibold tracking-tight">Collected revenue</h3>
-            <span className="text-xs text-stone-500">last 6 months</span>
+            <span className="text-xs text-muted-foreground">last 6 months</span>
           </div>
-          <div className="h-48">
+          <div className="h-48 sm:h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.revenue} margin={{ top: 18, right: 4, bottom: 0, left: -8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#78716c" }} axisLine={false} tickLine={false} interval={"preserveStartEnd"} />
-                <YAxis tick={{ fontSize: 11, fill: "#78716c" }} axisLine={false} tickLine={false} domain={[0, "dataMax"]} tickFormatter={(v) => compactMoney(v)} width={58} />
-                <ChartTooltip cursor={{ fill: "#f5f5f4" }} contentStyle={{ fontSize: 12, borderRadius: 6, border: "1px solid #e7e5e4", background: "#ffffff", padding: "6px 10px" }} formatter={(v) => [money(Number(v)), "Collected"]} />
-                <Bar dataKey="amount" name="Revenue" fill="#059669" radius={[3, 3, 0, 0]} maxBarSize={24}>
-                  <LabelList dataKey="amount" position="top" style={{ fontSize: 11, fill: "#78716c", fontWeight: 600 }} formatter={(v: number) => compactMoney(v)} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} interval={"preserveStartEnd"} />
+                <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} domain={[0, "dataMax"]} tickFormatter={(v) => compactMoney(v)} width={58} />
+                <ChartTooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ fontSize: 12, borderRadius: 6, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)", padding: "6px 10px" }} formatter={(v) => [money(Number(v)), "Collected"]} />
+                <Bar dataKey="amount" name="Revenue" fill="var(--chart-1)" radius={[3, 3, 0, 0]} maxBarSize={24}>
+                  <LabelList dataKey="amount" position="top" style={{ fontSize: 11, fill: "var(--muted-foreground)", fontWeight: 600 }} formatter={(v: number) => compactMoney(v)} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-lg border border-stone-200 bg-white p-5 lg:col-span-1">
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+        <Panel className="p-4 sm:p-5 lg:col-span-1">
           <h3 className="mb-3 text-sm font-semibold tracking-tight">Plan distribution</h3>
           <div className="space-y-3">
             {data.plans.map((p) => {
@@ -92,41 +92,41 @@ export function OverviewPage({ go }: { go: (r: string) => void }) {
               return (
                 <div key={p.id} className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-stone-600">{p.name}</span>
-                    <span className="font-medium tabular-nums text-stone-900">{count} {count === 1 ? "org" : "orgs"}</span>
+                    <span className="text-muted-foreground">{p.name}</span>
+                    <span className="font-medium tabular-nums text-foreground">{count} {count === 1 ? "org" : "orgs"}</span>
                   </div>
-                  <div className="h-1 rounded-full bg-stone-100">
-                    <div className="h-1 rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
+                  <div className="h-1 rounded-full bg-muted">
+                    <div className="h-1 rounded-full bg-primary" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               )
             })}
           </div>
-          <div className="mt-4 border-t border-stone-100 pt-3 text-xs tabular-nums text-stone-500">
+          <div className="mt-4 border-t border-border/60 pt-3 text-xs tabular-nums text-muted-foreground">
             Revenue model: {money(PRICE_MIN)}–{money(PRICE_MAX)} per employee / month
           </div>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-white lg:col-span-2">
-          <div className="flex items-center justify-between border-b border-stone-100 px-5 py-3.5">
+        </Panel>
+        <Panel className="lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3.5 sm:px-5">
             <h3 className="text-sm font-semibold tracking-tight">Recent platform activity</h3>
-            <button onClick={() => go("audit")} className="text-xs font-medium text-emerald-700 transition-colors duration-150 hover:text-emerald-800 hover:underline">View all</button>
+            <button onClick={() => go("audit")} className="text-xs font-medium text-primary transition-colors duration-150 hover:underline">View all</button>
           </div>
           {data.recentActivities.length === 0 ? (
             <div className="p-4"><EmptyState title="No activity yet" /></div>
           ) : (
-            <ul className="custom-scrollbar divide-y divide-stone-100 max-h-72 overflow-y-auto">
+            <ul className="custom-scrollbar divide-y divide-border/60 max-h-72 overflow-y-auto">
               {data.recentActivities.map((a) => (
-                <li key={a.id} className="flex items-start justify-between gap-3 px-5 py-2.5 text-sm">
+                <li key={a.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
                   <div className="min-w-0">
-                    <p className="truncate"><span className="font-medium text-stone-800">{a.actorEmail}</span> <span className="text-stone-500">{a.action.replace(/[._]/g, " ")}</span></p>
-                    {a.tenantName && <p className="text-xs text-stone-500">{a.tenantName}</p>}
+                    <p className="truncate"><span className="font-medium text-foreground">{a.actorEmail}</span> <span className="text-muted-foreground">{a.action.replace(/[._]/g, " ")}</span></p>
+                    {a.tenantName && <p className="text-xs text-muted-foreground">{a.tenantName}</p>}
                   </div>
-                  <span className="shrink-0 text-xs tabular-nums text-stone-500">{fmtDateTime(a.createdAt)}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{fmtDateTime(a.createdAt)}</span>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </Panel>
       </div>
     </div>
   )

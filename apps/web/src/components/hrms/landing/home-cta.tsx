@@ -52,7 +52,7 @@ export function FinalCta({ openDemo }: { openDemo: () => void }) {
                 className="marketing-cta h-11 w-full rounded-full border-[#e9e7df] bg-white/90 px-7 text-[15px] font-medium text-[#171816] hover:bg-white sm:w-auto"
                 onClick={openDemo}
               >
-                <Video className="mr-2 h-4 w-4 text-emerald-800" /> Book a Demo
+                <Video className="mr-2 h-4 w-4 text-emerald-800" /> Book a demo
               </Button>
               <a
                 href="mailto:support@workzenhr.in?subject=WorkZenHR%20sales%20enquiry"

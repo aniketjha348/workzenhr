@@ -1,7 +1,8 @@
 "use client"
 // Month-at-a-glance attendance calendar for ESS (works on small screens).
 import { cn } from "@/lib/utils"
-import { localDateInput, statusClass, statusLabel } from "@/lib/client/format"
+import { localDateInput, statusClass, statusDotClass, statusLabel } from "@/lib/client/format"
+import { Panel } from "@/components/hrms/primitives"
 
 const LEGEND: Array<[string, string]> = [
   ["PRESENT", "Present"], ["LATE", "Late"], ["HALF_DAY", "Half-day"], ["LEAVE", "Leave"], ["ABSENT", "Absent"],
@@ -19,13 +20,13 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
   const todayStr = localDateInput(now)
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-5">
+    <Panel className="p-5">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">My attendance — {monthLabel}</h3>
+        <h3 className="text-sm font-semibold">My attendance - {monthLabel}</h3>
         <div className="hidden flex-wrap gap-2 sm:flex">
           {LEGEND.map(([k, label]) => (
             <span key={k} className="inline-flex items-center gap-1 text-[10px] text-stone-500">
-              <span className={cn("h-2.5 w-2.5 rounded-sm ring-1 ring-inset", statusClass(k))} />{label}
+              <span className={cn("h-2.5 w-2.5 rounded-sm", statusDotClass(k))} />{label}
             </span>
           ))}
         </div>
@@ -66,10 +67,10 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
       <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
         {LEGEND.map(([k, label]) => (
           <span key={k} className="inline-flex items-center gap-1 text-[10px] text-stone-500">
-            <span className={cn("h-2.5 w-2.5 rounded-sm ring-1 ring-inset", statusClass(k))} />{label}
+            <span className={cn("h-2.5 w-2.5 rounded-sm", statusDotClass(k))} />{label}
           </span>
         ))}
       </div>
-    </div>
+    </Panel>
   )
 }

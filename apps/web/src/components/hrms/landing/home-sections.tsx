@@ -9,9 +9,6 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Reveal } from "@/components/hrms/primitives"
-import { SectionHeading } from "./section-heading"
-import { LARGE_FEATURES, MEDIUM_FEATURES } from "./data-features"
-import { scrollToSection } from "./scroll"
 
 type HomeSectionsProps = {
   navigate: (to: string) => void
@@ -59,7 +56,7 @@ export function HomeHero({ navigate, openDemo }: HomeSectionsProps) {
               onClick={openDemo}
             >
               <Video className="mr-2 h-4 w-4 text-emerald-800" />
-              Book a Demo
+              Book a demo
             </Button>
           </div>
 
@@ -137,40 +134,6 @@ export function PositioningBand() {
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="truncate text-sm font-medium text-[#171816]">{label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-export function HomeFeatures() {
-  return (
-    <section aria-label="Product highlights" className="py-16 sm:py-20">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <SectionHeading
-            title="Attendance, payroll and people ops in one place."
-            description="Keep employee records, attendance and leave together. Add payroll, hiring and reviews as your team grows."
-          />
-          <Button
-            variant="outline"
-            className="w-fit shrink-0 border-stone-300 text-stone-700 hover:bg-stone-50"
-            onClick={() => scrollToSection("features")}
-          >
-            Explore all modules
-          </Button>
-        </div>
-
-        <div className="mt-12 grid gap-4 sm:grid-cols-2">
-          {[...LARGE_FEATURES, ...MEDIUM_FEATURES].slice(0, 4).map((feat, i) => (
-            <div key={feat.title} className={i === 0 ? "bento-card bento-card-glass p-6" : "bento-card p-6"}>
-              <div className="flex items-center gap-3">
-                <feat.icon className="h-5 w-5 text-emerald-800" />
-                <h3 className="text-base font-semibold tracking-tight text-stone-900">{feat.title}</h3>
-              </div>
-              <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-stone-600">{feat.desc}</p>
             </div>
           ))}
         </div>

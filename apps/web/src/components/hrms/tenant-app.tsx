@@ -363,4 +363,3 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   )
 }
 
-export { StatusPill } from "./tenant-app/status-pill"

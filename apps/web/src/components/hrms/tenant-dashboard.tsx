@@ -6,7 +6,7 @@ import { useApi } from "@/lib/client/api"
 import { fmtDate, money, periodLabel } from "@/lib/client/format"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { PAYROLL_STAFF_ROLES } from "@/lib/roles"
-import { PageHeader, StatCard, StatusBadge, EmptyState, ErrorState } from "@/components/hrms/primitives"
+import { PageHeader, StatCard, StatusBadge, EmptyState, ErrorState, Panel } from "@/components/hrms/primitives"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 import { Activity, ArrowRight, Award, CalendarDays, Cake, ClipboardCheck, RefreshCw, UserCheck, Users, Wallet } from "lucide-react"
 import { PriorityActions, LeaveApprovalRow, type PriorityAction } from "@/components/hrms/tenant-dashboard/priority-actions"
@@ -69,7 +69,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
     : "View my payslips"
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${firstName || data.org.name}`}
         description={`${data.org.name} · ${todayDate}`}
@@ -88,7 +88,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
       {/* ZONE 1 — Today at a glance */}
       <section aria-labelledby="today-heading">
         <h2 id="today-heading" className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Today at a glance</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           <StatCard label="Headcount" value={t.total} sub="Active employees" icon={<Users className="h-4 w-4" />} onClick={() => go("employees")} />
           <StatCard label="Present today" value={t.present} sub={`${todayPct}% today · ${t.attendanceRate}% 14d avg`} icon={<Activity className="h-4 w-4" />} tone="positive" onClick={() => go("attendance")} />
           <StatCard label="On leave" value={t.onLeave} sub={t.absent > 0 ? `${t.absent} marked absent` : "Approved leave today"} icon={<CalendarDays className="h-4 w-4" />} onClick={() => go("leave")} />
@@ -97,8 +97,8 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
       </section>
 
       {/* ZONE 2 — Needs your action */}
-      <section aria-labelledby="actions-heading" className="grid gap-4 lg:grid-cols-3">
-        <div className="overflow-hidden rounded-lg border border-border bg-card lg:col-span-2">
+      <section aria-labelledby="actions-heading" className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+        <Panel className="overflow-hidden lg:col-span-2 lg:min-h-64">
           <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
             <h2 id="actions-heading" className="flex items-center gap-2 text-sm font-semibold text-foreground"><ClipboardCheck className="h-4 w-4 text-primary" aria-hidden />Needs your action</h2>
             <span className="text-xs tabular-nums text-muted-foreground">
@@ -109,9 +109,9 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
             </span>
           </div>
           <PriorityActions actions={actions} />
-        </div>
+        </Panel>
 
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <Panel className="overflow-hidden lg:min-h-64">
           <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
             <h3 className="text-sm font-semibold text-foreground">Leave requests</h3>
             <button onClick={() => go("leave")} className="text-xs font-medium text-primary hover:underline">Review all</button>
@@ -125,19 +125,19 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
               ))}
             </ul>
           )}
-        </div>
+        </Panel>
       </section>
 
       {/* ZONE 3 — Insights & context */}
       <section aria-labelledby="insights-heading">
         <h2 id="insights-heading" className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Insights & context</h2>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="rounded-lg border border-border bg-card p-5 lg:col-span-2">
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+          <Panel className="p-4 sm:p-5 lg:col-span-2">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-foreground">Department distribution</h3>
               <span className="text-xs text-muted-foreground">headcount by department</span>
             </div>
-            <div className="h-56">
+            <div className="h-56 sm:h-64">
               {deptChart.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={deptChart} margin={{ top: 8, right: 4, bottom: 0, left: -22 }}>
@@ -150,10 +150,10 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
                 </ResponsiveContainer>
               ) : <EmptyState title="No departments yet" description="Create departments under Organization." />}
             </div>
-          </div>
+          </Panel>
 
-          <div className="space-y-4">
-            <div className="rounded-lg border border-border bg-card p-5">
+          <div className="space-y-3 sm:space-y-4">
+            <Panel className="p-4 sm:p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground"><Wallet className="h-4 w-4 text-muted-foreground" aria-hidden />Payroll</div>
               {data.payroll ? (
                 <>
@@ -167,20 +167,20 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
                 <p className="mt-3 text-sm text-muted-foreground">No run for {periodLabel(currentPeriod)}</p>
               )}
               <button onClick={() => go("payroll")} className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">{payrollAction} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></button>
-            </div>
+            </Panel>
             {data.recruitment && (
-              <div className="rounded-lg border border-border bg-card p-5">
+              <Panel className="p-4 sm:p-5">
                 <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-foreground">Recruitment</h3><button onClick={() => go("recruitment")} className="text-xs font-medium text-primary hover:underline">Open ATS</button></div>
                 <p className="mt-3 text-xl font-semibold tabular-nums text-foreground">{data.recruitment.openJobs}<span className="ml-1 text-xs font-normal text-muted-foreground">open roles</span></p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {data.recruitment.stageBreakup.slice(0, 4).map((s) => <StatusBadge key={s.stage} status={s.stage} label={`${s.stage.toLowerCase()} ${s.count}`} />)}
                 </div>
-              </div>
+              </Panel>
             )}
           </div>
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-3">
           <CompactList title="Upcoming birthdays" icon={Cake} items={data.birthdays.map((b) => ({ id: b.id, label: b.name, meta: b.inDays === 0 ? "today" : `in ${b.inDays}d` }))} empty="None in the next 14 days" />
           <CompactList title="Work anniversaries" icon={Award} items={data.anniversaries.map((a) => ({ id: a.id, label: a.name, meta: `${a.years}y · in ${a.inDays}d` }))} empty="None in the next 14 days" />
           <CompactList title="Recent activity" icon={Activity} items={data.recentActivities.map((a) => ({ id: a.id, label: `${a.actorEmail.split("@")[0]} ${a.action.replace(/[._]/g, " ")}`, meta: timeAgo(a.createdAt) }))} empty="No activity yet" />
@@ -192,7 +192,7 @@ export function TenantDashboardPage({ go }: { go: (r: string) => void }) {
 
 function CompactList({ title, icon: Icon, items, empty }: { title: string; icon: typeof Cake; items: Array<{ id: string; label: string; meta: string }>; empty: string }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-5">
+    <Panel className="p-4 sm:p-5">
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden />{title}</h3>
       {items.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{empty}</p> : (
         <ul className="divide-y divide-border/60">
@@ -204,6 +204,6 @@ function CompactList({ title, icon: Icon, items, empty }: { title: string; icon:
           ))}
         </ul>
       )}
-    </div>
+    </Panel>
   )
 }

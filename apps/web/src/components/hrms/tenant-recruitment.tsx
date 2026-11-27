@@ -5,8 +5,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { fmtDate, fmtDateTime, money } from "@/lib/client/format"
-import { PageHeader, StatusBadge, DataTable, EmployeeAvatar, EmptyState, LoadingRows, type Column } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
+import {PageHeader, StatusBadge, DataTable, EmployeeAvatar, EmptyState, LoadingRows, type Column, Panel } from "@/components/hrms/primitives"
+
 import { Plus, Loader2, Trash2, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { JobDialog } from "./tenant-recruitment/job-dialog"
@@ -91,9 +91,9 @@ export function RecruitmentPage() {
               {STAGES.filter((s) => s !== "REJECTED" || (appData?.applications || []).some((a) => a.stage === "REJECTED")).map((stage) => {
                 const apps = (appData?.applications || []).filter((a) => a.stage === stage)
                 return (
-                  <div key={stage} className="rounded-lg border border-stone-200 bg-white">
+                  <Panel key={stage} className="">
                     <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
-                      <StatusPill status={stage} />
+                      <StatusBadge status={stage} />
                       <span className="text-xs text-stone-400 tabular-nums" title={`${apps.length} shown on this page`}>{appData?.stageCounts?.[stage] ?? apps.length}</span>
                     </div>
                     <ul className="max-h-80 space-y-1.5 overflow-y-auto p-2 custom-scrollbar">
@@ -113,7 +113,7 @@ export function RecruitmentPage() {
                               aria-label={`Move ${a.candidate.firstName} ${a.candidate.lastName} to another stage`}
                               defaultValue=""
                               onChange={(e) => { const next = e.target.value; if (next) void moveStage(a, next) }}
-                              className="h-8 rounded border border-stone-200 bg-white px-1.5 text-base text-stone-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30 sm:text-xs"
+                              className="h-8 rounded border border-stone-200 bg-white px-1.5 text-base text-stone-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 sm:text-xs"
                             >
                               <option value="">Move to…</option>
                               {STAGES.filter((s) => s !== stage).map((s) => (
@@ -130,7 +130,7 @@ export function RecruitmentPage() {
                       ))}
                       {apps.length === 0 && <li className="py-6 text-center text-xs text-stone-300">No one in this stage on this page</li>}
                     </ul>
-                  </div>
+                  </Panel>
                 )
               })}
             </div>

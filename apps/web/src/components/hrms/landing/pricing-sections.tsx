@@ -212,7 +212,7 @@ export function PricingSection({
                 onClick={openDemo}
                 className="inline-flex h-9 items-center justify-center rounded-full border border-stone-300 bg-white px-4 text-xs font-medium text-stone-800 hover:bg-stone-50"
               >
-                Talk to sales
+                Book a demo
               </button>
             </div>
           </div>

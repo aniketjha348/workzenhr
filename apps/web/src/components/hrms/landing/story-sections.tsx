@@ -74,7 +74,6 @@ export function ProblemSection({ openDemo }: { openDemo: () => void }) {
         <SectionHeading
           id="problem-heading"
           align="center"
-          eyebrow="The problem"
           title="HR breaks when the work lives in five different places"
           description="Manual records, spreadsheet attendance, scattered approvals and month-end payroll cleanup create the same problem every cycle: nobody trusts the numbers."
         />
@@ -130,7 +129,6 @@ export function WorkflowSection({ openDemo }: { openDemo: () => void }) {
         <SectionHeading
           id="workflow-heading"
           align="center"
-          eyebrow="One connected flow"
           title="From employee record to payslip, without re-entering data"
           description="WorkZen uses one employee, attendance and payroll data model, so each step has a clear source and every change has an audit trail."
         />
@@ -196,7 +194,6 @@ export function PlatformOverviewSection() {
         <SectionHeading
           id="platform-heading"
           align="center"
-          eyebrow="Platform overview"
           title="One product, shaped around each role"
           description="The same connected workspace serves the people running HR, the managers approving work and the employees checking their own information."
         />
@@ -227,7 +224,6 @@ export function ReportsSection() {
           <div className="lg:col-span-5">
             <SectionHeading
               id="reports-heading"
-              eyebrow="Reports & analytics"
               title="Answers for HR, finance and founders"
               description="Review headcount, attendance and payroll data in the workspace, then export reports and statutory worksheets as CSV when finance needs them."
             />
@@ -281,7 +277,6 @@ export function ProofSection({ openDemo }: { openDemo: () => void }) {
         <SectionHeading
           id="why-heading"
           align="center"
-          eyebrow="Why WorkZen"
           title="A serious system for the parts of HR that must be right"
           description="No invented customer logos or performance claims. The case for WorkZen is the product itself: connected records, enforced permissions and an auditable payroll trail."
         />

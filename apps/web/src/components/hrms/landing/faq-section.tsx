@@ -11,7 +11,6 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <SectionHeading
           id="faq-heading"
-          eyebrow="Resources"
           title="Frequently asked questions"
           description="The things teams usually ask before making the switch. Anything else — we are one message away."
         />
@@ -49,7 +48,7 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
             {openDemo && (
               <Button type="button" size="sm" className="marketing-cta marketing-primary rounded-full" onClick={openDemo}>
                 <Video className="mr-1.5 h-3.5 w-3.5" />
-                Request a demo
+                Book a demo
               </Button>
             )}
           </div>

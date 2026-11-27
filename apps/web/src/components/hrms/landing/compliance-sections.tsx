@@ -50,7 +50,6 @@ export function FullComplianceSection({
           <SectionHeading
             id="compliance-heading"
             align="center"
-            eyebrow="Statutory compliance"
             title="Indian statutory payroll, versioned with a full audit trail"
             description="EPF, ESIC, professional tax, TDS, gratuity and LWF are managed as configuration — never hardcoded rates. Every payroll run traces back to the exact rule set in force."
           />
