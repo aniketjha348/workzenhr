@@ -17,7 +17,7 @@ The image is built once and run twice:
 | Process | Command | Does |
 |---|---|---|
 | `web` | `node server.js` (standalone) | HTTP. Enqueues payroll runs above `PAYROLL_ASYNC_MIN_EMPLOYEES` |
-| `worker` | `node /app/worker.mjs` | Drains the payroll queue and the orphan sweep against the same database |
+| `worker` | `node /app/worker.mjs` (task `command`, which the image entrypoint `exec`s) | Drains the payroll queue and the orphan sweep against the same database |
 
 Payroll below the threshold is computed inside the request, so preflight failures
 stay ordinary 4xx responses. If the worker is missing, the app detects no consumer

@@ -151,7 +151,7 @@ services:
         limits:
           cpus: "1.0"
           memory: 1024M
-    entrypoint: ["node", "/app/worker.mjs"]
+    command: ["node", "/app/worker.mjs"]
     environment:
       - NODE_ENV=production
       - ENABLE_WORKZEN_WORKERS=true

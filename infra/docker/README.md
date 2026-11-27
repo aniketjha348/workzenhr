@@ -97,7 +97,13 @@ hand.
 are **build** args - they are inlined into the client bundle. Changing the domain
 requires a rebuild, not a restart.
 
-`entrypoint.sh` does not migrate or seed; it prints a notice and execs `server.js`.
+`entrypoint.sh` does not migrate or seed. With no arguments it prints a notice and
+execs `server.js`; with arguments it `exec`s them instead. That second branch is
+load-bearing on ECS: a task definition that sets `command` overrides CMD but leaves
+the ENTRYPOINT in place, so ignoring the arguments started a second web server
+inside the `worker` container, which died on `EADDRINUSE` and left payroll runs
+queued. Compose uses `command:` for the same reason, so both paths are one code
+path.
 Schema changes belong to the `migrate` service.
 
 Build context is the repository root. The effective ignore file is the **root**
