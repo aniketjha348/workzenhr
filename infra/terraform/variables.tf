@@ -67,7 +67,7 @@ variable "app_image" {
 variable "app_count" {
   description = "Desired number of ECS task replicas"
   type        = number
-  default     = 2
+  default     = 4
 }
 
 variable "fargate_cpu" {
