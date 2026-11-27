@@ -51,7 +51,7 @@ export function HomeCompliancePreview({ navigate }: { navigate: (to: string) => 
             </p>
           </div>
 
-          <div className="divide-y divide-stone-200 border-y border-stone-200 bg-white lg:col-span-7">
+          <div className="bento-card divide-y divide-stone-200 lg:col-span-7">
             {STATUTORY_ROWS.map((item) => (
               <div key={item.label} className="grid gap-2 px-5 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-4">
                 <div className="flex items-baseline justify-between gap-2 sm:col-span-4 sm:block">

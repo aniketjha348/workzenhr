@@ -18,7 +18,7 @@ export function IndustriesSection() {
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
           {INDUSTRIES.map((ind, i) => (
             <Reveal key={ind.key} delayMs={i * 50} className="h-full">
-              <article className="h-full rounded-lg border border-stone-200 bg-white p-7 transition-colors hover:border-emerald-300">
+              <article className="bento-card h-full p-7 transition-colors hover:border-emerald-300">
                 <div className="flex items-center gap-3.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20">
                     <ind.icon className="h-5 w-5" />
@@ -67,7 +67,7 @@ export function IntegrationsSection({ openDemo }: { openDemo?: () => void } = {}
         <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {INTEGRATIONS.map((intg, i) => (
             <Reveal key={intg.name} delayMs={i * 30} className="h-full">
-              <div className="flex h-full flex-col border-t border-stone-200 pt-5">
+              <div className="bento-card flex h-full flex-col p-5">
                 <intg.icon className="h-5 w-5 text-emerald-800" />
                 <p className="mt-3 text-sm font-semibold text-stone-900">{intg.name}</p>
                 <p className="mt-1 text-xs leading-relaxed text-stone-600">{intg.note}</p>

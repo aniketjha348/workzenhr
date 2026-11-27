@@ -31,11 +31,11 @@ export function FinalCta({ navigate }: { navigate: (to: string) => void }) {
               id="final-cta-heading"
               className="relative mx-auto max-w-2xl text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl"
             >
-              Start with people ops. Add payroll when you need it.
+              One punch. One payslip. Zero spreadsheet tax.
             </h2>
             <p className="relative mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-emerald-50/85 sm:text-base">
               Create a workspace on the free plan, invite your team and verify attendance
-              and leave on your own data. Payroll is available as a paid add-on or plan.
+              and leave on your own data. Add payroll when you are ready.
             </p>
 
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
