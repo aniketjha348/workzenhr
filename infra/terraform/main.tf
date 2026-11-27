@@ -751,3 +751,31 @@ check "rls_planes_use_separate_roles" {
     error_message = "database_url_secret_arn and platform_database_url_secret_arn must be different secrets: the tenant plane needs an RLS-enforced role and the platform plane a BYPASSRLS role (see doc/POSTGRES_RLS.md)."
   }
 }
+
+# ------------------------------------------------------------------------------
+# ECS Application Auto Scaling: target tracking on CPU.
+# ------------------------------------------------------------------------------
+resource "aws_appautoscaling_target" "web" {
+  max_capacity       = 8
+  min_capacity       = 2
+  resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.web.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+}
+
+resource "aws_appautoscaling_policy" "web_cpu" {
+  name               = "${var.project_name}-${var.environment}-cpu-target"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.web.resource_id
+  scalable_dimension = aws_appautoscaling_target.web.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.web.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+    target_value       = 60
+    scale_out_cooldown = 60
+    scale_in_cooldown  = 300
+  }
+}
