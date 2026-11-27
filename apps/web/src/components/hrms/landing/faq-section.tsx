@@ -1,4 +1,4 @@
-import { Mail, Video } from "lucide-react"
+import { ArrowRight, Mail, Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Reveal } from "@/components/hrms/primitives"
@@ -11,13 +11,14 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <SectionHeading
           id="faq-heading"
-          eyebrow="Resources"
-          title="Frequently asked questions"
-          description="The things teams usually ask before making the switch. Anything else — we are one message away."
+          align="center"
+          eyebrow="FAQ"
+          title="Straight answers before you sign up"
+          description="Attendance, payroll and setup questions, answered plainly."
         />
 
         <Reveal className="mt-10">
-          <Accordion type="single" collapsible className="w-full rounded-lg border border-stone-200 bg-white px-6">
+          <Accordion type="single" collapsible defaultValue="faq-0" className="bento-card w-full px-5 sm:px-6">
             {FAQS.map((faq, i) => (
               <AccordionItem key={faq.q} value={`faq-${i}`} className="border-stone-100 last:border-none">
                 <AccordionTrigger className="py-4 text-left text-sm font-semibold text-stone-900 hover:no-underline">
@@ -33,9 +34,9 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
 
         <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-xl border border-stone-200 bg-white p-5 sm:flex-row">
           <div>
-            <p className="text-sm font-semibold text-stone-900">Still have a question for our team?</p>
+            <p className="text-sm font-semibold text-stone-900">Still have a question?</p>
             <p className="mt-0.5 text-xs text-stone-500">
-              Talk to our HR &amp; payroll support team — we reply within one business day.
+              Talk to our HR &amp; payroll team — we reply within one business day.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
@@ -49,7 +50,7 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
             {openDemo && (
               <Button type="button" size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={openDemo}>
                 <Video className="mr-1.5 h-3.5 w-3.5" />
-                Request a demo
+                Book a demo <ArrowRight className="ml-1 h-3.5 w-3.5" />
               </Button>
             )}
           </div>
