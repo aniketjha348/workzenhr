@@ -16,7 +16,10 @@ function readRoute(): string {
   // Legacy hashes are ignored for routing. Do not rewrite history here:
   // readRoute() runs during render/state sync, and replaceState can retrigger the
   // pathname effect into an infinite reload/render loop.
-  if (hash && (hash.includes("www.workzenhr.in") || hash.startsWith("/") || hash.startsWith("www."))) {
+  // On a real subdomain the pathname is authoritative; any host-like hash is
+  // a stale virtual-host artifact from the legacy hash-router and must be ignored.
+  const hostLikeHash = hash.includes(".localhost") || hash.includes(".workzenhr.in") || hash.startsWith("www.")
+  if (hash && (hostLikeHash || hash.startsWith("/"))) {
     hash = ""
   }
 
@@ -64,12 +67,19 @@ function subscribeRoute(onStoreChange: () => void) {
   }
 }
 
-export function useHashRoute(): [string, (to: string) => void] {
+export function useHashRoute(serverHost?: string): [string, (to: string) => void] {
   const nextPathname = usePathname()
   const route = useSyncExternalStore(
     subscribeRoute,
     readRoute,
-    () => nextPathname || "/",
+    () => {
+      const path = nextPathname || "/"
+      if (!serverHost) return path
+      const hk = classifyHost(serverHost)
+      if (hk.kind === "tenant") return `${hk.slug}.${ROOT_DOMAIN}${path === "/" ? "" : path}`
+      if (hk.kind === "admin") return `${ADMIN_HOST}${path === "/" ? "" : path}`
+      return path
+    },
   )
 
   const navigate = useCallback((to: string) => {
@@ -135,7 +145,7 @@ export function useHashRoute(): [string, (to: string) => void] {
 
       // If to refers to the current host (e.g. acme.workzenhr.in/login while on acme.localhost)
       if (browserHk.kind === "tenant" && targetHk.kind === "tenant" && browserHk.slug === targetHk.slug) {
-        const rest = normalizedTo.includes("/") ? normalizedTo.slice(normalizedTo.indexOf("/")) : "/login"
+        const rest = normalizedTo.includes("/") ? normalizedTo.slice(normalizedTo.indexOf("/")) : "/"
         if (window.location.pathname !== rest || window.location.hash) {
           window.history.pushState(null, "", rest)
           window.dispatchEvent(new Event(NAV_EVENT))
@@ -144,7 +154,7 @@ export function useHashRoute(): [string, (to: string) => void] {
         return
       }
       if (browserHk.kind === "admin" && targetHk.kind === "admin") {
-        const rest = normalizedTo.includes("/") ? normalizedTo.slice(normalizedTo.indexOf("/")) : "/login"
+        const rest = normalizedTo.includes("/") ? normalizedTo.slice(normalizedTo.indexOf("/")) : "/"
         if (window.location.pathname !== rest || window.location.hash) {
           window.history.pushState(null, "", rest)
           window.dispatchEvent(new Event(NAV_EVENT))

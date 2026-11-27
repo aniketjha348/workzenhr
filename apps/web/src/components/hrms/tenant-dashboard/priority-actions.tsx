@@ -23,10 +23,12 @@ const TONES: Record<string, string> = {
 export function PriorityActions({ actions }: { actions: PriorityAction[] }) {
   if (actions.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-stone-200 bg-stone-50/50 p-8 text-center">
-        <ClipboardCheck className="mx-auto h-6 w-6 text-emerald-700" aria-hidden />
-        <p className="mt-2 text-sm font-medium text-stone-900">You&apos;re all caught up</p>
-        <p className="mt-1 text-xs text-stone-500">No approvals or pending items need your attention.</p>
+      <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/40 p-8 text-center">
+        <ClipboardCheck className="h-6 w-6 text-emerald-700" aria-hidden />
+        <div>
+          <p className="text-sm font-medium text-foreground">You&apos;re all caught up</p>
+          <p className="mt-1 text-xs text-muted-foreground">No approvals or pending items need your attention.</p>
+        </div>
       </div>
     )
   }

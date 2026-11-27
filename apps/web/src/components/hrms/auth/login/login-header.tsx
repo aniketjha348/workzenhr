@@ -26,7 +26,7 @@ export function TenantNotFound({ navigate, workspaceSlug }: Pick<UseLoginStateAr
           <div className="space-y-3 pt-2">
             <Button
               onClick={() => navigate(hostUrl(WWW_HOST, "/finder"))}
-              className="h-10 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+              className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium"
             >
               Find your workspace address <ArrowRight className="ml-2 h-4 w-4" />
             </Button>

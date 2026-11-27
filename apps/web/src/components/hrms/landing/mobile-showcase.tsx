@@ -37,7 +37,7 @@ export function MobileShowcaseSection({ navigate }: { navigate: (to: string) => 
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button
-                className="bg-emerald-800 text-white hover:bg-emerald-900"
+                className="marketing-cta marketing-primary rounded-full"
                 onClick={() => navigate("/signup?plan=STARTER")}
               >
                 Create free workspace

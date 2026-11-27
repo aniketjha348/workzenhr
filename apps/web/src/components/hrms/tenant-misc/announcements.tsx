@@ -24,7 +24,7 @@ export function AnnouncementsPage({ role }: { role: string }) {
   return (
     <div className="space-y-5">
       <PageHeader title="Announcements" description="Company-wide and department communications." breadcrumbs={["Communicate", "Announcements"]}
-        actions={canManage && <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New announcement</Button>} />
+        actions={canManage && <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New announcement</Button>} />
 
       {loading ? <LoadingRows rows={5} /> : error ? <ErrorState message={error} onRetry={refresh} /> : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -82,8 +82,8 @@ export function AnnouncementDialog({ open, onOpenChange, onDone }: { open: boole
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>Publish announcement</DialogTitle></DialogHeader>
         <div className="grid gap-3.5 py-1">
-          <div className="space-y-1"><Label>Title *</Label><Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Body *</Label><Textarea rows={4} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="ann-title">Title *</Label><Input id="ann-title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="ann-body">Body *</Label><Textarea id="ann-body" rows={4} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} className="border-stone-200" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Audience</Label>
@@ -102,18 +102,20 @@ export function AnnouncementDialog({ open, onOpenChange, onDone }: { open: boole
           </div>
           {form.audience === "DEPARTMENT" && (
             <div className="space-y-1">
-              <Label>Department</Label>
+              <Label htmlFor="ann-department">Department</Label>
               <Select value={form.departmentId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, departmentId: v }))}>
-                <SelectTrigger className="border-stone-200"><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectTrigger id="ann-department" className="border-stone-200" aria-invalid={form.audience === "DEPARTMENT" && !form.departmentId}><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>{deptData?.departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           )}
+          {form.audience === "DEPARTMENT" && !form.departmentId && <p role="alert" className="text-xs font-medium text-rose-600">Select a department before publishing.</p>}
+          {(!form.title || !form.body) && <p className="text-xs text-muted-foreground">Title and body are required to publish.</p>}
           <p className="text-xs text-stone-400">In-app notifications are sent to the audience immediately.</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.title || !form.body} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Publish</Button>
+          <Button onClick={submit} disabled={working || !form.title || !form.body || (form.audience === "DEPARTMENT" && !form.departmentId)}>{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Publish</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

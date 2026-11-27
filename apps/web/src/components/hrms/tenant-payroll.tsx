@@ -9,7 +9,7 @@ import { PageHeader, StatCard, StatusBadge, DataTable, ConfirmDialog, EmptyState
 import { StatusPill } from "@/components/hrms/tenant-app"
 import { Wallet, Plus, ChevronRight } from "lucide-react"
 import { StatutoryRulesPanel } from "./tenant-payroll/rule-panel"
-import { RunDetailDialog, CreateRunDialog, type PendingAction } from "./tenant-payroll/run-dialog"
+import { RunDetailView, CreateRunDialog } from "./tenant-payroll/run-dialog"
 import { StructureDialog } from "./tenant-payroll/structure-dialog"
 import { RuleDialog } from "./tenant-payroll/rule-dialog"
 import type { RuleRow, RunRow } from "./tenant-payroll/types"
@@ -115,6 +115,23 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
 
   const ruleCount = new Set((rules?.rules || []).map((r) => r.key)).size
 
+  if (runDetail) {
+    return (
+      <RunDetailView
+        run={runDetail}
+        onBack={() => setRunDetail(null)}
+        canManage={canManage}
+        canApprove={canApprove}
+        canCancel={canCancel}
+        onApprove={approveRun}
+        onPay={payRun}
+        onCancel={cancelRun}
+        working={working}
+        onOpenPayslip={onOpenPayslip}
+      />
+    )
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -122,8 +139,8 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
         description="Runs, salary structures and versioned statutory rules (EPF / ESIC / PT / TDS / gratuity / LWF)."
         breadcrumbs={["Money", "Payroll"]}
         actions={canManage && <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setStructureOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Salary structure</Button>
-          <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New payroll run</Button>
+          <Button variant="outline" size="sm" className="border-border" onClick={() => setStructureOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Salary structure</Button>
+          <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New payroll run</Button>
         </div>}
       />
 
@@ -140,10 +157,6 @@ export function PayrollPage({ role, employeeId, onOpenPayslip }: { role: string;
 
       {/* statutory rules — versioned configuration */}
       <StatutoryRulesPanel rules={rules?.rules || []} loading={!rules} canManage={canManage} onEdit={(key, name, config) => setRuleEdit({ key, name, config })} />
-
-      {/* run detail */}
-      <RunDetailDialog run={runDetail} onOpenChange={(v) => !v && setRunDetail(null)} canManage={canManage} canApprove={canApprove} canCancel={canCancel}
-        onApprove={approveRun} onPay={payRun} onCancel={cancelRun} working={working} onOpenPayslip={onOpenPayslip} />
 
       {/* create run */}
       <CreateRunDialog open={createOpen} onOpenChange={setCreateOpen} onDone={refresh} />

@@ -28,7 +28,7 @@ export function LoginView({
         <div className="space-y-5 py-6 text-center">
           <h1 className="text-2xl font-bold tracking-tight text-stone-900">Workspace check failed</h1>
           <p className="text-sm text-stone-600">{s.tenantResolution.error}</p>
-          <Button onClick={() => window.location.reload()} className="bg-emerald-700 hover:bg-emerald-800">Try again</Button>
+          <Button onClick={() => window.location.reload()} className="bg-primary hover:bg-primary/90">Try again</Button>
         </div>
       </SplitAuthShell>
     )

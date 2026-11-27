@@ -64,7 +64,7 @@ export function DocumentsPage({ role }: { role: string }) {
   return (
     <div className="space-y-5">
       <PageHeader title="Documents" description="Secure document vault with role-based access control." breadcrumbs={["Communicate", "Documents"]}
-        actions={canManage && <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setUploadOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Add document</Button>} />
+        actions={canManage && <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setUploadOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Add document</Button>} />
 
       {data && data.expiringSoon.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4">
@@ -102,7 +102,13 @@ export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean;
   const [working, setWorking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const allowedExt = /\.(pdf|png|jpe?g|gif|webp|txt|docx?)$/i
+  const fileError = file && (!allowedExt.test(file.name) || file.size > 5 * 1024 * 1024)
+    ? "Unsupported file type or file larger than 5 MB."
+    : !file ? "Choose a file to upload." : null
+
   const submit = async () => {
+    if (fileError) return
     setWorking(true)
     try {
       const fd = new FormData()
@@ -156,18 +162,19 @@ export function UploadDocDialog({ open, onOpenChange, onDone }: { open: boolean;
             <EmployeePicker value={form.employeeId} onChange={(id) => setForm((f) => ({ ...f, employeeId: id }))} placeholder="Organization-level — search to link…" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>Issued on</Label><Input type="date" value={form.issuedOn} onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label>Expires on</Label><Input type="date" value={form.expiresOn} onChange={(e) => setForm((f) => ({ ...f, expiresOn: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="doc-issued">Issued on</Label><Input id="doc-issued" type="date" value={form.issuedOn} onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="doc-expires">Expires on</Label><Input id="doc-expires" type="date" value={form.expiresOn} onChange={(e) => setForm((f) => ({ ...f, expiresOn: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="space-y-1">
             <Label htmlFor="doc-file">File <span className="text-stone-400">(PDF, image, txt, doc — max 5 MB)</span></Label>
             <input ref={fileRef} id="doc-file" type="file" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
             <Button variant="outline" className="border-stone-200" onClick={() => fileRef.current?.click()}><Upload className="mr-2 h-4 w-4" />{file ? file.name : "Choose file"}</Button>
+            {fileError && <p role="alert" className="text-xs font-medium text-rose-600">{fileError}</p>}
           </div>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.name} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save document</Button>
+          <Button onClick={submit} disabled={working || !form.name || !!fileError}>{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save document</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

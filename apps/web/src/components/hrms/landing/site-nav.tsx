@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { Menu, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WorkZenLogo } from "@/components/hrms/logo"
 import Link from "next/link"
@@ -16,18 +18,31 @@ export function SiteNav({
   activeNav: string | null
   openDemo: () => void
 }) {
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  const goToSection = (event: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    event.preventDefault()
+    setMobileOpen(false)
+    const id = path.replace(/^#/, "")
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    document.getElementById(id)?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    })
+  }
+
   return (
-    <header className="sticky top-0 z-50 w-full">
+    <header className={cn("sticky top-0 z-50 w-full transition-[padding] duration-300 ease-out", scrolled ? "px-3 py-2 sm:px-0 sm:py-3" : "py-1 sm:py-0")}>
       <div
         className={cn(
-          "mx-auto flex w-full items-center justify-between transition-[background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out",
+          "mx-auto flex w-full items-center justify-between transition-all duration-300 ease-out",
           scrolled
-            ? "h-16 max-w-6xl border-b border-stone-200 bg-white/95 px-4 shadow-sm backdrop-blur-md sm:px-6"
-            : "h-16 max-w-6xl border-b border-stone-100 bg-white/90 px-4 backdrop-blur-sm sm:px-6"
+            ? "nav-pill h-12 max-w-4xl rounded-full px-3.5 sm:px-4"
+            : "glass-nav h-14 max-w-full rounded-none border-b-0 px-4 sm:h-16 sm:px-8 lg:px-12"
         )}
       >
         <span className="shrink-0 lg:hidden">
-          <WorkZenLogo onClick={() => navigate("/")} size="sm" showWordmark={false} />
+          <WorkZenLogo onClick={() => navigate("/")} size="sm" />
         </span>
         <span className="hidden shrink-0 lg:block">
           <WorkZenLogo onClick={() => navigate("/")} size={scrolled ? "sm" : "md"} />
@@ -39,18 +54,15 @@ export function SiteNav({
             <Link
               key={link.label}
               href={link.path}
-              onClick={(e) => {
-                e.preventDefault()
-                navigate(link.path)
-              }}
-              aria-current={activeNav === link.target ? "page" : undefined}
+              onClick={(e) => goToSection(e, link.path)}
+              aria-current={activeNav === link.target ? "location" : undefined}
               className={cn(
-                "relative px-3 py-2 text-[13px] font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                activeNav === link.target ? "text-emerald-800" : "text-stone-600 hover:text-stone-900"
+                "relative rounded-full px-3 py-2 text-[13px] font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
+                activeNav === link.target ? "bg-emerald-50 text-emerald-800" : "text-stone-600 hover:bg-stone-100/70 hover:text-stone-900"
               )}
             >
               {link.label}
-              {activeNav === link.target && (
+              {scrolled && activeNav === link.target && (
                 <span aria-hidden="true" className="absolute inset-x-2 -bottom-[1px] h-0.5 rounded-full bg-emerald-700" />
               )}
             </Link>
@@ -60,83 +72,69 @@ export function SiteNav({
         <div className="hidden shrink-0 items-center lg:flex">
           <Button
             size="sm"
-            className="bg-emerald-800 px-4 text-white hover:bg-emerald-900"
+            className="marketing-primary rounded-full px-4"
             onClick={openDemo}
           >
             Book now
           </Button>
         </div>
 
-        {/* Mobile: compact links in a horizontal scroll row. The CTA moves to
-            its own row below 420px so it cannot clip the last nav label. */}
+        {/* Mobile / Tablet Compact Actions + Menu Toggle */}
+        <div className="flex items-center gap-2 lg:hidden">
+          <Button
+            size="sm"
+            className="marketing-primary h-8 rounded-full px-3.5 text-xs"
+            onClick={openDemo}
+          >
+            Book now
+          </Button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+          >
+            {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile / Tablet Dropdown Menu */}
+      {mobileOpen && (
         <nav
           aria-label="Mobile"
-          className="custom-scrollbar ml-2 flex min-w-0 flex-1 items-stretch gap-4 overflow-x-auto px-1 py-1 max-[419px]:hidden lg:hidden"
+          className="mx-3 mt-2 rounded-2xl border border-[#e9e7df] bg-white/95 p-3 shadow-lg backdrop-blur-md lg:hidden"
         >
-          {NAV_LINKS.map((link) => (
+          <div className="grid gap-1">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.label}
+                href={link.path}
+                onClick={(e) => goToSection(e, link.path)}
+                aria-current={activeNav === link.target ? "location" : undefined}
+                className={cn(
+                  "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  activeNav === link.target
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "text-stone-700 hover:bg-stone-50"
+                )}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+          <div className="mt-3 border-t border-stone-100 pt-3">
             <Link
-              key={link.label}
-              href={link.path}
-              onClick={(e) => {
-                e.preventDefault()
-                navigate(link.path)
-              }}
-              aria-current={activeNav === link.target ? "page" : undefined}
-              className={cn(
-                "relative flex shrink-0 items-center whitespace-nowrap py-2 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                activeNav === link.target ? "text-emerald-800" : "text-stone-500"
-              )}
+              href="/signup?plan=STARTER"
+              onClick={() => setMobileOpen(false)}
+              className="marketing-primary flex h-10 w-full items-center justify-center rounded-full bg-[#205f50] text-sm font-medium text-white hover:bg-[#174b3f]"
             >
-              {link.label}
-              {activeNav === link.target && (
-                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-emerald-700" />
-              )}
+              Create your workspace
             </Link>
-          ))}
+          </div>
         </nav>
-
-        <Button
-          size="sm"
-          className="ml-2 shrink-0 bg-emerald-800 text-white hover:bg-emerald-900 max-[419px]:hidden lg:hidden"
-          onClick={openDemo}
-        >
-          Book now
-        </Button>
-      </div>
-      <div className="flex items-center justify-between gap-3 border-t border-stone-100 bg-white/95 px-4 py-2 backdrop-blur-md min-[420px]:hidden">
-        <nav
-          aria-label="Mobile compact"
-          className="custom-scrollbar flex min-w-0 flex-1 items-stretch gap-4 overflow-x-auto px-1 py-1"
-        >
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.label}
-              href={link.path}
-              onClick={(e) => {
-                e.preventDefault()
-                navigate(link.path)
-              }}
-              aria-current={activeNav === link.target ? "page" : undefined}
-              className={cn(
-                "relative flex shrink-0 items-center whitespace-nowrap py-1 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                activeNav === link.target ? "text-emerald-800" : "text-stone-500"
-              )}
-            >
-              {link.label}
-              {activeNav === link.target && (
-                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-emerald-700" />
-              )}
-            </Link>
-          ))}
-        </nav>
-        <Button
-          size="sm"
-          className="shrink-0 bg-emerald-800 text-white hover:bg-emerald-900"
-          onClick={openDemo}
-        >
-          Book now
-        </Button>
-      </div>
+      )}
     </header>
   )
 }

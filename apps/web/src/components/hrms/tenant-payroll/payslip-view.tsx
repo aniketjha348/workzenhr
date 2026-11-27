@@ -24,15 +24,15 @@ function StatutoryBreakdown({ tb }: { tb: Record<string, Record<string, unknown>
       {/* period + LOP */}
       <div className="grid gap-3 text-xs sm:grid-cols-3">
         <div className="rounded-lg bg-stone-50 px-3 py-2.5 ring-1 ring-inset ring-stone-100">
-          <p className="text-stone-400">Payable days</p>
+          <p className="text-stone-600">Payable days</p>
           <p className="mt-0.5 font-medium tabular-nums text-stone-700">{num(tb.payableDays) || "—"}{num(tb.daysInPeriod) ? ` / ${num(tb.daysInPeriod)}` : ""}{num(tb.lopDays) > 0 && <span className="ml-1 text-amber-700">({num(tb.lopDays)} LOP)</span>}</p>
         </div>
         <div className="rounded-lg bg-stone-50 px-3 py-2.5 ring-1 ring-inset ring-stone-100">
-          <p className="text-stone-400">Gross (full month)</p>
+          <p className="text-stone-600">Gross (full month)</p>
           <p className="mt-0.5 font-medium tabular-nums text-stone-700">{money(num(tb.grossFull))}{num(tb.grossEarned) !== num(tb.grossFull) && <span className="ml-1 text-amber-700">→ {money(num(tb.grossEarned))}</span>}</p>
         </div>
         <div className="rounded-lg bg-stone-50 px-3 py-2.5 ring-1 ring-inset ring-stone-100">
-          <p className="text-stone-400">Rule set applied</p>
+          <p className="text-stone-600">Rule set applied</p>
           <p className="mt-0.5 font-medium text-stone-700">{Object.entries(rules).map(([k, s]) => `${k} v${s.version}`).join(" · ") || "—"}</p>
         </div>
       </div>
@@ -53,15 +53,15 @@ function StatutoryBreakdown({ tb }: { tb: Record<string, Record<string, unknown>
             <ul className="space-y-1 text-stone-600">
               <li className="flex justify-between gap-4"><span>Employee @ {num(esi.rate)}%</span><span className="tabular-nums font-medium text-rose-700">{money(num(esi.amount))}</span></li>
               <li className="flex justify-between gap-4"><span>Employer @ {num(esi.employerRate)}%</span><span className="tabular-nums">{money(num(esi.employerAmount))}</span></li>
-              <li className="text-stone-400">Wages within the ₹{num(esi.grossCeiling).toLocaleString("en-IN")} ceiling</li>
+              <li className="text-stone-600">Wages within the ₹{num(esi.grossCeiling).toLocaleString("en-IN")} ceiling</li>
             </ul>
-          ) : <p className="text-stone-400">Not applicable — monthly wages above the ₹{num(esi?.grossCeiling ?? 21000).toLocaleString("en-IN")} ceiling.</p>}
+          ) : <p className="text-stone-600">Not applicable — monthly wages above the ₹{num(esi?.grossCeiling ?? 21000).toLocaleString("en-IN")} ceiling.</p>}
         </div>
         <div>
           <p className="mb-1.5 font-semibold text-stone-800">Professional tax{pt?.state ? ` (${pt.state})` : ""}</p>
           <ul className="space-y-1 text-stone-600">
             <li className="flex justify-between gap-4"><span>Monthly slab amount</span><span className="tabular-nums font-medium text-rose-700">{pt && num(pt.amount) > 0 ? money(num(pt.amount)) : "₹0"}</span></li>
-            {pt?.februaryApplied ? <li className="text-stone-400">February override applied (state schedule)</li> : <li className="text-stone-400">Annual total within the ₹2,500 cap (Art. 276)</li>}
+            {pt?.februaryApplied ? <li className="text-stone-600">February override applied (state schedule)</li> : <li className="text-stone-600">Annual total within the ₹2,500 cap (Art. 276)</li>}
           </ul>
         </div>
         <div>
@@ -76,7 +76,7 @@ function StatutoryBreakdown({ tb }: { tb: Record<string, Record<string, unknown>
               <li className="flex justify-between gap-4"><span>Health & education cess @ {num(tds?.cessRate)}%</span><span className="tabular-nums">{money(num(tds?.cess))}</span></li>
               <li className="flex justify-between gap-4 border-t border-stone-200 pt-1 font-medium"><span>Monthly TDS</span><span className="tabular-nums text-rose-700">{money(num(tds?.monthly))}</span></li>
             </ul>
-          ) : <p className="text-stone-400">No tax deduction — annual taxable income {money(num(tds?.annualTaxable))} is within the §87A rebate limit.</p>}
+          ) : <p className="text-stone-600">No tax deduction — annual taxable income {money(num(tds?.annualTaxable))} is within the §87A rebate limit.</p>}
         </div>
       </div>
 

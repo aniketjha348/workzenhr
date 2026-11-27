@@ -8,6 +8,7 @@ import { AUTH_SESSION_TTL_SECONDS, AUTH_COOKIE_SECURE, getCookieDomain } from "@
 import { tenantHost } from "@/lib/host"
 import { checkRateLimit } from "@/lib/server/rate-limit"
 import { getGlobalSettings } from "@/lib/server/global-settings"
+import { sendTransactionalEmail, tenantUrl } from "@/lib/server/mailer"
 
 const schema = z.object({
   orgName: z.string().min(2, "Organization name is required").max(80),
@@ -68,6 +69,14 @@ export const POST = route(async (req) => {
       industry: body.industry,
       primaryFocus: body.primaryFocus,
     },
+  })
+
+  // Best-effort welcome email with workspace login URL
+  const loginUrl = tenantUrl(result.slug, "/login")
+  await sendTransactionalEmail({
+    to: body.email,
+    subject: `Your WorkZenHR workspace is ready — ${body.orgName}`,
+    text: `Hi ${body.ownerName},\n\nYour workspace for ${body.orgName} has been created on the ${body.planCode} plan.\n\nSign in anytime at: ${loginUrl}\nWorkspace subdomain: ${tenantHost(result.slug)}\n\n— WorkZenHR`,
   })
 
   // auto-login the new owner into their workspace

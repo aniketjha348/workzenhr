@@ -12,7 +12,7 @@ export function PlanUpgradeNotice({ moduleKey, canUpgrade, onUpgrade }: { module
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/50">
         <Lock className="h-5 w-5 text-emerald-700" aria-hidden />
       </div>
-      <h2 className="mt-4 text-lg font-semibold text-stone-900">{mod?.name ?? "This module"} is not in your plan</h2>
+      <h1 className="mt-4 text-lg font-semibold text-stone-900">{mod?.name ?? "This module"} is not in your plan</h1>
       <p className="mt-2 text-sm leading-relaxed text-stone-500">{mod?.tagline}</p>
       {plan && (
         <p className="mt-3 text-sm text-stone-700">

@@ -45,7 +45,7 @@ export function NewGoalDialog({ open, onOpenChange, onDone }: { open: boolean; o
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.employeeId || !form.title} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Assign</Button>
+          <Button onClick={submit} disabled={working || !form.employeeId || !form.title} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Assign</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -79,7 +79,7 @@ export function GoalProgressDialog({ goal, onOpenChange, onDone }: { goal: GoalR
             } finally {
               setWorking(false)
             }
-          }} disabled={working} className="bg-emerald-700 hover:bg-emerald-800">Save</Button>
+          }} disabled={working} className="bg-primary hover:bg-primary/90">Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

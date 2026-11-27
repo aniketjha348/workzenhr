@@ -43,7 +43,7 @@ export function RecordPaymentDialog({ open, onOpenChange, onDone }: { open: bool
             </Select>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label htmlFor="record-amount">Amount (₹)</Label><Input id="record-amount" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="record-amount">Amount (â‚¹)</Label><Input id="record-amount" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="border-stone-200" /></div>
             <div className="space-y-1">
               <Label htmlFor="record-status">Status</Label>
               <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}>
@@ -66,7 +66,7 @@ export function RecordPaymentDialog({ open, onOpenChange, onDone }: { open: bool
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.tenantId || !form.amount} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Record</Button>
+          <Button onClick={submit} disabled={working || !form.tenantId || !form.amount} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Record</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

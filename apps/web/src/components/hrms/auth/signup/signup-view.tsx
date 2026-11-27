@@ -72,7 +72,8 @@ export function SignupView({ navigate }: { navigate: (to: string) => void }) {
 
         {s.step === 3 && (
           <StepPlan
-            planCode={s.planCode} setPlanCode={s.setPlanCode} password={s.password} setPassword={s.setPassword}
+            planCode={s.planCode} setPlanCode={s.setPlanCode} companySize={s.companySize}
+            password={s.password} setPassword={s.setPassword}
             showPassword={s.showPassword} setShowPassword={s.setShowPassword} error={s.error}
             submitting={s.submitting} submit={s.submit} setStep={s.setStep}
           />

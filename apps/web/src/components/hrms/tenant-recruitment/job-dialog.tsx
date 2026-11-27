@@ -49,16 +49,16 @@ export function JobDialog({ open, onOpenChange, onDone }: { open: boolean; onOpe
               </Select>
             </div>
             <div className="space-y-1"><Label htmlFor="job-openings">Openings</Label><Input id="job-openings" type="number" value={form.openings} onChange={(e) => setForm((f) => ({ ...f, openings: e.target.value }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label htmlFor="job-min-salary">Min ₹</Label><Input id="job-min-salary" type="number" value={form.minSalary} onChange={(e) => setForm((f) => ({ ...f, minSalary: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="job-min-salary">Min â‚¹</Label><Input id="job-min-salary" type="number" value={form.minSalary} onChange={(e) => setForm((f) => ({ ...f, minSalary: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label htmlFor="job-max-salary">Max ₹</Label><Input id="job-max-salary" type="number" value={form.maxSalary} onChange={(e) => setForm((f) => ({ ...f, maxSalary: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="job-max-salary">Max â‚¹</Label><Input id="job-max-salary" type="number" value={form.maxSalary} onChange={(e) => setForm((f) => ({ ...f, maxSalary: e.target.value }))} className="border-stone-200" /></div>
           </div>
           <div className="space-y-1"><Label htmlFor="job-description">Description</Label><Textarea id="job-description" rows={3} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="border-stone-200" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.title} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Create</Button>
+          <Button onClick={submit} disabled={working || !form.title} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Create</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

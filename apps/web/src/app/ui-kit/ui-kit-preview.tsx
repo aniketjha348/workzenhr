@@ -174,7 +174,7 @@ export function UiKitPreview() {
           <Card>
             <CardHeader>
               <CardTitle>Accessible Form Controls</CardTitle>
-              <CardDescription>Unified 36px control height, focus rings, and programmatic labels.</CardDescription>
+              <CardDescription>Consistent 36px height for Input, Select and NativeSelect; Textarea and Switch use their own documented sizing. All controls have focus rings and programmatic labels.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

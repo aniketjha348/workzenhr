@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
+import { scrollToSection } from "./scroll"
 
 const DEMO_FORM_INITIAL = {
   name: "",
@@ -91,10 +92,10 @@ export function DemoDialog({
             </div>
             <div className="flex flex-col gap-2 pt-2">
               <Button
-                className="bg-emerald-700 text-white hover:bg-emerald-800"
+                className="marketing-cta marketing-primary rounded-full"
                 onClick={() => {
                   setDemoOpen(false)
-                  navigate("/features")
+                  scrollToSection("features")
                 }}
               >
                 Explore Interactive Preview Now
@@ -111,7 +112,7 @@ export function DemoDialog({
                 <Video className="h-4 w-4" /> 1-on-1 Product Walkthrough
               </div>
               <DialogTitle className="text-xl font-bold text-stone-900">
-                Request a demo of WorkZen
+                Book a demo of WorkZen
               </DialogTitle>
               <DialogDescription className="text-xs text-stone-500">
                 Tell us what you would like to see and when you are free. Our team will confirm a slot with you.
@@ -221,9 +222,9 @@ export function DemoDialog({
             <Button
               type="submit"
               disabled={demoSubmitting || !demoForm.name || !demoForm.email || demoForm.phone.length < 10}
-              className="h-10 w-full bg-emerald-800 font-medium text-white shadow-sm hover:bg-emerald-900"
+              className="marketing-cta marketing-primary h-10 w-full rounded-full font-medium"
             >
-              {demoSubmitting ? "Sending request…" : "Request a demo"}
+              {demoSubmitting ? "Sending request…" : "Book a Demo"}
             </Button>
           </form>
         )}

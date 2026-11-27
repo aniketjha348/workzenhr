@@ -21,15 +21,9 @@ export function SectionHeading({
       {eyebrow && (
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-800">{eyebrow}</p>
       )}
-      {id ? (
-        <h1 id={id} className="text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
-          {title}
-        </h1>
-      ) : (
-        <h2 className="text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
-          {title}
-        </h2>
-      )}
+      <h2 id={id} className="text-balance text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+        {title}
+      </h2>
       {description && (
         <p className="mt-3 text-pretty text-base leading-relaxed text-stone-600">
           {description}

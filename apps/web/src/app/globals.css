@@ -48,6 +48,7 @@
   --color-status-danger-subtle: var(--status-danger-subtle);
   --color-status-info: var(--status-info);
   --color-status-info-subtle: var(--status-info-subtle);
+  --text-2xs: 0.6875rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -189,6 +190,104 @@
 
 /* Marketing-only premium surface. The HRMS workspace deliberately stays flat:
    no blur, no lift, no entrance animation on data-dense screens. */
+.marketing-shell {
+  --marketing-bg: #f7f6f1;
+  --marketing-surface: #ffffff;
+  --marketing-surface-subtle: #f1f0ea;
+  --marketing-foreground: #171816;
+  --marketing-muted: #77776f;
+  --marketing-border: #e9e7df;
+  --marketing-primary: #205f50;
+  --marketing-primary-hover: #174b3f;
+  --marketing-mint: #d9f2e6;
+  --marketing-mint-subtle: #e9f8ef;
+  --marketing-sage: #bfdccf;
+  --marketing-warning: #f8e9be;
+  --marketing-danger: #d85b50;
+  --marketing-shadow: 0 2px 12px rgba(25, 30, 25, 0.035);
+  background: var(--marketing-bg);
+  color: var(--marketing-foreground);
+}
+.marketing-shell .bento-card {
+  border-color: var(--marketing-border);
+  background: var(--marketing-surface);
+  box-shadow: var(--marketing-shadow);
+}
+.marketing-shell .bento-card:hover {
+  border-color: var(--marketing-sage);
+  box-shadow: 0 3px 16px rgba(25, 30, 25, 0.055);
+}
+.marketing-shell .bento-card-glass,
+.marketing-shell .glass-panel {
+  background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(233,248,239,.72));
+  border-color: rgba(255,255,255,.9);
+}
+.marketing-shell .glass-nav {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0 !important;
+}
+.marketing-shell .nav-pill {
+  background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(233,248,239,.78));
+  border-color: var(--marketing-border);
+  box-shadow: 0 2px 6px rgba(25,30,25,.05), 0 18px 40px -24px rgba(32,95,80,.35);
+}
+.marketing-shell .glass-chip {
+  background: rgba(255,255,255,.82);
+  border-color: var(--marketing-border);
+}
+.marketing-shell .marketing-primary {
+  background: var(--marketing-primary);
+  color: #fff;
+}
+.marketing-shell .marketing-primary:hover {
+  background: var(--marketing-primary-hover);
+}
+.marketing-shell .marketing-mint {
+  background: var(--marketing-mint-subtle);
+  color: var(--marketing-primary);
+}
+/* Keep the warm canvas continuous across every marketing section. */
+.marketing-shell section,
+.marketing-shell section.bg-white,
+.marketing-shell section.bg-stone-50\/50,
+.marketing-shell section.bg-stone-50\/60,
+.marketing-shell section.bg-stone-50\/40 {
+  background-color: transparent;
+}
+.marketing-shell section.border-stone-200,
+.marketing-shell section.border-stone-100 {
+  border-color: var(--marketing-border);
+}
+.marketing-shell .text-stone-900 { color: var(--marketing-foreground); }
+.marketing-shell .text-stone-600,
+.marketing-shell .text-stone-500,
+.marketing-shell .text-stone-400 { color: var(--marketing-muted); }
+.marketing-shell .border-stone-200,
+.marketing-shell .border-stone-100,
+.marketing-shell .divide-stone-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--marketing-border);
+}
+.marketing-shell .bg-stone-50,
+.marketing-shell .bg-stone-50\/50,
+.marketing-shell .bg-stone-50\/80 {
+  background-color: var(--marketing-surface-subtle);
+}
+.marketing-shell .text-emerald-700,
+.marketing-shell .text-emerald-800 {
+  color: var(--marketing-primary);
+}
+.marketing-shell .bg-emerald-50,
+.marketing-shell .bg-emerald-50\/40 {
+  background-color: var(--marketing-mint-subtle);
+}
+.marketing-shell .border-emerald-100,
+.marketing-shell .border-emerald-200,
+.marketing-shell .ring-emerald-600\/20,
+.marketing-shell .ring-emerald-700\/20 {
+  border-color: var(--marketing-sage);
+}
 .marketing-hero .marketing-orb { animation: marketing-drift 18s ease-in-out infinite alternate; }
 .marketing-cta { transition: transform 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out; }
 .marketing-cta:hover { transform: translateY(-1px); box-shadow: var(--shadow-bento); }
@@ -198,11 +297,42 @@
   border: 1px solid var(--border);
   background: var(--surface-elevated);
   box-shadow: var(--shadow-bento);
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
 }
-.bento-card-glass {
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+.bento-card:hover {
+  transform: translateY(-2px);
+  border-color: oklch(0.508 0.118 165.612 / 28%);
+  box-shadow: 0 2px 4px oklch(0.2 0.01 160 / 6%), 0 24px 48px -24px oklch(0.45 0.1 165 / 42%);
+}
+.bento-card-glass,
+.glass-panel {
+  background: linear-gradient(145deg, oklch(1 0 0 / 88%), oklch(0.979 0.021 166.113 / 62%));
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid oklch(1 0 0 / 78%);
+}
+.glass-panel {
+  border-radius: calc(var(--radius) + 10px);
+  box-shadow: var(--shadow-bento);
+}
+.glass-nav {
+  background: oklch(1 0 0 / 76%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid oklch(1 0 0 / 70%);
+}
+.nav-pill {
+  background: linear-gradient(145deg, oklch(1 0 0 / 90%), oklch(0.979 0.021 166.113 / 72%));
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid oklch(1 0 0 / 85%);
+  box-shadow: 0 2px 6px oklch(0.2 0.01 160 / 7%), 0 18px 40px -24px oklch(0.45 0.1 165 / 45%);
+}
+.glass-chip {
+  background: oklch(1 0 0 / 72%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid oklch(1 0 0 / 80%);
 }
 @keyframes marketing-drift {
   from { transform: translate3d(0, 0, 0) scale(1); }
@@ -210,6 +340,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .marketing-hero .marketing-orb { animation: none; }
+  .bento-card, .bento-card:hover, .marketing-cta, .marketing-cta:hover { transform: none; }
 }
 
 /* Restrained print styles for payslips */

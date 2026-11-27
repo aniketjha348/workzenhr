@@ -19,17 +19,6 @@ export function LogoMark({
         className
       )}
     >
-      <img
-        src="/brand/logo-mark.png"
-        alt=""
-        aria-hidden="true"
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover"
-        onError={(e) => {
-          // If image fails, fallback to SVG
-          e.currentTarget.style.display = "none"
-        }}
-      />
       <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className="relative h-[18px] w-[18px]">
         {/* ensō — the open zen circle */}
         <circle

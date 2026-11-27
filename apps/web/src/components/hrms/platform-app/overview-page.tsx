@@ -32,7 +32,7 @@ export function OverviewPage({ go }: { go: (r: string) => void }) {
       <PageHeader
         title="Platform dashboard"
         description="Health of the WorkZenHR SaaS business — organizations, subscriptions and revenue."
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => go("tenants")}><Plus className="mr-1.5 h-4 w-4" />New organization</Button>}
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => go("tenants")}><Plus className="mr-1.5 h-4 w-4" />New organization</Button>}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total organizations" value={s.totalTenants} sub={`${s.newThisMonth} new this month`} />

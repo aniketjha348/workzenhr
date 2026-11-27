@@ -10,8 +10,8 @@ import { useApi, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api
 import { useSessionStore } from "@/components/hrms/app-root"
 import { can } from "@/lib/rbac"
 import { fmtDate, localDateInput } from "@/lib/client/format"
-import { PageHeader, StatCard, StatusBadge, DataTable, LoadingRows, EmptyState, type Column } from "@/components/hrms/primitives"
-import { CalendarCheck, Download, Loader2, CalendarRange, CheckCircle2 } from "lucide-react"
+import { PageHeader, StatCard, StatusBadge, DataTable, ConfirmDialog, type Column } from "@/components/hrms/primitives"
+import { CalendarCheck, Download, Loader2, CalendarRange, CheckCircle2, UserCheck } from "lucide-react"
 
 interface DayRow {
   id?: string
@@ -40,6 +40,7 @@ export function AttendancePage() {
   const [saving, setSaving] = useState(false)
   const [dept, setDept] = useState("")
   const [q, setQ] = useState("")
+  const [pendingDiscard, setPendingDiscard] = useState<{ title: string; description: string; run: () => void } | null>(null)
 
   const { data: deptData } = useApi<{ departments: Array<{ id: string; name: string }> }>("/api/v1/tenant/departments")
 
@@ -60,14 +61,40 @@ export function AttendancePage() {
   const markKey = (employeeId: string) => `${date}:${employeeId}`
   const dirty = Object.keys(marks).length > 0
   const changeDate = (next: string) => {
-    if (dirty && !window.confirm("You have unsaved attendance changes. Changing the date will discard them. Continue?")) return
-    setMarks({})
-    setDate(next)
+    const apply = () => { setMarks({}); setDate(next) }
+    if (dirty) {
+      setPendingDiscard({
+        title: "Discard unsaved attendance changes?",
+        description: "Changing the date will discard your pending marks.",
+        run: apply,
+      })
+      return
+    }
+    apply()
   }
   const toggleRange = () => {
-    if (dirty && !window.confirm("You have unsaved attendance changes. Switching views will discard them. Continue?")) return
-    setMarks({})
-    setRange(range ? null : { from: localDateInput(new Date(Date.now() - 14 * 86_400_000)), to: localDateInput() })
+    const apply = () => {
+      setMarks({})
+      setRange(range ? null : { from: localDateInput(new Date(Date.now() - 14 * 86_400_000)), to: localDateInput() })
+    }
+    if (dirty) {
+      setPendingDiscard({
+        title: "Discard unsaved attendance changes?",
+        description: "Switching views will discard your pending marks.",
+        run: apply,
+      })
+      return
+    }
+    apply()
+  }
+  const unmarkedRows = (data?.rows || []).filter((r) => (marks[markKey(r.employeeId)] || r.status) === "NOT_MARKED")
+  const markUnmarkedPresent = () => {
+    if (unmarkedRows.length === 0) return
+    setMarks((prev) => {
+      const next = { ...prev }
+      for (const r of unmarkedRows) next[markKey(r.employeeId)] = "PRESENT"
+      return next
+    })
   }
   const exportCsv = async () => {
     try {
@@ -145,22 +172,29 @@ export function AttendancePage() {
       />
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Select value={dept || "ALL"} onValueChange={(v) => setDept(v === "ALL" ? "" : v)}>
-          <SelectTrigger className="h-9 w-full border-stone-200 text-xs sm:w-48" aria-label="Filter by department"><SelectValue placeholder="All departments" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">All departments</SelectItem>
-            {(deptData?.departments || []).map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code…" className="h-9 w-full border-stone-200 text-xs sm:w-52" aria-label="Search employees" />
-        {(dept || q) && <Button variant="ghost" size="sm" className="h-9 text-xs text-stone-500" onClick={() => { setDept(""); setQ("") }}>Clear filters</Button>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={dept || "ALL"} onValueChange={(v) => setDept(v === "ALL" ? "" : v)}>
+            <SelectTrigger className="h-9 w-full border-border bg-card text-xs sm:w-48" aria-label="Filter by department"><SelectValue placeholder="All departments" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All departments</SelectItem>
+              {(deptData?.departments || []).map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code…" className="h-9 w-full border-border bg-card text-xs sm:w-52" aria-label="Search employees" />
+          {(dept || q) && <Button variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground" onClick={() => { setDept(""); setQ("") }}>Clear filters</Button>}
+        </div>
+        {!range && canMark && unmarkedRows.length > 0 && (
+          <Button variant="outline" size="sm" className="h-9 text-xs" onClick={markUnmarkedPresent}>
+            <UserCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden />Mark {unmarkedRows.length} unmarked present
+          </Button>
+        )}
       </div>
 
       {!range && s && canMark && <CorrectionsInbox />}
 
       {!range && s && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
           <StatCard label="Present + Late" value={s.present} tone="positive" icon={<CalendarCheck className="h-5 w-5" />} />
           <StatCard label="Late" value={s.late} tone="warning" />
           <StatCard label="Half-day" value={s.halfDay} />
@@ -174,14 +208,12 @@ export function AttendancePage() {
         <DataTable<RangeRow>
           columns={columnsRange}
           rows={data?.summaryRange || []} loading={loading} error={error} onRetry={refresh} pageSize={12}
-          searchKeys={(r) => `${r.employee.firstName} ${r.employee.lastName} ${r.employee.employeeCode}`}
           emptyTitle="No records in range"
         />
       ) : (
         <>
           <DataTable<DayRow>
             columns={columnsDay} rows={data?.rows || []} loading={loading} error={error} onRetry={refresh} pageSize={12}
-            searchKeys={(r) => `${r.name} ${r.code} ${r.department}`}
             emptyTitle="No employees found"
           />
           {dirty && canMark && (
@@ -189,12 +221,26 @@ export function AttendancePage() {
               <p className="text-sm text-emerald-900">{Object.keys(marks).length} pending change(s)</p>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => setMarks({})} disabled={saving}>Discard</Button>
-                <Button size="sm" onClick={saveMarks} disabled={saving} className="flex-1 bg-emerald-700 hover:bg-emerald-800 sm:flex-none">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save attendance</Button>
+                <Button size="sm" onClick={saveMarks} disabled={saving} className="flex-1 sm:flex-none">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save attendance</Button>
               </div>
             </div>
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={!!pendingDiscard}
+        onOpenChange={(v) => { if (!v) setPendingDiscard(null) }}
+        title={pendingDiscard?.title || ""}
+        description={pendingDiscard?.description}
+        confirmLabel="Discard changes"
+        destructive
+        onConfirm={() => {
+          const run = pendingDiscard?.run
+          setPendingDiscard(null)
+          run?.()
+        }}
+      />
     </div>
   )
 }
@@ -237,13 +283,13 @@ function CorrectionsInbox() {
             <div className="text-sm">
               <p className="font-medium text-stone-900">{c.employee.firstName} {c.employee.lastName} <span className="font-normal text-stone-400">· {c.employee.employeeCode}{c.employee.department ? ` · ${c.employee.department.name}` : ""}</span></p>
               <p className="mt-0.5 text-xs text-stone-600">
-                {fmtDate(c.date)} → {c.requestedStatus.charAt(0) + c.requestedStatus.slice(1).toLowerCase().replace("_", " ")}
+                {fmtDate(c.date)} â†’ {c.requestedStatus.charAt(0) + c.requestedStatus.slice(1).toLowerCase().replace("_", " ")}
                 {c.requestedCheckIn ? ` · In ${c.requestedCheckIn}` : ""}{c.requestedCheckOut ? ` · Out ${c.requestedCheckOut}` : ""}
               </p>
               <p className="mt-0.5 text-xs text-stone-500">“{c.reason}” — requested by {c.requestedBy}</p>
             </div>
             <div className="flex shrink-0 gap-2">
-              <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" disabled={busy} onClick={() => decide(c.id, "approve")}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button>
+              <Button size="sm" className="bg-primary hover:bg-primary/90" disabled={busy} onClick={() => decide(c.id, "approve")}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button>
               <Button size="sm" variant="outline" className="border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busy} onClick={() => decide(c.id, "reject")}>Reject</Button>
             </div>
           </li>

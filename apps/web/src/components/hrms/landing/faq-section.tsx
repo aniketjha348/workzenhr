@@ -7,7 +7,7 @@ import { SectionHeading } from "./section-heading"
 
 export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
   return (
-    <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-20 border-t border-stone-100 bg-stone-50/60 py-14 sm:py-16">
+    <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-36 border-t border-stone-100 bg-stone-50/60 py-14 sm:py-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <SectionHeading
           id="faq-heading"
@@ -17,7 +17,7 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
         />
 
         <Reveal className="mt-10">
-          <Accordion type="single" collapsible className="w-full rounded-lg border border-stone-200 bg-white px-6">
+          <Accordion type="single" collapsible className="glass-panel w-full px-5 sm:px-6">
             {FAQS.map((faq, i) => (
               <AccordionItem key={faq.q} value={`faq-${i}`} className="border-stone-100 last:border-none">
                 <AccordionTrigger className="py-4 text-left text-sm font-semibold text-stone-900 hover:no-underline">
@@ -47,7 +47,7 @@ export function FaqSection({ openDemo }: { openDemo?: () => void } = {}) {
               Email support
             </a>
             {openDemo && (
-              <Button type="button" size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={openDemo}>
+              <Button type="button" size="sm" className="marketing-cta marketing-primary rounded-full" onClick={openDemo}>
                 <Video className="mr-1.5 h-3.5 w-3.5" />
                 Request a demo
               </Button>

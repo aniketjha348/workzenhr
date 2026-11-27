@@ -77,7 +77,7 @@ export function SubscriptionsPage() {
       <PageHeader
         title="Subscriptions & billing"
         description="Plan assignments, trials, renewals and cancellations across tenants."
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setAssignOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Assign plan</Button>}
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setAssignOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Assign plan</Button>}
       />
       <DataTable columns={columns} rows={data?.subscriptions || []} loading={loading} error={error} onRetry={refresh}
         searchKeys={(r) => `${r.tenant.name} ${r.plan.name} ${r.status}`} pageSize={10}
@@ -117,7 +117,7 @@ export function PaymentsPage() {
       <PageHeader
         title="Payments"
         description="Invoice history and failed payment tracking. Payment-provider abstraction keeps Razorpay integration configurable."
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setRecordOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Record payment</Button>}
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setRecordOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Record payment</Button>}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <div className="rounded-lg border border-stone-200 bg-white p-4"><p className="text-xs text-stone-400">Collected (visible)</p><p className="mt-1 text-2xl font-semibold tabular-nums">{compactMoney(total)}</p></div>
@@ -152,7 +152,7 @@ export function PlansPage() {
       <PageHeader
         title="Subscription plans"
         description="Configure plan pricing, limits and features. Changes apply to new assignments immediately."
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New plan</Button>}
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New plan</Button>}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {data.plans.map((p) => (
@@ -161,10 +161,10 @@ export function PlansPage() {
               <h3 className="text-sm font-semibold">{p.name}</h3>
               <span className="text-xs text-stone-400">{p.subscribers} orgs</span>
             </div>
-            <div className="mt-2 text-2xl font-semibold">{p.priceMonthly === 0 ? "Free" : `₹${p.priceMonthly}`}<span className="text-xs font-normal text-stone-400">{p.priceMonthly > 0 ? "/emp/mo" : ""}</span></div>
+            <div className="mt-2 text-2xl font-semibold">{p.priceMonthly === 0 ? "Free" : `â‚¹${p.priceMonthly}`}<span className="text-xs font-normal text-stone-400">{p.priceMonthly > 0 ? "/emp/mo" : ""}</span></div>
             <p className="mt-2 line-clamp-2 text-xs text-stone-500">{p.description}</p>
             <ul className="mt-3 flex-1 space-y-1.5 text-xs text-stone-600">
-              {p.features.slice(0, 4).map((f) => <li key={f} className="flex gap-1.5"><span className="text-emerald-600">✓</span>{f}</li>)}
+              {p.features.slice(0, 4).map((f) => <li key={f} className="flex gap-1.5"><span className="text-emerald-600">âœ“</span>{f}</li>)}
               {p.features.length > 4 && <li className="text-stone-400">+{p.features.length - 4} more</li>}
             </ul>
             <div className="mt-3 flex gap-2 border-t border-stone-100 pt-3">

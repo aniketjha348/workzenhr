@@ -52,7 +52,7 @@ export function OrgStructurePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Organization structure" description="Departments, designations, shifts, holidays and the reporting hierarchy." breadcrumbs={["People", "Organization"]} actions={canManageOrg ? <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setDialog({ kind: "dept" })}><Plus className="mr-1.5 h-4 w-4" />Add department</Button> : undefined} />
+      <PageHeader title="Organization structure" description="Departments, designations, shifts, holidays and the reporting hierarchy." breadcrumbs={["People", "Organization"]} actions={canManageOrg ? <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setDialog({ kind: "dept" })}><Plus className="mr-1.5 h-4 w-4" />Add department</Button> : undefined} />
 
       <Tabs defaultValue="departments">
         <TabsList className="h-auto flex-wrap">
@@ -103,7 +103,7 @@ export function OrgStructurePage() {
           {chartLoading ? <LoadingRows rows={6} /> : (
             <div className="rounded-lg border border-stone-200 bg-white p-5">
               <p className="mb-4 text-sm text-stone-500">{chartData?.total} employees · reporting hierarchy</p>
-              <div className="max-h-96 space-y-3 overflow-y-auto pr-1 custom-scrollbar">
+              <div className="max-h-96 space-y-3 overflow-x-auto overflow-y-auto pr-1 custom-scrollbar">
                 {renderChartLevel(chartData?.nodes || [], null, 0)}
               </div>
             </div>

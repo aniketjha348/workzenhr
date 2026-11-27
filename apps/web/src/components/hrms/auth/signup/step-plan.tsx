@@ -5,24 +5,48 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { PLANS } from "@/lib/plans"
+import { exceedsOnlinePaymentLimit, MAX_ONLINE_PAYMENT_INR, orderAmountForPlan, PLANS } from "@/lib/plans"
+
+function estimateSeatsFromRange(size: string): number {
+  if (size.startsWith("1-15")) return 15
+  if (size.startsWith("16-50")) return 50
+  if (size.startsWith("51-200")) return 200
+  if (size.startsWith("201-500")) return 500
+  if (size.startsWith("500+")) return 500
+  return 25
+}
 
 export function StepPlan({
-  planCode, setPlanCode, password, setPassword, showPassword, setShowPassword,
+  planCode, setPlanCode, companySize, password, setPassword, showPassword, setShowPassword,
   error, submitting, submit, setStep,
 }: {
-  planCode: string; setPlanCode: (v: string) => void; password: string; setPassword: (v: string) => void
+  planCode: string; setPlanCode: (v: string) => void; companySize: string; password: string; setPassword: (v: string) => void
   showPassword: boolean; setShowPassword: React.Dispatch<React.SetStateAction<boolean>>
   error: string | null; submitting: boolean; submit: (e: React.FormEvent) => Promise<void>
   setStep: (s: 1 | 2 | 3) => void
 }) {
+  const estSeats = estimateSeatsFromRange(companySize)
+  const selectedPlan = PLANS.find((p) => p.code === planCode) || PLANS[0]
+  const estTotalInclGst = Math.round(orderAmountForPlan(selectedPlan, "MONTHLY", estSeats) * 1.18)
+  const needsAssistedBilling = selectedPlan.priceMonthly > 0 && exceedsOnlinePaymentLimit(estTotalInclGst)
+  const planCodes = PLANS.map((p) => p.code)
+  const onPlanKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key)) return
+    e.preventDefault()
+    const delta = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1
+    const next = (index + delta + planCodes.length) % planCodes.length
+    setPlanCode(planCodes[next])
+    const radios = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role='radio']")
+    radios?.[next]?.focus()
+  }
   return (
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-stone-700">Selected Plan</Label>
               <div role="radiogroup" aria-label="Signup plan" className="grid grid-cols-1 gap-2">
-                {PLANS.map((p) => ({
+                {PLANS.map((p, index) => ({
                   code: p.code,
+                  index,
                   name: p.name,
                   price: p.priceMonthly === 0 ? "Free" : `₹${p.priceMonthly}/emp/mo`,
                   max: p.description,
@@ -33,7 +57,9 @@ export function StepPlan({
                     type="button"
                     role="radio"
                     aria-checked={planCode === p.code}
+                    tabIndex={planCode === p.code ? 0 : -1}
                     onClick={() => setPlanCode(p.code)}
+                    onKeyDown={(e) => onPlanKeyDown(e, p.index)}
                     className={cn(
                       "flex items-center justify-between rounded-xl border p-2.5 text-left transition-all",
                       planCode === p.code
@@ -86,13 +112,26 @@ export function StepPlan({
               </div>
             </div>
 
-            {/* Industry Standard DPDP Act & Statutory Guarantee */}
-            <div className="rounded-lg bg-emerald-50/70 p-3 text-[11px] text-emerald-900 ring-1 ring-emerald-200/60 flex items-start gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
-              <span>
-                <strong>Starter is free forever.</strong> Start with core HR and self-service at no cost. Upgrade only when you need payroll or advanced modules. Ships with tenant-isolated data handling aligned with the DPDP Act 2023.
-              </span>
-            </div>
+            {/* Billing & DPDP guarantee */}
+            {needsAssistedBilling ? (
+              <div className="rounded-lg bg-amber-50/80 p-3 text-[11px] text-amber-950 ring-1 ring-amber-200 flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Direct / assisted billing:</strong> Based on {companySize}, your estimated monthly total exceeds the ₹{MAX_ONLINE_PAYMENT_INR.toLocaleString("en-IN")} online checkout limit. Your workspace will still be created now and our sales team will reach out to activate billing.
+                </span>
+              </div>
+            ) : (
+              <div className="rounded-lg bg-emerald-50/70 p-3 text-[11px] text-emerald-900 ring-1 ring-emerald-200/60 flex items-start gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+                <span>
+                  {selectedPlan.priceMonthly === 0 ? (
+                    <><strong>Starter is free forever</strong> up to 10 employees. Upgrade only when you need payroll or advanced modules.</>
+                  ) : (
+                    <><strong>Instant online checkout:</strong> Complete payment via Razorpay inside Billing (up to ₹{MAX_ONLINE_PAYMENT_INR.toLocaleString("en-IN")} incl. GST) as soon as your workspace opens.</>
+                  )}
+                </span>
+              </div>
+            )}
 
             {error && (
               <div role="alert" className="flex items-start gap-2 rounded-lg bg-rose-50 p-3 text-xs text-rose-700 ring-1 ring-rose-200">
@@ -108,10 +147,10 @@ export function StepPlan({
               <Button
                 type="submit"
                 disabled={submitting || password.length < 8}
-                className="h-10 flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-medium shadow-sm"
+                className="h-10 flex-1 font-medium shadow-sm"
               >
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {submitting ? "Launching workspace..." : "Start Free"}
+                {submitting ? "Creating workspace..." : "Create your workspace"}
               </Button>
             </div>
           </form>

@@ -199,6 +199,8 @@ export function BillingPage() {
             {(["MONTHLY", "ANNUAL"] as const).map((c) => (
               <button
                 key={c}
+                type="button"
+                aria-pressed={cycle === c}
                 onClick={() => setCycle(c)}
                 className={cn("rounded px-2.5 py-1 font-medium transition-colors", cycle === c ? "bg-emerald-700 text-white" : "text-stone-500 hover:text-stone-800")}
               >

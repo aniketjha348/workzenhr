@@ -44,7 +44,7 @@ export function NewReviewDialog({ open, onOpenChange, onDone }: { open: boolean;
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.employeeId} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Start</Button>
+          <Button onClick={submit} disabled={working || !form.employeeId} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Start</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -87,7 +87,7 @@ export function ReviewFeedbackDialog({ review, onOpenChange, onDone }: { review:
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save</Button>
+          <Button onClick={submit} disabled={working} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

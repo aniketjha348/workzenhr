@@ -1,5 +1,6 @@
 "use client"
 import { Landmark, History } from "lucide-react"
+import { localDateInput } from "@/lib/client/format"
 import type { RuleRow } from "./types"
 
 function ruleSummaryLines(key: string, config: Record<string, unknown>): string[] {
@@ -49,8 +50,10 @@ export function StatutoryRulesPanel({ rules, loading, canManage, onEdit }: { rul
     list.push(r)
     byKey.set(r.key, list)
   }
-  // latest version per key = max effectiveFrom, then max version
-  const latest = (list: RuleRow[]) => list.slice().sort((a, b) => (b.effectiveFrom + b.version).localeCompare(a.effectiveFrom + a.version))[0]
+  // latest version per key = max effectiveFrom, then max numeric version
+  const latest = (list: RuleRow[]) =>
+    list.slice().sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || (b.version - a.version))[0]
+  const todayLocal = localDateInput()
 
   if (loading) return <div className="h-24 animate-pulse rounded-lg bg-stone-100" />
 
@@ -66,7 +69,7 @@ export function StatutoryRulesPanel({ rules, loading, canManage, onEdit }: { rul
         {Array.from(byKey.entries()).map(([key, list]) => {
           const cur = latest(list)
           const history = list.filter((r) => r !== cur)
-          const inForce = new Date(cur.effectiveFrom) <= new Date()
+          const inForce = cur.effectiveFrom <= todayLocal
           return (
             <div key={key} className="flex flex-col rounded-lg border border-stone-200 bg-white p-5">
               <div className="mb-2 flex items-center justify-between gap-2">

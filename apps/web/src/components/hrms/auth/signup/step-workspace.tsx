@@ -123,7 +123,7 @@ export function StepWorkspace({
               type="button"
               disabled={!orgName.trim() || !slugOk}
               onClick={() => setStep(2)}
-              className="h-10 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium shadow-sm mt-2"
+              className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium shadow-sm mt-2"
             >
               Continue to Contact Details <ArrowRight className="ml-2 h-4 w-4" />
             </Button>

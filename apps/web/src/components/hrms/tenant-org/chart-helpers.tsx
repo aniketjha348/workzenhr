@@ -22,9 +22,12 @@ function renderSubtree(
     if (visited.has(c.id)) return null
     const nextVisited = new Set(visited)
     nextVisited.add(c.id)
+    // Cap the per-level indent so very deep hierarchies cannot push cards
+    // outside the scroll container (or off screen on narrow viewports).
+    const indent = Math.min(depth, 8) * 16
     return (
-      <div key={c.id} style={{ marginLeft: depth * 24 }}>
-        <div className="flex items-center gap-2.5 rounded-md border border-stone-100 bg-stone-50/50 px-3 py-2">
+      <div key={c.id} style={{ marginLeft: indent }}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-md border border-stone-100 bg-stone-50/50 px-3 py-2">
           <EmployeeAvatar name={c.name} id={c.code} size="sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{c.name}</p>

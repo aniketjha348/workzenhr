@@ -55,7 +55,7 @@ export function ScheduleInterviewDialog({ interview, onOpenChange, onDone }: { i
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.scheduledFor} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Schedule</Button>
+          <Button onClick={submit} disabled={working || !form.scheduledFor} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Schedule</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -96,7 +96,7 @@ export function FeedbackDialog({ interview, onOpenChange, onDone }: { interview:
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Submit feedback</Button>
+          <Button onClick={submit} disabled={working} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Submit feedback</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

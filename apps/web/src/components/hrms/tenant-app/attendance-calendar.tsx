@@ -43,10 +43,12 @@ export function AttendanceCalendar({ days }: { days: Array<{ date: string; statu
           const isWeekend = dow >= 5
           const isToday = dateStr === todayStr
           const isFuture = dateStr > todayStr
+          const label = status ? `${dateStr}: ${statusLabel(status)}` : isWeekend ? `${dateStr}: Weekend` : isFuture ? `${dateStr}: Upcoming` : `${dateStr}: Not marked`
           return (
             <div
               key={day}
-              title={status ? `${dateStr}: ${statusLabel(status)}` : dateStr}
+              title={label}
+              aria-label={label}
               className={cn(
                 "flex aspect-square items-center justify-center rounded-md text-[11px] font-medium tabular-nums ring-1 ring-inset sm:text-xs",
                 status ? statusClass(status)

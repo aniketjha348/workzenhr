@@ -55,9 +55,16 @@ function Button({
       <Slot
         data-slot="button"
         aria-busy={loading || undefined}
-        className={cn(buttonVariants({ variant, size, className }))}
+        aria-disabled={disabled || loading || undefined}
+        data-disabled={disabled || loading ? "" : undefined}
+        tabIndex={disabled || loading ? -1 : props.tabIndex}
+        className={cn(
+          buttonVariants({ variant, size, className }),
+          (disabled || loading) && "pointer-events-none opacity-50"
+        )}
         {...props}
       >
+        {loading && <Loader2 className="animate-spin" aria-hidden="true" />}
         {children}
       </Slot>
     )

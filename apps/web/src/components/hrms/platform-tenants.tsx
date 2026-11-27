@@ -75,7 +75,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
       ),
     },
     { key: "createdAt", header: "Created", sortValue: (r) => r.createdAt, hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.createdAt)}</span> },
-    { key: "actions", header: "", render: () => <span className="text-xs font-medium text-emerald-700">Manage →</span>, className: "text-right" },
+    { key: "actions", header: "", render: () => <span className="text-xs font-medium text-emerald-700">Manage â†’</span>, className: "text-right" },
   ]
 
   const stats = data?.tenants || []
@@ -84,7 +84,7 @@ export function TenantListPage({ onOpen, onCreate }: { onOpen: (id: string) => v
       <PageHeader
         title="Organizations"
         description="Every tenant workspace on the platform. Provision, suspend, restore or inspect."
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Create organization</Button>}
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Create organization</Button>}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard label="Total" value={stats.length} icon={<Building2 className="h-5 w-5" />} />
@@ -212,7 +212,7 @@ export function CreateTenantDialog({ open, onOpenChange, onCreated }: { open: bo
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
-          <Button onClick={submit} disabled={submitting || !slugOk || !form.name || !form.ownerEmail || form.password.length < 8} className="bg-emerald-700 hover:bg-emerald-800">
+          <Button onClick={submit} disabled={submitting || !slugOk || !form.name || !form.ownerEmail || form.password.length < 8} className="bg-primary hover:bg-primary/90">
             {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Provision workspace
           </Button>
         </DialogFooter>

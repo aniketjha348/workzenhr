@@ -5,8 +5,7 @@ import { fmtDate, fmtDateTime, money } from "@/lib/client/format"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { EmployeeAvatar, StatusBadge, StatCard, LoadingRows, ErrorState } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
-import { CalendarDays, Wallet, Mail, Phone, MapPin } from "lucide-react"
+import { ArrowLeft, CalendarDays, Wallet, Mail, Phone, MapPin } from "lucide-react"
 import { EmployeeFormDialog } from "./employee-form-dialog"
 import { can } from "@/lib/rbac"
 import type { EmployeeRow } from "./types"
@@ -47,7 +46,9 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
 
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900"><CalendarDays className="hidden" />← All employees</button>
+      <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />All employees
+      </Button>
 
       <div className="rounded-xl border border-stone-200 bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -114,7 +115,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
                 {data.leaveRequests.map((r) => (
                   <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
                     <span className="truncate">{r.leaveType.code} · {r.days}d · {fmtDate(r.startDate)}</span>
-                    <StatusPill status={r.status} />
+                    <StatusBadge status={r.status} />
                   </li>
                 ))}
                 {data.leaveRequests.length === 0 && <li className="text-sm text-stone-400">No requests</li>}
@@ -127,7 +128,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
           <TabsContent value="salary" className="mt-4">
             <div className="rounded-lg border border-stone-200 bg-white p-5">
               <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4 text-emerald-700" />Current salary structure</h3>
-              <p className="mb-4 text-xs text-stone-400">Effective from {fmtDate(data.salary.effectiveFrom)} · visible to payroll roles only</p>
+              <p className="mb-4 text-xs text-muted-foreground">Effective from {fmtDate(data.salary.effectiveFrom)} · salary details are restricted by your organization's access policy.</p>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div><p className="text-xs text-stone-400">Gross monthly</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{money(data.salary.grossMonthly)}</p></div>
                 <div><p className="text-xs text-stone-400">Basic</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{data.salary.basicPercent}%</p></div>
@@ -139,7 +140,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
                   {data.payslips.map((p) => (
                     <li key={p.id} className="flex items-center justify-between py-2 text-sm">
                       <span>{new Date(p.payrollRun.period + "-01").toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</span>
-                      <span className="flex items-center gap-3"><StatusPill status={p.payrollRun.status} /><span className="font-medium tabular-nums">{money(p.netPay)}</span></span>
+                      <span className="flex items-center gap-3"><StatusBadge status={p.payrollRun.status} /><span className="font-medium tabular-nums">{money(p.netPay)}</span></span>
                     </li>
                   ))}
                 </ul>
@@ -154,7 +155,7 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
             <ul className="space-y-2.5">
               {data.reviews.map((r) => (
                 <li key={r.id} className="rounded-md border border-stone-100 p-3">
-                  <div className="flex items-center justify-between"><span className="text-sm font-medium">{r.cycle}</span><StatusPill status={r.status} /></div>
+                  <div className="flex items-center justify-between"><span className="text-sm font-medium">{r.cycle}</span><StatusBadge status={r.status} /></div>
                   <div className="mt-1 flex gap-3 text-xs text-stone-500">
                     {r.overallRating && <span>Overall: {r.overallRating}/5</span>}
                     {r.dueDate && <span>Due {fmtDate(r.dueDate)}</span>}
@@ -169,8 +170,8 @@ export function EmployeeDetailPage({ id, onBack, role }: { id: string; onBack: (
             <ul className="space-y-2.5">
               {data.goals.map((g) => (
                 <li key={g.id} className="text-sm">
-                  <div className="flex items-center justify-between gap-2"><span className="truncate">{g.title}</span><StatusPill status={g.status} /></div>
-                  <div className="mt-1 h-1.5 rounded-full bg-stone-100"><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${g.progress}%` }} /></div>
+                  <div className="flex items-center justify-between gap-2"><span className="truncate">{g.title}</span><StatusBadge status={g.status} /></div>
+                  <div className="mt-1 h-1.5 rounded-full bg-stone-100" role="progressbar" aria-label={`${g.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={g.progress}><div className="h-1.5 rounded-full bg-emerald-600" style={{ width: `${g.progress}%` }} /></div>
                 </li>
               ))}
               {data.goals.length === 0 && <li className="text-sm text-stone-400">No goals assigned</li>}

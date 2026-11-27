@@ -74,7 +74,7 @@ export function RecruitmentPage() {
         breadcrumbs={["Grow", "Recruitment"]}
         actions={<div className="flex gap-2">
           <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setCandOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add candidate</Button>
-          <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setJobOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New job opening</Button>
+          <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setJobOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New job opening</Button>
         </div>}
       />
 

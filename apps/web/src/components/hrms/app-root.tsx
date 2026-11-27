@@ -5,7 +5,7 @@
 //   #/www.workzenhr.in          -> marketing site, workspace finder, signup
 //   #/admin.workzenhr.in        -> platform administration (guarded by platform session)
 //   #/{slug}.workzenhr.in       -> tenant workspace (guarded by that tenant session)
-//   #/{slug}.workzenhr.in/login -> that workspace sign-in page (email + password only)
+//   #/{slug}.workzenhr.in/login -> that workspace sign-in page (password or OTP)
 // Legacy paths (#/login, #/signup, #/admin, #/app, #/) are redirected to their
 // host equivalents on load. See src/lib/host.ts + ARCHITECTURE.md.
 import { useEffect } from "react"
@@ -20,14 +20,21 @@ export { useHashRoute } from "@/components/hrms/app-root/route"
 export { useSessionStore } from "@/components/hrms/app-root/session"
 export type { Session, SessionUser, SessionTenant } from "@/components/hrms/app-root/session"
 
-export default function AppRoot({ initialSection }: { initialSection?: string } = {}) {
-  const [route, navigate] = useHashRoute()
+export default function AppRoot({ initialSection, serverHost }: { initialSection?: string; serverHost?: string } = {}) {
+  const [route, navigate] = useHashRoute(serverHost)
   const { session, loading, load, error: sessionError } = useSessionStore()
 
   useEffect(() => { load() }, [load])
 
   const { host, path } = parseHash(route)
   const hk = classifyHost(host)
+
+  // Marketing is one page. Legacy deep paths still scroll to the matching
+  // section after mount; they no longer render separate marketing pages.
+  const sectionPath = path
+  const legacySection = ["/features", "/compliance", "/why", "/pricing", "/faq"]
+    .includes(sectionPath) ? sectionPath.slice(1) : null
+  const targetSection = legacySection ?? (initialSection && initialSection !== "finder" ? initialSection : null)
 
   // ---- legacy deep path redirects (old bookmarks: #/admin, #/app) ----
   // ---- and unknown-host normalization (e.g. #/foo.example.com → www) ----
@@ -138,10 +145,5 @@ export default function AppRoot({ initialSection }: { initialSection?: string } 
   if (path === "/finder" || (initialSection === "finder" && path === "/")) {
     return <WorkspaceFinder navigate={navigate} />
   }
-  const sectionPath = path === "/solutions" ? "/industries" : path
-  const resolvedFromPath = ["/features", "/compliance", "/pricing", "/faq"]
-    .includes(sectionPath) ? sectionPath.slice(1) : null
-  const isBrowserRoot = typeof window !== "undefined" && window.location.pathname === "/" && path === "/"
-  const marketingSection = resolvedFromPath ?? (isBrowserRoot ? "home" : (initialSection && initialSection !== "finder" ? initialSection : "home"))
-  return <LandingPage navigate={navigate} session={session} section={marketingSection} />
+  return <LandingPage navigate={navigate} initialSection={targetSection} />
 }

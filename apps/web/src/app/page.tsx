@@ -1,6 +1,7 @@
 import AppRoot from "@/components/hrms/app-root"
 import type { Metadata } from "next"
 import { safeJsonLd } from "@/lib/seo"
+import { FAQS } from "@/lib/marketing-content"
 
 export const metadata: Metadata = {
   title: { absolute: "WorkZenHR — HR and payroll for Indian organizations" },
@@ -49,6 +50,14 @@ const jsonLd = {
       description: "Indian HRMS and payroll SaaS with EPF, ESI, PT and TDS compliance. Starter free up to 10 employees; paid plans from ₹45 per employee per month.",
       featureList: "Employee records, Attendance, Leave, Payroll, Recruitment, Performance, Documents, Reports",
       screenshot: "https://workzenhr.in/brand/og-banner.png",
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: FAQS.map((faq) => ({
+        "@type": "Question",
+        name: faq.q,
+        acceptedAnswer: { "@type": "Answer", text: faq.a },
+      })),
     },
   ],
 }

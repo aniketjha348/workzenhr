@@ -66,7 +66,7 @@ export function OtpForm({
                 <Button
                   type="submit"
                   disabled={submitting || !otpIdentifier.trim()}
-                  className="h-10 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                  className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium"
                 >
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
                   {submitting ? "Sending OTP…" : "Send 6-Digit OTP"}
@@ -143,7 +143,7 @@ export function OtpForm({
                 <Button
                   type="submit"
                   disabled={submitting || otpCode.length < 6}
-                  className="h-10 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                  className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium"
                 >
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
                   {submitting ? "Verifying Code…" : "Verify & Sign In"}
@@ -158,7 +158,7 @@ export function OtpForm({
                     }}
                     className="rounded-sm hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    ← Back
+                    â† Back
                   </button>
                   {otpCountdown > 0 ? (
                     <span className="text-stone-400">Resend code in {otpCountdown}s</span>

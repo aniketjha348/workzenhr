@@ -1,11 +1,12 @@
 import { Button } from "@/components/ui/button"
 import { Reveal } from "@/components/hrms/primitives"
+import { scrollToSection } from "./scroll"
 
 const STATUTORY_ROWS = [
   {
     label: "EPF & EPS",
     rate: "12% + 12%",
-    detail: "12% employee deduction on basic pay up to ₹15,000, with employer splits across EPS, EDLI, and admin charges.",
+    detail: "12% employee deduction on capped basic pay (₹15,000; ₹25,000 from Oct 2026), with employer splits across EPS, EPF, EDLI and admin charges.",
   },
   {
     label: "ESIC",
@@ -20,11 +21,11 @@ const STATUTORY_ROWS = [
   {
     label: "TDS (FY 2026-27)",
     rate: "New & Old",
-    detail: "Full-year income tax calculation for both New and Old regimes, including §87A rebate, surcharge, and 4% cess.",
+    detail: "Full-year income tax calculation for both New and Old regimes, including §87A rebate, surcharge and 4% cess. FY 2026-27 slabs follow FY 2025-26 pending the Finance Act 2026.",
   },
 ] as const
 
-export function HomeCompliancePreview({ navigate }: { navigate: (to: string) => void }) {
+export function HomeCompliancePreview() {
   return (
     <section aria-labelledby="home-compliance-heading" className="border-t border-stone-200 bg-stone-50/50 py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -41,13 +42,13 @@ export function HomeCompliancePreview({ navigate }: { navigate: (to: string) => 
               <Button
                 variant="outline"
                 className="border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
-                onClick={() => navigate("/compliance")}
+                onClick={() => scrollToSection("compliance")}
               >
                 See compliance details
               </Button>
             </div>
             <p className="mt-4 text-xs text-stone-500">
-              Rates reflect FY 2026-27 notifications. Last reviewed 23 Nov 2026. Verify against the latest EPFO/ESIC circulars before go-live.
+              Rates reflect the FY 2026-27 rule set, including the EPF ceiling revision effective Oct 2026. TDS slabs follow FY 2025-26 pending the Finance Act 2026. Last reviewed 23 Nov 2026. Verify against the latest EPFO/ESIC circulars before go-live.
             </p>
           </div>
 

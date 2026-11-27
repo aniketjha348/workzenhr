@@ -13,9 +13,10 @@ export const metadata = pageMetadata({
 
 export default async function Page() {
   const h = await headers()
-  const { kind } = classifyHost(h.get(HOST_HEADER) ?? h.get("host"))
+  const host = h.get(HOST_HEADER) ?? h.get("host") ?? undefined
+  const { kind } = classifyHost(host)
   if (kind !== "admin" && kind !== "tenant") {
     notFound()
   }
-  return <AppRoot initialSection="login" />
+  return <AppRoot initialSection="login" serverHost={host} />
 }

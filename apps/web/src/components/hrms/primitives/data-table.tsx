@@ -60,7 +60,7 @@ function isInteractiveTarget(target: EventTarget | null, currentTarget: EventTar
   return Boolean(interactive && interactive !== currentTarget)
 }
 
-export function DataTable<T extends { id?: string }>({ columns, rows, loading, error, onRetry, searchKeys, filters, pageSize = 10, toolbar, onRowClick, server, emptyTitle = "Nothing here yet", emptyDescription, emptyAction }: {
+export function DataTable<T extends { id?: string }>({ columns, rows, loading, error, onRetry, searchKeys, filters, pageSize = 10, toolbar, onRowClick, searchLabel = "Search table", rowAriaLabel, server, emptyTitle = "Nothing here yet", emptyDescription, emptyAction }: {
   columns: Column<T>[]
   rows: T[]
   loading?: boolean
@@ -71,6 +71,10 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
   pageSize?: number
   toolbar?: ReactNode
   onRowClick?: (row: T) => void
+  /** Accessible name for the search input; pass a distinct name when a page has multiple tables. */
+  searchLabel?: string
+  /** Accessible name for a clickable row. Defaults to the first cell's text. */
+  rowAriaLabel?: (row: T) => string
   /** When present the caller owns filtering/paging; rows are already one page. */
   server?: ServerTableControl
   emptyTitle?: string
@@ -149,7 +153,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
                   onChange={(e) => doSearch(e.target.value)}
                   placeholder="Search…"
                   className={cn("h-9 border-border bg-card pl-8", activeSearch && "pr-8")}
-                  aria-label="Search table"
+                  aria-label={searchLabel}
                 />
                 {activeSearch && (
                   <button
@@ -236,6 +240,8 @@ export function DataTable<T extends { id?: string }>({ columns, rows, loading, e
                   <TableRow
                     key={row.id || i}
                     tabIndex={onRowClick ? 0 : undefined}
+                    role={onRowClick ? "button" : undefined}
+                    aria-label={onRowClick ? (rowAriaLabel ? rowAriaLabel(row) : "Open record") : undefined}
                     data-clickable={onRowClick ? "true" : undefined}
                     className={cn("border-border/60", onRowClick && "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
                     onClick={onRowClick ? (e) => {

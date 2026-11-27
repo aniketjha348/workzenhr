@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { api, mutate, downloadViaApi, ApiClientError } from "@/lib/client/api"
 import { fmtDate } from "@/lib/client/format"
 import { PageHeader, StatusBadge, DataTable, EmployeeAvatar, ConfirmDialog, StatCard, type Column } from "@/components/hrms/primitives"
-import { Plus, Download, Upload, Trash2, Users } from "lucide-react"
+import { Plus, Download, Upload, UserMinus, Users } from "lucide-react"
 import { EmployeeFormDialog } from "./tenant-employees/employee-form-dialog"
 import { ImportDialog } from "./tenant-employees/import-dialog"
 import { STATUSES, type EmployeeRow } from "./tenant-employees/types"
@@ -142,8 +142,8 @@ export function EmployeeListPage({ onOpen }: { onOpen: (id: string) => void }) {
     { key: "email", header: "Contact", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{r.email || "—"}</span> },
     { key: "actions", header: "", render: (r) => canDelete ? (
       <div className="flex justify-end">
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={(ev) => { ev.stopPropagation(); setDeleteTarget(r) }} aria-label={`Delete ${r.firstName}`}>
-          <Trash2 className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-stone-400 hover:text-rose-600" onClick={(ev) => { ev.stopPropagation(); setDeleteTarget(r) }} aria-label={`Exit ${r.firstName} ${r.lastName}`} title={`Exit ${r.firstName} ${r.lastName}`}>
+          <UserMinus className="h-3.5 w-3.5" />
         </Button>
       </div>
     ) : null, className: "text-right" },
@@ -160,7 +160,7 @@ export function EmployeeListPage({ onOpen }: { onOpen: (id: string) => void }) {
             {canWrite && <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setImportOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Import CSV</Button>}
             {canExport && <Button variant="outline" size="sm" className="border-stone-200" onClick={() => downloadViaApi("/api/v1/tenant/employees/export", "employees.csv")
               .catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Export failed"))}><Download className="mr-1.5 h-4 w-4" />Export</Button>}
-            {canWrite && <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add employee</Button>}
+            {canWrite && <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add employee</Button>}
           </div>
         ) : undefined}
       />

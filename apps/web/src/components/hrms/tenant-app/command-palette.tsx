@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Search, X } from "lucide-react"
+import { Search, User, X } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import { api } from "@/lib/client/api"
 import { cn } from "@/lib/utils"
 
 export interface CommandItem {
@@ -12,29 +13,74 @@ export interface CommandItem {
   icon: LucideIcon
 }
 
-export function CommandPalette({ open, onClose, items, onSelect }: {
+interface EmployeeOption {
+  id: string
+  firstName: string
+  lastName: string
+  employeeCode: string
+}
+
+export function CommandPalette({ open, onClose, items, onSelect, canSearchEmployees = false }: {
   open: boolean
   onClose: () => void
   items: CommandItem[]
   onSelect: (key: string) => void
+  canSearchEmployees?: boolean
 }) {
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
+  const [empResults, setEmpResults] = useState<CommandItem[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (!open) { queueMicrotask(() => { setQuery(""); setActive(0) }); return }
+    if (!open) { queueMicrotask(() => { setQuery(""); setActive(0); setEmpResults([]) }); return }
+    const trigger = document.activeElement as HTMLElement | null
     inputRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); return }
+      if (e.key !== "Tab") return
+      const dialog = document.querySelector<HTMLElement>("[role='dialog'][aria-label='Search workspace']")
+      const focusables = dialog?.querySelectorAll<HTMLElement>("button, a[href], input, [tabindex]:not([tabindex='-1'])")
+      if (!focusables || focusables.length === 0) return
+      const first = focusables[0], last = focusables[focusables.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    return () => { window.removeEventListener("keydown", onKey); trigger?.focus?.() }
   }, [open, onClose])
+
+  useEffect(() => {
+    if (!open || !canSearchEmployees) return
+    const q = query.trim()
+    if (q.length < 2) {
+      queueMicrotask(() => setEmpResults([]))
+      return
+    }
+    let cancelled = false
+    const timer = setTimeout(() => {
+      api<{ employees: EmployeeOption[] }>(`/api/v1/tenant/employees/options?q=${encodeURIComponent(q)}&limit=5`)
+        .then((res) => {
+          if (cancelled) return
+          setEmpResults((res.employees || []).map((e) => ({
+            key: `employees/${e.id}`,
+            label: `${e.firstName} ${e.lastName}`,
+            group: `Employee · ${e.employeeCode}`,
+            icon: User,
+          })))
+        })
+        .catch(() => { if (!cancelled) setEmpResults([]) })
+    }, 200)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [open, query, canSearchEmployees])
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return items.slice(0, 8)
-    return items.filter((i) => `${i.label} ${i.group}`.toLowerCase().includes(q)).slice(0, 8)
-  }, [items, query])
+    const navMatches = !q
+      ? items.slice(0, 12)
+      : items.filter((i) => `${i.label} ${i.group}`.toLowerCase().includes(q)).slice(0, 8)
+    return [...navMatches, ...empResults]
+  }, [items, query, empResults])
 
   const select = (key: string) => { onSelect(key); onClose() }
   const onInputKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -64,7 +110,7 @@ export function CommandPalette({ open, onClose, items, onSelect }: {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0) }}
             onKeyDown={onInputKey}
-            placeholder="Search pages..."
+            placeholder={canSearchEmployees ? "Search pages or employees..." : "Search pages..."}
             aria-label="Search workspace"
             aria-activedescendant={results[active] ? `command-item-${results[active].key}` : undefined}
             role="combobox"

@@ -10,7 +10,6 @@ export function PricingSection({
   setBillingCycle,
   openDemo,
 }: {
-  navigate: (to: string) => void
   billingCycle: "monthly" | "annual"
   setBillingCycle: React.Dispatch<React.SetStateAction<"monthly" | "annual">>
   openDemo: () => void
@@ -28,7 +27,7 @@ export function PricingSection({
   ]
 
   return (
-    <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-20 pt-14 pb-10 sm:pt-16">
+    <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-36 pt-14 pb-10 sm:pt-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           id="pricing-heading"
@@ -53,7 +52,7 @@ export function PricingSection({
             onClick={() => setBillingCycle((c) => (c === "monthly" ? "annual" : "monthly"))}
             className={cn(
               "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-              billingCycle === "annual" ? "bg-emerald-800" : "bg-stone-300"
+              billingCycle === "annual" ? "bg-[#205f50]" : "bg-stone-300"
             )}
           >
             <span
@@ -82,12 +81,15 @@ export function PricingSection({
               <div
                 key={plan.key}
                 className={cn(
-                  "flex flex-col rounded-xl border bg-white p-6 transition-colors",
+                  "relative flex flex-col overflow-hidden rounded-2xl border bg-white p-6 transition-all",
                   plan.popular
-                    ? "border-emerald-700 ring-1 ring-emerald-700/25 shadow-[0_16px_40px_-24px_rgba(6,78,59,0.28)]"
+                    ? "border-emerald-700 ring-1 ring-emerald-700/25 shadow-[0_20px_48px_-24px_rgba(6,78,59,0.34)]"
                     : "border-stone-200 hover:border-stone-300"
                 )}
               >
+                {plan.popular && (
+                  <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 via-[#205f50] to-emerald-600" />
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-semibold text-stone-900">{plan.name}</h3>
                   {plan.popular && (
@@ -122,35 +124,40 @@ export function PricingSection({
                   ))}
                 </ul>
 
-                {billingCycle === "annual" && price > 0 ? (
-                  <button
-                    type="button"
-                    onClick={openDemo}
-                    className={cn(
-                      "mt-6 inline-flex h-10 w-full items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                      plan.popular
-                        ? "bg-emerald-800 text-white hover:bg-emerald-900"
-                        : "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
-                    )}
-                  >
-                    Contact for annual plan
-                  </button>
-                ) : (
-                  <Link
-                    href={`/signup?plan=${plan.key}`}
-                    className={cn(
-                      "mt-6 inline-flex h-10 w-full items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
-                      plan.popular
-                        ? "bg-emerald-800 text-white hover:bg-emerald-900"
-                        : "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
-                    )}
-                  >
-                    {plan.cta}
-                  </Link>
-                )}
+                <Link
+                  href={`/signup?plan=${plan.key}`}
+                  className={cn(
+                    "mt-6 inline-flex h-10 w-full items-center justify-center rounded-full text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
+                    plan.popular
+                      ? "marketing-primary bg-[#205f50] text-white hover:bg-[#174b3f]"
+                      : "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
+                  )}
+                >
+                  {plan.cta}
+                </Link>
               </div>
             )
           })}
+        </div>
+
+        {/* Custom / Enterprise Plan Banner */}
+        <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-6 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-semibold text-stone-900">Custom plan</h3>
+              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-stone-700">Tailored modules &amp; billing</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-stone-600">
+              Need a custom module bundle, 250+ employees, or direct invoice billing above the ₹1,00,000 online checkout limit? Our team configures custom plans directly for your workspace.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openDemo}
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-stone-300 bg-white px-5 text-xs font-semibold text-stone-900 transition-colors hover:bg-stone-50"
+          >
+            Request custom plan
+          </button>
         </div>
 
         {/* Clean Interactive Team Size Cost Estimator */}
@@ -174,7 +181,7 @@ export function PricingSection({
             aria-label="Estimated employee headcount"
             className="mt-4 h-2 w-full cursor-pointer accent-emerald-800"
           />
-          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-stone-100 pt-4 text-xs sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 border-t border-stone-100 pt-4 text-xs sm:grid-cols-3">
             {PRICING_PLANS.map((p) => {
               const rate = billingCycle === "annual" ? p.annual : p.monthly
               const isStarterOver = p.key === "STARTER" && headcount > 10
@@ -189,33 +196,54 @@ export function PricingSection({
               )
             })}
           </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
+            <p className="text-xs text-stone-500">
+              {headcount <= 10 ? "Your team qualifies for the free Starter plan." : `Recommended for ${headcount} employees: Professional or Business.`}
+            </p>
+            <div className="flex items-center gap-2">
+              <Link
+                href={headcount <= 10 ? "/signup?plan=STARTER" : "/signup?plan=PROFESSIONAL"}
+                className="marketing-primary inline-flex h-9 items-center justify-center rounded-full bg-[#205f50] px-4 text-xs font-medium text-white hover:bg-[#174b3f]"
+              >
+                Create your workspace
+              </Link>
+              <button
+                type="button"
+                onClick={openDemo}
+                className="inline-flex h-9 items-center justify-center rounded-full border border-stone-300 bg-white px-4 text-xs font-medium text-stone-800 hover:bg-stone-50"
+              >
+                Talk to sales
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Module Composition — 4x2 Balanced Hairline Grid */}
-        <div className="mt-14 border-t border-stone-200 pt-10">
-          <div className="max-w-2xl">
-            <h2 className="text-lg font-semibold text-stone-900">Every plan is a bundle of modules</h2>
-            <p className="mt-1 text-sm text-stone-600">
-              Each module has a transparent per-employee price. A plan costs the exact sum of its modules — no hidden tiers or paywalled basics.
-              {billingCycle === "annual" && " Prices below show the annual-equivalent monthly rate (annual price ÷ 12)."}
-            </p>
-          </div>
-          <div className="mt-7 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Module Composition — Collapsible so pricing stays visual & scannable */}
+        <details className="mt-10 rounded-xl border border-stone-200 bg-white p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-stone-900">
+            <span>See per-module pricing breakdown ({allModules.length} modules)</span>
+            <span className="text-xs font-medium text-emerald-800">Expand</span>
+          </summary>
+          <p className="mt-2 text-xs text-stone-600">
+            Each module has a transparent per-employee price.
+            {billingCycle === "annual" && " Prices below show the annual-equivalent monthly rate (annual price ÷ 12)."}
+          </p>
+          <div className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
             {allModules.map((m) => (
-              <div key={m.key} className="border-t border-stone-200 pt-4">
+              <div key={m.key} className="border-t border-stone-200 pt-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-stone-900">{m.name}</p>
+                  <p className="text-xs font-semibold text-stone-900">{m.name}</p>
                   <p className="shrink-0 font-mono text-xs font-semibold text-emerald-800">
                     {m.priceMonthly === 0
                       ? "Included"
-                      : `₹${billingCycle === "annual" ? (m.priceMonthly * 10 / 12).toFixed(2) : m.priceMonthly}/emp`}
+                      : `₹${billingCycle === "annual" ? ((m.priceMonthly * 10 / 12) % 1 === 0 ? m.priceMonthly * 10 / 12 : (m.priceMonthly * 10 / 12).toFixed(2)) : m.priceMonthly}/emp`}
                   </p>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{m.tagline}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-stone-600">{m.tagline}</p>
               </div>
             ))}
           </div>
-        </div>
+        </details>
 
         <div className="mt-10 grid gap-4 border-t border-stone-200 pt-8 text-xs text-stone-600 sm:grid-cols-3">
           <p><strong className="text-stone-900">No setup fee.</strong> Create a workspace and invite your team without a services invoice.</p>

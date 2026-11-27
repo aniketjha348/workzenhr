@@ -9,13 +9,13 @@ import dynamic from "next/dynamic"
 import { useSessionStore } from "@/components/hrms/app-root"
 import { tenantHost, hostUrl, hostSubPath } from "@/lib/host"
 import { can, permissionsFor, ROLE_LABELS } from "@/lib/rbac"
-import { useApi, mutate } from "@/lib/client/api"
+import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { Permission } from "@/lib/rbac"
 import {
   LayoutDashboard, Users, UsersRound, Network, CalendarCheck, PlaneTakeoff, Wallet, UserSearch, Target,
-  Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, UserCircle, CreditCard, Lock, ChevronRight,
+  Megaphone, FolderOpen, BarChart3, Settings as SettingsIcon, ScrollText, UserCircle, CreditCard, Lock, Menu,
 } from "lucide-react"
 import { toast } from "sonner"
 import { PageChunk } from "./tenant-app/page-chunk"
@@ -119,9 +119,12 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   }, [base])
 
   const go = (r: string) => {
-    const target = r === "dashboard" ? base : `${base}/${r}`
-    window.location.assign(`#${target}`)
-    setRoute(target.slice(base.length + 1) || "dashboard")
+    // Route through the app router so a real subdomain keeps a clean pathname
+    // (/employees) instead of writing a legacy virtual-host hash. The router
+    // falls back to a hash only on the apex/www host.
+    const path = r === "dashboard" ? "/" : `/${r}`
+    navigate(path)
+    setRoute(r === "dashboard" ? "dashboard" : r)
     setSidebarOpen(false)
     setNotifOpen(false)
   }
@@ -151,6 +154,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
   // Employees see their own payslips under the payroll permission, not payroll admin.
   const navLabel = (item: { key: string; label: string }) => (item.key === "payroll" && user?.role === "EMPLOYEE" ? "My payslips" : item.label)
   const pageTitle = PAGE_TITLES[effectivePage] || navLabel(visibleNav.find((n) => n.key === effectivePage) || { key: effectivePage, label: "Dashboard" })
+  void pageTitle
 
   // Plan-module gating: modules not in the tenant's plan render locked and
   // deep-linking to them shows an upgrade notice (the API enforces the same).
@@ -181,17 +185,27 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
     try {
       await mutate("/api/v1/tenant/notifications", "PATCH", { all: true })
       refreshNotifs()
-    } catch { /* noop */ }
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "Couldn't mark notifications as read")
+    }
   }
+
+  const mobileQuickKeys = user?.role === "EMPLOYEE"
+    ? ["ess", "attendance", "leave", "payroll"]
+    : ["dashboard", "attendance", "leave", "payroll", "employees"]
+  const mobileBottomNav = mobileQuickKeys
+    .map((k) => visibleNav.find((n) => n.key === k))
+    .filter((n): n is NonNullable<typeof n> => Boolean(n))
+    .slice(0, 4)
 
   if (!user || !tenant) return null
 
   return (
-    <div className="min-h-screen bg-white text-stone-900">
+    <div className="min-h-screen bg-background text-foreground">
       <button
         type="button"
         onClick={() => mainRef.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-lg focus:ring-2 focus:ring-emerald-500"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"
       >
         Skip to main content
       </button>
@@ -215,33 +229,35 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
       <div className="flex">
         {/* sidebar */}
         <aside ref={sidebarRef} className={cn(
-          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-stone-200 bg-white transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
+          "fixed inset-y-14 left-0 z-20 w-56 shrink-0 overflow-y-auto border-r border-border bg-card transition-[transform,visibility] lg:static lg:inset-auto lg:h-[calc(100vh-56px)] lg:translate-x-0 lg:visible",
           sidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
         )}>
           <nav className="p-3" aria-label="HRMS navigation">
             {groups.map((g) => (
               <div key={g} className="mb-4">
-                <p className="px-3 pb-1.5 text-[11px] font-medium text-stone-500">{g}</p>
+                <p className="px-3 pb-1.5 text-[11px] font-medium text-muted-foreground">{g}</p>
                 {visibleNav.filter((n) => n.group === g).map((item) => {
                   const locked = lockedModule(item.key) !== null
-                  const Icon = locked ? Lock : item.icon
+                  const Icon = item.icon
+                  const isActive = !locked && (pageKey === item.key || (pageKey === "dashboard" && item.key === "ess" && user.role === "EMPLOYEE"))
                   return (
                     <button
                       key={item.key}
                       onClick={() => { if (!openLocked(item.key)) go(item.key) }}
-                      aria-current={(pageKey === item.key || (pageKey === "dashboard" && item.key === "ess" && user.role === "EMPLOYEE")) ? "page" : undefined}
+                      aria-current={isActive ? "page" : undefined}
                       className={cn(
                         "mb-0.5 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors max-lg:py-3",
                         locked
-                          ? "text-stone-400 hover:bg-stone-50"
-                          : (pageKey === item.key || (pageKey === "dashboard" && item.key === "ess" && user.role === "EMPLOYEE"))
-                            ? "bg-emerald-50 font-medium text-emerald-700"
-                            : "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
+                          ? "text-muted-foreground/70 hover:bg-muted/60"
+                          : isActive
+                            ? "bg-primary/10 font-medium text-primary"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                       title={locked ? "Not in your plan — click to see upgrade options" : undefined}
                     >
-                      <Icon className="h-4 w-4" />
-                      {navLabel(item)}
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate text-left">{navLabel(item)}</span>
+                      {locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />}
                     </button>
                   )
                 })}
@@ -251,13 +267,7 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
         </aside>
         {sidebarOpen && <div className="fixed inset-14 z-10 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
-        <main ref={mainRef} id="main-content" className="min-w-0 flex-1 p-4 lg:p-6" tabIndex={-1}>
-          {/* breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-stone-500">
-            <button onClick={() => go("dashboard")} className="hover:text-stone-900">Workspace</button>
-            <ChevronRight className="h-3 w-3 text-stone-300" aria-hidden />
-            <span className="font-medium text-stone-700">{pageTitle}</span>
-          </nav>
+        <main ref={mainRef} id="main-content" className="min-w-0 flex-1 p-4 pb-20 lg:p-6 lg:pb-6" tabIndex={-1}>
           {/* ESS payslip deep-links are never plan-gated: employees keep access
               to their own historical payslips even after a downgrade. */}
           {(effectivePage === "payroll" && param.startsWith("payslip/")) || !lockedModule(effectivePage) ? (
@@ -293,9 +303,57 @@ export default function TenantApp({ navigate }: { navigate: (to: string) => void
       <CommandPalette
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        items={visibleNav.map((n) => ({ key: n.key, label: navLabel(n), group: n.group, icon: n.icon }))}
+        items={visibleNav.filter((n) => !lockedModule(n.key)).map((n) => ({ key: n.key, label: navLabel(n), group: n.group, icon: n.icon }))}
+        canSearchEmployees={perms.has("employees:read")}
         onSelect={(key) => go(key)}
       />
+
+      {/* Mobile bottom navigation bar (web on phone) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-card/95 px-1 backdrop-blur-md lg:hidden"
+      >
+        {mobileBottomNav.map((item) => {
+          const locked = lockedModule(item.key) !== null
+          const Icon = item.icon
+          const isActive = !locked && (effectivePage === item.key || (pageKey === "dashboard" && item.key === "ess" && user.role === "EMPLOYEE"))
+          const shortLabel = item.key === "ess" ? "Home" : item.key === "payroll" && user.role === "EMPLOYEE" ? "Payslips" : item.label
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => { if (!openLocked(item.key)) go(item.key) }}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[11px] font-medium transition-colors",
+                locked
+                  ? "text-muted-foreground/60"
+                  : isActive
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span className="relative">
+                <Icon className="h-5 w-5" aria-hidden />
+                {locked && <Lock className="absolute -right-1.5 -top-1 h-2.5 w-2.5" aria-hidden />}
+              </span>
+              <span className="truncate">{shortLabel}</span>
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((v) => !v)}
+          aria-expanded={sidebarOpen}
+          className={cn(
+            "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[11px] font-medium transition-colors",
+            sidebarOpen ? "text-primary" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Menu className="h-5 w-5" aria-hidden />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   )
 }

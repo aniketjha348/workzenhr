@@ -34,7 +34,18 @@ export function SettingsPage() {
   if (loading && !form) return <LoadingRows rows={6} />
   if (error || !form || !data) return <div className="p-6"><EmptyState title={error || "Failed to load"} /></div>
 
+  const hours = Number(form.workHoursPerDay)
+  const lat = form.geoLat ? Number(form.geoLat) : null
+  const lng = form.geoLng ? Number(form.geoLng) : null
+  const radius = form.geoRadius ? Number(form.geoRadius) : null
+  const invalid =
+    !Number.isFinite(hours) || hours <= 0 || hours > 24 ||
+    (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
+    (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) ||
+    (radius !== null && (!Number.isFinite(radius) || radius <= 0))
+
   const save = async () => {
+    if (invalid) return
     setSaving(true)
     try {
       const legacy = form.geoLat && form.geoLng && form.geoRadius
@@ -64,8 +75,8 @@ export function SettingsPage() {
       <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
         <div className="space-y-1"><Label htmlFor="org-name">Organization name</Label><Input id="org-name" value={form.orgName} onChange={(e) => setForm({ ...form, orgName: e.target.value })} className="border-stone-200" /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1"><Label>Employee code prefix</Label><Input value={form.employeeCodePrefix} onChange={(e) => setForm({ ...form, employeeCodePrefix: e.target.value.toUpperCase() })} className="border-stone-200" /></div>
-          <div className="space-y-1"><Label>Work hours / day</Label><Input type="number" value={form.workHoursPerDay} onChange={(e) => setForm({ ...form, workHoursPerDay: +e.target.value })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="emp-code-prefix">Employee code prefix</Label><Input id="emp-code-prefix" value={form.employeeCodePrefix} onChange={(e) => setForm({ ...form, employeeCodePrefix: e.target.value.toUpperCase() })} className="border-stone-200" /></div>
+          <div className="space-y-1"><Label htmlFor="work-hours">Work hours / day</Label><Input id="work-hours" type="number" min={1} max={24} aria-invalid={!Number.isFinite(hours) || hours <= 0 || hours > 24} value={form.workHoursPerDay} onChange={(e) => setForm({ ...form, workHoursPerDay: +e.target.value })} className="border-stone-200" /></div>
         </div>
         <div className="space-y-1">
           <Label>Fiscal year starts</Label>
@@ -93,10 +104,11 @@ export function SettingsPage() {
           <input type="checkbox" checked={form.requireSelfiePunch} onChange={(e) => setForm({ ...form, requireSelfiePunch: e.target.checked })} className="h-4 w-4 accent-emerald-700" />
         </label>
         <p className="text-xs text-stone-400">Selfies are stored with the attendance record and visible to the employee and their managers.</p>
+        {invalid && <p role="alert" className="text-xs font-medium text-rose-600">Enter valid work hours (1–24) and geofence values (latitude −90..90, longitude −180..180, radius &gt; 0).</p>}
         <div className="grid grid-cols-3 gap-3">
-          <div className="space-y-1"><Label>Office latitude</Label><Input value={form.geoLat} onChange={(e) => setForm({ ...form, geoLat: e.target.value })} className="border-stone-200" placeholder="12.9716" inputMode="decimal" /></div>
-          <div className="space-y-1"><Label>Office longitude</Label><Input value={form.geoLng} onChange={(e) => setForm({ ...form, geoLng: e.target.value })} className="border-stone-200" placeholder="77.5946" inputMode="decimal" /></div>
-          <div className="space-y-1"><Label>Radius (metres)</Label><Input value={form.geoRadius} onChange={(e) => setForm({ ...form, geoRadius: e.target.value })} className="border-stone-200" placeholder="200" inputMode="numeric" /></div>
+          <div className="space-y-1"><Label htmlFor="geo-lat">Office latitude</Label><Input id="geo-lat" value={form.geoLat} onChange={(e) => setForm({ ...form, geoLat: e.target.value })} className="border-stone-200" placeholder="12.9716" inputMode="decimal" /></div>
+          <div className="space-y-1"><Label htmlFor="geo-lng">Office longitude</Label><Input id="geo-lng" value={form.geoLng} onChange={(e) => setForm({ ...form, geoLng: e.target.value })} className="border-stone-200" placeholder="77.5946" inputMode="decimal" /></div>
+          <div className="space-y-1"><Label htmlFor="geo-radius">Radius (metres)</Label><Input id="geo-radius" value={form.geoRadius} onChange={(e) => setForm({ ...form, geoRadius: e.target.value })} className="border-stone-200" placeholder="200" inputMode="numeric" /></div>
         </div>
         <p className="text-xs text-stone-400">Main office geofence. When set, mobile punches are rejected outside this radius. Leave all three blank to disable geofencing.</p>
 
@@ -117,7 +129,7 @@ export function SettingsPage() {
           <code className="text-xs text-stone-500">{data.tenant.slug}.workzenhr.in</code>
         </div>
         <div className="flex justify-end">
-          <Button onClick={save} disabled={saving} className="bg-emerald-700 hover:bg-emerald-800">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>
+          <Button onClick={save} disabled={saving || invalid}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>
         </div>
       </div>
     </div>

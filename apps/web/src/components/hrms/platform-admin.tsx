@@ -70,7 +70,7 @@ export function PlatformUsersPage() {
       <PageHeader
         title="Platform users"
         description="Super admins, support agents and finance — identities separate from tenant users."
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add platform user</Button>}
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add platform user</Button>}
       />
       <DataTable columns={columns} rows={data?.users || []} loading={loading} error={error} onRetry={refresh}
         searchKeys={(r) => `${r.name} ${r.email} ${r.role}`} pageSize={10} emptyTitle="No platform users" />
@@ -184,7 +184,7 @@ export function PlatformSettingsPage() {
         <Switch aria-label="Maintenance mode" checked={form.maintenanceMode} onCheckedChange={(v) => setForm({ ...form, maintenanceMode: v })} />
       </div>
       <div className="flex justify-end">
-        <Button onClick={save} disabled={saving} className="bg-emerald-700 hover:bg-emerald-800">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>
+        <Button onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90">{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save settings</Button>
       </div>
     </div>
   )

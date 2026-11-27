@@ -43,6 +43,14 @@ export function SiteFooter() {
                   <li key={link.label}>
                     <Link
                       href={link.path}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                        document.getElementById(link.target)?.scrollIntoView({
+                          behavior: reduceMotion ? "auto" : "smooth",
+                          block: "start",
+                        })
+                      }}
                       className="rounded-sm hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                     >
                       {link.label}
@@ -130,7 +138,10 @@ export function SiteFooter() {
               <span>Prices in INR, excl. GST</span>
               <button
                 type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                onClick={() => window.scrollTo({
+                  top: 0,
+                  behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                })}
                 className="inline-flex items-center gap-1 rounded-sm transition-colors hover:text-stone-700"
               >
                 <ArrowUp className="h-3.5 w-3.5" /> Top

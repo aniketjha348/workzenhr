@@ -8,10 +8,10 @@ export function StatCard({ label, value, sub, icon, tone = "default", onClick }:
   label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: "default" | "positive" | "warning" | "danger"; onClick?: () => void
 }) {
   const tones = {
-    default: "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300",
-    positive: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
-    warning: "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
-    danger: "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+    default: "bg-surface-subtle text-muted-foreground",
+    positive: "bg-status-success-subtle text-status-success",
+    warning: "bg-status-warning-subtle text-status-warning",
+    danger: "bg-status-danger-subtle text-status-danger",
   }
   const content = (
     <CardContent className="flex items-start justify-between gap-3 p-4 sm:p-5">

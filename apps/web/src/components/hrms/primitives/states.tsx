@@ -22,9 +22,9 @@ export function EmptyState({ title, description, action, icon }: { title: string
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-center justify-center gap-3 rounded-lg border border-rose-200 bg-rose-50/60 px-6 py-12 text-center dark:border-rose-900/60 dark:bg-rose-950/30">
-      <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-      <p className="text-sm font-medium text-rose-900 dark:text-rose-200">{message}</p>
+    <div role="alert" className="flex flex-col items-center justify-center gap-3 rounded-lg border border-status-danger/30 bg-status-danger-subtle px-6 py-12 text-center">
+      <AlertTriangle className="h-5 w-5 text-status-danger" aria-hidden="true" />
+      <p className="text-sm font-medium text-status-danger">{message}</p>
       {onRetry && <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}
     </div>
   )

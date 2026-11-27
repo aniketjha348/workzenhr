@@ -65,7 +65,7 @@ export function AssignPlanDialog({ open, onOpenChange, onDone }: { open: boolean
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.tenantId || !form.planId} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Assign</Button>
+          <Button onClick={submit} disabled={working || !form.tenantId || !form.planId} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Assign</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

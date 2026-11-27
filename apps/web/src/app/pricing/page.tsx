@@ -6,6 +6,7 @@ export const metadata = pageMetadata({
   description:
     "Free core HR forever for up to 10 employees. Professional ₹45, Business ₹75 per employee/month. Annual billing gives two months free. No setup fee.",
   path: "/pricing",
+  noIndex: true,
 })
 
 export default function Page() {

@@ -90,7 +90,7 @@ export function ContactBillingDialog({
             </div>
             <Button
               type="button"
-              className="w-full bg-emerald-700 text-white hover:bg-emerald-800"
+              className="w-full"
               onClick={() => handleOpenChange(false)}
             >
               Done
@@ -147,7 +147,7 @@ export function ContactBillingDialog({
                 <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={submitting}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={submitting} className="bg-emerald-700 text-white hover:bg-emerald-800">
+                <Button type="submit" disabled={submitting}>
                   {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}
                   Submit request
                 </Button>

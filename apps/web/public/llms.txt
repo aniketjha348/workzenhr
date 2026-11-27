@@ -9,7 +9,7 @@
 - **Target market:** Indian organizations (startups to enterprises)
 - **Deployment:** Cloud SaaS (workzenhr.in), also self-hostable via Docker
 - **Website:** https://workzenhr.in
-- **Pricing:** Free Starter (up to 10 employees), Professional ₹45/employee/month, Business ₹75/employee/month, Enterprise ₹99/employee/month
+- **Pricing:** Free Starter (up to 10 employees), Professional ₹45/employee/month, Business ₹75/employee/month
 - **Annual billing:** 10x monthly (2 months free)
 
 ## Key Features
@@ -34,13 +34,12 @@
 | Starter | ₹0 (free, up to 10 employees) | Core HR, Attendance, Leave, Documents, ESS |
 | Professional | ₹45 | + Payroll & Compliance, Shifts & Overtime, Reports & Audit |
 | Business | ₹75 | + Recruitment ATS, Performance & OKRs |
-| Enterprise | ₹99 | + SSO/SCIM, Dedicated Success Manager, 99.9% SLA |
 
 Modules are individually priced and composable. Annual billing = 10x monthly (2 months free).
 
 ## Indian Payroll Compliance
 
-- **EPF:** Employee 12% on capped wage (₹15,000 ceiling), Employer 12% (EPS 8.33% + EPF 3.67% + EDLI 0.5% + admin 0.5%)
+- **EPF:** Employee 12% on capped wage (₹15,000; ₹25,000 from Oct 2026), Employer 12% (EPS 8.33% + EPF 3.67% + EDLI 0.5% + admin 0.5%)
 - **ESI:** 0.75% employee / 3.25% employer, wage ceiling ₹21,000 (₹25,000 for persons with disability)
 - **Professional Tax:** State-specific slabs for 14 states (Karnataka, Maharashtra, West Bengal, AP, Telangana, Gujarat, MP, Odisha, Assam, Bihar, Jharkhand, Punjab, Rajasthan, Uttarakhand). Maharashtra February override ₹300.
 - **TDS:** NEW regime (Finance Act 2025) + OLD regime. Standard deduction ₹75,000 (NEW) / ₹50,000 (OLD). Section 87A rebate. Surcharge with marginal relief. 4% cess.
@@ -94,7 +93,7 @@ Q: Is data isolated between companies?
 A: Yes. Each organization gets an isolated workspace at {slug}.workzenhr.in. Tenant identity is resolved server-side from the authenticated session. Every database record carries a tenant scope.
 
 Q: What is the pricing model?
-A: Module-based. Each module (Payroll ₹25, Shifts ₹10, Reports ₹10, Recruitment ₹15, Performance ₹15, SSO ₹10, Care ₹14) has a per-employee/month price. Plans are bundles priced at the sum of their modules. Starter is free.
+A: Module-based. Each module (Payroll ₹25, Shifts ₹10, Reports ₹10, Recruitment ₹15, Performance ₹15) has a per-employee/month price. Plans are bundles priced at the sum of their modules. Starter is free.
 
 Q: Does WorkZenHR support mobile?
 A: Yes. Employee self-service is available on web and mobile (React Native). Mobile GPS attendance punch is supported.

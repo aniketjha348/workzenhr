@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { mutate, ApiClientError } from "@/lib/client/api"
+import { localDateInput } from "@/lib/client/format"
 import { Loader2 } from "lucide-react"
 
 const STATUSES = ["PRESENT", "HALF_DAY", "LATE", "ABSENT"] as const
@@ -19,11 +20,14 @@ export function CorrectionDialog({ open, onOpenChange, onDone }: {
   onOpenChange: (v: boolean) => void
   onDone: () => void
 }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDateInput()
   const [form, setForm] = useState({ date: today, requestedStatus: "PRESENT", requestedCheckIn: "", requestedCheckOut: "", reason: "" })
   const [working, setWorking] = useState(false)
+  const timeError = Boolean(form.requestedCheckIn && form.requestedCheckOut && form.requestedCheckIn > form.requestedCheckOut)
+  const statusError = form.requestedStatus === "ABSENT" && Boolean(form.requestedCheckIn || form.requestedCheckOut)
 
   const submit = async () => {
+    if (timeError || statusError) return
     setWorking(true)
     try {
       const res = await mutate<{ message?: string }>("/api/v1/tenant/attendance/corrections", "POST", {
@@ -36,7 +40,7 @@ export function CorrectionDialog({ open, onOpenChange, onDone }: {
       toast.success(res?.message || "Correction request submitted")
       onOpenChange(false)
       onDone()
-      setForm({ date: today, requestedStatus: "PRESENT", requestedCheckIn: "", requestedCheckOut: "", reason: "" })
+      setForm({ date: localDateInput(), requestedStatus: "PRESENT", requestedCheckIn: "", requestedCheckOut: "", reason: "" })
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.message : "Failed to submit correction")
     } finally {
@@ -64,6 +68,11 @@ export function CorrectionDialog({ open, onOpenChange, onDone }: {
               </Select>
             </div>
           </div>
+          {(timeError || statusError) && (
+            <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {timeError ? "Check-out must be after check-in." : "An ABSENT request should not include check-in or check-out times."}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="corr-in">Check-in (HH:MM)</Label>
@@ -81,7 +90,7 @@ export function CorrectionDialog({ open, onOpenChange, onDone }: {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.date || form.reason.trim().length < 5} className="bg-emerald-700 hover:bg-emerald-800">
+          <Button onClick={submit} disabled={working || !form.date || form.reason.trim().length < 5 || timeError || statusError}>
             {working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Submit request
           </Button>
         </DialogFooter>

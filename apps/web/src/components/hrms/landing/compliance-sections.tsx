@@ -1,12 +1,13 @@
-import { Check, Lock, Scale, ShieldCheck, Video } from "lucide-react"
+import { Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SectionHeading } from "./section-heading"
+import { scrollToSection } from "./scroll"
 
 const COMPLIANCE_ITEMS = [
   {
     title: "EPF & EPS",
     badge: "12% + 12%",
-    desc: "12% employee deduction on basic capped at ₹15,000, with employer split across EPS (8.33%), EDLI (0.5%), admin (0.5%), and EPF.",
+    desc: "12% employee deduction on capped basic pay (₹15,000; ₹25,000 from Oct 2026). Employer share is split across EPS (8.33%), EPF (3.67%), EDLI (0.5%) and admin (0.5%).",
   },
   {
     title: "ESIC",
@@ -21,7 +22,7 @@ const COMPLIANCE_ITEMS = [
   {
     title: "TDS (FY 2026-27)",
     badge: "New & Old",
-    desc: "Full-year tax projection with §87A ₹12L rebate under the New Regime, 80C/standard deduction under Old Regime, 4% cess, and marginal relief.",
+    desc: "Full-year tax projection with §87A ₹12L rebate under the New Regime, 80C/standard deduction under Old Regime, 4% cess, and marginal relief. FY 2026-27 slabs follow FY 2025-26 pending the Finance Act 2026.",
   },
   {
     title: "Gratuity Provisioning",
@@ -35,64 +36,24 @@ const COMPLIANCE_ITEMS = [
   },
 ] as const
 
-const GUARANTEES = [
-  {
-    icon: ShieldCheck,
-    title: "Effective-dated rule sets",
-    desc: "Every payroll run locks the exact statutory version in force, so historical payslips stay reproducible from the stored rule snapshot.",
-  },
-  {
-    icon: Scale,
-    title: "Automatic proration & LOP",
-    desc: "Loss of pay, half-day LOP, and mid-month joinings or exits adjust earned gross and statutory ceilings automatically.",
-  },
-  {
-    icon: Check,
-    title: "CTC vs deduction separation",
-    desc: "Employer contributions (EPS, EDLI, employer ESI, gratuity provision) are tracked separately from employee take-home deductions.",
-  },
-] as const
-
 export function FullComplianceSection({
   navigate,
-  openDemo,
 }: {
   navigate?: (to: string) => void
-  openDemo: () => void
+  openDemo?: () => void
 }) {
   return (
-    <section id="compliance" aria-labelledby="compliance-heading" className="scroll-mt-20 py-14 sm:py-16">
+    <section id="compliance" aria-labelledby="compliance-heading" className="scroll-mt-36 py-14 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Centered Hero Header */}
         <div className="mx-auto max-w-3xl text-center">
           <SectionHeading
             id="compliance-heading"
             align="center"
+            eyebrow="Statutory compliance"
             title="Indian statutory payroll, versioned with a full audit trail"
             description="EPF, ESIC, professional tax, TDS, gratuity and LWF are managed as configuration — never hardcoded rates. Every payroll run traces back to the exact rule set in force."
           />
-          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            {navigate && (
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => navigate("/signup?plan=STARTER")}
-                className="h-11 bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
-              >
-                Create free workspace
-              </Button>
-            )}
-            <Button
-              type="button"
-              size="lg"
-              variant="outline"
-              onClick={openDemo}
-              className="h-11 border-stone-300 bg-white px-6 text-[15px] text-stone-700 hover:bg-stone-50"
-            >
-              <Video className="mr-2 h-4 w-4 text-emerald-800" />
-              Request a demo
-            </Button>
-          </div>
         </div>
 
         {/* Browser-Framed Statutory Rules Preview */}
@@ -129,7 +90,7 @@ export function FullComplianceSection({
               Six statutory engines, configured per tenant
             </h2>
             <p className="mt-1.5 text-sm text-stone-600">
-              Defaults are pre-loaded for Indian FY 2026-27 rules and remain editable by your payroll admin. Verify rates against the latest EPFO/ESIC circulars before each payroll run.
+              Defaults are pre-loaded for Indian FY 2026-27 rules and remain editable by your payroll admin. Verify rates against the latest EPFO/ESIC circulars before each payroll run. Labour Welfare Fund is configured per state and stays disabled until your admin enables it.
             </p>
           </div>
 
@@ -148,18 +109,7 @@ export function FullComplianceSection({
           </div>
         </div>
 
-        {/* Auditability controls */}
-        <div className="mt-16 border-t border-stone-200 pt-12">
-          <div className="grid gap-8 sm:grid-cols-3">
-            {GUARANTEES.map((g) => (
-              <div key={g.title} className="border-t border-stone-200 pt-5">
-                <g.icon className="h-5 w-5 text-emerald-800" />
-                <h3 className="mt-3 text-sm font-semibold text-stone-900">{g.title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{g.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* Auditability controls removed to keep compliance visual-first */}
 
         {/* Green Closing CTA */}
         {navigate && (
@@ -174,17 +124,17 @@ export function FullComplianceSection({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate("/pricing")}
-                className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                onClick={() => scrollToSection("pricing")}
+                className="rounded-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
               >
                 View pricing
               </Button>
               <Button
                 type="button"
                 onClick={() => navigate("/signup?plan=STARTER")}
-                className="bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
+                className="rounded-full bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
               >
-                Create free workspace
+                Create your workspace
               </Button>
             </div>
           </div>

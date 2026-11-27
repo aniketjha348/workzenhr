@@ -120,7 +120,7 @@ export function WorkspaceFinder({ navigate }: { navigate: (to: string) => void }
                 <Button
                   type="button"
                   size="sm"
-                  className="shrink-0 bg-emerald-700 hover:bg-emerald-800"
+                  className="shrink-0 bg-primary hover:bg-primary/90"
                   onClick={() => navigate(hostUrl(tenantHost(foundTenant.slug), "/login"))}
                 >
                   Continue <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
@@ -132,7 +132,7 @@ export function WorkspaceFinder({ navigate }: { navigate: (to: string) => void }
           <Button
             type="submit"
             disabled={checking}
-            className="w-full bg-emerald-700 hover:bg-emerald-800"
+            className="w-full bg-primary hover:bg-primary/90"
           >
             <Search className="mr-2 h-4 w-4" />
             {checking ? "Checking workspace…" : "Find workspace"}

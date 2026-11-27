@@ -14,9 +14,6 @@ export type FeatureCard = {
   icon: LucideIcon
   title: string
   desc: string
-  screenshot?: string
-  screenshotAlt?: string
-  screenshotCaption?: string
   bullets: string[]
 }
 
@@ -25,18 +22,12 @@ export const LARGE_FEATURES: FeatureCard[] = [
     icon: Wallet,
     title: "Payroll engine",
     desc: "Run monthly payroll in a few clicks. WorkZenHR calculates PF, ESI, PT, TDS, and LOP proration, then generates itemised payslips.",
-    screenshot: "/screens/audit-run-detail.png",
-    screenshotAlt: "Payroll run detail with employee-wise gross, deductions and net pay",
-    screenshotCaption: "Payroll run detail · verify every payslip before approval",
     bullets: ["Draft, approve, and pay workflow", "LOP proration and mid-month joinings", "Line-by-line payslip verification"],
   },
   {
     icon: FileText,
     title: "Statutory compliance",
     desc: "Every payslip stores the exact tax and statutory rule set used that month, so finance teams can verify any past deduction.",
-    screenshot: "/screens/audit-payroll-rules.png",
-    screenshotAlt: "Versioned statutory payroll rules",
-    screenshotCaption: "Versioned statutory rules · EPF, ESI, PT, TDS",
     bullets: ["Versioned rule sets, never hardcoded rates", "EPF, ESIC, PT, TDS, Gratuity, and LWF", "Audit trail back to the exact rule version"],
   },
 ]

@@ -78,7 +78,7 @@ export function PerformancePage({ role, employeeId }: { role: string; employeeId
         breadcrumbs={["Grow", "Performance"]}
         actions={canManage && <div className="flex gap-2">
           <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setNewGoal(true)}><Plus className="mr-1.5 h-4 w-4" />Assign goal</Button>
-          <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setNewReview(true)}><Plus className="mr-1.5 h-4 w-4" />Start review</Button>
+          <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setNewReview(true)}><Plus className="mr-1.5 h-4 w-4" />Start review</Button>
         </div>}
       />
 

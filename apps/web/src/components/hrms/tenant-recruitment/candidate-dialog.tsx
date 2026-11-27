@@ -60,7 +60,7 @@ export function CandidateDialog({ open, onOpenChange, jobs, onDone }: { open: bo
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Cancel</Button>
-          <Button onClick={submit} disabled={working || !form.firstName || !form.lastName || !form.email} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}<UserSearch className="mr-2 h-4 w-4" />Add candidate</Button>
+          <Button onClick={submit} disabled={working || !form.firstName || !form.lastName || !form.email} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}<UserSearch className="mr-2 h-4 w-4" />Add candidate</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

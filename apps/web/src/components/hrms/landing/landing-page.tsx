@@ -1,43 +1,60 @@
 "use client"
 
-// WorkZen HR — Marketing landing page.
-// Orchestrates the section modules for the home page and the multi-page
-// `section` routes, keeping the shared nav, footer and demo dialog.
+// WorkZen HR — single-page marketing landing.
+// All marketing sections live on one scroll. Nav links are in-page anchors.
 
 import { useEffect, useState } from "react"
-import type { Session } from "@/components/hrms/app-root"
 import { SiteNav } from "./site-nav"
 import { SiteFooter } from "./site-footer"
 import { DemoDialog, useDemoDialog } from "./demo-dialog"
-import { HomeHero, PositioningBand, HomeFeatures } from "./home-sections"
-import { HomeCompliancePreview } from "./home-compliance-preview"
+import { HomeHero, PositioningBand } from "./home-sections"
 import { FullFeaturesSection } from "./feature-sections"
 import { FullComplianceSection } from "./compliance-sections"
-import { IntegrationsSection } from "./other-sections"
 import { PricingSection } from "./pricing-sections"
 import { FaqSection } from "./faq-section"
 import { FinalCta } from "./home-cta"
-import { OnboardingAndTrustSection } from "./onboarding-trust"
-import { MobileShowcaseSection } from "./mobile-showcase"
+import { ProblemSection, WorkflowSection, ProofSection } from "./story-sections"
 
 export default function LandingPage({
   navigate,
-  session,
-  section,
+  initialSection,
 }: {
   navigate: (to: string) => void
-  session: Session | null
-  section?: string
+  initialSection?: string | null
 }) {
   const [scrolled, setScrolled] = useState(false)
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly")
+  const [activeNav, setActiveNav] = useState<string | null>(null)
 
-  // Multi-page mode: render only the requested section, wrapped in the same nav/footer.
-  const singleSection = section && section !== "home" ? section : null
-  // Home is a true home page: hero, concise previews, proof and CTA only.
-  // Deep sections render only on their own route.
-  const visible = (id: string) => singleSection === id
-  const activeNav = singleSection
+  // Deep links (/features, /pricing, /faq, /compliance) scroll after this
+  // dynamically loaded surface has mounted, so the target section exists.
+  useEffect(() => {
+    if (!initialSection) return
+    const id = window.setTimeout(() => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      document.getElementById(initialSection)?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      })
+    }, 60)
+    return () => window.clearTimeout(id)
+  }, [initialSection])
+
+  useEffect(() => {
+    const ids = ["features", "compliance", "why", "pricing", "faq"]
+    const onScroll = () => {
+      const marker = window.scrollY + 160
+      let current: string | null = null
+      for (const id of ids) {
+        const el = document.getElementById(id)
+        if (el && el.offsetTop <= marker) current = id
+      }
+      setActiveNav(current)
+    }
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
 
   // Book a Live Demo modal states
   const demo = useDemoDialog()
@@ -60,7 +77,7 @@ export default function LandingPage({
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onScroll)
     }
-  }, [singleSection])
+  }, [])
 
   const openDemo = () => {
     setDemoSuccess(false)
@@ -68,7 +85,7 @@ export default function LandingPage({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-stone-900">
+    <div className="marketing-shell flex min-h-screen flex-col">
       {/* Skip to Content Accessibility Link — focuses main without touching the
           hash (the hash router would otherwise treat #main-content as a route). */}
       <a
@@ -77,7 +94,9 @@ export default function LandingPage({
           e.preventDefault()
           const el = document.getElementById("main-content")
           el?.focus()
-          el?.scrollIntoView()
+          el?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          })
         }}
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-stone-300 focus:bg-white focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-stone-900 focus:shadow-md"
       >
@@ -89,48 +108,35 @@ export default function LandingPage({
 
       {/* ---------------- MAIN CONTENT ---------------- */}
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        {/* ---------------- 2. HERO SECTION ---------------- */}
-        {!singleSection && <HomeHero navigate={navigate} openDemo={openDemo} />}
+        {/* 1. Hero + Dashboard Preview */}
+        <HomeHero navigate={navigate} openDemo={openDemo} />
 
-        {/* ---------------- 3. POSITIONING BAND (BUILT FOR TEAMS ACROSS) ---------------- */}
-        {!singleSection && <PositioningBand />}
+        {/* 2. Target Segments & Multi-tenant Trust */}
+        <PositioningBand />
 
-        {/* ---------------- 4. PRODUCT FEATURES (HOME PREVIEW) ---------------- */}
-        {!singleSection && <HomeFeatures navigate={navigate} />}
+        {/* 3. Problem → Connected Workflow */}
+        <ProblemSection openDemo={openDemo} />
+        <WorkflowSection openDemo={openDemo} />
 
-        {/* ---------------- 4B. PRODUCT FEATURES (FULL PAGE) ---------------- */}
-        {visible("features") && <FullFeaturesSection navigate={navigate} openDemo={openDemo} />}
+        {/* 4. Interactive Product Walkthrough & Modules (#features) */}
+        <FullFeaturesSection navigate={navigate} openDemo={openDemo} />
 
-        {/* ---------------- 6A. COMPLIANCE PREVIEW (HOME) ---------------- */}
-        {!singleSection && <HomeCompliancePreview navigate={navigate} />}
+        {/* 5. Indian Statutory Compliance (#compliance) */}
+        <FullComplianceSection navigate={navigate} openDemo={openDemo} />
 
-        {/* ---------------- 6B. COMPLIANCE & VERSIONED PAYSLIP (FULL PAGE) ---------------- */}
-        {visible("compliance") && <FullComplianceSection navigate={navigate} openDemo={openDemo} />}
+        {/* 6. Proof & Architecture (#why) */}
+        <ProofSection openDemo={openDemo} />
 
-        {/* ---------------- 8. ONBOARDING & SECURITY ARCHITECTURE ---------------- */}
-        {!singleSection && <OnboardingAndTrustSection navigate={navigate} />}
+        {/* 7. Transparent Pricing & Estimator (#pricing) */}
+        <PricingSection
+          billingCycle={billingCycle}
+          setBillingCycle={setBillingCycle}
+          openDemo={openDemo}
+        />
 
-        {/* ---------------- 8B. MOBILE ESS SHOWCASE ---------------- */}
-        {!singleSection && <MobileShowcaseSection navigate={navigate} />}
-
-        {/* ---------------- 10. TRANSPARENT PRICING ---------------- */}
-        {visible("pricing") && (
-          <PricingSection
-            navigate={navigate}
-            billingCycle={billingCycle}
-            setBillingCycle={setBillingCycle}
-            openDemo={openDemo}
-          />
-        )}
-
-        {/* ---------------- 11. FAQ ACCORDION ---------------- */}
-        {visible("faq") && <FaqSection openDemo={openDemo} />}
-
-        {/* ---------------- 9. INTEGRATIONS ON HOME ---------------- */}
-        {!singleSection && <IntegrationsSection openDemo={openDemo} />}
-
-        {/* ---------------- 10. FINAL CTA BAND ---------------- */}
-        {!singleSection && <FinalCta navigate={navigate} />}
+        {/* 8. FAQ (#faq) & Final CTA */}
+        <FaqSection openDemo={openDemo} />
+        <FinalCta openDemo={openDemo} />
       </main>
 
       {/* ---------------- 13. FOOTER ---------------- */}

@@ -1,6 +1,6 @@
 "use client"
 // Leave management — requests inbox, apply, balances, holidays view
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,8 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useApi, mutate, ApiClientError } from "@/lib/client/api"
 import { EmployeePicker } from "@/components/hrms/employee-picker"
 import { fmtDate } from "@/lib/client/format"
-import { PageHeader, StatCard, DataTable, EmployeeAvatar, ConfirmDialog, type Column } from "@/components/hrms/primitives"
-import { StatusPill } from "@/components/hrms/tenant-app"
+import { PageHeader, StatCard, StatusBadge, DataTable, EmployeeAvatar, ConfirmDialog, type Column } from "@/components/hrms/primitives"
 import { can } from "@/lib/rbac"
 import { PlaneTakeoff, Plus, Loader2, CalendarDays, CheckCircle2, XCircle } from "lucide-react"
 
@@ -60,16 +59,23 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
 
   // Deep links from the dashboard carry a request id: open its decision dialog
   // once the paged list has loaded, or fall back to highlighting the row.
+  const missedFocusRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!focusId || !data?.requests.length) return
+    if (!focusId || loading || !data?.requests) return
     const row = data.requests.find((r) => r.id === focusId)
-    if (!row) return
+    if (!row) {
+      if (missedFocusRef.current !== focusId) {
+        missedFocusRef.current = focusId
+        toast.info("That leave request is not on this page — clear filters or search by employee name to locate it.")
+      }
+      return
+    }
     if (canApprove && row.status === "PENDING" && row.employee.id !== employeeId) {
       void Promise.resolve().then(() => { setDecision({ row, action: "approve" }); setNote("") })
     } else {
       document.getElementById(`leave-request-${focusId}`)?.scrollIntoView({ block: "center" })
     }
-  }, [focusId, data?.requests, canApprove, employeeId])
+  }, [focusId, loading, data?.requests, canApprove, employeeId])
 
   const apply = async (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }): Promise<boolean> => {
     try {
@@ -103,7 +109,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
     {
       key: "employee", header: data?.isEmployeeScope ? "Leave" : "Employee", sortValue: (r) => r.employee.firstName,
       render: (r) => data?.isEmployeeScope ? (
-        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-400">{fmtDate(r.startDate)} → {fmtDate(r.endDate)}</p></div>
+        <div><p className="font-medium">{r.leaveType.name}</p><p className="text-xs text-stone-400">{fmtDate(r.startDate)} â†’ {fmtDate(r.endDate)}</p></div>
       ) : (
         <div className="flex items-center gap-2.5">
           <EmployeeAvatar name={`${r.employee.firstName} ${r.employee.lastName}`} id={r.employee.employeeCode} size="sm" />
@@ -113,9 +119,9 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
     },
     { key: "type", header: "Type", render: (r) => <div><p className="text-sm">{r.leaveType.code}</p><p className="text-xs text-stone-400">{r.leaveType.paid ? "paid" : "unpaid"}</p></div> },
     { key: "days", header: "Days", sortValue: (r) => r.days, render: (r) => <span className="tabular-nums">{r.days}</span> },
-    { key: "dates", header: "Dates", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.startDate)} → {fmtDate(r.endDate)}</span> },
+    { key: "dates", header: "Dates", hideOnMobile: true, render: (r) => <span className="text-xs text-stone-500">{fmtDate(r.startDate)} â†’ {fmtDate(r.endDate)}</span> },
     { key: "reason", header: "Reason", hideOnMobile: true, render: (r) => <span className="line-clamp-1 max-w-[180px] text-xs text-stone-500">{r.reason || "—"}</span> },
-    { key: "status", header: "Status", sortValue: (r) => r.status, render: (r) => <StatusPill status={r.status} /> },
+    { key: "status", header: "Status", sortValue: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
     {
       key: "actions", header: "", render: (r) => (
         <div className="flex justify-end gap-1.5">
@@ -151,7 +157,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
             {canManageLeave && (
               <Button variant="outline" size="sm" className="border-stone-200" onClick={() => setCarryOpen(true)}>Carry-forward</Button>
             )}
-            <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setApplyOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Apply for leave</Button>
+            <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setApplyOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Apply for leave</Button>
           </div>
         }
       />
@@ -215,7 +221,9 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
 
       <ApplyLeaveDialog
         open={applyOpen} onOpenChange={setApplyOpen}
-        types={types?.leaveTypes || []} canFileForOthers={canApprove} hasSelf={Boolean(employeeId)} onApply={apply}
+        types={types?.leaveTypes || []}
+        myBalances={myBalances.map((b) => ({ leaveTypeId: b.leaveType.id, remaining: Math.max(0, b.entitled + (b.carriedOver || 0) + (b.adjustment || 0) - b.used) }))}
+        canFileForOthers={canApprove} hasSelf={Boolean(employeeId)} onApply={apply}
       />
 
       <Dialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)}>
@@ -227,15 +235,20 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
             <div className="space-y-3 py-1 text-sm">
               <div className="rounded-md bg-stone-50 p-3 ring-1 ring-inset ring-stone-200">
                 <p className="font-medium">{decision.row.employee.firstName} {decision.row.employee.lastName} · {decision.row.leaveType.name}</p>
-                <p className="mt-0.5 text-xs text-stone-500">{decision.row.days} day(s) · {fmtDate(decision.row.startDate)} → {fmtDate(decision.row.endDate)}</p>
+                <p className="mt-0.5 text-xs text-stone-500">{decision.row.days} day(s) · {fmtDate(decision.row.startDate)} â†’ {fmtDate(decision.row.endDate)}</p>
                 {decision.row.reason && <p className="mt-1 text-xs text-stone-500">Reason: {decision.row.reason}</p>}
+                {decision.action === "approve" && (
+                  <p className="mt-2 border-t border-stone-200 pt-2 text-xs text-muted-foreground">
+                    Balance impact: {decision.row.days} day(s) of {decision.row.leaveType.name} will be deducted on approval.
+                  </p>
+                )}
               </div>
               <div className="space-y-1"><Label htmlFor="leave-decision-note">Note to employee (optional)</Label><Textarea id="leave-decision-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="border-stone-200" /></div>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDecision(null)} disabled={working}>Cancel</Button>
-            <Button onClick={decide} disabled={working} className={decision?.action === "approve" ? "bg-emerald-700 hover:bg-emerald-800" : "bg-rose-600 hover:bg-rose-700"}>
+            <Button onClick={decide} disabled={working} className={decision?.action === "approve" ? "bg-primary hover:bg-primary/90" : "bg-rose-600 hover:bg-rose-700"}>
               {working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{decision?.action === "approve" ? "Approve" : "Reject"}
             </Button>
           </DialogFooter>
@@ -295,7 +308,7 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdjustTarget(null)} disabled={working}>Cancel</Button>
             <Button
-              className="bg-emerald-700 hover:bg-emerald-800"
+              className="bg-primary hover:bg-primary/90"
               disabled={working || !adjustTarget || adjustForm.reason.trim().length < 3 || Number.isNaN(Number(adjustForm.adjustment))}
               onClick={async () => {
                 if (!adjustTarget) return
@@ -322,9 +335,23 @@ export function LeavePage({ role, employeeId, initialStatus, focusId }: { role: 
   )
 }
 
-function ApplyLeaveDialog({ open, onOpenChange, types, canFileForOthers, hasSelf, onApply }: {
+function countWorkingDays(fromStr: string, toStr: string): number {
+  if (!fromStr || !toStr || toStr < fromStr) return 0
+  const start = new Date(`${fromStr}T00:00:00`)
+  const end = new Date(`${toStr}T00:00:00`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0
+  let count = 0
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const dow = d.getDay()
+    if (dow !== 0 && dow !== 6) count += 1
+  }
+  return count
+}
+
+function ApplyLeaveDialog({ open, onOpenChange, types, myBalances, canFileForOthers, hasSelf, onApply }: {
   open: boolean; onOpenChange: (v: boolean) => void
   types: Array<{ id: string; code: string; name: string; annualDays: number; paid: boolean }>
+  myBalances: Array<{ leaveTypeId: string; remaining: number }>
   canFileForOthers: boolean
   hasSelf: boolean
   onApply: (payload: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string; halfDay?: boolean }) => Promise<boolean>
@@ -333,6 +360,10 @@ function ApplyLeaveDialog({ open, onOpenChange, types, canFileForOthers, hasSelf
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const needsEmployee = !hasSelf
+  const isSelfRequest = hasSelf && !form.employeeId
+  const balanceByType = new Map(myBalances.map((b) => [b.leaveTypeId, b.remaining]))
+  const selectedBalance = isSelfRequest && form.leaveTypeId ? balanceByType.get(form.leaveTypeId) : undefined
+  const estimatedDays = form.halfDay ? (form.startDate ? 0.5 : 0) : countWorkingDays(form.startDate, form.endDate)
 
   const submit = async () => {
     const endDate = form.halfDay ? form.startDate : form.endDate
@@ -364,16 +395,38 @@ function ApplyLeaveDialog({ open, onOpenChange, types, canFileForOthers, hasSelf
             </div>
           )}
           <div className="space-y-1">
-            <Label htmlFor="leave-type">Leave type</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="leave-type">Leave type</Label>
+              {selectedBalance !== undefined && (
+                <span className="text-xs font-medium text-primary tabular-nums">{selectedBalance} day{selectedBalance === 1 ? "" : "s"} left</span>
+              )}
+            </div>
             <Select value={form.leaveTypeId || undefined} onValueChange={(v) => setForm((f) => ({ ...f, leaveTypeId: v }))}>
-              <SelectTrigger id="leave-type" className="border-stone-200"><SelectValue placeholder="Select type" /></SelectTrigger>
-              <SelectContent>{types.map((t) => <SelectItem key={t.id} value={t.id}>{t.name} ({t.annualDays}d/yr{t.paid ? "" : ", unpaid"})</SelectItem>)}</SelectContent>
+              <SelectTrigger id="leave-type" className="border-border"><SelectValue placeholder="Select type" /></SelectTrigger>
+              <SelectContent>
+                {types.map((t) => {
+                  const rem = isSelfRequest ? balanceByType.get(t.id) : undefined
+                  return (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name} ({rem !== undefined ? `${rem} left · ` : ""}{t.annualDays}d/yr{t.paid ? "" : ", unpaid"})
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
             </Select>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label htmlFor="leave-from">From *</Label><Input id="leave-from" type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value, ...(f.halfDay ? { endDate: e.target.value } : {}) }))} className="border-stone-200" /></div>
-            <div className="space-y-1"><Label htmlFor="leave-to">To *</Label><Input id="leave-to" type="date" value={form.halfDay ? form.startDate : form.endDate} disabled={form.halfDay} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} className="border-stone-200" /></div>
+            <div className="space-y-1"><Label htmlFor="leave-from">From *</Label><Input id="leave-from" type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value, ...(f.halfDay ? { endDate: e.target.value } : {}) }))} className="border-border" /></div>
+            <div className="space-y-1"><Label htmlFor="leave-to">To *</Label><Input id="leave-to" type="date" value={form.halfDay ? form.startDate : form.endDate} disabled={form.halfDay} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} className="border-border" /></div>
           </div>
+          {estimatedDays > 0 && (
+            <p className="rounded-md bg-muted/60 px-3 py-1.5 text-xs text-foreground tabular-nums">
+              Requesting <strong>{estimatedDays}</strong> working day{estimatedDays === 1 ? "" : "s"}
+              {selectedBalance !== undefined && estimatedDays > selectedBalance && (
+                <span className="ml-1.5 font-medium text-rose-600">· exceeds remaining balance ({selectedBalance}d)</span>
+              )}
+            </p>
+          )}
           <label className="flex items-center gap-2 text-sm text-stone-600">
             <input type="checkbox" checked={form.halfDay} onChange={(e) => setForm((f) => ({ ...f, halfDay: e.target.checked, endDate: e.target.checked ? f.startDate : f.endDate }))} className="h-4 w-4 accent-emerald-700" />
             Half-day (0.5 days)
@@ -384,7 +437,7 @@ function ApplyLeaveDialog({ open, onOpenChange, types, canFileForOthers, hasSelf
         {formError && <p role="alert" className="text-xs font-medium text-rose-600">{formError}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
-          <Button onClick={submit} disabled={submitting || !form.leaveTypeId || !form.startDate || !form.endDate || (needsEmployee && !form.employeeId)} className="bg-emerald-700 hover:bg-emerald-800">{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Submit request</Button>
+          <Button onClick={submit} disabled={submitting || !form.leaveTypeId || !form.startDate || !form.endDate || (needsEmployee && !form.employeeId)} className="bg-primary hover:bg-primary/90">{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Submit request</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

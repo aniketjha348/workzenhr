@@ -93,7 +93,7 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
   return (
     <div className="space-y-5">
       <PageHeader title="Workspace users" description="Accounts that can sign in to this organization's HRMS, with their roles." breadcrumbs={["Admin", "Workspace users"]}
-        actions={<Button size="sm" className="bg-emerald-700 hover:bg-emerald-800" onClick={() => setInviteOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Invite user</Button>} />
+        actions={<Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setInviteOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Invite user</Button>} />
       <DataTable columns={columns} rows={data?.users || []} loading={loading} error={error} onRetry={refresh} searchKeys={(r) => `${r.name} ${r.email} ${r.role}`} pageSize={10} emptyTitle="No users" />
 
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -127,7 +127,7 @@ export function TeamPage({ currentUserId }: { currentUserId: string }) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInviteOpen(false)} disabled={working}>Cancel</Button>
-            <Button onClick={invite} disabled={working || !form.email || !form.name} className="bg-emerald-700 hover:bg-emerald-800">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}<Mail className="mr-2 h-4 w-4" />Invite</Button>
+            <Button onClick={invite} disabled={working || !form.email || !form.name} className="bg-primary hover:bg-primary/90">{working ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}<Mail className="mr-2 h-4 w-4" />Invite</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -90,7 +90,7 @@ export function PasswordForm({
             <Button
               type="submit"
               disabled={submitting}
-              className="h-10 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+              className="h-10 w-full bg-primary hover:bg-primary/90 text-white font-medium"
             >
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {submitting ? "Signing in…" : "Sign in"}

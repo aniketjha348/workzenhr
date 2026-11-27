@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { Check, Lock, ShieldCheck, Users, UserCheck, Video } from "lucide-react"
+import { Check, Lock, Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { SectionHeading } from "./section-heading"
@@ -35,15 +35,6 @@ const SHOWCASE_TABS = [
     caption: "Draft, approve and pay workflow with line-by-line gross, deductions and net pay.",
     src: "/screens/audit-run-detail.png",
     alt: "Payroll run detail with employee-wise gross, deductions and net pay",
-    mobile: false,
-  },
-  {
-    id: "statutory-rules",
-    label: "Statutory Rules",
-    url: "acme.workzenhr.in/payroll/rules",
-    caption: "Versioned EPF, ESIC, Professional Tax, TDS and Gratuity rules.",
-    src: "/screens/audit-payroll-rules.png",
-    alt: "Versioned statutory payroll rules configuration",
     mobile: false,
   },
   {
@@ -95,7 +86,7 @@ export function FullFeaturesSection({
   const currentTab = SHOWCASE_TABS.find((t) => t.id === activeTab) ?? SHOWCASE_TABS[0]
 
   return (
-    <section id="features" aria-labelledby="features-heading" className="scroll-mt-20 py-14 sm:py-16">
+    <section id="features" aria-labelledby="features-heading" className="scroll-mt-36 py-14 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Centered Header + Dual CTA */}
         <div className="mx-auto max-w-3xl text-center">
@@ -111,7 +102,7 @@ export function FullFeaturesSection({
                 type="button"
                 size="lg"
                 onClick={() => navigate("/signup?plan=STARTER")}
-                className="h-11 bg-emerald-800 px-6 text-[15px] font-medium text-white hover:bg-emerald-900"
+                className="marketing-cta marketing-primary h-11 rounded-full px-6 text-[15px] font-medium"
               >
                 Create free workspace
               </Button>
@@ -121,7 +112,7 @@ export function FullFeaturesSection({
               size="lg"
               variant="outline"
               onClick={openDemo}
-              className="h-11 border-stone-300 bg-white px-6 text-[15px] text-stone-700 hover:bg-stone-50"
+              className="h-11 rounded-full border-stone-300 bg-white px-6 text-[15px] text-stone-700 hover:bg-stone-50"
             >
               <Video className="mr-2 h-4 w-4 text-emerald-800" />
               Request a demo
@@ -172,9 +163,9 @@ export function FullFeaturesSection({
                       tabIndex={selected ? 0 : -1}
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        "rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
+                        "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
                         selected
-                          ? "bg-emerald-800 text-white"
+                          ? "bg-emerald-800 text-white shadow-xs"
                           : "bg-stone-100 text-stone-700 hover:bg-stone-200/70 hover:text-stone-900"
                       )}
                     >
@@ -192,6 +183,7 @@ export function FullFeaturesSection({
                 role="tabpanel"
                 id={`panel-${tab.id}`}
                 aria-labelledby={`tab-${tab.id}`}
+                tabIndex={0}
                 hidden={tab.id !== activeTab}
               >
                 {tab.mobile ? (
@@ -259,7 +251,7 @@ export function FullFeaturesSection({
                   aria-pressed={category === cat.id}
                   onClick={() => setCategory(cat.id)}
                   className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
+                    "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700",
                     category === cat.id
                       ? "bg-emerald-800 text-white"
                       : "bg-stone-100 text-stone-700 hover:bg-stone-200/80"
@@ -282,7 +274,7 @@ export function FullFeaturesSection({
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-stone-600">{feat.desc}</p>
                 <ul className="mt-4 grid gap-1.5 sm:grid-cols-1">
-                  {feat.bullets.map((b) => (
+                  {feat.bullets.slice(0, 2).map((b) => (
                     <li key={b} className="flex items-start gap-2 text-xs text-stone-700">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-800" aria-hidden="true" />
                       <span>{b}</span>
@@ -293,72 +285,6 @@ export function FullFeaturesSection({
             ))}
           </div>
         </div>
-
-        {/* Role-based Access Band */}
-        <div className="mt-16 border-t border-stone-200 pt-12">
-          <div className="max-w-2xl">
-            <h2 className="text-xl font-semibold tracking-tight text-stone-900 sm:text-2xl">
-              One workspace, tailored to every role
-            </h2>
-            <p className="mt-1.5 text-sm text-stone-600">
-              Permissions are enforced server-side on every request so salary data and statutory rules stay strictly scoped.
-            </p>
-          </div>
-          <div className="mt-8 grid gap-8 sm:grid-cols-3">
-            {[
-              {
-                icon: ShieldCheck,
-                role: "HR & Payroll Admins",
-                desc: "Run payroll, configure EPF/ESI/PT/TDS rules, manage org structure, and export audit-ready reports.",
-              },
-              {
-                icon: UserCheck,
-                role: "Reporting Managers",
-                desc: "Approve team leave and attendance exceptions, track team goals, and review candidates without seeing org-wide salaries.",
-              },
-              {
-                icon: Users,
-                role: "Employees (Web & Mobile)",
-                desc: "GPS check-in/out, apply for leave, download itemised payslips, and view holiday calendars from one app.",
-              },
-            ].map((item) => (
-              <div key={item.role} className="border-t border-stone-200 pt-5">
-                <item.icon className="h-5 w-5 text-emerald-800" />
-                <h3 className="mt-3 text-sm font-semibold text-stone-900">{item.role}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom CTA */}
-        {navigate && (
-          <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-2xl bg-[#101B16] px-6 py-8 text-white sm:flex-row sm:items-center sm:px-10">
-            <div>
-              <h2 className="text-lg font-semibold text-white">Ready to test it with your team?</h2>
-              <p className="mt-1 text-sm text-emerald-50/90">
-                Free forever for up to 10 employees. No credit card required.
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate("/pricing")}
-                className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
-              >
-                View pricing
-              </Button>
-              <Button
-                type="button"
-                onClick={() => navigate("/signup?plan=STARTER")}
-                className="bg-white font-semibold text-emerald-900 hover:bg-emerald-50"
-              >
-                Create free workspace
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
     </section>
   )
