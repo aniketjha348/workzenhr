@@ -85,6 +85,6 @@ CREATE POLICY "tenant_isolation_statutory_filing" ON "statutory_filing"
     USING ("tenant_id" = current_setting('app.tenant_id', true))
     WITH CHECK ("tenant_id" = current_setting('app.tenant_id', true));
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON "salary_template" TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "pay_run_item" TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "statutory_filing" TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "salary_template" TO workzenhr_app, workzenhr_platform;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "pay_run_item" TO workzenhr_app, workzenhr_platform;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "statutory_filing" TO workzenhr_app, workzenhr_platform;

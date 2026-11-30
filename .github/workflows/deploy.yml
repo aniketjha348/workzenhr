@@ -132,6 +132,37 @@ jobs:
               exit "$baseline_status"
             fi
           fi
+      - name: Recover failed payroll migration
+        working-directory: apps/web
+        env:
+          MIGRATION_DATABASE_URL_SECRET_ARN: ${{ vars.MIGRATION_DATABASE_URL_SECRET_ARN }}
+        run: |
+          export DATABASE_URL="$(aws secretsmanager get-secret-value --secret-id "$MIGRATION_DATABASE_URL_SECRET_ARN" --region "$AWS_REGION" --query SecretString --output text)"
+          set +e
+          probe="$(bunx prisma migrate deploy --schema prisma/schema.postgres.prisma 2>&1)"
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            printf '%s\n' "$probe"
+            exit 0
+          fi
+          # Only recover the two payroll migrations introduced in this rollout.
+          # A failed Prisma migration is rolled back by Postgres; marking it
+          # rolled-back lets the corrected migration file apply cleanly.
+          failed=""
+          if printf '%s' "$probe" | grep -q '11_payroll_revisions_reviews'; then
+            failed="11_payroll_revisions_reviews"
+          elif printf '%s' "$probe" | grep -q '12_payroll_core_modules'; then
+            failed="12_payroll_core_modules"
+          fi
+          if [ -n "$failed" ] && printf '%s' "$probe" | grep -q 'P3009'; then
+            printf 'Recovering failed migration %s\n' "$failed"
+            bunx prisma migrate resolve --rolled-back "$failed" --schema prisma/schema.postgres.prisma
+            bunx prisma migrate deploy --schema prisma/schema.postgres.prisma
+            exit $?
+          fi
+          printf '%s\n' "$probe"
+          exit "$status"
       - name: Apply database migrations
         working-directory: apps/web
         env:

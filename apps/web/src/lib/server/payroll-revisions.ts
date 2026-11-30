@@ -1,7 +1,6 @@
 // Payroll revision snapshots and immutable history helpers.
 // Snapshot content is derived once and hashed; revisions are never mutated.
 import { createHash } from "node:crypto"
-import type { PayrollRevisionStatus } from "@prisma/client"
 
 export interface PayslipSnapshotRow {
   employeeId: string
@@ -105,5 +104,6 @@ export function parseSnapshot(raw: string): PayrollSnapshot {
   return parsed
 }
 
+export type PayrollRevisionStatus = "DRAFT" | "SUBMITTED" | "REJECTED" | "APPROVED" | "LOCKED"
 export const REVIEWABLE_STATUSES: PayrollRevisionStatus[] = ["SUBMITTED"]
 export const LOCKED_REVISION_STATUSES: PayrollRevisionStatus[] = ["APPROVED", "LOCKED"]

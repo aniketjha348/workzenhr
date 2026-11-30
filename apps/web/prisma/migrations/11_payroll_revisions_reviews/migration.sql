@@ -74,5 +74,5 @@ CREATE POLICY "tenant_isolation_payroll_review" ON "payroll_review"
     USING ("tenant_id" = current_setting('app.tenant_id', true))
     WITH CHECK ("tenant_id" = current_setting('app.tenant_id', true));
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON "payroll_revision" TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "payroll_review" TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "payroll_revision" TO workzenhr_app, workzenhr_platform;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "payroll_review" TO workzenhr_app, workzenhr_platform;
