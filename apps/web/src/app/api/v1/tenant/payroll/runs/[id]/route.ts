@@ -1,4 +1,5 @@
 import { PAYROLL_APPROVER_ROLES, PAYROLL_CONTROL_ROLES } from "@/lib/roles"
+import { validatePayRunRows } from "@/lib/payroll-engine/validators"
 import { readJson, readJsonArray } from "@/lib/server/json"
 import { z } from "zod"
 import { db } from "@/lib/db"
@@ -57,6 +58,24 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     })
     if (!approvedRevision) {
       throw new ApiError(409, "Submit and obtain reviewer approval before final approval", "REVIEW_REQUIRED")
+    }
+    // Pre-lock validation: negative net, missing PAN/UAN/bank or >20% variance
+    // must be resolved before payroll is locked and paid.
+    const validationRows = await db.payslip.findMany({
+      where: { tenantId: tid, payrollRunId: id },
+      include: { employee: { select: { employeeCode: true, pan: true, uan: true, bankAccountNumber: true, bankIfsc: true } } },
+    })
+    const blockers = validatePayRunRows(validationRows.map((p) => ({
+      employeeId: p.employeeId,
+      employeeCode: p.employee.employeeCode,
+      netPay: p.netPay,
+      pan: p.employee.pan,
+      uan: p.employee.uan,
+      bankAccountNumber: p.employee.bankAccountNumber,
+      bankIfsc: p.employee.bankIfsc,
+    }))).filter((f) => f.blocking)
+    if (blockers.length > 0) {
+      throw new ApiError(409, `Resolve ${blockers.length} payroll validation issue(s) before locking`, "VALIDATION_BLOCKED")
     }
     const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "DRAFT" }, data: { status: "LOCKED", approvedBy: ctx.user.email, approvedAt: new Date() } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")

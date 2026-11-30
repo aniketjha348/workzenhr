@@ -651,7 +651,14 @@ describe("Wave 1 tenant isolation, timezone, payroll, documents & platform fixes
     // Approval now requires payslips to exist and to match the run totals.
     dbState.payrollRuns = [{ id: "run_1", tenantId: "ten_1", period: "2026-11", status: "DRAFT", totalNet: 100000, employeeCount: 1 }]
     dbState.payrollRevisions = [{ id: "rev_1", tenantId: "ten_1", payrollRunId: "run_1", status: "APPROVED", snapshotHash: "hash_1", version: 1 }]
-    dbState.payslips = [{ id: "ps_1", tenantId: "ten_1", payrollRunId: "run_1" }]
+    dbState.payslips = [{
+      id: "ps_1",
+      tenantId: "ten_1",
+      payrollRunId: "run_1",
+      employeeId: "emp_1",
+      netPay: 50000,
+      employee: { employeeCode: "EMP001", pan: "ABCDE1234F", uan: "100000000001", bankAccountNumber: "1234567890", bankIfsc: "HDFC0001234" },
+    }]
 
     // HR_ADMIN on PROFESSIONAL plan CAN approve
     dbState.session = { kind: "TENANT", role: "HR_ADMIN", employeeId: "emp_hr", planCode: "PROFESSIONAL", subStatus: "ACTIVE" }

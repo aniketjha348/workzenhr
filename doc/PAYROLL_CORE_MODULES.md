@@ -41,6 +41,8 @@ These helpers are intentionally not wired into the old engine yet; they are the 
 | `GET/POST /api/v1/tenant/payroll/templates` | Manage salary templates |
 | `GET/PATCH /api/v1/tenant/payroll/runs/[id]/items` | Employee-level run controls |
 | `GET/PATCH /api/v1/tenant/payroll/runs/[id]/filings` | Filing evidence and CA vault records |
+| `GET/PUT /api/v1/tenant/payroll/settings` | Company proration basis (`CALENDAR_DAYS` / `FIXED_30`) |
+| `GET /api/v1/tenant/payroll/runs/[id]/validate` | Pre-lock validation flags |
 
 Filings can only be recorded after a run is `LOCKED` or `PAID`. Locked or paid runs cannot have pay-run items edited.
 
@@ -58,8 +60,8 @@ Full gate: 364 passed, 0 failed; typecheck clean; lint 0 errors, 6 pre-existing 
 
 ## Remaining gaps
 
-- Company-level proration setting is not yet stored in `TenantSetting`.
 - CSV import and inline grid UI for pay-run items are not built.
-- Variance/negative-pay/PAN/UAN/bank validation blockers are not yet enforced.
+- Previous-month variance is not yet calculated automatically; the validator accepts `previousNetPay` when supplied by a future comparison service.
+- Bank advice templates, password-protected PDF and bulk email are not implemented.
 - Bank advice templates, password-protected PDF, bulk email, official filing formats and CA document upload storage are not implemented.
 - New formula helpers are not yet connected to the existing payslip calculation path.
