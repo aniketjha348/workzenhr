@@ -21,7 +21,7 @@ import { currentTenantId } from "@/lib/server/tenant-context"
 const TENANT_OWNED_MODELS = new Set([
   "TenantUser", "Employee", "Department", "Designation", "Shift",
   "AttendanceRecord", "AttendanceCorrection", "LeaveType", "LeaveRequest", "LeaveBalance", "Holiday", "SalaryStructure",
-  "PayrollRule", "PayrollRun", "PayrollRevision", "PayrollReview", "Payslip", "JobOpening", "Candidate", "Application", "Interview",
+  "PayrollRule", "SalaryTemplate", "PayrollRun", "PayRunItem", "StatutoryFiling", "PayrollRevision", "PayrollReview", "Payslip", "JobOpening", "Candidate", "Application", "Interview",
   "PerformanceReview", "Goal", "Announcement", "DocumentFile", "NotificationMsg", "TenantAuditLog", "TenantSetting",
 ])
 

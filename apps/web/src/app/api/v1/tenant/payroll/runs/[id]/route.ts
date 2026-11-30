@@ -58,7 +58,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     if (!approvedRevision) {
       throw new ApiError(409, "Submit and obtain reviewer approval before final approval", "REVIEW_REQUIRED")
     }
-    const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "DRAFT" }, data: { status: "APPROVED", approvedBy: ctx.user.email, approvedAt: new Date() } })
+    const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "DRAFT" }, data: { status: "LOCKED", approvedBy: ctx.user.email, approvedAt: new Date() } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")
     await notifyTenantUsers(tid, { toRoles: ["OWNER", "PAYROLL_ADMIN"], title: "Payroll approved", body: `Payroll for ${run.period} was approved by ${ctx.user.name}.`, kind: "SUCCESS" })
     await db.payrollRevision.updateMany({
@@ -70,8 +70,8 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   }
   if (body.action === "pay") {
     if (!PAYROLL_APPROVER_ROLES.has(ctx.user.role)) throw new ApiError(403, "Only the Organization Owner or HR Admin can mark payroll as paid")
-    if (run.status !== "APPROVED") throw new ApiError(409, "Approve the run before marking it paid")
-    const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "APPROVED" }, data: { status: "PAID", paidAt: new Date() } })
+    if (run.status !== "LOCKED") throw new ApiError(409, "Lock the run before marking it paid")
+    const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "LOCKED" }, data: { status: "PAID", paidAt: new Date() } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")
     await notifyTenantUsers(tid, { title: "Payslips published", body: `Payslips for ${run.period} are now available in ESS → Payslips.`, kind: "SUCCESS" })
     await auditTenant(tid, ctx.user, "payroll.paid", { entityType: "PayrollRun", entityId: id, meta: { period: run.period, net: run.totalNet } })
@@ -87,7 +87,7 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
   // Cancel only removes UNPUBLISHED payslips (PAID runs are immutable above).
   // Atomic: run status + payslip cleanup commit together, no partial state.
   await db.$transaction(async (tx) => {
-    const updated = await tx.payrollRun.updateMany({ where: { id, tenantId: tid, status: { in: ["DRAFT", "APPROVED"] } }, data: { status: "CANCELLED" } })
+    const updated = await tx.payrollRun.updateMany({ where: { id, tenantId: tid, status: { in: ["DRAFT", "IN_REVIEW", "APPROVED", "LOCKED"] } }, data: { status: "CANCELLED" } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")
     await tx.payslip.deleteMany({ where: { payrollRunId: id, tenantId: tid } })
   })

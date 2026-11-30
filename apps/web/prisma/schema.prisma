@@ -136,6 +136,9 @@ model Tenant {
   payrollRuns       PayrollRun[]
   payrollRevisions  PayrollRevision[]
   payrollReviews    PayrollReview[]
+  salaryTemplates   SalaryTemplate[]
+  payRunItems       PayRunItem[]
+  statutoryFilings  StatutoryFiling[]
   payslips          Payslip[]
   jobOpenings       JobOpening[]
   candidates        Candidate[]
@@ -324,6 +327,7 @@ model Employee {
   leaveRequests   LeaveRequest[]
   leaveBalances   LeaveBalance[]
   salaryStructure SalaryStructure[]
+  payRunItems     PayRunItem[]
   payslips        Payslip[]
   reviews         PerformanceReview[]
   goals           Goal[]
@@ -550,7 +554,7 @@ model PayrollRun {
   id              String    @id @default(cuid())
   tenantId        String
   period          String // YYYY-MM
-  status          String    @default("DRAFT") // DRAFT | IN_REVIEW | APPROVED | PAID | CANCELLED
+  status          String    @default("DRAFT") // DRAFT | IN_REVIEW | APPROVED | LOCKED | PAID | CANCELLED
   employeeCount   Int       @default(0)
   totalGross      Int       @default(0)
   totalDeductions Int       @default(0)
@@ -564,11 +568,75 @@ model PayrollRun {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  tenant    Tenant            @relation(fields: [tenantId], references: [id])
-  revisions PayrollRevision[]
-  payslips  Payslip[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  revisions        PayrollRevision[]
+  items            PayRunItem[]
+  statutoryFilings StatutoryFiling[]
+  payslips         Payslip[]
 
   @@unique([tenantId, period])
+}
+
+model SalaryTemplate {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  grade        String?
+  role         String?
+  grossMonthly Int
+  formula      String   @default("{}")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, name])
+  @@index([tenantId, grade, role])
+}
+
+model PayRunItem {
+  id           String   @id @default(cuid())
+  tenantId     String
+  payrollRunId String
+  employeeId   String
+  status       String   @default("ACTIVE") // ACTIVE | SKIPPED | HELD
+  paidDays     Int?
+  lopDays      Decimal?
+  overtime     Int?
+  adjustments  String   @default("[]")
+  variancePct  Decimal?
+  flags        String   @default("[]")
+  note         String?
+  updatedAt    DateTime @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
+  employee   Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, payrollRunId, employeeId])
+  @@index([tenantId, payrollRunId, status])
+}
+
+model StatutoryFiling {
+  id           String    @id @default(cuid())
+  tenantId     String
+  payrollRunId String
+  kind         String // EPF_ECR | ESIC | PT | TDS
+  status       String    @default("PREPARED") // PREPARED | FILED | ACKNOWLEDGED
+  period       String
+  fileRef      String?
+  trrn         String?
+  ackNumber    String?
+  note         String?
+  filedAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
+
+  @@unique([tenantId, payrollRunId, kind, period])
+  @@index([tenantId, period, status])
 }
 
 model PayrollRevision {

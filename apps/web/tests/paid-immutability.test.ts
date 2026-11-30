@@ -19,7 +19,7 @@ describe("PAY-LOCK-01 paid-period immutability", () => {
   test("re-saving a structure date that fed approved/paid payslips is rejected", () => {
     const structures = read("src/app/api/v1/tenant/payroll/structures/route.ts")
     expect(structures).toContain("STRUCTURE_LOCKED")
-    expect(structures).toContain('status: { in: ["APPROVED", "PAID"] }')
+    expect(structures).toContain('status: { in: ["APPROVED", "LOCKED", "PAID"] }')
     expect(structures).toContain("structureId: sameDate.id")
   })
 

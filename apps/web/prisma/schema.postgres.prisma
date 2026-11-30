@@ -144,8 +144,28 @@ enum PayrollRunStatus {
   DRAFT
   IN_REVIEW
   APPROVED
+  LOCKED
   PAID
   CANCELLED
+}
+
+enum PayRunItemStatus {
+  ACTIVE
+  SKIPPED
+  HELD
+}
+
+enum StatutoryFilingKind {
+  EPF_ECR
+  ESIC
+  PT
+  TDS
+}
+
+enum StatutoryFilingStatus {
+  PREPARED
+  FILED
+  ACKNOWLEDGED
 }
 
 enum PayrollRevisionStatus {
@@ -361,8 +381,11 @@ model Tenant {
   salaryStructures  SalaryStructure[]
   payrollRules      PayrollRule[]
   payrollRuns       PayrollRun[]
+  salaryTemplates   SalaryTemplate[]
   payrollRevisions  PayrollRevision[]
   payrollReviews    PayrollReview[]
+  payRunItems       PayRunItem[]
+  statutoryFilings  StatutoryFiling[]
   payslips          Payslip[]
   jobOpenings       JobOpening[]
   candidates        Candidate[]
@@ -557,6 +580,7 @@ model Employee {
   leaveRequests   LeaveRequest[]
   leaveBalances   LeaveBalance[]
   salaryStructure SalaryStructure[]
+  payRunItems     PayRunItem[]
   payslips        Payslip[]
   reviews         PerformanceReview[]
   goals           Goal[]
@@ -789,6 +813,71 @@ model PayrollRule {
   @@map("payroll_rule")
 }
 
+model SalaryTemplate {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  name         String
+  grade        String?
+  role         String?
+  grossMonthly Int      @map("gross_monthly")
+  formula      String   @default("{}") // JSON: component formulas and statutory flags
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, name])
+  @@index([tenantId, grade, role])
+  @@map("salary_template")
+}
+
+model PayRunItem {
+  id           String          @id @default(cuid())
+  tenantId     String          @map("tenant_id")
+  payrollRunId String          @map("payroll_run_id")
+  employeeId   String          @map("employee_id")
+  status       PayRunItemStatus @default(ACTIVE)
+  paidDays     Int?            @map("paid_days")
+  lopDays      Decimal?        @map("lop_days") @db.Decimal(6, 2)
+  overtime     Int?
+  adjustments  String          @default("[]") // JSON one-time earnings/deductions
+  variancePct  Decimal?        @map("variance_pct") @db.Decimal(7, 2)
+  flags        String          @default("[]") // JSON validation flags
+  note         String?
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
+  employee   Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, payrollRunId, employeeId])
+  @@index([tenantId, payrollRunId, status])
+  @@map("pay_run_item")
+}
+
+model StatutoryFiling {
+  id           String              @id @default(cuid())
+  tenantId     String              @map("tenant_id")
+  payrollRunId String              @map("payroll_run_id")
+  kind         StatutoryFilingKind
+  status       StatutoryFilingStatus @default(PREPARED)
+  period       String
+  fileRef      String?             @map("file_ref")
+  trrn         String?
+  ackNumber    String?             @map("ack_number")
+  note         String?
+  filedAt      DateTime?           @map("filed_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
+
+  @@unique([tenantId, payrollRunId, kind, period])
+  @@index([tenantId, period, status])
+  @@map("statutory_filing")
+}
+
 model PayrollRun {
   id              String           @id @default(cuid())
   tenantId        String           @map("tenant_id")
@@ -807,9 +896,11 @@ model PayrollRun {
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  tenant    Tenant            @relation(fields: [tenantId], references: [id])
-  revisions PayrollRevision[]
-  payslips  Payslip[]
+  tenant         Tenant            @relation(fields: [tenantId], references: [id])
+  revisions      PayrollRevision[]
+  items          PayRunItem[]
+  statutoryFilings StatutoryFiling[]
+  payslips       Payslip[]
 
   @@unique([tenantId, period])
   @@map("payroll_run")

@@ -90,7 +90,7 @@ export const POST = route(async (req) => {
       // approved/paid payslip is frozen history. Re-saving the same date must
       // not silently rewrite numbers employees were already paid on.
       const usedByLockedRun = await tx.payslip.findFirst({
-        where: { tenantId: tid, structureId: sameDate.id, payrollRun: { status: { in: ["APPROVED", "PAID"] } } },
+        where: { tenantId: tid, structureId: sameDate.id, payrollRun: { status: { in: ["APPROVED", "LOCKED", "PAID"] } } },
         select: { id: true },
       })
       if (usedByLockedRun) {
