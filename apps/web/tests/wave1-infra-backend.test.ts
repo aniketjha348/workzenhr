@@ -107,6 +107,7 @@ const dbState = {
   departments: [] as Array<Record<string, unknown>>,
   designations: [] as Array<Record<string, unknown>>,
   payrollRuns: [] as Array<Record<string, unknown>>,
+  payrollRevisions: [] as Array<Record<string, unknown>>,
   payslips: [] as Array<Record<string, unknown>>,
   documents: [] as Array<Record<string, unknown>>,
   attendanceRecords: [] as Array<Record<string, unknown>>,
@@ -290,6 +291,17 @@ const baseMockDb = {
   goal: { findMany: async () => [] },
   performanceReview: { findMany: async () => [] },
   salaryStructure: { findFirst: async () => null },
+  payrollRevision: {
+    findFirst: async (args: { where: { id?: string; tenantId?: string; payrollRunId?: string; status?: string } }) =>
+      dbState.payrollRevisions.find(
+        (r) =>
+          (!args.where.id || r.id === args.where.id) &&
+          (!args.where.tenantId || r.tenantId === args.where.tenantId) &&
+          (!args.where.payrollRunId || r.payrollRunId === args.where.payrollRunId) &&
+          (!args.where.status || r.status === args.where.status),
+      ) ?? null,
+    updateMany: async () => ({ count: 1 }),
+  },
   payrollRun: {
     findFirst: async (args: { where: { id?: string; tenantId?: string } }) => {
       return dbState.payrollRuns.find((r) => r.id === args.where.id && r.tenantId === args.where.tenantId) ?? null
@@ -638,6 +650,7 @@ describe("Wave 1 tenant isolation, timezone, payroll, documents & platform fixes
   test("payroll run PATCH resolves HR_ADMIN deadlock, keeps separation of duties, and enforces payroll module gate", async () => {
     // Approval now requires payslips to exist and to match the run totals.
     dbState.payrollRuns = [{ id: "run_1", tenantId: "ten_1", period: "2026-11", status: "DRAFT", totalNet: 100000, employeeCount: 1 }]
+    dbState.payrollRevisions = [{ id: "rev_1", tenantId: "ten_1", payrollRunId: "run_1", status: "APPROVED", snapshotHash: "hash_1", version: 1 }]
     dbState.payslips = [{ id: "ps_1", tenantId: "ten_1", payrollRunId: "run_1" }]
 
     // HR_ADMIN on PROFESSIONAL plan CAN approve

@@ -142,9 +142,30 @@ enum HolidayType {
 
 enum PayrollRunStatus {
   DRAFT
+  IN_REVIEW
   APPROVED
   PAID
   CANCELLED
+}
+
+enum PayrollRevisionStatus {
+  DRAFT
+  SUBMITTED
+  REJECTED
+  APPROVED
+  LOCKED
+}
+
+enum PayrollReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PayrollReviewerType {
+  INTERNAL_ACCOUNTANT
+  FINANCE_CONTROLLER
+  EXTERNAL_CA
 }
 
 enum JobStatus {
@@ -340,6 +361,8 @@ model Tenant {
   salaryStructures  SalaryStructure[]
   payrollRules      PayrollRule[]
   payrollRuns       PayrollRun[]
+  payrollRevisions  PayrollRevision[]
+  payrollReviews    PayrollReview[]
   payslips          Payslip[]
   jobOpenings       JobOpening[]
   candidates        Candidate[]
@@ -784,11 +807,60 @@ model PayrollRun {
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  payslips Payslip[]
+  tenant    Tenant            @relation(fields: [tenantId], references: [id])
+  revisions PayrollRevision[]
+  payslips  Payslip[]
 
   @@unique([tenantId, period])
   @@map("payroll_run")
+}
+
+model PayrollRevision {
+  id              String               @id @default(cuid())
+  tenantId        String               @map("tenant_id")
+  payrollRunId    String               @map("payroll_run_id")
+  version         Int
+  status          PayrollRevisionStatus @default(DRAFT)
+  snapshot        String // immutable JSON: totals, payslip rows, rule stamps, input fingerprint
+  snapshotHash    String               @map("snapshot_hash")
+  changeSummary   String?              @map("change_summary")
+  preparedBy      String               @map("prepared_by")
+  submittedAt     DateTime?            @map("submitted_at")
+  approvedBy      String?              @map("approved_by")
+  approvedAt      DateTime?            @map("approved_at")
+  rejectedBy      String?              @map("rejected_by")
+  rejectedAt      DateTime?            @map("rejected_at")
+  rejectionReason String?              @map("rejection_reason")
+  lockedAt        DateTime?            @map("locked_at")
+  createdAt       DateTime             @default(now()) @map("created_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id])
+  reviews    PayrollReview[]
+
+  @@unique([tenantId, payrollRunId, version])
+  @@index([tenantId, payrollRunId])
+  @@map("payroll_revision")
+}
+
+model PayrollReview {
+  id           String             @id @default(cuid())
+  tenantId     String             @map("tenant_id")
+  revisionId   String             @map("revision_id")
+  reviewerType PayrollReviewerType @map("reviewer_type")
+  reviewerEmail String            @map("reviewer_email")
+  status       PayrollReviewStatus @default(PENDING)
+  decisionAt   DateTime?          @map("decision_at")
+  reason       String?
+  comment      String?
+  attachmentRef String?           @map("attachment_ref")
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  revision PayrollRevision @relation(fields: [revisionId], references: [id])
+
+  @@index([tenantId, revisionId])
+  @@map("payroll_review")
 }
 
 model Payslip {

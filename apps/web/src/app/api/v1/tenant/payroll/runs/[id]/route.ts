@@ -49,10 +49,23 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     if (run.employeeCount !== payslipCount) {
       throw new ApiError(409, "Payslip count does not match the run totals — refresh and try again", "RUN_INCONSISTENT")
     }
+    // Approval must bind to an exact, immutable revision. A run without an
+    // approved revision cannot be silently approved from mutable payslips.
+    const approvedRevision = await db.payrollRevision.findFirst({
+      where: { tenantId: tid, payrollRunId: id, status: "APPROVED" },
+      orderBy: { version: "desc" },
+    })
+    if (!approvedRevision) {
+      throw new ApiError(409, "Submit and obtain reviewer approval before final approval", "REVIEW_REQUIRED")
+    }
     const updated = await db.payrollRun.updateMany({ where: { id, tenantId: tid, status: "DRAFT" }, data: { status: "APPROVED", approvedBy: ctx.user.email, approvedAt: new Date() } })
     if (updated.count !== 1) throw new ApiError(409, "Payroll run state changed; refresh and try again")
     await notifyTenantUsers(tid, { toRoles: ["OWNER", "PAYROLL_ADMIN"], title: "Payroll approved", body: `Payroll for ${run.period} was approved by ${ctx.user.name}.`, kind: "SUCCESS" })
-    await auditTenant(tid, ctx.user, "payroll.approved", { entityType: "PayrollRun", entityId: id, meta: { period: run.period } })
+    await db.payrollRevision.updateMany({
+      where: { id: approvedRevision.id, tenantId: tid, status: "APPROVED" },
+      data: { status: "LOCKED", lockedAt: new Date() },
+    })
+    await auditTenant(tid, ctx.user, "payroll.approved", { entityType: "PayrollRun", entityId: id, meta: { period: run.period, revisionId: approvedRevision.id, hash: approvedRevision.snapshotHash } })
     return ok({ ok: true, message: `Payroll for ${run.period} approved.` })
   }
   if (body.action === "pay") {
@@ -69,6 +82,8 @@ export const PATCH = route(async (req, { params }: { params: Promise<{ id: strin
     throw new ApiError(403, "Only payroll administrators can cancel a payroll run", "FORBIDDEN")
   }
   if (run.status === "PAID") throw new ApiError(409, "Paid runs cannot be cancelled")
+  const lockedRevision = await db.payrollRevision.findFirst({ where: { tenantId: tid, payrollRunId: id, status: "LOCKED" } })
+  if (lockedRevision) throw new ApiError(409, "Approved payroll revisions are locked and cannot be cancelled", "REVISION_LOCKED")
   // Cancel only removes UNPUBLISHED payslips (PAID runs are immutable above).
   // Atomic: run status + payslip cleanup commit together, no partial state.
   await db.$transaction(async (tx) => {

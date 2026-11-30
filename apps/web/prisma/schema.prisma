@@ -134,6 +134,8 @@ model Tenant {
   salaryStructures  SalaryStructure[]
   payrollRules      PayrollRule[]
   payrollRuns       PayrollRun[]
+  payrollRevisions  PayrollRevision[]
+  payrollReviews    PayrollReview[]
   payslips          Payslip[]
   jobOpenings       JobOpening[]
   candidates        Candidate[]
@@ -548,7 +550,7 @@ model PayrollRun {
   id              String    @id @default(cuid())
   tenantId        String
   period          String // YYYY-MM
-  status          String    @default("DRAFT") // DRAFT | APPROVED | PAID | CANCELLED
+  status          String    @default("DRAFT") // DRAFT | IN_REVIEW | APPROVED | PAID | CANCELLED
   employeeCount   Int       @default(0)
   totalGross      Int       @default(0)
   totalDeductions Int       @default(0)
@@ -562,10 +564,57 @@ model PayrollRun {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  payslips Payslip[]
+  tenant    Tenant            @relation(fields: [tenantId], references: [id])
+  revisions PayrollRevision[]
+  payslips  Payslip[]
 
   @@unique([tenantId, period])
+}
+
+model PayrollRevision {
+  id              String    @id @default(cuid())
+  tenantId        String
+  payrollRunId    String
+  version         Int
+  status          String    @default("DRAFT") // DRAFT | SUBMITTED | REJECTED | APPROVED | LOCKED
+  snapshot        String // immutable JSON snapshot
+  snapshotHash    String
+  changeSummary   String?
+  preparedBy      String
+  submittedAt     DateTime?
+  approvedBy      String?
+  approvedAt      DateTime?
+  rejectedBy      String?
+  rejectedAt      DateTime?
+  rejectionReason String?
+  lockedAt        DateTime?
+  createdAt       DateTime  @default(now())
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id])
+  payrollRun PayrollRun      @relation(fields: [payrollRunId], references: [id])
+  reviews    PayrollReview[]
+
+  @@unique([tenantId, payrollRunId, version])
+  @@index([tenantId, payrollRunId])
+}
+
+model PayrollReview {
+  id           String    @id @default(cuid())
+  tenantId     String
+  revisionId   String
+  reviewerType String // INTERNAL_ACCOUNTANT | FINANCE_CONTROLLER | EXTERNAL_CA
+  reviewerEmail String
+  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  decisionAt   DateTime?
+  reason       String?
+  comment      String?
+  attachmentRef String?
+  createdAt    DateTime  @default(now())
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  revision PayrollRevision @relation(fields: [revisionId], references: [id])
+
+  @@index([tenantId, revisionId])
 }
 
 model Payslip {
