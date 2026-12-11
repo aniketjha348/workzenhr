@@ -44,4 +44,24 @@ describe("computePayslip PF wage ceiling (Task 10 C1)", () => {
     expect(c.epsWages).toBe(0);
     expect(c.edli).toBe(0);
   });
+
+  test("undefined ceiling mirrors BE orZero: uncapped shares, eps/edli 0, no NaN", () => {
+    const c = computePayslip({
+      salary: { basicMonthly: 50000, hraMonthly: 0, otherAllowancesMonthly: 0, variablePayMonthly: 0 },
+      config: {
+        ...DEFAULT_PAYROLL_RULE_CONFIG,
+        pf: { ...DEFAULT_PAYROLL_RULE_CONFIG.pf, wageCeilingMonthly: undefined as unknown as number },
+      },
+      workingDays: 22,
+      paidDays: 22,
+    });
+    expect(c.pfWages).toBe(50000);
+    expect(c.pfEmployee).toBe(6000);
+    expect(c.employerPf).toBe(6000);
+    expect(c.epsWages).toBe(0);
+    expect(c.edli).toBe(0);
+    for (const v of Object.values(c)) {
+      if (typeof v === "number") expect(Number.isNaN(v)).toBe(false);
+    }
+  });
 });

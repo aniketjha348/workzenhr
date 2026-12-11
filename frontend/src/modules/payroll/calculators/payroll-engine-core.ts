@@ -119,7 +119,9 @@ export function computePayslip(input: {
   if (config.pf.enabled && pfBaseWages > 0 && !input.pfExempt) {
     const ceiling = config.pf.wageCeilingMonthly;
     pfWages = ceiling != null && ceiling > 0 ? Math.min(pfBaseWages, ceiling) : pfBaseWages;
-    epsWages = Math.min(pfWages, config.pf.wageCeilingMonthly);
+    // BE mirror (PayrollEngineCore): epsWages = min(pfWages, orZero(ceiling))
+    // — an absent/null ceiling is 0 here (EPS/EDLI base 0), never NaN.
+    epsWages = Math.min(pfWages, ceiling ?? 0);
     pfEmployee = round(pfWages * config.pf.employeeRate);
     // Total employer PF. The EPS share (8.33% of epsWages) is a diversion of
     // this amount, not an addition to it — the ECR splits it out.

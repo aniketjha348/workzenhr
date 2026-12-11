@@ -121,10 +121,14 @@ public class PayslipServiceImpl implements PayslipService {
             return new PageResponse<>(toResponses(tenant, found.getContent()),
                     pageNumber, size, found.getTotalElements());
         }
-        Pageable pageable = PageRequest.of(pageNumber - 1, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        // Final fix wave: same sort as the run branch above — createdAt DESC
+        // with id ASC tiebreak — via the no-OrderBy Pageable finders, so ties
+        // on createdAt cannot flip across page boundaries.
+        Pageable pageable = PageRequest.of(pageNumber - 1, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id")));
         Page<Payslip> found = employee == null || employee.isBlank()
-                ? repository.findByTenantIdOrderByCreatedAtDesc(tenant, pageable)
-                : repository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(tenant, employee, pageable);
+                ? repository.findByTenantId(tenant, pageable)
+                : repository.findByTenantIdAndEmployeeId(tenant, employee, pageable);
         return new PageResponse<>(toResponses(tenant, found.getContent()),
                 pageNumber, size, found.getTotalElements());
     }

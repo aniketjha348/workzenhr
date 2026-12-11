@@ -12,6 +12,7 @@ import com.workzenhr.modules.documents.application.DocumentListQuery;
 import com.workzenhr.modules.documents.application.DocumentListResponse;
 import com.workzenhr.modules.documents.application.DocumentService;
 import com.workzenhr.modules.documents.application.DocumentUploadInput;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.net.URI;
 import org.springframework.http.CacheControl;
@@ -23,7 +24,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -141,12 +141,15 @@ public class DocumentController {
      * matching the TS stream path.
      */
     @GetMapping("/{id}/download")
-    public ResponseEntity<byte[]> download(
-            @RequestHeader(value = "X-Forwarded-For", required = false) String forwardedFor,
-            @PathVariable String id) {
+    public ResponseEntity<byte[]> download(HttpServletRequest request, @PathVariable String id) {
 
         DocumentActorContext ctx = context(currentUserProvider.requireTenantUser());
-        String ip = forwardedFor == null ? null : forwardedFor.split(",")[0].trim();
+        // Access-log IP from the container-resolved remote addr only (T6
+        // filters' rationale): with native forward-headers the container
+        // resolves the real client behind a trusted proxy, while a direct
+        // client cannot spoof it via X-Forwarded-For.
+        String remote = request == null ? null : request.getRemoteAddr();
+        String ip = remote == null || remote.isBlank() ? "unknown" : remote;
         DocumentDownloadResult result = documentService.downloadDocument(ctx, id, ip);
 
         if (result.downloadUrl() != null && !result.downloadUrl().isBlank()) {

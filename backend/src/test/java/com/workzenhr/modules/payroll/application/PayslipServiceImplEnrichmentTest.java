@@ -154,7 +154,7 @@ class PayslipServiceImplEnrichmentTest {
     void legacyConstructorWithoutProfilePortOrRunRepoDegradesToFallbacks() {
         PayslipServiceImpl legacy = new PayslipServiceImpl(payslipRepository, arrearsRepository);
         List<Payslip> rows = List.of(payslip("ps1", "run-oct", "emp-1"));
-        when(payslipRepository.findByTenantIdOrderByCreatedAtDesc(eq(TENANT), any(Pageable.class)))
+        when(payslipRepository.findByTenantId(eq(TENANT), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
         when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), any())).thenReturn(List.of());
 
@@ -180,6 +180,12 @@ class PayslipServiceImplEnrichmentTest {
         assertThat(full.periodMonth()).isEqualTo(10);
         assertThat(full.periodYear()).isEqualTo(2026);
         assertThat(full.runStatus()).isEqualTo("PAID");
+
+        // Final fix wave: employeeCode is trimToNull'd like the name.
+        PayslipResponse padded = PayrollMapper.payslip(entity, true,
+                profile("emp-1", " CODE1 ", " Asha Rao "), null);
+        assertThat(padded.employeeCode()).isEqualTo("CODE1");
+        assertThat(padded.employeeName()).isEqualTo("Asha Rao");
 
         PayslipResponse bare = PayrollMapper.payslip(entity, true, null, null);
         assertThat(bare.employeeName()).isEqualTo("emp-1");

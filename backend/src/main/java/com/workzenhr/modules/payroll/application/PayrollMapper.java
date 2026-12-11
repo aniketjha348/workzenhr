@@ -101,7 +101,7 @@ final class PayrollMapper {
                 loan.getCreatedByEmail(), loan.getApprovedByEmail(), loan.getApprovedAt(), loan.getClosedAt(),
                 loan.getCreatedAt(), recovered, installments.size(), (int) pending,
                 profile == null ? null : trimToNull(profile.fullName()),
-                profile == null ? null : profile.employeeCode());
+                profile == null ? null : trimToNull(profile.employeeCode()));
     }
 
     static LoanInstallmentResponse installment(LoanInstallment installment) {
@@ -168,7 +168,7 @@ final class PayrollMapper {
                 payslip.getPaymentStatus(), payslip.getPaymentDate(), payslip.getPaymentReference(),
                 payslip.getPaymentFailureReason(), payslip.getTemplateId(), payslip.getCalculationSnapshot(),
                 hasArrears, employeeName,
-                profile == null ? null : profile.employeeCode(),
+                profile == null ? null : trimToNull(profile.employeeCode()),
                 run == null ? null : run.getPeriodMonth(),
                 run == null ? null : run.getPeriodYear(),
                 run == null ? null : run.getStatus());
@@ -229,7 +229,7 @@ final class PayrollMapper {
                 certificate.getAuthenticatedAt(), certificate.getPublishedAt(), certificate.getSupersedesId(),
                 certificate.getCreatedByEmail(), certificate.getCreatedAt(),
                 profile == null ? null : trimToNull(profile.fullName()),
-                profile == null ? null : profile.employeeCode(),
+                profile == null ? null : trimToNull(profile.employeeCode()),
                 formLabelOf(certificate));
     }
 

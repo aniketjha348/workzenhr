@@ -72,7 +72,7 @@ class PayslipServiceImplArrearsBadgeTest {
                 payslip("ps2", "run-oct", "emp-2"),
                 payslip("ps3", "run-nov", "emp-1"),
                 payslip("ps4", "run-sep", "emp-3"));
-        when(payslipRepository.findByTenantIdOrderByCreatedAtDesc(eq(TENANT), any(Pageable.class)))
+        when(payslipRepository.findByTenantId(eq(TENANT), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
         when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), any()))
                 .thenReturn(List.of(arrearsLine("run-oct", "emp-1"), arrearsLine("run-sep", "emp-9")));
@@ -80,6 +80,15 @@ class PayslipServiceImplArrearsBadgeTest {
         PageResponse<PayslipResponse> page = service.listPayslipsForActor(TENANT, null, null, null, 1, 20);
 
         assertThat(flags(page)).containsExactly(true, false, false, false);
+        // Final fix wave: non-run branch must carry the id ASC tiebreak
+        // (createdAt ties are otherwise unstable at page boundaries).
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(payslipRepository, times(1))
+                .findByTenantId(eq(TENANT), pageable.capture());
+        assertThat(pageable.getValue().getSort().getOrderFor("createdAt").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+        assertThat(pageable.getValue().getSort().getOrderFor("id").getDirection())
+                .isEqualTo(Sort.Direction.ASC);
         ArgumentCaptor<Collection<String>> runIds = ArgumentCaptor.forClass(Collection.class);
         verify(arrearsRepository, times(1)).findByTenantIdAndPayoutRunIdIn(eq(TENANT), runIds.capture());
         assertThat(runIds.getValue()).containsExactlyInAnyOrder("run-oct", "run-nov", "run-sep");
@@ -150,7 +159,7 @@ class PayslipServiceImplArrearsBadgeTest {
     @Test
     void employeeScopedPagedListFlagsFalseOnEmptyBatch() {
         List<Payslip> rows = List.of(payslip("ps1", "run-oct", "emp-1"));
-        when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(eq(TENANT), eq("emp-1"), any(Pageable.class)))
+        when(payslipRepository.findByTenantIdAndEmployeeId(eq(TENANT), eq("emp-1"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
         when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), any())).thenReturn(List.of());
 

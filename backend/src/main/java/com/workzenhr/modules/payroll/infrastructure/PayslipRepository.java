@@ -16,6 +16,12 @@ public interface PayslipRepository extends JpaRepository<Payslip, String> {
     Page<Payslip> findByTenantIdAndPayrollRunIdAndEmployeeId(String tenantId, String payrollRunId, String employeeId, Pageable pageable);
     Page<Payslip> findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(String tenantId, String employeeId, Pageable pageable);
     Page<Payslip> findByTenantIdOrderByCreatedAtDesc(String tenantId, Pageable pageable);
+    // Final fix wave: non-run list uses Pageable-with-sort finders (no OrderBy in
+    // the name, like the T15 run-branch finders) so the caller-passed
+    // createdAt DESC + id ASC sort is the ORDER BY — the id tiebreak keeps
+    // createdAt ties stable across page boundaries.
+    Page<Payslip> findByTenantIdAndEmployeeId(String tenantId, String employeeId, Pageable pageable);
+    Page<Payslip> findByTenantId(String tenantId, Pageable pageable);
     Optional<Payslip> findByTenantIdAndId(String tenantId, String id);
     Optional<Payslip> findByTenantIdAndPayrollRunIdAndEmployeeId(String tenantId, String payrollRunId, String employeeId);
     List<Payslip> findByTenantIdAndPayrollRunIdAndEmployeeIdIn(String tenantId, String payrollRunId, List<String> employeeIds);
