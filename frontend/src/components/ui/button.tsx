@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
 
 import { cn } from "@/shared/utils/cn"
 
@@ -40,19 +41,55 @@ function Button({
   variant,
   size,
   asChild = false,
+  loading = false,
+  disabled,
+  children,
+  "aria-busy": ariaBusy,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /**
+     * Async loading state: disables the button, sets `aria-busy`, and shows
+     * a centred spinner without changing the button's width (the label stays
+     * in layout, visually hidden). Composes with `asChild={false}` only —
+     * with `asChild` + `loading` a real <button> is rendered instead of the
+     * Slot child, because a link cannot carry disabled/aria-busy semantics.
+     */
+    loading?: boolean
   }) {
-  const Comp = asChild ? Slot : "button"
+  const Comp = asChild && !loading ? Slot : "button"
 
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      data-loading={loading || undefined}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        loading && "relative"
+      )}
       {...props}
-    />
+      disabled={disabled || loading || undefined}
+      aria-busy={loading ? true : ariaBusy}
+    >
+      {loading ? (
+        <>
+          {/* Absolutely-positioned wrapper (not a direct <svg> child) so the
+              spinner neither widens the button nor trips the size variants'
+              has-[>svg] padding rules. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
+            <Loader2 className="size-4 animate-spin" />
+          </span>
+          <span className="sr-only">Loading…</span>
+          <span className="invisible">{children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 
