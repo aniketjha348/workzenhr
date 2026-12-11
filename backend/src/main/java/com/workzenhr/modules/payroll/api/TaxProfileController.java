@@ -29,11 +29,22 @@ import org.springframework.web.bind.annotation.RestController;
  * Employee tax profiles, declarations and investment proofs. The session
  * supplies the tenant, the caller's employee link and the actor email.
  * Declaration submit and proof create bind ONLY to the signed-in employee
- * (a body {@code employeeId} is ignored). The upsert and the proof list
- * honour a client-supplied employee only for callers holding
- * payroll:process (the HR edit dialog / proofs view); everyone else is
- * bound to their session employee. Reviewing a declaration or proof needs
- * payroll:process.
+ * (a body {@code employeeId} is ignored). The upsert honours a
+ * client-supplied employee only for callers holding payroll:process (the
+ * HR edit dialog); the proof list honours its employee filter for
+ * payroll:process OR payroll:read_all holders (the proofs view). Reviewing
+ * a declaration or proof needs payroll:process.
+ *
+ * <p>Audit H-3: the controller computes the AUTHORIZED effective employee
+ * from permissions and the service stays param-only ({@code null} employee
+ * = authorized workspace scope). Tax-profile reads need
+ * {@code payroll:read_all} for workspace scope (explicit {@code mine}
+ * narrows a linked holder to their own id); everyone else is bound to
+ * their session employee. An unlinked caller without the relevant
+ * privilege gets the standard {@code requireEmployeeId()} error instead
+ * of a tenant-wide fallback. Proof deletion keeps the Task-3 write rule:
+ * a blank session employee may delete only with payroll:process
+ * ({@code payroll:read_all} alone never grants delete).
  */
 @RestController
 @RequestMapping("/api/v1/tenant/payroll/tax-profiles")
@@ -54,12 +65,17 @@ public class TaxProfileController {
             @RequestParam(required = false) String format,
             @RequestParam(required = false) String scope) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
+        // Audit H-3: payroll:read_all holders keep scope semantics
+        // (workspace = null employee unless explicit mine/self narrows a
+        // linked holder to their own id, incl. the CSV export); everyone
+        // else is forced to their session employee (scope=all ignored).
+        String effectiveEmployeeId = effectiveTaxListEmployee(actor, scope);
         if (!"csv".equalsIgnoreCase(format)) {
             return ResponseEntity.ok(ApiResponse.ok(taxProfileService.getTaxProfileList(
-                    actor.tenantId(), actor.employeeId(), financialYear, scope)));
+                    actor.tenantId(), effectiveEmployeeId, financialYear, scope)));
         }
         List<TaxProfileResponse> profiles = taxProfileService.getTaxProfiles(
-                actor.tenantId(), actor.employeeId(), financialYear, scope);
+                actor.tenantId(), effectiveEmployeeId, financialYear, scope);
         List<List<Object>> rows = new java.util.ArrayList<>(profiles.size());
         for (TaxProfileResponse p : profiles) {
             rows.add(List.of(
@@ -125,11 +141,22 @@ public class TaxProfileController {
             @RequestParam(required = false) String employeeIdFilter) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
         String filter = employeeId != null ? employeeId : employeeIdFilter;
-        // Audit C-2: only payroll:process holders may list another
-        // employee's proofs via the filter; everyone else stays bound to
-        // their session employee (blank stays blank — see Task 5).
-        String effectiveEmployeeId = filter != null && holdsPayrollProcess(actor)
-                ? filter : actor.employeeId();
+        // Audit C-2 + H-3: payroll:process OR payroll:read_all holders may
+        // list another employee's proofs via the filter (the FE proofs
+        // view is gated on read_all); privileged callers without a filter
+        // keep their session employee (null when unlinked = authorized
+        // workspace). Everyone else is bound to their session employee —
+        // an unlinked non-privileged caller gets the requireEmployeeId()
+        // error, never the service's tenant-wide blank fallback.
+        boolean listPrivileged = holdsPayrollProcess(actor) || holdsReadAll(actor);
+        String effectiveEmployeeId;
+        if (filter != null && listPrivileged) {
+            effectiveEmployeeId = filter;
+        } else if (listPrivileged) {
+            effectiveEmployeeId = actor.employeeId();
+        } else {
+            effectiveEmployeeId = sessionEmployeeId(actor);
+        }
         return ApiResponse.ok(java.util.Map.of("rows", taxProfileService.listInvestmentProofsForActorScoped(
                 actor.tenantId(), effectiveEmployeeId, financialYear)));
     }
@@ -153,13 +180,66 @@ public class TaxProfileController {
     @DeleteMapping("/proofs")
     public ApiResponse<InvestmentProofResponse> deleteInvestmentProof(@RequestParam String id) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
+        // Audit H-3 (Task-5 ruling 5): a blank session employee may delete
+        // only with payroll:process (privileged cleanup: null employee,
+        // the service ownership skip applies); payroll:read_all alone
+        // never grants delete. A linked caller passes their session id
+        // and the service ownership check remains defence-in-depth.
+        String effectiveEmployeeId;
+        if (linkedEmployeeId(actor) != null) {
+            effectiveEmployeeId = actor.employeeId();
+        } else if (holdsPayrollProcess(actor)) {
+            effectiveEmployeeId = null;
+        } else {
+            effectiveEmployeeId = sessionEmployeeId(actor);
+        }
         return ApiResponse.ok(taxProfileService.deleteInvestmentProofForActor(
-                actor.tenantId(), actor.employeeId(), id));
+                actor.tenantId(), effectiveEmployeeId, id));
+    }
+
+    /**
+     * Tax-list scope: payroll:read_all holders pass null (workspace)
+     * except explicit mine/self, which narrows a linked holder to their
+     * own id (unlinked holder keeps null, as in PayslipController).
+     * Non-privileged callers are forced to their session employee.
+     */
+    private String effectiveTaxListEmployee(CurrentUser actor, String scope) {
+        if (holdsReadAll(actor)) {
+            return isSelfScope(scope) ? linkedEmployeeId(actor) : null;
+        }
+        return sessionEmployeeId(actor);
+    }
+
+    /** Session employee id, delegating to requireEmployeeId() (standard error) when unlinked. */
+    private String sessionEmployeeId(CurrentUser actor) {
+        String linked = linkedEmployeeId(actor);
+        return linked != null ? linked : currentUserProvider.requireEmployeeId();
+    }
+
+    private static String linkedEmployeeId(CurrentUser actor) {
+        String employeeId = actor.employeeId();
+        return employeeId != null && !employeeId.isBlank() ? employeeId : null;
+    }
+
+    private static boolean isSelfScope(String scope) {
+        if (scope == null) {
+            return false;
+        }
+        String value = scope.trim();
+        return "mine".equalsIgnoreCase(value) || "self".equalsIgnoreCase(value);
     }
 
     /** Non-requiring permission check (mirrors ExpenseClaimController.holdsAny): "*" holds everything. */
     private static boolean holdsPayrollProcess(CurrentUser actor) {
+        return holdsPermission(actor, "payroll:process");
+    }
+
+    private static boolean holdsReadAll(CurrentUser actor) {
+        return holdsPermission(actor, "payroll:read_all");
+    }
+
+    private static boolean holdsPermission(CurrentUser actor, String permission) {
         List<String> permissions = actor.permissions() == null ? List.of() : actor.permissions();
-        return permissions.contains("*") || permissions.contains("payroll:process");
+        return permissions.contains("*") || permissions.contains(permission);
     }
 }

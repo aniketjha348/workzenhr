@@ -27,6 +27,13 @@ import java.util.Set;
  * route layer (the controller already models {@code scope}); this service
  * applies the data scope, not the permission.
  *
+ * <p>Audit H-3: the {@code employeeId} parameter on every read here is the
+ * controller-authorized effective scope — non-null restricts to that
+ * employee, {@code null} is the authorized workspace scope for
+ * {@code payroll:read_all} holders (computed by PayslipController from
+ * permissions, never from blank linkage). The {@code scope} parameter is
+ * retained for signature compatibility and no longer widens anything.
+ *
  * <p>Arrears badge (Wave BK follow-up): every list/single read stamps
  * {@link PayslipResponse#hasArrears()} from ONE batch arrears query per call
  * ({@code findByTenantIdAndPayoutRunIdIn} over the distinct payout runs of
@@ -68,7 +75,9 @@ public class PayslipServiceImpl implements PayslipService {
         String tenant = PayrollMapper.tenant(tenantId);
         int pageNumber = PayrollMapper.page(page);
         int size = PayrollMapper.pageSize(pageSize);
-        String employee = "ALL".equalsIgnoreCase(scope) ? employeeId : employeeId;
+        // Controller-authorized effective scope (see class Javadoc); the
+        // former tautology here decided nothing — scope is not re-checked.
+        String employee = employeeId;
 
         if (runId != null && !runId.isBlank()) {
             List<Payslip> rows = repository.findByTenantIdAndPayrollRunId(tenant, runId).stream()

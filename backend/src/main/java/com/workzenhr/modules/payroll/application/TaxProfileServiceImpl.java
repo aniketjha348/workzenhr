@@ -40,6 +40,14 @@ import java.util.Set;
  *
  * <p>Deferred: proof document linkage/upload is a documents-module concern; only
  * the {@code documentId} reference is stored, never a fabricated file.
+ *
+ * <p>Audit H-3: on the read/delete methods the {@code employeeId} parameter
+ * is the controller-authorized effective scope — non-null restricts to
+ * that employee, {@code null} is the authorized workspace /
+ * privileged-cleanup scope computed by TaxProfileController from
+ * permissions (see {@link TaxProfileService}). Service logic is otherwise
+ * unchanged; the delete ownership check below stays as defence-in-depth
+ * for self-scoped (non-null) calls.
  */
 @Service
 @Transactional(readOnly = true)

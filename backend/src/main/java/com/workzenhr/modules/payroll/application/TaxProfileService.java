@@ -2,6 +2,14 @@ package com.workzenhr.modules.payroll.application;
 
 import java.util.List;
 
+/**
+ * On the read/delete methods below the {@code employeeId} parameter is the
+ * controller-authorized effective scope (audit H-3): non-null restricts to
+ * that employee; {@code null} is the authorized workspace (tax-profile /
+ * proof lists) or privileged-cleanup (proof delete, payroll:process)
+ * scope computed by TaxProfileController from permissions. The service
+ * stays param-only and performs no permission checks itself.
+ */
 public interface TaxProfileService {
 
     List<TaxProfileResponse> getTaxProfiles(String tenantId, String employeeId, String financialYear, String scope);

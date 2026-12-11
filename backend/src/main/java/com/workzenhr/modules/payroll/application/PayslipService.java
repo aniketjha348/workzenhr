@@ -1,5 +1,13 @@
 package com.workzenhr.modules.payroll.application;
 
+/**
+ * On every method the {@code employeeId} parameter is the
+ * controller-authorized effective scope (audit H-3): non-null restricts
+ * reads to that employee; {@code null} is the authorized workspace scope
+ * for {@code payroll:read_all} holders, computed by the controller from
+ * permissions — this service never widens scope from a blank employee id
+ * of its own accord beyond the param-only semantics below.
+ */
 public interface PayslipService {
 
     PageResponse<PayslipResponse> listPayslipsForActor(String tenantId, String employeeId, String runId, String scope, Integer page, Integer pageSize);
