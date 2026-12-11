@@ -191,6 +191,47 @@ class LetterTemplateServiceImplTest {
         verify(templateRepository, never()).save(any(LetterTemplate.class));
     }
 
+    // ------------------------------------------------------------------
+    // letters:manage gate (audit C-1): member without the permission must
+    // not create/patch/delete templates. Stubs below would let every
+    // operation succeed, so a pass proves the gate is the only barrier.
+    // ------------------------------------------------------------------
+
+    @Test
+    void createWithoutLettersManageForbidden() {
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.createLetterTemplate(
+                memberCtx(), new LetterTemplateCreateInput(
+                        "Experience Letter", "EXPERIENCE", "Dear {{employeeName}}, thank you.", false, null)));
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(templateRepository, never()).save(any(LetterTemplate.class));
+    }
+
+    @Test
+    void patchWithoutLettersManageForbidden() {
+        when(templateRepository.findByIdAndTenantIdAndDeletedAtIsNull("tpl-1", "tenant-1"))
+                .thenReturn(Optional.of(template("tpl-1", "Old Name", true)));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.patchLetterTemplate(
+                memberCtx(), "tpl-1", new LetterTemplatePatchInput(null, null, null, false, null)));
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(templateRepository, never()).save(any(LetterTemplate.class));
+    }
+
+    @Test
+    void deleteWithoutLettersManageForbidden() {
+        when(templateRepository.findByIdAndTenantIdAndDeletedAtIsNull("tpl-1", "tenant-1"))
+                .thenReturn(Optional.of(template("tpl-1", "Exp", true)));
+        when(requestRepository.countByTenantIdAndTemplateId("tenant-1", "tpl-1")).thenReturn(0L);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.deleteLetterTemplate(memberCtx(), "tpl-1"));
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(templateRepository, never()).save(any(LetterTemplate.class));
+    }
+
     @Test
     void deleteUnusedTemplateSoftDeletes() {
         LetterTemplate existing = template("tpl-1", "Exp", true);

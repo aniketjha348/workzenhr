@@ -34,14 +34,16 @@ import org.springframework.web.bind.annotation.RestController;
  * GET   /api/v1/tenant/letters/requests/{id}   (requester or letters:manage)
  * PATCH /api/v1/tenant/letters/requests/{id}   (perm letters:manage: approve/reject/issue)
  * </pre>
- * Actor context from {@code X-*} headers as a placeholder for the auth
- * tenant-context (cross-module TODO — see docs/modules/documents.md). The
- * creating employee id comes from {@code X-Employee-Id}, mirroring TS
- * {@code requireEmployeeId(ctx)}.
+ * Actor context (including the creating employee id, mirroring TS
+ * {@code requireEmployeeId(ctx)}) comes from the authenticated session;
+ * act (approve/reject/issue) additionally requires {@code letters:manage}
+ * (enforced here and again in the service — audit C-1).
  */
 @RestController
 @RequestMapping("/api/v1/tenant/letters/requests")
 public class LetterRequestController {
+
+    private static final String MANAGE = "letters:manage";
 
     private final LetterRequestService letterRequestService;
     private final CurrentUserProvider currentUserProvider;
@@ -91,12 +93,19 @@ public class LetterRequestController {
             @PathVariable String id,
             @RequestBody LetterRequestActionInput input) {
 
-        LetterActorContext ctx = context();
+        LetterActorContext ctx = context(MANAGE);
         return ApiResponse.ok(letterRequestService.actOnLetterRequest(ctx, id, input));
     }
 
     private LetterActorContext context() {
-        CurrentUser actor = currentUserProvider.requireTenantUser();
+        return contextFor(currentUserProvider.requireTenantUser());
+    }
+
+    private LetterActorContext context(String requiredPermission) {
+        return contextFor(currentUserProvider.requireTenantUser(requiredPermission));
+    }
+
+    private LetterActorContext contextFor(CurrentUser actor) {
         String tenantName = tenantProfilePort.findById(actor.tenantId())
                 .map(TenantProfile::name)
                 .orElse(null);

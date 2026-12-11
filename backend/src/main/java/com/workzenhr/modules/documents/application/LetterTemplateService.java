@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * Letter-template operations — port of
  * {@code letter-template.service.server.ts}. Interface only. Create/patch/
- * delete require perm letters:manage (enforced in TS routes; auth is a
- * cross-module TODO here). Duplicate names (partial unique index over
+ * delete require perm letters:manage (enforced in the controller and in
+ * the service implementation). Duplicate names (partial unique index over
  * non-deleted rows) and delete-while-in-use surface as conflicts in TS.
  */
 public interface LetterTemplateService {

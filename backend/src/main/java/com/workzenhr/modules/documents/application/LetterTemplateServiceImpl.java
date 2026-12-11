@@ -31,9 +31,11 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Delete is a soft delete ({@code deletedAt}) refused with
  * {@code TEMPLATE_IN_USE} (409) while any letter request references the
  * template, exactly as TS (an FK violation racing the count maps to the same
- * conflict). The {@code letters:manage} route gate from TS routes is an
- * auth-integration TODO (see class docs of {@link LetterRequestServiceImpl});
- * tenant audits are deferred to the audit module.
+ * conflict). The {@code letters:manage} gate is enforced in the controller
+ * ({@code requireTenantUser("letters:manage")}) and again at the top of
+ * create/patch/delete here, so a session without the permission cannot
+ * mutate templates even if a route is miswired (audit C-1); tenant audits
+ * are deferred to the audit module.
  */
 @Service
 public class LetterTemplateServiceImpl implements LetterTemplateService {
@@ -72,6 +74,7 @@ public class LetterTemplateServiceImpl implements LetterTemplateService {
     @Override
     @Transactional
     public LetterTemplateDTO createLetterTemplate(LetterActorContext ctx, LetterTemplateCreateInput input) {
+        requireLettersManage(ctx);
         String tenantId = requireTenant(ctx);
         if (input == null) {
             throw new BusinessException("Letter template details are required.");
@@ -106,6 +109,7 @@ public class LetterTemplateServiceImpl implements LetterTemplateService {
     @Override
     @Transactional
     public LetterTemplateDTO patchLetterTemplate(LetterActorContext ctx, String id, LetterTemplatePatchInput input) {
+        requireLettersManage(ctx);
         String tenantId = requireTenant(ctx);
         LetterTemplate existing = findTemplate(id, tenantId);
         if (input == null
@@ -148,6 +152,7 @@ public class LetterTemplateServiceImpl implements LetterTemplateService {
     @Override
     @Transactional
     public void deleteLetterTemplate(LetterActorContext ctx, String id) {
+        requireLettersManage(ctx);
         String tenantId = requireTenant(ctx);
         LetterTemplate existing = findTemplate(id, tenantId);
 
@@ -249,6 +254,18 @@ public class LetterTemplateServiceImpl implements LetterTemplateService {
     static boolean hasPermission(LetterActorContext ctx, String permission) {
         return ctx != null && ctx.permissions() != null
                 && (ctx.permissions().contains("*") || ctx.permissions().contains(permission));
+    }
+
+    /**
+     * letters:manage gate for template mutations and letter act
+     * (approve/reject/issue) — defence in depth behind the controller
+     * {@code requireTenantUser("letters:manage")} check (audit C-1).
+     */
+    static void requireLettersManage(LetterActorContext ctx) {
+        if (!hasPermission(ctx, "letters:manage")) {
+            throw new BusinessException("FORBIDDEN", 403,
+                    "You do not have permission to perform this action.");
+        }
     }
 
     static String requireTenant(LetterActorContext ctx) {

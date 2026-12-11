@@ -55,9 +55,9 @@ import org.springframework.transaction.annotation.Transactional;
  * stay {@code null}; template enrichment ({@code templateName}/{@code kind}/
  * {@code requiresApproval}) is resolved from the template repository when
  * present. Employee notification on issue and tenant audits are likewise
- * deferred. Route-level gates ({@code letters:request} on create,
- * {@code letters:manage} on act) belong to the auth integration, mirroring
- * the TS split; service-level rules (mine/all scoping, requester-or-manager
+ * deferred. The {@code letters:manage} gate on act is enforced in the
+ * controller and again at the top of {@code actOnLetterRequest} here
+ * (audit C-1); service-level rules (mine/all scoping, requester-or-manager
  * reads, approve-first gating) are enforced here.
  */
 @Service
@@ -223,6 +223,7 @@ public class LetterRequestServiceImpl implements LetterRequestService {
     @Override
     @Transactional
     public LetterRequestDTO actOnLetterRequest(LetterActorContext ctx, String id, LetterRequestActionInput input) {
+        LetterTemplateServiceImpl.requireLettersManage(ctx);
         String tenantId = LetterTemplateServiceImpl.requireTenant(ctx);
         if (input == null || input.action() == null || input.action().isBlank()) {
             throw new BusinessException("An action (approve, reject or issue) is required.");

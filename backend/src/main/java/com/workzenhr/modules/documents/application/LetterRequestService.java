@@ -3,7 +3,8 @@ package com.workzenhr.modules.documents.application;
 /**
  * Letter-request operations — port of {@code letter-request.service.server.ts}
  * plus the decision/issue flow in {@code letter-issue.service.server.ts}.
- * Interface only. Approve/reject/issue require perm letters:manage; issue
+ * Interface only. Approve/reject/issue require perm letters:manage
+ * (enforced in the controller and in the service implementation); issue
  * renders the template into an immutable snapshot (placeholders resolved
  * from employee + tenant data, unknown placeholders left untouched),
  * assigns a per-year serial {@code LTR-YYYY-0001}, notifies the employee

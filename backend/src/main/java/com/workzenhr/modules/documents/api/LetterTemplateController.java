@@ -33,12 +33,15 @@ import org.springframework.web.bind.annotation.RestController;
  * PATCH  /api/v1/tenant/letters/templates/{id}       (perm letters:manage)
  * DELETE /api/v1/tenant/letters/templates/{id}       (perm letters:manage)
  * </pre>
- * Actor context from {@code X-*} headers as a placeholder for the auth
- * tenant-context (cross-module TODO — see docs/modules/documents.md).
+ * Actor context comes from the authenticated session; template mutations
+ * additionally require {@code letters:manage} (enforced here and again in
+ * the service — audit C-1).
  */
 @RestController
 @RequestMapping("/api/v1/tenant/letters/templates")
 public class LetterTemplateController {
+
+    private static final String MANAGE = "letters:manage";
 
     private final LetterTemplateService letterTemplateService;
     private final CurrentUserProvider currentUserProvider;
@@ -64,7 +67,7 @@ public class LetterTemplateController {
     public ApiResponse<LetterTemplateDTO> create(
             @RequestBody LetterTemplateCreateInput input) {
 
-        LetterActorContext ctx = context();
+        LetterActorContext ctx = context(MANAGE);
         return ApiResponse.ok(letterTemplateService.createLetterTemplate(ctx, input));
     }
 
@@ -74,7 +77,7 @@ public class LetterTemplateController {
             @PathVariable String id,
             @RequestBody LetterTemplatePatchInput input) {
 
-        LetterActorContext ctx = context();
+        LetterActorContext ctx = context(MANAGE);
         return ApiResponse.ok(letterTemplateService.patchLetterTemplate(ctx, id, input));
     }
 
@@ -83,13 +86,20 @@ public class LetterTemplateController {
     public ApiResponse<Boolean> delete(
             @PathVariable String id) {
 
-        LetterActorContext ctx = context();
+        LetterActorContext ctx = context(MANAGE);
         letterTemplateService.deleteLetterTemplate(ctx, id);
         return ApiResponse.ok(true);
     }
 
     private LetterActorContext context() {
-        CurrentUser actor = currentUserProvider.requireTenantUser();
+        return contextFor(currentUserProvider.requireTenantUser());
+    }
+
+    private LetterActorContext context(String requiredPermission) {
+        return contextFor(currentUserProvider.requireTenantUser(requiredPermission));
+    }
+
+    private LetterActorContext contextFor(CurrentUser actor) {
         String tenantName = tenantProfilePort.findById(actor.tenantId())
                 .map(TenantProfile::name)
                 .orElse(null);

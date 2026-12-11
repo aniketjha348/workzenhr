@@ -334,6 +334,44 @@ class LetterRequestServiceImplTest {
         assertEquals(409, ex.status());
     }
 
+    // ------------------------------------------------------------------
+    // letters:manage gate (audit C-1): an employee holding only
+    // letters:request must not approve/issue. Stubs below would let both
+    // actions succeed, so a pass proves the gate is the only barrier.
+    // ------------------------------------------------------------------
+
+    @Test
+    void actApproveWithoutLettersManageForbidden() {
+        when(requestRepository.findByIdAndTenantId("req-1", "tenant-1"))
+                .thenReturn(Optional.of(request("PENDING")));
+        when(requestRepository.decidePending(any(), any(), any(), any(), any(), any())).thenReturn(1);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.actOnLetterRequest(
+                employeeCtx(), "req-1", new LetterRequestActionInput("approve", "Ok")));
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(requestRepository, never()).decidePending(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void actIssueWithoutLettersManageForbidden() {
+        when(requestRepository.findByIdAndTenantId("req-1", "tenant-1"))
+                .thenReturn(Optional.of(request("PENDING")));
+        when(templateRepository.findByIdAndTenantIdAndDeletedAtIsNull("tpl-1", "tenant-1"))
+                .thenReturn(Optional.of(template(false, true)));
+        when(requestRepository.countByTenantIdAndStatusAndIssuedAtBetween(
+                eq("tenant-1"), eq("ISSUED"), any(Instant.class), any(Instant.class))).thenReturn(0L);
+        when(requestRepository.issuePendingOrApproved(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(1);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.actOnLetterRequest(
+                employeeCtx(), "req-1", new LetterRequestActionInput("issue", null)));
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(requestRepository, never())
+                .issuePendingOrApproved(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
     @Test
     void approveNotifiesRequesterThroughPort() {
         LetterRequest pending = request("PENDING");
