@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +58,8 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
 
   const valid =
     form.employeeId && form.cycleName.trim().length >= 2 && form.periodStart && form.periodEnd && form.periodStart <= form.periodEnd;
+  const cycleInvalid = form.cycleName.trim().length > 0 && form.cycleName.trim().length < 2;
+  const periodInvalid = Boolean(form.periodStart && form.periodEnd && form.periodStart > form.periodEnd);
   const employees = employeesQ.data?.rows ?? [];
   const reviewers = reviewersQ.data?.rows ?? [];
 
@@ -78,7 +81,7 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label id="perf-create-employee-label">Employee</Label>
-            <Select value={form.employeeId} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
+            <Select value={form.employeeId} disabled={employeesQ.isLoading} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
               <SelectTrigger id="perf-create-employee" aria-labelledby="perf-create-employee-label" className="w-full"><SelectValue placeholder="Select employee" /></SelectTrigger>
               <SelectContent>
                 {employees.map((e) => (
@@ -88,10 +91,17 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
                 ))}
               </SelectContent>
             </Select>
+            {employeesQ.isLoading ? (
+              <p className="text-xs text-muted-foreground">Loading employees…</p>
+            ) : employeesQ.isError ? (
+              <InlineErrorMessage message={employeesQ.error.message} onRetry={() => void employeesQ.refetch()} />
+            ) : employees.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No employees found.</p>
+            ) : null}
           </div>
           <div className="space-y-1.5">
             <Label id="perf-create-reviewer-label">Reviewer (optional)</Label>
-            <Select value={form.reviewerId || "none"} onValueChange={(v) => setForm((f) => ({ ...f, reviewerId: v === "none" ? "" : v }))}>
+            <Select value={form.reviewerId || "none"} disabled={reviewersQ.isLoading} onValueChange={(v) => setForm((f) => ({ ...f, reviewerId: v === "none" ? "" : v }))}>
               <SelectTrigger id="perf-create-reviewer" aria-labelledby="perf-create-reviewer-label" className="w-full"><SelectValue placeholder="Assign later" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Assign later</SelectItem>
@@ -102,10 +112,16 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
                 ))}
               </SelectContent>
             </Select>
+            {reviewersQ.isLoading ? (
+              <p className="text-xs text-muted-foreground">Loading reviewers…</p>
+            ) : reviewersQ.isError ? (
+              <InlineErrorMessage message={reviewersQ.error.message} onRetry={() => void reviewersQ.refetch()} />
+            ) : null}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="perf-create-cycle-name">Cycle name</Label>
-            <Input id="perf-create-cycle-name" value={form.cycleName} onChange={(e) => setForm((f) => ({ ...f, cycleName: e.target.value }))} placeholder="e.g. H1 2027" />
+            <Input id="perf-create-cycle-name" value={form.cycleName} aria-invalid={cycleInvalid || undefined} aria-describedby="perf-create-cycle-name-hint" onChange={(e) => setForm((f) => ({ ...f, cycleName: e.target.value }))} placeholder="e.g. H1 2027" />
+            <p id="perf-create-cycle-name-hint" className={cycleInvalid ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}>Cycle name needs at least 2 characters.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="perf-create-period-start">Period start</Label>
@@ -113,7 +129,8 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="perf-create-period-end">Period end</Label>
-            <Input id="perf-create-period-end" type="date" value={form.periodEnd} onChange={(e) => setForm((f) => ({ ...f, periodEnd: e.target.value }))} />
+            <Input id="perf-create-period-end" type="date" value={form.periodEnd} aria-invalid={periodInvalid || undefined} aria-describedby="perf-create-period-end-hint" onChange={(e) => setForm((f) => ({ ...f, periodEnd: e.target.value }))} />
+            <p id="perf-create-period-end-hint" className={periodInvalid ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}>Period end must be on or after period start.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="perf-create-due-date">Due date (optional)</Label>

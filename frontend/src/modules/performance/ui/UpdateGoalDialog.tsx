@@ -20,6 +20,7 @@ export function UpdateGoalDialog({ goal, onClose }: { goal: GoalDTO; onClose: ()
   const qc = useQueryClient();
   const [currentValue, setCurrentValue] = useState(String(goal.currentValue));
   const [status, setStatus] = useState(goal.status);
+  const currentInvalid = currentValue.trim() !== "" && !(Number(currentValue) >= 0);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -55,7 +56,8 @@ export function UpdateGoalDialog({ goal, onClose }: { goal: GoalDTO; onClose: ()
         <div className="grid gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="perf-update-current-value">Current value ({goal.metric})</Label>
-            <Input id="perf-update-current-value" type="number" min={0} step="any" value={currentValue} onChange={(e) => setCurrentValue(e.target.value)} />
+            <Input id="perf-update-current-value" type="number" min={0} step="any" value={currentValue} aria-invalid={currentInvalid || undefined} aria-describedby="perf-update-current-value-hint" onChange={(e) => setCurrentValue(e.target.value)} />
+            <p id="perf-update-current-value-hint" className={currentInvalid ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}>Current value must be 0 or more.</p>
           </div>
           <div className="space-y-1.5">
             <Label id="perf-update-status-label">Status</Label>
@@ -71,7 +73,7 @@ export function UpdateGoalDialog({ goal, onClose }: { goal: GoalDTO; onClose: ()
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>Cancel</Button>
-          <MutButton loading={mutation.isPending} disabled={currentValue === ""} onClick={() => mutation.mutate()}>
+          <MutButton loading={mutation.isPending} disabled={currentValue === "" || !(Number(currentValue) >= 0)} onClick={() => mutation.mutate()}>
             Save update
           </MutButton>
         </DialogFooter>

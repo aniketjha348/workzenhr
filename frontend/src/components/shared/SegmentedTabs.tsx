@@ -57,6 +57,7 @@ export function Segmented({
         <button
           key={o.value}
           type="button"
+          aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
             "h-full rounded-md px-3 text-sm font-medium transition-colors",

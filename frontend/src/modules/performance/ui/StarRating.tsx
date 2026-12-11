@@ -18,14 +18,19 @@ export function StarRating({
 }) {
   const dims = size === "sm" ? "h-3.5 w-3.5" : "h-5 w-5";
   return (
-    <div className={cn("flex items-center gap-0.5", className)}>
+    <div
+      className={cn("flex items-center gap-0.5", className)}
+      role={onChange ? "radiogroup" : "img"}
+      aria-label={onChange ? "Rating" : `${value ?? 0} of 5 stars`}
+    >
       {[1, 2, 3, 4, 5].map((n) => {
         const filled = (value ?? 0) >= n;
         const star = (
           <Star
+            aria-hidden
             className={cn(
               dims,
-              filled ? "fill-warning text-warning" : "fill-transparent text-neutral-foreground dark:text-muted-foreground"
+              filled ? "fill-warning text-warning" : "fill-transparent text-muted-foreground"
             )}
           />
         );
@@ -34,12 +39,14 @@ export function StarRating({
           <button
             key={n}
             type="button"
+            role="radio"
+            aria-checked={value === n}
             aria-label={`Rate ${n} of 5`}
             onClick={(e) => {
               e.stopPropagation();
               onChange(n);
             }}
-            className="rounded p-0.5 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="max-sm:min-h-11 max-sm:min-w-11 rounded p-0.5 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {star}
           </button>
