@@ -10,6 +10,7 @@ import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SetupChecklist, type OnboardingItem } from "@/modules/lifecycle/ui/SetupChecklist";
 import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
@@ -66,6 +67,10 @@ export default function DashboardPage() {
   const handleRetry = useCallback(() => {
     void refetchOverview();
   }, [refetchOverview]);
+  const refetchOnboarding = onboarding.refetch;
+  const handleOnboardingRetry = useCallback(() => {
+    void refetchOnboarding();
+  }, [refetchOnboarding]);
 
   if (!hasPerm(permissions, "employees:read")) {
     return (
@@ -121,6 +126,13 @@ export default function DashboardPage() {
           </div>
         )}
       </header>
+
+      {isOwner && !checklistDismissed && onboarding.isError && (
+        <InlineErrorMessage message={onboarding.error.message} onRetry={handleOnboardingRetry} />
+      )}
+      {isOwner && !checklistDismissed && onboarding.isLoading && (
+        <Skeleton className="h-28 w-full rounded-lg" aria-label="Loading setup checklist" />
+      )}
 
       {isOwner && onboarding.data && !checklistDismissed && (
         <SetupChecklist

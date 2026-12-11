@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { cn } from "@/shared/utils/cn";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -27,6 +28,13 @@ import {
   parseClearanceSteps,
   type ExitFlowConfigDto,
 } from "./lifecycle-v14-types";
+
+const FLOW_EXPORT_COLUMNS: ExportColumn<ExitFlowConfigDto>[] = [
+  { key: "name", label: "Flow" },
+  { key: "exitType", label: "Exit type", format: (_v, r) => exitTypeLabel(r.exitType) },
+  { key: "clearanceSteps", label: "Clearance steps", format: (_v, r) => parseClearanceSteps(r.clearanceSteps).steps.length },
+  { key: "isActive", label: "Status", format: (_v, r) => (r.isActive ? "Active" : "Inactive") },
+];
 
 const EMPTY_FLOW_ROWS: ExitFlowConfigDto[] = [];
 const flowRowKey = (f: ExitFlowConfigDto) => f.id;
@@ -189,6 +197,9 @@ export function ExitFlowsSection() {
           loading={isLoading}
           rowKey={flowRowKey}
           compact
+          exportSlot={
+            <ExportButton rows={rows} columns={FLOW_EXPORT_COLUMNS} filename="exit-flows.csv" formats={["csv", "excel"]} />
+          }
           emptyState={
             <EmptyState
               icon={ListChecks}

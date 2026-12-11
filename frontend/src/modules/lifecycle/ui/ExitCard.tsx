@@ -63,7 +63,14 @@ export function ExitCard({
       <div className="mt-3 flex flex-wrap items-center gap-3 border-t pt-3 text-xs text-muted-foreground">
         {total > 0 ? (
           <div className="flex items-center gap-2">
-            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-1.5 w-32 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Exit checklist: ${done} of ${total} done`}
+            >
               <div
                 className="h-full rounded-full bg-success dark:bg-success"
                 style={{ width: `${pct}%` }}

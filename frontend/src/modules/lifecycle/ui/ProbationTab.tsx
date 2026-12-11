@@ -11,6 +11,7 @@ import { CalendarCheck } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { ProbationDTO } from "@/modules/lifecycle/types";
 import { fmtDate } from "@/shared/utils/format";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -21,6 +22,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 const PROBATION_URL = "/api/v1/tenant/lifecycle/probation";
+
+const PROBATION_EXPORT_COLUMNS: ExportColumn<ProbationDTO>[] = [
+  { key: "employeeName", label: "Employee" },
+  { key: "employeeCode", label: "Code" },
+  { key: "designationTitle", label: "Designation", format: (v) => (v == null ? "" : String(v)) },
+  { key: "departmentName", label: "Department", format: (v) => (v == null ? "" : String(v)) },
+  { key: "joiningDate", label: "Joined" },
+  { key: "probationMonths", label: "Probation (months)" },
+  { key: "probationEndDate", label: "Ends" },
+  { key: "daysRemaining", label: "Days remaining" },
+];
 
 // ---------- Probation tab ----------
 
@@ -92,30 +104,33 @@ export function ProbationTab() {
     },
   ];
 
-  if (isError) {
-    return <InlineErrorMessage message={error.message} onRetry={handleRetry} />;
-  }
-
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Employees yet to be confirmed, sorted by urgency. Confirming moves an employee from probation to active
         employment and notifies them.
       </p>
-      <DataTable
-        columns={columns}
-        rows={rows}
-        loading={isLoading}
-        rowKey={(p) => p.employeeId}
-        compact
-        emptyState={
-          <EmptyState
-            icon={CalendarCheck}
-            title="No one is on probation"
-            description="Employees added with a probation period appear here until they are confirmed."
-          />
-        }
-      />
+      {isError ? (
+        <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          loading={isLoading}
+          rowKey={(p) => p.employeeId}
+          compact
+          exportSlot={
+            <ExportButton rows={rows} columns={PROBATION_EXPORT_COLUMNS} filename="probation.csv" formats={["csv", "excel"]} />
+          }
+          emptyState={
+            <EmptyState
+              icon={CalendarCheck}
+              title="No one is on probation"
+              description="Employees added with a probation period appear here until they are confirmed."
+            />
+          }
+        />
+      )}
       <ConfirmDialog
         open={Boolean(confirming)}
         onOpenChange={(o) => !o && setConfirming(null)}

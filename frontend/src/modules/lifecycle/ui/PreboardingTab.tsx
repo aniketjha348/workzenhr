@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Eye, KeyRound, Plus, UserPlus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -27,6 +28,16 @@ import { PreboardingDetailDialog } from "./PreboardingDetailDialog";
 import { PreboardingInviteDialog, type PreboardingInviteForm } from "./PreboardingInviteDialog";
 import { PREBOARDING_URL, type PreboardingDto } from "./lifecycle-v14-types";
 import { cn } from "@/shared/utils/cn";
+
+const PREBOARDING_EXPORT_COLUMNS: ExportColumn<PreboardingDto>[] = [
+  { key: "firstName", label: "First name", format: (v) => (v == null ? "" : String(v)) },
+  { key: "lastName", label: "Last name", format: (v) => (v == null ? "" : String(v)) },
+  { key: "email", label: "Email", format: (v) => (v == null ? "" : String(v)) },
+  { key: "status", label: "Status" },
+  { key: "joiningDate", label: "Joining", format: (v) => (v == null ? "" : String(v)) },
+  { key: "inviteExpiresAt", label: "Invite expires", format: (v) => (v == null ? "" : String(v)) },
+  { key: "submittedAt", label: "Submitted", format: (v) => (v == null ? "" : String(v)) },
+];
 
 const EMPTY_ROWS: PreboardingDto[] = [];
 const rowKey = (r: PreboardingDto) => r.id;
@@ -193,6 +204,9 @@ export function PreboardingTab() {
           loading={isLoading}
           rowKey={rowKey}
           compact
+          exportSlot={
+            <ExportButton rows={rows} columns={PREBOARDING_EXPORT_COLUMNS} filename="preboarding.csv" formats={["csv", "excel"]} />
+          }
           emptyState={
             <EmptyState
               icon={UserPlus}

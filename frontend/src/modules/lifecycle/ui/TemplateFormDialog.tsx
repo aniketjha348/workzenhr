@@ -171,7 +171,7 @@ export function TemplateFormDialog({
           <div className="space-y-1.5">
             <label className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5">
               <span className="text-sm font-medium">Active</span>
-              <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
+              <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} aria-label="Active" />
             </label>
             <p className="text-xs text-muted-foreground">Only active templates generate checklist tasks.</p>
           </div>
@@ -179,7 +179,7 @@ export function TemplateFormDialog({
             <div className="space-y-1.5">
               <label className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5">
                 <span className="text-sm font-medium">Mandatory</span>
-                <Switch checked={form.mandatory} onCheckedChange={(v) => setForm({ ...form, mandatory: v })} />
+                <Switch checked={form.mandatory} onCheckedChange={(v) => setForm({ ...form, mandatory: v })} aria-label="Mandatory" />
               </label>
               <p className="text-xs text-muted-foreground">Mandatory tasks gate checklist completion.</p>
             </div>
