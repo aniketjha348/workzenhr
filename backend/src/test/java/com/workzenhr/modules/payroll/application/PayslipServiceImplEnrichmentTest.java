@@ -79,7 +79,8 @@ class PayslipServiceImplEnrichmentTest {
         List<Payslip> rows = List.of(
                 payslip("ps1", "run-oct", "emp-1"),
                 payslip("ps2", "run-oct", "emp-2"));
-        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, "run-oct")).thenReturn(rows);
+        when(payslipRepository.findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
         when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), any())).thenReturn(List.of());
         when(profilePort.profilesById(eq(TENANT), any()))
                 .thenReturn(Map.of("emp-1", profile("emp-1", "E001", "Asha Rao")));
@@ -111,8 +112,9 @@ class PayslipServiceImplEnrichmentTest {
 
     @Test
     void missingProfileAndRunYieldNullsWithNameFallbackToEmployeeId() {
-        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, "run-gone"))
-                .thenReturn(List.of(payslip("ps1", "run-gone", "emp-9")));
+        when(payslipRepository.findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-gone"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(payslip("ps1", "run-gone", "emp-9")),
+                        PageRequest.of(0, 20), 1));
         when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), any())).thenReturn(List.of());
         when(profilePort.profilesById(eq(TENANT), any())).thenReturn(Map.of());
         when(runRepository.findByTenantIdAndIdIn(eq(TENANT), any())).thenReturn(List.of());

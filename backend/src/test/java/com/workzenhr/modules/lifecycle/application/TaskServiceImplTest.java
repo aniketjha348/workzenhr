@@ -109,6 +109,55 @@ class TaskServiceImplTest {
         assertEquals(1L, response.total());
     }
 
+    // ---- Task 15 (audit §9): pageSize clamp at 100 (mirror DocumentServiceImpl) ----
+
+    private void stubSearch() {
+        when(taskRepository.search(eq("tenant-1"), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(task("k1", "PENDING"))));
+    }
+
+    @Test
+    void listClampsOversizedPageSizeTo100() {
+        stubSearch();
+        TaskListResponseDto response = service.listTasks(ctx(),
+                new TaskListQueryDto(null, null, null, 1, 100000));
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(taskRepository).search(eq("tenant-1"), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), captor.capture());
+        assertEquals(100, captor.getValue().getPageSize());
+        assertEquals(100, response.pageSize());
+    }
+
+    @Test
+    void listPageSizeBelowOneDefaultsTo20() {
+        stubSearch();
+        TaskListResponseDto zero = service.listTasks(ctx(),
+                new TaskListQueryDto(null, null, null, 1, 0));
+        assertEquals(20, zero.pageSize());
+        TaskListResponseDto negative = service.listTasks(ctx(),
+                new TaskListQueryDto(null, null, null, 1, -5));
+        assertEquals(20, negative.pageSize());
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(taskRepository, org.mockito.Mockito.times(2)).search(eq("tenant-1"),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), captor.capture());
+        assertEquals(20, captor.getAllValues().get(0).getPageSize());
+        assertEquals(20, captor.getAllValues().get(1).getPageSize());
+    }
+
+    @Test
+    void listPageSizeBoundary100Unchanged() {
+        stubSearch();
+        TaskListResponseDto response = service.listTasks(ctx(),
+                new TaskListQueryDto(null, null, null, 1, 100));
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(taskRepository).search(eq("tenant-1"), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), captor.capture());
+        assertEquals(100, captor.getValue().getPageSize());
+        assertEquals(100, response.pageSize());
+    }
+
     @Test
     void patchMarkingDoneStampsAndReopeningClears() {
         HrTask existing = task("k1", "PENDING");

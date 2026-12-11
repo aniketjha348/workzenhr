@@ -27,6 +27,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Task 13 (§7b H1): the run-detail payslip rows carry the same enrichment as
@@ -73,8 +76,10 @@ class PayrollRunDetailEnrichmentTest {
     @Test
     void detailRowsCarryNameCodePeriodAndRunStatus() {
         when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run()));
-        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
-                .thenReturn(List.of(payslip("ps1", "emp-1"), payslip("ps2", "emp-2")));
+        List<Payslip> rows = List.of(payslip("ps1", "emp-1"), payslip("ps2", "emp-2"));
+        when(payslipRepository.findByTenantIdAndPayrollRunId(eq(TENANT), eq(RUN_ID),
+                ArgumentMatchers.<org.springframework.data.domain.Pageable>any()))
+                .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
         when(profilePort.profilesById(eq(TENANT), any()))
                 .thenReturn(Map.of("emp-1", new EmployeePayrollProfilePort.EmployeePayrollProfile(
                         "emp-1", false, true, null, null, null, "E001", "Asha Rao", null, null)));

@@ -61,6 +61,9 @@ public class TaskServiceImpl implements TaskService {
         if (pageSize < 1) {
             pageSize = 20;
         }
+        if (pageSize > 100) {
+            pageSize = 100;
+        }
         Page<HrTask> result = taskRepository.search(
                 tenantId,
                 query != null ? query.kind() : null,

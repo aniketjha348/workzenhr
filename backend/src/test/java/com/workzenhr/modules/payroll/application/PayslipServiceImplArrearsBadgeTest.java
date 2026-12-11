@@ -18,9 +18,11 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 /**
  * Wave BK follow-up arrears badge: list reads stamp
@@ -86,18 +88,63 @@ class PayslipServiceImplArrearsBadgeTest {
 
     @Test
     void runScopedListStampsFlagFromSingleBatchQuery() {
-        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, "run-oct"))
-                .thenReturn(List.of(
-                        payslip("ps1", "run-oct", "emp-1"),
-                        payslip("ps2", "run-oct", "emp-2")));
+        List<Payslip> rows = List.of(
+                payslip("ps1", "run-oct", "emp-1"),
+                payslip("ps2", "run-oct", "emp-2"));
+        // Task 15: run scope is DB-paginated via the Page finder (sort
+        // createdAt DESC, id ASC tiebreak), never the whole-run List fetch.
+        when(payslipRepository.findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
         when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), eq(List.of("run-oct"))))
                 .thenReturn(List.of(arrearsLine("run-oct", "emp-2")));
 
         PageResponse<PayslipResponse> page = service.listPayslipsForActor(TENANT, null, "run-oct", null, 1, 20);
 
         assertThat(flags(page)).containsExactly(false, true);
+        assertThat(page.total()).isEqualTo(2L);
         verify(arrearsRepository, times(1)).findByTenantIdAndPayoutRunIdIn(eq(TENANT), eq(List.of("run-oct")));
         verify(arrearsRepository, never()).findByTenantIdAndPayoutRunId(any(), any());
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(payslipRepository, times(1))
+                .findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"), pageable.capture());
+        assertThat(pageable.getValue().getSort().getOrderFor("createdAt").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+        assertThat(pageable.getValue().getSort().getOrderFor("id").getDirection())
+                .isEqualTo(Sort.Direction.ASC);
+        verify(payslipRepository, never()).findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"));
+    }
+
+    @Test
+    void runAndEmployeeScopedListUsesEmployeePageFinderAndTotalFromPage() {
+        // Task 15: run+employee scope must hit the run+employee Page finder
+        // and surface getTotalElements(), not the loaded content size.
+        // pageSize 1 keeps PageImpl's total at 7 (a short content page would
+        // repin the total to the content size); the assertion still proves
+        // the response total comes from getTotalElements(), not content.
+        when(payslipRepository.findByTenantIdAndPayrollRunIdAndEmployeeId(
+                eq(TENANT), eq("run-oct"), eq("emp-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(payslip("ps1", "run-oct", "emp-1")),
+                        PageRequest.of(0, 1), 7));
+        when(arrearsRepository.findByTenantIdAndPayoutRunIdIn(eq(TENANT), any()))
+                .thenReturn(List.of(arrearsLine("run-oct", "emp-1")));
+
+        PageResponse<PayslipResponse> page =
+                service.listPayslipsForActor(TENANT, "emp-1", "run-oct", null, 1, 1);
+
+        assertThat(page.total()).isEqualTo(7L);
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.pageSize()).isEqualTo(1);
+        assertThat(flags(page)).containsExactly(true);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(payslipRepository, times(1)).findByTenantIdAndPayrollRunIdAndEmployeeId(
+                eq(TENANT), eq("run-oct"), eq("emp-1"), pageable.capture());
+        assertThat(pageable.getValue().getSort().getOrderFor("createdAt").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+        assertThat(pageable.getValue().getSort().getOrderFor("id").getDirection())
+                .isEqualTo(Sort.Direction.ASC);
+        verify(payslipRepository, never())
+                .findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"), ArgumentMatchers.<Pageable>any());
+        verify(payslipRepository, never()).findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"));
     }
 
     @Test
@@ -117,7 +164,8 @@ class PayslipServiceImplArrearsBadgeTest {
     void legacyConstructorWithoutArrearsRepositoryFlagsFalse() {
         PayslipServiceImpl legacy = new PayslipServiceImpl(payslipRepository);
         List<Payslip> rows = List.of(payslip("ps1", "run-oct", "emp-1"));
-        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, "run-oct")).thenReturn(rows);
+        when(payslipRepository.findByTenantIdAndPayrollRunId(eq(TENANT), eq("run-oct"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(rows, PageRequest.of(0, 20), rows.size()));
 
         PageResponse<PayslipResponse> page = legacy.listPayslipsForActor(TENANT, null, "run-oct", null, 1, 20);
 

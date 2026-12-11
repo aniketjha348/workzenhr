@@ -29,6 +29,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -286,20 +287,26 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         PayrollRun run = find(tenant, runId);
         int pageNumber = PayrollMapper.page(page);
         int size = PayrollMapper.pageSize(pageSize);
-        List<Payslip> payslips = payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId);
-        int from = Math.min((pageNumber - 1) * size, payslips.size());
-        int to = Math.min(from + size, payslips.size());
+        // Task 15 (audit §9): DB pagination instead of loading the whole run
+        // (incl. calculation_snapshot TEXT) and subList-ing in memory. Sort is
+        // createdAt DESC with id ASC tiebreak — createdAt is stamped per row
+        // in the compute loop, so ties are otherwise unstable across pages.
+        // The paged entity fetch (<=100 rows) still carries the snapshot,
+        // which the FE consumes, so no projection is applied here.
+        Pageable pageable = PageRequest.of(pageNumber - 1, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id")));
+        Page<Payslip> found = payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId, pageable);
         Set<String> arrearsEmployees = arrearsAssembler.employeeIdsWithArrears(tenant, runId);
         // Task 13 (audit §7b H1): stamp name/code from ONE batch profile
         // lookup (the export funnel) and period/status from the loaded run.
-        List<Payslip> pagePayslips = payslips.subList(from, to);
+        List<Payslip> pagePayslips = found.getContent();
         Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles =
                 exportProfiles(tenant, pagePayslips);
         List<PayslipResponse> rows = pagePayslips.stream()
                 .map(p -> PayrollMapper.payslip(p, arrearsEmployees.contains(p.getEmployeeId()),
                         profiles.get(p.getEmployeeId()), run)).toList();
         return new PayrollRunDetailResponse(PayrollMapper.run(run), rows, pageNumber, size,
-                (long) payslips.size());
+                found.getTotalElements());
     }
 
     @Override

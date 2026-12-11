@@ -78,10 +78,16 @@ public class OverviewServiceImpl implements OverviewService {
                 count(tenantId, "select count(*) from approval_step where tenant_id = ? and status = 'PENDING'"),
                 count(tenantId, "select count(*) from job_opening where tenant_id = ? and status = 'OPEN'"));
 
+        // Task 15 (audit §9): trend and perDay ran the identical 14-day
+        // attendance query twice; compute perDay once and fold the trend
+        // out of it (present = PRESENT + LATE + HALF_DAY).
+        List<AttendancePerDayDto> perDay = perDay(tenantId, today);
+        List<AttendanceTrendDto> trend = trendFrom(perDay);
+
         return new OverviewDto(
                 kpis,
-                trend(tenantId, today),
-                perDay(tenantId, today),
+                trend,
+                perDay,
                 distribution(employees, departments),
                 birthdays(employees, today),
                 anniversaries(employees, today),
@@ -93,28 +99,20 @@ public class OverviewServiceImpl implements OverviewService {
                 upcomingHolidays(tenantId, today));
     }
 
-    private List<AttendanceTrendDto> trend(String tenantId, LocalDate today) {
-        LocalDate from = today.minusDays(13);
-        Map<LocalDate, long[]> buckets = new LinkedHashMap<>();
-        jdbc.query("select date, status from attendance_record where tenant_id = ? and date between ? and ?",
-                rs -> {
-                    LocalDate date = rs.getObject(1, LocalDate.class);
-                    long[] bucket = buckets.computeIfAbsent(date, d -> new long[3]);
-                    switch (rs.getString(2) == null ? "" : rs.getString(2)) {
-                        case "PRESENT", "LATE", "HALF_DAY" -> bucket[0]++;
-                        case "ABSENT" -> bucket[1]++;
-                        case "ON_LEAVE" -> bucket[2]++;
-                        default -> {
-                        }
-                    }
-                }, tenantId, from, today);
-        List<AttendanceTrendDto> rows = new ArrayList<>();
-        for (int i = 13; i >= 0; i--) {
-            LocalDate date = today.minusDays(i);
-            long[] bucket = buckets.getOrDefault(date, new long[3]);
-            rows.add(new AttendanceTrendDto(date.format(DATE), bucket[0], bucket[1], bucket[2]));
+    /**
+     * Folds per-day buckets into the trend shape: present counts
+     * PRESENT + LATE + HALF_DAY (the former {@code trend()} query's bucketing),
+     * absent/onLeave pass through. Zero-filled days in {@code perDay} stay
+     * zero-filled here.
+     */
+    static List<AttendanceTrendDto> trendFrom(List<AttendancePerDayDto> perDay) {
+        if (perDay == null || perDay.isEmpty()) {
+            return List.of();
         }
-        return rows;
+        return perDay.stream()
+                .map(day -> new AttendanceTrendDto(day.date(),
+                        day.present() + day.late() + day.halfDay(), day.absent(), day.onLeave()))
+                .toList();
     }
 
     private List<AttendancePerDayDto> perDay(String tenantId, LocalDate today) {

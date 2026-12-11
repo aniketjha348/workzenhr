@@ -106,11 +106,20 @@ public class PayslipServiceImpl implements PayslipService {
         String employee = employeeId;
 
         if (runId != null && !runId.isBlank()) {
-            List<Payslip> rows = repository.findByTenantIdAndPayrollRunId(tenant, runId).stream()
-                    .filter(payslip -> employee == null || employee.isBlank()
-                            || employee.equals(payslip.getEmployeeId()))
-                    .toList();
-            return slice(tenant, rows, pageNumber, size);
+            // Task 15 (audit §9): DB pagination for the run-scoped branch
+            // instead of loading the whole run and slicing in memory. Sort is
+            // createdAt DESC with id ASC tiebreak (createdAt is stamped per
+            // row in the compute loop; ties are otherwise unstable). The
+            // paged entity fetch (<=100 rows) still carries the snapshot,
+            // which the FE consumes, so no projection is applied here.
+            // Enrichment (toResponses batches) operates on the page only.
+            Pageable pageable = PageRequest.of(pageNumber - 1, size,
+                    Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id")));
+            Page<Payslip> found = employee == null || employee.isBlank()
+                    ? repository.findByTenantIdAndPayrollRunId(tenant, runId, pageable)
+                    : repository.findByTenantIdAndPayrollRunIdAndEmployeeId(tenant, runId, employee, pageable);
+            return new PageResponse<>(toResponses(tenant, found.getContent()),
+                    pageNumber, size, found.getTotalElements());
         }
         Pageable pageable = PageRequest.of(pageNumber - 1, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Payslip> found = employee == null || employee.isBlank()
@@ -169,14 +178,6 @@ public class PayslipServiceImpl implements PayslipService {
             throw PayrollMapper.notFound("Payslip");
         }
         return payslip;
-    }
-
-    private PageResponse<PayslipResponse> slice(String tenant, List<Payslip> rows, int pageNumber, int size) {
-        int from = Math.min((pageNumber - 1) * size, rows.size());
-        int to = Math.min(from + size, rows.size());
-        // Batch presence is computed for the returned page only (one query).
-        List<PayslipResponse> items = toResponses(tenant, rows.subList(from, to));
-        return new PageResponse<>(items, pageNumber, size, (long) rows.size());
     }
 
     /** Maps payslips stamping the batch arrears flag and Task 13 enrichment (see class Javadoc). */
