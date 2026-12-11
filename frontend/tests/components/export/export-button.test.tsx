@@ -197,3 +197,44 @@ describe("ExportButton — Print / Save as PDF", () => {
     expect(alert.textContent).toContain("print blocked");
   });
 });
+
+// Fix round 1 (complete-rows contract): optional expectedTotal gives a dev
+// console.warn when rows is a partial (e.g. current-page) slice. Export
+// still proceeds — the guard warns, it does not block.
+describe("ExportButton — expectedTotal dev guard (fix round 1)", () => {
+  function captureWarns(): { messages: string[]; restore: () => void } {
+    const messages: string[] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => {
+      messages.push(args.map(String).join(" "));
+    };
+    return { messages, restore: () => {
+      console.warn = original;
+    } };
+  }
+
+  test("warns when rows.length !== expectedTotal on CSV export, but still downloads", async () => {
+    const { messages, restore } = captureWarns();
+    try {
+      const { downloads } = renderButton({ expectedTotal: 500 });
+      await openMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: /csv/i }));
+      expect(downloads.length).toBe(1);
+      expect(messages.some((m) => /expectedTotal|partial/i.test(m))).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  test("does not warn when rows.length === expectedTotal", async () => {
+    const { messages, restore } = captureWarns();
+    try {
+      renderButton({ expectedTotal: ROWS.length });
+      await openMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: /csv/i }));
+      expect(messages).toEqual([]);
+    } finally {
+      restore();
+    }
+  });
+});

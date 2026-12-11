@@ -1,8 +1,11 @@
 // WorkZen HR — client-side export service (Task E12, ledger P13).
 //
-// Exports ALREADY-LOADED rows only: there is no server PDF/Excel endpoint
-// and no scheduling backend in this plan (P13 ruling), so this service
-// never fetches. CSV delegates to the shared RFC-4180 util
+// CONTRACT: `rows` MUST be the COMPLETE dataset to export (all pages,
+// filters applied) — NOT the currently rendered page slice. Wiring a page
+// slice silently exports partial data; server-paginated callers must
+// fetch the full filtered set first (or omit CSV/Excel). This service
+// never fetches, and there is no server PDF/Excel endpoint and no
+// scheduling backend in this plan (P13 ruling). CSV delegates to the shared RFC-4180 util
 // (src/shared/utils/csv.ts) — including its spreadsheet formula-injection
 // guard — instead of growing a second escaper. Excel is generated in the
 // browser via exceljs, loaded with a DYNAMIC import inside toExcelBlob so
@@ -81,6 +84,9 @@ function cellValue<T>(row: T, column: ExportColumn<T>): unknown {
  * Serializes rows to a CSV string (CRLF line endings) via the shared
  * `toCSV` util. Cell chunks are collected into arrays and joined once —
  * no quadratic string concatenation on large row sets.
+ *
+ * `rows` MUST be the complete filtered dataset (all pages) — a rendered
+ * page slice silently exports partial data (see file-header contract).
  */
 export function toCsv<T>(rows: readonly T[], columns: readonly ExportColumn<T>[]): string {
   const headers = columns.map((column) => column.label);
@@ -112,6 +118,9 @@ function columnWidth(label: string): number {
  * Blob. Header row is bold+frozen with an AutoFilter; widths derive from
  * labels (capped); numeric format results stay numeric cells. Empty row
  * sets still produce a valid header-only workbook.
+ *
+ * `rows` MUST be the complete filtered dataset (all pages) — a rendered
+ * page slice silently exports partial data (see file-header contract).
  */
 export async function toExcelBlob<T>(
   rows: readonly T[],

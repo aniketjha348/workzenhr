@@ -2,7 +2,9 @@
 
 // WorkZen HR — ExportButton (Task E12, ledger P13).
 //
-// Client-side export of ALREADY-LOADED rows via a dropdown menu:
+// Client-side export of the COMPLETE already-loaded dataset (all pages,
+// filters applied — never a rendered page slice; see `rows` JSDoc) via a
+// dropdown menu:
 // CSV (shared RFC-4180 util), Excel (exceljs, dynamically imported by the
 // service), and "Print / Save as PDF" — which simply calls window.print()
 // so the caller-wrapped `.print-root` content (app/globals.css print
@@ -31,8 +33,20 @@ import {
 import { cn } from "@/shared/utils/cn";
 
 export interface ExportButtonProps<T> {
-  /** Rows already loaded by the caller — this button never fetches. */
+  /**
+   * The COMPLETE dataset to export (all pages, filters applied) — NOT the
+   * currently rendered page slice; wiring a page slice silently exports
+   * partial data. Server-paginated callers must fetch the full filtered
+   * set first (or omit CSV/Excel). This button never fetches.
+   */
   rows: readonly T[];
+  /**
+   * Optional expected total for the complete dataset. Outside production,
+   * CSV/Excel export with `rows.length !== expectedTotal` logs a
+   * console.warn (likely a partial page slice) but still exports. Print
+   * is exempt — printing the visible slice is intentional.
+   */
+  expectedTotal?: number;
   columns: readonly ExportColumn<T>[];
   /** Base filename; `.csv`/`.xlsx` is applied per format when missing. */
   filename: string;
@@ -84,6 +98,7 @@ function errorMessage(error: unknown): string {
 
 export function ExportButton<T>({
   rows,
+  expectedTotal,
   columns,
   filename,
   formats = FORMAT_ORDER,
@@ -107,10 +122,20 @@ export function ExportButton<T>({
     }
   }
 
+  /** Dev-only partial-dataset warning (see `expectedTotal`); never blocks. */
+  function warnIfPartial(): void {
+    if (expectedTotal === undefined || expectedTotal === rows.length) return;
+    if (typeof process !== "undefined" && process.env.NODE_ENV === "production") return;
+    console.warn(
+      `[ExportButton] rows.length (${rows.length}) !== expectedTotal (${expectedTotal}): export may contain partial data — pass the complete filtered dataset, not a page slice.`,
+    );
+  }
+
   function handleCsv(): void {
     setError(null);
     try {
       assertExportable();
+      warnIfPartial();
       // UTF-8 BOM so spreadsheet apps open accented text correctly.
       const blob = new Blob(["\uFEFF" + toCsv(rows, columns)], {
         type: "text/csv;charset=utf-8",
@@ -126,6 +151,7 @@ export function ExportButton<T>({
     setBusy(true);
     try {
       assertExportable();
+      warnIfPartial();
       const blob = await createExcelBlob(
         rows,
         columns,
