@@ -8,6 +8,7 @@ import { cn } from "@/shared/utils/cn";
 // the loaded state share the same footprint — no layout jump on hydration.
 
 export function KpiSkeleton({ count = 4, className }: { count?: number; className?: string }) {
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
   return (
     <div
       role="status"
@@ -15,7 +16,7 @@ export function KpiSkeleton({ count = 4, className }: { count?: number; classNam
       aria-busy="true"
       className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-4", className)}
     >
-      {Array.from({ length: count }).map((_, i) => (
+      {Array.from({ length: safeCount }).map((_, i) => (
         <div key={i} className="rounded-lg border bg-card p-5 shadow-card">
           <div className="flex items-start justify-between gap-3">
             <Skeleton className="h-3 w-20" />

@@ -80,7 +80,7 @@ export function ErrorFallback({ message, onRetry }: { message?: string; onRetry?
   }, [message]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6">
+    <div role="alert" className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="flex max-w-md flex-col items-start gap-4">
         <Logo />
         <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">500</p>
@@ -104,8 +104,24 @@ interface BoundaryState {
   error: Error | null;
 }
 
+export interface AppErrorBoundaryProps {
+  children: ReactNode;
+  /** Node, or a render function receiving the caught error and a reset callback. Defaults to ErrorFallback (500 surface). */
+  fallback?: ReactNode | ((error: Error, reset: () => void) => ReactNode);
+  /** When any key changes (shallow compare) a caught error auto-resets — e.g. on tenant/route change. */
+  resetKeys?: unknown[];
+  /** Error logging hook, called in addition to the default console.error in componentDidCatch. */
+  onError?: (error: Error, info: ErrorInfo) => void;
+}
+
+function resetKeysChanged(a?: unknown[], b?: unknown[]): boolean {
+  if (a === b) return false;
+  if (!a || !b || a.length !== b.length) return true;
+  return a.some((key, i) => !Object.is(key, b[i]));
+}
+
 /** Catches render errors anywhere below and shows the 500 surface. */
-export class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+export class AppErrorBoundary extends Component<AppErrorBoundaryProps, BoundaryState> {
   state: BoundaryState = { error: null };
 
   static getDerivedStateFromError(error: Error): BoundaryState {
@@ -114,16 +130,26 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, Boundar
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[app] render error", error, info.componentStack);
+    this.props.onError?.(error, info);
   }
 
+  componentDidUpdate(prevProps: AppErrorBoundaryProps) {
+    if (this.state.error && resetKeysChanged(prevProps.resetKeys, this.props.resetKeys)) {
+      this.setState({ error: null });
+    }
+  }
+
+  reset = () => this.setState({ error: null });
+
   render() {
-    if (this.state.error) {
-      return (
-        <ErrorFallback
-          message={this.state.error.message}
-          onRetry={() => this.setState({ error: null })}
-        />
-      );
+    const { error } = this.state;
+    if (error) {
+      const { fallback } = this.props;
+      if (typeof fallback === "function") {
+        return (fallback as (error: Error, reset: () => void) => ReactNode)(error, this.reset);
+      }
+      if (fallback !== undefined) return fallback;
+      return <ErrorFallback message={error.message} onRetry={this.reset} />;
     }
     return this.props.children;
   }
