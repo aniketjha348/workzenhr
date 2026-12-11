@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { StatCard } from "./StatCard";
 import { Sparkline } from "./Sparkline";
 
@@ -16,6 +17,8 @@ export interface KPICardProps {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
+  /** Optional icon chip (forwarded to StatCard; C3 KPIWidget header icon). */
+  icon?: LucideIcon;
   /** Numeric series for the sparkline; needs >= 2 points to render. */
   trend?: number[];
   /** Accessible summary for the sparkline; derived from the series when omitted. */
@@ -25,7 +28,7 @@ export interface KPICardProps {
   className?: string;
 }
 
-export function KPICard({ label, value, hint, trend, trendLabel, onClick, footer, className }: KPICardProps) {
+export function KPICard({ label, value, hint, icon, trend, trendLabel, onClick, footer, className }: KPICardProps) {
   const hasTrend = trend !== undefined && trend.length >= 2;
   const summary =
     trendLabel ??
@@ -35,6 +38,7 @@ export function KPICard({ label, value, hint, trend, trendLabel, onClick, footer
       label={label}
       value={value}
       hint={hint}
+      icon={icon}
       onClick={onClick}
       footer={footer}
       className={className}
