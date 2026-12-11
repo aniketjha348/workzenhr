@@ -9,6 +9,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import type { ListResponse } from "@/shared/types/common.types";
 import type { SalaryStructureDTO } from "@/modules/payroll/types";
@@ -33,10 +35,12 @@ const salaryStructureRowKey = (s: SalaryStructureDTO) => s.id;
 
 export function StructuresTab() {
   const qc = useQueryClient();
+  const permissions = usePermissions();
+  const canProcess = hasPerm(permissions, "payroll:process");
   const [employeeId, setEmployeeId] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data: employees } = useQuery({
+  const { data: employees, isError: employeesError, refetch: refetchEmployees } = useQuery({
     queryKey: ["tm", "employees", "options"],
     queryFn: () => api.get<{ rows: EmployeeOptionDTO[] }>("/api/v1/tenant/employees/options?limit=200"),
     staleTime: 5 * 60_000,
@@ -97,9 +101,9 @@ export function StructuresTab() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">Employee</p>
-          <Select value={employeeId} onValueChange={setEmployeeId}>
+          <Select value={employeeId} onValueChange={setEmployeeId} disabled={employeesError}>
             <SelectTrigger className="h-9 w-full min-w-64 bg-card" aria-label="Pick an employee">
-              <SelectValue placeholder="Pick an employee" />
+              <SelectValue placeholder={employeesError ? "Employees unavailable" : "Pick an employee"} />
             </SelectTrigger>
             <SelectContent>
               {employeeOptions.map((o) => (
@@ -107,10 +111,25 @@ export function StructuresTab() {
               ))}
             </SelectContent>
           </Select>
+          {employeesError && (
+            <p role="alert" className="text-xs text-destructive">
+              Couldn&apos;t load employees.{" "}
+              <button type="button" className="underline" onClick={() => void refetchEmployees()}>
+                Try again
+              </button>
+            </p>
+          )}
         </div>
-        <Button disabled={!employeeId} onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> New revision
-        </Button>
+        <div className="space-y-1.5">
+          <Button disabled={!employeeId || !canProcess} onClick={() => setDialogOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> New revision
+          </Button>
+          {!canProcess && (
+            <p className="text-xs text-muted-foreground">
+              Adding a revision needs the payroll:process permission.
+            </p>
+          )}
+        </div>
       </div>
 
       {!employeeId ? (

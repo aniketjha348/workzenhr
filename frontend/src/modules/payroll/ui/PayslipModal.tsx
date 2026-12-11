@@ -55,7 +55,7 @@ function TotalRow({ label, value }: { label: string; value: number }) {
 /** Shared "FBP" chip for payslip surfaces (mirrors the Arrears chip). */
 export function FbpBadge() {
   return (
-    <span className="rounded-full border border-info/25 bg-info-subtle px-2 py-0.5 text-[11px] font-medium text-info dark:border-info/25 dark:bg-info-subtle dark:text-info">
+    <span className="rounded-full border border-info/25 bg-info-subtle px-2 py-0.5 text-xs font-medium text-info dark:border-info/25 dark:bg-info-subtle dark:text-info">
       FBP
     </span>
   );
@@ -314,7 +314,7 @@ export function PayslipFbpBreakup({ fbp }: { fbp: PayslipFbpSnapshot | null | un
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Allocated/effective are full-month amounts (effective is capped at the head limit);
             this-period amounts are after paid-days proration. Exempt totals reflect approved
             proofs where a proof exists for the head.
@@ -519,7 +519,7 @@ export function PayslipModal({
                   onClick={() => setPrinting(true)}
                   disabled={arrearsQ.isLoading}
                   title={arrearsQ.isLoading ? "Loading arrears breakup…" : undefined}
-                  className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 >
                   <Printer className="h-3.5 w-3.5" /> Print
                 </button>
@@ -534,7 +534,7 @@ export function PayslipModal({
               <button
                 type="button"
                 onClick={() => void arrearsQ.refetch()}
-                className="ml-1 underline hover:text-foreground"
+                className="ml-1 rounded-md underline hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
               >
                 Arrears breakup unavailable — retry
               </button>

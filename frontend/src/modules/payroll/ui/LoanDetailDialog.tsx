@@ -76,7 +76,7 @@ export function LoanDetailDialog({
           <div className="h-40 animate-pulse rounded-lg border bg-muted/30" />
         ) : (
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-lg border">
+            <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>

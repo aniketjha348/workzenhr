@@ -9,6 +9,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Pencil, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { currentFinancialYear } from "@/modules/payroll/calculators/financial-year";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -27,6 +29,8 @@ import type { TaxProfilesResponse, TaxRow } from "./TaxProfileShared";
 
 export function TaxProfilesTab() {
   const qc = useQueryClient();
+  const permissions = usePermissions();
+  const canProcess = hasPerm(permissions, "payroll:process");
   const [financialYear, setFinancialYear] = useState(currentFinancialYear);
   const [editing, setEditing] = useState<TaxRow | null>(null);
   const [form16, setForm16] = useState<TaxRow | null>(null);
@@ -109,7 +113,7 @@ export function TaxProfilesTab() {
         header: "",
         render: (r) => (
           <div className="flex flex-wrap justify-end gap-1.5">
-            {r.hasProfile && r.declarationStatus === "SUBMITTED" && (
+            {canProcess && r.hasProfile && r.declarationStatus === "SUBMITTED" && (
               <>
                 <Button
                   size="sm"
@@ -128,20 +132,24 @@ export function TaxProfilesTab() {
                 </Button>
               </>
             )}
-            <Button variant="outline" size="sm" onClick={() => setProofsFor(r)}>
-              Proofs
-            </Button>
+            {canProcess && (
+              <Button variant="outline" size="sm" onClick={() => setProofsFor(r)}>
+                Proofs
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setForm16(r)}>
               <FileText className="mr-1 h-3.5 w-3.5" /> Form 16
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setEditing(r)}>
-              <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-            </Button>
+            {canProcess && (
+              <Button variant="outline" size="sm" onClick={() => setEditing(r)}>
+                <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+              </Button>
+            )}
           </div>
         ),
       },
     ],
-    [setForm16, setEditing, setProofsFor, reviewDeclaration, reviewMutation.isPending],
+    [setForm16, setEditing, setProofsFor, reviewDeclaration, reviewMutation.isPending, canProcess],
   );
 
   return (

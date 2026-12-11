@@ -13,6 +13,7 @@ import { useTenantSession } from "@/modules/auth/services/session-store.client";
 import type { PayrollRunDTO, PayslipDTO } from "@/modules/payroll/types";
 import { inr } from "@/shared/utils/format";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { MutButton } from "@/components/shared/MutButton";
@@ -100,7 +101,7 @@ export function RunDetail({
     body?: unknown;
   } | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error: runError, refetch: refetchRun } = useQuery({
     queryKey: ["payroll", "run", runId, payslipPage],
     queryFn: () =>
       api.get<{ run: PayrollRunDTO; payslips: PayslipDTO[]; totalPayslips: number; page: number; pageSize: number }>(
@@ -127,13 +128,13 @@ export function RunDetail({
     (run.processedBy ?? "").trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
 
   // Pay-group name for the summary badge (run DTO carries payGroupId only).
-  const { data: payGroups } = useQuery({
+  const { data: payGroups, isError: payGroupsError } = useQuery({
     queryKey: PAY_GROUPS_QUERY_KEY,
     queryFn: loadPayGroups,
     retry: false,
   });
   const payGroupName = run?.payGroupId
-    ? (payGroups ?? []).find((g) => g.id === run.payGroupId)?.name ?? null
+    ? (payGroups ?? []).find((g) => g.id === run.payGroupId)?.name ?? (payGroupsError ? "Pay group unavailable" : null)
     : null;
   // Memoized rows: survives payslip-modal / confirmAction state changes
   // (was an inline empty-array fallback — fresh identity only while loading,
@@ -178,7 +179,7 @@ export function RunDetail({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button onClick={onBack} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <button onClick={onBack} className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
           <ChevronLeft className="h-4 w-4" /> All runs
         </button>
         {run && (
@@ -309,7 +310,9 @@ export function RunDetail({
         </div>
       )}
 
-      {isLoading || !run ? (
+      {isError && !run ? (
+        <InlineErrorMessage message={(runError as Error).message} onRetry={() => void refetchRun()} />
+      ) : isLoading || !run ? (
         <div className="space-y-4">
           <div className="h-20 animate-pulse rounded-lg border bg-muted/30" />
           <div className="h-64 animate-pulse rounded-lg border bg-muted/30" />
@@ -324,6 +327,9 @@ export function RunDetail({
             columns={payslipColumns}
             rows={payslips}
             rowKey={payslipRowKey}
+            loading={isLoading}
+            error={isError}
+            onRetry={() => void refetchRun()}
             compact
             page={payslipPage}
             total={data?.totalPayslips}

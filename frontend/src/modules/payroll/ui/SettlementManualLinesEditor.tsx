@@ -159,7 +159,7 @@ export function SettlementManualLinesEditor({
   const [manualError, setManualError] = useState<string | null>(null);
 
   // Shared cache entry with PayrollLopInputs (also mounted in this dialog).
-  const { data, isLoading: optionsLoading } = useQuery({
+  const { data, isLoading: optionsLoading, isError: optionsError, refetch: refetchOptions } = useQuery({
     queryKey: ["payroll", "lop-employee-options"],
     queryFn: () =>
       api.get<{ rows: EmployeeOptionDTO[] }>("/api/v1/tenant/employees/options?limit=200"),
@@ -346,13 +346,13 @@ export function SettlementManualLinesEditor({
       <div className="space-y-2 border-t pt-3">
         <div className="space-y-1.5">
           <Label id="settlement-line-employee-label">Add a line manually</Label>
-          <Select value={employeeId} onValueChange={setEmployeeId}>
+          <Select value={employeeId} onValueChange={setEmployeeId} disabled={optionsError}>
             <SelectTrigger
               id="settlement-line-employee"
               aria-labelledby="settlement-line-employee-label"
               className="w-full"
             >
-              <SelectValue placeholder={optionsLoading ? "Loading…" : "Select employee"} />
+              <SelectValue placeholder={optionsError ? "Employees unavailable" : optionsLoading ? "Loading…" : "Select employee"} />
             </SelectTrigger>
             <SelectContent>
               {options
@@ -386,6 +386,14 @@ export function SettlementManualLinesEditor({
             <Plus className="mr-1 h-3.5 w-3.5" /> Add line
           </Button>
         </div>
+        {optionsError && (
+          <p role="alert" className="text-xs text-destructive">
+            Couldn&apos;t load employees.{" "}
+            <button type="button" className="underline" onClick={() => void refetchOptions()}>
+              Try again
+            </button>
+          </p>
+        )}
         {manualError && <p className="text-xs text-danger dark:text-danger">{manualError}</p>}
       </div>
     </div>

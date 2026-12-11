@@ -44,11 +44,11 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
         </p>
 
         {/* Stepper */}
-        <div className="mt-5 flex items-center">
+        <div className="mt-5 flex items-center" aria-label="Payroll run progress">
           {STEPS.map((step, i) => {
             const done = i <= stepIndex;
             return (
-              <div key={step.key} className={cn("flex items-center", i < STEPS.length - 1 && "flex-1")}>
+              <div key={step.key} className={cn("flex items-center", i < STEPS.length - 1 && "flex-1")} aria-current={i === stepIndex ? "step" : undefined}>
                 <div className="flex flex-col items-center gap-1">
                   <span
                     className={cn(
@@ -56,7 +56,7 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
                       done ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted/40 text-muted-foreground"
                     )}
                   >
-                    <step.icon className="h-4 w-4" />
+                    <step.icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span className={cn("text-xs font-medium", done ? "text-foreground" : "text-muted-foreground")}>{step.label}</span>
                 </div>

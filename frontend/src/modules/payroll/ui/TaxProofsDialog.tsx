@@ -5,6 +5,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +27,8 @@ export function ProofsDialog({
   onReviewed: () => void;
 }) {
   const qc = useQueryClient();
+  const permissions = usePermissions();
+  const canProcess = hasPerm(permissions, "payroll:process");
   const proofsQ = useQuery({
     queryKey: ["tax-proofs", row.employeeId, financialYear],
     queryFn: ({ signal }) =>
@@ -53,11 +60,11 @@ export function ProofsDialog({
         </DialogHeader>
 
         {proofsQ.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading proofs…</p>
+          <Skeleton className="h-16 w-full" />
         ) : proofsQ.isError ? (
-          <p className="text-sm text-destructive">{(proofsQ.error as Error).message}</p>
+          <InlineErrorMessage message={(proofsQ.error as Error).message} onRetry={() => void proofsQ.refetch()} />
         ) : proofs.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No proofs submitted for this financial year.</p>
+          <EmptyState title="No proofs submitted for this financial year." className="py-6" />
         ) : (
           <ul className="divide-y">
             {proofs.map((p) => (
@@ -76,7 +83,7 @@ export function ProofsDialog({
                 >
                   {p.status}
                 </Badge>
-                {p.status === "SUBMITTED" && (
+                {canProcess && p.status === "SUBMITTED" && (
                   <>
                     <Button
                       size="sm"

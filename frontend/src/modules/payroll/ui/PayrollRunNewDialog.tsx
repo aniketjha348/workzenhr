@@ -55,7 +55,7 @@ export function NewRunDialog({
   // the section is hidden for other run types and nothing is sent then).
   const [manualSettlementLines, setManualSettlementLines] = useState<ManualSettlementLineDTO[]>([]);
 
-  const { data: payGroupsPayload } = useQuery({
+  const { data: payGroupsPayload, isError: payGroupsError } = useQuery({
     queryKey: PAY_GROUPS_QUERY_KEY,
     queryFn: loadPayGroups,
     enabled: open,
@@ -112,9 +112,9 @@ export function NewRunDialog({
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label id="payroll-run-group-label">Pay group</Label>
-            <Select value={payGroupId} onValueChange={setPayGroupId}>
+            <Select value={payGroupId} onValueChange={setPayGroupId} disabled={payGroupsError}>
               <SelectTrigger id="payroll-run-group" aria-labelledby="payroll-run-group-label" className="w-full">
-                <SelectValue />
+                <SelectValue placeholder={payGroupsError ? "Pay groups unavailable" : undefined} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL_EMPLOYEES}>All employees</SelectItem>
