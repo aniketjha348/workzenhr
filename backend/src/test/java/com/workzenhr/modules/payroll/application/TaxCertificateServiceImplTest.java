@@ -1,6 +1,8 @@
 package com.workzenhr.modules.payroll.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -9,11 +11,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.payroll.domain.TaxCertificate;
 import com.workzenhr.modules.payroll.infrastructure.TaxCertificateRepository;
+import com.workzenhr.platform.tenant.ObjectStoragePort;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /**
  * {@code listMyTaxCertificates} must use the employee-scoped finder directly.
@@ -30,6 +37,15 @@ class TaxCertificateServiceImplTest {
 
     private final TaxCertificateRepository repository = mock(TaxCertificateRepository.class);
     private final TaxCertificateServiceImpl service = new TaxCertificateServiceImpl(repository);
+    private final ObjectStoragePort objectStoragePort = mock(ObjectStoragePort.class);
+
+    private TaxCertificateServiceImpl serviceWithPort() {
+        return new TaxCertificateServiceImpl(repository, objectStoragePort);
+    }
+
+    private static byte[] pdfBytes() {
+        return "%PDF-1.7 fake-but-magical".getBytes(StandardCharsets.UTF_8);
+    }
 
     @Test
     void listMyUsesEmployeeScopedFinderAndMapsRows() {
@@ -204,6 +220,285 @@ class TaxCertificateServiceImplTest {
         assertThat(result).extracting(TaxCertificateResponse::id).containsExactly("cert-blank");
         verify(repository).findByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(
                 TENANT, EMPLOYEE, "PUBLISHED");
+    }
+
+    // --- Task 12: multipart import storing bytes + scoped streaming download ---
+
+    @Test
+    void importHappyPathStoresPdfAndDerivesForm130ForFy2026_27() {
+        byte[] pdf = pdfBytes();
+        String key = TENANT + "/uuid-form130.pdf";
+        when(objectStoragePort.generateKey(TENANT, "form130.pdf")).thenReturn(key);
+        ArgumentCaptor<TaxCertificate> entityCaptor = ArgumentCaptor.forClass(TaxCertificate.class);
+        when(repository.save(entityCaptor.capture()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TaxCertificateResponse response = serviceWithPort().importTaxCertificate(
+                TENANT, "hr@acme.test", EMPLOYEE, "2026-27", true, false,
+                "cert-old", "  form130.pdf  ", pdf);
+
+        assertThat(response.employeeId()).isEqualTo(EMPLOYEE);
+        assertThat(response.financialYear()).isEqualTo("2026-27");
+        assertThat(response.formNumber()).isEqualTo("130");
+        assertThat(response.status()).isEqualTo("IMPORTED");
+        assertThat(response.fileName()).isEqualTo("form130.pdf");
+        assertThat(response.mimeType()).isEqualTo("application/pdf");
+        assertThat(response.sizeBytes()).isEqualTo(pdf.length);
+        assertThat(response.isDuplicate()).isTrue();
+        assertThat(response.annexureIByThisEmployer()).isFalse();
+        assertThat(response.supersedesId()).isEqualTo("cert-old");
+        assertThat(response.createdByEmail()).isEqualTo("hr@acme.test");
+
+        ArgumentCaptor<byte[]> bytesCaptor = ArgumentCaptor.forClass(byte[].class);
+        verify(objectStoragePort).generateKey(TENANT, "form130.pdf");
+        verify(objectStoragePort).put(eq(key), bytesCaptor.capture(), eq("application/pdf"));
+        assertThat(bytesCaptor.getValue()).containsExactly(pdf);
+
+        TaxCertificate entity = entityCaptor.getValue();
+        assertThat(entity.getTenantId()).isEqualTo(TENANT);
+        assertThat(entity.getStoragePath()).isEqualTo(key);
+        assertThat(entity.getFormNumber()).isEqualTo("130");
+        assertThat(entity.getMimeType()).isEqualTo("application/pdf");
+        assertThat(entity.getSizeBytes()).isEqualTo(pdf.length);
+    }
+
+    @Test
+    void importDerivesForm16ForEarlierYearAndFallsBackFileName() {
+        byte[] pdf = pdfBytes();
+        when(objectStoragePort.generateKey(TENANT, "certificate.pdf"))
+                .thenReturn(TENANT + "/uuid-certificate.pdf");
+        when(repository.save(any(TaxCertificate.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TaxCertificateResponse response = serviceWithPort().importTaxCertificate(
+                TENANT, "hr@acme.test", EMPLOYEE, "2025-26", null, null, null, "   ", pdf);
+
+        assertThat(response.formNumber()).isEqualTo("16");
+        assertThat(response.fileName()).isEqualTo("certificate.pdf");
+        assertThat(response.isDuplicate()).isFalse();
+        assertThat(response.annexureIByThisEmployer()).isFalse();
+        assertThat(response.supersedesId()).isNull();
+        verify(objectStoragePort).generateKey(TENANT, "certificate.pdf");
+        verify(objectStoragePort).put(eq(TENANT + "/uuid-certificate.pdf"), any(byte[].class),
+                eq("application/pdf"));
+    }
+
+    @Test
+    void importBlankEmployeeIs400AndNeverStores() {
+        assertThatThrownBy(() -> serviceWithPort().importTaxCertificate(
+                TENANT, "hr@acme.test", "  ", "2026-27", null, null, null, "f.pdf", pdfBytes()))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(400);
+                    assertThat(ex.errorCode()).isEqualTo("VALIDATION_FAILED");
+                });
+        verify(objectStoragePort, never()).generateKey(anyString(), anyString());
+        verify(objectStoragePort, never()).put(anyString(), any(byte[].class), anyString());
+        verify(repository, never()).save(any(TaxCertificate.class));
+    }
+
+    @Test
+    void importBlankFinancialYearIs400AndNeverStores() {
+        assertThatThrownBy(() -> serviceWithPort().importTaxCertificate(
+                TENANT, "hr@acme.test", EMPLOYEE, " ", null, null, null, "f.pdf", pdfBytes()))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(400);
+                    assertThat(ex.errorCode()).isEqualTo("VALIDATION_FAILED");
+                });
+        verify(objectStoragePort, never()).generateKey(anyString(), anyString());
+        verify(objectStoragePort, never()).put(anyString(), any(byte[].class), anyString());
+        verify(repository, never()).save(any(TaxCertificate.class));
+    }
+
+    @Test
+    void importNonPdfIs422AndNeverStores() {
+        byte[] notPdf = "not a pdf at all".getBytes(StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> serviceWithPort().importTaxCertificate(
+                TENANT, "hr@acme.test", EMPLOYEE, "2026-27", null, null, null, "f.pdf", notPdf))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(422);
+                    assertThat(ex.errorCode()).isEqualTo("UNSUPPORTED_TYPE");
+                });
+        verify(objectStoragePort, never()).generateKey(anyString(), anyString());
+        verify(objectStoragePort, never()).put(anyString(), any(byte[].class), anyString());
+        verify(repository, never()).save(any(TaxCertificate.class));
+    }
+
+    @Test
+    void importSaveFailureDeletesStoredObjectAndRethrows() {
+        String key = TENANT + "/uuid-form.pdf";
+        when(objectStoragePort.generateKey(TENANT, "form.pdf")).thenReturn(key);
+        when(repository.save(any(TaxCertificate.class)))
+                .thenThrow(new RuntimeException("db boom"));
+
+        assertThatThrownBy(() -> serviceWithPort().importTaxCertificate(
+                TENANT, "hr@acme.test", EMPLOYEE, "2026-27", null, null, null, "form.pdf", pdfBytes()))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("db boom");
+
+        verify(objectStoragePort).put(eq(key), any(byte[].class), eq("application/pdf"));
+        verify(objectStoragePort).delete(key);
+    }
+
+    @Test
+    void importWithLegacyNullPortServiceThrowsClearBusinessException() {
+        // Legacy 1-arg ctor (T11 tests) keeps compiling; import needs storage.
+        assertThatThrownBy(() -> service.importTaxCertificate(
+                TENANT, "hr@acme.test", EMPLOYEE, "2026-27", null, null, null, "form.pdf", pdfBytes()))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.errorCode()).isEqualTo("STORAGE_NOT_CONFIGURED");
+                    assertThat(ex.status()).isEqualTo(501);
+                });
+        verify(repository, never()).save(any(TaxCertificate.class));
+    }
+
+    @Test
+    void downloadSelfOwnPublishedReturnsBytes() {
+        byte[] pdf = pdfBytes();
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "PUBLISHED",
+                TENANT + "/key.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+        when(objectStoragePort.get(TENANT + "/key.pdf")).thenReturn(pdf);
+
+        TaxCertificateDownloadResult result =
+                serviceWithPort().downloadTaxCertificate(TENANT, EMPLOYEE, "cert-1");
+
+        assertThat(result.fileName()).isEqualTo("form16-cert-1.pdf");
+        assertThat(result.mimeType()).isEqualTo("application/pdf");
+        assertThat(result.sizeBytes()).isEqualTo(pdf.length);
+        assertThat(result.bytes()).containsExactly(pdf);
+    }
+
+    @Test
+    void downloadSelfOtherEmployeeIs404AndNeverReadsStorage() {
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "PUBLISHED",
+                TENANT + "/key.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+
+        assertThatThrownBy(() -> serviceWithPort().downloadTaxCertificate(
+                TENANT, "emp-other", "cert-1"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(404);
+                    assertThat(ex.errorCode()).isEqualTo("NOT_FOUND");
+                    assertThat(ex.getMessage()).isEqualTo("Tax certificate not found.");
+                });
+        verify(objectStoragePort, never()).get(anyString());
+    }
+
+    // Fix round 1 (defense-in-depth): privileged workspace scope is EXACTLY
+    // null; a blank effective id is self-scope with no match → 404, never a
+    // fall-through to privileged. Pre-fix this returned the bytes.
+
+    @Test
+    void downloadBlankEffectiveEmployeeEmptyStringIs404NotPrivileged() {
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "PUBLISHED",
+                TENANT + "/key.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+        when(objectStoragePort.get(TENANT + "/key.pdf")).thenReturn(pdfBytes());
+
+        assertThatThrownBy(() -> serviceWithPort().downloadTaxCertificate(
+                TENANT, "", "cert-1"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(404);
+                    assertThat(ex.errorCode()).isEqualTo("NOT_FOUND");
+                    assertThat(ex.getMessage()).isEqualTo("Tax certificate not found.");
+                });
+        verify(objectStoragePort, never()).get(anyString());
+    }
+
+    @Test
+    void downloadBlankEffectiveEmployeeWhitespaceIs404NotPrivileged() {
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "PUBLISHED",
+                TENANT + "/key.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+        when(objectStoragePort.get(TENANT + "/key.pdf")).thenReturn(pdfBytes());
+
+        assertThatThrownBy(() -> serviceWithPort().downloadTaxCertificate(
+                TENANT, "   ", "cert-1"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(404);
+                    assertThat(ex.errorCode()).isEqualTo("NOT_FOUND");
+                    assertThat(ex.getMessage()).isEqualTo("Tax certificate not found.");
+                });
+        verify(objectStoragePort, never()).get(anyString());
+    }
+
+    @Test
+    void downloadSelfUnpublishedIs409AndNeverReadsStorage() {
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "AUTHENTICATED",
+                TENANT + "/key.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+
+        assertThatThrownBy(() -> serviceWithPort().downloadTaxCertificate(
+                TENANT, EMPLOYEE, "cert-1"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(409);
+                    assertThat(ex.errorCode()).isEqualTo("CONFLICT");
+                    assertThat(ex.getMessage()).isEqualTo("This certificate is not published yet.");
+                });
+        verify(objectStoragePort, never()).get(anyString());
+    }
+
+    @Test
+    void downloadPrivilegedOtherEmployeeUnpublishedReturnsBytes() {
+        byte[] pdf = pdfBytes();
+        TaxCertificate cert = downloadableCertificate("cert-1", "emp-other", "IMPORTED",
+                TENANT + "/key.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+        when(objectStoragePort.get(TENANT + "/key.pdf")).thenReturn(pdf);
+
+        TaxCertificateDownloadResult result =
+                serviceWithPort().downloadTaxCertificate(TENANT, null, "cert-1");
+
+        assertThat(result.bytes()).containsExactly(pdf);
+        assertThat(result.sizeBytes()).isEqualTo(pdf.length);
+    }
+
+    @Test
+    void downloadNullStoragePathIs404CertificateFile() {
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "PUBLISHED", "  ");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+
+        assertThatThrownBy(() -> serviceWithPort().downloadTaxCertificate(TENANT, null, "cert-1"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(404);
+                    assertThat(ex.errorCode()).isEqualTo("NOT_FOUND");
+                    assertThat(ex.getMessage()).isEqualTo("Certificate file not found.");
+                });
+        verify(objectStoragePort, never()).get(anyString());
+    }
+
+    @Test
+    void downloadPortNotFoundIs404CertificateFile() {
+        TaxCertificate cert = downloadableCertificate("cert-1", EMPLOYEE, "PUBLISHED",
+                TENANT + "/missing.pdf");
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+        when(objectStoragePort.get(TENANT + "/missing.pdf"))
+                .thenThrow(new BusinessException("NOT_FOUND", 404,
+                        "Object not found: " + TENANT + "/missing.pdf"));
+
+        assertThatThrownBy(() -> serviceWithPort().downloadTaxCertificate(TENANT, null, "cert-1"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.status()).isEqualTo(404);
+                    assertThat(ex.errorCode()).isEqualTo("NOT_FOUND");
+                    assertThat(ex.getMessage()).isEqualTo("Certificate file not found.");
+                });
+    }
+
+    private TaxCertificate downloadableCertificate(String id, String employeeId, String status,
+                                                    String storagePath) {
+        TaxCertificate cert = certificate(id, "2026-27", "130", status,
+                LocalDateTime.of(2027, 4, 10, 9, 0));
+        cert.setEmployeeId(employeeId);
+        cert.setStoragePath(storagePath);
+        return cert;
     }
 
     private TaxCertificate certificate(String id, String financialYear, String formNumber,

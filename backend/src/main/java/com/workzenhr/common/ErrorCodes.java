@@ -31,6 +31,9 @@ public final class ErrorCodes {
     /** Request body media type the endpoint does not accept (HTTP 415). */
     public static final String UNSUPPORTED_MEDIA_TYPE = "UNSUPPORTED_MEDIA_TYPE";
 
+    /** Uploaded file/request exceeds the configured multipart size limit (HTTP 413). */
+    public static final String PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
+
     /** Unexpected server failure (HTTP 500); message never leaks internals. */
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 

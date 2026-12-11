@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Objects;
@@ -34,10 +36,11 @@ import java.util.stream.Collectors;
  *   <li>{@link BusinessException} → its own status and {@code errorCode}
  *       (legacy message-only instances: 400, code {@code null}).</li>
  *   <li>Validation failures (body binding, method/parameter constraints,
- *       malformed JSON, bad parameter types, missing parameters/headers) →
- *       400 {@code VALIDATION_FAILED}.</li>
+ *       malformed JSON, bad parameter types, missing parameters/headers/
+ *       multipart parts) → 400 {@code VALIDATION_FAILED}.</li>
  *   <li>Wrong verb / media type / unknown path → 405 / 415 / 404 with the
- *       matching stable code, never a 500.</li>
+ *       matching stable code, never a 500. An upload over the multipart
+ *       size limit → 413 {@code PAYLOAD_TOO_LARGE} (Task 12 Q4).</li>
  *   <li>Database constraint and optimistic-lock races → 409 {@code CONFLICT}
  *       with a generic message (the SQL detail stays in the server log).</li>
  *   <li>Any other {@link Exception} → 500 {@code INTERNAL_ERROR} with the
@@ -128,6 +131,15 @@ public class GlobalExceptionHandler {
         return badRequest("Missing required header '" + ex.getHeaderName() + "'.");
     }
 
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMissingRequestPart(
+            MissingServletRequestPartException ex) {
+        // Multipart POST without the required file part (e.g. tax-certificate
+        // import without `file`) — a client mistake like a missing parameter,
+        // never the catch-all 500 (fix round 1, Task 12).
+        return badRequest("Missing required file part '" + ex.getRequestPartName() + "'.");
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Object>> handleIllegalArgument(IllegalArgumentException ex) {
         return badRequest(ex.getMessage() == null ? "Validation failed" : ex.getMessage());
@@ -146,6 +158,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(415)
                 .body(ApiResponse.fail(ErrorCodes.UNSUPPORTED_MEDIA_TYPE,
                         "Unsupported content type."));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException ex) {
+        // Multipart limit (application.yml: file 5MB / request 10MB) — a
+        // client-size mistake, never a 500. The exception detail (exact
+        // limit) stays server-side, mirroring the media-type mapping.
+        return ResponseEntity.status(413)
+                .body(ApiResponse.fail(ErrorCodes.PAYLOAD_TOO_LARGE,
+                        "Uploaded file is too large."));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

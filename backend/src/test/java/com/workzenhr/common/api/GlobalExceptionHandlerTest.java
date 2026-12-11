@@ -20,7 +20,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Set;
 
@@ -29,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -91,6 +95,26 @@ class GlobalExceptionHandlerTest {
                         .content("plain text"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCodes.UNSUPPORTED_MEDIA_TYPE));
+    }
+
+    @Test
+    void maxUploadSizeExceededIsA413Envelope() throws Exception {
+        mockMvc.perform(get("/probe/too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.errorCode").value(ErrorCodes.PAYLOAD_TOO_LARGE));
+    }
+
+    @Test
+    void missingRequestPartIsA400Not500() throws Exception {
+        // Fix round 1 (Task 12): a multipart POST without the required file
+        // part throws MissingServletRequestPartException before the handler
+        // runs; without an explicit mapping the catch-all answered 500.
+        mockMvc.perform(multipart("/probe/upload"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.errorCode").value(ErrorCodes.VALIDATION_FAILED))
+                .andExpect(jsonPath("$.error").value("Missing required file part 'file'."));
     }
 
     @Test
@@ -186,6 +210,15 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/only-get")
         String onlyGet() {
             return "ok";
+        }
+
+        @GetMapping("/too-large")
+        String tooLarge() {
+            throw new MaxUploadSizeExceededException(5_242_880L);
+        }
+
+        @PostMapping("/upload")
+        void upload(@RequestPart("file") MultipartFile file) {
         }
     }
 }

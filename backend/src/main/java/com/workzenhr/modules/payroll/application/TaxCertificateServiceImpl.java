@@ -1,7 +1,11 @@
 package com.workzenhr.modules.payroll.application;
 
+import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.payroll.domain.TaxCertificate;
 import com.workzenhr.modules.payroll.infrastructure.TaxCertificateRepository;
+import com.workzenhr.platform.tenant.ObjectStoragePort;
+import java.nio.charset.StandardCharsets;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,13 +16,17 @@ import java.util.List;
  * Implementation of {@link TaxCertificateService} — the Form 16 lifecycle from
  * the TS certificate service.
  *
- * <p>State machine mirrored: {@code IMPORTED} (file metadata captured by
- * upload) → {@code AUTHENTICATED} (TRACES details recorded) → {@code PUBLISHED}
- * (visible to the employee) → {@code WITHDRAWN}. Publishing requires an
- * authenticated certificate and withdrawing requires a published one; both are
- * conflicts otherwise. {@code download} returns the stored file path — the file
- * itself is uploaded/stored by the documents module, so no PDF is generated
- * here.
+ * <p>State machine mirrored: {@code IMPORTED} (official TRACES PDF captured
+ * by upload) → {@code AUTHENTICATED} (TRACES details recorded) →
+ * {@code PUBLISHED} (visible to the employee) → {@code WITHDRAWN}. Publishing
+ * requires an authenticated certificate and withdrawing requires a published
+ * one; both are conflicts otherwise.
+ *
+ * <p>Bytes go through the foundation {@link ObjectStoragePort} (documents-owned
+ * adapter — payroll must not import the documents module): import stores the
+ * PDF and persists its key as {@code storagePath}; download reads the bytes
+ * back for the controller to stream. No PDF is generated here — the legally
+ * valid certificate is the TRACES file the employer imports.
  */
 @Service
 @Transactional(readOnly = true)
@@ -29,10 +37,36 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
     private static final String PUBLISHED = "PUBLISHED";
     private static final String WITHDRAWN = "WITHDRAWN";
 
-    private final TaxCertificateRepository repository;
+    private static final byte[] PDF_MAGIC = "%PDF-".getBytes(StandardCharsets.ISO_8859_1);
+    private static final String APPLICATION_PDF = "application/pdf";
 
-    public TaxCertificateServiceImpl(TaxCertificateRepository repository) {
+    private final TaxCertificateRepository repository;
+    private final ObjectStoragePort objectStoragePort;
+
+    @Autowired
+    public TaxCertificateServiceImpl(TaxCertificateRepository repository,
+                                     ObjectStoragePort objectStoragePort) {
         this.repository = repository;
+        this.objectStoragePort = objectStoragePort;
+    }
+
+    /**
+     * Legacy storage-less constructor (Task 11 tests construct the service
+     * this way): list/authenticate/publish/withdraw work unchanged, but
+     * import and download — which need the stored bytes — fail with a clear
+     * {@code STORAGE_NOT_CONFIGURED} (501) {@link BusinessException} instead
+     * of an NPE. Production wiring always uses the {@link Autowired} ctor.
+     */
+    public TaxCertificateServiceImpl(TaxCertificateRepository repository) {
+        this(repository, null);
+    }
+
+    private ObjectStoragePort requireObjectStoragePort() {
+        if (objectStoragePort == null) {
+            throw new BusinessException("STORAGE_NOT_CONFIGURED", 501,
+                    "Object storage is not configured for tax certificates.");
+        }
+        return objectStoragePort;
     }
 
     @Override
@@ -82,27 +116,80 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
     @Override
     @Transactional
     public TaxCertificateResponse importTaxCertificate(String tenantId, String actorEmail,
-                                                       TaxCertificateImportRequest request) {
+                                                       String employeeId, String financialYear,
+                                                       Boolean isDuplicate,
+                                                       Boolean annexureIByThisEmployer,
+                                                       String supersedesId, String fileName,
+                                                       byte[] content) {
         String tenant = PayrollMapper.tenant(tenantId);
-        String employee = PayrollMapper.trimToNull(request.employeeId());
-        String financialYear = PayrollMapper.trimToNull(request.financialYear());
-        if (employee == null || financialYear == null) {
+        String employee = PayrollMapper.trimToNull(employeeId);
+        String fyRaw = PayrollMapper.trimToNull(financialYear);
+        if (employee == null || fyRaw == null) {
             throw PayrollMapper.invalid("Employee and financial year are required.");
         }
+        // Existing FY validation (YYYY-YY, end = start + 1), reused from the
+        // contractor TDS service in this package; also yields the start year
+        // the form-number rule below switches on.
+        String fy = ContractorTdsServiceImpl.parseFyLabel(fyRaw);
+        if (!isPdf(content)) {
+            throw new BusinessException("UNSUPPORTED_TYPE", 422,
+                    "Only a PDF certificate can be imported.");
+        }
+        ObjectStoragePort storage = requireObjectStoragePort();
+        String effectiveFileName = PayrollMapper.trimToNull(fileName);
+        if (effectiveFileName == null) {
+            effectiveFileName = "certificate.pdf";
+        }
+        String storagePath = storage.generateKey(tenant, effectiveFileName);
+        storage.put(storagePath, content, APPLICATION_PDF);
+
         TaxCertificate certificate = new TaxCertificate();
         certificate.setTenantId(tenant);
         certificate.setEmployeeId(employee);
-        certificate.setFinancialYear(financialYear);
-        certificate.setFormNumber("16");
+        certificate.setFinancialYear(fy);
+        certificate.setFormNumber(formNumberForFinancialYear(fy));
         certificate.setStatus(IMPORTED);
-        certificate.setIsDuplicate(Boolean.TRUE.equals(request.isDuplicate()));
-        certificate.setAnnexureIByThisEmployer(Boolean.TRUE.equals(request.annexureIByThisEmployer()));
-        certificate.setSupersedesId(PayrollMapper.trimToNull(request.supersedesId()));
-        certificate.setFileName(PayrollMapper.trimToNull(request.fileName()));
-        certificate.setMimeType(PayrollMapper.trimToNull(request.mimeType()));
-        certificate.setSizeBytes(request.sizeBytes());
+        certificate.setIsDuplicate(Boolean.TRUE.equals(isDuplicate));
+        certificate.setAnnexureIByThisEmployer(Boolean.TRUE.equals(annexureIByThisEmployer));
+        certificate.setSupersedesId(PayrollMapper.trimToNull(supersedesId));
+        certificate.setStoragePath(storagePath);
+        certificate.setFileName(effectiveFileName);
+        certificate.setMimeType(APPLICATION_PDF);
+        certificate.setSizeBytes(content.length);
         certificate.setCreatedByEmail(PayrollMapper.trimToNull(actorEmail));
-        return PayrollMapper.certificate(repository.save(certificate));
+        TaxCertificate saved;
+        try {
+            saved = repository.save(certificate);
+        } catch (RuntimeException e) {
+            // DB write failed after the bytes landed: remove the orphaned
+            // object (DocumentServiceImpl precedent) and rethrow untouched.
+            try {
+                storage.delete(storagePath);
+            } catch (RuntimeException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+        return PayrollMapper.certificate(saved);
+    }
+
+    /** FY rule (FE {@code certificateForFinancialYear} parity): start year ≥2026 → Form 130, else Form 16. */
+    static String formNumberForFinancialYear(String financialYear) {
+        int startYear = Integer.parseInt(financialYear.substring(0, 4));
+        return startYear >= 2026 ? "130" : "16";
+    }
+
+    /** PDF magic sniff, mirroring DocumentServiceImpl (claimed type is never trusted). */
+    private static boolean isPdf(byte[] content) {
+        if (content == null || content.length < PDF_MAGIC.length) {
+            return false;
+        }
+        for (int i = 0; i < PDF_MAGIC.length; i++) {
+            if (content[i] != PDF_MAGIC[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -148,19 +235,50 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
     }
 
     @Override
-    public String downloadTaxCertificate(String tenantId, String employeeId, String certificateId) {
+    public TaxCertificateDownloadResult downloadTaxCertificate(String tenantId,
+                                                               String effectiveEmployeeId,
+                                                               String certificateId) {
         TaxCertificate certificate = find(tenantId, certificateId);
-        if (employeeId != null && !employeeId.isBlank() && !employeeId.equals(certificate.getEmployeeId())) {
-            throw PayrollMapper.notFound("Tax certificate");
-        }
-        if (!PUBLISHED.equals(certificate.getStatus())) {
-            throw PayrollMapper.conflict("This certificate is not published yet.");
+        // Self scope (non-null effective employee, computed by the controller):
+        // another employee's certificate is a plain 404 (existence never leaks)
+        // and an unpublished own certificate is the existing 409. Privileged
+        // workspace scope is EXACTLY null (Task 12 Q1) and may download ANY
+        // status — the employee/PUBLISHED checks below are intentionally
+        // skipped only for it. A BLANK effective id is NOT privileged
+        // (fix round 1, defense-in-depth): it falls into the mismatch → 404
+        // path, and can never match because import validates the
+        // certificate employee id as non-blank.
+        boolean selfScoped = effectiveEmployeeId != null;
+        if (selfScoped) {
+            if (!effectiveEmployeeId.equals(certificate.getEmployeeId())) {
+                throw PayrollMapper.notFound("Tax certificate");
+            }
+            if (!PUBLISHED.equals(certificate.getStatus())) {
+                throw PayrollMapper.conflict("This certificate is not published yet.");
+            }
         }
         String path = PayrollMapper.trimToNull(certificate.getStoragePath());
         if (path == null) {
             throw PayrollMapper.notFound("Certificate file");
         }
-        return path;
+        ObjectStoragePort storage = requireObjectStoragePort();
+        byte[] bytes;
+        try {
+            bytes = storage.get(path);
+        } catch (BusinessException e) {
+            if ("NOT_FOUND".equals(e.errorCode())) {
+                throw PayrollMapper.notFound("Certificate file");
+            }
+            throw e;
+        }
+        if (bytes == null) {
+            throw PayrollMapper.notFound("Certificate file");
+        }
+        return new TaxCertificateDownloadResult(
+                PayrollMapper.trimToNull(certificate.getFileName()),
+                PayrollMapper.trimToNull(certificate.getMimeType()),
+                bytes.length,
+                bytes);
     }
 
     private TaxCertificate find(String tenantId, String certificateId) {

@@ -226,7 +226,7 @@ export function TaxCertificatesTab() {
                           <FileCheck2 className="mr-1.5 h-3.5 w-3.5" /> Authenticate
                         </Button>
                       )}
-                      {canProcess && c.status === "VERIFIED" && (
+                      {canProcess && c.status === "AUTHENTICATED" && (
                         <Button size="sm" disabled={busy} onClick={() => actionMut.mutate({ id: c.id, action: "publish" })}>
                           Publish
                         </Button>
