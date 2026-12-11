@@ -10,10 +10,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { initials, todayStr } from "@/shared/utils/format";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { cn } from "@/shared/utils/cn";
 import { monthGridCells, monthLabel, monthStr as toMonthStr, shiftMonth, WEEKDAYS_MON } from "@/shared/utils/date-utils";
-import { leaveColor } from "./leave-colors";
+import { leaveColorText } from "./leave-colors";
 
 interface CalendarDay {
   date: string;
@@ -30,7 +32,7 @@ export function LeaveCalendarTab() {
   const [monthParam, setMonth] = useUrlString("month", currentMonth);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : currentMonth;
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["leave", "calendar", month],
     queryFn: () => api.get<{ month: string; days: CalendarDay[] }>(`/api/v1/tenant/leave/calendar?month=${month}`),
     placeholderData: keepPreviousData,
@@ -93,7 +95,7 @@ export function LeaveCalendarTab() {
                     {Number(date.slice(8, 10))}
                   </span>
                   {holidays.length > 0 && (
-                    <span className="h-2 w-2 rounded-full bg-info" title={holidays.map((h) => h.name).join(", ")} />
+                    <span className="h-2 w-2 rounded-full bg-info" aria-hidden="true" title={holidays.map((h) => h.name).join(", ")} />
                   )}
                 </div>
                 {holidays.map((h) => (
@@ -107,10 +109,11 @@ export function LeaveCalendarTab() {
                       key={`${date}-${l.employeeName}-${idx}`}
                       title={`${l.employeeName} — ${l.leaveTypeName}${l.halfDay ? " (half day)" : ""}`}
                       className="inline-flex max-w-full items-center rounded px-1.5 py-0.5 text-xs font-semibold text-white"
-                      style={{ backgroundColor: leaveColor(l.colorKey) }}
+                      style={{ backgroundColor: leaveColorText(l.colorKey) }}
                     >
-                      <span className="truncate">{initials(l.employeeName)}</span>
-                      {l.halfDay && <span className="ml-0.5 shrink-0" aria-label="half day">½</span>}
+                      <span className="truncate" aria-hidden="true">{initials(l.employeeName)}</span>
+                      {l.halfDay && <span className="ml-0.5 shrink-0" aria-hidden="true">½</span>}
+                      <span className="sr-only">{l.employeeName} — {l.leaveTypeName}{l.halfDay ? " (half day)" : ""}</span>
                     </span>
                   ))}
                   {leaves.length > 3 && (
@@ -126,15 +129,17 @@ export function LeaveCalendarTab() {
       </div>
 
       {isError ? (
-        <p className="text-center text-xs text-destructive">
-          Couldn&apos;t load the calendar.{" "}
-          <button type="button" onClick={() => refetch()} className="underline underline-offset-2">
-            Try again
-          </button>
-        </p>
-      ) : (
-        isLoading && <p className="text-center text-xs text-muted-foreground">Loading calendar…</p>
-      )}
+        <InlineErrorMessage message={error?.message ?? "Couldn't load the calendar."} onRetry={() => void refetch()} />
+      ) : isLoading ? (
+        <>
+          <p className="sr-only" role="status">Loading calendar…</p>
+          <div className="grid gap-1.5 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-24" />
+            ))}
+          </div>
+        </>
+      ) : null}
 
       <p className="px-1 text-xs text-muted-foreground">
         Approved leaves only — colored chips carry the requester&apos;s initials in their leave-type color. Teal dots mark holidays.

@@ -6,20 +6,13 @@
 // leave module's `LeaveTypeChip` keeps the dot-in-border rendering).
 // colorKey comes from LeaveTypeDTO/LeaveBalanceDTO.
 import { cn } from "@/shared/utils/cn";
+import { leaveColor, leaveColorText } from "./leave-colors";
 
-const LEAVE_HEX: Record<string, string> = {
-  emerald: "#059669",
-  teal: "#0d9488",
-  rose: "#e11d48",
-  zinc: "#71717a",
-  // Must mirror LEAVE_COLOR_KEYS in ./leave-colors: the type editor offers
-  // amber, so omitting it here painted amber types as zinc on dashboard/ESS.
-  amber: "#d97706",
-};
-
-/** Hex used for progress bars / chart accents keyed by leave colorKey. */
+/** Hex used for progress bars / chart accents keyed by leave colorKey.
+ * Delegates to the single hex source in ./leave-colors (Task F / L1) —
+ * the former local copy had already drifted once (amber painted zinc). */
 export function leaveHex(colorKey: string | null | undefined): string {
-  return LEAVE_HEX[colorKey ?? ""] ?? LEAVE_HEX.zinc;
+  return leaveColor(colorKey);
 }
 
 /** Small pill naming a leave type, tinted with its colorKey. */
@@ -39,7 +32,7 @@ export function LeaveTypePill({
         "inline-flex max-w-40 items-center gap-1.5 truncate rounded-full border px-2 py-0.5 text-xs font-medium leading-none",
         className
       )}
-      style={{ borderColor: `${hex}55`, backgroundColor: `${hex}14`, color: hex }}
+      style={{ borderColor: `${hex}55`, backgroundColor: `${hex}14`, color: leaveColorText(colorKey) }}
       title={name}
     >
       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: hex }} />

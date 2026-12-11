@@ -8,6 +8,7 @@ import type { ListResponse } from "@/shared/types/common.types";
 import type { HolidayRow } from "@/modules/attendance/types";
 import type { LeaveTypeRow } from "@/modules/leave/types";
 import { ColorDot } from "@/components/shared/ColorDot";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +37,7 @@ export function ApplyLeaveDialog({
   // backend DTO) — a single working day debited 0.5.
   const [halfDay, setHalfDay] = useState(false);
 
-  const { data: types } = useQuery({
+  const { data: types, isLoading: typesLoading, isError: typesIsError, error: typesError, refetch: refetchTypes } = useQuery({
     queryKey: ["leave", "types"],
     queryFn: () => api.get<{ rows: LeaveTypeRow[] }>("/api/v1/tenant/leave/types"),
     enabled: open,
@@ -161,6 +162,13 @@ export function ApplyLeaveDialog({
                 ))}
               </SelectContent>
             </Select>
+            {typesLoading ? (
+              <p className="text-xs text-muted-foreground">Loading leave types…</p>
+            ) : typesIsError ? (
+              <InlineErrorMessage message={typesError?.message ?? "Couldn't load leave types."} onRetry={() => void refetchTypes()} />
+            ) : typeRows.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No leave types are available yet — ask your admin to configure one.</p>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -191,7 +199,7 @@ export function ApplyLeaveDialog({
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-primary"
+              className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2"
               checked={halfDay}
               onChange={(e) => {
                 setHalfDay(e.target.checked);

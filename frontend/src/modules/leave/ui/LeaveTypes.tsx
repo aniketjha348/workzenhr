@@ -209,11 +209,13 @@ export function LeaveTypesTab() {
 function BoolMark({ value }: { value: boolean }) {
   return value ? (
     <Badge variant="outline" className="bg-success-subtle text-success dark:bg-success-subtle dark:text-success">
-      <Check className="h-3 w-3" />
+      <Check className="h-3 w-3" aria-hidden="true" />
+      <span className="sr-only">Yes</span>
     </Badge>
   ) : (
     <span className="inline-flex text-muted-foreground">
-      <Minus className="h-3.5 w-3.5" />
+      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="sr-only">No</span>
     </span>
   );
 }

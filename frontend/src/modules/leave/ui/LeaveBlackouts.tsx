@@ -53,7 +53,7 @@ export function LeaveBlackoutsSection() {
   });
   const rows = data ?? EMPTY_BLACKOUT_ROWS;
 
-  const { data: typesData } = useQuery({
+  const { data: typesData, isLoading: typesLoading, isError: typesIsError } = useQuery({
     queryKey: ["leave", "types"],
     queryFn: () => api.get<ListResponse<LeaveTypeRow>>("/api/v1/tenant/leave/types"),
   });
@@ -169,6 +169,9 @@ export function LeaveBlackoutsSection() {
               ))}
             </SelectContent>
           </Select>
+          {(typesIsError || (!typesLoading && typeRows.length === 0)) && (
+            <p className="text-xs text-muted-foreground">Leave types unavailable — blackouts created now will apply to all types.</p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="blackout-from">From</Label>
