@@ -61,17 +61,18 @@ export const ROLE_KEYS: readonly RoleKey[] = [
  * -> employee. The table is deliberately absent-entry = fallback so new
  * roles can never silently inherit a privileged persona.
  */
-export const USER_ROLE_TO_ROLE_KEY: Readonly<Record<string, RoleKey>> = {
-  OWNER: "executive",
-  HR_ADMIN: "tenant-admin",
-  HR_MANAGER: "manager",
-  DEPT_MANAGER: "manager",
-  TEAM_LEAD: "manager",
-  PAYROLL_ADMIN: "manager",
-  RECRUITER: "employee",
-  EMPLOYEE: "employee",
-  CUSTOM: "employee",
-};
+export const USER_ROLE_TO_ROLE_KEY: Readonly<Record<string, RoleKey>> =
+  Object.freeze({
+    OWNER: "executive",
+    HR_ADMIN: "tenant-admin",
+    HR_MANAGER: "manager",
+    DEPT_MANAGER: "manager",
+    TEAM_LEAD: "manager",
+    PAYROLL_ADMIN: "manager",
+    RECRUITER: "employee",
+    EMPLOYEE: "employee",
+    CUSTOM: "employee",
+  });
 
 /**
  * Derive the dashboard persona for a session user role string.
@@ -81,7 +82,14 @@ export function roleKeyForUserRole(
   userRole: string | null | undefined,
 ): RoleKey {
   if (!userRole) return "employee";
-  return USER_ROLE_TO_ROLE_KEY[userRole] ?? "employee";
+  // hasOwn, NOT `?? "employee"` on a plain-record lookup (fix round 1,
+  // I1): prototype keys ("toString", "constructor", "__proto__", …)
+  // resolve to inherited Object.prototype members — non-nullish, so a
+  // nullish fallback never fires and a function leaks out as a
+  // "RoleKey". Own-key check only; everything else -> employee.
+  return Object.hasOwn(USER_ROLE_TO_ROLE_KEY, userRole)
+    ? USER_ROLE_TO_ROLE_KEY[userRole]
+    : "employee";
 }
 
 const GRID_COLUMNS = 12;
@@ -257,9 +265,15 @@ export function placedWidgetsForPermissions(
  * test — kept a literal here so lib/widgets never imports components).
  */
 export function defaultDashboardLayout(role: RoleKey): DashboardLayout {
+  // Runtime guard (same I1 class): a cast/hostile role string must
+  // never index inherited prototype members off the plain record —
+  // fall back to the least-privilege employee layout.
+  const resolvedRole: RoleKey = Object.hasOwn(roleLayouts, role)
+    ? role
+    : "employee";
   return {
-    role,
+    role: resolvedRole,
     version: 1,
-    widgets: roleLayouts[role].map((placed) => ({ ...placed })),
+    widgets: roleLayouts[resolvedRole].map((placed) => ({ ...placed })),
   };
 }

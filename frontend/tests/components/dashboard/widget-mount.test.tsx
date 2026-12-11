@@ -290,6 +290,20 @@ describe("DashboardWidget renderer", () => {
     expect(screen.getByText(/ghost-widget/)).toBeTruthy();
   });
 
+  test("prototype-key widget ids never resolve inherited members as mount input (I1 audit)", () => {
+    // dataByWidgetId is a plain caller record: id "toString" must not
+    // surface Object.prototype.toString as the widget's input, and an
+    // unknown prototype-id placement must render its fallback cleanly.
+    render(
+      <DashboardWidget
+        definition={undefined}
+        placed={{ widgetId: "toString", x: 0, y: 0, w: 3, h: 4 }}
+        dataByWidgetId={{}}
+      />,
+    );
+    expect(screen.getByText("toString")).toBeTruthy();
+  });
+
   test("dataByWidgetId lookup resolves input by definition id", () => {
     render(
       <DashboardWidget

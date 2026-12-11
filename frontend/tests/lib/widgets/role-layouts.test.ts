@@ -181,6 +181,26 @@ describe("roleKeyForUserRole (session user.role -> persona)", () => {
     expect(roleKeyForUserRole("CUSTOM")).toBe("employee");
   });
 
+  test("prototype-key role strings fall back to employee (I1: no Object.prototype leakage)", () => {
+    for (const hostile of [
+      "toString",
+      "constructor",
+      "hasOwnProperty",
+      "valueOf",
+      "__proto__",
+    ]) {
+      expect(roleKeyForUserRole(hostile)).toBe("employee");
+    }
+    // The full derivation seam must survive hostile input end-to-end.
+    const layout = defaultDashboardLayout(roleKeyForUserRole("toString"));
+    expect(layout.role).toBe("employee");
+    expect(layout.widgets).toEqual(roleLayouts.employee);
+  });
+
+  test("mapping record is frozen (no consumer mutation of the persona table)", () => {
+    expect(Object.isFrozen(USER_ROLE_TO_ROLE_KEY)).toBe(true);
+  });
+
   test("unknown / platform / missing roles fall back to employee (least privilege, never admin)", () => {
     expect(roleKeyForUserRole("SUPER_ADMIN")).toBe("employee");
     expect(roleKeyForUserRole("OPERATIONS")).toBe("employee");
@@ -254,6 +274,14 @@ describe("defaultDashboardLayout (C2 loadLayout fallback seam)", () => {
     expect(layout.version).toBe(DASHBOARD_LAYOUT_VERSION);
     expect(layout.widgets).toEqual(roleLayouts.manager);
     expect(layout.userId).toBeUndefined();
+  });
+
+  test("invalid (prototype-key) role at runtime falls back to the employee layout instead of throwing", () => {
+    const layout = defaultDashboardLayout(
+      "toString" as unknown as Parameters<typeof defaultDashboardLayout>[0],
+    );
+    expect(layout.role).toBe("employee");
+    expect(layout.widgets).toEqual(roleLayouts.employee);
   });
 
   test("returns fresh copies — mutating the result never corrupts roleLayouts", () => {

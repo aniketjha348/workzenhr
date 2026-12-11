@@ -394,10 +394,17 @@ export function DashboardWidget({
   input,
   dataByWidgetId,
 }: DashboardWidgetProps) {
+  // Own-key lookup only (same I1 class as role-layouts): a plain
+  // caller record keyed by widget id would otherwise surface
+  // Object.prototype members for ids like "toString" as fake input.
+  const lookupById = (id: string): WidgetMountInput | undefined =>
+    dataByWidgetId && Object.hasOwn(dataByWidgetId, id)
+      ? dataByWidgetId[id]
+      : undefined;
   const resolvedInput =
     input ??
-    (definition ? dataByWidgetId?.[definition.id] : undefined) ??
-    (placed ? dataByWidgetId?.[placed.widgetId] : undefined);
+    (definition ? lookupById(definition.id) : undefined) ??
+    (placed ? lookupById(placed.widgetId) : undefined);
 
   if (!definition) {
     return (
