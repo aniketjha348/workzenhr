@@ -1,6 +1,7 @@
 package com.workzenhr.modules.payroll.calculators;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -70,6 +71,29 @@ class StatutoryPresetsTest {
         // Open-ended top band is TS Number.MAX_SAFE_INTEGER = 9007199254740991.
         CalculatorAssertions.assertMoney("9007199254740991",
                 a.tds().slabs().get(a.tds().slabs().size() - 1).upToAnnualIncome());
+    }
+
+    @Test
+    void fy2024_25PresetDisablesRebateMarginalRelief() {
+        // Task 10 (H3): 87A marginal relief for new-regime taxpayers above the
+        // rebate limit began FY2025-26 (Finance Act 2025). FY2024-25 must NOT
+        // cap tax at the excess over ₹7,00,000. FY2025-26/2026-27 keep TRUE.
+        assertEquals(Boolean.FALSE,
+                StatutoryPresetsFy.presetForFinancialYear("2024-25").orElseThrow()
+                        .tds().rebateMarginalRelief());
+        assertEquals(Boolean.TRUE,
+                StatutoryPresetsFy.presetForFinancialYear("2025-26").orElseThrow()
+                        .tds().rebateMarginalRelief());
+        assertEquals(Boolean.TRUE,
+                StatutoryPresetsFy.presetForFinancialYear("2026-27").orElseThrow()
+                        .tds().rebateMarginalRelief());
+        // Normalized FY24-25 config must also carry FALSE (preset overlay over
+        // the shipped default, whose relief is TRUE, must not resurrect it).
+        assertEquals(Boolean.FALSE,
+                PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "2024-25")
+                        .tds().rebateMarginalRelief());
+        assertFalse(StatutoryPresetsFy.presetForFinancialYear("2024-25").orElseThrow()
+                .tds().rebateMarginalRelief());
     }
 
     @Test

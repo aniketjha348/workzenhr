@@ -38,25 +38,29 @@ import org.springframework.data.domain.PageRequest;
 /**
  * Wave BM/T5 payout-month arrears TDS mode, service-level twins of the
  * assembler oracle (see {@code PayrollArrearsAssemblerTdsModeTest} for the
- * slab derivations). Scenario: September-2026 finalized at basic 125000
- * (gross 125000, PF 15000, TDS 8125, PT 200, net 101675), revised effective
- * September to 150000 (revised TDS 12567, net 119233). Past-period deltas:
- * gross 25000, PF 3000, past TDS 4442, deltaNetBeforeTds 22000, deltaNet
- * 17558. October's own month at 150000 nets 119233 before arrears.
+ * slab derivations). Scenario (Task 10 C1 as amended by fix-round-1 R1 —
+ * pack ceiling 15000 caps PF at 1800; Apr-Aug 2026 priors at 125000/8125
+ * make Sep/Oct found-YTD): September-2026 finalized at basic 125000
+ * (gross 125000, PF 1800, TDS 8125, PT 200, net 114875), revised effective
+ * September to 150000 — revised TDS with Apr-Aug YTD (annual 1,675,000,
+ * taxable 1,600,000, tax 124,800, minus ytdTds 40,625, /7) = 12025, PF 1800,
+ * net 135975. Past-period deltas: gross 25000, PF 0, past TDS 3900,
+ * deltaNetBeforeTds 25000, deltaNet 21100. October's own month at 150000
+ * (YTD Apr-Sep 750,000/48,750, remaining 6: annual 1,650,000, tax 120,900)
+ * nets 135975 before arrears at TDS 12025.
  *
  * <ul>
- *   <li>PAST_PERIOD (default pack): final net 119233 + 17558 = 136791,
- *       TDS field 12567 + 4442 = 17009 -- the Wave W4 fold.</li>
- *   <li>PAYOUT_MONTH pack: clone TDS on gross 175000 is 17875 (slab
- *       derivation in the assembler test), payout delta 17875 - 12567 =
- *       5308; final net 119233 + 22000 - 5308 = 135925, TDS field
- *       12567 + 5308 = 17875.</li>
+ *   <li>PAST_PERIOD (default pack): final net 135975 + 21100 = 157075,
+ *       TDS field 12025 + 3900 = 15925 -- the Wave W4 fold.</li>
+ *   <li>PAYOUT_MONTH pack: clone TDS on gross 175000 (annual 1,800,000,
+ *       tax 150,800, minus 48,750, /6) = 17008; payout delta 17008 - 12025 =
+ *       4983; final net 135975 + 25000 - 4983 = 155992, TDS field 17008.</li>
  * </ul>
  *
  * <p>The 50000 -&gt; 55000 class oracle from Wave W4 is NOT reused here: at
  * that income both modes compute TDS 0 under the 12,00,000 section-87A
- * rebate, so the twin would be vacuous. The 52600-class regression stays
- * pinned, untouched, in {@code PayrollRunServiceImplArrearsTest}.</p>
+ * rebate, so the twin would be vacuous. The capped-PF regression stays
+ * pinned in {@code PayrollRunServiceImplArrearsTest}.</p>
  */
 class PayrollRunServiceImplArrearsTdsModeTest extends PayrollRunServiceImplTestBase {
 
@@ -76,6 +80,9 @@ class PayrollRunServiceImplArrearsTdsModeTest extends PayrollRunServiceImplTestB
     final List<PayrollArrearsLine> arrearsStore = new ArrayList<>();
 
     PayrollRunServiceImpl arrearsService() {
+        // Fix round 1 (R1): no joining-date stub — stubSeptember125 now seeds
+        // Apr-Aug prior PAID payslips so Sep revision and Oct payout both take
+        // the found-YTD path (see class notes for the re-derived oracles).
         return new PayrollRunServiceImpl(runRepository, payslipRepository, ruleRepository,
                 structureRepository, taxProfileRepository, investmentProofRepository, loanRepository,
                 installmentRepository, templateRepository, templateLineRepository, componentRepository,
@@ -214,12 +221,36 @@ class PayrollRunServiceImplArrearsTdsModeTest extends PayrollRunServiceImplTestB
         if (templateLines != null) {
             september.setCalculationSnapshot(PayrollRunComputeAssembler.snapshotJson(templateLines));
         }
-        assertThat(september.getNet()).isEqualByComparingTo("101675");
+        // Task 10 (C1): PF capped 1800 → net 125000 − 1800 − 8125 − 200 = 114875.
+        assertThat(september.getNet()).isEqualByComparingTo("114875");
         when(runRepository.findByTenantIdAndId(TENANT, "run-sep"))
                 .thenReturn(Optional.of(paidRun("run-sep", 9, 2026)));
+        // Fix round 1 (R1): Apr-Aug priors at 125000 (gross/TDS 125000/8125 each,
+        // engine-direct like September) + their PAID runs, so Sep revision
+        // (YTD Apr-Aug, remaining 7) and the Oct payout (YTD Apr-Sep 750000/
+        // 48750, remaining 6) take the found-YTD path. Apr-Aug arrears
+        // candidates recompute identical (revision effective September only)
+        // and persist no lines.
+        List<PayrollRun> paidRuns = new ArrayList<>();
+        List<Payslip> allPayslips = new ArrayList<>();
+        for (int m = 4; m <= 8; m++) {
+            String runId = "run-2026-" + m;
+            paidRuns.add(paidRun(runId, m, 2026));
+            when(runRepository.findByTenantIdAndId(TENANT, runId))
+                    .thenReturn(Optional.of(paidRun(runId, m, 2026)));
+            ComputePayslipInput priorInput = ComputePayslipInput.of(
+                    new SalaryInput(new BigDecimal("125000"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO),
+                    fixtureConfig(packJson), 22, new BigDecimal("22")).withPeriodMonth(m);
+            allPayslips.add(payslipFrom("ps-2026-" + m, runId, PayrollEngine.computePayslip(priorInput)));
+        }
+        paidRuns.add(paidRun("run-sep", 9, 2026));
+        allPayslips.add(september);
+        when(runRepository.findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
+                TENANT, "PAID", PageRequest.of(0, 1000)))
+                .thenReturn(new PageImpl<>(paidRuns));
         when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
                 TENANT, "emp-1", PageRequest.of(0, 200)))
-                .thenReturn(new PageImpl<>(List.of(september)));
+                .thenReturn(new PageImpl<>(allPayslips));
     }
 
     Payslip octoberPayslip() {
@@ -245,24 +276,26 @@ class PayrollRunServiceImplArrearsTdsModeTest extends PayrollRunServiceImplTestB
                 new PayrollRunCreateRequest(10, 2026, false));
         Payslip october = octoberPayslip();
 
-        // October alone at 150000: gross 150000 / PF 18000 / TDS 12567 / net 119233.
-        // Arrears: +25000 gross (basic bucket), +3000 PF, payout TDS +5308.
+        // October alone at 150000 (found YTD Apr-Sep 750000/48750, remaining 6):
+        // TDS 12025, net 135975. Clone at gross 175000: TDS 17008 → payout
+        // delta 4983. Arrears +25000 gross, +0 PF (capped) → PF 1800,
+        // TDS 12025+4983 = 17008, net 175000−1800−200−17008 = 155992.
         assertThat(october.getGross()).isEqualByComparingTo("175000");
         assertThat(october.getBasic()).isEqualByComparingTo("175000");
-        assertThat(october.getPfEmployee()).isEqualByComparingTo("21000");
-        assertThat(october.getTds()).isEqualByComparingTo("17875"); // 12567 + 5308
-        assertThat(october.getNet()).isEqualByComparingTo("135925"); // 119233 + 22000 - 5308
-        assertThat(response.totalNet()).isEqualByComparingTo("135925");
+        assertThat(october.getPfEmployee()).isEqualByComparingTo("1800");
+        assertThat(october.getTds()).isEqualByComparingTo("17008"); // 12025 + 4983
+        assertThat(october.getNet()).isEqualByComparingTo("155992"); // 135975 + 25000 - 4983
+        assertThat(response.totalNet()).isEqualByComparingTo("155992");
 
         assertThat(arrearsStore).hasSize(2);
         PayrollArrearsLine statutory = statutoryLine();
-        assertThat(statutory.getDeltaAmount()).isEqualByComparingTo("16692"); // 22000 - 5308
+        assertThat(statutory.getDeltaAmount()).isEqualByComparingTo("20017"); // 25000 - 4983
         assertThat(statutory.getStatutoryDeltasJson())
                 .contains("\"arrearsTdsMode\":\"PAYOUT_MONTH\"")
-                .contains("\"payoutTdsDelta\":5308")
-                .contains("\"pastPeriodTdsDelta\":4442")
-                .contains("\"deltaNetBeforeTds\":22000")
-                .contains("\"deltaTds\":5308");
+                .contains("\"payoutTdsDelta\":4983")
+                .contains("\"pastPeriodTdsDelta\":3900")
+                .contains("\"deltaNetBeforeTds\":25000")
+                .contains("\"deltaTds\":4983");
     }
 
     @Test
@@ -276,17 +309,18 @@ class PayrollRunServiceImplArrearsTdsModeTest extends PayrollRunServiceImplTestB
                 new PayrollRunCreateRequest(10, 2026, false));
         Payslip october = octoberPayslip();
 
-        // Same scenario, default pack: past TDS delta 4442 folds in (W4).
+        // Same scenario, default pack: past TDS delta 3900 folds in (W4).
+        // Oct base TDS 12025 + 3900 = 15925; net = 135975 + 21100 = 157075.
         assertThat(october.getGross()).isEqualByComparingTo("175000");
-        assertThat(october.getTds()).isEqualByComparingTo("17009"); // 12567 + 4442
-        assertThat(october.getNet()).isEqualByComparingTo("136791"); // 119233 + 17558
-        assertThat(response.totalNet()).isEqualByComparingTo("136791");
-        assertThat(statutoryLine().getDeltaAmount()).isEqualByComparingTo("17558");
+        assertThat(october.getTds()).isEqualByComparingTo("15925"); // 12025 + 3900
+        assertThat(october.getNet()).isEqualByComparingTo("157075"); // 135975 + 21100
+        assertThat(response.totalNet()).isEqualByComparingTo("157075");
+        assertThat(statutoryLine().getDeltaAmount()).isEqualByComparingTo("21100");
         // Past-mode statutory JSON is the pre-T5 shape: no additive keys.
         assertThat(statutoryLine().getStatutoryDeltasJson())
                 .doesNotContain("arrearsTdsMode")
                 .doesNotContain("payoutTdsDelta")
-                .contains("\"deltaNetBeforeTds\":22000");
+                .contains("\"deltaNetBeforeTds\":25000");
     }
 
     @Test
@@ -306,16 +340,16 @@ class PayrollRunServiceImplArrearsTdsModeTest extends PayrollRunServiceImplTestB
         Payslip october = octoberPayslip();
 
         // Template payout payslip (BASIC 150000) + arrears (+25000 basic,
-        // +3000 PF): clone adds a synthetic ARREARS line -> same payout TDS
-        // delta 5308 and the same final net as the legacy twin.
+        // +0 PF capped): clone adds a synthetic ARREARS line -> same payout
+        // TDS delta 4983 and the same final net (155992) as the legacy twin.
         assertThat(october.getGross()).isEqualByComparingTo("175000");
         assertThat(october.getBasic()).isEqualByComparingTo("175000");
-        assertThat(october.getTds()).isEqualByComparingTo("17875");
-        assertThat(october.getNet()).isEqualByComparingTo("135925");
-        assertThat(response.totalNet()).isEqualByComparingTo("135925");
+        assertThat(october.getTds()).isEqualByComparingTo("17008");
+        assertThat(october.getNet()).isEqualByComparingTo("155992");
+        assertThat(response.totalNet()).isEqualByComparingTo("155992");
         assertThat(statutoryLine().getStatutoryDeltasJson())
                 .contains("\"arrearsTdsMode\":\"PAYOUT_MONTH\"")
-                .contains("\"payoutTdsDelta\":5308");
+                .contains("\"payoutTdsDelta\":4983");
     }
 
     @Test

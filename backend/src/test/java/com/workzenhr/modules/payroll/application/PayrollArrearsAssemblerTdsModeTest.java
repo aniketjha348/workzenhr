@@ -49,22 +49,24 @@ import org.springframework.data.domain.PageRequest;
  *
  * <p>Past September finalized at basic 125000: annual 15,00,000, taxable
  * 14,25,000; slab tax 20,000 + 40,000 + 22,500x15% = 93,750; x1.04/12 = 8125
- * TDS, net 101675 (125000 - 15000 PF - 8125 - 200 PT). Revised to 150000:
+ * TDS, net 114875 (125000 - 1800 capped PF - 8125 - 200 PT; Task 10, C1 —
+ * was 101675 at uncapped PF 15000, pack ceiling 15000). Revised to 150000:
  * taxable 17,25,000; tax 20,000+40,000+60,000+12,500x20%... precisely
- * 1,45,000; x1.04/12 = 12567 (rounded), net 119233. Past-period deltas:
- * gross 25000, PF 3000, TDS 4442, deltaNetBeforeTds 22000, deltaNet 17558.</p>
+ * 1,45,000; x1.04/12 = 12567 (rounded), net 135433. Past-period deltas:
+ * gross 25000, PF 0 (capped both sides), TDS 4442, deltaNetBeforeTds 25000,
+ * deltaNet 20558.</p>
  *
  * <p>Payout-month (October, same 150000 structure, no YTD): the clone adds
  * the 25000 arrears gross to the payout month -- gross 175000, basic still
  * 150000. Annual 21,00,000, taxable 20,25,000; slab tax 20,000 + 40,000 +
  * 60,000 + 80,000 + 2,500x25% = 2,06,250; x1.04/12 = 17875 exactly. Payout
  * delta = 17875 - 12567 = 5308. Final payout-mode net (service-level twin):
- * 119233 + 22000 - 5308 = 135925, vs past-mode 136791.</p>
+ * 135433 + 25000 - 5308 = 155125, vs past-mode 155991.</p>
  *
  * <p>Identity pinned here: engine {@code net = gross - totalDeductions}
  * (total including TDS) and calculator {@code deltaNetBeforeTds = deltaGross
  * - non-TDS deduction deltas} give {@code deltaNetBeforeTds = deltaNet +
- * deltaTds} exactly on the past figures (22000 = 17558 + 4442).</p>
+ * deltaTds} exactly on the past figures (25000 = 20558 + 4442).</p>
  */
 class PayrollArrearsAssemblerTdsModeTest {
 
@@ -246,19 +248,21 @@ class PayrollArrearsAssemblerTdsModeTest {
         // Clone TDS 17875 - base 12567 = 5308 (oracle in class notes).
         assertThat(computed.payoutTdsDelta()).isEqualByComparingTo("5308");
         assertThat(computed.result().deltaGross()).isEqualByComparingTo("25000");
-        assertThat(computed.result().deltaNetBeforeTds()).isEqualByComparingTo("22000");
+        // Task 10 (C1): PF delta 0 (capped 1800 both sides) → before-Tds 25000,
+        // total deductions = 0 PF + 5308 TDS, net 19692.
+        assertThat(computed.result().deltaNetBeforeTds()).isEqualByComparingTo("25000");
         assertThat(computed.result().deltaTds()).isEqualByComparingTo("5308");
-        assertThat(computed.result().deltaTotalDeductions()).isEqualByComparingTo("8308"); // 3000 PF + 5308
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("16692"); // 22000 - 5308
+        assertThat(computed.result().deltaTotalDeductions()).isEqualByComparingTo("5308"); // 0 PF + 5308
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("19692"); // 25000 - 5308
 
         var line = computed.result().lines().get(0);
         assertThat(line.deltaTds()).isEqualByComparingTo("5308");
-        assertThat(line.deltaNet()).isEqualByComparingTo("16692");
+        assertThat(line.deltaNet()).isEqualByComparingTo("19692");
         // Identity on the untouched past payslips: deltaNetBeforeTds = past
-        // deltaNet + past deltaTds (22000 = 17558 + 4442).
+        // deltaNet + past deltaTds (25000 = 20558 + 4442).
         BigDecimal pastDeltaNet = line.revisedPayslip().net().subtract(line.finalizedPayslip().net());
         BigDecimal pastDeltaTds = line.revisedPayslip().tds().subtract(line.finalizedPayslip().tds());
-        assertThat(pastDeltaNet).isEqualByComparingTo("17558");
+        assertThat(pastDeltaNet).isEqualByComparingTo("20558");
         assertThat(pastDeltaTds).isEqualByComparingTo("4442");
         assertThat(line.deltaNetBeforeTds()).isEqualByComparingTo(pastDeltaNet.add(pastDeltaTds));
         verify(computeAssembler).prepareEmployee(anyString(), any(PayrollRun.class), any(), any(SalaryStructure.class));
@@ -285,7 +289,8 @@ class PayrollArrearsAssemblerTdsModeTest {
         assertThat(computed.arrearsTdsMode()).isEqualTo("PAYOUT_MONTH");
         assertThat(computed.payoutTdsDelta()).isEqualByComparingTo("5308");
         assertThat(computed.result().deltaTds()).isEqualByComparingTo("5308");
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("16692");
+        // Task 10 (C1): 25000 − 5308 = 19692 (PF delta 0).
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("19692");
         assertThat(computed.result().deltaGross()).isEqualByComparingTo("25000");
         assertThat(computed.result().lines().get(0).componentDeltas().stream()
                 .filter(d -> "BASIC".equals(d.key())).findFirst().orElseThrow().deltaAmount())
@@ -302,8 +307,9 @@ class PayrollArrearsAssemblerTdsModeTest {
         assertThat(computed.arrearsTdsMode()).isEqualTo("PAST_PERIOD");
         assertThat(computed.payoutTdsDelta()).isEqualByComparingTo("0");
         assertThat(computed.result().deltaTds()).isEqualByComparingTo("4442");
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("17558");
-        assertThat(computed.result().deltaNetBeforeTds()).isEqualByComparingTo("22000");
+        // Task 10 (C1): deltaNet 20558, before-Tds 25000 (PF delta 0).
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("20558");
+        assertThat(computed.result().deltaNetBeforeTds()).isEqualByComparingTo("25000");
         verify(computeAssembler, never()).prepareEmployee(anyString(), any(PayrollRun.class), any(),
                 any(SalaryStructure.class));
     }

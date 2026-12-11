@@ -29,7 +29,7 @@ import org.mockito.ArgumentCaptor;
  * Wave R1 enterprise-run tests: maker-checker (self-approval), the
  * read-only validation report, pay-group-scoped compute, and run types
  * (REGULAR duplicate-guarded; OFF_CYCLE/BONUS/FINAL_SETTLEMENT repeatable
- * within a period). Oracles (43800 legacy) unchanged.
+ * within a period). Oracles: 46800 capped-PF baseline (Task 10, C1).
  */
 class PayrollRunServiceImplEnterpriseTest extends PayrollRunServiceImplTestBase {
 
@@ -186,7 +186,8 @@ class PayrollRunServiceImplEnterpriseTest extends PayrollRunServiceImplTestBase 
         verify(payslipRepository, times(1)).save(captor.capture());
         assertThat(captor.getValue().getEmployeeId()).isEqualTo("emp-1");
         assertThat(response.employeeCount()).isEqualTo(1);
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Task 10 (C1): Dec-2026 vendor preset, PF capped 3000 + PT 200 → 46800.
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
         assertThat(response.payGroupId()).isEqualTo("group-1");
         assertThat(response.runType()).isEqualTo("REGULAR");
     }
@@ -246,7 +247,8 @@ class PayrollRunServiceImplEnterpriseTest extends PayrollRunServiceImplTestBase 
         PayrollRunResponse offCycle = service.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(12, 2026, false, null, "OFF_CYCLE", null));
         assertThat(offCycle.runType()).isEqualTo("OFF_CYCLE");
-        assertThat(offCycle.totalNet()).isEqualByComparingTo("43800");
+        // Task 10 (C1): capped-PF Dec-2026 baseline → 46800.
+        assertThat(offCycle.totalNet()).isEqualByComparingTo("46800");
 
         PayrollRunResponse bonus = service.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(12, 2026, false, null, "bonus", null));

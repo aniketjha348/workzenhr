@@ -127,15 +127,15 @@ class ContractorTdsCalculatorTest {
     // --- optional EPF/ESI from the existing vendor presets (no duplicated rates) ---
 
     @Test
-    void epfEnabledUsesPresetRatesWithEpsWagesCappedAtPresetCeiling() {
+    void epfEnabledUsesPresetRatesWithPfWagesCappedAtPresetCeiling() {
         ContractorPayComputation c = compute("100000", ContractorTdsSection.NONE, null, true, false,
                 PayrollEngineConfig.DEFAULT_PAYROLL_RULE_CONFIG);
-        // Preset FY2026-27: 12%/12%, wage ceiling 25,000. Employee/employer PF
-        // mirror the engine (charged on actual wages); only EPS wages (and
-        // EDLI on them) are capped at the ceiling.
-        assertMoney("12000", c.pfEmployee());
-        assertMoney("12000", c.employerPf());
-        assertMoney("100000", c.pfWages());
+        // Task 10 (C1): contractor EPF mirrors the employee engine — pfWages
+        // capped at the preset ceiling ₹25,000, shares 12% × 25,000 = 3,000;
+        // EPS wages = capped wage, EDLI 0.5% × 25,000 = 125.
+        assertMoney("3000", c.pfEmployee());
+        assertMoney("3000", c.employerPf());
+        assertMoney("25000", c.pfWages());
         assertMoney("25000", c.epsWages());
         assertMoney("125", c.edli()); // 25,000 x 0.5%
     }
@@ -184,9 +184,10 @@ class ContractorTdsCalculatorTest {
     @Test
     void netIsGrossMinusTdsPfAndEsiOnly() {
         ContractorPayComputation c = compute("100000", ContractorTdsSection.TECHNICAL_194J, null, true, true, null);
-        // ESI not eligible at 100,000; deductions = TDS 2,000 + PF 12,000.
-        assertMoney("14000", c.totalDeductions());
-        assertMoney("86000", c.net());
+        // ESI not eligible at 100,000; deductions = TDS 2,000 + PF 3,000
+        // (12% of capped ₹25,000 wage, Task 10 C1) = 5,000; net 95,000.
+        assertMoney("5000", c.totalDeductions());
+        assertMoney("95000", c.net());
         assertEquals(0, c.gross().subtract(c.totalDeductions()).compareTo(c.net()));
     }
 

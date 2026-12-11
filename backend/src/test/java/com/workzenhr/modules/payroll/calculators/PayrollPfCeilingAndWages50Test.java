@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -122,35 +123,64 @@ class PayrollPfCeilingAndWages50Test {
 
     @Test
     void fy2025_26PayslipStillUses15000Ceiling() {
+        // Task 10 (C1): basic 50,000 + HRA 20,000, FY25-26 ceiling 15,000,
+        // wages-50 OFF, PT 200 (top slab in this config). pfWages =
+        // min(50,000, 15,000) = 15,000; shares 12% × 15,000 = 1,800 each;
+        // EPS wages 15,000; EDLI 0.5% × 15,000 = 75; TDS 0 (annual gross
+        // 840,000 − 75,000 std = 765,000 ≤ 12L rebate limit, fully rebated).
+        // net = 70,000 − 1,800 − 200 = 68,000.
         PayslipComputation c = compute(SALARY_70K, fyConfig("2025-26"));
         assertInvariants(c);
         assertMoney(70000, c.gross());
-        assertMoney(50000, c.pfWages());
+        assertMoney(15000, c.pfWages());
         assertMoney(15000, c.epsWages());
-        assertMoney(6000, c.pfEmployee());
+        assertMoney(1800, c.pfEmployee());
+        assertMoney(1800, c.employerPf());
         assertMoney(75, c.edli()); // 0.5% of ₹15,000
-        assertMoney(63800, c.net());
+        assertMoney(68000, c.net());
     }
 
     @Test
     void oct2026PayslipUses25000CeilingEpsAndEdliTrackIt() {
+        // Same ₹70,000 gross from 1 Oct 2026: ceiling 25,000 → pfWages/EPS
+        // wages 25,000, shares 12% × 25,000 = 3,000, EDLI 125. TDS 0 and PT
+        // 200 as above → net = 70,000 − 3,000 − 200 = 66,800.
         PayslipComputation c = compute(SALARY_70K, periodConfig(LocalDate.of(2026, 10, 1)));
         assertInvariants(c);
         assertMoney(70000, c.gross());
-        assertMoney(50000, c.pfWages()); // employee/employer PF still on full wage
-        assertMoney(25000, c.epsWages()); // EPS diversion capped at ₹25,000
-        assertMoney(6000, c.pfEmployee());
-        assertMoney(6000, c.employerPf());
+        assertMoney(25000, c.pfWages());
+        assertMoney(25000, c.epsWages());
+        assertMoney(3000, c.pfEmployee());
+        assertMoney(3000, c.employerPf());
         assertMoney(125, c.edli()); // 0.5% of ₹25,000
-        // Net is ceiling-independent (EPS/EDLI are employer-side): same ₹63,800.
-        assertMoney(63800, c.net());
+        assertMoney(66800, c.net());
     }
 
     @Test
     void sep2026PeriodPayslipStaysAt15000Ceiling() {
+        // September 2026 period starts before the 1 Oct 2026 revision: the
+        // ₹15,000 ceiling still governs pfWages/EPS/EDLI (1,800/share, EDLI 75).
         PayslipComputation c = compute(SALARY_70K, periodConfig(LocalDate.of(2026, 9, 1)));
+        assertMoney(15000, c.pfWages());
+        assertMoney(1800, c.pfEmployee());
         assertMoney(15000, c.epsWages());
         assertMoney(75, c.edli());
+    }
+
+    @Test
+    void zeroCeilingIsUncappedEscapeHatchForPfShares() {
+        // Task 10 (C1) escape hatch: a tenant-published ceiling of 0 (or null,
+        // before normalize back-fill) leaves pfWages uncapped — 12% of the full
+        // ₹50,000 = 6,000/share. EPS wages stay exactly as today
+        // (min(pfWages, orZero(ceiling)) = 0, EDLI 0) — see engine comment.
+        PayrollRuleConfig uncapped = PayrollEngineConfig.DEFAULT_PAYROLL_RULE_CONFIG
+                .withPf(PayrollEngineConfig.DEFAULT_PAYROLL_RULE_CONFIG.pf().withWageCeilingMonthly(BigDecimal.ZERO));
+        PayslipComputation c = compute(sal(50000), uncapped);
+        assertMoney(50000, c.pfWages());
+        assertMoney(6000, c.pfEmployee());
+        assertMoney(6000, c.employerPf());
+        assertMoney(0, c.epsWages());
+        assertMoney(0, c.edli());
     }
 
     @Test
@@ -168,25 +198,31 @@ class PayrollPfCeilingAndWages50Test {
     // --- oracle preservation under the new defaults ---
 
     @Test
-    void legacy43800OraclePreservedUnderDec2026Defaults() {
-        // Service-oracle shape: basic-only ₹50,000 legacy payslip. The new
-        // ceiling (employer-side only) and wages-50% floor (₹50,000 ≥ 50% of
-        // gross) must not move the ₹43,800 net.
+    void legacyPayslipNowCapsPfAt25000CeilingDec2026() {
+        // Task 10 (C1) re-derivation (was the 43,800 uncapped oracle): basic-only
+        // ₹50,000, Dec-2026 ceiling ₹25,000, wages-50 floor ₹25,000 (50% × gross)
+        // does not exceed basic. pfWages = min(50,000, 25,000) = 25,000 → PF
+        // 3,000; PT 200; TDS 0 (annual 600,000 − 75,000 = 525,000 ≤ 12L rebate).
+        // net = 50,000 − 3,000 − 200 = 46,800.
         PayslipComputation c = compute(sal(50000), periodConfig(LocalDate.of(2026, 12, 1)));
         assertInvariants(c);
         assertMoney(50000, c.gross());
-        assertMoney(6000, c.pfEmployee());
+        assertMoney(25000, c.pfWages());
+        assertMoney(3000, c.pfEmployee());
         assertMoney(200, c.professionalTax());
-        assertMoney(43800, c.net());
+        assertMoney(46800, c.net());
         assertMoney(25000, c.epsWages());
         assertMoney(125, c.edli());
     }
 
     @Test
-    void template67800OraclePreservedUnderDec2026Defaults() {
-        // Calculator-level replica of the service template oracle: BASIC 100%
-        // of structure basic (₹50,000, in PF wage), HRA ₹20,000, other ₹5,000,
-        // canteen deduction ₹1,000 → gross ₹75,000, net ₹67,800.
+    void templatePayslipNowCapsPfAt25000CeilingDec2026() {
+        // Task 10 (C1) re-derivation (was 67,800 uncapped): BASIC ₹50,000 (in PF
+        // wage), HRA ₹20,000, other ₹5,000, canteen deduction ₹1,000 → gross
+        // ₹75,000. pfWages = min(50,000, 25,000 Dec-2026 ceiling) = 25,000 →
+        // PF 3,000; deductions = 3,000 PF + 200 PT + 1,000 canteen = 4,200;
+        // TDS 0 (annual 900,000 − 75,000 = 825,000 ≤ 12L rebate).
+        // net = 75,000 − 4,200 = 70,800.
         List<PayrollComponentLine> lines = List.of(
                 PayrollComponentLine.earning("BASIC", bd(50000), true, true, true),
                 PayrollComponentLine.earning("HRA", bd(20000), false, true, false),
@@ -197,10 +233,10 @@ class PayrollPfCeilingAndWages50Test {
                         .withComponents(lines));
         assertInvariants(c);
         assertMoney(75000, c.gross());
-        assertMoney(50000, c.pfWages()); // floor ₹37,500 does not bite
-        assertMoney(6000, c.pfEmployee());
+        assertMoney(25000, c.pfWages()); // capped; wages-50 floor ₹37,500 also capped away
+        assertMoney(3000, c.pfEmployee());
         assertMoney(1000, c.otherDeductions());
-        assertMoney(67800, c.net());
+        assertMoney(70800, c.net());
     }
 
     // --- wages-50% floor: PF (interim blunt floor) ---
@@ -209,21 +245,25 @@ class PayrollPfCeilingAndWages50Test {
 
     @Test
     void wages50FloorOnByDefaultInFy2026_27OffInFy2025_26() {
+        // Task 10 (C1): floor lifts pfBaseWages to ₹40,000 (ON) / ₹20,000 (OFF),
+        // then the ceiling caps pfWages at ₹25,000 (Oct-2026) / ₹15,000 (FY25-26):
+        // PF 3,000 / 1,800; net 80,000 − PF − 200 PT (TDS 0, rebate) = 76,800 /
+        // 78,000; difference = 1,200.
         PayslipComputation on = compute(LOW_BASIC_80K, periodConfig(LocalDate.of(2026, 10, 1)));
         assertInvariants(on);
         assertMoney(80000, on.gross());
-        assertMoney(40000, on.pfWages()); // max(₹20,000, 50% × ₹80,000)
-        assertMoney(4800, on.pfEmployee());
+        assertMoney(25000, on.pfWages()); // min(max(₹20,000, 50% × ₹80,000), ₹25,000)
+        assertMoney(3000, on.pfEmployee());
         assertMoney(25000, on.epsWages());
         assertMoney(125, on.edli());
-        assertMoney(75000, on.net()); // 80,000 − 4,800 PF − 200 PT
+        assertMoney(76800, on.net()); // 80,000 − 3,000 PF − 200 PT
 
         PayslipComputation off = compute(LOW_BASIC_80K, fyConfig("2025-26"));
-        assertMoney(20000, off.pfWages());
-        assertMoney(2400, off.pfEmployee());
+        assertMoney(15000, off.pfWages()); // min(₹20,000, ₹15,000 ceiling)
+        assertMoney(1800, off.pfEmployee());
         assertMoney(15000, off.epsWages());
         assertMoney(75, off.edli());
-        assertEquals(0, off.net().subtract(on.net()).compareTo(bd(2400)));
+        assertEquals(0, off.net().subtract(on.net()).compareTo(bd(1200)));
     }
 
     // --- wages-50% floor: ESI (same interim floor, symmetric) ---

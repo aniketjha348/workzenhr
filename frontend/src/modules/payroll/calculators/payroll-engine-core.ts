@@ -97,15 +97,15 @@ export function computePayslip(input: {
     employerContributions,
   } = computeEarningsBases(input, ratio);
 
-  // Provident Fund. The EPF Act caps the EPS diversion (and EDLI, which the
-  // ECR reports on the same capped wage) at the wage ceiling; the 12%
-  // employee and employer shares apply to the FULL PF wage. Capping the wage
-  // base itself under-deducted ₹1,800/month for a ₹30,000 basic and
-  // under-deposited the same on every ECR.
+  // Provident Fund. Task 10 (C1): pfWages itself is capped at the wage
+  // ceiling (no voluntary higher-wage election exists), so both 12% shares
+  // apply to min(pfBaseWages, ceiling); EPS (and EDLI on it) track the same
+  // capped wage. A ceiling of 0/absent is the uncapped escape hatch for the
+  // PF shares; EPS/EDLI below are unchanged.
   //
   // Wages-50% rule (both modes): when enabled, the PF wage is floored at
   // 50% of (prorated) gross — pfBaseWages = max(pfBase, round(0.5 × gross))
-  // — and only the EPS diversion stays capped at the ceiling. pfBase is
+  // — before the ceiling cap above. pfBase is
   // legacy basic (prorated) or the Σ inPfWage component sum. Disabled,
   // pfBaseWages is exactly pfBase, so the legacy gate `basic > 0` is
   // preserved as `pfBaseWages > 0`; with the rule on and pfBase = 0 but
@@ -117,7 +117,8 @@ export function computePayslip(input: {
   let employerPf = 0;
   let edli = 0;
   if (config.pf.enabled && pfBaseWages > 0 && !input.pfExempt) {
-    pfWages = pfBaseWages;
+    const ceiling = config.pf.wageCeilingMonthly;
+    pfWages = ceiling != null && ceiling > 0 ? Math.min(pfBaseWages, ceiling) : pfBaseWages;
     epsWages = Math.min(pfWages, config.pf.wageCeilingMonthly);
     pfEmployee = round(pfWages * config.pf.employeeRate);
     // Total employer PF. The EPS share (8.33% of epsWages) is a diversion of

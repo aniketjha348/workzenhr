@@ -34,7 +34,7 @@ export interface PayslipComputation {
   employerEsi: number;
   /** Wage bases the statutory contributions were computed on (0 when the scheme does not apply). */
   pfWages: number;
-  /** EPS wage base: PF wages capped at the statutory ceiling (the only cap). */
+  /** EPS wage base: PF wages capped at the statutory ceiling. */
   epsWages: number;
   esiWages: number;
   /** EDLI employer contribution (0.5% of capped PF wages, i.e. epsWages). */

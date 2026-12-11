@@ -70,10 +70,10 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         PayrollRunResponse response = service.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(12, 2026, false));
 
-        // Vendor preset (FY 2026-27): PF 12% of 50000 = 6000, PT 200 top slab,
-        // TDS 0 after 87A rebate -> same oracle as the published-pack path.
+        // Vendor preset (FY 2026-27, Task 10 C1): PF 12% of capped 25000 =
+        // 3000, PT 200 top slab, TDS 0 after 87A rebate -> net 46800.
         assertThat(response.computeStatus()).isEqualTo("COMPLETED");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
         assertThat(response.employeeCount()).isEqualTo(1);
     }
 
@@ -99,10 +99,11 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         assertThat(response.computeStatus()).isEqualTo("COMPLETED");
         assertThat(response.employeeCount()).isEqualTo(1);
         assertThat(response.totalGross()).isEqualByComparingTo("50000");
-        // Engine on tenant pack: PF 12% of 50000 = 6000, PT top slab 200, TDS 0 (rebate), net 43800
-        // (FY 2026-27 new-regime rebate wipes slab tax at this income).
-        assertThat(response.totalDeductions()).isEqualByComparingTo("6200");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Engine on tenant pack (Task 10 C1): pack ceiling 15000 → PF 12% ×
+        // 15000 = 1800, PT top slab 200, TDS 0 (rebate) → deductions 2000,
+        // net 48000. (FY 2026-27 new-regime rebate wipes slab tax here.)
+        assertThat(response.totalDeductions()).isEqualByComparingTo("2000");
+        assertThat(response.totalNet()).isEqualByComparingTo("48000");
     }
 
     @Test
@@ -136,7 +137,8 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         PayrollRunResponse response = service.recalculatePayrollRun(TENANT, "hr@acme.test", RUN_ID,
                 new PayrollRunRecalculateRequest(false));
 
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Tenant-pack ceiling 15000 (Task 10 C1): PF 1800 + PT 200 → net 48000.
+        assertThat(response.totalNet()).isEqualByComparingTo("48000");
         assertThat(response.employeeCount()).isEqualTo(1);
     }
 
@@ -177,6 +179,14 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
                 .thenReturn(List.of(profile("emp-1", "OLD", "{\"80C\":150000}")));
         ArgumentCaptor<Payslip> captor = ArgumentCaptor.forClass(Payslip.class);
 
+        // Fix round 1 (R1): Apr-Nov priors (gross/basic 150000, TDS 25,288/mo
+        // ≈ the declared-80C monthly at this salary) → Dec found-YTD path:
+        // annualGross 1,800,000, declared taxable 1,597,600 → annualTax
+        // 303,451, Dec (303,451−202,304)/4 ≈ 25,287; verified-80C annualTax
+        // 333,154 → Dec ≈ 32,712 > declared. (First-payslip fallback Dec..Mar
+        // flattened both twins to 0 in the R1 suite run.)
+        stubPriorPaidMonths(new int[][]{{2026, 4}, {2026, 5}, {2026, 6}, {2026, 7},
+                {2026, 8}, {2026, 9}, {2026, 10}, {2026, 11}}, "150000", "150000", "25288");
         service.createPayrollRun(TENANT, "hr@acme.test", new PayrollRunCreateRequest(12, 2026, false));
         verify(payslipRepository, times(1)).save(captor.capture());
         BigDecimal declaredOnly = captor.getValue().getTds();
@@ -208,26 +218,14 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         when(structureRepository.findByTenantIdOrderByEmployeeIdAscEffectiveFromDesc(TENANT))
                 .thenReturn(List.of(structure("emp-1", "150000")));
 
-        Payslip prior = new Payslip();
-        prior.setTenantId(TENANT);
-        prior.setEmployeeId("emp-1");
-        prior.setPayrollRunId("run-nov");
-        prior.setGross(new BigDecimal("150000"));
-        prior.setTds(new BigDecimal("1000"));
-        prior.setProfessionalTax(new BigDecimal("200"));
-        prior.setBasic(new BigDecimal("150000"));
-        prior.setHra(BigDecimal.ZERO);
-        PayrollRun novRun = new PayrollRun();
-        novRun.setId("run-nov");
-        novRun.setTenantId(TENANT);
-        novRun.setPeriodMonth(11);
-        novRun.setPeriodYear(2026);
-        novRun.setStatus("PAID");
-        when(runRepository.findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
-                TENANT, "PAID", PageRequest.of(0, 1000)))
-                .thenReturn(new PageImpl<>(List.of(novRun)));
-        when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
-                TENANT, "emp-1", PageRequest.of(0, 200))).thenReturn(new PageImpl<>(List.of(prior)));
+        // Fix round 1 (R1): Apr-2026..Feb-2027 priors (gross/basic 150000,
+        // TDS 1000/mo) → March found-YTD: annualGross 1,800,000, taxable
+        // 1,725,000, annualTax 150,800, March = (150,800−11,000)/1 = 139,800.
+        // The no-YTD twin below is a March first payslip (fallback remaining
+        // 1 → annual 150,000, rebate → TDS 0), so the true-up contrast holds.
+        stubPriorPaidMonths(new int[][]{{2026, 4}, {2026, 5}, {2026, 6}, {2026, 7}, {2026, 8},
+                {2026, 9}, {2026, 10}, {2026, 11}, {2026, 12}, {2027, 1}, {2027, 2}},
+                "150000", "150000", "1000");
         ArgumentCaptor<Payslip> captor = ArgumentCaptor.forClass(Payslip.class);
 
         service.createPayrollRun(TENANT, "hr@acme.test", new PayrollRunCreateRequest(3, 2027, false));
@@ -303,8 +301,9 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         PayrollRunResponse response = service.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(12, 2026, false));
 
-        // Baseline oracle was 43800; the 5000 installment drops net exactly by it.
-        assertThat(response.totalNet()).isEqualByComparingTo("38800");
+        // Task 10 (C1): capped-PF baseline net 46800 (PF 3000 at 25,000 ceiling);
+        // the 5000 installment drops net exactly by it → 41800.
+        assertThat(response.totalNet()).isEqualByComparingTo("41800");
         assertThat(due.getStatus()).isEqualTo("RECOVERED");
         assertThat(due.getPayrollRunId()).isEqualTo(RUN_ID);
         assertThat(due.getRecoveredAt()).isNotNull();
@@ -344,7 +343,8 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         PayrollRunResponse response = service.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(12, 2026, false));
 
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Task 10 (C1): capped-PF baseline (PF 3000) → net 46800.
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
         assertThat(huge.getStatus()).isEqualTo("PENDING");
         ArgumentCaptor<LoanInstallment> installmentCaptor = ArgumentCaptor.forClass(LoanInstallment.class);
         verify(installmentRepository, never()).save(installmentCaptor.capture());
@@ -483,12 +483,12 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         assertThat(payslip.getHra()).isEqualByComparingTo("20000");
         assertThat(payslip.getAllowances()).isEqualByComparingTo("5000");
         assertThat(payslip.getGross()).isEqualByComparingTo("75000");
-        // PF 12% of the BASIC component only (inPfWage), canteen deduction
-        // 1000 flows through otherDeductions, PT top slab 200, TDS 0 (rebate).
-        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("6000");
+        // Task 10 (C1): PF 12% of BASIC capped at 25,000 = 3000 (was 6000 on the
+        // full 50,000), canteen 1000, PT 200, TDS 0 (rebate) → net 70800.
+        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("3000");
         assertThat(payslip.getOtherDeductions()).isEqualByComparingTo("1000");
-        assertThat(payslip.getNet()).isEqualByComparingTo("67800");
-        assertThat(response.totalNet()).isEqualByComparingTo("67800");
+        assertThat(payslip.getNet()).isEqualByComparingTo("70800");
+        assertThat(response.totalNet()).isEqualByComparingTo("70800");
     }
 
     @Test
@@ -541,9 +541,9 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         PayrollRunResponse response = service.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(12, 2026, false));
 
-        // Legacy oracle unchanged: basic 50000 -> net 43800.
+        // Legacy oracle (Task 10 C1): basic 50000, PF capped 3000 + PT 200 → 46800.
         assertThat(response.totalGross()).isEqualByComparingTo("50000");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
     }
 
     @Test
@@ -713,7 +713,8 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
                 new PayrollRunCreateRequest(12, 2026, false));
         assertThat(response.workingDays()).isEqualTo(26);
         assertThat(response.totalGross()).isEqualByComparingTo("50000");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Task 10 (C1): PF capped 3000 + PT 200 → net 46800.
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
     }
 
     @Test
@@ -786,8 +787,8 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
                 component("BASIC", "EARNING", true, true, true, "FIXED"),
                 component("HRA", "EARNING", false, true, false, "FIXED"));
         // The stubbed default template only applies from 2027-01-01; the
-        // Dec 2026 run must therefore use the legacy buckets (43800 oracle)
-        // and carry no template id.
+        // Dec 2026 run must therefore use the legacy buckets (46800 capped-PF
+        // oracle, Task 10 C1) and carry no template id.
         SalaryTemplate template = templateRepository
                 .findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "tpl-1").orElseThrow();
         template.setEffectiveFrom(LocalDate.parse("2027-01-01"));
@@ -800,7 +801,7 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
 
         assertThat(payslip.getTemplateId()).isNull();
         assertThat(payslip.getGross()).isEqualByComparingTo("50000");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
     }
 
     @Test
@@ -872,13 +873,13 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         Payslip payslip = captor.getValue();
 
         // Period starting 1 Sep 2026 predates the 1 Oct 2026 revision: the
-        // vendor preset ceiling is still 15000, so EPS wages cap there and
-        // EDLI = 0.5% of 15000 = 75. Employee PF is on uncapped pfWages (12% of
-        // 50000 = 6000) either way, so the 43800 net oracle is unchanged.
+        // vendor preset ceiling is still 15000. Task 10 (C1): pfWages/EPS cap
+        // at 15000 → PF 12% × 15000 = 1800, EDLI 0.5% × 15000 = 75; PT 200,
+        // TDS 0 → net 48000.
         assertThat(payslip.getEpsWages()).isEqualByComparingTo("15000");
         assertThat(payslip.getEdli()).isEqualByComparingTo("75");
-        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("6000");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("1800");
+        assertThat(response.totalNet()).isEqualByComparingTo("48000");
     }
 
     @Test
@@ -895,13 +896,13 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         Payslip payslip = captor.getValue();
 
         // Period starting 1 Oct 2026 is the first under the revised ceiling:
-        // EPS wages cap at 25000 and EDLI = 0.5% of 25000 = 125. The ceiling is
-        // employer-side only (EPS/EDLI), so employee PF and net are unchanged
-        // (43800 oracle still holds for the Dec-2026 basic-50000 case too).
+        // pfWages/EPS cap at 25000 (Task 10, C1) → PF 12% × 25000 = 3000,
+        // EDLI = 0.5% × 25000 = 125; PT 200, TDS 0 → net 46800 (same capped
+        // oracle as the Dec-2026 basic-50000 case).
         assertThat(payslip.getEpsWages()).isEqualByComparingTo("25000");
         assertThat(payslip.getEdli()).isEqualByComparingTo("125");
-        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("6000");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("3000");
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
     }
 
     @Test
@@ -921,6 +922,151 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
 
         assertThat(payslip.getEpsWages()).isEqualByComparingTo("15000");
         assertThat(payslip.getEdli()).isEqualByComparingTo("75");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Task 10 (C1): tenant ceiling 15000 caps pfWages too → PF 1800, PT 200,
+        // TDS 0 → net 48000.
+        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("1800");
+        assertThat(response.totalNet()).isEqualByComparingTo("48000");
+    }
+
+    // --- Task 10 (H2): first-payslip annualisation from joining date ---
+
+    /**
+     * Prior PAID payslips for the given {year, month} periods (fix round 1, R1):
+     * stubs the PAID-run finder and emp-1's payslip finder so compute takes the
+     * found-YTD path. {@code monthlyTds} is each prior month's withheld TDS.
+     */
+    private void stubPriorPaidMonths(int[][] periods, String gross, String basic, String monthlyTds) {
+        java.util.List<PayrollRun> runs = new java.util.ArrayList<>();
+        java.util.List<Payslip> slips = new java.util.ArrayList<>();
+        for (int[] ym : periods) {
+            String runId = "run-" + ym[0] + "-" + ym[1];
+            PayrollRun run = new PayrollRun();
+            run.setId(runId);
+            run.setTenantId(TENANT);
+            run.setPeriodMonth(ym[1]);
+            run.setPeriodYear(ym[0]);
+            run.setStatus("PAID");
+            runs.add(run);
+            Payslip slip = new Payslip();
+            slip.setId("ps-" + ym[0] + "-" + ym[1]);
+            slip.setTenantId(TENANT);
+            slip.setPayrollRunId(runId);
+            slip.setEmployeeId("emp-1");
+            slip.setGross(new BigDecimal(gross));
+            slip.setBasic(new BigDecimal(basic));
+            slip.setHra(BigDecimal.ZERO);
+            slip.setProfessionalTax(new BigDecimal("200"));
+            slip.setTds(new BigDecimal(monthlyTds));
+            slips.add(slip);
+        }
+        when(runRepository.findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
+                TENANT, "PAID", PageRequest.of(0, 1000))).thenReturn(new PageImpl<>(runs));
+        when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
+                TENANT, "emp-1", PageRequest.of(0, 200))).thenReturn(new PageImpl<>(slips));
+    }
+
+    /** Service whose payroll-profile port returns emp-1 with the given joining date (ISO or null/garbage). */
+    private PayrollRunServiceImpl serviceWithJoiningDate(String joiningDate) {
+        return new PayrollRunServiceImpl(
+                runRepository, payslipRepository, ruleRepository, structureRepository,
+                taxProfileRepository, investmentProofRepository, loanRepository, installmentRepository,
+                templateRepository, templateLineRepository, componentRepository, attendanceLopPort,
+                (tenantId, employeeIds) -> Map.of("emp-1",
+                        new EmployeePayrollProfilePort.EmployeePayrollProfile(
+                                "emp-1", false, true, null, null, null, null, null, null, null,
+                                null, null, null, null, joiningDate)));
+    }
+
+    private Payslip createFirstPayslip(PayrollRunServiceImpl svc, int month, int year, String basic) {
+        return createFirstPayslip(svc, month, year, basic, () -> {
+        });
+    }
+
+    private Payslip createFirstPayslip(PayrollRunServiceImpl svc, int month, int year, String basic,
+                                       Runnable afterBaseline) {
+        stubCreateBaseline(month, year);
+        afterBaseline.run();
+        when(structureRepository.findByTenantIdOrderByEmployeeIdAscEffectiveFromDesc(TENANT))
+                .thenReturn(List.of(structure("emp-1", basic)));
+        ArgumentCaptor<Payslip> captor = ArgumentCaptor.forClass(Payslip.class);
+        svc.createPayrollRun(TENANT, "hr@acme.test", new PayrollRunCreateRequest(month, year, false));
+        verify(payslipRepository, times(1)).save(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    void feb2027JoinerFirstPayslipTdsZeroNotTwelveMonthAnnualised() {
+        // Task 10 (H2) worked case: joining 2027-02-01, gross 250000/mo new regime.
+        // Correct: Feb+Mar annualised = 500000, taxable 425000 → 87A rebate → TDS 0,
+        // net = 250000 − PF 3000 (25k cap) − PT 200 = 246800. (Bug: ×12 → TDS 39650.)
+        Payslip payslip = createFirstPayslip(serviceWithJoiningDate("2027-02-01"), 2, 2027, "250000");
+        assertThat(payslip.getGross()).isEqualByComparingTo("250000");
+        assertThat(payslip.getTds()).isEqualByComparingTo("0");
+        assertThat(payslip.getNet()).isEqualByComparingTo("246800");
+    }
+
+    @Test
+    void aprilJoinerFirstPayslipRemainingTwelveUnchanged() {
+        // Joining 2026-04-01 (FY start), run Apr-2026: remaining = 12, so totals
+        // equal the explicit zero-YTD/12 projection: annual 3,000,000, taxable
+        // 2,925,000 → slab 457,500 ×1.04 = 475,800 → TDS 39,650. Apr-2026 PF
+        // ceiling is still 15,000 (pre-revision) → PF 1,800; net
+        // 250,000 − 1,800 − 200 − 39,650 = 208,350.
+        Payslip payslip = createFirstPayslip(serviceWithJoiningDate("2026-04-01"), 4, 2026, "250000");
+        assertThat(payslip.getTds()).isEqualByComparingTo("39650");
+        assertThat(payslip.getNet()).isEqualByComparingTo("208350");
+    }
+
+    @Test
+    void preFyJoinerFirstPayslipFebPinsJoiningToMarchRemainingAndPriorIncome() {
+        // Fix round 1, controller ruling R1: remaining = months from
+        // max(joining month, FY-start, CURRENT period) through March. Joining
+        // 2025-06-01 (pre-FY), run Feb-2027 → start = Feb-2027 → remaining 2.
+        // (priorEmployerIncome represents Apr-Jan earnings and is added
+        // separately once by the engine; remaining 12 would double-count them.)
+        // Derivation: annualGross = 0 ytd + 250,000×2 = 500,000; + 1,000,000
+        // priorEmployerIncome − 75,000 std → taxable 1,425,000 → slab
+        // 20,000+40,000+33,750 (225,000×15%) = 93,750 ×1.04 = 97,500 → /2 = 48,750.
+        // Net = 250,000 − 3,000 PF − 200 PT − 48,750 = 198,050.
+        EmployeeTaxProfile profile = profile("emp-1", "NEW", null);
+        profile.setPriorEmployerIncome(new BigDecimal("1000000"));
+        profile.setPriorEmployerTds(BigDecimal.ZERO);
+        Payslip payslip = createFirstPayslip(serviceWithJoiningDate("2025-06-01"), 2, 2027, "250000",
+                () -> when(taxProfileRepository.findByTenantIdAndFinancialYear(TENANT, "2026-27"))
+                        .thenReturn(List.of(profile)));
+        assertThat(payslip.getTds()).isEqualByComparingTo("48750");
+        assertThat(payslip.getNet()).isEqualByComparingTo("198050");
+    }
+
+    @Test
+    void joiningDateWithTrailingGarbageIsRejectedToFallback() {
+        // Fix round 1 (strict parse, M3): "2027-03-01garbage" must NOT be
+        // silently truncated to 2027-03-01. Strict parse fails → treated as
+        // unknown → fallback remaining = Feb..Mar = 2. Gross 700,000/mo:
+        // annual 1,400,000, taxable 1,325,000 → slab 20,000+40,000+18,750
+        // (125,000×15%) = 78,750 ×1.04 = 81,900 → /2 = 40,950. (Truncation
+        // would give remaining 1 → annual 700,000, taxable 625,000, rebate → 0.)
+        // Net = 700,000 − 3,000 PF − 200 PT − 40,950 = 655,850.
+        Payslip payslip = createFirstPayslip(serviceWithJoiningDate("2027-03-01garbage"), 2, 2027, "700000");
+        assertThat(payslip.getGross()).isEqualByComparingTo("700000");
+        assertThat(payslip.getTds()).isEqualByComparingTo("40950");
+        assertThat(payslip.getNet()).isEqualByComparingTo("655850");
+    }
+
+    @Test
+    void nullJoiningDateFebFallsBackToRemainingMonthsInFinancialYear() {
+        // Documented fallback: joiningDate null → remaining = Feb..Mar = 2 (same
+        // worked case as the Feb joiner, via period index rather than joining).
+        Payslip payslip = createFirstPayslip(serviceWithJoiningDate(null), 2, 2027, "250000");
+        assertThat(payslip.getTds()).isEqualByComparingTo("0");
+        assertThat(payslip.getNet()).isEqualByComparingTo("246800");
+    }
+
+    @Test
+    void unparseableJoiningDateFebFallsBackWithoutBreakingCompute() {
+        // Parse failures treat joiningDate as null (fallback above) — never fail compute.
+        Payslip payslip = createFirstPayslip(serviceWithJoiningDate("not-a-date"), 2, 2027, "250000");
+        assertThat(payslip.getTds()).isEqualByComparingTo("0");
+        assertThat(payslip.getNet()).isEqualByComparingTo("246800");
     }
 }

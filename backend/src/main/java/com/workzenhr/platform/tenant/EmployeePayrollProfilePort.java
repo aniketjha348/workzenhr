@@ -28,33 +28,47 @@ public interface EmployeePayrollProfilePort {
      * @param employmentType free-text employment type (e.g. {@code FULL_TIME}/{@code CONTRACT}; nullable;
      *                       null = unknown, EMPLOYEE_TYPE pay-group resolution then treats the employee
      *                       as a non-member)
+     * @param joiningDate   ISO {@code yyyy-MM-dd} joining date (Task 10, H2; nullable;
+     *                       null/unparseable = unknown, first-payslip TDS then falls back
+     *                       to the remaining-months-in-FY period index)
      */
     record EmployeePayrollProfile(String employeeId, Boolean pfExempt, Boolean epsEligible,
                                   String uan, String pfNumber, String esiNumber, String employeeCode,
                                   String fullName, String state, String workLocation,
                                   Boolean bankAccountPresent, Boolean ifscPresent, Boolean panPresent,
-                                  String employmentType) {
+                                  String employmentType, String joiningDate) {
 
-        /** Backward-compatible constructor carrying only the statutory flags (identity fields absent); employmentType unknown (null). */
+        /** Backward-compatible constructor carrying only the statutory flags (identity fields absent); employmentType/joiningDate unknown (null). */
         public EmployeePayrollProfile(String employeeId, Boolean pfExempt, Boolean epsEligible) {
-            this(employeeId, pfExempt, epsEligible, null, null, null, null, null, null, null, null, null, null, null);
+            this(employeeId, pfExempt, epsEligible, null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
-        /** Pre-presence-fields construction (Wave W1 arity): presence facts unknown (null = validation skips); employmentType unknown (null). */
+        /** Pre-presence-fields construction (Wave W1 arity): presence facts unknown (null = validation skips); employmentType/joiningDate unknown (null). */
         public EmployeePayrollProfile(String employeeId, Boolean pfExempt, Boolean epsEligible,
                                       String uan, String pfNumber, String esiNumber, String employeeCode,
                                       String fullName, String state, String workLocation) {
             this(employeeId, pfExempt, epsEligible, uan, pfNumber, esiNumber, employeeCode,
-                    fullName, state, workLocation, null, null, null, null);
+                    fullName, state, workLocation, null, null, null, null, null);
         }
 
-        /** Pre-employmentType canonical construction (Wave BL arity): employmentType unknown (null). */
+        /** Pre-employmentType canonical construction (Wave BL arity): employmentType/joiningDate unknown (null). */
         public EmployeePayrollProfile(String employeeId, Boolean pfExempt, Boolean epsEligible,
                                       String uan, String pfNumber, String esiNumber, String employeeCode,
                                       String fullName, String state, String workLocation,
                                       Boolean bankAccountPresent, Boolean ifscPresent, Boolean panPresent) {
             this(employeeId, pfExempt, epsEligible, uan, pfNumber, esiNumber, employeeCode,
-                    fullName, state, workLocation, bankAccountPresent, ifscPresent, panPresent, null);
+                    fullName, state, workLocation, bankAccountPresent, ifscPresent, panPresent, null, null);
+        }
+
+        /** Pre-joiningDate canonical construction (Wave S4 arity): joiningDate unknown (null). */
+        public EmployeePayrollProfile(String employeeId, Boolean pfExempt, Boolean epsEligible,
+                                      String uan, String pfNumber, String esiNumber, String employeeCode,
+                                      String fullName, String state, String workLocation,
+                                      Boolean bankAccountPresent, Boolean ifscPresent, Boolean panPresent,
+                                      String employmentType) {
+            this(employeeId, pfExempt, epsEligible, uan, pfNumber, esiNumber, employeeCode,
+                    fullName, state, workLocation, bankAccountPresent, ifscPresent, panPresent,
+                    employmentType, null);
         }
     }
 

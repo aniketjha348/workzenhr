@@ -34,8 +34,10 @@ import java.math.BigDecimal;
  * — {@code max(gross, ½·gross) = gross}). Rates, the PF wage ceiling and the
  * ESI gross threshold are imported from the normalized preset/pack config
  * ({@link PayrollEngineConfig}) — never duplicated here. PF mirrors the
- * employee engine exactly: employee/employer shares on actual wages
- * (whole-rupee round), EPS wages capped at the ceiling, EDLI on EPS wages.
+ * employee engine exactly (Task 10, C1): pfWages capped at the ceiling
+ * (0/null ceiling = uncapped escape hatch for the shares), employee/employer
+ * shares on capped wages (whole-rupee round), EPS wages = min(pfWages,
+ * ceiling), EDLI on EPS wages.
  * ESI mirrors the engine: eligible only at/below the preset gross threshold,
  * both shares ceil'd. The preset pack's own pf/esi {@code enabled} flags are
  * NOT consulted — the per-contractor toggle is the gate (an employer who
@@ -93,7 +95,8 @@ public final class ContractorTdsCalculator {
         BigDecimal edli = BigDecimal.ZERO;
         PfConfig pfCfg = config.pf();
         if (input.epfEnabled() && pfCfg != null && gross.signum() > 0) {
-            pfWages = gross;
+            BigDecimal ceiling = pfCfg.wageCeilingMonthly();
+            pfWages = ceiling != null && ceiling.signum() > 0 ? gross.min(ceiling) : gross;
             epsWages = pfWages.min(PayrollEngineShared.orZero(pfCfg.wageCeilingMonthly()));
             pfEmployee = PayrollEngineShared.round(pfWages.multiply(PayrollEngineShared.orZero(pfCfg.employeeRate())));
             employerPf = PayrollEngineShared.round(pfWages.multiply(PayrollEngineShared.orZero(pfCfg.employerRate())));

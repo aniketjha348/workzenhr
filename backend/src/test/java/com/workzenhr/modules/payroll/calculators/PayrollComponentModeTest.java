@@ -73,11 +73,13 @@ class PayrollComponentModeTest {
                 ComputePayslipInput.of(salary, CFG, 22, 22).withComponents(defaultLines(salary)));
         assertParity(legacy, component);
         assertMoney(85000, component.gross());
-        assertMoney(78800, component.net());
-        assertMoney(6000, component.pfEmployee());
-        assertMoney(6000, component.employerPf());
-        // 85000 + 6000 + 0 + 125 (EDLI on ₹25,000 capped wage) + 2405 (gratuity) + 0 (bonus)
-        assertMoney(93530, PayrollEngineSummary.summarizePayslips(List.of(component)).employerCost());
+        // Task 10 (C1): pfWages capped at ₹25,000 → PF 3,000/share; net =
+        // 85,000 − 3,000 − 200 PT = 81,800.
+        assertMoney(81800, component.net());
+        assertMoney(3000, component.pfEmployee());
+        assertMoney(3000, component.employerPf());
+        // 85000 + 3000 + 0 + 125 (EDLI on ₹25,000 capped wage) + 2405 (gratuity) + 0 (bonus)
+        assertMoney(90530, PayrollEngineSummary.summarizePayslips(List.of(component)).employerCost());
     }
 
     @Test
@@ -154,9 +156,11 @@ class PayrollComponentModeTest {
                 PayrollComponentLine.earning("HRA", bd(8000), false, true, false));
         PayslipComputation c = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(sal(20000, 8000, 0, 0), CFG, 22, 22).withComponents(lines));
-        assertMoney(30000, c.pfWages());
+        // Task 10 (C1): flag sum BASIC+DA = 30,000, capped at ₹25,000 ceiling →
+        // PF 12% × 25,000 = 3,000.
+        assertMoney(25000, c.pfWages());
         assertMoney(25000, c.epsWages()); // capped at the FY 2026-27 ceiling ₹25,000
-        assertMoney(3600, c.pfEmployee());
+        assertMoney(3000, c.pfEmployee());
         assertMoney(38000, c.gross());
         // Gratuity stays on the BASIC key line, not the PF base.
         assertMoney(962, c.gratuityProvision());
@@ -188,19 +192,23 @@ class PayrollComponentModeTest {
         PayrollRuleConfig enabledCfg = CFG.withWages50(new Wages50Config(true));
         PayslipComputation on = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(WAGES50_SALARY, enabledCfg, 22, 22));
-        assertMoney(40000, on.pfWages());
+        // Task 10 (C1): floor lifts pfBaseWages to 40,000, ceiling caps pfWages
+        // at 25,000 → PF 3,000/share.
+        assertMoney(25000, on.pfWages());
         assertMoney(25000, on.epsWages()); // EPS capped at the FY 2026-27 ceiling ₹25,000
-        assertMoney(4800, on.pfEmployee());
-        assertMoney(4800, on.employerPf());
+        assertMoney(3000, on.pfEmployee());
+        assertMoney(3000, on.employerPf());
         assertMoney(125, on.edli()); // 0.5% of capped ₹25,000
 
         // OFF case now disables explicitly (the shipped default has the floor ON).
+        // OFF pfBaseWages 20,000 < ceiling → PF 2,400 unchanged; net diff =
+        // 3,000 − 2,400 = 600 (PT/TDS identical both sides).
         PayrollRuleConfig disabledCfg = CFG.withWages50(new Wages50Config(false));
         PayslipComputation off = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(WAGES50_SALARY, disabledCfg, 22, 22));
         assertMoney(20000, off.pfWages());
         assertMoney(2400, off.pfEmployee());
-        assertEquals(0, off.net().subtract(bd(2400)).compareTo(on.net()));
+        assertEquals(0, off.net().subtract(bd(600)).compareTo(on.net()));
     }
 
     @Test
@@ -209,9 +217,10 @@ class PayrollComponentModeTest {
         PayslipComputation on = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(WAGES50_SALARY, enabledCfg, 22, 22)
                         .withComponents(defaultLines(WAGES50_SALARY)));
-        assertMoney(40000, on.pfWages());
+        // Task 10 (C1): floored wage 40,000 capped at ₹25,000 → PF 3,000.
+        assertMoney(25000, on.pfWages());
         assertMoney(25000, on.epsWages());
-        assertMoney(4800, on.pfEmployee());
+        assertMoney(3000, on.pfEmployee());
 
         PayslipComputation legacyOn = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(WAGES50_SALARY, enabledCfg, 22, 22));

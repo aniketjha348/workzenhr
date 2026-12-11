@@ -21,11 +21,14 @@ import com.workzenhr.modules.payroll.infrastructure.FbpPlanComponentRepository;
 import com.workzenhr.modules.payroll.infrastructure.FbpPlanRepository;
 import com.workzenhr.platform.tenant.ExitSettlementFactPort;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Wave T1 proof gating + snapshot breakup, end to end through the run
@@ -33,11 +36,12 @@ import org.mockito.ArgumentCaptor;
  * as {@code PayrollRunServiceImplFbpSettlementTest}):
  * <ul>
  *   <li>No proof rows for the head = legacy S1 behaviour: FUEL 6000 exempt
- *       → annual 72000 → TDS 17615 (gross 180000, net 144185).</li>
+ *       → annual 72000 → TDS 17615 (gross 180000, net 159185 with capped PF
+ *       3000 — Task 10, C1; was 144185 at uncapped PF 18000).</li>
  *   <li>APPROVED proof 3000/mo (partial approval of a 6000 claim) caps the
  *       exempt annual at 36000 → taxable 2049000 → tax 212250 × 1.04 =
  *       220740 → monthly TDS 18395 (strictly between the no-exempt twin
- *       19175 and the full-exempt twin 17615), net 143405. Gross/PF/PT are
+ *       19175 and the full-exempt twin 17615), net 158405. Gross/PF/PT are
  *       unchanged — proofs gate the TDS exemption only, never pay.</li>
  *   <li>PENDING (or REJECTED) proof exists → cap 0 → TDS 19175, the
  *       no-exemption twin, at the same gross.</li>
@@ -57,6 +61,45 @@ class PayrollRunServiceImplFbpProofTest extends PayrollRunServiceImplTestBase {
     private final EmployeeFbpAllocationRepository fbpAllocationRepository = mock(EmployeeFbpAllocationRepository.class);
     private final EmployeeFbpProofRepository fbpProofRepository = mock(EmployeeFbpProofRepository.class);
     private final ExitSettlementFactPort exitSettlementFactPort = mock(ExitSettlementFactPort.class);
+
+    /**
+     * Prior PAID payslips Apr–Nov 2026 (fix round 1, ruling R1): Dec-2026 then
+     * takes the found-YTD path — annualGross = 8×gross + gross×4 (Dec..Mar) =
+     * the same full-year annualisation as ×12, and Dec TDS =
+     * (annualTax − 8×monthlyTds)/4. Passing {@code monthlyTds} equal to the
+     * test's expected Dec TDS (priors withheld under the same proof regime all
+     * year) reproduces the hand-derived oracle exactly. Arrears stays disabled
+     * in this wiring (null arrears repository), so priors enroll nothing.
+     */
+    private void stubPriorPaidMonths(int fromMonth, int toMonthInclusive, String gross,
+                                     String basic, String monthlyTds) {
+        List<PayrollRun> runs = new ArrayList<>();
+        List<Payslip> slips = new ArrayList<>();
+        for (int m = fromMonth; m <= toMonthInclusive; m++) {
+            PayrollRun run = new PayrollRun();
+            run.setId("run-2026-" + m);
+            run.setTenantId(TENANT);
+            run.setPeriodMonth(m);
+            run.setPeriodYear(2026);
+            run.setStatus("PAID");
+            runs.add(run);
+            Payslip slip = new Payslip();
+            slip.setId("ps-2026-" + m);
+            slip.setTenantId(TENANT);
+            slip.setPayrollRunId(run.getId());
+            slip.setEmployeeId("emp-1");
+            slip.setGross(new BigDecimal(gross));
+            slip.setBasic(new BigDecimal(basic));
+            slip.setHra(BigDecimal.ZERO);
+            slip.setProfessionalTax(new BigDecimal("200"));
+            slip.setTds(new BigDecimal(monthlyTds));
+            slips.add(slip);
+        }
+        when(runRepository.findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
+                TENANT, "PAID", PageRequest.of(0, 1000))).thenReturn(new PageImpl<>(runs));
+        when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
+                TENANT, "emp-1", PageRequest.of(0, 200))).thenReturn(new PageImpl<>(slips));
+    }
 
     /** Facade wired like production for T1 sources (arrears disabled, as in the S1 ctor). */
     private PayrollRunServiceImpl proofService() {
@@ -193,48 +236,56 @@ class PayrollRunServiceImplFbpProofTest extends PayrollRunServiceImplTestBase {
     void noProofRowsKeepsLegacyFullExemptOracle() {
         stubTemplateScene("8000", "6000");
         stubProofs(List.of());
+        stubPriorPaidMonths(4, 11, "180000", "150000", "17615");
 
         Payslip payslip = createAndCapture();
 
         // Exact S1 oracle: exempt = allocated (proof gating dormant).
+        // Net 159185 = 180000 − PF 3000 (capped, Task 10 C1) − PT 200 − TDS 17615.
         assertThat(payslip.getTds()).isEqualByComparingTo("17615");
         assertThat(payslip.getGross()).isEqualByComparingTo("180000");
-        assertThat(payslip.getNet()).isEqualByComparingTo("144185");
+        assertThat(payslip.getNet()).isEqualByComparingTo("159185");
     }
 
     @Test
     void approvedProofCapsExemptAtPartialApproval() {
         stubTemplateScene("8000", "6000");
         stubProofs(List.of(proof("comp-FUEL", "APPROVED", "6000", "3000")));
+        stubPriorPaidMonths(4, 11, "180000", "150000", "18395");
 
         Payslip payslip = createAndCapture();
 
         // Hand-derived: exempt annual 36000 → TDS 18395, strictly between
         // the full-exempt (17615) and no-exempt (19175) twins; pay untouched.
+        // Task 10 (C1): PF capped 12% × 25,000 = 3000 (was 18000 on BASIC
+        // 150000) → net = 180000 − 3000 − 200 − 18395 = 158405.
         assertThat(payslip.getGross()).isEqualByComparingTo("180000");
-        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("18000");
+        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("3000");
         assertThat(payslip.getProfessionalTax()).isEqualByComparingTo("200");
         assertThat(payslip.getTds()).isEqualByComparingTo("18395");
         assertThat(payslip.getTds()).isGreaterThan(new BigDecimal("17615"));
         assertThat(payslip.getTds()).isLessThan(new BigDecimal("19175"));
-        assertThat(payslip.getNet()).isEqualByComparingTo("143405");
+        assertThat(payslip.getNet()).isEqualByComparingTo("158405");
     }
 
     @Test
     void approvedProofAboveAllocationDoesNotBind() {
         stubTemplateScene("8000", "6000");
         stubProofs(List.of(proof("comp-FUEL", "APPROVED", "9000", "8000")));
+        stubPriorPaidMonths(4, 11, "180000", "150000", "17615");
 
         Payslip payslip = createAndCapture();
 
         assertThat(payslip.getTds()).isEqualByComparingTo("17615");
-        assertThat(payslip.getNet()).isEqualByComparingTo("144185");
+        // Task 10 (C1): capped PF 3000 → net 159185 (as the no-proof twin).
+        assertThat(payslip.getNet()).isEqualByComparingTo("159185");
     }
 
     @Test
     void pendingProofBlocksExemptButPaysSameGross() {
         stubTemplateScene("8000", "6000");
         stubProofs(List.of(proof("comp-FUEL", "PENDING", "6000", null)));
+        stubPriorPaidMonths(4, 11, "180000", "150000", "19175");
 
         Payslip payslip = createAndCapture();
 
@@ -242,13 +293,15 @@ class PayrollRunServiceImplFbpProofTest extends PayrollRunServiceImplTestBase {
         // TDS at the identical gross (the head is still paid in full).
         assertThat(payslip.getGross()).isEqualByComparingTo("180000");
         assertThat(payslip.getTds()).isEqualByComparingTo("19175");
-        assertThat(payslip.getNet()).isEqualByComparingTo("142625");
+        // Task 10 (C1): net = 180000 − PF 3000 − PT 200 − TDS 19175 = 157625.
+        assertThat(payslip.getNet()).isEqualByComparingTo("157625");
     }
 
     @Test
     void rejectedProofAlsoBlocksExempt() {
         stubTemplateScene("8000", "6000");
         stubProofs(List.of(proof("comp-FUEL", "REJECTED", "6000", null)));
+        stubPriorPaidMonths(4, 11, "180000", "150000", "19175");
 
         Payslip payslip = createAndCapture();
 
@@ -284,6 +337,10 @@ class PayrollRunServiceImplFbpProofTest extends PayrollRunServiceImplTestBase {
         stubAllocations(List.of(
                 allocation("comp-FUEL", "12000"),
                 allocation("comp-CONVEYANCE", "8000")));
+        // Found-YTD priors (R1): Apr–Nov full months at CTC 360000. TDS 0 here —
+        // this test pins only twin ordering/snapshot, and identical priors keep
+        // the ordering a pure function of the Dec exempt amount.
+        stubPriorPaidMonths(4, 11, "360000", "300000", "0");
         // Half month: 13.5 LOP days of the 27 working days in Dec-2026.
         Map<String, BigDecimal> lop = Map.of("emp-1", new BigDecimal("13.5"));
         ArgumentCaptor<Payslip> captor = ArgumentCaptor.forClass(Payslip.class);

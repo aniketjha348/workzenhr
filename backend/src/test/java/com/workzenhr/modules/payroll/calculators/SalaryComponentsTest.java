@@ -134,12 +134,13 @@ class SalaryComponentsTest {
         assertMoney("85000", bases.esiWage());
         assertMoney("60000", bases.bonusWage());
 
-        // Cross-check against the live engine (TS oracle): full-month
-        // pfWages is the basic, gross is 85,000. (Engine esiWages is 0
-        // here only because gross exceeds the ESI threshold.)
+        // Cross-check against the live engine: registry pfWage above is the
+        // pre-cap flag sum (50,000 = basic); engine pfWages is capped at the
+        // ₹25,000 FY2026-27 ceiling (Task 10, C1) → 25,000. Gross is 85,000.
+        // (Engine esiWages is 0 here only because gross exceeds the ESI threshold.)
         PayslipComputation slip = PayrollEngineCore.computePayslip(ComputePayslipInput.of(
                 sal(50000, 20000, 10000, 5000), PayrollEngineConfig.DEFAULT_PAYROLL_RULE_CONFIG, 22, 22));
-        assertMoney("50000", slip.pfWages());
+        assertMoney("25000", slip.pfWages());
         assertMoney("85000", slip.gross());
     }
 

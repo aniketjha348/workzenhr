@@ -120,6 +120,26 @@ describe("applySurcharge", () => {
   });
 });
 
+describe("FY2024-25 preset rebate marginal relief (Task 10 H3)", () => {
+  test("FY24-25 disables marginal relief; FY25-26 keeps it", () => {
+    // Marginal relief above the 87A limit began FY2025-26. FY24-25 taxable
+    // 710,000 → slab tax (710,000−300,000)×5% + (710,000−700,000)×10% =
+    // 21,000, NOT capped at the 10,000 excess over the 700,000 limit.
+    const fy2425 = presetForFinancialYear("2024-25")!;
+    expect(fy2425.tds.rebateMarginalRelief).toBe(false);
+    expect(fy2526.tds.rebateMarginalRelief).toBe(true);
+    const result = applyRebate({
+      taxable: 710_000,
+      tax: 21_000,
+      limitAnnual: 700_000,
+      maxRebate: 25_000,
+      marginalRelief: fy2425.tds.rebateMarginalRelief === true,
+    });
+    expect(result.rebate).toBe(0);
+    expect(result.tax).toBe(21_000);
+  });
+});
+
 describe("ptFor", () => {
   const slabs = [
     { upToGrossMonthly: 15_000, amount: 0 },

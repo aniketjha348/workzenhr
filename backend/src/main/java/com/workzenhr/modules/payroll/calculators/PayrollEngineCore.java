@@ -46,7 +46,15 @@ public final class PayrollEngineCore {
 
         // --- Provident Fund -------------------------------------------------
         // Wages-50% floor (both modes): pfBaseWages = max(pfBase, round(0.5*gross))
-        // when enabled; only the EPS diversion stays capped at the ceiling.
+        // when enabled. Task 10 (C1): pfWages itself is capped at the wage
+        // ceiling (no voluntary higher-wage election exists anywhere), so both
+        // 12% shares are charged on min(pfBaseWages, ceiling).
+        // R4 ceiling semantics (fix round 1, comment only — preserved behaviour):
+        // a positive ceiling caps shares + EPS wage + EDLI together
+        // (epsWages = min(pfWages, ceiling), EDLI on epsWages); a ceiling of
+        // null/0 is the uncapped escape hatch for the PF *shares* only
+        // (pfWages = pfBaseWages) while the EPS/EDLI wage base stays 0
+        // (min(pfWages, orZero(ceiling))) exactly as before this fix.
         // INTERIM (Workstream 1, option b): this blunt aggregate floor is the
         // pre-per-component-classification form of the Labour-Codes wages rule.
         // The denominator is gross earnings only (not total remuneration =
@@ -69,7 +77,10 @@ public final class PayrollEngineCore {
         PfConfig pfCfg = config == null ? null : config.pf();
         boolean pfExempt = Boolean.TRUE.equals(input.pfExempt());
         if (pfCfg != null && pfCfg.isEnabled() && pfBaseWages.signum() > 0 && !pfExempt) {
-            pfWages = pfBaseWages;
+            BigDecimal ceiling = pfCfg.wageCeilingMonthly();
+            pfWages = ceiling != null && ceiling.signum() > 0
+                    ? pfBaseWages.min(ceiling)
+                    : pfBaseWages;
             epsWages = pfWages.min(PayrollEngineShared.orZero(pfCfg.wageCeilingMonthly()));
             pfEmployee = PayrollEngineShared.round(pfWages.multiply(PayrollEngineShared.orZero(pfCfg.employeeRate())));
             // EPS share is a diversion of employer PF, not an addition.

@@ -88,6 +88,25 @@ class PayrollTdsProjectionTest {
     }
 
     @Test
+    void fy2024_25Taxable710kPaysFullSlabTaxNotMarginalReliefCap() {
+        // Task 10 (H3) hand derivation (FY24-25 new regime): taxable 710,000 →
+        // slab tax (7,10,000−3,00,000)×5% + (7,10,000−7,00,000)×10%
+        // = 20,000 + 1,000 = 21,000. No 87A marginal relief in FY24-25 (it
+        // began FY2025-26), so tax is NOT capped at the 10,000 excess over the
+        // 7,00,000 rebate limit. ×1.04 cess = 21,840/yr → monthly projection
+        // 21,840/12 = 1,820 (the buggy relief path gave 867 = 10,000×1.04/12).
+        PayrollRuleConfig fy2425 = PayrollEngineConfig.normalizeRuleConfig(
+                PayrollRuleConfig.empty(), "2024-25");
+        assertMoney(21000, PayrollEngineTax.progressiveTax(bd(710000), fy2425.tds().slabs()));
+        // End-to-end: gross 60,000/mo ×12 = 720,000 − 75,000 std + 65,000 other
+        // income = 710,000 taxable → monthly TDS 1,820.
+        PayslipComputation c = PayrollEngineCore.computePayslip(
+                ComputePayslipInput.of(sal(60000), fy2425, 22, 22)
+                        .withTaxProfile(TaxProfileInput.empty("NEW").withOtherIncome(bd(65000))));
+        assertMoney(1820, c.tds());
+    }
+
+    @Test
     void keepsTwelveMonthProjectionWhenNoYtdContext() {
         PayslipComputation noYtd = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(SALARY, CFG, 22, 22).withTaxProfile(oldRegimeProfile()));

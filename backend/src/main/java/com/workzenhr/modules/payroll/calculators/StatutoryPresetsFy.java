@@ -151,12 +151,17 @@ public final class StatutoryPresetsFy {
             null,
             Boolean.TRUE, null, null, null);
 
-    /** Core (new-regime) partial tds for an FY, before the OLD/SURCHARGE spreads. */
+    /**
+     * Core (new-regime) partial tds for an FY, before the OLD/SURCHARGE spreads.
+     * {@code rebateMarginalRelief} is per-FY law, not a constant: 87A marginal
+     * relief above the rebate limit began FY2025-26 (Finance Act 2025), so
+     * FY2024-25 carries FALSE (Task 10, H3) and FY2025-26 onwards TRUE.
+     */
     private static TdsConfig coreTds(long standardDeduction, List<TaxSlab> slabs,
-                                     long rebateLimit, long rebateMax) {
+                                     long rebateLimit, long rebateMax, boolean rebateMarginalRelief) {
         TdsConfig core = new TdsConfig(
                 null, bd(standardDeduction), slabs, bd("0.04"),
-                bd(rebateLimit), bd(rebateMax), Boolean.TRUE,
+                bd(rebateLimit), bd(rebateMax), rebateMarginalRelief,
                 null, null, null, null, null, null, null, null, null, null);
         // TS spread order: core fields, ...OLD_REGIME_PRESET, ...SURCHARGE_PRESET
         return SURCHARGE_PRESET.overlayOn(OLD_REGIME_PRESET.overlayOn(core));
@@ -178,7 +183,7 @@ public final class StatutoryPresetsFy {
             new FyStatutoryPreset(
                     "2024-25",
                     "FY 2024-25 (Finance Act 2024)",
-                    "Finance Act 2024 (Income-tax Act, 1961): new-regime slabs 3/7/10/12/15L, ₹75,000 standard deduction, 87A rebate to ₹7,00,000 (max ₹25,000)",
+                    "Finance Act 2024 (Income-tax Act, 1961): new-regime slabs 3/7/10/12/15L, ₹75,000 standard deduction, 87A rebate to ₹7,00,000 (max ₹25,000), no marginal relief (began FY2025-26)",
                     PF_PRESET, ESI_PRESET,
                     coreTds(75000, List.of(
                             slab(300000, "0"),
@@ -186,21 +191,21 @@ public final class StatutoryPresetsFy {
                             slab(1000000, "0.1"),
                             slab(1200000, "0.15"),
                             slab(1500000, "0.2"),
-                            slabMax("0.3")), 700000, 25000),
+                            slabMax("0.3")), 700000, 25000, false),
                     ChapterVIACaps.CHAPTER_VIA_CAPS),
             new FyStatutoryPreset(
                     "2025-26",
                     "FY 2025-26 (Finance Act 2025)",
                     "Finance Act 2025 (Income-tax Act, 1961): new-regime slabs 4/8/12/16/20/24L, ₹75,000 standard deduction, 87A rebate to ₹12,00,000 (max ₹60,000) with marginal relief",
                     PF_PRESET, ESI_PRESET,
-                    coreTds(75000, slabs2025_26(), 1200000, 60000),
+                    coreTds(75000, slabs2025_26(), 1200000, 60000, true),
                     ChapterVIACaps.CHAPTER_VIA_CAPS),
             new FyStatutoryPreset(
                     "2026-27",
                     "FY 2026-27 (Income-tax Act 2025)",
                     "Income-tax Act 2025 (in force 2026-04-01) renumbering; Finance Act 2026 left FY2025-26 slabs, standard deduction and rebate unchanged — identical TDS figures to FY2025-26. EPF wage ceiling ₹25,000 effective 2026-09-17 (first full pay period: Oct 2026; earlier FY2026-27 periods stay at ₹15,000 via pfPresetForPayPeriodStarting)",
                     PF_PRESET_25000, ESI_PRESET,
-                    coreTds(75000, slabs2025_26(), 1200000, 60000),
+                    coreTds(75000, slabs2025_26(), 1200000, 60000, true),
                     ChapterVIACaps.CHAPTER_VIA_CAPS));
 
     private static final Pattern ISO_DATE = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})$");

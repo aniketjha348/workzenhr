@@ -21,10 +21,13 @@ import com.workzenhr.modules.payroll.infrastructure.FbpPlanComponentRepository;
 import com.workzenhr.modules.payroll.infrastructure.FbpPlanRepository;
 import com.workzenhr.platform.tenant.ExitSettlementFactPort;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Wave S1 compute wiring: FBP head overrides + residual landing + TDS
@@ -38,10 +41,13 @@ import org.mockito.ArgumentCaptor;
  *   <li>Template case gross 180000: annual 2160000, taxable without FBP
  *       2085000 → tax 221250 × 1.04 = 230100 → monthly 19175. FBP exempt
  *       6000×12=72000 → taxable 2013000 → tax 203250 × 1.04 = 211380 →
- *       monthly 17615. Delta exactly 1560 (72000 × 25% × 1.04 / 12).</li>
+ *       monthly 17615. (Fix round 1 / R1: Dec takes the found-YTD path with
+ *       Apr–Nov priors withheld at 17615 — Dec with-FBP stays 17615 by
+ *       construction, the no-FBP twin's Dec becomes (230100−140920)/4 =
+ *       22295, so the twin delta is 4680 = 18720/4.)</li>
  *   <li>Legacy case gross preserved at 60000 (basic 50000 + FBP 3000/2000 +
- *       residual other-allowance 5000 of the 10000 bucket): PF 6000,
- *       PT 200, TDS 0 (rebate) → net 53800.</li>
+ *       residual other-allowance 5000 of the 10000 bucket): PF capped 3000
+ *       (Task 10, C1), PT 200, TDS 0 (rebate) → net 56800.</li>
  * </ul>
  */
 class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBase {
@@ -52,6 +58,42 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
     private final FbpPlanComponentRepository fbpPlanComponentRepository = mock(FbpPlanComponentRepository.class);
     private final EmployeeFbpAllocationRepository fbpAllocationRepository = mock(EmployeeFbpAllocationRepository.class);
     private final ExitSettlementFactPort exitSettlementFactPort = mock(ExitSettlementFactPort.class);
+
+    /**
+     * Prior PAID payslips Apr–Nov 2026 at the template scene's gross/basic
+     * (fix round 1, R1): Dec takes the found-YTD path — annualGross =
+     * 8×180000 + 180000×4 = 2,160,000 (same full-year annual as ×12) and
+     * Dec TDS = (annualTax − 8×17615)/4 = 17615 at full exemption.
+     * Arrears stays disabled in this wiring (null arrears repository).
+     */
+    private void stubPriorPaidMonths() {
+        List<PayrollRun> runs = new ArrayList<>();
+        List<Payslip> slips = new ArrayList<>();
+        for (int m = 4; m <= 11; m++) {
+            PayrollRun run = new PayrollRun();
+            run.setId("run-2026-" + m);
+            run.setTenantId(TENANT);
+            run.setPeriodMonth(m);
+            run.setPeriodYear(2026);
+            run.setStatus("PAID");
+            runs.add(run);
+            Payslip slip = new Payslip();
+            slip.setId("ps-2026-" + m);
+            slip.setTenantId(TENANT);
+            slip.setPayrollRunId(run.getId());
+            slip.setEmployeeId("emp-1");
+            slip.setGross(new BigDecimal("180000"));
+            slip.setBasic(new BigDecimal("150000"));
+            slip.setHra(BigDecimal.ZERO);
+            slip.setProfessionalTax(new BigDecimal("200"));
+            slip.setTds(new BigDecimal("17615"));
+            slips.add(slip);
+        }
+        when(runRepository.findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
+                TENANT, "PAID", PageRequest.of(0, 1000))).thenReturn(new PageImpl<>(runs));
+        when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
+                TENANT, "emp-1", PageRequest.of(0, 200))).thenReturn(new PageImpl<>(slips));
+    }
 
     /** Facade wired like production for S1 sources (arrears disabled, as in the legacy ctor). */
     private PayrollRunServiceImpl fbpService() {
@@ -145,6 +187,7 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
         stubAllocations("emp-1", List.of(
                 allocation("plan-1", "emp-1", "comp-FUEL", "6000"),
                 allocation("plan-1", "emp-1", "comp-CONVEYANCE", "4000")));
+        stubPriorPaidMonths();
         ArgumentCaptor<Payslip> captor = ArgumentCaptor.forClass(Payslip.class);
 
         fbpService().createPayrollRun(TENANT, "hr@acme.test",
@@ -157,16 +200,19 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
         assertThat(withFbp.getBasic()).isEqualByComparingTo("150000");
         assertThat(withFbp.getAllowances()).isEqualByComparingTo("20000");
         assertThat(withFbp.getGross()).isEqualByComparingTo("180000");
-        assertThat(withFbp.getPfEmployee()).isEqualByComparingTo("18000");
+        // Task 10 (C1): PF capped 12% × 25,000 = 3000 (was 18000) → net 159185.
+        assertThat(withFbp.getPfEmployee()).isEqualByComparingTo("3000");
         assertThat(withFbp.getProfessionalTax()).isEqualByComparingTo("200");
         assertThat(withFbp.getTds()).isEqualByComparingTo("17615");
-        assertThat(withFbp.getNet()).isEqualByComparingTo("144185");
+        assertThat(withFbp.getNet()).isEqualByComparingTo("159185");
         assertThat(withFbp.getCalculationSnapshot())
                 .contains("\"key\":\"FUEL\"").contains("6000")
                 .contains("\"key\":\"OTHER_ALLOWANCES\"").contains("20000");
 
-        // Twin run without enrollment: same gross (BALANCE fills to CTC),
-        // TDS higher by the hand-derived 1560, net lower by the same.
+        // Twin run without enrollment: same gross (BALANCE fills to CTC).
+        // Fix round 1 (R1 found-YTD): Dec TDS = (annualTax − ytdTds 140,920)/4;
+        // without exemption annualTax 230,100 → 22,295 (was 19,175 at ×12);
+        // delta vs with-FBP = (230,100−211,380)/4 = 4,680 (was 1,560 = /12).
         stubAllocations("emp-1", List.of());
         var existing = run("DRAFT");
         when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(existing));
@@ -177,10 +223,11 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
 
         assertThat(withoutFbp.getGross()).isEqualByComparingTo("180000");
         assertThat(withoutFbp.getAllowances()).isEqualByComparingTo("30000");
-        assertThat(withoutFbp.getTds()).isEqualByComparingTo("19175");
-        assertThat(withoutFbp.getTds().subtract(withFbp.getTds())).isEqualByComparingTo("1560");
-        assertThat(withoutFbp.getNet()).isEqualByComparingTo("142625");
-        assertThat(withFbp.getNet().subtract(withoutFbp.getNet())).isEqualByComparingTo("1560");
+        assertThat(withoutFbp.getTds()).isEqualByComparingTo("22295");
+        assertThat(withoutFbp.getTds().subtract(withFbp.getTds())).isEqualByComparingTo("4680");
+        // Net = 180000 − PF 3000 − PT 200 − TDS 22295 = 154505.
+        assertThat(withoutFbp.getNet()).isEqualByComparingTo("154505");
+        assertThat(withFbp.getNet().subtract(withoutFbp.getNet())).isEqualByComparingTo("4680");
     }
 
     // ------------------------------------------------------------------
@@ -215,10 +262,11 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
         assertThat(payslip.getBasic()).isEqualByComparingTo("50000");
         assertThat(payslip.getAllowances()).isEqualByComparingTo("5000");
         assertThat(payslip.getGross()).isEqualByComparingTo("60000");
-        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("6000");
+        // Task 10 (C1): PF capped 3000 (was 6000) → net 60000 − 3000 − 200 = 56800.
+        assertThat(payslip.getPfEmployee()).isEqualByComparingTo("3000");
         assertThat(payslip.getTds()).isEqualByComparingTo("0");
-        assertThat(payslip.getNet()).isEqualByComparingTo("53800");
-        assertThat(response.totalNet()).isEqualByComparingTo("53800");
+        assertThat(payslip.getNet()).isEqualByComparingTo("56800");
+        assertThat(response.totalNet()).isEqualByComparingTo("56800");
         assertThat(payslip.getCalculationSnapshot())
                 .contains("\"key\":\"FUEL\"").contains("3000");
     }
@@ -237,7 +285,8 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
         verify(payslipRepository, times(1)).save(captor.capture());
 
         assertThat(response.totalGross()).isEqualByComparingTo("50000");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Task 10 (C1): capped-PF baseline → 46800.
+        assertThat(response.totalNet()).isEqualByComparingTo("46800");
         assertThat(captor.getValue().getCalculationSnapshot()).isNull();
     }
 
@@ -334,9 +383,9 @@ class PayrollRunServiceImplFbpSettlementTest extends PayrollRunServiceImplTestBa
                 new PayrollRunCreateRequest(12, 2026, false));
         verify(payslipRepository, times(1)).save(captor.capture());
 
-        // Same merged oracle as the single-plan legacy case.
+        // Same merged oracle as the single-plan legacy case (Task 10 C1: 56800).
         assertThat(captor.getValue().getGross()).isEqualByComparingTo("60000");
-        assertThat(response.totalNet()).isEqualByComparingTo("53800");
+        assertThat(response.totalNet()).isEqualByComparingTo("56800");
     }
 
     // ------------------------------------------------------------------

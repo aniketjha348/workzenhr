@@ -36,14 +36,18 @@ class PayrollEngineCoreTest {
         PayslipComputation c = compute(sal(50000, 20000, 10000, 5000));
         assertInvariants(c);
         assertMoney(85000, c.gross());
-        assertMoney(6000, c.pfEmployee()); // 12% of the FULL ₹50,000 PF wage
-        assertMoney(6000, c.employerPf());
-        assertMoney(25000, c.epsWages()); // only the EPS diversion is capped (FY 2026-27 ceiling ₹25,000)
+        // Task 10 (C1): PF wages capped at the ₹25,000 FY2026-27 ceiling (no
+        // voluntary higher-wage election exists): 12% × 25,000 = 3,000 each share.
+        assertMoney(25000, c.pfWages());
+        assertMoney(3000, c.pfEmployee());
+        assertMoney(3000, c.employerPf());
+        assertMoney(25000, c.epsWages()); // EPS diversion on the same capped wage
         assertMoney(0, c.esiEmployee());
         assertMoney(200, c.professionalTax());
         // taxable 1,020,000−75,000=945,000 → 87A rebate wipes the slab tax.
         assertMoney(0, c.tds());
-        assertMoney(78800, c.net());
+        // net = 85,000 − 3,000 PF − 200 PT − 0 TDS = 81,800
+        assertMoney(81800, c.net());
         assertMoney(2405, c.gratuityProvision());
         assertMoney(0, c.statutoryBonus()); // wage ₹60,000 > ₹21,000 eligibility
         assertDays(0, c.lopDays());
@@ -184,12 +188,16 @@ class PayrollEngineCoreTest {
     // --- statutory employer contributions & wage bases ---
 
     @Test
-    void pfFullWageEpsCappedOnly() {
+    void pfWagesCappedAtCeilingEpsAndEdliTrackCeiling() {
+        // Task 10 (C1): both shares on min(pfBaseWages, ceiling); pfBaseWages
+        // here is basic ₹50,000 (wages-50 floor 50% × gross 70,000 = 35,000 does
+        // not exceed it), ceiling ₹25,000 (FY2026-27 DEFAULT) → pfWages 25,000,
+        // 12% × 25,000 = 3,000 per share; EPS wages = min(pfWages, ceiling).
         PayslipComputation c = compute(sal(50000, 20000, 0, 0));
-        assertMoney(50000, c.pfWages());
+        assertMoney(25000, c.pfWages());
         assertMoney(25000, c.epsWages());
-        assertMoney(6000, c.pfEmployee());
-        assertMoney(6000, c.employerPf());
+        assertMoney(3000, c.pfEmployee());
+        assertMoney(3000, c.employerPf());
         assertMoney(125, c.edli()); // 0.5% of the CAPPED wage ₹25,000 (FY 2026-27 DEFAULT preset)
         assertMoney(0, c.esiWages());
         assertMoney(0, c.employerEsi());

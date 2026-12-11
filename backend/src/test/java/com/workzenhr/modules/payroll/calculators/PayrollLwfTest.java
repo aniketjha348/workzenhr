@@ -42,7 +42,9 @@ class PayrollLwfTest {
         assertMoney(0, disabled.lwfEmployer());
         assertMoney(0, absent.lwf());
         assertMoney(0, absent.lwfEmployer());
-        assertMoney(78800, disabled.net());
+        // Task 10 (C1): same ₹85,000 gross — PF capped ₹25,000 → 3,000, PT 200,
+        // TDS 0 → net 81,800 (was 78,800 at uncapped PF 6,000).
+        assertMoney(81800, disabled.net());
         assertEquals(0, disabled.net().compareTo(absent.net()));
         assertEquals(0, disabled.totalDeductions().compareTo(absent.totalDeductions()));
         assertEquals(0, PayrollEngineSummary.summarizePayslips(List.of(absent)).employerCost()

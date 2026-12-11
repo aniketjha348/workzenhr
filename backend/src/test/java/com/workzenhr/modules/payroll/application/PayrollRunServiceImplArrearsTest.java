@@ -38,12 +38,13 @@ import org.springframework.data.domain.PageRequest;
 /**
  * Wave W4 arrears wiring tests (enabled service: real arrears repository
  * mock backed by an in-memory store, so recalculate-delete semantics are
- * exercised faithfully). Oracles mirror ArrearsCalculatorTest: September
- * finalized at basic 50000 (net 43800) revised effective September to
- * 55000 pays a +5000 gross / +4400 net delta into the October run.
+ * exercised faithfully). Oracles mirror ArrearsCalculatorTest (Task 10, C1):
+ * tenant-pack ceiling 15000 caps PF at 1800 on both sides of the revision, so
+ * September finalized at basic 50000 (net 48000) revised effective September
+ * to 55000 pays a +5000 gross / +5000 net delta into the October run.
  * The legacy-constructor {@code service} in the base class keeps arrears
- * disabled, so every pre-W4 oracle there is untouched; the identical-
- * structure case below proves the enabled path leaves 43800 intact too.
+ * disabled; the identical-structure case below proves the enabled path
+ * leaves the 48000 oracle intact too.
  */
 class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
 
@@ -212,14 +213,16 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
         verify(payslipRepository).save(captor.capture());
         Payslip october = captor.getValue();
 
-        // October alone at 55000 would be gross 55000 / net 48200; September's
-        // +5000 gross, +600 PF employee, +4400 net delta folds on top.
+        // Task 10 (C1): tenant ceiling 15000 → PF 1800 at both 50000 and 55000.
+        // October alone at 55000: gross 55000 / PF 1800 / PT 200 / net 53000;
+        // September's +5000 gross, +0 PF, +5000 net delta folds on top →
+        // gross/basic 60000, PF 1800, net 58000.
         assertThat(october.getGross()).isEqualByComparingTo("60000");
         assertThat(october.getBasic()).isEqualByComparingTo("60000");
-        assertThat(october.getPfEmployee()).isEqualByComparingTo("7200");
-        assertThat(october.getNet()).isEqualByComparingTo("52600");
+        assertThat(october.getPfEmployee()).isEqualByComparingTo("1800");
+        assertThat(october.getNet()).isEqualByComparingTo("58000");
         assertThat(response.totalGross()).isEqualByComparingTo("60000");
-        assertThat(response.totalNet()).isEqualByComparingTo("52600");
+        assertThat(response.totalNet()).isEqualByComparingTo("58000");
 
         assertThat(arrearsStore).hasSize(2);
         PayrollArrearsLine basic = arrearsStore.stream()
@@ -241,9 +244,10 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
                 .filter(line -> "__STATUTORY__".equals(line.getComponentKey()))
                 .findFirst().orElseThrow();
         assertThat(statutory.getCategory()).isEqualTo("STATUTORY");
-        assertThat(statutory.getFinalizedAmount()).isEqualByComparingTo("43800");
-        assertThat(statutory.getRevisedAmount()).isEqualByComparingTo("48200");
-        assertThat(statutory.getDeltaAmount()).isEqualByComparingTo("4400");
+        // Task 10 (C1): finalized net 48000, revised 53000 (PF 1800 both sides).
+        assertThat(statutory.getFinalizedAmount()).isEqualByComparingTo("48000");
+        assertThat(statutory.getRevisedAmount()).isEqualByComparingTo("53000");
+        assertThat(statutory.getDeltaAmount()).isEqualByComparingTo("5000");
         assertThat(statutory.getStatutoryDeltasJson())
                 .contains("deltaPfEmployee").contains("deltaNetBeforeTds");
     }
@@ -260,10 +264,10 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
                 new PayrollRunCreateRequest(10, 2026, false));
         verify(payslipRepository).save(captor.capture());
 
-        // Enabled arrears path, unchanged structure: the 43800 oracle stands
-        // and no arrears lines are persisted for a zero delta.
-        assertThat(captor.getValue().getNet()).isEqualByComparingTo("43800");
-        assertThat(response.totalNet()).isEqualByComparingTo("43800");
+        // Enabled arrears path, unchanged structure: the capped-PF 48000 oracle
+        // (Task 10 C1: PF 1800 + PT 200) stands and no lines persist.
+        assertThat(captor.getValue().getNet()).isEqualByComparingTo("48000");
+        assertThat(response.totalNet()).isEqualByComparingTo("48000");
         assertThat(arrearsStore).isEmpty();
         verify(arrearsRepository, never()).save(any(PayrollArrearsLine.class));
     }
@@ -278,7 +282,8 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
 
         PayrollRunResponse first = arrears.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(10, 2026, false));
-        assertThat(first.totalNet()).isEqualByComparingTo("52600");
+        // Task 10 (C1): October 53000 + arrears delta 5000 = 58000.
+        assertThat(first.totalNet()).isEqualByComparingTo("58000");
         assertThat(arrearsStore).hasSize(2);
 
         PayrollRun existing = run("DRAFT");
@@ -293,7 +298,7 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
         // Lines were deleted with the run's payslips and re-derived once:
         // same net, still exactly one BASIC delta of 5000.
         assertThat(second.totalGross()).isEqualByComparingTo("60000");
-        assertThat(second.totalNet()).isEqualByComparingTo("52600");
+        assertThat(second.totalNet()).isEqualByComparingTo("58000");
         assertThat(arrearsStore).hasSize(2);
         assertThat(arrearsStore.stream()
                 .filter(line -> "BASIC".equals(line.getComponentKey())).count()).isEqualTo(1);
@@ -320,7 +325,8 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
 
         PayrollRunResponse october = arrears.createPayrollRun(TENANT, "hr@acme.test",
                 new PayrollRunCreateRequest(10, 2026, false));
-        assertThat(october.totalNet()).isEqualByComparingTo("52600");
+        // Task 10 (C1): 58000 (see revision test derivation).
+        assertThat(october.totalNet()).isEqualByComparingTo("58000");
         assertThat(arrearsStore).hasSize(2);
 
         when(runRepository.findByTenantIdAndPeriodMonthAndPeriodYearOrderByCreatedAtDesc(TENANT, 11, 2026))
@@ -329,9 +335,10 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
                 new PayrollRunCreateRequest(11, 2026, false));
 
         // September is already claimed by October's lines: November pays the
-        // plain revised month (55000 gross / 48200 net), no second arrears.
+        // plain revised month (55000 gross / PF 1800 capped / net 53000,
+        // Task 10 C1), no second arrears.
         assertThat(november.totalGross()).isEqualByComparingTo("55000");
-        assertThat(november.totalNet()).isEqualByComparingTo("48200");
+        assertThat(november.totalNet()).isEqualByComparingTo("53000");
         assertThat(arrearsStore).hasSize(2);
     }
 
@@ -379,10 +386,12 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
         Payslip october = captor.getValue();
 
         // Missed window Sep 15-30: 14 Mon-Sat working days of 26, basic 26000
-        // -> gross 14000, PF 1680, ESI 105, PT 150, net delta 12065. October's
-        // plain month is gross 26000 / net 22680; arrears fold on top.
+        // -> gross 14000, PF 1680 (prorated wage 14000 < ceiling), ESI 105,
+        // PT 150, net delta 12065. October's plain month: gross 26000, PF
+        // capped 1800 (Task 10 C1; was 3120 uncapped) + PT 200 → net 24000;
+        // arrears fold on top → 36065.
         assertThat(october.getGross()).isEqualByComparingTo("40000");
-        assertThat(october.getNet()).isEqualByComparingTo("34745");
+        assertThat(october.getNet()).isEqualByComparingTo("36065");
 
         assertThat(arrearsStore).hasSize(2);
         PayrollArrearsLine basic = arrearsStore.stream()
@@ -402,11 +411,11 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
     /**
      * S5 cross-FY lookback: a September 2025 (FY 2025-26) finalized payslip
      * revised effective September 2025 pays into the October 2026 (FY
-     * 2026-27) run. Same 43800/52600-class oracle as the W4 same-FY case --
-     * the past-period config (FY25-26 preset, period-aware) and the
-     * past-period structure govern the recompute, the payout-FY config
-     * governs the base month -- proving the same-FY guard's removal changed
-     * nothing about the arithmetic, only the eligible window.
+     * 2026-27) run. Same 48000/58000-class capped-PF oracle as the W4 same-FY
+     * case (Task 10, C1) -- the past-period config (FY25-26 preset,
+     * period-aware) and the past-period structure govern the recompute, the
+     * payout-FY config governs the base month -- proving the same-FY guard's
+     * removal changed nothing about the arithmetic, only the eligible window.
      */
     @Test
     void crossFySeptember2025RevisionPaysIntoOctober2026Run() {
@@ -419,8 +428,9 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
                 .thenReturn(List.of(revised, original));
         Payslip september2025 = finalizedPayslipWithConfig("ps-sep25", "run-sep25", "emp-1",
                 "50000", 9, pastConfigFy2526());
-        // FY25-26 finalized oracle is the same 43800 as FY26-27 at this salary.
-        assertThat(september2025.getNet()).isEqualByComparingTo("43800");
+        // FY25-26 finalized oracle is the same capped 48000 as FY26-27 here
+        // (tenant ceiling 15000 either way, Task 10 C1).
+        assertThat(september2025.getNet()).isEqualByComparingTo("48000");
         when(runRepository.findByTenantIdAndId(TENANT, "run-sep25"))
                 .thenReturn(Optional.of(paidRun("run-sep25", 9, 2025)));
         when(payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
@@ -433,12 +443,12 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
         verify(payslipRepository).save(captor.capture());
         Payslip october2026 = captor.getValue();
 
-        // October 2026 alone at 55000: gross 55000 / net 48200; the Sep-2025
-        // delta (+5000 gross, +600 PF, +4400 net) folds on top exactly once.
+        // October 2026 alone at 55000: gross 55000 / PF 1800 / net 53000; the
+        // Sep-2025 delta (+5000 gross, +0 PF capped, +5000 net) folds on top.
         assertThat(october2026.getGross()).isEqualByComparingTo("60000");
-        assertThat(october2026.getNet()).isEqualByComparingTo("52600");
+        assertThat(october2026.getNet()).isEqualByComparingTo("58000");
         assertThat(response.totalGross()).isEqualByComparingTo("60000");
-        assertThat(response.totalNet()).isEqualByComparingTo("52600");
+        assertThat(response.totalNet()).isEqualByComparingTo("58000");
 
         assertThat(arrearsStore).hasSize(2);
         PayrollArrearsLine basic = arrearsStore.stream()
@@ -453,9 +463,9 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
         PayrollArrearsLine statutory = arrearsStore.stream()
                 .filter(line -> "__STATUTORY__".equals(line.getComponentKey()))
                 .findFirst().orElseThrow();
-        assertThat(statutory.getFinalizedAmount()).isEqualByComparingTo("43800");
-        assertThat(statutory.getRevisedAmount()).isEqualByComparingTo("48200");
-        assertThat(statutory.getDeltaAmount()).isEqualByComparingTo("4400");
+        assertThat(statutory.getFinalizedAmount()).isEqualByComparingTo("48000");
+        assertThat(statutory.getRevisedAmount()).isEqualByComparingTo("53000");
+        assertThat(statutory.getDeltaAmount()).isEqualByComparingTo("5000");
     }
 
     @Test
@@ -474,7 +484,7 @@ class PayrollRunServiceImplArrearsTest extends PayrollRunServiceImplTestBase {
         paidOctober.setPeriodYear(2026);
         when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(paidOctober));
         when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
-                .thenReturn(List.of(payslip("emp-1", "52600")));
+                .thenReturn(List.of(payslip("emp-1", "58000")));
 
         PayrollRunResponse reversed = arrears.reversePayrollRun(TENANT, "cfo@acme.test", RUN_ID,
                 new ReversePayrollRunRequest("duplicate payment"));

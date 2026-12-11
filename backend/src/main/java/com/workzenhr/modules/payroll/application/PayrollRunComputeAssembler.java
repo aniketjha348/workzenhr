@@ -63,6 +63,7 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -104,6 +105,10 @@ import java.util.Set;
  * figures per section via {@link TaxDeclarations}; TDS annualises on an
  * Actual+Projection basis from earlier PAID runs of the same FY
  * ({@link YtdContext}, current month included in the remaining count);
+ * with no earlier PAID payslip in the FY, the first-payslip context is
+ * zero YTD with remaining months from max(joining, FY-start, current
+ * period) through March (Task 10 H2 as amended by ruling R1 — never the
+ * engine's ×12 null-YTD annualisation);
  * loss-of-pay days are the explicit request input ({@code employeeLopDays},
  * fractional since Wave AD) with the attendance feed underneath (ABSENT
  * = 1 day, HALF_DAY = 0.5, ON_LEAVE paid; manual input replaces the feed
@@ -497,7 +502,8 @@ public class PayrollRunComputeAssembler {
                 .withPfExempt(profile == null ? null : profile.pfExempt())
                 .withPeriodMonth(run.getPeriodMonth())
                 .withTaxProfile(taxProfileFor(employeeId, context.profilesByEmployee(), context.proofsByEmployee()))
-                .withYtd(ytdFor(tenant, employeeId, context.paidRunIds(), run));
+                .withYtd(ytdFor(tenant, employeeId, context.paidRunIds(), run,
+                        profile == null ? null : profile.joiningDate()));
         TemplateResolution resolution = resolveTemplate(tenant, structure,
                 context.defaultTemplate().orElse(null), context.periodStart(), context.templatesById());
         List<PayrollComponentLine> componentLines = null;
@@ -1407,9 +1413,10 @@ public class PayrollRunComputeAssembler {
         return ids;
     }
 
-    private YtdContext ytdFor(String tenant, String employeeId, Set<String> paidRunIds, PayrollRun current) {
+    private YtdContext ytdFor(String tenant, String employeeId, Set<String> paidRunIds, PayrollRun current,
+                              String joiningDate) {
         if (paidRunIds.isEmpty()) {
-            return null;
+            return firstPayslipYtd(current, joiningDate);
         }
         BigDecimal gross = BigDecimal.ZERO;
         BigDecimal tds = BigDecimal.ZERO;
@@ -1430,9 +1437,76 @@ public class PayrollRunComputeAssembler {
             hra = hra.add(PayrollMapper.zeroIfNull(prior.getHra()));
         }
         if (!found) {
-            return null;
+            return firstPayslipYtd(current, joiningDate);
         }
         return new YtdContext(gross, tds, remainingMonthsInFinancialYear(current), pt, basic, hra);
+    }
+
+    /**
+     * First-payslip YTD context (Task 10, H2): zero amounts with remaining
+     * months counted from the joining month, so a mid-FY joiner's first
+     * payslip annualises only their employment in the FY (Feb-2027 joiner at
+     * ₹2,50,000/mo: 2 months → 87A rebate → TDS 0, not the engine's null-YTD
+     * ×12 annualisation of ₹39,650). The engine itself is unchanged — a
+     * direct null-YTD engine call still projects ×12.
+     */
+    static YtdContext firstPayslipYtd(PayrollRun current, String joiningDate) {
+        return new YtdContext(BigDecimal.ZERO, BigDecimal.ZERO,
+                remainingMonthsForFirstPayslip(current.getPeriodYear(), current.getPeriodMonth(), joiningDate),
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    /**
+     * Remaining months for a first payslip (controller ruling R1, fix round 1):
+     * months from {@code max(joining month, FY-start, current period month)}
+     * through March inclusive, clamped 1..12. The current-period bound is
+     * load-bearing: engine annualGross = ytdGross + current×remaining and the
+     * remaining liability is spread over {@code remaining} payslips, while
+     * {@code priorEmployerIncome} is added separately in GTI for Apr–Jan
+     * earnings — so a pre-FY joiner's first payslip in Feb must use remaining
+     * 2 (Feb..Mar), not 12, or Apr–Jan is double-counted and March (found-YTD,
+     * remaining = current..Mar) collapses inconsistently. True joiners
+     * (joining ≥ FY-start and ≤ current) are unaffected: Feb joiner → 2,
+     * Apr joiner → 12. A null or unparseable joining date falls back to the
+     * period index ({@link #remainingMonthsInFinancialYear} semantics:
+     * current month through March); parse failures never break compute.
+     */
+    static int remainingMonthsForFirstPayslip(int periodYear, int periodMonth, String joiningDate) {
+        YearMonth joiningMonth = parseJoiningMonth(joiningDate);
+        if (joiningMonth == null) {
+            int inFyIndex = periodMonth >= 4 ? periodMonth - 4 : periodMonth + 8;
+            return Math.max(1, Math.min(12, 12 - inFyIndex));
+        }
+        int fyStartYear = periodMonth >= 4 ? periodYear : periodYear - 1;
+        YearMonth fyStart = YearMonth.of(fyStartYear, 4);
+        YearMonth current = YearMonth.of(periodYear, periodMonth);
+        YearMonth start = joiningMonth.isAfter(fyStart) ? joiningMonth : fyStart;
+        if (current.isAfter(start)) {
+            start = current;
+        }
+        YearMonth fyEnd = YearMonth.of(fyStartYear + 1, 3);
+        long months = (fyEnd.getYear() * 12L + fyEnd.getMonthValue())
+                - (start.getYear() * 12L + start.getMonthValue()) + 1;
+        if (months < 1) {
+            return 1;
+        }
+        return months > 12 ? 12 : (int) months;
+    }
+
+    /**
+     * Joining month from a strict ISO {@code yyyy-MM-dd} string; null,
+     * blank, or any trailing garbage → null (fallback). Strict parse only —
+     * never silently truncate a longer string to its first 10 chars (M3).
+     */
+    private static YearMonth parseJoiningMonth(String joiningDate) {
+        if (joiningDate == null || joiningDate.isBlank()) {
+            return null;
+        }
+        try {
+            return YearMonth.from(LocalDate.parse(joiningDate.trim()));
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     /** Apr=12 .. Mar=1, current month included (engine: annual = YTD + current x remaining). */

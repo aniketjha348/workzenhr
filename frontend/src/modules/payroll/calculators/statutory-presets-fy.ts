@@ -69,7 +69,7 @@ export const FY_STATUTORY_PRESETS: FyStatutoryPreset[] = [
   {
     financialYear: "2024-25",
     label: "FY 2024-25 (Finance Act 2024)",
-    source: "Finance Act 2024 (Income-tax Act, 1961): new-regime slabs 3/7/10/12/15L, ₹75,000 standard deduction, 87A rebate to ₹7,00,000 (max ₹25,000)",
+    source: "Finance Act 2024 (Income-tax Act, 1961): new-regime slabs 3/7/10/12/15L, ₹75,000 standard deduction, 87A rebate to ₹7,00,000 (max ₹25,000), no marginal relief (began FY2025-26)",
     pf: PF_PRESET,
     esi: ESI_PRESET,
     chapterVIACaps: CHAPTER_VIA_CAPS,
@@ -86,7 +86,8 @@ export const FY_STATUTORY_PRESETS: FyStatutoryPreset[] = [
       cessRate: 0.04,
       rebateLimitAnnual: 700000,
       rebateMaxAmount: 25000,
-      rebateMarginalRelief: true,
+      // Task 10 (H3): 87A marginal relief began FY2025-26, not FY2024-25.
+      rebateMarginalRelief: false,
       ...OLD_REGIME_PRESET,
       ...SURCHARGE_PRESET,
     },

@@ -88,6 +88,32 @@ class EmployeePayrollProfilePortAdapterTest {
     }
 
     @Test
+    void mapsJoiningDateToIsoStringAndBlankStaysNull() {
+        // Task 10 (H2): joiningDate exposed as ISO yyyy-MM-dd (or null) for
+        // first-payslip TDS annualisation; blank/absent stays null (fallback).
+        Employee joined = employee("emp-1", "FULL_TIME");
+        joined.setJoiningDate("2027-02-01");
+        Employee blank = employee("emp-2", "FULL_TIME");
+        blank.setJoiningDate(" ");
+        Employee absent = employee("emp-3", "FULL_TIME");
+        absent.setJoiningDate(null);
+        Employee garbage = employee("emp-4", "FULL_TIME");
+        garbage.setJoiningDate("2027-02-01garbage");
+        when(employeeRepository.findByIdInAndTenantIdAndDeletedAtIsNull(any(), anyString()))
+                .thenReturn(List.of(joined, blank, absent, garbage));
+
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles =
+                adapter.profilesById(TENANT, List.of("emp-1", "emp-2", "emp-3", "emp-4"));
+
+        assertEquals("2027-02-01", profiles.get("emp-1").joiningDate());
+        assertNull(profiles.get("emp-2").joiningDate());
+        assertNull(profiles.get("emp-3").joiningDate());
+        // Fix round 1 (strict parse, M3): trailing garbage is rejected to null,
+        // never silently truncated to the date part.
+        assertNull(profiles.get("emp-4").joiningDate());
+    }
+
+    @Test
     void blankTenantOrNullIdsIsEmptyWithoutTouchingTheRepository() {
         assertTrue(adapter.profilesById(null, List.of("emp-1")).isEmpty());
         assertTrue(adapter.profilesById(" ", List.of("emp-1")).isEmpty());

@@ -17,11 +17,11 @@ import org.junit.jupiter.api.Test;
 /**
  * Arrears calculator oracles. Every expected value is hand-derived from the
  * shipped FY preset ({@code PayrollEngineConfig.DEFAULT_PAYROLL_RULE_CONFIG}:
- * PF 12%/12% on the full PF wage with only EPS capped at 15,000, ESI
+ * PF 12%/12% on pfWages capped at the 25,000 ceiling (Task 10, C1), ESI
  * 0.75%/3.25% at or under gross 21,000, PT slabs 0/150/200, new-regime TDS
  * with 75,000 standard deduction and the 12,00,000/60,000 section 87A rebate,
  * gratuity 4.81%, statutory bonus 8.33% on min(wage, 7,000)) and, where the
- * engine already has a documented oracle (basic 50,000 -> net 43,800;
+ * engine already has a documented oracle (basic 50,000 -> net 46,800 capped;
  * 15,000+6,000 -> net 18,842), anchored to it. Derivations are spelled out
  * per test so a failure reads as an arithmetic disagreement, not a mystery.
  */
@@ -66,10 +66,11 @@ class ArrearsCalculatorTest {
 
     @Test
     void basicRevision50000To55000OnePastMonth() {
-        // Finalized (documented engine oracle): gross 50000, PF 12% = 6000,
-        // PT top slab 200, TDS 0 (87A rebate wipes slab tax), net 43800.
+        // Task 10 (C1): finalized gross 50000, pfWages capped 25,000 → PF
+        // 12% × 25,000 = 3000, PT 200, TDS 0 (87A), net 46800. Revised 55000
+        // is capped the same way (PF also 3000), so the PF delta is 0.
         PayslipComputation finalized = finalizedLegacy(sal(50000), 9);
-        assertMoney(43800, finalized.net());
+        assertMoney(46800, finalized.net());
 
         ArrearsResult result = ArrearsCalculator.forPeriod(legacyPeriod(2026, 9, sal(55000), finalized));
 
@@ -80,27 +81,27 @@ class ArrearsCalculatorTest {
         assertTrue(line.applied());
         assertEquals(ArrearsResult.SkipReason.NONE, line.skipReason());
         assertEquals(ArrearsResult.PeriodKind.REVISION, line.kind());
-        // Revised: gross 55000, PF 6600, PT 200, TDS 0, net 48200.
-        assertMoney(48200, line.revisedPayslip().net());
+        // Revised: gross 55000, PF 3000 (capped), PT 200, TDS 0, net 51800.
+        assertMoney(51800, line.revisedPayslip().net());
         assertMoney(5000, line.deltaBasic());
         assertMoney(5000, line.deltaGross());
-        assertMoney(600, line.deltaPfEmployee()); // 12% of the 5000 basic delta (full PF wage)
-        assertMoney(600, line.deltaEmployerPf());
-        assertMoney(5000, line.deltaPfWages());
-        assertMoney(0, line.deltaEpsWages()); // EPS diversion capped at 15000 on both sides
+        assertMoney(0, line.deltaPfEmployee()); // both sides capped at 25,000
+        assertMoney(0, line.deltaEmployerPf());
+        assertMoney(0, line.deltaPfWages());
+        assertMoney(0, line.deltaEpsWages()); // EPS diversion capped on both sides
         assertMoney(0, line.deltaEdli());
         assertMoney(0, line.deltaTds());
         assertMoney(0, line.deltaProfessionalTax());
-        assertMoney(600, line.deltaTotalDeductions());
-        assertMoney(4400, line.deltaNet()); // 5000 - 600
-        assertMoney(4400, line.deltaNetBeforeTds());
+        assertMoney(0, line.deltaTotalDeductions());
+        assertMoney(5000, line.deltaNet());
+        assertMoney(5000, line.deltaNetBeforeTds());
         // Gratuity: 50000 x 4.81% = 2405; 55000 x 4.81% = 2645.5 -> round 2646.
         assertMoney(241, line.deltaGratuityProvision());
-        // Employer cost delta = 5000 gross + 600 employer PF + 241 gratuity.
-        assertMoney(5841, line.deltaEmployerCost());
+        // Employer cost delta = 5000 gross + 0 employer PF + 241 gratuity.
+        assertMoney(5241, line.deltaEmployerCost());
         // Totals mirror the single line; legacy buckets appear as components.
         assertMoney(5000, result.deltaGross());
-        assertMoney(4400, result.deltaNet());
+        assertMoney(5000, result.deltaNet());
         assertMoney(5000, component(line, "BASIC").deltaAmount());
         assertMoney(50000, component(line, "BASIC").finalizedAmount());
         assertMoney(55000, component(line, "BASIC").revisedAmount());
@@ -108,7 +109,7 @@ class ArrearsCalculatorTest {
         assertEquals(1, result.payoutComponentDeltas().size());
         assertMoney(5000, result.payoutComponentDeltas().get(0).deltaAmount());
         // The finalized snapshot is untouched (immutable history principle).
-        assertMoney(43800, line.finalizedPayslip().net());
+        assertMoney(46800, line.finalizedPayslip().net());
         assertMoney(50000, line.finalizedPayslip().gross());
     }
 
@@ -148,8 +149,10 @@ class ArrearsCalculatorTest {
     @Test
     void negativeRevisionIsExplicitRecovery() {
         // Reverse of the 50000 -> 55000 case: finalized at the higher salary.
+        // Task 10 (C1): both grosses cap pfWages at 25,000 (PF 3,000), so the
+        // recovery is the full gross delta: net 51800 → delta −5000, PF delta 0.
         PayslipComputation finalized = finalizedLegacy(sal(55000), 9);
-        assertMoney(48200, finalized.net());
+        assertMoney(51800, finalized.net());
 
         ArrearsResult result = ArrearsCalculator.forPeriod(legacyPeriod(2026, 9, sal(50000), finalized));
 
@@ -157,8 +160,8 @@ class ArrearsCalculatorTest {
         assertTrue(result.lines().get(0).isRecovery());
         assertMoney(-5000, result.deltaBasic());
         assertMoney(-5000, result.deltaGross());
-        assertMoney(-600, result.deltaPfEmployee());
-        assertMoney(-4400, result.deltaNet());
+        assertMoney(0, result.deltaPfEmployee());
+        assertMoney(-5000, result.deltaNet());
         // Gratuity 2646 -> 2405.
         assertMoney(-241, result.deltaGratuityProvision());
     }
@@ -202,18 +205,20 @@ class ArrearsCalculatorTest {
         // x1.04 /12 = 12567. Delta TDS = 12567 - 8125 = 4442.
         PayslipComputation finalized = finalizedLegacy(sal(125000), 9);
         assertMoney(8125, finalized.tds());
-        assertMoney(101675, finalized.net()); // 125000 - 15000 PF - 8125 TDS - 200 PT
+        // Task 10 (C1): PF capped 12% × 25,000 = 3,000 (was 15,000 uncapped).
+        assertMoney(113675, finalized.net()); // 125000 - 3000 PF - 8125 TDS - 200 PT
 
         ArrearsResult result = ArrearsCalculator.forPeriod(legacyPeriod(2026, 9, sal(150000), finalized));
 
         ArrearsResult.PeriodLine line = result.lines().get(0);
         assertMoney(12567, line.revisedPayslip().tds());
         assertMoney(25000, line.deltaGross());
-        assertMoney(3000, line.deltaPfEmployee()); // 12% of 25000
+        // Both sides capped at 25,000 → PF delta 0 (was 3,000 at full wage).
+        assertMoney(0, line.deltaPfEmployee());
         assertMoney(4442, line.deltaTds());
-        assertMoney(17558, line.deltaNet()); // 25000 - 3000 - 4442
+        assertMoney(20558, line.deltaNet()); // 25000 - 0 - 4442
         // Decomposition exposed for the integrator's tax-treatment decision.
-        assertMoney(22000, line.deltaNetBeforeTds()); // 25000 - 3000
+        assertMoney(25000, line.deltaNetBeforeTds()); // 25000 - 0
         // Gratuity: 125000 x 4.81% = 6012.5 -> 6013; 150000 x 4.81% = 7215.
         assertMoney(1202, line.deltaGratuityProvision());
     }
@@ -282,7 +287,8 @@ class ArrearsCalculatorTest {
         List<PayrollComponentLine> oldLines = SalaryComponents.componentLinesFromTemplate(template, oldSalary, null);
         // Old evaluated lines: BASIC 40000 (100% of basic), HRA 16000 (40%),
         // OTHER 10000, VARIABLE 5000, CANTEEN deduction 3000. Gross 71000,
-        // PF 4800, PT 200, TDS 0 (rebate), other = 2000 loan + 3000 canteen.
+        // PF capped 12% × 25,000 = 3000 (Task 10, C1; was 4800 uncapped),
+        // PT 200, TDS 0 (rebate), other = 2000 loan + 3000 canteen → net 62800.
         PayslipComputation finalized = PayrollEngineCore.computePayslip(
                 ComputePayslipInput.of(oldSalary, CFG, 22, 22)
                         .withPeriodMonth(9)
@@ -290,26 +296,26 @@ class ArrearsCalculatorTest {
                         .withOtherDeductions(bd(2000)));
         assertMoney(71000, finalized.gross());
         assertMoney(5000, finalized.otherDeductions());
-        assertMoney(61000, finalized.net());
+        assertMoney(62800, finalized.net());
 
         ArrearsPeriodInput period = ArrearsPeriodInput.templated(2026, 9, LocalDate.of(2026, 9, 1),
                 finalized, oldLines, sal(50000), template, null, CFG, 22, bd(22));
         ArrearsResult result = ArrearsCalculator.forPeriod(period);
 
         ArrearsResult.PeriodLine line = result.lines().get(0);
-        // Revised: BASIC 50000, HRA 20000, gross 85000, PF 6000, net 73800.
+        // Revised: BASIC 50000, HRA 20000, gross 85000, PF 3000 (capped both sides).
         assertMoney(85000, line.revisedPayslip().gross());
         assertMoney(14000, line.deltaGross());
         assertMoney(10000, line.deltaBasic());
         assertMoney(4000, line.deltaHra());
-        assertMoney(1200, line.deltaPfEmployee());
+        assertMoney(0, line.deltaPfEmployee());
         // Baseline derivation proof: revised otherDeductions must be the
         // derived 2000 loan baseline + 3000 canteen = 5000, so the loan
         // cancels and delta other is 0 (a naive pass-through of the
         // finalized 5000 would double-count the canteen line).
         assertMoney(5000, line.revisedPayslip().otherDeductions());
         assertMoney(0, line.deltaOtherDeductions());
-        assertMoney(12800, line.deltaNet()); // 14000 - 1200
+        assertMoney(14000, line.deltaNet()); // 14000 gross − 0 PF delta
         assertMoney(481, line.deltaGratuityProvision()); // 2405 - 1924
         assertMoney(10000, component(line, "BASIC").deltaAmount());
         assertMoney(4000, component(line, "HRA").deltaAmount());
@@ -350,10 +356,11 @@ class ArrearsCalculatorTest {
         assertTrue(result.lines().get(0).applied());
         assertTrue(result.lines().get(1).applied());
         assertFalse(result.lines().get(2).applied());
-        // Two months of the 50000 -> 55000 oracle.
+        // Two months of the 50000 -> 55000 oracle. Task 10 (C1): PF capped at
+        // 25,000 on both sides of each month → PF delta 0, net delta = gross.
         assertMoney(10000, result.deltaGross());
-        assertMoney(1200, result.deltaPfEmployee());
-        assertMoney(8800, result.deltaNet());
+        assertMoney(0, result.deltaPfEmployee());
+        assertMoney(10000, result.deltaNet());
         assertEquals(1, result.payoutComponentDeltas().size());
         assertMoney(10000, result.payoutComponentDeltas().get(0).deltaAmount());
     }
@@ -462,7 +469,8 @@ class ArrearsCalculatorTest {
         ArrearsResult result = ArrearsCalculator.forPeriod(period);
         assertMoney(14000, result.deltaGross());
         assertMoney(0, result.deltaOtherDeductions());
-        assertMoney(61000, finalized.net());
+        // Task 10 (C1): finalized net 62800 (PF capped 3,000, was 61,000 uncapped).
+        assertMoney(62800, finalized.net());
 
         List<ArrearsPeriodInput> periods = new ArrayList<>(List.of(period));
         ArrearsInput aggregate = new ArrearsInput("emp-1", 2026, 10, periods);

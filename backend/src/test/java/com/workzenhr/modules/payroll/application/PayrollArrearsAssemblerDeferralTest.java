@@ -50,8 +50,9 @@ import org.springframework.data.domain.PageRequest;
  * revert re-enables, duplicate upsert, foreign-source 404) and the
  * cross-FY YTD rule (past-period YTD sums only the past period's own FY).
  * Oracles are hand-derived from the pure calculator (see
- * ArrearsCalculatorTest): Sep-2025 50000 -&gt; 55000 pays deltaNet 4400 on a
- * finalized net of 43800 under the FY25-26 period-aware config.
+ * ArrearsCalculatorTest): Sep-2025 50000 -&gt; 55000 pays deltaNet 5000 on a
+ * finalized net of 48000 under the FY25-26 period-aware config
+ * (Task 10, C1: tenant ceiling 15000 caps PF at 1800 on both sides).
  */
 class PayrollArrearsAssemblerDeferralTest {
 
@@ -217,7 +218,7 @@ class PayrollArrearsAssemblerDeferralTest {
                 Map.of(), Map.of(), Map.of());
     }
 
-    /** Sep-2025 finalized at 50000 (net 43800); revision effective Sep-2025 to 55000. */
+    /** Sep-2025 finalized at 50000 (net 48000 capped-PF, Task 10 C1); revision to 55000. */
     List<SalaryStructure> stubSeptember2025Revision() {
         Payslip september = finalized("ps-sep25", "run-sep25", "50000", 9, cfg2526);
         when(runRepository.findByTenantIdAndId(TENANT, "run-sep25"))
@@ -253,7 +254,7 @@ class PayrollArrearsAssemblerDeferralTest {
         assembler.deferSource(TENANT, "hr@acme.test", "ps-sep25", 2026, 10, "hold one cycle");
 
         var computed = assembler.computeArrears(TENANT, payoutRun(10, 2026), context(structures), EMP);
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("4400");
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("5000");
 
         assembler.persistArrearsLines(TENANT, "run-payout", EMP, computed);
 
@@ -275,7 +276,7 @@ class PayrollArrearsAssemblerDeferralTest {
         assertThat(reverted.sourcePayslipId()).isEqualTo("ps-sep25");
 
         var after = assembler.computeArrears(TENANT, payoutRun(10, 2026), context(structures), EMP);
-        assertThat(after.result().deltaNet()).isEqualByComparingTo("4400");
+        assertThat(after.result().deltaNet()).isEqualByComparingTo("5000");
 
         // Second revert: the row is gone -- 404.
         assertThatThrownBy(() -> assembler.deleteDeferral(TENANT, deferral.id()))
@@ -299,7 +300,7 @@ class PayrollArrearsAssemblerDeferralTest {
         var computed = assembler.computeArrears(TENANT, payoutRun(10, 2026), context(structures), EMP);
 
         assertThat(computed.result().deltaGross()).isEqualByComparingTo("5000");
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("4400");
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("5000");
     }
 
     @Test
@@ -320,7 +321,7 @@ class PayrollArrearsAssemblerDeferralTest {
         var computed = assembler.computeArrears(TENANT, payoutRun(10, 2026), context(structures), EMP);
 
         assertThat(computed.result().deltaGross()).isEqualByComparingTo("5000");
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("4400");
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("5000");
     }
 
     @Test
@@ -372,8 +373,11 @@ class PayrollArrearsAssemblerDeferralTest {
      * finalized, basic 150000): Mar-2025 (FY24-25), Aug-2025 (FY25-26, the
      * only correct YTD contributor for Sep-2025), Sep-2025 revised to
      * 160000 effective Sep-2025. Calculator oracle with Aug-only YTD:
-     * deltaNet 21367; had Mar-2025 leaked across the FY boundary deltaNet
-     * would be 13586 -- the assertion pins the FY filter.
+     * deltaNet 22567 (Task 10, C1: PF capped 1800 at 150000 and 160000, so PF
+     * delta 0; was 21367 with a 1200 PF delta at uncapped wages; TDS delta
+     * -12567 unchanged); had Mar-2025 leaked across the FY boundary deltaNet
+     * would be 14786 (22567 − 7781 TDS-driven FY-filter difference, unchanged
+     * by the PF cap) -- the assertion pins the FY filter.
      */
     @Test
     void crossFyYtdSumsOnlyPastPeriodFinancialYear() {
@@ -401,9 +405,9 @@ class PayrollArrearsAssemblerDeferralTest {
         var september = computed.result().lines().stream()
                 .filter(line -> line.periodYear() == 2025 && line.periodMonth() == 9)
                 .findFirst().orElseThrow();
-        assertThat(september.deltaNet()).isEqualByComparingTo("21367");
+        assertThat(september.deltaNet()).isEqualByComparingTo("22567");
         assertThat(september.deltaTds()).isEqualByComparingTo("-12567");
-        assertThat(computed.result().deltaNet()).isEqualByComparingTo("21367");
+        assertThat(computed.result().deltaNet()).isEqualByComparingTo("22567");
     }
 
     /** In-memory {@link DeferralStore} mirroring the JDBC upsert/delete semantics. */
