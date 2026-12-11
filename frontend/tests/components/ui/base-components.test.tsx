@@ -54,7 +54,13 @@ describe("Button (A2)", () => {
     expect(spinner?.parentElement?.className).toContain("absolute");
     const reservedLabel = btn.querySelector("span.invisible");
     expect(reservedLabel?.textContent).toBe("Save");
+    // The visually-hidden layout copy is excluded from the accessible name,
+    // so the label is repeated in an sr-only span after "Loading…" (I2).
+    expect(reservedLabel?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByText(/loading/i)).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /loading.*save/i }),
+    ).not.toBeNull();
   });
 
   test("loading wins over an explicit disabled={false}", () => {
@@ -86,6 +92,19 @@ describe("Button (A2)", () => {
     expect(btn.getAttribute("href")).toBeNull();
     expect(btn.getAttribute("aria-busy")).toBe("true");
     expect(btn.hasAttribute("disabled")).toBe(true);
+    // The interactive Slot child itself must not survive inside the button:
+    // only its content is rendered, so no link/focusable descendant remains
+    // inside this disabled control (I1), and the label text is preserved.
+    expect(btn.querySelector("a")).toBeNull();
+    expect(
+      btn.querySelector(
+        "a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
+      ),
+    ).toBeNull();
+    expect(btn.textContent).toContain("Save");
+    expect(
+      screen.getByRole("button", { name: /loading.*save/i }),
+    ).not.toBeNull();
   });
 
   test("asChild without loading still renders through Slot", () => {

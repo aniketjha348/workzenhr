@@ -54,11 +54,21 @@ function Button({
      * a centred spinner without changing the button's width (the label stays
      * in layout, visually hidden). Composes with `asChild={false}` only —
      * with `asChild` + `loading` a real <button> is rendered instead of the
-     * Slot child, because a link cannot carry disabled/aria-busy semantics.
+     * Slot child (keeping only the child's content), because a link cannot
+     * carry disabled/aria-busy semantics.
      */
     loading?: boolean
   }) {
   const Comp = asChild && !loading ? Slot : "button"
+
+  // With asChild + loading we render a real <button> instead of the Slot
+  // child (see above), so drop the interactive child element itself and
+  // keep only its content — nesting the link/button inside this disabled
+  // control would leave a focusable, interactive descendant behind.
+  const loadingContent =
+    asChild && React.isValidElement(children)
+      ? (children.props as { children?: React.ReactNode }).children
+      : children
 
   return (
     <Comp
@@ -84,7 +94,16 @@ function Button({
             <Loader2 className="size-4 animate-spin" />
           </span>
           <span className="sr-only">Loading…</span>
-          <span className="invisible">{children}</span>
+          {/* Layout copy: reserves the label's width while visually hidden.
+              visibility:hidden also removes it from the accessible name, so
+              it is aria-hidden explicitly and repeated for AT below. */}
+          <span aria-hidden="true" className="invisible">
+            {loadingContent}
+          </span>
+          {/* Accessible copy of the label, after "Loading…", so the
+              button's accessible name stays e.g. "Loading… Save" instead of
+              collapsing to just "Loading…". */}
+          <span className="sr-only">{loadingContent}</span>
         </>
       ) : (
         children
