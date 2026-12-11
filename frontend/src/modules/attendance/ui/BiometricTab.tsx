@@ -61,7 +61,7 @@ export function statusPill(status: string | null): { text: string; className: st
     case "DISCONNECTED":
       return { text: status, className: "bg-warning/15 text-warning dark:text-warning" };
     case "CONFLICT":
-      return { text: status, className: "bg-chart-5/15 text-chart-5 dark:text-chart-5" };
+      return { text: status, className: "bg-warning-subtle text-warning dark:text-warning" };
     default:
       return { text: status ?? "—", className: "bg-muted text-muted-foreground" };
   }

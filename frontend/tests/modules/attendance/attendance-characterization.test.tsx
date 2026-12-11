@@ -163,8 +163,14 @@ describe("A3/A2 — biometric pill classes (pure)", () => {
       expect(pill.text).toBe(s);
     }
     expect(statusPill!("CONNECTED").className).toContain("bg-success/15");
+    // Fix round 1 (controller palette ruling): CONFLICT uses the warning
+    // subtle pattern, not chart-5 — --chart-5 (oklch hue 29.5) is
+    // near-identical to --danger (hue 27.3) and collided with FAILED/ABSENT.
     const conflict = statusPill!("CONFLICT").className;
-    expect(conflict.split(/\s+/).some((t) => t.includes("chart-5"))).toBe(true);
+    const conflictTokens = conflict.split(/\s+/);
+    expect(conflictTokens).toContain("bg-warning-subtle");
+    expect(conflictTokens).toContain("text-warning");
+    expect(conflictTokens.some((t) => t.includes("chart-5"))).toBe(false);
     expect(conflict).not.toContain("purple");
   });
 
@@ -186,7 +192,9 @@ describe("A1 — attStatusDot returns CSS-var token strings", () => {
       LATE: "var(--warning)",
       ABSENT: "var(--danger)",
       ON_LEAVE: "var(--info)",
-      HALF_DAY: "var(--chart-5)",
+      // Fix round 1: HALF_DAY is chart-3, not chart-5 — chart-5 (hue 29.5)
+      // is near-identical to --danger (hue 27.3); chart-3 amber is directed.
+      HALF_DAY: "var(--chart-3)",
       HOLIDAY: "var(--chart-2)",
     };
     for (const [status, cssVar] of Object.entries(expected)) {
