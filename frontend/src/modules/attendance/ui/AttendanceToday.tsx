@@ -12,6 +12,7 @@ import type { AttendanceRecordDTO } from "@/modules/attendance/types";
 import { fmtTime, fmtMinutes, todayStr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
@@ -87,7 +88,7 @@ export function TodayTab() {
   // Counts come from the summary endpoint (all of today's records), not the
   // first 100 rows of the board — tenants with >100 punches got understated
   // chips. Falls back to row counts while the summary loads.
-  const { data: summaryData } = useQuery({
+  const { data: summaryData, isError: summaryIsError } = useQuery({
     queryKey: ["att", "today-summary", today],
     queryFn: ({ signal }) =>
       api.get<{ totals: { present: number; late: number; absent: number; onLeave: number } }>(
@@ -115,7 +116,7 @@ export function TodayTab() {
           r.employeeId === myEmployeeId ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Row actions" onClick={(e) => e.stopPropagation()}>
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Row actions for ${r.employeeName}`} onClick={(e) => e.stopPropagation()}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -162,8 +163,12 @@ export function TodayTab() {
         </Button>
       </div>
 
+      {summaryIsError && (
+        <p className="text-xs text-muted-foreground">Summary unavailable — counts shown from board rows.</p>
+      )}
+
       {isError ? (
-        <div className="text-sm text-danger dark:text-danger">{(error as Error).message}</div>
+        <InlineErrorMessage message={(error as Error).message} onRetry={() => void refetch()} />
       ) : (
         <DataTable
           columns={columns}

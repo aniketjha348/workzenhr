@@ -9,6 +9,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import type { ListResponse } from "@/shared/types/common.types";
 import type {
@@ -37,6 +39,8 @@ interface ResolveResponse {
 
 export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
   const qc = useQueryClient();
+  // G1 defence-in-depth: mirror the Shifts page gate inside the section.
+  const canManage = hasPerm(usePermissions(), "attendance:manage_shifts");
   const [createOpen, setCreateOpen] = useState(false);
   const [deleting, setDeleting] = useState<EffectiveShiftAssignmentDTO | null>(null);
   const [page, setPage] = useState(1);
@@ -45,7 +49,7 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
   const [previewEmployeeId, setPreviewEmployeeId] = useState("");
   const [previewDate, setPreviewDate] = useState(todayStr());
 
-  const { data: employeeOptions } = useQuery({
+  const { data: employeeOptions, isError: employeesIsError } = useQuery({
     queryKey: ["att", "shift-assignments", "employees"],
     queryFn: () =>
       api.get<{ rows: EmployeeOptionDTO[] }>("/api/v1/tenant/employees/options?limit=200&status=ACTIVE"),
@@ -128,20 +132,23 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
         key: "actions",
         header: "",
         className: "w-10 text-right",
-        render: (r) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-danger hover:text-danger dark:text-danger"
-            aria-label="Delete assignment"
-            onClick={() => setDeleting(r)}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        ),
+        render: (r) =>
+          canManage ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-danger hover:text-danger dark:text-danger"
+              aria-label={`Delete assignment for ${shiftNameById.get(r.shiftId) ?? r.shiftId}`}
+              onClick={() => setDeleting(r)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
       },
     ],
-    [shiftNameById],
+    [shiftNameById, canManage],
   );
 
   const resolution = resolvePreview.data?.resolution ?? null;
@@ -158,9 +165,11 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
             assignment and the default shift.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add assignment
-        </Button>
+        {canManage && (
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> Add assignment
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -210,6 +219,9 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
                 placeholder="Employee ID"
               />
             )}
+            {employeesIsError && (
+              <p className="text-xs text-muted-foreground">Couldn't load employees — enter an employee ID.</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="resolve-date">Date</Label>
@@ -218,7 +230,7 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
               type="date"
               value={previewDate}
               onChange={(e) => setPreviewDate(e.target.value)}
-              className="h-9 w-40 bg-card"
+              className="h-9 w-40 bg-card max-sm:min-h-11"
             />
           </div>
           <MutButton

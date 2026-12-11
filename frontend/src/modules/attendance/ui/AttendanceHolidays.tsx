@@ -8,6 +8,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { ListResponse } from "@/shared/types/common.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,8 @@ const TYPE_STYLES: Record<string, string> = {
 
 export function HolidaysTab() {
   const qc = useQueryClient();
+  // G1 defence-in-depth: mirror the page gate inside the tab.
+  const canManageHolidays = hasPerm(usePermissions(), "attendance:manage_holidays");
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(String(thisYear));
   const [editing, setEditing] = useState<HolidayRow | null>(null);
@@ -95,14 +99,16 @@ export function HolidaysTab() {
             </SelectContent>
           </Select>
         </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setDialogOpen(true);
-          }}
-        >
-          <CalendarPlus className="mr-1.5 h-4 w-4" /> Add holiday
-        </Button>
+        {canManageHolidays && (
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setDialogOpen(true);
+            }}
+          >
+            <CalendarPlus className="mr-1.5 h-4 w-4" /> Add holiday
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -137,6 +143,7 @@ export function HolidaysTab() {
                       <Badge variant="outline" className={TYPE_STYLES[h.type] ?? TYPE_STYLES.PUBLIC}>
                         {h.type.charAt(0) + h.type.slice(1).toLowerCase()}
                       </Badge>
+                      {canManageHolidays && (
                       <div className="flex gap-1">
                         <Button
                           variant="ghost"
@@ -160,6 +167,7 @@ export function HolidaysTab() {
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
+                      )}
                     </div>
                   ))}
                 </div>

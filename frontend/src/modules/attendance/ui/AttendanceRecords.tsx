@@ -27,6 +27,7 @@ import { addDays } from "@/shared/utils/date-utils";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -75,7 +76,7 @@ export function RecordsTab() {
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecordDTO | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data: employees } = useQuery({
+  const { data: employees, isError: employeesIsError } = useQuery({
     queryKey: ["tm", "employees", "options"],
     queryFn: () =>
       api.get<{ rows: EmployeeOptionDTO[] }>("/api/v1/tenant/employees/options?limit=200"),
@@ -157,7 +158,7 @@ export function RecordsTab() {
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Row actions">
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Row actions for ${r.employeeName}`}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -205,8 +206,9 @@ export function RecordsTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">From</p>
+          <Label htmlFor="att-from">From</Label>
           <Input
+            id="att-from"
             type="date"
             value={from}
             max={to}
@@ -214,12 +216,13 @@ export function RecordsTab() {
               setFromParam(isDateParam(e.target.value) ? e.target.value : defaultFrom);
               setPage(1);
             }}
-            className="h-9 w-40 bg-card"
+            className="h-9 w-40 bg-card max-sm:min-h-11"
           />
         </div>
         <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">To</p>
+          <Label htmlFor="att-to">To</Label>
           <Input
+            id="att-to"
             type="date"
             value={to}
             min={from}
@@ -227,7 +230,7 @@ export function RecordsTab() {
               setToParam(isDateParam(e.target.value) ? e.target.value : defaultTo);
               setPage(1);
             }}
-            className="h-9 w-40 bg-card"
+            className="h-9 w-40 bg-card max-sm:min-h-11"
           />
         </div>
         <FilterSelect
@@ -255,6 +258,9 @@ export function RecordsTab() {
             placeholder="All employees"
             className="min-w-52"
           />
+        )}
+        {employeesIsError && (
+          <p className="text-xs text-muted-foreground">Couldn't load employees.</p>
         )}
         <p className="ml-auto self-center text-xs text-muted-foreground">
           {isFetching ? "Loading…" : `${data?.total ?? 0} records`}

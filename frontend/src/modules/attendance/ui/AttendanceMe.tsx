@@ -30,6 +30,17 @@ interface MeResponse {
 // Tenant.weeklyOffDays numbering.
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
+// H1: per-cell status names for screen readers (month-grid dots are
+// colour-only otherwise); same labels the legend below renders visually.
+const STATUS_LABELS: Record<string, string> = {
+  PRESENT: "Present",
+  LATE: "Late",
+  ABSENT: "Absent",
+  ON_LEAVE: "On leave",
+  HALF_DAY: "Half day",
+  HOLIDAY: "Holiday",
+};
+
 interface TenantSettingsResponse {
   organization: { weeklyOffDays?: number[] };
 }
@@ -84,13 +95,17 @@ export function MyAttendanceTab() {
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value || toMonthStr())}
-            className="h-9 w-44 bg-card"
+            className="h-9 w-44 bg-card max-sm:min-h-11"
             aria-label="Pick a month"
           />
         </div>
         <p className="text-xs text-muted-foreground">{records.length} days with records</p>
       </div>
 
+      {/* B4: on query failure the table below carries the error; stats/grid
+          stay hidden instead of rendering an empty-looking month. */}
+      {!isError && (
+        <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <StatChip label="Present" value={summary?.present ?? "—"} dot={attStatusDot("PRESENT")} />
         <StatChip label="Late" value={summary?.late ?? "—"} dot={attStatusDot("LATE")} />
@@ -112,7 +127,7 @@ export function MyAttendanceTab() {
             </div>
           ))}
           {cells.map((date, i) => {
-            if (!date) return <div key={`blank-${i}`} className="min-h-[64px] rounded-md bg-muted/20" />;
+            if (!date) return <div key={`blank-${i}`} className={cn("min-h-[64px] rounded-md bg-muted/20", isLoading && "animate-pulse")} />;
             const r = byDate.get(date);
             const isToday = date === today;
             const dayNum = Number(date.slice(8, 10));
@@ -122,22 +137,28 @@ export function MyAttendanceTab() {
               <div
                 key={date}
                 className={cn(
-                  "min-h-[64px] rounded-md border p-1.5",
+                  "min-h-[64px] rounded-md border p-1.5 max-sm:p-1",
                   isToday ? "border-primary ring-2 ring-primary/30" : "border-border",
                   r ? "bg-card" : "bg-muted/20",
-                  isWeeklyOff && !r && "bg-muted/40"
+                  isWeeklyOff && !r && "bg-muted/40",
+                  isLoading && "animate-pulse"
                 )}
               >
                 <div className="flex items-center justify-between">
                   <span className={cn("text-xs font-semibold tabular-nums", isToday && "text-primary")}>{dayNum}</span>
-                  {r && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: attStatusDot(r.status) }} />}
+                  {r && (
+                    <>
+                      <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: attStatusDot(r.status) }} />
+                      <span className="sr-only">{STATUS_LABELS[r.status] ?? r.status}</span>
+                    </>
+                  )}
                 </div>
                 {r ? (
                   <p className="mt-1 truncate text-xs tabular-nums text-muted-foreground">
                     {fmtTime(r.checkIn) !== "—" ? fmtTime(r.checkIn) : r.status === "ON_LEAVE" ? "On leave" : "No punch"}
                   </p>
                 ) : (
-                  isWeeklyOff && <p className="mt-1 text-xs text-muted-foreground">{WEEKDAY_NAMES[dow]}</p>
+                  isWeeklyOff && <p className="mt-1 hidden text-xs text-muted-foreground sm:block">{WEEKDAY_NAMES[dow]}</p>
                 )}
               </div>
             );
@@ -147,11 +168,13 @@ export function MyAttendanceTab() {
           {(["PRESENT", "LATE", "ABSENT", "ON_LEAVE"] as const).map((s) => (
             <span key={s} className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: attStatusDot(s) }} />
-              {s === "ON_LEAVE" ? "On leave" : s.charAt(0) + s.slice(1).toLowerCase()}
+              {STATUS_LABELS[s] ?? s}
             </span>
           ))}
         </div>
       </div>
+        </>
+      )}
 
       <div className="flex items-center gap-2 px-1 text-sm font-medium">
         <Clock className="h-4 w-4 text-muted-foreground" /> Daily records
