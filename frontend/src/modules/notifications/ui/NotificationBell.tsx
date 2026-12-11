@@ -1,8 +1,8 @@
 "use client";
 
 // Extracted verbatim from tenant-app.tsx in Wave 20 (W7 deferred item).
-// Polling / SSE subscription logic is byte-identical to the inline fn.
-import { useEffect, useRef, useState } from "react";
+// The SSE subscription moved to useNotificationStream in B2 (behavior kept).
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
@@ -10,6 +10,7 @@ import { Link, navigate } from "@/components/layout/router.client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/shared/utils/cn";
 import { timeAgo } from "@/shared/utils/format";
+import { useNotificationStream } from "@/hooks/use-notification-stream";
 import type { NotificationDTO } from "@/modules/notifications/types";
 
 export function NotificationBell() {
@@ -25,31 +26,15 @@ export function NotificationBell() {
     refetchOnWindowFocus: true,
   });
 
-  // Realtime push (SSE, ported from WorkZenHR core-notify contract): the
-  // server pushes after persisting; we invalidate the bell query so badge +
-  // rows reconcile from the DB (source of truth). The 5-min poll above
-  // remains as the safety net for pushes missed while disconnected.
-  const seenPushIds = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const es = new EventSource("/api/v1/tenant/notifications/stream", {
-      withCredentials: true,
-    });
-    es.addEventListener("notification", (e) => {
-      try {
-        const data = JSON.parse((e as MessageEvent).data) as { id?: string };
-        if (data.id) {
-          if (seenPushIds.current.has(data.id)) return;
-          seenPushIds.current.add(data.id);
-          if (seenPushIds.current.size > 200) seenPushIds.current.clear();
-        }
-        void qc.invalidateQueries({ queryKey: ["notifications"] });
-      } catch {
-        // malformed push — poll/focus refetch will reconcile
-      }
-    });
-    return () => es.close();
-  }, [qc]);
+  // Realtime push (SSE hook, B2): the server pushes after persisting; we
+  // invalidate the bell query so badge + rows reconcile from the DB (source
+  // of truth). The 5-min poll above remains as the safety net for pushes
+  // missed while disconnected. Parse + dedupe live in the hook.
+  useNotificationStream({
+    onNotification: () => {
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
   const unread = data?.unread ?? 0;
 
   async function markRead(id: string) {
@@ -67,8 +52,14 @@ export function NotificationBell() {
         <button className="relative flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-sm:h-11 max-sm:w-11" aria-label="Notifications">
           <Bell className="h-4 w-4" />
           {unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-danger-foreground">
-              {unread > 9 ? "9+" : unread}
+            <span
+              aria-label={`${unread} unread notification${unread === 1 ? "" : "s"}`}
+              className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-danger-foreground"
+            >
+              <span aria-hidden="true">{unread > 9 ? "9+" : unread}</span>
+              <span className="sr-only">
+                {unread} unread notification{unread === 1 ? "" : "s"}
+              </span>
             </span>
           )}
         </button>

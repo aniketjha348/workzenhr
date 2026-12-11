@@ -24,7 +24,7 @@ import { DashboardKpis } from "./DashboardKpis";
 import { LeaveSummaryCard } from "./LeaveSummaryCard";
 import { PendingLeavesCard } from "./PendingLeavesCard";
 import { WhosOutCard } from "./WhosOutCard";
-import type { OverviewDTO } from "./DashboardShared";
+import { useOverviewPolling } from "@/hooks/use-overview-polling";
 
 function greetingForHour(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -54,11 +54,9 @@ export default function DashboardPage() {
     }
   });
 
-  const overview = useQuery({
-    queryKey: ["tenant", "overview"],
-    queryFn: () => api.get<OverviewDTO>("/api/v1/tenant/overview"),
-    enabled: hasPerm(permissions, "employees:read"),
-  });
+  // Overview query + visibility-gated polling now live in the hook (B2);
+  // queryKey/fetcher/enabled gate identical to the former inline query.
+  const overview = useOverviewPolling({ enabled: hasPerm(permissions, "employees:read") });
   const onboarding = useQuery({
     queryKey: ["tenant", "onboarding"],
     queryFn: () => api.get<{ items: OnboardingItem[]; done: number; total: number }>("/api/v1/tenant/onboarding"),
