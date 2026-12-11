@@ -329,8 +329,9 @@ public class TaxProfileServiceImpl implements TaxProfileService {
     public TaxProfileResponse upsertTaxProfileForActor(String tenantId, String employeeId, String actorEmail,
                                                        TaxProfileUpsertRequest request) {
         String tenant = PayrollMapper.tenant(tenantId);
-        String employee = PayrollMapper.trimToNull(request.employeeId()) == null
-                ? PayrollMapper.trimToNull(employeeId) : request.employeeId().trim();
+        // Self-service (audit C-2): bind ONLY from the session employee.
+        // Any client-supplied body employeeId is ignored (FE still sends it).
+        String employee = PayrollMapper.trimToNull(employeeId);
         String financialYear = requireFinancialYear(request.financialYear());
         if (employee == null) {
             throw PayrollMapper.invalid("Employee is required.");
@@ -383,8 +384,9 @@ public class TaxProfileServiceImpl implements TaxProfileService {
     public TaxProfileResponse submitDeclaration(String tenantId, String employeeId, String actorEmail,
                                                 DeclarationSubmitRequest request) {
         String tenant = PayrollMapper.tenant(tenantId);
-        String employee = PayrollMapper.trimToNull(request.employeeId()) == null
-                ? PayrollMapper.trimToNull(employeeId) : request.employeeId().trim();
+        // Self-service (audit C-2): bind ONLY from the session employee.
+        // Any client-supplied body employeeId is ignored (FE still sends it).
+        String employee = PayrollMapper.trimToNull(employeeId);
         String financialYear = requireFinancialYear(request.financialYear());
         if (employee == null) {
             throw PayrollMapper.invalid("Employee is required.");
@@ -462,8 +464,9 @@ public class TaxProfileServiceImpl implements TaxProfileService {
                                                                  String actorEmail,
                                                                  InvestmentProofCreateRequest request) {
         String tenant = PayrollMapper.tenant(tenantId);
-        String employee = PayrollMapper.trimToNull(request.employeeId()) == null
-                ? PayrollMapper.trimToNull(employeeId) : request.employeeId().trim();
+        // Self-service (audit C-2): bind ONLY from the session employee.
+        // Any client-supplied body employeeId is ignored (FE still sends it).
+        String employee = PayrollMapper.trimToNull(employeeId);
         String financialYear = requireFinancialYear(request.financialYear());
         if (employee == null) {
             throw PayrollMapper.invalid("Employee is required.");

@@ -27,9 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Employee tax profiles, declarations and investment proofs. The session
- * supplies the tenant, the caller's employee link and the actor email, so a
- * declaration can only ever be filed for the signed-in employee; reviewing a
- * declaration or proof needs payroll:process.
+ * supplies the tenant, the caller's employee link and the actor email.
+ * Declaration submit and proof create bind ONLY to the signed-in employee
+ * (a body {@code employeeId} is ignored). The upsert and the proof list
+ * honour a client-supplied employee only for callers holding
+ * payroll:process (the HR edit dialog / proofs view); everyone else is
+ * bound to their session employee. Reviewing a declaration or proof needs
+ * payroll:process.
  */
 @RestController
 @RequestMapping("/api/v1/tenant/payroll/tax-profiles")
@@ -87,8 +91,15 @@ public class TaxProfileController {
     @PutMapping
     public ApiResponse<TaxProfileResponse> upsertTaxProfile(@RequestBody TaxProfileUpsertRequest request) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
+        // Audit C-2 (fix round 1): payroll:process holders (HR edit dialog)
+        // may target another employee via a non-blank body employeeId;
+        // everyone else is bound to their session employee. The service
+        // stays session-param-only; submit/proof-create remain session-only.
+        String bodyEmployeeId = request.employeeId();
+        String effectiveEmployeeId = holdsPayrollProcess(actor) && bodyEmployeeId != null
+                && !bodyEmployeeId.isBlank() ? bodyEmployeeId : actor.employeeId();
         return ApiResponse.ok(taxProfileService.upsertTaxProfileForActor(
-                actor.tenantId(), actor.employeeId(), actor.email(), request));
+                actor.tenantId(), effectiveEmployeeId, actor.email(), request));
     }
 
     @PostMapping("/submit")
@@ -114,7 +125,11 @@ public class TaxProfileController {
             @RequestParam(required = false) String employeeIdFilter) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
         String filter = employeeId != null ? employeeId : employeeIdFilter;
-        String effectiveEmployeeId = filter != null ? filter : actor.employeeId();
+        // Audit C-2: only payroll:process holders may list another
+        // employee's proofs via the filter; everyone else stays bound to
+        // their session employee (blank stays blank — see Task 5).
+        String effectiveEmployeeId = filter != null && holdsPayrollProcess(actor)
+                ? filter : actor.employeeId();
         return ApiResponse.ok(java.util.Map.of("rows", taxProfileService.listInvestmentProofsForActorScoped(
                 actor.tenantId(), effectiveEmployeeId, financialYear)));
     }
@@ -140,5 +155,11 @@ public class TaxProfileController {
         CurrentUser actor = currentUserProvider.requireTenantUser();
         return ApiResponse.ok(taxProfileService.deleteInvestmentProofForActor(
                 actor.tenantId(), actor.employeeId(), id));
+    }
+
+    /** Non-requiring permission check (mirrors ExpenseClaimController.holdsAny): "*" holds everything. */
+    private static boolean holdsPayrollProcess(CurrentUser actor) {
+        List<String> permissions = actor.permissions() == null ? List.of() : actor.permissions();
+        return permissions.contains("*") || permissions.contains("payroll:process");
     }
 }
