@@ -9,8 +9,8 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Field } from "@/components/shared/Field";
 import { MutButton } from "@/components/shared/MutButton";
 import { api } from "@/shared/middleware/client-api.client";
 import { todayStr } from "@/shared/utils/format";
@@ -32,6 +32,18 @@ export function SalaryRevisionDialog({
   const [effectiveFrom, setEffectiveFrom] = useState(todayStr());
   const [note, setNote] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const nextKey = `${open}-${current?.id ?? "none"}`;
   if (nextKey !== syncKey) {
@@ -44,6 +56,7 @@ export function SalaryRevisionDialog({
       setVariable(current ? String(current.variablePayMonthly) : "0");
       setEffectiveFrom(todayStr());
       setNote("");
+      setErrors({});
     }
   }
 
@@ -77,38 +90,40 @@ export function SalaryRevisionDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="comp-basic" className="text-xs text-muted-foreground">Basic (monthly) *</Label>
-            <Input id="comp-basic" type="number" min={0} className="mt-1" value={basic} onChange={(e) => setBasic(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="comp-hra" className="text-xs text-muted-foreground">HRA (monthly) *</Label>
-            <Input id="comp-hra" type="number" min={0} className="mt-1" value={hra} onChange={(e) => setHra(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="comp-allowances" className="text-xs text-muted-foreground">Other allowances (monthly)</Label>
-            <Input id="comp-allowances" type="number" min={0} className="mt-1" value={allowances} onChange={(e) => setAllowances(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="comp-variable" className="text-xs text-muted-foreground">Variable pay (monthly)</Label>
-            <Input id="comp-variable" type="number" min={0} className="mt-1" value={variable} onChange={(e) => setVariable(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="comp-effective-from" className="text-xs text-muted-foreground">Effective from *</Label>
-            <Input id="comp-effective-from" type="date" className="mt-1" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
-          </div>
-          <div className="sm:col-span-2">
-            <Label htmlFor="comp-note" className="text-xs text-muted-foreground">Note</Label>
-            <Textarea id="comp-note" className="mt-1 min-h-16" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Annual increment — cycle 2027" />
-          </div>
+          <Field label="Basic (monthly)" required error={errors.basic} controlId="comp-basic">
+            <Input id="comp-basic" type="number" min={0} value={basic} onChange={(e) => { setBasic(e.target.value); clearError("basic"); }} />
+          </Field>
+          <Field label="HRA (monthly)" required error={errors.hra} controlId="comp-hra">
+            <Input id="comp-hra" type="number" min={0} value={hra} onChange={(e) => { setHra(e.target.value); clearError("hra"); }} />
+          </Field>
+          <Field label="Other allowances (monthly)" controlId="comp-allowances">
+            <Input id="comp-allowances" type="number" min={0} value={allowances} onChange={(e) => setAllowances(e.target.value)} />
+          </Field>
+          <Field label="Variable pay (monthly)" controlId="comp-variable">
+            <Input id="comp-variable" type="number" min={0} value={variable} onChange={(e) => setVariable(e.target.value)} />
+          </Field>
+          <Field label="Effective from" required error={errors.effectiveFrom} controlId="comp-effective-from">
+            <Input id="comp-effective-from" type="date" value={effectiveFrom} onChange={(e) => { setEffectiveFrom(e.target.value); clearError("effectiveFrom"); }} />
+          </Field>
+          <Field label="Note" className="sm:col-span-2" controlId="comp-note">
+            <Textarea id="comp-note" className="min-h-16" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Annual increment — cycle 2027" />
+          </Field>
         </div>
         <DialogFooter>
           <MutButton variant="outline" onClick={() => onOpenChange(false)}>Cancel</MutButton>
           <MutButton
             loading={mutation.isPending}
             onClick={() => {
-              if (!basic || !hra || !effectiveFrom) {
-                toast.error("Basic, HRA and effective date are required.");
+              if (!basic) {
+                fail("basic", "Basic is required.", "comp-basic");
+                return;
+              }
+              if (!hra) {
+                fail("hra", "HRA is required.", "comp-hra");
+                return;
+              }
+              if (!effectiveFrom) {
+                fail("effectiveFrom", "Effective date is required.", "comp-effective-from");
                 return;
               }
               mutation.mutate();

@@ -8,12 +8,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Field } from "@/components/shared/Field";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
@@ -38,7 +39,7 @@ export function MyRequestsCard({ requests, balances }: { requests: LeaveRequestD
       </CardHeader>
       <CardContent>
         {requests.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">No leave requests yet.</p>
+          <EmptyState title="No leave requests yet." className="py-6" />
         ) : (
           <ul className="divide-y">
             {requests.map((r) => (
@@ -72,6 +73,18 @@ function ApplyLeaveDialog({
   const [endDate, setEndDate] = useState(todayStr());
   const [reason, setReason] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const nextKey = `${open}-${balances.map((b) => b.leaveTypeId).join(",")}`;
   if (nextKey !== syncKey) {
@@ -81,6 +94,7 @@ function ApplyLeaveDialog({
       setStartDate(todayStr());
       setEndDate(todayStr());
       setReason("");
+      setErrors({});
     }
   }
 
@@ -120,43 +134,51 @@ function ApplyLeaveDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div>
-            <Label id="ess-leave-type-label" className="text-xs text-muted-foreground">Leave type</Label>
-            <Select value={leaveTypeId} onValueChange={setLeaveTypeId}>
-              <SelectTrigger id="ess-leave-type" aria-labelledby="ess-leave-type-label" className="mt-1 w-full"><SelectValue placeholder="Select a leave type" /></SelectTrigger>
-              <SelectContent>
-                {balances.map((b) => (
-                  <SelectItem key={b.leaveTypeId} value={b.leaveTypeId}>
-                    {b.leaveTypeName} · {b.available} available
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selected && selected.available <= 0 && (
-              <p className="mt-1 text-xs text-warning dark:text-warning">You have no balance left for this type.</p>
+          <Field label="Leave type" labelMode="labelledBy" labelId="ess-leave-type-label" error={errors.leaveType}>
+            {(ids) => (
+              <>
+                <Select value={leaveTypeId} onValueChange={(v) => { setLeaveTypeId(v); clearError("leaveType"); }}>
+                  <SelectTrigger
+                    id="ess-leave-type"
+                    aria-labelledby={ids.labelId}
+                    aria-describedby={[errors.leaveType ? ids.errorId : null, selected && selected.available <= 0 ? "ess-leave-type-warning" : null].filter(Boolean).join(" ") || undefined}
+                    aria-invalid={errors.leaveType ? true : undefined}
+                    className="w-full"
+                  >
+                    <SelectValue placeholder="Select a leave type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {balances.map((b) => (
+                      <SelectItem key={b.leaveTypeId} value={b.leaveTypeId}>
+                        {b.leaveTypeName} · {b.available} available
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {selected && selected.available <= 0 && (
+                  <p id="ess-leave-type-warning" className="mt-1 text-xs text-warning">You have no balance left for this type.</p>
+                )}
+              </>
             )}
-          </div>
+          </Field>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="ess-leave-start" className="text-xs text-muted-foreground">Start date</Label>
-              <Input id="ess-leave-start" type="date" className="mt-1" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="ess-leave-end" className="text-xs text-muted-foreground">End date</Label>
-              <Input id="ess-leave-end" type="date" className="mt-1" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            </div>
+            <Field label="Start date" error={errors.startDate} controlId="ess-leave-start">
+              <Input id="ess-leave-start" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); clearError("endDate"); }} />
+            </Field>
+            <Field label="End date" error={errors.endDate} controlId="ess-leave-end">
+              <Input id="ess-leave-end" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }} />
+            </Field>
           </div>
 
-          <div>
-            <Label htmlFor="ess-leave-reason" className="text-xs text-muted-foreground">Reason</Label>
+          <Field label="Reason" error={errors.reason} controlId="ess-leave-reason">
             <Textarea id="ess-leave-reason"
-              className="mt-1 min-h-20"
+              className="min-h-20"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => { setReason(e.target.value); clearError("reason"); }}
               placeholder="Share a short reason so your approver has context."
             />
-          </div>
+          </Field>
         </div>
 
         <DialogFooter>
@@ -165,15 +187,19 @@ function ApplyLeaveDialog({
             loading={mutation.isPending}
             onClick={() => {
               if (!leaveTypeId) {
-                toast.error("Choose a leave type.");
+                fail("leaveType", "Choose a leave type.", "ess-leave-type");
                 return;
               }
-              if (!startDate || !endDate || endDate < startDate) {
-                toast.error("Choose a valid date range.");
+              if (!startDate) {
+                fail("startDate", "Choose a valid date range.", "ess-leave-start");
+                return;
+              }
+              if (!endDate || endDate < startDate) {
+                fail("endDate", "Choose a valid date range.", "ess-leave-end");
                 return;
               }
               if (reason.trim().length < 3) {
-                toast.error("Add a short reason (at least 3 characters).");
+                fail("reason", "Add a short reason (at least 3 characters).", "ess-leave-reason");
                 return;
               }
               mutation.mutate();

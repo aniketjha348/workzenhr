@@ -56,6 +56,26 @@ function rangeError(start: string, end: string, startLabel: string, endLabel: st
   return null;
 }
 
+/** G22 pattern: client validation lands on the Field (aria-invalid +
+ *  aria-describedby auto-wired by Field) with focus on the first invalid
+ *  control; toasts remain for server errors only. */
+function useFieldErrors() {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  const resetErrors = () => setErrors({});
+  return { errors, fail, clearError, resetErrors };
+}
+
 function useProfileMutation(
   employeeId: string,
   segment: ProfileSectionSegment,
@@ -95,6 +115,7 @@ export function EducationDialog({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const { errors, fail, clearError, resetErrors } = useFieldErrors();
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -105,20 +126,21 @@ export function EducationDialog({
       setFieldOfStudy(initial?.fieldOfStudy ?? "");
       setStartDate(initial?.startDate ?? "");
       setEndDate(initial?.endDate ?? "");
+      resetErrors();
     }
   }
 
   const mutation = useProfileMutation(employeeId, "education", initial?.id, "Education updated", "Education added", () => onOpenChange(false));
 
   function submit() {
-    if (!institution.trim()) return toast.error("Institution is required.");
-    if (!degree.trim()) return toast.error("Degree is required.");
+    if (!institution.trim()) return fail("institution", "Institution is required.", "edu-institution");
+    if (!degree.trim()) return fail("degree", "Degree is required.", "edu-degree");
     const startErr = dateError(startDate, "Start date");
-    if (startErr) return toast.error(startErr);
+    if (startErr) return fail("startDate", startErr, "edu-start");
     const endErr = dateError(endDate, "End date");
-    if (endErr) return toast.error(endErr);
+    if (endErr) return fail("endDate", endErr, "edu-end");
     const rangeErr = rangeError(startDate, endDate, "Start date", "End date");
-    if (rangeErr) return toast.error(rangeErr);
+    if (rangeErr) return fail("endDate", rangeErr, "edu-end");
     mutation.mutate({
       institution: institution.trim(),
       degree: degree.trim(),
@@ -140,20 +162,20 @@ export function EducationDialog({
       className={dialogClassName}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Institution" required controlId="edu-institution">
-          <Input id="edu-institution" aria-required maxLength={120} value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="e.g. IIT Bombay" />
+        <Field label="Institution" required error={errors.institution} controlId="edu-institution">
+          <Input id="edu-institution" aria-required maxLength={120} value={institution} onChange={(e) => { setInstitution(e.target.value); clearError("institution"); }} placeholder="e.g. IIT Bombay" />
         </Field>
-        <Field label="Degree" required controlId="edu-degree">
-          <Input id="edu-degree" aria-required maxLength={120} value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="e.g. B.Tech" />
+        <Field label="Degree" required error={errors.degree} controlId="edu-degree">
+          <Input id="edu-degree" aria-required maxLength={120} value={degree} onChange={(e) => { setDegree(e.target.value); clearError("degree"); }} placeholder="e.g. B.Tech" />
         </Field>
         <Field label="Field of study" className="sm:col-span-2" controlId="edu-field">
           <Input id="edu-field" maxLength={120} value={fieldOfStudy} onChange={(e) => setFieldOfStudy(e.target.value)} placeholder="e.g. Computer Science" />
         </Field>
-        <Field label="Start date" controlId="edu-start">
-          <Input id="edu-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        <Field label="Start date" error={errors.startDate} controlId="edu-start">
+          <Input id="edu-start" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); clearError("endDate"); }} />
         </Field>
-        <Field label="End date" controlId="edu-end">
-          <Input id="edu-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+        <Field label="End date" error={errors.endDate} controlId="edu-end">
+          <Input id="edu-end" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }} />
         </Field>
       </div>
     </FormDialog>
@@ -174,6 +196,7 @@ export function ExperienceDialog({
   const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const { errors, fail, clearError, resetErrors } = useFieldErrors();
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -184,20 +207,21 @@ export function ExperienceDialog({
       setStartDate(initial?.startDate ?? "");
       setEndDate(initial?.endDate ?? "");
       setDescription(initial?.description ?? "");
+      resetErrors();
     }
   }
 
   const mutation = useProfileMutation(employeeId, "experience", initial?.id, "Experience updated", "Experience added", () => onOpenChange(false));
 
   function submit() {
-    if (!employer.trim()) return toast.error("Employer is required.");
-    if (!jobTitle.trim()) return toast.error("Job title is required.");
+    if (!employer.trim()) return fail("employer", "Employer is required.", "exp-employer");
+    if (!jobTitle.trim()) return fail("jobTitle", "Job title is required.", "exp-title");
     const startErr = dateError(startDate, "Start date");
-    if (startErr) return toast.error(startErr);
+    if (startErr) return fail("startDate", startErr, "exp-start");
     const endErr = dateError(endDate, "End date");
-    if (endErr) return toast.error(endErr);
+    if (endErr) return fail("endDate", endErr, "exp-end");
     const rangeErr = rangeError(startDate, endDate, "Start date", "End date");
-    if (rangeErr) return toast.error(rangeErr);
+    if (rangeErr) return fail("endDate", rangeErr, "exp-end");
     mutation.mutate({
       employer: employer.trim(),
       jobTitle: jobTitle.trim(),
@@ -219,17 +243,17 @@ export function ExperienceDialog({
       className={dialogClassName}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Employer" required controlId="exp-employer">
-          <Input id="exp-employer" aria-required maxLength={120} value={employer} onChange={(e) => setEmployer(e.target.value)} placeholder="e.g. Acme Ltd" />
+        <Field label="Employer" required error={errors.employer} controlId="exp-employer">
+          <Input id="exp-employer" aria-required maxLength={120} value={employer} onChange={(e) => { setEmployer(e.target.value); clearError("employer"); }} placeholder="e.g. Acme Ltd" />
         </Field>
-        <Field label="Job title" required controlId="exp-title">
-          <Input id="exp-title" aria-required maxLength={120} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Software Engineer" />
+        <Field label="Job title" required error={errors.jobTitle} controlId="exp-title">
+          <Input id="exp-title" aria-required maxLength={120} value={jobTitle} onChange={(e) => { setJobTitle(e.target.value); clearError("jobTitle"); }} placeholder="e.g. Software Engineer" />
         </Field>
-        <Field label="Start date" controlId="exp-start">
-          <Input id="exp-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        <Field label="Start date" error={errors.startDate} controlId="exp-start">
+          <Input id="exp-start" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); clearError("endDate"); }} />
         </Field>
-        <Field label="End date" hint="Leave empty for the current role" controlId="exp-end">
-          <Input id="exp-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+        <Field label="End date" hint="Leave empty for the current role" error={errors.endDate} controlId="exp-end">
+          <Input id="exp-end" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }} />
         </Field>
         <Field label="Description" className="sm:col-span-2" controlId="exp-description">
           <Textarea id="exp-description" className="min-h-16" maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What did this role involve?" />
@@ -250,6 +274,7 @@ export function SkillDialog({
   const [skillName, setSkillName] = useState("");
   const [proficiency, setProficiency] = useState(NONE);
   const [syncKey, setSyncKey] = useState("");
+  const { errors, fail, clearError, resetErrors } = useFieldErrors();
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -257,13 +282,14 @@ export function SkillDialog({
     if (open) {
       setSkillName(initial?.skillName ?? "");
       setProficiency(initial?.proficiency ?? NONE);
+      resetErrors();
     }
   }
 
   const mutation = useProfileMutation(employeeId, "skills", initial?.id, "Skill updated", "Skill added", () => onOpenChange(false));
 
   function submit() {
-    if (!skillName.trim()) return toast.error("Skill name is required.");
+    if (!skillName.trim()) return fail("skillName", "Skill name is required.", "skill-name");
     // On edit "" clears the proficiency server-side; on create send null.
     const proficiencyPayload = proficiency === NONE ? (initial ? "" : null) : proficiency;
     mutation.mutate({ skillName: skillName.trim(), proficiency: proficiencyPayload });
@@ -281,8 +307,8 @@ export function SkillDialog({
       className={dialogClassName}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Skill name" required controlId="skill-name">
-          <Input id="skill-name" aria-required maxLength={80} value={skillName} onChange={(e) => setSkillName(e.target.value)} placeholder="e.g. React" />
+        <Field label="Skill name" required error={errors.skillName} controlId="skill-name">
+          <Input id="skill-name" aria-required maxLength={80} value={skillName} onChange={(e) => { setSkillName(e.target.value); clearError("skillName"); }} placeholder="e.g. React" />
         </Field>
         <Field label="Proficiency" labelMode="labelledBy" labelId="skill-proficiency-label">
           {(ids) => (
@@ -315,6 +341,7 @@ export function CertificationDialog({
   const [issuedDate, setIssuedDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const { errors, fail, clearError, resetErrors } = useFieldErrors();
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -324,19 +351,20 @@ export function CertificationDialog({
       setIssuer(initial?.issuer ?? "");
       setIssuedDate(initial?.issuedDate ?? "");
       setExpiryDate(initial?.expiryDate ?? "");
+      resetErrors();
     }
   }
 
   const mutation = useProfileMutation(employeeId, "certifications", initial?.id, "Certification updated", "Certification added", () => onOpenChange(false));
 
   function submit() {
-    if (!name.trim()) return toast.error("Certification name is required.");
+    if (!name.trim()) return fail("name", "Certification name is required.", "cert-name");
     const issuedErr = dateError(issuedDate, "Issued date");
-    if (issuedErr) return toast.error(issuedErr);
+    if (issuedErr) return fail("issuedDate", issuedErr, "cert-issued");
     const expiryErr = dateError(expiryDate, "Expiry date");
-    if (expiryErr) return toast.error(expiryErr);
+    if (expiryErr) return fail("expiryDate", expiryErr, "cert-expiry");
     const rangeErr = rangeError(issuedDate, expiryDate, "Issued date", "Expiry date");
-    if (rangeErr) return toast.error(rangeErr);
+    if (rangeErr) return fail("expiryDate", rangeErr, "cert-expiry");
     mutation.mutate({
       name: name.trim(),
       issuer: issuer.trim(),
@@ -357,17 +385,17 @@ export function CertificationDialog({
       className={dialogClassName}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Certification name" required className="sm:col-span-2" controlId="cert-name">
-          <Input id="cert-name" aria-required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. AWS Solutions Architect" />
+        <Field label="Certification name" required error={errors.name} className="sm:col-span-2" controlId="cert-name">
+          <Input id="cert-name" aria-required maxLength={120} value={name} onChange={(e) => { setName(e.target.value); clearError("name"); }} placeholder="e.g. AWS Solutions Architect" />
         </Field>
         <Field label="Issuer" className="sm:col-span-2" controlId="cert-issuer">
           <Input id="cert-issuer" maxLength={120} value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="e.g. Amazon Web Services" />
         </Field>
-        <Field label="Issued date" controlId="cert-issued">
-          <Input id="cert-issued" type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} />
+        <Field label="Issued date" error={errors.issuedDate} controlId="cert-issued">
+          <Input id="cert-issued" type="date" value={issuedDate} onChange={(e) => { setIssuedDate(e.target.value); clearError("issuedDate"); clearError("expiryDate"); }} />
         </Field>
-        <Field label="Expiry date" controlId="cert-expiry">
-          <Input id="cert-expiry" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+        <Field label="Expiry date" error={errors.expiryDate} controlId="cert-expiry">
+          <Input id="cert-expiry" type="date" value={expiryDate} onChange={(e) => { setExpiryDate(e.target.value); clearError("expiryDate"); }} />
         </Field>
       </div>
     </FormDialog>
@@ -388,6 +416,7 @@ export function DependantDialog({
   const [nominee, setNominee] = useState(false);
   const [nomineePct, setNomineePct] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const { errors, fail, clearError, resetErrors } = useFieldErrors();
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -398,20 +427,21 @@ export function DependantDialog({
       setDateOfBirth(initial?.dateOfBirth ?? "");
       setNominee(initial?.nominee ?? false);
       setNomineePct(initial?.nomineePct != null ? String(initial.nomineePct) : "");
+      resetErrors();
     }
   }
 
   const mutation = useProfileMutation(employeeId, "dependants", initial?.id, "Dependant updated", "Dependant added", () => onOpenChange(false));
 
   function submit() {
-    if (!name.trim()) return toast.error("Dependant name is required.");
+    if (!name.trim()) return fail("name", "Dependant name is required.", "dep-name");
     const dobErr = dateError(dateOfBirth, "Date of birth");
-    if (dobErr) return toast.error(dobErr);
+    if (dobErr) return fail("dateOfBirth", dobErr, "dep-dob");
     let pct: number | null = null;
     if (nomineePct.trim() !== "") {
       pct = Number(nomineePct);
       if (!Number.isInteger(pct) || pct < 0 || pct > 100) {
-        return toast.error("Nominee percentage must be a whole number between 0 and 100.");
+        return fail("nomineePct", "Nominee percentage must be a whole number between 0 and 100.", "dep-pct");
       }
     }
     mutation.mutate({
@@ -435,19 +465,19 @@ export function DependantDialog({
       className={dialogClassName}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Name" required controlId="dep-name">
-          <Input id="dep-name" aria-required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Priya Rao" />
+        <Field label="Name" required error={errors.name} controlId="dep-name">
+          <Input id="dep-name" aria-required maxLength={120} value={name} onChange={(e) => { setName(e.target.value); clearError("name"); }} placeholder="e.g. Priya Rao" />
         </Field>
         <Field label="Relation" controlId="dep-relation">
           <Input id="dep-relation" maxLength={64} value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="e.g. Spouse" />
         </Field>
-        <Field label="Date of birth" controlId="dep-dob">
-          <Input id="dep-dob" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+        <Field label="Date of birth" error={errors.dateOfBirth} controlId="dep-dob">
+          <Input id="dep-dob" type="date" value={dateOfBirth} onChange={(e) => { setDateOfBirth(e.target.value); clearError("dateOfBirth"); }} />
         </Field>
-        <Field label="Nominee share (%)" hint="0–100, when this dependant is a nominee" controlId="dep-pct">
+        <Field label="Nominee share (%)" hint="0–100, when this dependant is a nominee" error={errors.nomineePct} controlId="dep-pct">
           <Input
             id="dep-pct" type="number" min={0} max={100} step={1} inputMode="numeric"
-            value={nomineePct} onChange={(e) => setNomineePct(e.target.value)} placeholder="e.g. 50"
+            value={nomineePct} onChange={(e) => { setNomineePct(e.target.value); clearError("nomineePct"); }} placeholder="e.g. 50"
           />
         </Field>
         <div className="flex items-center justify-between rounded-lg border p-3 sm:col-span-2">

@@ -86,7 +86,7 @@ export function JobTab({
                 <p className="text-2xl font-semibold tabular-nums">{employee.salaryMonthly != null ? inr(employee.salaryMonthly) : "Not set"}</p>
               </div>
               {salaryStructures[0] ? (
-                <div className="rounded-lg border">
+                <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full text-sm">
                     <tbody>
                       <StructureRow label="Basic" value={salaryStructures[0].basicMonthly} />

@@ -57,7 +57,7 @@ export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean })
 
   return (
     <div className="space-y-6">
-      <div className="overflow-x-auto rounded-lg border bg-muted/20 p-6">
+      <div className="overflow-x-auto rounded-lg border bg-muted/20 p-6" aria-label="Organization chart" tabIndex={0}>
         <div className="mx-auto flex w-max min-w-full flex-col items-center gap-10">
           {roots.map((root) => (
             <OrgNode
@@ -98,25 +98,38 @@ function OrgNode({
 }) {
   const children = (childrenMap.get(node.id) ?? []).filter((c) => !visited.has(c.id));
 
+  const cardContent = (
+    <>
+      <UserAvatar name={node.name} className="mx-auto h-9 w-9" />
+      <p className="mt-1.5 truncate text-sm font-medium leading-tight">{node.name}</p>
+      <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">{node.designationTitle ?? "No designation"}</p>
+      {node.departmentName && (
+        <span className="mt-1.5 inline-block max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          {node.departmentName}
+        </span>
+      )}
+    </>
+  );
+  const cardClassName = cn(
+    "w-44 rounded-lg border bg-card p-3 text-center shadow-xs transition-colors",
+    canOpenProfile && "hover:border-primary/50 hover:shadow-md"
+  );
+
   return (
     <div className="flex flex-col items-center">
-      <button
-        onClick={() => canOpenProfile && navigate(`/app/employees/${node.id}`)}
-        className={cn(
-          "w-44 rounded-lg border bg-card p-3 text-center shadow-xs transition-colors",
-          canOpenProfile && "hover:border-primary/50 hover:shadow-md"
-        )}
-        title={`${node.name} · ${node.employeeCode}`}
-      >
-        <UserAvatar name={node.name} className="mx-auto h-9 w-9" />
-        <p className="mt-1.5 truncate text-sm font-medium leading-tight">{node.name}</p>
-        <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">{node.designationTitle ?? "No designation"}</p>
-        {node.departmentName && (
-          <span className="mt-1.5 inline-block max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-            {node.departmentName}
-          </span>
-        )}
-      </button>
+      {canOpenProfile ? (
+        <button
+          onClick={() => navigate(`/app/employees/${node.id}`)}
+          className={cardClassName}
+          title={`${node.name} · ${node.employeeCode}`}
+        >
+          {cardContent}
+        </button>
+      ) : (
+        <div className={cardClassName} title={`${node.name} · ${node.employeeCode}`}>
+          {cardContent}
+        </div>
+      )}
 
       {children.length > 0 && (
         <>

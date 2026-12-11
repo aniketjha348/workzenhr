@@ -26,11 +26,11 @@ export function TabActions({ title, canWrite, addLabel, onAdd }: { title: string
   );
 }
 
-export function EntityActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+export function EntityActions({ name, onEdit, onDelete }: { name?: string; onEdit: () => void; onDelete: () => void }) {
   return (
     <div className="flex shrink-0 gap-1">
-      <IconAction label="Edit" onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></IconAction>
-      <IconAction label="Delete" destructive onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></IconAction>
+      <IconAction label={name ? `Edit ${name}` : "Edit"} onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></IconAction>
+      <IconAction label={name ? `Delete ${name}` : "Delete"} destructive onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></IconAction>
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function IconAction({
       aria-label={label}
       className={cn(
         "rounded-md border bg-card p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground",
-        destructive && "hover:text-danger dark:hover:text-danger"
+        destructive && "hover:text-danger"
       )}
     >
       {children}

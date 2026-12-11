@@ -4,7 +4,6 @@
 // Extracted verbatim from `OrganizationPage.tsx` (behavior-preserving split).
 
 import { useState } from "react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -32,11 +31,13 @@ export function TeamDialog({
   const [departmentId, setDepartmentId] = useState(NONE);
   const [leadEmployeeId, setLeadEmployeeId] = useState(NONE);
   const [syncKey, setSyncKey] = useState("");
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
     setSyncKey(nextKey);
     if (open) {
+      setNameError(undefined);
       setName(initial?.name ?? "");
       setDescription(initial?.description ?? "");
       setDepartmentId(initial?.departmentId ?? NONE);
@@ -48,7 +49,8 @@ export function TeamDialog({
 
   function submit() {
     if (!name.trim()) {
-      toast.error("Team name is required.");
+      setNameError("Team name is required.");
+      document.getElementById("team-name")?.focus();
       return;
     }
     mutation.mutate({
@@ -71,8 +73,8 @@ export function TeamDialog({
       className="rounded-lg"
     >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Name" required controlId="team-name">
-            <Input id="team-name" aria-required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Platform Team" />
+          <Field label="Name" required error={nameError} controlId="team-name">
+            <Input id="team-name" aria-required value={name} onChange={(e) => { setName(e.target.value); setNameError(undefined); }} placeholder="e.g. Platform Team" />
           </Field>
           <Field label="Department" labelMode="labelledBy" labelId="team-department-label">
             {(ids) => (

@@ -4,7 +4,6 @@
 // Extracted verbatim from `OrganizationPage.tsx` (behavior-preserving split).
 
 import { useState } from "react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -30,11 +29,13 @@ export function DesignationDialog({
   const [departmentId, setDepartmentId] = useState(NONE);
   const [gradeId, setGradeId] = useState(NONE);
   const [syncKey, setSyncKey] = useState("");
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
     setSyncKey(nextKey);
     if (open) {
+      setNameError(undefined);
       setTitle(initial?.title ?? "");
       setLevel(initial?.level ?? "");
       setDepartmentId(initial?.departmentId ?? NONE);
@@ -46,7 +47,8 @@ export function DesignationDialog({
 
   function submit() {
     if (!title.trim()) {
-      toast.error("Title is required.");
+      setNameError("Title is required.");
+      document.getElementById("desig-title")?.focus();
       return;
     }
     mutation.mutate({
@@ -70,8 +72,8 @@ export function DesignationDialog({
       className="rounded-lg"
     >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Title" required controlId="desig-title">
-            <Input id="desig-title" aria-required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Senior Engineer" />
+          <Field label="Title" required error={nameError} controlId="desig-title">
+            <Input id="desig-title" aria-required value={title} onChange={(e) => { setTitle(e.target.value); setNameError(undefined); }} placeholder="e.g. Senior Engineer" />
           </Field>
           <Field label="Level" controlId="desig-level">
             <Input id="desig-level" value={level} onChange={(e) => setLevel(e.target.value)} placeholder="e.g. L4" />

@@ -58,6 +58,7 @@ export default function EmployeesPage() {
   const direction: "asc" | "desc" = directionParam === "desc" ? "desc" : "asc";
 
   const [searchInput, setSearchInput] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   // Pattern A (deferred server search): typing updates `searchInput` urgently
   // (input itself), while the settled/deferred value drives the query — so a
@@ -164,6 +165,8 @@ export default function EmployeesPage() {
   });
 
   async function exportCsv() {
+    if (exporting) return;
+    setExporting(true);
     try {
       const params = new URLSearchParams();
       if (deferredSearch) params.set("search", deferredSearch);
@@ -174,6 +177,8 @@ export default function EmployeesPage() {
       toast.success("Export downloaded");
     } catch (err) {
       toast.error((err as Error).message);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -200,7 +205,7 @@ export default function EmployeesPage() {
                 <Upload className="mr-1.5 h-4 w-4" /> Import CSV
               </Button>
             )}
-            <Button variant="outline" onClick={exportCsv}>
+            <Button variant="outline" onClick={exportCsv} disabled={exporting} aria-busy={exporting || undefined}>
               <Download className="mr-1.5 h-4 w-4" /> Export CSV
             </Button>
             {canWrite && (
@@ -222,6 +227,15 @@ export default function EmployeesPage() {
         departments={org.data?.departments ?? []}
         onFilterChange={writeParams}
       />
+
+      {org.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Couldn&apos;t load departments.{" "}
+          <button type="button" className="underline" onClick={() => void org.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
 
       {query.isError ? (
         <InlineErrorMessage message={query.error.message} onRetry={handleRetry} />

@@ -64,6 +64,7 @@ function StatusActionForm({
 }) {
   const qc = useQueryClient();
   const [exitDate, setExitDate] = useState(todayStr());
+  const [exitDateError, setExitDateError] = useState<string | undefined>(undefined);
   const cfg = CONFIG[action];
   const onClose = () => onOpenChange(false);
 
@@ -89,7 +90,8 @@ function StatusActionForm({
 
   function submit() {
     if (action === "exit" && !exitDate) {
-      toast.error("Choose an exit date.");
+      setExitDateError("Choose an exit date.");
+      document.getElementById("status-exit-date")?.focus();
       return;
     }
     mutation.mutate();
@@ -112,8 +114,8 @@ function StatusActionForm({
       }
     >
       {action === "exit" && (
-        <Field label="Exit date" required controlId="status-exit-date">
-          <Input id="status-exit-date" aria-required type="date" value={exitDate} onChange={(e) => setExitDate(e.target.value)} />
+        <Field label="Exit date" required error={exitDateError} controlId="status-exit-date">
+          <Input id="status-exit-date" aria-required type="date" value={exitDate} onChange={(e) => { setExitDate(e.target.value); setExitDateError(undefined); }} />
         </Field>
       )}
     </FormDialog>

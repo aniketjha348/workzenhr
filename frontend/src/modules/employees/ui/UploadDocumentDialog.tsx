@@ -14,6 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { MutButton } from "@/components/shared/MutButton";
+import { Field } from "@/components/shared/Field";
 import { api } from "@/shared/middleware/client-api.client";
 import { statusLabel } from "@/shared/utils/format";
 
@@ -39,6 +40,18 @@ export function UploadDocumentDialog({
   const [visibility, setVisibility] = useState("HR");
   const [expiresAt, setExpiresAt] = useState("");
   const [wasOpen, setWasOpen] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   if (open && !wasOpen) {
     // Render-phase reset when the dialog opens (avoids cascading effect renders)
@@ -48,6 +61,7 @@ export function UploadDocumentDialog({
     setCategory("OTHER");
     setVisibility("HR");
     setExpiresAt("");
+    setErrors({});
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
@@ -80,23 +94,21 @@ export function UploadDocumentDialog({
           <DialogDescription>Attach a file to this employee. Maximum size 5 MB.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div>
-            <Label htmlFor="doc-file" className="text-xs text-muted-foreground">File *</Label>
+          <Field label="File" required error={errors.file} controlId="doc-file">
             <Input id="doc-file"
               type="file"
-              className="mt-1"
               accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"
               onChange={(e) => {
                 const f = e.target.files?.[0] ?? null;
                 setFile(f);
+                clearError("file");
                 if (f && !name) setName(f.name.replace(/\.[^.]+$/, ""));
               }}
             />
-          </div>
-          <div>
-            <Label htmlFor="doc-display-name" className="text-xs text-muted-foreground">Display name *</Label>
-            <Input id="doc-display-name" className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Offer letter 2026" />
-          </div>
+          </Field>
+          <Field label="Display name" required error={errors.name} controlId="doc-display-name">
+            <Input id="doc-display-name" value={name} onChange={(e) => { setName(e.target.value); clearError("name"); }} placeholder="e.g. Offer letter 2026" />
+          </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label id="doc-category-label" className="text-xs text-muted-foreground">Category</Label>
@@ -132,11 +144,11 @@ export function UploadDocumentDialog({
             loading={mutation.isPending}
             onClick={() => {
               if (!file) {
-                toast.error("Choose a file to upload.");
+                fail("file", "Choose a file to upload.", "doc-file");
                 return;
               }
               if (!name.trim()) {
-                toast.error("Give the document a name.");
+                fail("name", "Give the document a name.", "doc-display-name");
                 return;
               }
               mutation.mutate();

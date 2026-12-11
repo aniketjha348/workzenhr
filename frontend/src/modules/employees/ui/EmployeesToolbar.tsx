@@ -4,6 +4,7 @@
 // Split from EmployeesPage.tsx (behavior-preserving).
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { DepartmentDTO } from "@/modules/employees/types";
 
 const STATUS_OPTIONS = [
@@ -35,13 +36,16 @@ export function EmployeesToolbar({
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Input
-        value={searchInput}
-        onChange={(e) => onSearchChange(e.target.value)}
-        placeholder="Search name, email or code…"
-        className="h-9 bg-card"
-        aria-label="Search employees"
-      />
+      <div className="space-y-1.5">
+        <Label htmlFor="emp-search">Search employees</Label>
+        <Input
+          id="emp-search"
+          value={searchInput}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search name, email or code…"
+          className="h-9 bg-card"
+        />
+      </div>
       {canReadOrg && (
         <FilterSelect
           label="Department"

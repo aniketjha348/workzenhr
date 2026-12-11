@@ -27,7 +27,7 @@ const gradeRowKey = (g: GradeDTO) => g.id;
 
 export function OrganizationTabs({
   departments, departmentTree, designations, grades, teams, locations, isLoading, canWrite,
-  designationColumns, canOpenProfile,
+  designationColumns, canOpenProfile, canReadEmployees,
   onAddDepartment, onEditDepartment, onDeleteDepartment,
   onAddDesignation,
   onAddGrade, onEditGrade, onDeleteGrade,
@@ -44,6 +44,7 @@ export function OrganizationTabs({
   canWrite: boolean;
   designationColumns: Column<DesignationDTO>[];
   canOpenProfile: boolean;
+  canReadEmployees?: boolean;
   onAddDepartment: () => void;
   onEditDepartment: (department: DepartmentDTO) => void;
   onDeleteDepartment: (department: DepartmentDTO) => void;
@@ -71,7 +72,7 @@ export function OrganizationTabs({
           className: "w-20",
           render: (g: GradeDTO) => (
             <div className="flex justify-end">
-              <EntityActions onEdit={() => onEditGrade(g)} onDelete={() => onDeleteGrade(g)} />
+              <EntityActions name={g.name} onEdit={() => onEditGrade(g)} onDelete={() => onDeleteGrade(g)} />
             </div>
           ),
         } as Column<GradeDTO>]
@@ -85,7 +86,7 @@ export function OrganizationTabs({
         <TabsTrigger value="grades">Grades</TabsTrigger>
         <TabsTrigger value="teams">Teams</TabsTrigger>
         <TabsTrigger value="locations">Locations</TabsTrigger>
-        <TabsTrigger value="custom-fields">Custom fields</TabsTrigger>
+        {canReadEmployees !== false && <TabsTrigger value="custom-fields">Custom fields</TabsTrigger>}
         <TabsTrigger value="chart">Org chart</TabsTrigger>
       </TabsList>
 
@@ -142,7 +143,7 @@ export function OrganizationTabs({
                       {d.parentName && <p className="mt-0.5 text-xs text-muted-foreground">Under {d.parentName}</p>}
                       {d.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{d.location}</p>}
                     </div>
-                    {canWrite && <EntityActions onEdit={() => onEditDepartment(d)} onDelete={() => onDeleteDepartment(d)} />}
+                    {canWrite && <EntityActions name={d.name} onEdit={() => onEditDepartment(d)} onDelete={() => onDeleteDepartment(d)} />}
                   </div>
                   {d.description && <p className="line-clamp-2 text-xs text-muted-foreground">{d.description}</p>}
                   <div className="flex items-center justify-between border-t pt-3">
@@ -223,7 +224,7 @@ export function OrganizationTabs({
                       <p className="truncate text-sm font-semibold">{t.name}</p>
                       {t.departmentName && <Badge variant="secondary" className="mt-1 text-xs">{t.departmentName}</Badge>}
                     </div>
-                    {canWrite && <EntityActions onEdit={() => onEditTeam(t)} onDelete={() => onDeleteTeam(t)} />}
+                    {canWrite && <EntityActions name={t.name} onEdit={() => onEditTeam(t)} onDelete={() => onDeleteTeam(t)} />}
                   </div>
                   {t.description && <p className="line-clamp-2 text-xs text-muted-foreground">{t.description}</p>}
                   <div className="flex items-center gap-2 border-t pt-3">
@@ -266,7 +267,7 @@ export function OrganizationTabs({
                       </p>
                       {l.city && <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{l.city}</p>}
                     </div>
-                    {canWrite && <EntityActions onEdit={() => onEditLocation(l)} onDelete={() => onDeleteLocation(l)} />}
+                    {canWrite && <EntityActions name={l.name} onEdit={() => onEditLocation(l)} onDelete={() => onDeleteLocation(l)} />}
                   </div>
                   {l.address && <p className="text-xs text-muted-foreground">{l.address}</p>}
                   {l.isHQ && (
@@ -281,9 +282,11 @@ export function OrganizationTabs({
         )}
       </TabsContent>
 
-      <TabsContent value="custom-fields" className="mt-4">
-        <CustomFieldsDefsAdmin />
-      </TabsContent>
+      {canReadEmployees !== false && (
+        <TabsContent value="custom-fields" className="mt-4">
+          <CustomFieldsDefsAdmin />
+        </TabsContent>
+      )}
 
       <TabsContent value="chart" className="mt-4">
         <OrgChartSection canOpenProfile={canOpenProfile} />

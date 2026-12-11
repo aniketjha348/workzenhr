@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PayslipModal } from "@/modules/payroll/ui/PayslipModal";
@@ -29,7 +30,7 @@ export function PayslipsCard({ payslips }: { payslips: PayslipDTO[] }) {
       </CardHeader>
       <CardContent>
         {payslips.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">No payslips processed for you yet.</p>
+          <EmptyState title="No payslips processed for you yet." className="py-6" />
         ) : (
           <ul className="divide-y">
             {payslips.map((p) => (
@@ -39,7 +40,7 @@ export function PayslipsCard({ payslips }: { payslips: PayslipDTO[] }) {
                   <p className="text-xs text-muted-foreground">Net {inr(p.net)}</p>
                 </div>
                 <StatusBadge value={p.runStatus ?? undefined} />
-                <Button size="sm" variant="outline" onClick={() => setViewing(p)}>
+                <Button size="sm" variant="outline" aria-label={`View payslip ${periodLabel(p.periodMonth, p.periodYear)}`} onClick={() => setViewing(p)}>
                   <Eye className="mr-1.5 h-3.5 w-3.5" /> View
                 </Button>
               </li>

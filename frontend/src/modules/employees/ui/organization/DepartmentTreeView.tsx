@@ -64,7 +64,7 @@ function TreeRow({
           <span className="truncate text-sm font-medium">{node.name}</span>
           {node.headName && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <UserAvatar name={node.headName} className="h-5 w-5 text-[10px]" />
+              <UserAvatar name={node.headName} className="h-5 w-5 text-2xs" />
               {node.headName}
             </span>
           )}
@@ -80,6 +80,7 @@ function TreeRow({
         </div>
         {canWrite && (
           <EntityActions
+            name={node.name}
             onEdit={() => onEditDepartment(dto)}
             onDelete={() => onDeleteDepartment(dto)}
           />

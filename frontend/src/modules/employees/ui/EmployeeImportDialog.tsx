@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api } from "@/shared/middleware/client-api.client";
 
 const IMPORT_HEADERS = ["firstName", "lastName", "email", "phone", "department", "designation", "joiningDate", "employmentType"];
@@ -102,7 +103,7 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
                   {result.failed.map((f) => (
                     <li key={f.row} className="flex gap-2 px-3 py-2">
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">row {f.row}</span>
-                      <span className="min-w-0 text-danger dark:text-danger">{f.error}</span>
+                      <span className="min-w-0 text-danger">{f.error}</span>
                     </li>
                   ))}
                 </ul>
@@ -136,12 +137,15 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
                   Only firstName, lastName and joiningDate are required. Max 2 MB per file.
                 </p>
               </div>
-              <Input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                aria-label="Choose CSV file"
-              />
+              <div className="space-y-1.5">
+                <Label htmlFor={`emp-import-file`}>Choose CSV file</Label>
+                <Input
+                  id="emp-import-file"
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

@@ -4,7 +4,6 @@
 // Extracted verbatim from `OrganizationPage.tsx` (behavior-preserving split).
 
 import { useState } from "react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -37,11 +36,13 @@ export function DepartmentDialog({
   const [headEmployeeId, setHeadEmployeeId] = useState(NONE);
   const [parentId, setParentId] = useState(NONE);
   const [syncKey, setSyncKey] = useState("");
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
     setSyncKey(nextKey);
     if (open) {
+      setNameError(undefined);
       setName(initial?.name ?? "");
       setDescription(initial?.description ?? "");
       setLocation(initial?.location ?? "");
@@ -59,7 +60,8 @@ export function DepartmentDialog({
 
   function submit() {
     if (!name.trim()) {
-      toast.error("Department name is required.");
+      setNameError("Department name is required.");
+      document.getElementById("dept-name")?.focus();
       return;
     }
     mutation.mutate({
@@ -84,8 +86,8 @@ export function DepartmentDialog({
       className="rounded-lg"
     >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Name" required controlId="dept-name">
-            <Input id="dept-name" aria-required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Engineering" />
+          <Field label="Name" required error={nameError} controlId="dept-name">
+            <Input id="dept-name" aria-required value={name} onChange={(e) => { setName(e.target.value); setNameError(undefined); }} placeholder="e.g. Engineering" />
           </Field>
           <Field label="Location" controlId="dept-location">
             <Input id="dept-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Mumbai" />

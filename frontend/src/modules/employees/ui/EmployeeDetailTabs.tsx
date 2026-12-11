@@ -13,6 +13,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, fmtDateTime, statusLabel } from "@/shared/utils/format";
 import { DefRow } from "./EmployeeDetailBits";
@@ -137,7 +138,7 @@ export function HistoryTab({ events, employeeId }: { events: EmployeeEventDTO[];
         <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Timeline</CardTitle></CardHeader>
         <CardContent className="pt-0">
           {events.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No events recorded yet.</p>
+            <EmptyState title="No events recorded yet." className="py-6" />
           ) : (
             <ol>
               {events.map((e, i) => {
@@ -145,7 +146,7 @@ export function HistoryTab({ events, employeeId }: { events: EmployeeEventDTO[];
                 return (
                   <li key={e.id} className="relative pb-6 pl-11 last:pb-0">
                     {i !== events.length - 1 && <span className="absolute bottom-0 left-[15px] top-9 w-px bg-border" />}
-                    <span className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border bg-card">
+                    <span aria-hidden="true" className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border bg-card">
                       <Icon className="h-3.5 w-3.5 text-primary" />
                     </span>
                     <div>

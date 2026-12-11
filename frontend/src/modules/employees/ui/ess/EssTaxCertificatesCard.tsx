@@ -6,6 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,10 +16,11 @@ import { fmtDate } from "@/shared/utils/format";
 import type { TaxCertificateDTO } from "@/modules/payroll/types";
 
 
-export function TaxCertificatesCard() {
+export function TaxCertificatesCard({ enabled = true }: { enabled?: boolean }) {
   const certsQ = useQuery({
     queryKey: ["ess", "tax-certificates"],
     queryFn: () => api.get<{ rows: TaxCertificateDTO[] }>("/api/v1/tenant/payroll/tax-certificates/mine"),
+    enabled,
   });
   const rows = certsQ.data?.rows ?? [];
 
@@ -36,7 +38,7 @@ export function TaxCertificatesCard() {
         ) : certsQ.isError ? (
           <InlineErrorMessage message={certsQ.error instanceof ApiClientError ? certsQ.error.message : "Could not load certificates."} onRetry={() => void certsQ.refetch()} />
         ) : rows.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">No tax certificate published for you yet.</p>
+          <EmptyState title="No tax certificate published for you yet." className="py-6" />
         ) : (
           <ul className="divide-y">
             {rows.map((c) => (
@@ -53,6 +55,7 @@ export function TaxCertificatesCard() {
                 <Button
                   size="sm"
                   variant="outline"
+                  aria-label={`Download ${c.formLabel} FY ${c.financialYear} PDF`}
                   onClick={() =>
                     void api
                       .download(`/api/v1/tenant/payroll/tax-certificates/${c.id}/download`, c.fileName)

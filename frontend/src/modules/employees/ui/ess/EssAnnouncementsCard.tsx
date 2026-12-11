@@ -5,6 +5,7 @@
 
 import { useMemo } from "react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { navigate } from "@/components/layout/router.client";
 import { timeAgo } from "@/shared/utils/format";
@@ -23,7 +24,7 @@ export function AnnouncementsCard({ announcements }: { announcements: Announceme
       </CardHeader>
       <CardContent>
         {top3.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">No announcements published yet.</p>
+          <EmptyState title="No announcements published yet." className="py-6" />
         ) : (
           <ul className="space-y-4">
             {top3.map((a) => (

@@ -2,7 +2,6 @@
 
 // Organization — grade/band create/edit dialog (kind `grades`, V15).
 import { useState } from "react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/Field";
@@ -21,6 +20,18 @@ export function GradeDialog({
   const [level, setLevel] = useState("");
   const [description, setDescription] = useState("");
   const [syncKey, setSyncKey] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -29,6 +40,7 @@ export function GradeDialog({
       setName(initial?.name ?? "");
       setLevel(initial?.level != null ? String(initial.level) : "");
       setDescription(initial?.description ?? "");
+      setErrors({});
     }
   }
 
@@ -36,14 +48,14 @@ export function GradeDialog({
 
   function submit() {
     if (!name.trim()) {
-      toast.error("Grade name is required.");
+      fail("name", "Grade name is required.", "grade-name");
       return;
     }
     let levelValue: number | null = null;
     if (level.trim() !== "") {
       levelValue = Number(level);
       if (!Number.isInteger(levelValue) || levelValue < 0) {
-        toast.error("Grade level must be a whole number, 0 or more.");
+        fail("level", "Grade level must be a whole number, 0 or more.", "grade-level");
         return;
       }
     }
@@ -66,11 +78,11 @@ export function GradeDialog({
       className="rounded-lg"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Name" required controlId="grade-name">
-          <Input id="grade-name" aria-required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. G3" />
+        <Field label="Name" required error={errors.name} controlId="grade-name">
+          <Input id="grade-name" aria-required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); clearError("name"); }} placeholder="e.g. G3" />
         </Field>
-        <Field label="Level" hint="Ordering number, 0 or more" controlId="grade-level">
-          <Input id="grade-level" type="number" min={0} step={1} inputMode="numeric" value={level} onChange={(e) => setLevel(e.target.value)} placeholder="e.g. 3" />
+        <Field label="Level" hint="Ordering number, 0 or more" error={errors.level} controlId="grade-level">
+          <Input id="grade-level" type="number" min={0} step={1} inputMode="numeric" value={level} onChange={(e) => { setLevel(e.target.value); clearError("level"); }} placeholder="e.g. 3" />
         </Field>
         <Field label="Description" className="sm:col-span-2" controlId="grade-description">
           <Textarea id="grade-description" className="min-h-16" maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What does this grade cover?" />

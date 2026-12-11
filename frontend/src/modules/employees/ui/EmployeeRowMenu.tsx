@@ -72,7 +72,7 @@ export function RowMenu({
             {employee.employmentStatus !== "EXITED" && (
               <>
                 <DropdownMenuItem onClick={() => onStatus("deactivate")}>Deactivate login</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onStatus("exit")} className="text-danger focus:text-danger dark:text-danger">
+                <DropdownMenuItem onClick={() => onStatus("exit")} className="text-danger focus:text-danger">
                   Record exit
                 </DropdownMenuItem>
               </>

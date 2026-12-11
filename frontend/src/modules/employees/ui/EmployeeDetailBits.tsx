@@ -21,7 +21,7 @@ export function DefRow({ label, children }: { label: string; children: React.Rea
   return (
     <div className="flex items-center justify-between gap-4 border-b py-2.5 text-sm last:border-0">
       <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate text-right font-medium">{children}</dd>
+      <dd className="min-w-0 break-words text-right font-medium">{children}</dd>
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function StatusMenu({ employmentStatus, onAction }: { employmentStatus: s
         {employmentStatus !== "EXITED" && (
           <>
             <DropdownMenuItem onClick={() => onAction("deactivate")}>Deactivate login</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onAction("exit")} className="text-danger focus:text-danger dark:text-danger">
+            <DropdownMenuItem onClick={() => onAction("exit")} className="text-danger focus:text-danger">
               Record exit
             </DropdownMenuItem>
           </>

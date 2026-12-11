@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, FolderLock, UserRound } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { RestrictedState } from "@/components/shared/RestrictedState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { ApiClientError, api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
@@ -52,9 +53,11 @@ export default function EssPage() {
   const attendanceOn = features.attendance !== false;
   const leaveOn = features.leave !== false;
 
+  const canAccessEss = hasPerm(permissions, "ess:access");
   const ess = useQuery({
     queryKey: ["tenant", "ess"],
     queryFn: () => api.get<EssDTO>("/api/v1/tenant/ess"),
+    enabled: canAccessEss,
   });
   const refetchEss = ess.refetch;
   const handleRetry = useCallback(() => {
@@ -68,6 +71,10 @@ export default function EssPage() {
   const todayLabel = new Date().toLocaleDateString("en-IN", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
   });
+
+  if (!canAccessEss) {
+    return <RestrictedState what="use employee self-service" />;
+  }
 
   if (ess.isError) {
     const noProfile = ess.error instanceof ApiClientError && ess.error.code === "NO_EMPLOYEE_PROFILE";
@@ -123,11 +130,11 @@ export default function EssPage() {
         {data ? <PayslipsCard payslips={data.payslips} /> : <CardSkeleton />}
       </div>
 
-      <TaxCertificatesCard />
+      <TaxCertificatesCard enabled={canAccessEss} />
 
-      <TaxDeclarationsCard employeeId={profile?.employeeId ?? null} />
+      <TaxDeclarationsCard employeeId={profile?.employeeId ?? null} enabled={canAccessEss} />
 
-      <FbpCard employeeId={profile?.employeeId ?? null} />
+      <FbpCard employeeId={profile?.employeeId ?? null} employeeIdKnown={!!ess.data} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data ? <AnnouncementsCard announcements={data.announcements} /> : <CardSkeleton />}
