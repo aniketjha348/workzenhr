@@ -56,11 +56,14 @@ export function MembersSection({
           {
             key: "actions",
             header: "",
-            render: (m) => (
-              <Button variant="outline" size="sm" onClick={() => onChangeRole(m)}>
-                <UserCog className="mr-1.5 h-3.5 w-3.5" /> Change role
-              </Button>
-            ),
+            render: (m) =>
+              m.role === "OWNER" ? (
+                <span className="text-xs font-medium text-muted-foreground">Owner</span>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => onChangeRole(m)}>
+                  <UserCog className="mr-1.5 h-3.5 w-3.5" /> Change role
+                </Button>
+              ),
           },
         ]}
         rows={members}

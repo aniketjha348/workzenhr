@@ -74,6 +74,12 @@
   --neutral-foreground: oklch(0.985 0 0);
   --neutral-subtle: oklch(0.968 0.003 247.896);
 
+  /* Login brand panel: constant dark surface in both themes. White on
+     --neutral-subtle is ~1.1:1 in light; --foreground flips per theme, so
+     this pair is literal on purpose. */
+  --brand-panel: oklch(0.208 0.014 254.604);
+  --brand-panel-foreground: oklch(0.985 0 0);
+
   /* ---------- Surfaces + elevation ----------
      One card elevation and one popover/modal elevation; no ad-hoc dropshadows. */
   --surface-raised: oklch(1 0 0);

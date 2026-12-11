@@ -7,6 +7,16 @@ export const PLATFORM_ROLE_RANK: Record<string, number> = {
   SUPPORT: 1,
 };
 
+export function platformRank(role: string | null | undefined): number {
+  return role ? (PLATFORM_ROLE_RANK[role] ?? 0) : 0;
+}
+
+/** Client mirror of server PlatformActorResolver.roleSatisfies. UX only. */
+export function hasPlatformRank(role: string | null | undefined, minRole: string): boolean {
+  const rank = platformRank(role);
+  return rank > 0 && rank >= platformRank(minRole);
+}
+
 export function resolvePermissions(role: string, customPermissions?: string[] | null): string[] {
   if (role === "OWNER" || role === "SUPER_ADMIN") return ["*"];
   if (role === "CUSTOM") {

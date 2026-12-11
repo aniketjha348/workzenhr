@@ -8,6 +8,8 @@ import { Bell } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { Link, navigate } from "@/components/layout/router.client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 import { timeAgo } from "@/shared/utils/format";
 import { useNotificationStream } from "@/hooks/use-notification-stream";
@@ -16,7 +18,7 @@ import type { NotificationDTO } from "@/modules/notifications/types";
 export function NotificationBell() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const { data } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api.get<{ rows: NotificationDTO[]; unread: number }>("/api/v1/tenant/notifications?limit=12"),
     // 30s polling from every logged-in user is ~3.3k req/s at 100k users —
@@ -49,7 +51,7 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="relative flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-sm:h-11 max-sm:w-11" aria-label="Notifications">
+        <button className="relative flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-sm:h-11 max-sm:w-11" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
           <Bell className="h-4 w-4" />
           {unread > 0 && (
             <span
@@ -83,8 +85,19 @@ export function NotificationBell() {
           </Link>
         </div>
         <div className="max-h-80 overflow-y-auto">
-          {(data?.rows ?? []).length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">You are all caught up.</p>}
-          {(data?.rows ?? []).map((n) => (
+          {isLoading ? (
+            <div className="space-y-2 p-3" aria-hidden="true">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : error ? (
+            <div className="p-3">
+              <InlineErrorMessage message={(error as Error).message} onRetry={() => void refetch()} />
+            </div>
+          ) : (data?.rows ?? []).length === 0 ? (
+            <p className="px-3 py-8 text-center text-sm text-muted-foreground">You are all caught up.</p>
+          ) : null}
+          {!isLoading && !error && (data?.rows ?? []).map((n) => (
             <button
               key={n.id}
               onClick={() => {

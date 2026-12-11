@@ -94,6 +94,8 @@ describe("design tokens (A1)", () => {
       /--color-accent:\s*var\(--accent\)/,
       /--shadow-card:\s*var\(--shadow-card-raw\)/,
       /--shadow-modal:\s*var\(--shadow-modal-raw\)/,
+      /--color-brand-panel:\s*var\(--brand-panel\)/,
+      /--color-brand-panel-foreground:\s*var\(--brand-panel-foreground\)/,
     ];
     for (const mapping of mappings) {
       expect(mapping.test(themeInline)).toBe(true);
@@ -102,5 +104,10 @@ describe("design tokens (A1)", () => {
 
   test("--text-mono carries a line-height companion token", () => {
     expect(definesToken(combinedCss, "--text-mono--line-height")).toBe(true);
+  });
+
+  test("G-01: constant-dark --brand-panel pair defined in tokens.css :root", () => {
+    expect(definesToken(tokensCss, "--brand-panel")).toBe(true);
+    expect(definesToken(tokensCss, "--brand-panel-foreground")).toBe(true);
   });
 });

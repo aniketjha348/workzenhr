@@ -15,6 +15,9 @@ export function TaxDeclarationsSection({
   form: OrganizationForm;
   setForm: Dispatch<SetStateAction<OrganizationForm>>;
 }) {
+  const taxLockInvalid =
+    form.taxDeclarationLockDayMonth.trim() !== "" &&
+    !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(form.taxDeclarationLockDayMonth.trim());
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
@@ -30,8 +33,15 @@ export function TaxDeclarationsSection({
           onChange={(e) => setForm((f) => ({ ...f, taxDeclarationLockDayMonth: e.target.value }))}
           placeholder="e.g. 01-31"
           maxLength={5}
+          aria-invalid={taxLockInvalid || undefined}
+          aria-describedby={taxLockInvalid ? "org-settings-tax-lock-hint org-settings-tax-lock-error" : "org-settings-tax-lock-hint"}
         />
-        <p className="text-xs text-muted-foreground">
+        {taxLockInvalid && (
+          <p id="org-settings-tax-lock-error" className="text-xs text-danger">
+            Use MM-DD, e.g. 01-31.
+          </p>
+        )}
+        <p id="org-settings-tax-lock-hint" className="text-xs text-muted-foreground">
           Month-day in the financial year&apos;s end year — e.g. 01-31 locks FY 2026-27 declarations on 31 Jan 2027.
           Employees can no longer edit or submit after that date. Leave blank for no lock.
         </p>

@@ -28,7 +28,8 @@ export function OrganizationProfileSection({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="org-settings-name">Organization name</Label>
-          <Input id="org-settings-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+          <Input id="org-settings-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} aria-describedby="org-settings-name-hint" />
+          <p id="org-settings-name-hint" className="text-xs text-muted-foreground">Organization name needs at least 2 characters.</p>
         </div>
         <div className="space-y-1.5">
           <Label id="org-settings-industry-label">Industry</Label>

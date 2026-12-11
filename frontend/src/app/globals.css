@@ -41,6 +41,8 @@
   --color-neutral: var(--neutral);
   --color-neutral-foreground: var(--neutral-foreground);
   --color-neutral-subtle: var(--neutral-subtle);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-panel-foreground: var(--brand-panel-foreground);
   /* Surfaces + elevation */
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);

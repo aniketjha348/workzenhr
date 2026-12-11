@@ -17,6 +17,7 @@ import { MutButton } from "@/components/shared/MutButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 import { TenantDetailTabs, periodLabel } from "./TenantDetailTabs";
 import { TenantDetailDialogs } from "./TenantDetailDialogs";
 import type { TenantLifecycleAction } from "./TenantDetailDialogs";
@@ -43,6 +44,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
     queryKey: ["platform", "tenant", tenantId],
     queryFn: () => api.get<TenantDetailPayload>(`/api/v1/platform/tenants/${tenantId}`),
   });
+  const baseDomain = useTenantBaseDomain();
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["platform", "tenant", tenantId] });
@@ -163,7 +165,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
     <>
       <PageHeader
         title={tenant?.name ?? "Organization"}
-        description={tenant ? `${tenant.slug}.workzenhr.example · Owner ${tenant.ownerName} (${tenant.ownerEmail})` : undefined}
+        description={tenant ? `${tenantAddress(tenant.slug, baseDomain)} · Owner ${tenant.ownerName} (${tenant.ownerEmail})` : undefined}
         backTo="/admin/tenants"
         actions={actionButtons}
       />
@@ -184,6 +186,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
           paymentColumns={paymentColumns}
           paymentPreviewColumns={paymentPreviewColumns}
           previewPayments={previewPayments}
+          baseDomain={baseDomain}
         />
       )}
 

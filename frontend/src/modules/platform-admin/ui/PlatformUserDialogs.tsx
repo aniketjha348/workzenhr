@@ -8,6 +8,7 @@ import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import type { PlatformUserDTO } from "@/modules/platform-admin/types";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,11 @@ const ROLE_OPTIONS = [
 ];
 
 const CREATE_ROLES = ROLE_OPTIONS.filter((r) => r.value !== "SUPER_ADMIN");
+
+/** SUPER_ADMIN is only offered when the actor themselves holds it (P3). */
+export function roleOptionsForActor(actorRole?: string | null) {
+  return actorRole === "SUPER_ADMIN" ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => r.value !== "SUPER_ADMIN");
+}
 
 // ---------- Create platform user ----------
 
@@ -108,8 +114,11 @@ export function CreateUserDialog({
 
 // ---------- Change role ----------
 
-export function ChangeRoleDialog({ user, onClose, onSaved }: { user: PlatformUserDTO | null; onClose: () => void; onSaved: () => void }) {
+export function ChangeRoleDialog({ user, actorRole, onClose, onSaved }: { user: PlatformUserDTO | null; actorRole?: string | null; onClose: () => void; onSaved: () => void }) {
   const [role, setRole] = useState(user?.role ?? "SUPPORT");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const roleOptions = roleOptionsForActor(actorRole);
+  const targetLabel = roleOptions.find((r) => r.value === role)?.label ?? role.replace("_", " ");
 
   const saveMutation = useMutation({
     mutationFn: () => api.patch<{ user: PlatformUserDTO }>(`/api/v1/platform/users/${user!.id}`, { role }),
@@ -122,6 +131,7 @@ export function ChangeRoleDialog({ user, onClose, onSaved }: { user: PlatformUse
   });
 
   return (
+    <>
     <Dialog open={!!user} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md rounded-lg">
         <DialogHeader>
@@ -135,7 +145,7 @@ export function ChangeRoleDialog({ user, onClose, onSaved }: { user: PlatformUse
               <SelectValue placeholder="Choose a role" />
             </SelectTrigger>
             <SelectContent>
-              {ROLE_OPTIONS.map((r) => (
+              {roleOptions.map((r) => (
                 <SelectItem key={r.value} value={r.value}>
                   {r.label}
                 </SelectItem>
@@ -147,12 +157,23 @@ export function ChangeRoleDialog({ user, onClose, onSaved }: { user: PlatformUse
           <Button variant="outline" onClick={onClose} disabled={saveMutation.isPending}>
             Cancel
           </Button>
-          <MutButton loading={saveMutation.isPending} disabled={!user || role === user.role} onClick={() => saveMutation.mutate()}>
+          <MutButton loading={saveMutation.isPending} disabled={!user || role === user.role} onClick={() => setConfirmOpen(true)}>
             Save role
           </MutButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <ConfirmDialog
+      open={confirmOpen && !!user}
+      onOpenChange={(o) => !o && setConfirmOpen(false)}
+      title="Change role?"
+      description={`${user?.name ?? ""} will become ${targetLabel} (${role}). Their console access changes immediately.`}
+      confirmLabel="Change role"
+      onConfirm={async () => {
+        await saveMutation.mutateAsync();
+      }}
+    />
+    </>
   );
 }
 

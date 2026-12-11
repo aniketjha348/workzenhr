@@ -28,9 +28,15 @@ export function ChangeRoleDialog({
 }) {
   const qc = useQueryClient();
   const assignableDefaults = defaults.filter((d) => d.role !== "OWNER");
-  const [selection, setSelection] = useState<string>(
-    member.role === "CUSTOM" && member.customRoleId ? `custom:${member.customRoleId}` : `default:${member.role}`
-  );
+  const [selection, setSelection] = useState<string>(() => {
+    const current =
+      member.role === "CUSTOM" && member.customRoleId ? `custom:${member.customRoleId}` : `default:${member.role}`;
+    const options = [
+      ...assignableDefaults.map((d) => `default:${d.role}`),
+      ...custom.map((c) => `custom:${c.id}`),
+    ];
+    return options.includes(current) ? current : (options[0] ?? "");
+  });
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -91,7 +97,7 @@ export function ChangeRoleDialog({
         </RadioGroup>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <MutButton loading={mutation.isPending} onClick={() => mutation.mutate()}>Assign role</MutButton>
+          <MutButton loading={mutation.isPending} disabled={!selection} onClick={() => mutation.mutate()}>Assign role</MutButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

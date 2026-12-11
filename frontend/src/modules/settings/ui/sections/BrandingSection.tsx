@@ -26,6 +26,7 @@ export function BrandingSection({
   effectiveColor: string;
   orgName: string;
 }) {
+  const customColorInvalid = customColor.trim() !== "" && !/^#[0-9a-fA-F]{6}$/.test(customColor.trim());
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
@@ -78,7 +79,15 @@ export function BrandingSection({
               placeholder="#0ea5e9"
               className="h-8 w-28 font-mono text-xs"
               aria-label="Custom brand color"
+              aria-invalid={customColorInvalid || undefined}
+              aria-describedby="org-settings-custom-color-hint"
             />
+            <p
+              id="org-settings-custom-color-hint"
+              className={customColorInvalid ? "w-full text-xs text-danger" : "w-full text-xs text-muted-foreground"}
+            >
+              6-digit hex, e.g. #0ea5e9
+            </p>
           </div>
         </div>
       </div>

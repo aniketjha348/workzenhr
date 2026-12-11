@@ -2,7 +2,7 @@
 
 // Platform console dashboard — KPIs, growth + plan mix charts, recent tenants,
 // recent platform activity and the latest demo requests.
-import { lazy, Suspense, useCallback } from "react";
+import { lazy, Suspense, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 // Recharts loads lazily with the first chart render; KPIs paint first.
@@ -29,6 +29,8 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TenantLogoChip } from "./TenantLogoChip";
+import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -60,39 +62,6 @@ function monthLabel(month: string): string {
   return MONTH_LABELS[idx] ?? month;
 }
 
-/** Small square logo chip in the tenant's brand color. */
-function TenantLogoChip({ logoText, name, brandColor }: { logoText: string | null; name: string; brandColor: string }) {
-  const label = logoText || name.slice(0, 2).toUpperCase();
-  return (
-    <span
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
-      style={{ backgroundColor: brandColor || "#059669" }}
-    >
-      {label}
-    </span>
-  );
-}
-
-// Tier-A module columns: renders capture only module-stable refs
-// (TenantLogoChip, StatusBadge, fmtDate) — no component closures.
-const TENANT_COLUMNS: Column<TenantDTO>[] = [
-  {
-    key: "name",
-    header: "Organization",
-    render: (t) => (
-      <div className="flex items-center gap-2.5">
-        <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
-        <span className="font-medium">{t.name}</span>
-      </div>
-    ),
-  },
-  { key: "slug", header: "Address", render: (t) => <span className="text-muted-foreground">{t.slug}.workzenhr.example</span> },
-  { key: "plan", header: "Plan", render: (t) => t.planName ?? "—" },
-  { key: "subscriptionStatus", header: "Subscription", render: (t) => <StatusBadge value={t.subscriptionStatus} /> },
-  { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "tabular-nums" },
-  { key: "createdAt", header: "Created", render: (t) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(t.createdAt)}</span> },
-];
-
 const EMPTY_TENANTS: TenantDTO[] = [];
 
 function tenantRowKey(t: TenantDTO) {
@@ -110,6 +79,27 @@ export default function PlatformDashboard() {
   const handleRowClick = useCallback((t: TenantDTO) => {
     navigate(`/admin/tenants/${t.id}`);
   }, []);
+  const baseDomain = useTenantBaseDomain();
+  const tenantColumns = useMemo<Column<TenantDTO>[]>(
+    () => [
+      {
+        key: "name",
+        header: "Organization",
+        render: (t) => (
+          <div className="flex items-center gap-2.5">
+            <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
+            <span className="font-medium">{t.name}</span>
+          </div>
+        ),
+      },
+      { key: "slug", header: "Address", render: (t) => <span className="text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</span> },
+      { key: "plan", header: "Plan", render: (t) => t.planName ?? "—" },
+      { key: "subscriptionStatus", header: "Subscription", render: (t) => <StatusBadge value={t.subscriptionStatus} /> },
+      { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "tabular-nums" },
+      { key: "createdAt", header: "Created", render: (t) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(t.createdAt)}</span> },
+    ],
+    [baseDomain],
+  );
 
   if (error) {
     return <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />;
@@ -181,7 +171,7 @@ export default function PlatformDashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <DataTable<TenantDTO>
-            columns={TENANT_COLUMNS}
+            columns={tenantColumns}
             rows={data?.recentTenants ?? EMPTY_TENANTS}
             loading={isLoading}
             rowKey={tenantRowKey}

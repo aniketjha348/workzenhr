@@ -68,15 +68,17 @@ export function ChangePasswordScreen({ userType, email }: { userType: "tenant" |
           <div className="space-y-1.5">
             <Label htmlFor="cp-new">New password</Label>
             <Input id="cp-new" type="password" value={newPassword} autoComplete="new-password"
-              onChange={(e) => setNewPassword(e.target.value)} required />
+              onChange={(e) => setNewPassword(e.target.value)} required
+              aria-invalid={error ? true : undefined} aria-describedby={error ? "cp-error" : undefined} />
             <p className="text-xs text-muted-foreground">At least 8 characters, with letters and numbers.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cp-confirm">Confirm new password</Label>
             <Input id="cp-confirm" type="password" value={confirmPassword} autoComplete="new-password"
-              onChange={(e) => setConfirmPassword(e.target.value)} required />
+              onChange={(e) => setConfirmPassword(e.target.value)} required
+              aria-invalid={error ? true : undefined} aria-describedby={error ? "cp-error" : undefined} />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p id="cp-error" role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex items-center justify-between gap-2 pt-1">
             <Button type="button" variant="ghost" onClick={() => logout(userType)}>
               <LogOut className="mr-1.5 h-4 w-4" /> Sign out

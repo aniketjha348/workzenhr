@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreateTenantDialog } from "./CreateTenantDialog";
+import { TenantLogoChip } from "./TenantLogoChip";
+import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 
 const PAGE_SIZE = 15;
 
@@ -29,43 +31,6 @@ const STATUS_OPTIONS = [
   { value: "ACTIVE", label: "Active" },
   { value: "SUSPENDED", label: "Suspended" },
   { value: "DELETED", label: "Deleted" },
-];
-
-/** Small square logo chip in the tenant's brand color. */
-function TenantLogoChip({ logoText, name, brandColor }: { logoText: string | null; name: string; brandColor: string }) {
-  const label = logoText || name.slice(0, 2).toUpperCase();
-  return (
-    <span
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
-      style={{ backgroundColor: brandColor || "#059669" }}
-    >
-      {label}
-    </span>
-  );
-}
-
-// Tier-A module columns: renders capture only module-stable refs
-// (TenantLogoChip, StatusBadge, fmtDate) — no component closures/setters.
-const TENANT_COLUMNS: Column<TenantDTO>[] = [
-  {
-    key: "name",
-    header: "Organization",
-    render: (t) => (
-      <div className="flex items-center gap-2.5">
-        <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
-        <div className="min-w-0">
-          <p className="truncate font-medium">{t.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{t.ownerEmail}</p>
-        </div>
-      </div>
-    ),
-  },
-  { key: "slug", header: "Address", render: (t) => <span className="text-muted-foreground">{t.slug}.workzenhr.example</span> },
-  { key: "plan", header: "Plan", render: (t) => t.planName ?? "—" },
-  { key: "subscriptionStatus", header: "Subscription", render: (t) => <StatusBadge value={t.subscriptionStatus} /> },
-  { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "tabular-nums" },
-  { key: "createdAt", header: "Created", render: (t) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(t.createdAt)}</span> },
-  { key: "status", header: "Status", render: (t) => <StatusBadge value={t.status} /> },
 ];
 
 const EMPTY_TENANTS: TenantDTO[] = [];
@@ -124,6 +89,32 @@ export default function TenantsPage() {
     [plansData]
   );
 
+  const baseDomain = useTenantBaseDomain();
+  const tenantColumns = useMemo<Column<TenantDTO>[]>(
+    () => [
+      {
+        key: "name",
+        header: "Organization",
+        render: (t) => (
+          <div className="flex items-center gap-2.5">
+            <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
+            <div className="min-w-0">
+              <p className="truncate font-medium">{t.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{t.ownerEmail}</p>
+            </div>
+          </div>
+        ),
+      },
+      { key: "slug", header: "Address", render: (t) => <span className="text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</span> },
+      { key: "plan", header: "Plan", render: (t) => t.planName ?? "—" },
+      { key: "subscriptionStatus", header: "Subscription", render: (t) => <StatusBadge value={t.subscriptionStatus} /> },
+      { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "tabular-nums" },
+      { key: "createdAt", header: "Created", render: (t) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(t.createdAt)}</span> },
+      { key: "status", header: "Status", render: (t) => <StatusBadge value={t.status} /> },
+    ],
+    [baseDomain],
+  );
+
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
@@ -161,7 +152,7 @@ export default function TenantsPage() {
         <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
       ) : (
         <DataTable<TenantDTO>
-          columns={TENANT_COLUMNS}
+          columns={tenantColumns}
           rows={data?.rows ?? EMPTY_TENANTS}
           loading={isLoading}
           rowKey={tenantRowKey}
