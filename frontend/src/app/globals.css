@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../styles/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -68,6 +69,18 @@
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 0.9375rem;
   --text-2xs--letter-spacing: 0.01em;
+  /* Body + mono sizes (Task A1): body mirrors the base step; sm/xs restate
+     the stock Tailwind ladder values verbatim so existing text-sm/text-xs
+     utilities render identically; mono is the numeric/code size to pair
+     with the font-mono utility. */
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-mono: 1rem;
+  --text-mono--line-height: 1.5rem;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -89,140 +102,6 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-}
-
-:root {
-  --radius: 0.5rem;
-  /* Marketing/auth/public pages keep a white page; the signed-in shells paint
-     the cool-neutral canvas themselves, so cards read as paper. */
-  --background: oklch(1 0 0);
-  --canvas: oklch(0.975 0.003 247.896);
-  --foreground: oklch(0.208 0.014 254.604);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.208 0.014 254.604);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.014 254.604);
-  /* Brand: emerald-700, overridable per tenant (see BrandTheme) */
-  --primary: var(--brand-primary, oklch(0.508 0.118 165.612));
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.968 0.003 247.896);
-  --secondary-foreground: oklch(0.208 0.014 254.604);
-  --muted: oklch(0.968 0.003 247.896);
-  --muted-foreground: oklch(0.505 0.013 254.9);
-  --accent: oklch(0.955 0.004 247.9);
-  --accent-foreground: oklch(0.208 0.014 254.604);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0.005 255.5);
-  --input: oklch(0.898 0.006 255.5);
-  --ring: var(--brand-primary, oklch(0.596 0.145 163.225));
-  /* Chart palette: emerald, teal, amber, rose, violet, slate */
-  --chart-1: oklch(0.596 0.145 163.225);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.584 0.233 27.08);
-  --chart-5: oklch(0.606 0.25 29.5);
-  /* Navigation rail sits one step below the canvas to separate chrome from
-     content without introducing a second accent colour. */
-  --sidebar: oklch(0.99 0.002 247.839);
-  --sidebar-foreground: oklch(0.208 0.014 254.604);
-  --sidebar-primary: var(--brand-primary, oklch(0.508 0.118 165.612));
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.955 0.004 247.9);
-  --sidebar-accent-foreground: oklch(0.208 0.014 254.604);
-  --sidebar-border: oklch(0.922 0.005 255.5);
-  --sidebar-ring: oklch(0.596 0.145 163.225);
-
-  /* Destructive foreground is white on light, near-black on dark (solid fills). */
-  --destructive-foreground: oklch(0.985 0 0);
-
-  /* ---------- Semantic status ----------
-     These replace the raw emerald/amber/rose/zinc badge classes. `-subtle` is
-     the tinted surface for chips/alerts; the base colour is for icons, borders
-     and solid fills; `-foreground` is the text designed to sit on the base. */
-  --success: oklch(0.53 0.13 155);
-  --success-foreground: oklch(0.985 0 0);
-  --success-subtle: oklch(0.955 0.035 158);
-  --warning: oklch(0.66 0.15 72);
-  --warning-foreground: oklch(0.24 0.03 72);
-  --warning-subtle: oklch(0.965 0.045 85);
-  --info: oklch(0.56 0.12 240);
-  --info-foreground: oklch(0.985 0 0);
-  --info-subtle: oklch(0.955 0.03 240);
-  --danger: oklch(0.577 0.245 27.325);
-  --danger-foreground: oklch(0.985 0 0);
-  --danger-subtle: oklch(0.955 0.03 27);
-  --neutral: oklch(0.55 0.012 255);
-  --neutral-foreground: oklch(0.985 0 0);
-  --neutral-subtle: oklch(0.968 0.003 247.896);
-
-  /* ---------- Surfaces + elevation ----------
-     One card elevation and one popover/modal elevation; no ad-hoc dropshadows. */
-  --surface-raised: oklch(1 0 0);
-  --surface-sunken: oklch(0.968 0.003 247.896);
-  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.04);
-  --shadow-pop-raw: 0 4px 12px -2px oklch(0 0 0 / 0.1), 0 2px 4px -2px oklch(0 0 0 / 0.06);
-  --shadow-modal-raw: 0 24px 48px -12px oklch(0 0 0 / 0.18);
-}
-
-.dark {
-  --background: oklch(0.155 0.008 255.5);
-  --canvas: oklch(0.167 0.008 255.5);
-  --foreground: oklch(0.97 0.002 247.839);
-  --card: oklch(0.196 0.009 255.5);
-  --card-foreground: oklch(0.97 0.002 247.839);
-  --popover: oklch(0.21 0.009 255.5);
-  --popover-foreground: oklch(0.97 0.002 247.839);
-  /* Brand: emerald-500 on dark, overridable per tenant (see BrandTheme) */
-  --primary: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.255 0.01 255.5);
-  --secondary-foreground: oklch(0.97 0.002 247.839);
-  --muted: oklch(0.255 0.01 255.5);
-  --muted-foreground: oklch(0.704 0.012 254.9);
-  --accent: oklch(0.27 0.011 255.5);
-  --accent-foreground: oklch(0.97 0.002 247.839);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --chart-1: oklch(0.696 0.17 162.48);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.584 0.233 27.08);
-  --chart-5: oklch(0.606 0.25 29.5);
-  --sidebar: oklch(0.15 0.008 255.5);
-  --sidebar-foreground: oklch(0.97 0.002 247.839);
-  --sidebar-primary: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.24 0.01 255.5);
-  --sidebar-accent-foreground: oklch(0.97 0.002 247.839);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.556 0 0);
-
-  --destructive-foreground: oklch(0.15 0 0);
-
-  /* Status: lifted lightness for dark surfaces so text clears AA on the tint. */
-  --success: oklch(0.74 0.15 160);
-  --success-foreground: oklch(0.16 0.03 160);
-  --success-subtle: oklch(0.28 0.05 160);
-  --warning: oklch(0.8 0.14 82);
-  --warning-foreground: oklch(0.18 0.03 82);
-  --warning-subtle: oklch(0.3 0.055 82);
-  --info: oklch(0.72 0.12 242);
-  --info-foreground: oklch(0.16 0.03 242);
-  --info-subtle: oklch(0.3 0.05 242);
-  --danger: oklch(0.704 0.191 22.216);
-  --danger-foreground: oklch(0.16 0 0);
-  --danger-subtle: oklch(0.3 0.06 25);
-  --neutral: oklch(0.7 0.012 255);
-  --neutral-foreground: oklch(0.16 0 0);
-  --neutral-subtle: oklch(0.27 0.01 255.5);
-
-  --surface-raised: oklch(0.21 0.009 255.5);
-  --surface-sunken: oklch(0.145 0.008 255.5);
-  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.4);
-  --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.5), 0 2px 6px -2px oklch(0 0 0 / 0.4);
-  --shadow-modal-raw: 0 28px 56px -12px oklch(0 0 0 / 0.65);
 }
 
 @layer base {
