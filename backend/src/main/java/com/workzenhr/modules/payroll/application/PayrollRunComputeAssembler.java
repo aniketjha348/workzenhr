@@ -1473,7 +1473,11 @@ public class PayrollRunComputeAssembler {
 
     private List<LoanInstallment> pendingInstallmentsForPeriod(String tenant, PayrollRun run,
                                                                Map<String, EmployeeLoan> loansById) {
-        List<LoanInstallment> due = installmentRepository.findByTenantIdAndStatusAndPeriodYearAndPeriodMonth(
+        // Task 9 (C3): fetch every PENDING installment due on or before this run's
+        // period, not just this exact period — an installment a prior period's
+        // budget could not cover stays PENDING and must be re-offered here
+        // (oldest period first, then earliest created) or it is leapfrogged forever.
+        List<LoanInstallment> due = installmentRepository.findPendingDueOnOrBeforePeriod(
                 tenant, PENDING_INSTALLMENT, run.getPeriodYear(), run.getPeriodMonth());
         List<LoanInstallment> owned = new ArrayList<>();
         if (due != null) {
@@ -1483,8 +1487,10 @@ public class PayrollRunComputeAssembler {
                 }
             }
         }
-        owned.sort(Comparator.comparing(LoanInstallment::getCreatedAt,
-                Comparator.nullsLast(Comparator.naturalOrder())));
+        owned.sort(Comparator
+                .comparing(LoanInstallment::getPeriodYear, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(LoanInstallment::getPeriodMonth, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(LoanInstallment::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())));
         return owned;
     }
 

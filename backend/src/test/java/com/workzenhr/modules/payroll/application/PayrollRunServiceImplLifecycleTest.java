@@ -37,6 +37,7 @@ import com.workzenhr.platform.tenant.AttendanceLopPort;
 import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -151,6 +152,40 @@ class PayrollRunServiceImplLifecycleTest extends PayrollRunServiceImplTestBase {
 
         assertThat(service.cancelPayrollRun(TENANT, "hr@acme.test", RUN_ID).status())
                 .isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void cancelRevertsRecoveredLoanInstallmentAndReopensClosedLoan() {
+        PayrollRun draft = run("DRAFT");
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(draft));
+        when(runRepository.save(any(PayrollRun.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Final installment recovered at compute time: principal deducted, loan CLOSED.
+        LoanInstallment installment = recoveredInstallment();
+        installment.setRecoveredAt(LocalDateTime.now());
+        when(installmentRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(installment));
+        when(installmentRepository.save(any(LoanInstallment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        EmployeeLoan loan = new EmployeeLoan();
+        loan.setId("loan-1");
+        loan.setTenantId(TENANT);
+        loan.setEmployeeId("emp-1");
+        loan.setStatus("CLOSED");
+        loan.setOutstandingPrincipal(BigDecimal.ZERO);
+        loan.setClosedAt(LocalDateTime.now());
+        when(loanRepository.findByTenantIdAndId(TENANT, "loan-1")).thenReturn(Optional.of(loan));
+        when(loanRepository.save(any(EmployeeLoan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PayrollRunResponse response = service.cancelPayrollRun(TENANT, "hr@acme.test", RUN_ID);
+
+        assertThat(response.status()).isEqualTo("CANCELLED");
+        assertThat(installment.getStatus()).isEqualTo("PENDING");
+        assertThat(installment.getPayrollRunId()).isNull();
+        assertThat(installment.getRecoveredAt()).isNull();
+        assertThat(loan.getOutstandingPrincipal()).isEqualByComparingTo("4500");
+        assertThat(loan.getStatus()).isEqualTo("APPROVED");
+        assertThat(loan.getClosedAt()).isNull();
     }
 
     @Test

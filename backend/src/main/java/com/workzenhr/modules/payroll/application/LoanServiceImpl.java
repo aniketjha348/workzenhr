@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -25,9 +26,11 @@ import java.util.List;
  * principal} and an EMI from {@link LoanCalculator#computeEmi} when the request
  * omits one; approving it materialises the amortisation schedule from
  * {@link LoanCalculator#buildLoanSchedule} (one PENDING installment per month
- * from the start date, EMI override honoured); cancelling closes it without a
- * schedule; settling reduces the outstanding principal and closes the loan once
- * nothing is left. Recovered amount/counts are derived from the installments
+ * from the start date, EMI override honoured; refused when the generated
+ * schedule is empty); cancelling closes it without a schedule; settling reduces
+ * the outstanding principal, retires PENDING installments oldest-first against
+ * the settled amount, and closes the loan once nothing is left. Recovered
+ * amount/counts are derived from the installments
  * (RECOVERED/PENDING), never stored twice.
  */
 @Service
@@ -121,16 +124,24 @@ public class LoanServiceImpl implements LoanService {
         if (!PENDING.equals(loan.getStatus())) {
             throw PayrollMapper.conflict("Only a pending loan can be approved.");
         }
-        loan.setStatus(APPROVED);
-        loan.setApprovedByEmail(PayrollMapper.trimToNull(actorEmail));
-        loan.setApprovedAt(LocalDateTime.now());
-        loanRepository.save(loan);
-
         LocalDate start = loan.getStartDate() == null ? LocalDate.now() : loan.getStartDate();
         List<LoanScheduleRow> schedule = LoanCalculator.buildLoanSchedule(new LoanScheduleInput(
                 loan.getPrincipal(), loan.getInterestRate(),
                 loan.getTenureMonths() == null ? 1 : loan.getTenureMonths(),
                 start.getYear(), start.getMonthValue(), loan.getEmiAmount()));
+        // Task 9: an EMI that cannot cover the first month's interest (or any
+        // other invalid term) yields an empty schedule — refuse approval before
+        // stamping APPROVED or persisting anything, instead of leaving an
+        // APPROVED loan with a balance nobody can ever recover.
+        if (schedule.isEmpty()) {
+            throw PayrollMapper.invalid("Loan schedule could not be generated for this loan "
+                    + "(the EMI does not cover the first month's interest); "
+                    + "correct the EMI, interest rate or tenure and try again.");
+        }
+        loan.setStatus(APPROVED);
+        loan.setApprovedByEmail(PayrollMapper.trimToNull(actorEmail));
+        loan.setApprovedAt(LocalDateTime.now());
+        loanRepository.save(loan);
         for (LoanScheduleRow row : schedule) {
             LoanInstallment installment = new LoanInstallment();
             installment.setTenantId(tenant);
@@ -173,6 +184,7 @@ public class LoanServiceImpl implements LoanService {
         if (recovered.signum() < 0) {
             throw PayrollMapper.invalid("Recovered amount cannot be negative.");
         }
+        retirePendingInstallments(tenant, loan.getId(), recovered);
         BigDecimal outstanding = PayrollMapper.zeroIfNull(loan.getOutstandingPrincipal()).subtract(recovered);
         if (outstanding.signum() <= 0) {
             loan.setOutstandingPrincipal(BigDecimal.ZERO);
@@ -183,6 +195,54 @@ public class LoanServiceImpl implements LoanService {
         }
         loanRepository.save(loan);
         return PayrollMapper.loan(loan, installments(tenant, loan.getId()));
+    }
+
+    /**
+     * Task 9: a settle amount is applied to PENDING installments oldest-first,
+     * against principal only (the settle amount already reduces
+     * outstandingPrincipal 1:1 above, and payroll likewise deducts
+     * principalPortion from outstanding). Installments whose principal the
+     * amount fully covers are deleted; a partial remainder reduces the next
+     * installment's principalPortion (and its amount by the same sum, interest
+     * portion untouched). This keeps the load-bearing invariant
+     * "sum(PENDING principalPortions) == outstandingPrincipal" true after a
+     * settle, so payroll cannot later recover money the employee already paid
+     * directly. Rows are deleted rather than marked RECOVERED: RECOVERED is the
+     * payroll-recovery terminal status (payrollRunId/recoveredAt are set then,
+     * and PayrollMapper sums RECOVERED amounts into recoveredAmount, which a
+     * direct settle must not inflate with interest never collected this way) —
+     * the module deletes superseded derived financial rows the same way
+     * (payslips on recalculate, arrears/contractor lines on recalculate/reverse).
+     * A settle covering the whole outstanding therefore retires every PENDING
+     * row and the subsequent close leaves no PENDING rows on a CLOSED loan.
+     */
+    private void retirePendingInstallments(String tenant, String loanId, BigDecimal recovered) {
+        if (recovered.signum() <= 0) {
+            return;
+        }
+        BigDecimal remaining = recovered;
+        List<LoanInstallment> fullyCovered = new ArrayList<>();
+        for (LoanInstallment installment : installments(tenant, loanId)) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+            if (!PENDING.equals(installment.getStatus())) {
+                continue;
+            }
+            BigDecimal principalPortion = PayrollMapper.zeroIfNull(installment.getPrincipalPortion());
+            if (remaining.compareTo(principalPortion) >= 0) {
+                fullyCovered.add(installment);
+                remaining = remaining.subtract(principalPortion);
+            } else {
+                installment.setPrincipalPortion(principalPortion.subtract(remaining));
+                installment.setAmount(PayrollMapper.zeroIfNull(installment.getAmount()).subtract(remaining));
+                installmentRepository.save(installment);
+                remaining = BigDecimal.ZERO;
+            }
+        }
+        if (!fullyCovered.isEmpty()) {
+            installmentRepository.deleteAll(fullyCovered);
+        }
     }
 
     private EmployeeLoan find(String tenantId, String loanId) {

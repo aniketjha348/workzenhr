@@ -37,6 +37,7 @@ import com.workzenhr.platform.tenant.AttendanceLopPort;
 import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -292,7 +293,7 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         due.setInterestPortion(new BigDecimal("500"));
         due.setAmount(new BigDecimal("5000"));
         due.setStatus("PENDING");
-        when(installmentRepository.findByTenantIdAndStatusAndPeriodYearAndPeriodMonth(
+        when(installmentRepository.findPendingDueOnOrBeforePeriod(
                 TENANT, "PENDING", 2026, 12)).thenReturn(List.of(due));
         when(installmentRepository.countByTenantIdAndLoanIdAndStatus(TENANT, "loan-1", "PENDING"))
                 .thenReturn(11L);
@@ -337,7 +338,7 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         huge.setInterestPortion(new BigDecimal("5000"));
         huge.setAmount(new BigDecimal("55000"));
         huge.setStatus("PENDING");
-        when(installmentRepository.findByTenantIdAndStatusAndPeriodYearAndPeriodMonth(
+        when(installmentRepository.findPendingDueOnOrBeforePeriod(
                 TENANT, "PENDING", 2026, 12)).thenReturn(List.of(huge));
 
         PayrollRunResponse response = service.createPayrollRun(TENANT, "hr@acme.test",
@@ -347,6 +348,77 @@ class PayrollRunServiceImplComputeTest extends PayrollRunServiceImplTestBase {
         assertThat(huge.getStatus()).isEqualTo("PENDING");
         ArgumentCaptor<LoanInstallment> installmentCaptor = ArgumentCaptor.forClass(LoanInstallment.class);
         verify(installmentRepository, never()).save(installmentCaptor.capture());
+    }
+
+    @Test
+    void missedInstallmentIsRecoveredInLaterRunOldestPeriodFirst() {
+        // Task 9 (C3): a PENDING installment the April budget could not cover must
+        // be fetched again by the May run (period <= run period), oldest first.
+        stubCreateBaseline(5, 2026);
+        when(structureRepository.findByTenantIdOrderByEmployeeIdAscEffectiveFromDesc(TENANT))
+                .thenReturn(List.of(structure("emp-1", "50000")));
+
+        EmployeeLoan loan = new EmployeeLoan();
+        loan.setId("loan-1");
+        loan.setTenantId(TENANT);
+        loan.setEmployeeId("emp-1");
+        loan.setStatus("APPROVED");
+        loan.setPrincipal(new BigDecimal("60000"));
+        loan.setOutstandingPrincipal(new BigDecimal("60000"));
+        when(loanRepository.findByTenantIdAndStatusOrderByCreatedAtDesc(
+                TENANT, "APPROVED", PageRequest.of(0, 1000)))
+                .thenReturn(new PageImpl<>(List.of(loan)));
+
+        LoanInstallment april = new LoanInstallment();
+        april.setId("inst-apr");
+        april.setTenantId(TENANT);
+        april.setLoanId("loan-1");
+        april.setPeriodMonth(4);
+        april.setPeriodYear(2026);
+        april.setPrincipalPortion(new BigDecimal("4500"));
+        april.setInterestPortion(new BigDecimal("500"));
+        april.setAmount(new BigDecimal("5000"));
+        april.setStatus("PENDING");
+        // Created AFTER the May row on purpose: period order must win over createdAt.
+        april.setCreatedAt(LocalDateTime.of(2026, 5, 2, 9, 0));
+
+        LoanInstallment may = new LoanInstallment();
+        may.setId("inst-may");
+        may.setTenantId(TENANT);
+        may.setLoanId("loan-1");
+        may.setPeriodMonth(5);
+        may.setPeriodYear(2026);
+        may.setPrincipalPortion(new BigDecimal("4500"));
+        may.setInterestPortion(new BigDecimal("500"));
+        may.setAmount(new BigDecimal("5000"));
+        may.setStatus("PENDING");
+        may.setCreatedAt(LocalDateTime.of(2026, 5, 1, 9, 0));
+
+        // Stubbed (reversed) finder result: the assembler must re-order by period.
+        when(installmentRepository.findPendingDueOnOrBeforePeriod(TENANT, "PENDING", 2026, 5))
+                .thenReturn(List.of(may, april));
+        when(installmentRepository.countByTenantIdAndLoanIdAndStatus(TENANT, "loan-1", "PENDING"))
+                .thenReturn(10L);
+        when(installmentRepository.save(any(LoanInstallment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(loanRepository.save(any(EmployeeLoan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.createPayrollRun(TENANT, "hr@acme.test",
+                new PayrollRunCreateRequest(5, 2026, false));
+
+        verify(installmentRepository, times(1))
+                .findPendingDueOnOrBeforePeriod(TENANT, "PENDING", 2026, 5);
+        assertThat(april.getStatus()).isEqualTo("RECOVERED");
+        assertThat(april.getPayrollRunId()).isEqualTo(RUN_ID);
+        assertThat(may.getStatus()).isEqualTo("RECOVERED");
+        assertThat(may.getPayrollRunId()).isEqualTo(RUN_ID);
+        ArgumentCaptor<LoanInstallment> installmentCaptor = ArgumentCaptor.forClass(LoanInstallment.class);
+        verify(installmentRepository, times(2)).save(installmentCaptor.capture());
+        assertThat(installmentCaptor.getAllValues()).containsExactly(april, may);
+        assertThat(loan.getOutstandingPrincipal()).isEqualByComparingTo("51000");
+
+        ArgumentCaptor<Payslip> payslipCaptor = ArgumentCaptor.forClass(Payslip.class);
+        verify(payslipRepository, times(1)).save(payslipCaptor.capture());
+        assertThat(payslipCaptor.getValue().getOtherDeductions()).isEqualByComparingTo("10000");
     }
 
     @Test

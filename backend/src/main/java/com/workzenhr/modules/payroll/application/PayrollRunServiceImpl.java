@@ -342,11 +342,20 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     @Override
     @Transactional
     public PayrollRunResponse cancelPayrollRun(String tenantId, String actorEmail, String runId) {
-        PayrollRun run = findForUpdate(tenantId, runId);
+        String tenant = PayrollMapper.tenant(tenantId);
+        PayrollRun run = findForUpdate(tenant, runId);
         if (PAID.equals(run.getStatus()) || LOCKED.equals(run.getStatus())) {
             throw PayrollMapper.conflict("A paid or locked run cannot be cancelled.");
         }
         requireStatus(run, DRAFT, "Only a draft run can be cancelled.", PENDING_APPROVAL, APPROVED);
+        // Task 9 (C2): undo compute-time loan recoveries exactly like recalculate
+        // and reverse do — otherwise principal stays deducted (and a loan closed
+        // by its final installment stays closed) though nobody was ever paid.
+        // Contractor payslips go too, mirroring reverse; arrears lines deliberately
+        // survive a cancel (isClaimingRun excludes CANCELLED, so the next run can
+        // claim them — deleting them here would drop the arrears).
+        assembler.revertLoanRecoveries(tenant, runId);
+        deleteContractorPayslipsForRun(tenant, runId);
         run.setStatus(CANCELLED);
         return PayrollMapper.run(runRepository.save(run));
     }

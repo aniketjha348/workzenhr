@@ -86,7 +86,7 @@ abstract class PayrollRunServiceImplTestBase {
                 anyString(), anyString(), any())).thenReturn(new PageImpl<>(List.of()));
         when(loanRepository.findByTenantIdAndStatusOrderByCreatedAtDesc(
                 anyString(), anyString(), any())).thenReturn(new PageImpl<>(List.of()));
-        when(installmentRepository.findByTenantIdAndStatusAndPeriodYearAndPeriodMonth(
+        when(installmentRepository.findPendingDueOnOrBeforePeriod(
                 anyString(), anyString(), any(), any())).thenReturn(List.of());
         when(installmentRepository.findByTenantIdAndPayrollRunId(anyString(), anyString()))
                 .thenReturn(List.of());
