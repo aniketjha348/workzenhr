@@ -2,7 +2,11 @@
 
 // DashboardGrid (Task C2, rulings P11, A3-M2): renders C1 `PlacedWidget[]`
 // as containers on a 12-column CSS grid (`repeat(12, 1fr)` via
-// `grid-cols-12`, 80px auto rows, explicit column/row placement from x/y/w/h).
+// `grid-cols-12`, 80px auto rows). Placement is responsive (fix round 1 /
+// I2, in widget-placement.tsx): below `lg` every widget spans all 12
+// columns; at `lg` its placed x/y/w/h apply via static classes. Moves
+// exchange geometry only among involved widgets (I1) — untouched
+// placements, gaps included, survive reorders byte-identical.
 //
 // Reordering happens two ways, both funnelling into the pure helpers in
 // layout-persistence.ts so pointer, touch and keyboard paths agree:

@@ -6,12 +6,18 @@
 // `reorderWidgets` and keyboard Move buttons onto `moveWidget`, so both
 // paths share identical, unit-tested semantics.
 //
-// Layout model (C2): widgets have a reading order (array order on the
-// 12-column grid). A move swaps a widget with its neighbour and re-shelves
-// every widget (`packPlacedWidgets`): left-to-right within a shelf, wrapping
-// to a new shelf below the tallest widget of the row. Coordinates therefore
-// always describe a valid, overlap-free tiling after any move. Free-form
-// placement and resize are deferred (no resize in C2 per brief YAGNI).
+// Layout model (C2, fix round 1 / I1): widgets have a reading order (array
+// order on the 12-column grid) AND explicit placements. A move/drag
+// exchanges placement geometry (x/y/w/h) ONLY among the widgets involved
+// in the reorder — untouched widgets keep their exact placement objects,
+// gaps and stagger included. Exchanging whole slots (rather than origins
+// only) preserves the layout's rectangle multiset, so no move can create
+// overlaps or out-of-bounds placements for any size combination.
+// `packPlacedWidgets` is NOT used by move/reorder paths; it remains an
+// explicit opt-in normaliser for callers seeding brand-new layouts (e.g.
+// C4 constructing a layout), never applied automatically on load either —
+// loading sanitises structurally but preserves stored coordinates.
+// Free-form placement and resize are deferred (no resize in C2 per brief).
 //
 // Persistence (C2): localStorage ONLY, keyed `wzh-dashboard:{role}`. There
 // is no server sync endpoint (`/api/dashboard/layout` does not exist), so
@@ -65,6 +71,10 @@ function clampRows(value: number): number {
  * Shelf-pack widgets in array (reading) order onto the 12-column grid:
  * fill a row left-to-right, then wrap below the tallest widget in the row.
  * Widths/heights are clamped to valid spans; inputs are not mutated.
+ *
+ * Explicit normaliser ONLY (fix round 1 / I1): callers seeding a brand-new
+ * layout may pack it once. Move, reorder and load paths must NOT call this
+ * — they preserve existing coordinates (see module header).
  */
 export function packPlacedWidgets(
   widgets: readonly PlacedWidget[],
@@ -90,6 +100,21 @@ export function packPlacedWidgets(
 
 function copyWidgets(widgets: readonly PlacedWidget[]): PlacedWidget[] {
   return widgets.map((widget) => ({ ...widget }));
+}
+
+/** Placement geometry of a widget (everything except its identity). */
+type WidgetGeometry = Omit<PlacedWidget, "widgetId">;
+
+function withGeometry(
+  widget: PlacedWidget,
+  geometry: WidgetGeometry,
+): PlacedWidget {
+  return { widgetId: widget.widgetId, ...geometry };
+}
+
+function geometryOf(widget: PlacedWidget): WidgetGeometry {
+  const { x, y, w, h } = widget;
+  return { x, y, w, h };
 }
 
 /**
@@ -118,9 +143,12 @@ export function moveAvailability(
 
 /**
  * Move one widget one step in `dir` (swap with the neighbour in reading
- * order; left/right only within the same row), then re-shelf the layout.
- * Boundary and unknown-id moves return an unchanged copy. Pure: the input
- * array and its entries are never mutated.
+ * order; left/right only within the same row). Only the two involved
+ * widgets exchange placement geometry (x/y/w/h slots swapped, identities
+ * kept); every other placement object is passed through untouched —
+ * same reference, gaps/stagger preserved (fix round 1 / I1). Boundary
+ * and unknown-id moves return an unchanged copy. Pure: inputs are never
+ * mutated.
  */
 export function moveWidget(
   widgets: readonly PlacedWidget[],
@@ -140,15 +168,26 @@ export function moveWidget(
   ) {
     return copyWidgets(widgets);
   }
-  const swapped = copyWidgets(widgets);
-  const [moved] = swapped.splice(index, 1);
-  swapped.splice(targetIndex, 0, moved);
-  return packPlacedWidgets(swapped);
+  const next = [...widgets];
+  next[index] = withGeometry(widgets[index], geometryOf(widgets[targetIndex]));
+  next[targetIndex] = withGeometry(
+    widgets[targetIndex],
+    geometryOf(widgets[index]),
+  );
+  // Array order follows the geometry swap so DOM/reading order matches
+  // the visual slot order.
+  const [moved] = next.splice(index, 1);
+  next.splice(targetIndex, 0, moved);
+  return next;
 }
 
 /**
  * Drag-end reorder (dnd-kit `onDragEnd`): place the active widget at the
- * `over` widget's position, then re-shelf. Unknown/same ids are a no-op
+ * `over` widget's position, rotating slot geometry among the widgets in
+ * the affected index range only (each keeps its identity, takes the
+ * geometry of the slot it lands in). Widgets outside that range are
+ * passed through untouched — same placement object references, gaps and
+ * stagger preserved (fix round 1 / I1). Unknown/same ids are a no-op
  * copy. Pure, like `moveWidget`.
  */
 export function reorderWidgets(
@@ -161,10 +200,19 @@ export function reorderWidgets(
   if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) {
     return copyWidgets(widgets);
   }
-  const next = copyWidgets(widgets);
+  const rangeStart = Math.min(fromIndex, toIndex);
+  const rangeEnd = Math.max(fromIndex, toIndex);
+  // Slot geometries in current array order for the affected range.
+  const slotGeometries = widgets
+    .slice(rangeStart, rangeEnd + 1)
+    .map(geometryOf);
+  const next = [...widgets];
   const [moved] = next.splice(fromIndex, 1);
   next.splice(toIndex, 0, moved);
-  return packPlacedWidgets(next);
+  for (let i = rangeStart; i <= rangeEnd; i += 1) {
+    next[i] = withGeometry(next[i], slotGeometries[i - rangeStart]);
+  }
+  return next;
 }
 
 // ---------------------------------------------------------------------------

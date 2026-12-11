@@ -75,7 +75,7 @@ const ids = (widgets: readonly PlacedWidget[]): string[] =>
 // ---------------------------------------------------------------------------
 
 describe("moveWidget (pure)", () => {
-  test("down swaps with the next widget and repacks coordinates, without mutating input", () => {
+  test("down swaps slots with the next widget only, without mutating input (I1)", () => {
     const widgets = makeLayout().widgets;
     const before = JSON.stringify(widgets);
     const moved = moveWidget(widgets, "kpi-headcount", "down");
@@ -85,26 +85,31 @@ describe("moveWidget (pure)", () => {
       "quick-actions",
       "table-employees",
     ]);
-    // Shelf repack: row 0 reflows in the new order (chart 6 + kpi 3 + quick 3).
-    expect(moved[0]).toMatchObject({ x: 0, y: 0 });
-    expect(moved[1]).toMatchObject({ x: 6, y: 0 });
-    expect(moved[2]).toMatchObject({ x: 9, y: 0 });
-    // Table wraps to the next shelf below the tallest row-0 widget (h=8).
-    expect(moved[3]).toMatchObject({ x: 0, y: 8 });
+    // Only the two involved widgets exchange geometry (full x/y/w/h slots).
+    expect(moved[0]).toEqual({ widgetId: "chart-attendance", x: 0, y: 0, w: 3, h: 4 });
+    expect(moved[1]).toEqual({ widgetId: "kpi-headcount", x: 3, y: 0, w: 6, h: 8 });
+    // Untouched placements are the very same objects — byte-identical.
+    expect(moved[2]).toBe(widgets[2]);
+    expect(moved[3]).toBe(widgets[3]);
     expect(JSON.stringify(widgets)).toBe(before);
   });
 
-  test("up swaps with the previous widget", () => {
-    const moved = moveWidget(makeLayout().widgets, "chart-attendance", "up");
+  test("up swaps slots with the previous widget only", () => {
+    const widgets = makeLayout().widgets;
+    const moved = moveWidget(widgets, "chart-attendance", "up");
     expect(ids(moved)).toEqual([
       "chart-attendance",
       "kpi-headcount",
       "quick-actions",
       "table-employees",
     ]);
+    expect(moved[0]).toEqual({ widgetId: "chart-attendance", x: 0, y: 0, w: 3, h: 4 });
+    expect(moved[1]).toEqual({ widgetId: "kpi-headcount", x: 3, y: 0, w: 6, h: 8 });
+    expect(moved[2]).toBe(widgets[2]);
+    expect(moved[3]).toBe(widgets[3]);
   });
 
-  test("right swaps within the same row; left swaps back", () => {
+  test("right swaps within the same row; left swaps back to the exact original placements", () => {
     const widgets = makeLayout().widgets;
     const right = moveWidget(widgets, "kpi-headcount", "right");
     expect(ids(right)).toEqual([
@@ -115,6 +120,7 @@ describe("moveWidget (pure)", () => {
     ]);
     const left = moveWidget(right, "kpi-headcount", "left");
     expect(ids(left)).toEqual(ids(widgets));
+    expect(left).toEqual(widgets);
   });
 
   test("boundary moves are no-ops: up/left on the first-in-row, down/right on the last", () => {
@@ -163,8 +169,46 @@ describe("moveWidget (pure)", () => {
   });
 });
 
+// Fix round 1 / I1 regression: a move/drag over deliberately gapped and
+// staggered placements must leave every uninvolved placement byte-identical
+// (same object), so seeded gaps survive and persist unchanged.
+describe("geometry preservation on gapped/staggered layouts (I1 regression)", () => {
+  const gapped: PlacedWidget[] = [
+    { widgetId: "a", x: 0, y: 0, w: 3, h: 4 },
+    { widgetId: "b", x: 5, y: 2, w: 4, h: 5 }, // gap before it, staggered down
+    { widgetId: "c", x: 1, y: 9, w: 6, h: 3 },
+    { widgetId: "d", x: 8, y: 20, w: 3, h: 2 },
+    { widgetId: "e", x: 0, y: 30, w: 12, h: 4 },
+  ];
+
+  test("moveWidget leaves gapped/staggered untouched placements identical", () => {
+    const moved = moveWidget(gapped, "a", "down");
+    expect(ids(moved)).toEqual(["b", "a", "c", "d", "e"]);
+    // Involved pair exchanged slots.
+    expect(moved[0]).toEqual({ widgetId: "b", x: 0, y: 0, w: 3, h: 4 });
+    expect(moved[1]).toEqual({ widgetId: "a", x: 5, y: 2, w: 4, h: 5 });
+    // Untouched: gaps/stagger intact, same object references.
+    expect(moved[2]).toBe(gapped[2]);
+    expect(moved[3]).toBe(gapped[3]);
+    expect(moved[4]).toBe(gapped[4]);
+    expect(moved[2]).toEqual({ widgetId: "c", x: 1, y: 9, w: 6, h: 3 });
+    expect(moved[3]).toEqual({ widgetId: "d", x: 8, y: 20, w: 3, h: 2 });
+  });
+
+  test("reorderWidgets rotates geometry only across the involved range", () => {
+    const reordered = reorderWidgets(gapped, "a", "c");
+    expect(ids(reordered)).toEqual(["b", "c", "a", "d", "e"]);
+    expect(reordered[0]).toEqual({ widgetId: "b", x: 0, y: 0, w: 3, h: 4 });
+    expect(reordered[1]).toEqual({ widgetId: "c", x: 5, y: 2, w: 4, h: 5 });
+    expect(reordered[2]).toEqual({ widgetId: "a", x: 1, y: 9, w: 6, h: 3 });
+    // Outside the drag range: untouched, same references/values.
+    expect(reordered[3]).toBe(gapped[3]);
+    expect(reordered[4]).toBe(gapped[4]);
+  });
+});
+
 describe("reorderWidgets / packPlacedWidgets (pure, dnd onDragEnd logic)", () => {
-  test("reorderWidgets moves the active widget to the over position and repacks", () => {
+  test("reorderWidgets moves the active widget to the over position, rotating involved slots only (I1)", () => {
     const widgets = makeLayout().widgets;
     const reordered = reorderWidgets(widgets, "table-employees", "kpi-headcount");
     expect(ids(reordered)).toEqual([
@@ -173,9 +217,11 @@ describe("reorderWidgets / packPlacedWidgets (pure, dnd onDragEnd logic)", () =>
       "chart-attendance",
       "quick-actions",
     ]);
-    // Table (w=12) fills shelf 1 alone; KPIs/chart pack below it.
-    expect(reordered[0]).toMatchObject({ x: 0, y: 0 });
-    expect(reordered[1]).toMatchObject({ x: 0, y: 6 });
+    // Slot geometries rotate across the whole involved range (all four).
+    expect(reordered[0]).toEqual({ widgetId: "table-employees", x: 0, y: 0, w: 3, h: 4 });
+    expect(reordered[1]).toEqual({ widgetId: "kpi-headcount", x: 3, y: 0, w: 6, h: 8 });
+    expect(reordered[2]).toEqual({ widgetId: "chart-attendance", x: 9, y: 0, w: 3, h: 4 });
+    expect(reordered[3]).toEqual({ widgetId: "quick-actions", x: 0, y: 8, w: 12, h: 6 });
     expect(JSON.stringify(widgets)).not.toBe(JSON.stringify(reordered));
   });
 
@@ -185,6 +231,8 @@ describe("reorderWidgets / packPlacedWidgets (pure, dnd onDragEnd logic)", () =>
     expect(reorderWidgets(widgets, "kpi-headcount", "nope")).toEqual(widgets);
   });
 
+  // packPlacedWidgets remains the explicit seed normaliser only — move,
+  // reorder and load paths must never call it (I1).
   test("packPlacedWidgets shelf-packs 12 columns, advancing by the tallest widget per row", () => {
     const packed = packPlacedWidgets([
       { widgetId: "a", x: 5, y: 9, w: 4, h: 2 },
@@ -311,10 +359,39 @@ describe("DashboardGrid rendering", () => {
     // Definition titles render in the default container (C2 = containers only).
     expect(screen.getByText("Headcount")).not.toBeNull();
     expect(screen.getByText("Attendance Trend")).not.toBeNull();
-    // Explicit 12-col placement from PlacedWidget x/w.
+    // Responsive placement (I2): base col-span-12, lg span/start from the
+    // static maps; row span is the inline grid-row-end longhand.
     const chart = screen.getByTestId("widget-chart-attendance");
-    expect(chart.style.gridColumn).toContain("4 / span 6");
-    expect(chart.style.gridRow).toContain("1 / span 8");
+    expect(chart.className).toContain("col-span-12");
+    expect(chart.className).toContain("lg:col-span-6");
+    expect(chart.className).toContain("lg:col-start-4");
+    expect(chart.className).toContain("lg:row-start-1");
+    expect(chart.style.gridRowEnd).toContain("span 8");
+    expect(chart.style.gridColumn).toBe("");
+  });
+
+  test("responsive spans: base is always col-span-12 and lg span follows each widget width (I2)", () => {
+    const widths: Array<[string, number]> = [
+      ["kpi-headcount", 3],
+      ["chart-attendance", 6],
+      ["table-employees", 12],
+    ];
+    render(<DashboardGrid layout={makeLayout()} widgets={DEFS} editable={false} />);
+    for (const [id, w] of widths) {
+      const el = screen.getByTestId(`widget-${id}`);
+      expect(el.className).toContain("col-span-12");
+      expect(el.className).toContain(`lg:col-span-${w}`);
+    }
+    // Untouched-by-width widgets get their lg column starts from x.
+    expect(screen.getByTestId("widget-kpi-headcount").className).toContain(
+      "lg:col-start-1",
+    );
+    expect(screen.getByTestId("widget-quick-actions").className).toContain(
+      "lg:col-start-10",
+    );
+    expect(screen.getByTestId("widget-table-employees").className).toContain(
+      "lg:row-start-9",
+    );
   });
 
   test("renderWidget overrides the container content (C3 seam); unknown ids use the widgetId as title", () => {
@@ -379,6 +456,16 @@ describe("DashboardGrid keyboard Move buttons", () => {
     expect(controls.className).toContain("group-hover:opacity-100");
     expect(controls.className).toContain("group-focus-within:opacity-100");
     expect(controls.className).toContain("[@media(pointer:coarse)]:opacity-100");
+    // I3: while hidden the cluster must not intercept pointer events over
+    // widget content; it re-enables exactly under the reveal variants.
+    expect(controls.className).toContain("pointer-events-none");
+    expect(controls.className).toContain("group-hover:pointer-events-auto");
+    expect(controls.className).toContain("group-focus-within:pointer-events-auto");
+    expect(controls.className).toContain("[@media(pointer:coarse)]:pointer-events-auto");
+    // I2/I3: on coarse pointers the always-visible cluster gets a reserved
+    // strip so it does not cover widget content.
+    const content = controls.parentElement?.lastElementChild as HTMLElement;
+    expect(content.className).toContain("[@media(pointer:coarse)]:pt-14");
   });
 
   test("clicking Move down reorders and calls onLayoutChange with the new layout order", () => {
@@ -401,6 +488,18 @@ describe("DashboardGrid keyboard Move buttons", () => {
     // Layout identity fields are preserved.
     expect(calls[0].role).toBe("manager");
     expect(calls[0].version).toBe(DASHBOARD_LAYOUT_VERSION);
+    // I1: widgets not involved in the move keep identical placements in
+    // the emitted layout (what the caller then persists via saveLayout).
+    const original = makeLayout().widgets;
+    expect(calls[0].widgets[2]).toEqual(original[2]);
+    expect(calls[0].widgets[3]).toEqual(original[3]);
+    expect(calls[0].widgets[0]).toEqual({
+      widgetId: "chart-attendance",
+      x: 0,
+      y: 0,
+      w: 3,
+      h: 4,
+    });
   });
 
   test("clicking Move right swaps within the row via onLayoutChange", () => {
