@@ -3,6 +3,7 @@ package com.workzenhr.modules.payroll.application;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.payroll.domain.TaxCertificate;
 import com.workzenhr.modules.payroll.infrastructure.TaxCertificateRepository;
+import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
 import com.workzenhr.platform.tenant.ObjectStoragePort;
 import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Implementation of {@link TaxCertificateService} — the Form 16 lifecycle from
@@ -42,12 +46,25 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
 
     private final TaxCertificateRepository repository;
     private final ObjectStoragePort objectStoragePort;
+    private final EmployeePayrollProfilePort profilePort;
 
     @Autowired
     public TaxCertificateServiceImpl(TaxCertificateRepository repository,
-                                     ObjectStoragePort objectStoragePort) {
+                                     ObjectStoragePort objectStoragePort,
+                                     EmployeePayrollProfilePort profilePort) {
         this.repository = repository;
         this.objectStoragePort = objectStoragePort;
+        this.profilePort = profilePort;
+    }
+
+    /**
+     * Legacy profile-less constructor (Task 13): storage works, enrichment
+     * degrades to null name/code. Keeps the T12 two-arg test constructions
+     * compiling; Spring uses the {@link Autowired} ctor above.
+     */
+    public TaxCertificateServiceImpl(TaxCertificateRepository repository,
+                                     ObjectStoragePort objectStoragePort) {
+        this(repository, objectStoragePort, null);
     }
 
     /**
@@ -101,7 +118,15 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
         } else {
             certificates = repository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenant);
         }
-        return certificates.stream().map(PayrollMapper::certificate).toList();
+        // Task 13 (audit §7b H5): ONE batch profile lookup over the distinct
+        // employees stamps employeeName/employeeCode (null-safe).
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles = profilesById(tenant,
+                certificates.stream().map(TaxCertificate::getEmployeeId)
+                        .filter(Objects::nonNull).distinct().toList());
+        return certificates.stream()
+                .map(certificate -> PayrollMapper.certificate(certificate,
+                        profiles.get(certificate.getEmployeeId())))
+                .toList();
     }
 
     @Override
@@ -109,8 +134,13 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
         // Direct employee-scoped finder: delegating with financialYear=null
         // compiled the derived query to `financial_year IS NULL` (always empty).
         String tenant = PayrollMapper.tenant(tenantId);
-        return repository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenant, employeeId)
-                .stream().map(PayrollMapper::certificate).toList();
+        List<TaxCertificate> certificates =
+                repository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenant, employeeId);
+        // Task 13: single-employee enrichment (one single-id batch call).
+        EmployeePayrollProfilePort.EmployeePayrollProfile profile = profileFor(tenant, employeeId);
+        return certificates.stream()
+                .map(certificate -> PayrollMapper.certificate(certificate, profile))
+                .toList();
     }
 
     @Override
@@ -170,7 +200,7 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
             }
             throw e;
         }
-        return PayrollMapper.certificate(saved);
+        return PayrollMapper.certificate(saved, profileFor(tenant, saved.getEmployeeId()));
     }
 
     /** FY rule (FE {@code certificateForFinancialYear} parity): start year ≥2026 → Form 130, else Form 16. */
@@ -207,7 +237,9 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
         certificate.setTracesDownloadedAt(request.tracesDownloadedAt());
         certificate.setAuthenticatedAt(LocalDateTime.now());
         certificate.setStatus(AUTHENTICATED);
-        return PayrollMapper.certificate(repository.save(certificate));
+        TaxCertificate saved = repository.save(certificate);
+        return PayrollMapper.certificate(saved,
+                profileFor(PayrollMapper.tenant(tenantId), saved.getEmployeeId()));
     }
 
     @Override
@@ -219,7 +251,9 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
         }
         certificate.setStatus(PUBLISHED);
         certificate.setPublishedAt(LocalDateTime.now());
-        return PayrollMapper.certificate(repository.save(certificate));
+        TaxCertificate saved = repository.save(certificate);
+        return PayrollMapper.certificate(saved,
+                profileFor(PayrollMapper.tenant(tenantId), saved.getEmployeeId()));
     }
 
     @Override
@@ -231,7 +265,9 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
         }
         certificate.setStatus(WITHDRAWN);
         certificate.setPublishedAt(null);
-        return PayrollMapper.certificate(repository.save(certificate));
+        TaxCertificate saved = repository.save(certificate);
+        return PayrollMapper.certificate(saved,
+                profileFor(PayrollMapper.tenant(tenantId), saved.getEmployeeId()));
     }
 
     @Override
@@ -279,6 +315,29 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
                 PayrollMapper.trimToNull(certificate.getMimeType()),
                 bytes.length,
                 bytes);
+    }
+
+    /**
+     * Task 13 enrichment funnel: ONE {@code profilesById} call for the given
+     * ids (lists pass the distinct employees; single-certificate paths pass
+     * just that certificate's employee). A null port (legacy wiring) or
+     * null/empty ids degrade to an empty map — name/code stay null.
+     */
+    private Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profilesById(
+            String tenant, Collection<String> employeeIds) {
+        if (profilePort == null || employeeIds == null || employeeIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles =
+                profilePort.profilesById(tenant, employeeIds);
+        return profiles == null ? Map.of() : profiles;
+    }
+
+    private EmployeePayrollProfilePort.EmployeePayrollProfile profileFor(String tenant, String employeeId) {
+        if (employeeId == null) {
+            return null;
+        }
+        return profilesById(tenant, List.of(employeeId)).get(employeeId);
     }
 
     private TaxCertificate find(String tenantId, String certificateId) {

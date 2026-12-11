@@ -14,7 +14,7 @@ import { Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { ListResponse } from "@/shared/types/common.types";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
-import type { EmployeeLoanDTO, EmployeeLoanDetailDTO } from "@/modules/payroll/types";
+import type { EmployeeLoanDetailWireDTO, EmployeeLoanDTO, EmployeeLoanDetailDTO } from "@/modules/payroll/types";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { DataTable } from "@/components/shared/DataTable";
@@ -69,7 +69,12 @@ export function LoansTab() {
 
   const detailQ = useQuery({
     queryKey: ["payroll", "loans", "detail", detailId],
-    queryFn: () => api.get<EmployeeLoanDetailDTO>(`/api/v1/tenant/payroll/loans/${detailId}`),
+    // Task 13: the BE detail endpoint wraps {loan, installments} — unwrap at
+    // this fetch boundary into the flat EmployeeLoanDetailDTO the dialog consumes.
+    queryFn: async (): Promise<EmployeeLoanDetailDTO> => {
+      const wire = await api.get<EmployeeLoanDetailWireDTO>(`/api/v1/tenant/payroll/loans/${detailId}`);
+      return { ...wire.loan, installments: wire.installments };
+    },
     enabled: !!detailId,
   });
 

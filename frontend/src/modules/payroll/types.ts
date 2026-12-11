@@ -252,7 +252,9 @@ export interface TaxCertificateDTO {
   employeeCode: string | null;
   financialYear: string;
   formNumber: string;
-  formLabel: string;
+  /** Task 13: BE-derived from the FY (≥2026 → "Form 130", else "Form 16");
+   *  null only when the FY is malformed and no form number is stored. */
+  formLabel: string | null;
   status: string;
   authenticationMethod: string | null;
   signatoryName: string | null;
@@ -277,8 +279,10 @@ export interface PayslipDTO {
   periodMonth?: number;
   periodYear?: number;
   employeeId: string;
-  employeeName: string;
-  employeeCode: string;
+  /** Task 13: BE now stamps these (batch profile lookup; name falls back to
+   *  the employee id server-side, code may be null when no profile row). */
+  employeeName: string | null;
+  employeeCode: string | null;
   workingDays: number;
   paidDays: number;
   lopDays: number;
@@ -386,8 +390,9 @@ export interface LoanInstallmentDTO {
 export interface EmployeeLoanDTO {
   id: string;
   employeeId: string;
-  employeeName: string;
-  employeeCode: string;
+  /** Task 13: BE stamps these (batch profile lookup); null when no profile row exists. */
+  employeeName: string | null;
+  employeeCode: string | null;
   kind: string;
   principal: number;
   interestRate: number;
@@ -408,6 +413,15 @@ export interface EmployeeLoanDTO {
 }
 
 export interface EmployeeLoanDetailDTO extends EmployeeLoanDTO {
+  installments: LoanInstallmentDTO[];
+}
+
+/** Wire shape of `GET /loans/{id}` (backend `EmployeeLoanDetailResponse`):
+ *  the loan is nested under `loan`, NOT flattened. The BE wrapper is NOT
+ *  flattened (Task 13) — `LoansTab` unwraps `{loan, installments}` at its
+ *  fetch boundary into the flat {@link EmployeeLoanDetailDTO} above. */
+export interface EmployeeLoanDetailWireDTO {
+  loan: EmployeeLoanDTO;
   installments: LoanInstallmentDTO[];
 }
 

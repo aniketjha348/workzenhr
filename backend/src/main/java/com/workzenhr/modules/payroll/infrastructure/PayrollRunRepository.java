@@ -17,6 +17,8 @@ public interface PayrollRunRepository extends JpaRepository<PayrollRun, String> 
     Page<PayrollRun> findByTenantIdOrderByPeriodYearDescPeriodMonthDesc(String tenantId, Pageable pageable);
     Page<PayrollRun> findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(String tenantId, String status, Pageable pageable);
     Optional<PayrollRun> findByTenantIdAndId(String tenantId, String id);
+    /** Task 13: tenant-scoped batch load for payslip enrichment (never findAllById). */
+    List<PayrollRun> findByTenantIdAndIdIn(String tenantId, Collection<String> ids);
     /**
      * @deprecated Wave R1 (V19): a period may hold several runs (types/groups),
      * so this single-result finder can throw on multi-run periods. Kept for

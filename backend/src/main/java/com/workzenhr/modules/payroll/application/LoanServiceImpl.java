@@ -7,6 +7,8 @@ import com.workzenhr.modules.payroll.domain.EmployeeLoan;
 import com.workzenhr.modules.payroll.domain.LoanInstallment;
 import com.workzenhr.modules.payroll.infrastructure.EmployeeLoanRepository;
 import com.workzenhr.modules.payroll.infrastructure.LoanInstallmentRepository;
+import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,7 +19,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Implementation of {@link LoanService} — port of the employee loan service.
@@ -32,6 +37,12 @@ import java.util.List;
  * the settled amount, and closes the loan once nothing is left. Recovered
  * amount/counts are derived from the installments
  * (RECOVERED/PENDING), never stored twice.
+ *
+ * <p>Task 13 (audit §7b H3): every response is enriched with the employee's
+ * name/code from ONE {@code profilesById} batch per call (page-distinct for
+ * lists, single-id for detail/create/approve/cancel/settle). The detail
+ * wrapper {@code {loan, installments}} is unchanged — the FE unwraps it at
+ * its fetch boundary.
  */
 @Service
 @Transactional(readOnly = true)
@@ -44,11 +55,25 @@ public class LoanServiceImpl implements LoanService {
 
     private final EmployeeLoanRepository loanRepository;
     private final LoanInstallmentRepository installmentRepository;
+    private final EmployeePayrollProfilePort profilePort;
 
+    @Autowired
     public LoanServiceImpl(EmployeeLoanRepository loanRepository,
-                           LoanInstallmentRepository installmentRepository) {
+                           LoanInstallmentRepository installmentRepository,
+                           EmployeePayrollProfilePort profilePort) {
         this.loanRepository = loanRepository;
         this.installmentRepository = installmentRepository;
+        this.profilePort = profilePort;
+    }
+
+    /**
+     * Legacy constructor (Task 13): no profile port — enrichment degrades to
+     * null name/code. Kept so pre-existing test constructions compile;
+     * Spring uses the {@code @Autowired} constructor above.
+     */
+    public LoanServiceImpl(EmployeeLoanRepository loanRepository,
+                           LoanInstallmentRepository installmentRepository) {
+        this(loanRepository, installmentRepository, null);
     }
 
     @Override
@@ -65,8 +90,14 @@ public class LoanServiceImpl implements LoanService {
         } else {
             found = loanRepository.findByTenantIdOrderByCreatedAtDesc(tenant, pageable);
         }
+        // Task 13 (audit §7b H3): ONE batch profile lookup over the page's
+        // distinct employees stamps employeeName/employeeCode (null-safe).
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles = profilesById(tenant,
+                found.getContent().stream().map(EmployeeLoan::getEmployeeId)
+                        .filter(Objects::nonNull).distinct().toList());
         List<EmployeeLoanResponse> items = found.getContent().stream()
-                .map(loan -> PayrollMapper.loan(loan, installments(tenant, loan.getId())))
+                .map(loan -> PayrollMapper.loan(loan, installments(tenant, loan.getId()),
+                        profiles.get(loan.getEmployeeId())))
                 .toList();
         return new PageResponse<>(items, pageNumber, pageable.getPageSize(), found.getTotalElements());
     }
@@ -76,7 +107,8 @@ public class LoanServiceImpl implements LoanService {
         String tenant = PayrollMapper.tenant(tenantId);
         EmployeeLoan loan = find(tenant, loanId);
         List<LoanInstallment> installments = installments(tenant, loanId);
-        return new EmployeeLoanDetailResponse(PayrollMapper.loan(loan, installments),
+        return new EmployeeLoanDetailResponse(
+                PayrollMapper.loan(loan, installments, profileFor(tenant, loan.getEmployeeId())),
                 installments.stream().map(PayrollMapper::installment).toList());
     }
 
@@ -113,7 +145,7 @@ public class LoanServiceImpl implements LoanService {
         loan.setReason(PayrollMapper.trimToNull(request.reason()));
         loan.setCreatedByEmail(PayrollMapper.trimToNull(actorEmail));
         EmployeeLoan saved = loanRepository.save(loan);
-        return PayrollMapper.loan(saved, List.of());
+        return PayrollMapper.loan(saved, List.of(), profileFor(tenant, saved.getEmployeeId()));
     }
 
     @Override
@@ -154,7 +186,8 @@ public class LoanServiceImpl implements LoanService {
             installment.setStatus(PENDING);
             installmentRepository.save(installment);
         }
-        return PayrollMapper.loan(loan, installments(tenant, loan.getId()));
+        return PayrollMapper.loan(loan, installments(tenant, loan.getId()),
+                profileFor(tenant, loan.getEmployeeId()));
     }
 
     @Override
@@ -168,7 +201,8 @@ public class LoanServiceImpl implements LoanService {
         loan.setStatus(CANCELLED);
         loan.setClosedAt(LocalDateTime.now());
         loanRepository.save(loan);
-        return PayrollMapper.loan(loan, installments(tenant, loan.getId()));
+        return PayrollMapper.loan(loan, installments(tenant, loan.getId()),
+                profileFor(tenant, loan.getEmployeeId()));
     }
 
     @Override
@@ -194,7 +228,8 @@ public class LoanServiceImpl implements LoanService {
             loan.setOutstandingPrincipal(outstanding);
         }
         loanRepository.save(loan);
-        return PayrollMapper.loan(loan, installments(tenant, loan.getId()));
+        return PayrollMapper.loan(loan, installments(tenant, loan.getId()),
+                profileFor(tenant, loan.getEmployeeId()));
     }
 
     /**
@@ -252,5 +287,28 @@ public class LoanServiceImpl implements LoanService {
 
     private List<LoanInstallment> installments(String tenantId, String loanId) {
         return installmentRepository.findByTenantIdAndLoanIdOrderByPeriodYearAscPeriodMonthAsc(tenantId, loanId);
+    }
+
+    /**
+     * Task 13 enrichment funnel: ONE {@code profilesById} call for the given
+     * ids (the list path passes the page's distinct employees; single-loan
+     * paths pass just that loan's employee). A null port (legacy wiring) or
+     * null/empty ids degrade to an empty map — name/code stay null.
+     */
+    private Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profilesById(
+            String tenant, Collection<String> employeeIds) {
+        if (profilePort == null || employeeIds == null || employeeIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles =
+                profilePort.profilesById(tenant, employeeIds);
+        return profiles == null ? Map.of() : profiles;
+    }
+
+    private EmployeePayrollProfilePort.EmployeePayrollProfile profileFor(String tenant, String employeeId) {
+        if (employeeId == null) {
+            return null;
+        }
+        return profilesById(tenant, List.of(employeeId)).get(employeeId);
     }
 }

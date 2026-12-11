@@ -1,9 +1,12 @@
 package com.workzenhr.modules.payroll.application;
 
 import com.workzenhr.modules.payroll.domain.PayrollArrearsLine;
+import com.workzenhr.modules.payroll.domain.PayrollRun;
 import com.workzenhr.modules.payroll.domain.Payslip;
 import com.workzenhr.modules.payroll.infrastructure.PayrollArrearsLineRepository;
+import com.workzenhr.modules.payroll.infrastructure.PayrollRunRepository;
 import com.workzenhr.modules.payroll.infrastructure.PayslipRepository;
+import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,8 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -41,6 +46,13 @@ import java.util.Set;
  * employee+run, so a run-level hit for another employee never flags this
  * payslip. A null arrears repository (legacy constructor) reads as no
  * arrears, never an extra query.
+ *
+ * <p>Enrichment (Task 13, audit §7b H1): {@code toResponses} also stamps
+ * employee name/code and the run's period/status from ONE
+ * {@code profilesById} batch (distinct employee ids of the page) and ONE
+ * tenant-scoped {@code findByTenantIdAndIdIn} batch (distinct run ids) per
+ * call. A null profile port / run repository (legacy constructors) reads as
+ * empty maps — the mapper's name fallback (employee id) and nulls apply.
  */
 @Service
 @Transactional(readOnly = true)
@@ -51,19 +63,33 @@ public class PayslipServiceImpl implements PayslipService {
 
     private final PayslipRepository repository;
     private final PayrollArrearsLineRepository arrearsRepository;
+    private final PayrollRunRepository runRepository;
+    private final EmployeePayrollProfilePort profilePort;
 
     @Autowired
     public PayslipServiceImpl(PayslipRepository repository,
-                              PayrollArrearsLineRepository arrearsRepository) {
+                              PayrollArrearsLineRepository arrearsRepository,
+                              PayrollRunRepository runRepository,
+                              EmployeePayrollProfilePort profilePort) {
         this.repository = repository;
         this.arrearsRepository = arrearsRepository;
+        this.runRepository = runRepository;
+        this.profilePort = profilePort;
     }
 
     /**
      * Legacy constructor (arrears reads return empty): keeps pre-F5 call
      * sites compiling, mirroring the arrears assembler's null-repository
      * precedent. Spring uses the {@code @Autowired} constructor above.
+     * Task 13: also delegates null run repository/profile port, so
+     * enrichment degrades to the mapper fallbacks.
      */
+    public PayslipServiceImpl(PayslipRepository repository,
+                              PayrollArrearsLineRepository arrearsRepository) {
+        this(repository, arrearsRepository, null, null);
+    }
+
+    /** Legacy constructor (arrears reads return empty). See the 2-arg legacy ctor. */
     public PayslipServiceImpl(PayslipRepository repository) {
         this(repository, null);
     }
@@ -153,16 +179,72 @@ public class PayslipServiceImpl implements PayslipService {
         return new PageResponse<>(items, pageNumber, size, (long) rows.size());
     }
 
-    /** Maps payslips stamping the batch arrears flag (see class Javadoc). */
+    /** Maps payslips stamping the batch arrears flag and Task 13 enrichment (see class Javadoc). */
     private List<PayslipResponse> toResponses(String tenant, List<Payslip> payslips) {
         if (payslips == null || payslips.isEmpty()) {
             return List.of();
         }
         Set<String> arrearsKeys = arrearsKeys(tenant, payslips);
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles = profilesById(tenant, payslips);
+        Map<String, PayrollRun> runs = runsById(tenant, payslips);
         return payslips.stream()
                 .map(payslip -> PayrollMapper.payslip(payslip,
-                        arrearsKeys.contains(arrearsKey(payslip.getPayrollRunId(), payslip.getEmployeeId()))))
+                        arrearsKeys.contains(arrearsKey(payslip.getPayrollRunId(), payslip.getEmployeeId())),
+                        profiles.get(payslip.getEmployeeId()), runs.get(payslip.getPayrollRunId())))
                 .toList();
+    }
+
+    /**
+     * ONE batch profile lookup for the distinct employees on the page. No
+     * call at all when the profile port is absent (legacy constructor) or
+     * the page carries no employee ids — the mapper fallback applies.
+     */
+    private Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profilesById(
+            String tenant, List<Payslip> payslips) {
+        if (profilePort == null) {
+            return Map.of();
+        }
+        List<String> employeeIds = payslips.stream()
+                .map(Payslip::getEmployeeId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (employeeIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles =
+                profilePort.profilesById(tenant, employeeIds);
+        return profiles == null ? Map.of() : profiles;
+    }
+
+    /**
+     * ONE tenant-scoped batch run lookup for the distinct runs on the page
+     * (never {@code findAllById} — tenant isolation is load-bearing). No
+     * call at all when the run repository is absent (legacy constructor).
+     */
+    private Map<String, PayrollRun> runsById(String tenant, List<Payslip> payslips) {
+        if (runRepository == null) {
+            return Map.of();
+        }
+        List<String> runIds = payslips.stream()
+                .map(Payslip::getPayrollRunId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (runIds.isEmpty()) {
+            return Map.of();
+        }
+        List<PayrollRun> runs = runRepository.findByTenantIdAndIdIn(tenant, runIds);
+        if (runs == null || runs.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, PayrollRun> byId = new HashMap<>();
+        for (PayrollRun run : runs) {
+            if (run != null && run.getId() != null) {
+                byId.put(run.getId(), run);
+            }
+        }
+        return byId;
     }
 
     /**

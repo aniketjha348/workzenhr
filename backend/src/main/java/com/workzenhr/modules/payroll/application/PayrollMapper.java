@@ -16,6 +16,7 @@ import com.workzenhr.modules.payroll.domain.SalaryStructure;
 import com.workzenhr.modules.payroll.domain.TaxCertificate;
 import com.workzenhr.modules.payroll.domain.TdsChallan;
 import com.workzenhr.modules.payroll.domain.TemplateComponent;
+import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -79,7 +80,14 @@ final class PayrollMapper {
                 rule.getEffectiveFrom(), rule.getIsActive(), rule.getCreatedAt());
     }
 
+    /** Task 13: delegates to the enriched overload with a null profile (name/code null). */
     static EmployeeLoanResponse loan(EmployeeLoan loan, List<LoanInstallment> installments) {
+        return loan(loan, installments, null);
+    }
+
+    /** Enriched variant (Task 13, audit §7b H3): name/code from the batch-loaded profile, null-safe. */
+    static EmployeeLoanResponse loan(EmployeeLoan loan, List<LoanInstallment> installments,
+                                     EmployeePayrollProfilePort.EmployeePayrollProfile profile) {
         BigDecimal recovered = installments.stream()
                 .filter(installment -> "RECOVERED".equals(installment.getStatus()))
                 .map(installment -> installment.getAmount() == null ? BigDecimal.ZERO : installment.getAmount())
@@ -91,7 +99,9 @@ final class PayrollMapper {
                 loan.getPrincipal(), loan.getInterestRate(), loan.getEmiAmount(), loan.getTenureMonths(),
                 loan.getStartDate(), loan.getOutstandingPrincipal(), loan.getStatus(), loan.getReason(),
                 loan.getCreatedByEmail(), loan.getApprovedByEmail(), loan.getApprovedAt(), loan.getClosedAt(),
-                loan.getCreatedAt(), recovered, installments.size(), (int) pending);
+                loan.getCreatedAt(), recovered, installments.size(), (int) pending,
+                profile == null ? null : trimToNull(profile.fullName()),
+                profile == null ? null : profile.employeeCode());
     }
 
     static LoanInstallmentResponse installment(LoanInstallment installment) {
@@ -128,8 +138,25 @@ final class PayrollMapper {
     /**
      * Batch-arrears variant (Wave BK follow-up): callers that batch-load
      * arrears presence pass the flag; every other mapping stays false.
+     * Task 13: delegates to the enriched overload with null profile/run —
+     * the name still falls back to the employee id (see below).
      */
     static PayslipResponse payslip(Payslip payslip, boolean hasArrears) {
+        return payslip(payslip, hasArrears, null, null);
+    }
+
+    /**
+     * Enriched variant (Task 13, audit §7b H1): {@code employeeName} is the
+     * profile's full name, falling back to the employee id when the profile
+     * (or its name) is absent; {@code employeeCode}, period and run status
+     * come from the profile/run respectively, null-safe. Callers batch-load
+     * both maps once per page; {@code null}/absent entries degrade to the
+     * fallback/nulls above — never a per-row lookup here.
+     */
+    static PayslipResponse payslip(Payslip payslip, boolean hasArrears,
+                                   EmployeePayrollProfilePort.EmployeePayrollProfile profile, PayrollRun run) {
+        String profileName = profile == null ? null : trimToNull(profile.fullName());
+        String employeeName = profileName != null ? profileName : payslip.getEmployeeId();
         return new PayslipResponse(payslip.getId(), payslip.getPayrollRunId(), payslip.getEmployeeId(),
                 payslip.getWorkingDays(), payslip.getPaidDays(), payslip.getLopDays(), payslip.getBasic(),
                 payslip.getHra(), payslip.getAllowances(), payslip.getVariablePay(), payslip.getGross(),
@@ -140,7 +167,11 @@ final class PayrollMapper {
                 payslip.getGratuityProvision(), payslip.getStatutoryBonus(), payslip.getRuleVersion(),
                 payslip.getPaymentStatus(), payslip.getPaymentDate(), payslip.getPaymentReference(),
                 payslip.getPaymentFailureReason(), payslip.getTemplateId(), payslip.getCalculationSnapshot(),
-                hasArrears);
+                hasArrears, employeeName,
+                profile == null ? null : profile.employeeCode(),
+                run == null ? null : run.getPeriodMonth(),
+                run == null ? null : run.getPeriodYear(),
+                run == null ? null : run.getStatus());
     }
 
     /** Wave F5: one arrears line mirrors its entity row 1:1 (amounts unchanged). */
@@ -177,7 +208,18 @@ final class PayrollMapper {
                 challan.getUpdatedAt());
     }
 
+    /** Task 13: delegates to the enriched overload with a null profile (name/code null). */
     static TaxCertificateResponse certificate(TaxCertificate certificate) {
+        return certificate(certificate, null);
+    }
+
+    /**
+     * Enriched variant (Task 13, audit §7b H5): name/code from the
+     * batch-loaded profile (null-safe); {@code formLabel} always derived
+     * from the financial year (see {@link #formLabelOf}).
+     */
+    static TaxCertificateResponse certificate(TaxCertificate certificate,
+                                              EmployeePayrollProfilePort.EmployeePayrollProfile profile) {
         return new TaxCertificateResponse(certificate.getId(), certificate.getEmployeeId(),
                 certificate.getFinancialYear(), certificate.getFormNumber(), certificate.getStatus(),
                 certificate.getAuthenticationMethod(), certificate.getSignatoryName(),
@@ -185,7 +227,31 @@ final class PayrollMapper {
                 certificate.getAnnexureIByThisEmployer(), certificate.getFileName(),
                 certificate.getMimeType(), certificate.getSizeBytes(), certificate.getTracesDownloadedAt(),
                 certificate.getAuthenticatedAt(), certificate.getPublishedAt(), certificate.getSupersedesId(),
-                certificate.getCreatedByEmail(), certificate.getCreatedAt());
+                certificate.getCreatedByEmail(), certificate.getCreatedAt(),
+                profile == null ? null : trimToNull(profile.fullName()),
+                profile == null ? null : profile.employeeCode(),
+                formLabelOf(certificate));
+    }
+
+    /**
+     * FY → certificate label, mirroring FE {@code calculators/tax-certificate.ts}
+     * (and T12's import-time formNumber derivation): start year ≥2026 →
+     * "Form 130", else "Form 16". A malformed/null FY (start year unparseable)
+     * falls back to {@code "Form " + formNumber} when a form number is
+     * present, else null — never a guessed label.
+     */
+    static String formLabelOf(TaxCertificate certificate) {
+        String fy = trimToNull(certificate.getFinancialYear());
+        if (fy != null) {
+            try {
+                int startYear = Integer.parseInt(fy.substring(0, 4));
+                return startYear >= 2026 ? "Form 130" : "Form 16";
+            } catch (RuntimeException ignored) {
+                // Unparseable start year: fall through to the form-number label.
+            }
+        }
+        String formNumber = trimToNull(certificate.getFormNumber());
+        return formNumber == null ? null : "Form " + formNumber;
     }
 
     /** Wave R1: null/blank runType defaults REGULAR; unknown values fail 400. */

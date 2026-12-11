@@ -14,10 +14,13 @@ import static org.mockito.Mockito.when;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.payroll.domain.TaxCertificate;
 import com.workzenhr.modules.payroll.infrastructure.TaxCertificateRepository;
+import com.workzenhr.platform.tenant.EmployeePayrollProfilePort;
 import com.workzenhr.platform.tenant.ObjectStoragePort;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -38,9 +41,26 @@ class TaxCertificateServiceImplTest {
     private final TaxCertificateRepository repository = mock(TaxCertificateRepository.class);
     private final TaxCertificateServiceImpl service = new TaxCertificateServiceImpl(repository);
     private final ObjectStoragePort objectStoragePort = mock(ObjectStoragePort.class);
+    private final EmployeePayrollProfilePort profilePort = mock(EmployeePayrollProfilePort.class);
 
     private TaxCertificateServiceImpl serviceWithPort() {
         return new TaxCertificateServiceImpl(repository, objectStoragePort);
+    }
+
+    private TaxCertificateServiceImpl enrichingService() {
+        return new TaxCertificateServiceImpl(repository, objectStoragePort, profilePort);
+    }
+
+    private static EmployeePayrollProfilePort.EmployeePayrollProfile profile(
+            String employeeId, String code, String name) {
+        return new EmployeePayrollProfilePort.EmployeePayrollProfile(
+                employeeId, false, true, null, null, null, code, name, null, null);
+    }
+
+    private static List<String> idsOf(Iterable<String> ids) {
+        List<String> out = new ArrayList<>();
+        ids.forEach(out::add);
+        return out;
     }
 
     private static byte[] pdfBytes() {
@@ -490,6 +510,100 @@ class TaxCertificateServiceImplTest {
                     assertThat(ex.errorCode()).isEqualTo("NOT_FOUND");
                     assertThat(ex.getMessage()).isEqualTo("Certificate file not found.");
                 });
+    }
+
+    // --- Task 13 (§7b H5): name/code batch enrichment + FY-derived formLabel ---
+
+    @Test
+    void listEnrichesNameCodeAndFormLabelFromOneBatchProfilesCall() {
+        TaxCertificate first = certificate("cert-1", "2025-26", "16", "IMPORTED",
+                LocalDateTime.of(2026, 4, 10, 9, 0));
+        first.setEmployeeId("emp-1");
+        TaxCertificate second = certificate("cert-2", "2026-27", "130", "IMPORTED",
+                LocalDateTime.of(2027, 4, 10, 9, 0));
+        second.setEmployeeId("emp-2");
+        when(repository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(TENANT))
+                .thenReturn(List.of(first, second));
+        when(profilePort.profilesById(eq(TENANT), any()))
+                .thenReturn(Map.of("emp-1", profile("emp-1", "E001", "Asha Rao")));
+
+        List<TaxCertificateResponse> result = enrichingService().listTaxCertificates(TENANT, null, null, null);
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).employeeName()).isEqualTo("Asha Rao");
+        assertThat(result.get(0).employeeCode()).isEqualTo("E001");
+        assertThat(result.get(0).formLabel()).isEqualTo("Form 16");
+        // No profile row for emp-2: name/code null, formLabel still FY-derived.
+        assertThat(result.get(1).employeeName()).isNull();
+        assertThat(result.get(1).employeeCode()).isNull();
+        assertThat(result.get(1).formLabel()).isEqualTo("Form 130");
+        ArgumentCaptor<Iterable<String>> captor = ArgumentCaptor.forClass(Iterable.class);
+        verify(profilePort, org.mockito.Mockito.times(1)).profilesById(eq(TENANT), captor.capture());
+        assertThat(idsOf(captor.getValue())).containsExactlyInAnyOrder("emp-1", "emp-2");
+    }
+
+    @Test
+    void listMyEnrichesTheSingleEmployee() {
+        when(repository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(TENANT, EMPLOYEE))
+                .thenReturn(List.of(certificate("cert-1", "2026-27", "130", "PUBLISHED",
+                        LocalDateTime.of(2027, 4, 10, 9, 0))));
+        when(profilePort.profilesById(eq(TENANT), any()))
+                .thenReturn(Map.of(EMPLOYEE, profile(EMPLOYEE, "E001", "Asha Rao")));
+
+        List<TaxCertificateResponse> mine = enrichingService().listMyTaxCertificates(TENANT, EMPLOYEE);
+
+        assertThat(mine).hasSize(1);
+        assertThat(mine.get(0).employeeName()).isEqualTo("Asha Rao");
+        assertThat(mine.get(0).employeeCode()).isEqualTo("E001");
+        assertThat(mine.get(0).formLabel()).isEqualTo("Form 130");
+        ArgumentCaptor<Iterable<String>> captor = ArgumentCaptor.forClass(Iterable.class);
+        verify(profilePort, org.mockito.Mockito.times(1)).profilesById(eq(TENANT), captor.capture());
+        assertThat(idsOf(captor.getValue())).containsExactly(EMPLOYEE);
+    }
+
+    @Test
+    void publishEnrichesTheSingleEmployee() {
+        TaxCertificate cert = certificate("cert-1", "2025-26", "16", "AUTHENTICATED",
+                LocalDateTime.of(2026, 4, 10, 9, 0));
+        when(repository.findByTenantIdAndIdAndDeletedAtIsNull(TENANT, "cert-1"))
+                .thenReturn(Optional.of(cert));
+        when(repository.save(any(TaxCertificate.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(profilePort.profilesById(eq(TENANT), any()))
+                .thenReturn(Map.of(EMPLOYEE, profile(EMPLOYEE, "E001", "Asha Rao")));
+
+        TaxCertificateResponse response =
+                enrichingService().publishTaxCertificate(TENANT, "hr@acme.test", "cert-1");
+
+        assertThat(response.status()).isEqualTo("PUBLISHED");
+        assertThat(response.employeeName()).isEqualTo("Asha Rao");
+        assertThat(response.employeeCode()).isEqualTo("E001");
+        assertThat(response.formLabel()).isEqualTo("Form 16");
+        verify(profilePort, org.mockito.Mockito.times(1)).profilesById(eq(TENANT), any());
+    }
+
+    @Test
+    void formLabelBoundariesAndMalformedFallback() {
+        // FY-derived (mirrors calculators/tax-certificate.ts): <2026 Form 16, >=2026 Form 130.
+        assertThat(PayrollMapper.certificate(certificate("c", "2025-26", "16", "IMPORTED", null)).formLabel())
+                .isEqualTo("Form 16");
+        assertThat(PayrollMapper.certificate(certificate("c", "2026-27", "130", "IMPORTED", null)).formLabel())
+                .isEqualTo("Form 130");
+        // Malformed FY: fall back to the stored form number.
+        assertThat(PayrollMapper.certificate(certificate("c", "garbage", "16", "IMPORTED", null)).formLabel())
+                .isEqualTo("Form 16");
+        assertThat(PayrollMapper.certificate(certificate("c", null, "130", "IMPORTED", null)).formLabel())
+                .isEqualTo("Form 130");
+        // Malformed FY and no form number: null.
+        assertThat(PayrollMapper.certificate(certificate("c", "garbage", null, "IMPORTED", null)).formLabel())
+                .isNull();
+        assertThat(PayrollMapper.certificate(certificate("c", null, null, "IMPORTED", null)).formLabel())
+                .isNull();
+        // Null profile (legacy overload): name/code null, formLabel still derived.
+        TaxCertificateResponse bare =
+                PayrollMapper.certificate(certificate("c", "2026-27", "130", "IMPORTED", null), null);
+        assertThat(bare.employeeName()).isNull();
+        assertThat(bare.employeeCode()).isNull();
+        assertThat(bare.formLabel()).isEqualTo("Form 130");
     }
 
     private TaxCertificate downloadableCertificate(String id, String employeeId, String status,

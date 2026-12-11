@@ -41,7 +41,6 @@ interface ChallanRow {
 }
 interface ChallansResponse { rows: ChallanRow[]; totals: { tds: number; interest: number; fee: number } }
 interface ReturnResponse {
-  employer: { name: string; tan: string | null; pan: string | null };
   reconciliation: { deducteeTds: number; challanTds: number; difference: number; missingPanCount: number; deductedRows: number };
 }
 

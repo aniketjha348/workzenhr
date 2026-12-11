@@ -6,12 +6,17 @@ import com.workzenhr.modules.payroll.domain.TdsChallan;
 import com.workzenhr.modules.payroll.infrastructure.PayrollRunRepository;
 import com.workzenhr.modules.payroll.infrastructure.PayslipRepository;
 import com.workzenhr.modules.payroll.infrastructure.TdsChallanRepository;
+import com.workzenhr.platform.tenant.EmployeeTaxIdentityPort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -24,6 +29,17 @@ import java.util.Set;
  * is {@code deducted - deposited}, so a positive number means short deposit.
  * The format flag is echoed back — file generation (FVU/NSDL text files) is not
  * implemented and is not faked here.
+ *
+ * <p>Task 13 (audit §7b H7+M5): the response also carries the nested
+ * {@code reconciliation} block mirroring the flat totals plus filing-row
+ * counts — {@code deductedRows} (the 24Q skip rule: a payslip contributes a
+ * filing line when gross≠0 || tds≠0, mirroring
+ * {@link Salary24qExportServiceImpl}) and {@code missingPanCount} (deducted
+ * rows whose tax identity is absent or PAN-blank; format-invalid PANs are
+ * present and NOT counted). Identities come from ONE
+ * {@link EmployeeTaxIdentityPort#identitiesById} batch over the counted
+ * payslips' employees; a null port (legacy constructor) leaves both counts
+ * 0 with the totals intact.
  */
 @Service
 @Transactional(readOnly = true)
@@ -34,12 +50,22 @@ public class TdsReturnServiceImpl implements TdsReturnService {
     private final PayrollRunRepository runRepository;
     private final PayslipRepository payslipRepository;
     private final TdsChallanRepository challanRepository;
+    private final EmployeeTaxIdentityPort employeeTaxIdentityPort;
 
+    /** Legacy construction (pre-port tests): counts stay 0, totals intact. */
     public TdsReturnServiceImpl(PayrollRunRepository runRepository, PayslipRepository payslipRepository,
                                 TdsChallanRepository challanRepository) {
+        this(runRepository, payslipRepository, challanRepository, null);
+    }
+
+    @Autowired
+    public TdsReturnServiceImpl(PayrollRunRepository runRepository, PayslipRepository payslipRepository,
+                                TdsChallanRepository challanRepository,
+                                EmployeeTaxIdentityPort employeeTaxIdentityPort) {
         this.runRepository = runRepository;
         this.payslipRepository = payslipRepository;
         this.challanRepository = challanRepository;
+        this.employeeTaxIdentityPort = employeeTaxIdentityPort;
     }
 
     @Override
@@ -50,6 +76,7 @@ public class TdsReturnServiceImpl implements TdsReturnService {
         List<Integer> months = monthsOf(resolvedQuarter);
 
         BigDecimal deducted = BigDecimal.ZERO;
+        List<Payslip> countedPayslips = new ArrayList<>();
         for (PayrollRun run : runRepository
                 .findByTenantIdOrderByPeriodYearDescPeriodMonthDesc(tenant, PageRequest.of(0, 1000))
                 .getContent()) {
@@ -61,6 +88,7 @@ public class TdsReturnServiceImpl implements TdsReturnService {
             }
             for (Payslip payslip : payslipRepository.findByTenantIdAndPayrollRunId(tenant, run.getId())) {
                 deducted = deducted.add(PayrollMapper.zeroIfNull(payslip.getTds()));
+                countedPayslips.add(payslip);
             }
         }
 
@@ -69,8 +97,55 @@ public class TdsReturnServiceImpl implements TdsReturnService {
                 .findByTenantIdAndFinancialYearAndQuarterAndDeletedAtIsNull(tenant, financialYear, resolvedQuarter)) {
             deposited = deposited.add(PayrollMapper.zeroIfNull(challan.getTdsAmount()));
         }
+        BigDecimal difference = deducted.subtract(deposited);
         return new TdsReturnResponse(financialYear, resolvedQuarter, deducted, deposited,
-                deducted.subtract(deposited), format);
+                difference, format,
+                reconciliation(tenant, countedPayslips, deducted, deposited, difference));
+    }
+
+    /**
+     * Filing-row counts for the nested block (see class Javadoc): ONE
+     * identities batch over the counted payslips' distinct employees, then
+     * the 24Q skip rule filters to contributing rows. Null port (legacy
+     * constructor) → both counts 0.
+     */
+    private TdsReturnResponse.Reconciliation reconciliation(String tenant, List<Payslip> countedPayslips,
+                                                              BigDecimal deducted, BigDecimal deposited,
+                                                              BigDecimal difference) {
+        if (employeeTaxIdentityPort == null) {
+            return new TdsReturnResponse.Reconciliation(deducted, deposited, difference, 0, 0);
+        }
+        Set<String> employeeIds = new LinkedHashSet<>();
+        for (Payslip payslip : countedPayslips) {
+            if (payslip.getEmployeeId() != null) {
+                employeeIds.add(payslip.getEmployeeId());
+            }
+        }
+        Map<String, EmployeeTaxIdentityPort.TaxIdentity> identities = employeeIds.isEmpty()
+                ? Map.of()
+                : employeeTaxIdentityPort.identitiesById(tenant, employeeIds);
+        if (identities == null) {
+            identities = Map.of();
+        }
+        long deductedRows = 0;
+        long missingPanCount = 0;
+        for (Payslip payslip : countedPayslips) {
+            // 24Q skip rule (Salary24qExportServiceImpl): fully-zero rows carry
+            // nothing to report and contribute no filing line.
+            if (PayrollMapper.zeroIfNull(payslip.getGross()).signum() == 0
+                    && PayrollMapper.zeroIfNull(payslip.getTds()).signum() == 0) {
+                continue;
+            }
+            deductedRows++;
+            EmployeeTaxIdentityPort.TaxIdentity identity = identities.get(payslip.getEmployeeId());
+            // Presence only: absent identity or blank PAN counts; a
+            // format-invalid PAN is present and deliberately NOT counted.
+            if (identity == null || PayrollMapper.trimToNull(identity.pan()) == null) {
+                missingPanCount++;
+            }
+        }
+        return new TdsReturnResponse.Reconciliation(deducted, deposited, difference,
+                missingPanCount, deductedRows);
     }
 
     private static int startYear(String financialYear) {

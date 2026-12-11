@@ -290,8 +290,14 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         int from = Math.min((pageNumber - 1) * size, payslips.size());
         int to = Math.min(from + size, payslips.size());
         Set<String> arrearsEmployees = arrearsAssembler.employeeIdsWithArrears(tenant, runId);
-        List<PayslipResponse> rows = payslips.subList(from, to).stream()
-                .map(p -> PayrollMapper.payslip(p, arrearsEmployees.contains(p.getEmployeeId()))).toList();
+        // Task 13 (audit §7b H1): stamp name/code from ONE batch profile
+        // lookup (the export funnel) and period/status from the loaded run.
+        List<Payslip> pagePayslips = payslips.subList(from, to);
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles =
+                exportProfiles(tenant, pagePayslips);
+        List<PayslipResponse> rows = pagePayslips.stream()
+                .map(p -> PayrollMapper.payslip(p, arrearsEmployees.contains(p.getEmployeeId()),
+                        profiles.get(p.getEmployeeId()), run)).toList();
         return new PayrollRunDetailResponse(PayrollMapper.run(run), rows, pageNumber, size,
                 (long) payslips.size());
     }
