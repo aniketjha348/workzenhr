@@ -23,6 +23,16 @@ import {
 const CHART_TYPES: readonly ChartType[] = ["line", "bar", "area", "pie"];
 const TABLE_PAGINATION_MODES: readonly TablePaginationMode[] = ["client", "server"];
 
+/**
+ * Catalog key every "custom" (tenant-defined, sandboxed) widget must
+ * require. Enforced by the validator for ALL custom registrations — not
+ * just the seed default — so a concrete custom widget can never be
+ * registered ungated (fix round 1, Important 1). Rejected, not
+ * auto-injected: silently rewriting permissions would hide the gate from
+ * whoever registers the widget; explicit beats magic.
+ */
+export const CUSTOM_WIDGET_REQUIRED_PERMISSION = "settings:manage";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -159,6 +169,15 @@ export function validateWidgetDefinition(definition: WidgetDefinition): void {
   if (type === "ai-insight") {
     if (typeof config.promptKey !== "string" || config.promptKey.trim() === "") {
       fail(`Widget "${id}" config.promptKey must be a non-empty string`);
+    }
+  }
+  if (type === "custom") {
+    const required = CUSTOM_WIDGET_REQUIRED_PERMISSION;
+    if (!(def.permissions as unknown[]).includes(required)) {
+      fail(
+        `Custom widget "${id}" must carry the "${required}" catalog permission in permissions ` +
+          `(tenant-admin gate for sandboxed custom widgets); refusing to register it ungated`,
+      );
     }
   }
   if (type === "table" || type === "list") {

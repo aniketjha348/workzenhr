@@ -305,7 +305,12 @@ export interface AiInsightWidgetDefinition extends WidgetDefinitionBase<"ai-insi
   config: AiInsightWidgetConfig;
 }
 
-/** A custom widget definition (tenant admin only; gated via permissions). */
+/**
+ * A custom widget definition (tenant admin only). The registry validator
+ * rejects any custom definition whose `permissions` lack the
+ * "settings:manage" catalog key (fix round 1, Important 1), so the gate
+ * holds for concrete registrations, not just the seed default.
+ */
 export interface CustomWidgetDefinition extends WidgetDefinitionBase<"custom"> {
   dataSource: WidgetDataSource;
   config: CustomWidgetConfig;

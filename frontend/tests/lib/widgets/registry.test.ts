@@ -257,6 +257,50 @@ describe("M2 — TableWidget pagination must be explicit (A3 server-pagination t
   });
 });
 
+describe("custom widget gating — settings:manage required by validator (fix round 1, Important 1)", () => {
+  test("custom without settings:manage is rejected (empty and unrelated perms)", () => {
+    expect(() =>
+      validateWidgetDefinition(badDef({ type: "custom", permissions: [] })),
+    ).toThrow(/settings:manage/);
+    expect(() =>
+      validateWidgetDefinition(badDef({ type: "custom", permissions: ["employees:read"] })),
+    ).toThrow(/settings:manage/);
+  });
+
+  test("custom carrying settings:manage passes validation", () => {
+    expect(() =>
+      validateWidgetDefinition(badDef({ type: "custom", permissions: ["settings:manage"] })),
+    ).not.toThrow();
+    expect(() =>
+      validateWidgetDefinition(
+        badDef({ type: "custom", permissions: ["settings:manage", "reports:read"] }),
+      ),
+    ).not.toThrow();
+  });
+
+  test("registering a custom definition without settings:manage throws on the registration path", () => {
+    const registry = createWidgetRegistry([]);
+    expect(() =>
+      registry.register(badDef({ id: "custom-open", type: "custom", permissions: [] })),
+    ).toThrow(/settings:manage/);
+    expect(registry.has("custom-open")).toBe(false);
+  });
+
+  test("widgetsForPermissions hides a concrete custom widget from users lacking settings:manage", () => {
+    const custom = badDef({ id: "custom-concrete", type: "custom", permissions: ["settings:manage"] });
+    expect(widgetsForPermissions([custom], [])).toEqual([]);
+    expect(widgetsForPermissions([custom], ["employees:read"])).toEqual([]);
+    expect(widgetsForPermissions([custom], ["settings:manage"])).toEqual([custom]);
+    expect(widgetsForPermissions([custom], ["*"])).toEqual([custom]);
+  });
+
+  test("built-in seed custom definition carries settings:manage and stays valid", () => {
+    const seed = DEFAULT_WIDGET_DEFINITIONS.find((d) => d.type === "custom")!;
+    expect(seed.permissions).toContain("settings:manage");
+    expect(() => validateWidgetDefinition(seed)).not.toThrow();
+  });
+});
+
 describe("WidgetRegistry — register / get / list", () => {
   test("a fresh empty registry lists nothing and gets nothing", () => {
     const registry = createWidgetRegistry([]);
