@@ -47,14 +47,11 @@ class ModularArchitectureTest {
                 if (source.equals(target)) {
                     continue;
                 }
-                // Module abhi khaali (sirf package-info) ho to rule khaali match karega — allow karo;
-                // jaise hi classes aayengi rule asal me enforce hoga.
                 noClasses()
                         .that().resideInAPackage("..modules." + source + "..")
                         .should().dependOnClassesThat().resideInAPackage("..modules." + target + "..")
                         .because("module '" + source + "' must not depend on module '" + target
                                 + "' directly — future microservice boundary (use modules.auth/platform.tenant/common only)")
-                        .allowEmptyShould(true)
                         .check(classes);
             }
         }
@@ -66,14 +63,54 @@ class ModularArchitectureTest {
                 .that().resideInAPackage("..platform.tenant..")
                 .should().dependOnClassesThat().resideInAPackage("..modules..")
                 .because("platform.tenant is foundation and must not depend on business modules")
-                .allowEmptyShould(true)
                 .check(classes);
 
         noClasses()
                 .that().resideInAPackage("..platform.worker..")
                 .should().dependOnClassesThat().resideInAPackage("..modules..")
                 .because("platform.worker is foundation and must not depend on business modules")
-                .allowEmptyShould(true)
                 .check(classes);
+    }
+
+    @Test
+    void commonMustNotDependOnBusinessModules() {
+        noClasses()
+                .that().resideInAPackage("..common..")
+                .should().dependOnClassesThat().resideInAPackage("..modules..")
+                .because("common is the shared kernel and must not depend on business modules")
+                .check(classes);
+    }
+
+    @Test
+    void platformInfrastructureMustNotDependOnBusinessModules() {
+        noClasses()
+                .that().resideInAPackage("..platform.infrastructure..")
+                .should().dependOnClassesThat().resideInAPackage("..modules..")
+                .because("platform.infrastructure is foundation and must not depend on business modules")
+                .check(classes);
+    }
+
+    @Test
+    void authMustNotDependOnBusinessModulesExceptAttendanceBiometricFilters() {
+        // Documented exemption: AuthSecurityConfiguration (modules.auth.api) wires
+        // the attendance biometric device filters/services (ConnectorAuthFilter,
+        // VendorPrefixedAuthFilter, VendorRootAuthFilter, BiometricConnectorService,
+        // ConnectorTokenService, DirectPushService) into the security chain, so a
+        // blanket auth -> modules rule fails today. attendance is therefore skipped.
+        //
+        // Residual hole: the exemption is module-wide in loop form, so a
+        // non-biometric attendance import from any auth class (not just
+        // AuthSecurityConfiguration's biometric wiring) passes undetected.
+        for (String target : MODULES) {
+            if ("attendance".equals(target)) {
+                continue;
+            }
+            noClasses()
+                    .that().resideInAPackage("..modules.auth..")
+                    .should().dependOnClassesThat().resideInAPackage("..modules." + target + "..")
+                    .because("auth is foundation for business modules and must not depend on module '"
+                            + target + "' (attendance biometric filters are the documented exemption)")
+                    .check(classes);
+        }
     }
 }

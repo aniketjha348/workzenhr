@@ -10,6 +10,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -157,6 +162,82 @@ class RlsTenantIsolationIntegrationTest {
         }
     }
 
+    @Test
+    void everyTenantTableHasEnableForceRlsAndExactlyOneTenantPolicy() throws Exception {
+        try (Connection conn = connect()) {
+            List<String> offenders = new ArrayList<>();
+            for (String table : tenantTables(conn)) {
+                boolean[] flags = rlsFlags(conn, table);
+                if (flags == null) {
+                    offenders.add(table + ": no pg_class row (relkind='r')");
+                    continue;
+                }
+                if (!flags[0] || !flags[1]) {
+                    offenders.add(table + ": relrowsecurity=" + flags[0]
+                            + " relforcerowsecurity=" + flags[1] + " (want true/true)");
+                }
+                List<String[]> policies = policies(conn, table);
+                if (policies.size() != 1) {
+                    offenders.add(table + ": " + policies.size() + " policies (want exactly 1)");
+                    continue;
+                }
+                String[] policy = policies.get(0);
+                if (!("rls_" + table).equals(policy[0])) {
+                    offenders.add(table + ": policy named '" + policy[0] + "' (want 'rls_" + table + "')");
+                }
+                if (!"ALL".equals(policy[1])) {
+                    offenders.add(table + ": policy cmd='" + policy[1] + "' (want 'ALL')");
+                }
+                if (policy[2] == null || !policy[2].contains("app.tenant_id")) {
+                    offenders.add(table + ": policy qual does not contain app.tenant_id");
+                }
+                if (policy[3] == null || !policy[3].contains("app.tenant_id")) {
+                    offenders.add(table + ": policy with_check does not contain app.tenant_id");
+                }
+            }
+            assertThat(offenders).as("tenant tables failing ENABLE+FORCE RLS / single rls_<table> policy")
+                    .isEmpty();
+        }
+    }
+
+    @Test
+    void everyPublicTableIsClassified() throws Exception {
+        // 7 globals, derived from the migrations themselves:
+        //  - V2__tenant_rls.sql section 3 ENABLEs (without FORCE) platform_audit_log,
+        //    platform_setting, platform_user, demo_request, plans and tenant
+        //    (lines 441-463) — platform/public tables with no tenant_id column.
+        //  - V7__biometric_integration.sql section 1 (no tenant_id: "Global vendor
+        //    catalogue") ENABLEs biometric_device_models (lines 47-49), no FORCE.
+        // Everything else in public must carry a tenant_id column.
+        Set<String> globals = new LinkedHashSet<>(List.of(
+                "biometric_device_models", "demo_request", "plans", "platform_audit_log",
+                "platform_setting", "platform_user", "tenant"));
+        try (Connection conn = connect()) {
+            Set<String> tenantTables = tenantTables(conn);
+            Set<String> allTables = allPublicTables(conn);
+
+            assertThat(tenantTables).as("tenant table count (V37 baseline)").hasSize(105);
+
+            Set<String> unclassified = new TreeSet<>(allTables);
+            unclassified.removeAll(globals);
+            unclassified.removeAll(tenantTables);
+            assertThat(unclassified).as("public tables classified as neither global nor tenant-scoped")
+                    .isEmpty();
+
+            List<String> offenders = new ArrayList<>();
+            for (String global : globals) {
+                boolean[] flags = rlsFlags(conn, global);
+                if (flags == null) {
+                    offenders.add(global + ": not a public table");
+                } else if (!flags[0] || flags[1]) {
+                    offenders.add(global + ": relrowsecurity=" + flags[0]
+                            + " relforcerowsecurity=" + flags[1] + " (want true/false)");
+                }
+            }
+            assertThat(offenders).as("global tables without ENABLE-only RLS").isEmpty();
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static Connection connect() throws Exception {
@@ -189,6 +270,62 @@ class RlsTenantIsolationIntegrationTest {
                 return rs.getLong(1);
             }
         }
+    }
+
+    private static Set<String> tenantTables(Connection conn) throws SQLException {
+        Set<String> tables = new TreeSet<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT DISTINCT table_name FROM information_schema.columns"
+                             + " WHERE table_schema = 'public' AND column_name = 'tenant_id'")) {
+            while (rs.next()) {
+                tables.add(rs.getString(1));
+            }
+        }
+        return tables;
+    }
+
+    private static Set<String> allPublicTables(Connection conn) throws SQLException {
+        Set<String> tables = new TreeSet<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                             + " WHERE n.nspname = 'public' AND c.relkind = 'r'"
+                             + " AND c.relname <> 'flyway_schema_history'")) {
+            while (rs.next()) {
+                tables.add(rs.getString(1));
+            }
+        }
+        return tables;
+    }
+
+    /** @return {relrowsecurity, relforcerowsecurity}, or null when the table does not exist */
+    private static boolean[] rlsFlags(Connection conn, String table) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT c.relrowsecurity, c.relforcerowsecurity FROM pg_class c"
+                        + " JOIN pg_namespace n ON n.oid = c.relnamespace"
+                        + " WHERE n.nspname = 'public' AND c.relname = ? AND c.relkind = 'r'")) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? new boolean[]{rs.getBoolean(1), rs.getBoolean(2)} : null;
+            }
+        }
+    }
+
+    /** @return one {policyname, cmd, qual, with_check} row per policy on the table */
+    private static List<String[]> policies(Connection conn, String table) throws SQLException {
+        List<String[]> policies = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT policyname, cmd, qual, with_check FROM pg_policies"
+                        + " WHERE schemaname = 'public' AND tablename = ?")) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    policies.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)});
+                }
+            }
+        }
+        return policies;
     }
 
     private static void insertTenant(Connection conn, String id, String slug) throws SQLException {
