@@ -69,10 +69,11 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     }
 
     private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
+        // Never trust X-Forwarded-For here: it is attacker-controlled on a
+        // direct connection. With server.forward-headers-strategy: native
+        // (prod profile) the container resolves the real client IP behind
+        // the trusted proxy into remoteAddr; a direct client cannot spoof
+        // it via headers.
         String remote = request.getRemoteAddr();
         return remote == null || remote.isBlank() ? "unknown" : remote;
     }

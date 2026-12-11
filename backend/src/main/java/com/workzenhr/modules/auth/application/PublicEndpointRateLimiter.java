@@ -18,10 +18,12 @@ import org.springframework.stereotype.Component;
  * the ported controllers still document as TODO.
  *
  * <p>The key is {@code clientIp|host|METHOD path}, so one noisy client or one
- * tenant site cannot spend another endpoint's budget. The client IP comes from
- * {@code X-Forwarded-For} only because production terminates TLS at the
- * trusted Caddy proxy (same assumption as {@code AuthRateLimitFilter});
- * otherwise the socket address is used.
+ * tenant site cannot spend another endpoint's budget. The client IP is the
+ * container-resolved {@code getRemoteAddr()} (see
+ * {@code PublicEndpointRateLimitFilter.clientIp}): with
+ * {@code server.forward-headers-strategy: native} in the prod profile that
+ * is the real client IP behind the trusted proxy, and a direct client
+ * cannot spoof it via {@code X-Forwarded-For}.
  *
  * <p>Deliberately in-memory: this surface is low-volume and the inherited
  * requirement is spam suppression, not billing-grade quota. The map stays

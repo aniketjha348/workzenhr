@@ -124,24 +124,32 @@ class PublicEndpointRateLimitFilterTest {
     }
 
     @Test
-    void forwardedForHeaderSelectsTheClientKey() throws Exception {
+    void spoofedForwardedForDoesNotSelectTheClientKey() throws Exception {
         PublicEndpointRateLimitFilter filter = enabledFilter();
         String uri = "/api/v1/public/demo-request";
 
+        // Budget is spent under the (unspoofable) remoteAddr key, not the
+        // attacker-supplied first X-Forwarded-For hop.
         for (int i = 0; i < 10; i++) {
             MockHttpServletRequest request = request("POST", uri);
-            request.addHeader("X-Forwarded-For", "192.0.2.1, 10.0.0.1");
+            request.addHeader("X-Forwarded-For", "1.2.3.4");
             filter.doFilter(request, new MockHttpServletResponse(), countingChain);
         }
+
+        // Rotating X-Forwarded-For from the same remoteAddr must not evade
+        // the exhausted budget: same key, so still limited.
         MockHttpServletResponse sameClient = new MockHttpServletResponse();
-        MockHttpServletRequest again = request("POST", uri);
-        again.addHeader("X-Forwarded-For", "192.0.2.1");
-        filter.doFilter(again, sameClient, countingChain);
+        MockHttpServletRequest rotated = request("POST", uri);
+        rotated.addHeader("X-Forwarded-For", "9.9.9.9");
+        filter.doFilter(rotated, sameClient, countingChain);
         assertThat(sameClient.getStatus()).isEqualTo(429);
 
+        // A different remoteAddr presenting the exhausted spoofed
+        // X-Forwarded-For shares nothing: the header selects no key.
         MockHttpServletResponse otherClient = new MockHttpServletResponse();
         MockHttpServletRequest forwarded = request("POST", uri);
-        forwarded.addHeader("X-Forwarded-For", "192.0.2.2");
+        forwarded.setRemoteAddr("198.51.100.9");
+        forwarded.addHeader("X-Forwarded-For", "1.2.3.4");
         filter.doFilter(forwarded, otherClient, countingChain);
         assertThat(otherClient.getStatus()).isEqualTo(200);
     }
