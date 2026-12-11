@@ -105,7 +105,9 @@ export function NewClaimDialog({
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               placeholder="e.g. Client visit — taxi and lunch"
+              aria-describedby="claim-title-hint"
             />
+            <p id="claim-title-hint" className="text-xs text-muted-foreground">3–120 characters</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -132,7 +134,9 @@ export function NewClaimDialog({
                 max={today}
                 value={form.expenseDate}
                 onChange={(e) => setForm({ ...form, expenseDate: e.target.value })}
+                aria-describedby="claim-date-hint"
               />
+              <p id="claim-date-hint" className="text-xs text-muted-foreground">Must be within the last 90 days</p>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -149,8 +153,10 @@ export function NewClaimDialog({
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
                   placeholder="0"
+                  aria-describedby="claim-amount-hint"
                 />
               </div>
+              <p id="claim-amount-hint" className="text-xs text-muted-foreground">Maximum ₹10,00,000 with up to 2 decimal places</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="claim-receipt">Receipt (optional)</Label>

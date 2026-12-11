@@ -97,7 +97,6 @@ export function LetterTemplatesTab() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
             aria-label={`Edit ${t.name}`}
             onClick={() => {
               setEditing(t);
@@ -109,7 +108,7 @@ export function LetterTemplatesTab() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-danger hover:text-danger dark:text-danger"
+            className="text-danger hover:text-danger dark:text-danger"
             aria-label={`Delete ${t.name}`}
             onClick={() => setDeleting(t)}
           >

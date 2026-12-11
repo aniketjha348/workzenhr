@@ -8,6 +8,7 @@ import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
 import type { PaymentDTO, PlanDTO, SubscriptionDTO } from "@/modules/billing/types";
 import { MutButton } from "@/components/shared/MutButton";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,13 +39,14 @@ export function InvoiceDialog({
   onRetry: (id: string) => void;
   retrying: boolean;
 }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["platform", "payment", paymentId],
     queryFn: () => api.get<InvoicePayload>(`/api/v1/platform/payments/${paymentId}`),
     enabled: !!paymentId,
   });
 
   const payment = data?.payment;
+  const handleRetry = () => void refetch();
 
   return (
     <Dialog open={!!paymentId} onOpenChange={(o) => !o && onClose()}>
@@ -56,7 +58,15 @@ export function InvoiceDialog({
           </DialogHeader>
         </div>
 
-        {isLoading || !payment ? (
+        {isLoading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="h-4 w-64" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+        ) : error ? (
+          <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+        ) : !payment ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-4 w-64" />
@@ -98,7 +108,8 @@ export function InvoiceDialog({
             </div>
 
             {/* Line items */}
-            <table className="w-full py-2 text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full py-2 text-sm">
               <thead>
                 <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="py-2 font-semibold">Description</th>
@@ -124,6 +135,7 @@ export function InvoiceDialog({
                 </tr>
               </tbody>
             </table>
+            </div>
 
             {payment.failureReason && (
               <p className="mt-2 rounded-md border border-danger/25 bg-danger-subtle px-3 py-2 text-xs text-danger">

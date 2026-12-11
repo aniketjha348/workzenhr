@@ -9,6 +9,7 @@ import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
 import type { SubscriptionDTO } from "@/modules/billing/types";
 import { MutButton } from "@/components/shared/MutButton";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -60,7 +61,7 @@ export function ManageSubscriptionDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const { data: snapshotsData } = useQuery({
+  const { data: snapshotsData, isLoading: snapshotsLoading, error: snapshotsError, refetch: refetchSnapshots } = useQuery({
     queryKey: ["platform", "subscription-snapshots", subscription?.id],
     queryFn: () =>
       api.get<{ rows: { id: string; reason: string; planVersion: number; perSeatMonthlyPaise: number; modules: string[]; createdAt: string }[] }>(
@@ -140,7 +141,14 @@ export function ManageSubscriptionDialog({
             <p className="text-xs text-muted-foreground">Licensed employee seats billed each cycle.</p>
           </div>
           <div className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-            {latestSnapshot ? (
+            {snapshotsLoading ? (
+              <span className="animate-pulse">Loading entitlement snapshot…</span>
+            ) : snapshotsError ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-destructive">Could not load entitlement snapshot.</span>
+                <Button variant="ghost" size="sm" onClick={() => void refetchSnapshots()}>Try again</Button>
+              </div>
+            ) : latestSnapshot ? (
               <>
                 Entitlement snapshot:{" "}
                 <span className="font-medium text-foreground">{latestSnapshot.reason}</span> · plan v

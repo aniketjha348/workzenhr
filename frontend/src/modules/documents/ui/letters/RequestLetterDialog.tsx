@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { LetterTemplateDTO } from "@/modules/documents/types";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,8 @@ export function RequestLetterDialog({
   onOpenChange,
   templates,
   loading,
+  error,
+  onRetry,
   submitting,
   onSubmit,
 }: {
@@ -25,6 +28,8 @@ export function RequestLetterDialog({
   onOpenChange: (open: boolean) => void;
   templates: LetterTemplateDTO[];
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   submitting: boolean;
   onSubmit: (templateId: string, note?: string) => void;
 }) {
@@ -53,6 +58,8 @@ export function RequestLetterDialog({
         <div className="space-y-4">
           {loading ? (
             <p className="text-sm text-muted-foreground">Loading templates…</p>
+          ) : error ? (
+            <InlineErrorMessage message={error} onRetry={onRetry} />
           ) : templates.length === 0 ? (
             <EmptyState
               className="border-0 bg-transparent py-8"

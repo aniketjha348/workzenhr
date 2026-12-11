@@ -22,6 +22,7 @@ import { CATEGORY_ICONS, VISIBILITY_OPTIONS, fmtBytes } from "./document-constan
 export function DocumentCard({ document: d, canWrite }: { document: DocumentDTO; canWrite: boolean }) {
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const Icon = CATEGORY_ICONS[d.category] ?? FileText;
   const expiresIn = daysUntil(d.expiresAt);
 
@@ -35,10 +36,13 @@ export function DocumentCard({ document: d, canWrite }: { document: DocumentDTO;
   });
 
   async function handleDownload() {
+    setDownloading(true);
     try {
       await api.download(`/api/v1/tenant/documents/${d.id}/download`, d.name);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Download failed.");
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -52,12 +56,12 @@ export function DocumentCard({ document: d, canWrite }: { document: DocumentDTO;
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Document actions">
+                <Button variant="ghost" size="icon" aria-label={`Document actions for ${d.name}`}>
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem onClick={handleDownload}>
+                <DropdownMenuItem onClick={handleDownload} disabled={downloading} aria-busy={downloading} aria-label={`Download ${d.name}`}>
                   <Download className="mr-2 h-4 w-4" /> Download
                 </DropdownMenuItem>
                 {canWrite && (

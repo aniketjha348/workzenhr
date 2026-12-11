@@ -12,6 +12,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 import { kindLabel } from "./letter-constants";
 
 // ---------- Printable letter (payslip-modal print-portal pattern) ----------
@@ -98,16 +99,13 @@ export function LetterModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto rounded-lg">
           <DialogHeader className="no-print">
-            <DialogTitle className="flex flex-wrap items-center justify-between gap-2">
+            <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-10">
               <span className="truncate">{request.templateName}</span>
               <span className="flex items-center gap-2">
                 <StatusBadge value={request.status} />
-                <button
-                  onClick={() => setPrinting(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
-                >
-                  <Printer className="h-3.5 w-3.5" /> Print
-                </button>
+                <Button variant="outline" size="sm" onClick={() => setPrinting(true)}>
+                  <Printer className="h-3.5 w-3.5" /> Print / Save as PDF
+                </Button>
               </span>
             </DialogTitle>
           </DialogHeader>

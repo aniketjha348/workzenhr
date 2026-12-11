@@ -185,23 +185,37 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             {audience === "DEPARTMENT" && (
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Department</Label>
-                <Select value={departmentId} onValueChange={setDepartmentId}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select department" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(departmentsQ.data?.departments ?? []).map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {departmentsQ.isError && (
-                  <p className="text-xs text-destructive">
-                    Couldn&apos;t load departments.{" "}
-                    <button type="button" className="underline" onClick={() => departmentsQ.refetch()}>Try again</button>
-                  </p>
+                {departmentsQ.isLoading ? (
+                  <Select value={departmentId} onValueChange={setDepartmentId} disabled>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Loading departments…" />
+                    </SelectTrigger>
+                  </Select>
+                ) : departmentsQ.isError ? (
+                  <div className="space-y-1.5" role="alert">
+                    <p className="text-xs text-destructive">Could not load departments.</p>
+                    <Select value={departmentId} onValueChange={setDepartmentId} disabled>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select department" />
+                      </SelectTrigger>
+                    </Select>
+                    <Button variant="outline" size="sm" onClick={() => departmentsQ.refetch()}>Try again</Button>
+                  </div>
+                ) : (departmentsQ.data?.departments ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No departments available. Department-targeted polls cannot be created.</p>
+                ) : (
+                  <Select value={departmentId} onValueChange={setDepartmentId}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(departmentsQ.data?.departments ?? []).map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 )}
               </div>
             )}

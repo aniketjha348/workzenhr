@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Upload } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/shared/utils/cn";
-import { CATEGORY_OPTIONS, VISIBILITY_OPTIONS } from "./document-constants";
+import { CATEGORY_OPTIONS, VISIBILITY_OPTIONS, fmtBytes } from "./document-constants";
 
 export function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const qc = useQueryClient();
@@ -67,6 +67,11 @@ export function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     if (f && !form.name) setForm((s) => ({ ...s, name: f.name }));
   }
 
+  function removeFile() {
+    setFile(null);
+    setForm((f) => ({ ...f, name: "" }));
+  }
+
   return (
     <Dialog
       open={open}
@@ -85,41 +90,56 @@ export function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         </DialogHeader>
 
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOver(false);
-              const f = e.dataTransfer.files?.[0];
-              if (f) pickFile(f);
-            }}
-            className={cn(
-              "flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors",
-              dragOver ? "border-primary bg-primary/5" : "border-muted-foreground/30 hover:border-muted-foreground/50"
-            )}
-          >
-            <Upload className="h-6 w-6 text-muted-foreground" />
-            {file ? (
-              <span className="text-sm font-medium">{file.name}</span>
-            ) : (
-              <>
-                <span className="text-sm font-medium">Drag a file here or click to browse</span>
-                <span className="text-xs text-muted-foreground">PDF, images, text — up to 5 MB</span>
-              </>
-            )}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) pickFile(f);
+              }}
+              className={cn(
+                "flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors",
+                dragOver ? "border-primary bg-primary/5" : "border-muted-foreground/30 hover:border-muted-foreground/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              )}
+            >
+              <Upload className="h-6 w-6 text-muted-foreground" />
+              {file ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium truncate max-w-[200px]">{file.name}</span>
+                  <span className="text-xs text-muted-foreground">{fmtBytes(file.size)}</span>
+                  <button
+                    type="button"
+                    onClick={removeFile}
+                    className="text-xs text-muted-foreground hover:text-foreground underline"
+                    aria-label={`Remove ${file.name}`}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <span className="text-sm font-medium">Drag a file here or click to browse</span>
+                  <span className="text-xs text-muted-foreground">PDF, images, text — up to 5 MB</span>
+                </>
+              )}
+            </button>
             <input
               ref={fileInputRef}
               type="file"
-              className="hidden"
+              className="sr-only"
+              accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx"
               onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
             />
-          </button>
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
@@ -160,6 +180,12 @@ export function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         {e.name} · {e.employeeCode}
                       </SelectItem>
                     ))}
+                    {employeesQ.isError && (
+                      <div role="alert" className="px-3 py-2 text-sm text-danger">
+                        Could not load employees — <button type="button" className="underline" onClick={() => employeesQ.refetch()}>try again</button>
+                      </div>
+                    )}
+                    {employeesQ.isLoading && <div className="px-3 py-2 text-sm text-muted-foreground">Loading employees…</div>}
                   </SelectContent>
                 </Select>
               </div>

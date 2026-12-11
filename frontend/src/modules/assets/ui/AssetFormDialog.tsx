@@ -133,7 +133,9 @@ export function AssetFormDialog({
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="e.g. MacBook Pro 14 M3"
+                aria-describedby="asset-name-hint"
               />
+              <p id="asset-name-hint" className="text-xs text-muted-foreground">Name is required</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="asset-category">Category</Label>

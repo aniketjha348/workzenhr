@@ -155,7 +155,7 @@ export function TemplateDialog({
                   type="button"
                   title={p.hint}
                   onClick={() => setForm({ ...form, body: appendPlaceholder(form.body, p.token) })}
-                  className="rounded-md border bg-muted/40 px-1.5 py-0.5 font-mono text-xs text-muted-foreground hover:bg-muted"
+                  className="rounded-md border bg-muted/40 px-2.5 py-2 min-h-11 sm:min-h-0 sm:py-0.5 font-mono text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {`{{${p.token}}}`}
                 </button>

@@ -83,7 +83,7 @@ export default function BillingPage() {
 
   // Unfiltered fetch for KPI derivation (collected / failed / pending counts).
   const now = new Date();
-  const { data: kpiData } = useQuery({
+  const { data: kpiData, error: kpiError, refetch: refetchKpis } = useQuery({
     queryKey: ["platform", "payments", "kpis"],
     queryFn: () => api.get<ListResponse<PaymentDTO>>("/api/v1/platform/payments?pageSize=100"),
   });
@@ -156,7 +156,9 @@ export default function BillingPage() {
         description="Every recorded payment and invoice, with retry and printable views."
       />
 
-      {!kpiData ? (
+      {kpiError ? (
+        <InlineErrorMessage message={kpiError.message} onRetry={refetchKpis} />
+      ) : !kpiData ? (
         <KpiSkeleton count={3} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">

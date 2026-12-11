@@ -104,7 +104,7 @@ export function AssetFilters({
         value={searchInput}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder="Search name, serial, make or model…"
-        className="h-9 bg-card"
+        className="h-11 bg-card"
         aria-label="Search assets"
       />
       <FilterSelect

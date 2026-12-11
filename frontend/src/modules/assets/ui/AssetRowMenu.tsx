@@ -4,6 +4,7 @@
 import { memo } from "react";
 import { MoreHorizontal } from "lucide-react";
 import type { AssetDTO } from "@/modules/assets/types";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,12 +40,14 @@ export const RowMenu = memo(function RowMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        <Button
+          variant="ghost"
+          size="icon"
+          className="min-h-11 min-w-11"
           aria-label={`Actions for ${asset.name}`}
         >
           <MoreHorizontal className="h-4 w-4" />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={() => onView(asset)}>View details</DropdownMenuItem>

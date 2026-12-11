@@ -4,6 +4,7 @@
 // On success the card swaps to a confirmation state; on failure the form
 // stays filled and the error is surfaced as a toast.
 import { useState, type ReactNode } from "react";
+import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -227,11 +228,15 @@ function Field({
   error?: string;
   children: ReactNode;
 }) {
+  const errorId = error ? `${htmlFor}-error` : undefined;
+  const childWithAria = error && React.isValidElement(children)
+    ? React.cloneElement(children as React.ReactElement<{ 'aria-describedby'?: string }>, { 'aria-describedby': errorId })
+    : children;
   return (
     <div className="space-y-2">
       <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+      {childWithAria}
+      {error && <p id={errorId} className="text-xs font-medium text-destructive">{error}</p>}
     </div>
   );
 }

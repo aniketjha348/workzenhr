@@ -55,7 +55,7 @@ export const StatCard = memo(function StatCard({
         )}
       </div>
       <div className="flex items-baseline gap-2">
-        <p className="text-[1.65rem] font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
+        <p className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
         {trend}
       </div>
       {hint && <p className="mt-auto truncate text-xs text-muted-foreground">{hint}</p>}
