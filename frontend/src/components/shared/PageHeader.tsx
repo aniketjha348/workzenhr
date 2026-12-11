@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { navigate } from "@/components/layout/router.client";
+import { cn } from "@/shared/utils/cn";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 
 // ---------- PageHeader ----------
@@ -17,6 +18,7 @@ export function PageHeader({
   actions,
   backTo,
   breadcrumbs,
+  className,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -25,17 +27,19 @@ export function PageHeader({
   backTo?: string;
   /** Full trail (home is implicit). Suppresses `backTo` when present. */
   breadcrumbs?: Crumb[];
+  className?: string;
 }) {
   const hasTrail = Array.isArray(breadcrumbs) && breadcrumbs.length > 0;
   return (
-    <div className="flex flex-col gap-4 border-b pb-5">
+    <header className={cn("flex flex-col gap-4 border-b border-border pb-5", className)}>
       {hasTrail ? (
         <Breadcrumbs items={breadcrumbs} />
       ) : (
         backTo && (
           <button
+            type="button"
             onClick={() => navigate(backTo)}
-            className="-mb-1 inline-flex w-fit items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="-mb-1 inline-flex min-h-6 w-fit items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back
           </button>
@@ -43,11 +47,11 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <h1 className="text-title font-semibold">{title}</h1>
+          <h1 className="text-title font-semibold break-words">{title}</h1>
           {description && <p className="max-w-3xl text-sm leading-5 text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-    </div>
+    </header>
   );
 }

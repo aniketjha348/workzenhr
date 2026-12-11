@@ -27,14 +27,16 @@ export function Breadcrumbs({
   homeTo?: string | null;
   className?: string;
 }) {
+  // An empty trail with no home crumb is an empty landmark — render nothing.
+  if (!homeTo && items.length === 0) return null;
   return (
     <nav aria-label="Breadcrumb" className={cn("min-w-0", className)}>
-      <ol className="flex items-center gap-1.5 text-2xs text-muted-foreground">
+      <ol className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
         {homeTo && (
           <li className="flex items-center">
             <Link
               to={homeTo}
-              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 max-sm:h-11 max-sm:w-11"
               aria-label="Home"
             >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
@@ -49,6 +51,7 @@ export function Breadcrumbs({
               {last || !item.to ? (
                 <span
                   aria-current={last ? "page" : undefined}
+                  title={item.label}
                   className={cn("truncate", last ? "font-medium text-foreground" : "text-muted-foreground")}
                 >
                   {item.label}
@@ -56,7 +59,8 @@ export function Breadcrumbs({
               ) : (
                 <Link
                   to={item.to}
-                  className="truncate rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  title={item.label}
+                  className="inline-flex min-h-6 items-center truncate rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 max-sm:min-h-11"
                 >
                   {item.label}
                 </Link>
