@@ -1,0 +1,410 @@
+"use client";
+
+// WorkZen HR — tenant workspace shell (#/app/*).
+// Collapsible sidebar (permission + feature-flag filtered), topbar with page
+// context, search, notification center, profile menu. Content is switched by
+// route segments.
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen, Menu, HelpCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Link, useRoute } from "@/components/layout/router.client";
+import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { NotFoundPage } from "@/components/shared/ErrorPages";
+import { PageLoading } from "@/components/shared/PageLoading";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { APP_NAME } from "@/config/app";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { useSessionStore, useTenantSession } from "@/modules/auth/services/session-store.client";
+import { RoleGate } from "@/modules/tenant-workspace/ui/RoleGate";
+import { ChangePasswordScreen } from "@/modules/auth/ui/ChangePasswordScreen";
+import { CommandPalette, CommandPaletteTrigger } from "@/modules/tenant-workspace/ui/CommandPalette";
+import { NotificationBell } from "@/modules/notifications/ui/NotificationBell";
+import { ProfileMenu } from "@/modules/tenant-workspace/ui/ProfileMenu";
+import { QuickCreateMenu } from "@/modules/tenant-workspace/ui/QuickCreateMenu";
+import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
+import { NAV } from "@/modules/tenant-workspace/services/navigation";
+import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { cn } from "@/shared/utils/cn";
+
+// Per-view lazy loading (ported from WorkZenHR web): the shell stays eager
+// (sidebar/topbar/bell) but each workspace page loads on first navigation,
+// so the initial tenant bundle is the shell, not all ~20 pages.
+const DashboardPage = lazy(() => import("@/modules/reports/ui/DashboardPage"));
+const EssPage = lazy(() => import("@/modules/employees/ui/EssPage"));
+const EmployeesPage = lazy(() => import("@/modules/employees/ui/EmployeesPage"));
+const EmployeeDetailPage = lazy(() => import("@/modules/employees/ui/EmployeeDetailPage"));
+const OrganizationPage = lazy(() => import("@/modules/employees/ui/OrganizationPage"));
+const AttendancePage = lazy(() => import("@/modules/attendance/ui/AttendancePage"));
+const LeavePage = lazy(() => import("@/modules/leave/ui/LeavePage"));
+const PayrollPage = lazy(() => import("@/modules/payroll/ui/PayrollPage"));
+const RecruitmentPage = lazy(() => import("@/modules/recruitment/ui/RecruitmentPage"));
+const PerformancePage = lazy(() => import("@/modules/performance/ui/PerformancePage"));
+const AnnouncementsPage = lazy(() => import("@/modules/communications/ui/AnnouncementsPage"));
+const DocumentsPage = lazy(() => import("@/modules/documents/ui/DocumentsPage"));
+const ReportsPage = lazy(() => import("@/modules/reports/ui/ReportsPage"));
+const SettingsPage = lazy(() => import("@/modules/settings/ui/SettingsPage"));
+const LifecyclePage = lazy(() => import("@/modules/lifecycle/ui/LifecyclePage"));
+const AssetsPage = lazy(() => import("@/modules/assets/ui/AssetsPage"));
+const ExpensesPage = lazy(() => import("@/modules/expenses/ui/ExpensesPage"));
+const LettersPage = lazy(() => import("@/modules/documents/ui/letters/LettersPage"));
+const HelpdeskPage = lazy(() => import("@/modules/communications/ui/HelpdeskPage"));
+const PollsPage = lazy(() => import("@/modules/communications/ui/PollsPage"));
+const NotificationsPage = lazy(() => import("@/modules/notifications/ui/NotificationsPage"));
+const ApprovalsPage = lazy(() => import("@/modules/approvals/ui/ApprovalsPage"));
+
+const EMPTY_PERMISSIONS: string[] = [];
+const EMPTY_FEATURES: Record<string, boolean> = {};
+const EMPTY_MODULES: string[] = [];
+
+export default function TenantApp() {
+  const route = useRoute();
+  const session = useTenantSession();
+  const collapsed = useSessionStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useSessionStore((s) => s.toggleSidebar);
+  const logout = useSessionStore((s) => s.logout);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+
+  const permissions = session?.permissions ?? EMPTY_PERMISSIONS;
+  const features = session?.tenant.features ?? EMPTY_FEATURES;
+  const planModules = session?.planModules ?? EMPTY_MODULES;
+
+  // Default landing route by role
+  const effectivePath = route.path === "/app" || route.path === "/app/" ? defaultRouteFor(permissions) : route.path;
+
+  // Accessibility: on route change, move focus to the main region and scroll
+  // to top so keyboard/screen-reader users land on the new page instead of
+  // staying on the nav link that triggered the navigation.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    main.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [effectivePath]);
+
+  const nav = useMemo(
+    () =>
+      NAV.map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (item) =>
+            (!item.perm || hasPerm(permissions, item.perm)) &&
+            (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)))
+        ),
+      })).filter((g) => g.items.length > 0),
+    [permissions, features, planModules]
+  );
+
+  // Topbar context: group + destination for the current route (longest match,
+  // so /app/employees/:id resolves to Employees, not Dashboard).
+  const currentNav = useMemo(() => {
+    // Use the permission-filtered nav so a manually typed, forbidden route
+    // never names a module the user cannot open.
+    const flat = nav.flatMap((g) => g.items.map((item) => ({ ...item, group: g.group })));
+    return (
+      flat
+        .filter(
+          (item) =>
+            effectivePath === item.to ||
+            (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`))
+        )
+        .sort((a, b) => b.to.length - a.to.length)[0] ?? null
+    );
+  }, [effectivePath, nav]);
+
+  // A temporary password blocks the whole workspace until it is replaced.
+  if (session?.user.mustChangePassword) {
+    return <ChangePasswordScreen userType="tenant" email={session.user.email} />;
+  }
+
+  const content = (
+    <Suspense fallback={<PageLoading />}>
+      <TenantRoutes path={effectivePath} />
+    </Suspense>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        Skip to content
+      </a>
+      <BrandTheme color={session?.tenant.brandColor} />
+      {/* Desktop sidebar */}
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
+          collapsed ? "w-[72px]" : "w-[256px]"
+        )}
+      >
+        <SidebarContent nav={nav} collapsed={collapsed} onToggle={toggleSidebar} path={effectivePath} />
+      </aside>
+
+      {/* Mobile sidebar */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex min-h-[60px] flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+            <SheetTrigger asChild>
+              <button
+                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-sm:h-11 max-sm:w-11 lg:hidden"
+                aria-label="Open navigation"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+            </SheetTrigger>
+
+            <div className="hidden min-w-0 items-center gap-2 md:flex">
+              {currentNav ? (
+                <Breadcrumbs
+                  items={[{ label: currentNav.group }, { label: currentNav.label }]}
+                  className="truncate"
+                />
+              ) : null}
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
+              <CommandPaletteTrigger />
+              <QuickCreateMenu permissions={permissions} features={features} planModules={planModules} />
+              <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+              <NotificationBell />
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                aria-label="Help and keyboard shortcuts"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11"
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
+              <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+              <ProfileMenu onLogout={() => logout("tenant")} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
+            </div>
+          </header>
+          {session?.tenant.maintenance?.enabled && (
+            <div
+              role="status"
+              className="border-b border-warning/30 bg-warning-subtle px-4 py-2 text-center text-xs font-medium text-warning"
+            >
+              {session.tenant.maintenance.message}
+            </div>
+          )}
+          <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
+            </div>
+            <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-7">{content}</div>
+          </main>
+          <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
+            <span className="truncate">
+              {session?.tenant.name ?? "Workspace"}
+              {session?.tenant.planName ? ` · ${session.tenant.planName} plan` : ""}
+            </span>
+            <span>
+              © {new Date().getFullYear()} {APP_NAME}
+            </span>
+          </footer>
+        </div>
+        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
+        </SheetContent>
+      </Sheet>
+      <CommandPalette />
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Help & keyboard shortcuts</DialogTitle>
+            <DialogDescription>Quick ways to move around the workspace.</DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2 text-sm">
+            <li className="flex items-center justify-between gap-3">
+              <span>Open search / command palette</span>
+              <kbd className="rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-2xs">Ctrl / ⌘ + K</kbd>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Navigate sidebar items</span>
+              <span className="text-muted-foreground">Tab / Shift+Tab</span>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Open a row / activate a button</span>
+              <span className="text-muted-foreground">Enter / Space</span>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Close dialogs and drawers</span>
+              <span className="text-muted-foreground">Esc</span>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Skip to main content</span>
+              <span className="text-muted-foreground">Tab from top of page</span>
+            </li>
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            Use the search box to jump to people, payroll, leave and more. Each page also has contextual empty states and inline validation to guide you.
+          </p>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function defaultRouteFor(permissions: string[]): string {
+  return hasPerm(permissions, "employees:read") ? "/app/dashboard" : "/app/ess";
+}
+
+function TenantRoutes({ path }: { path: string }) {
+  const segments = path.replace(/^\//, "").split("/").filter(Boolean); // ['app', ...]
+  const section = segments[1] ?? "";
+  const param = segments[2];
+
+  switch (section) {
+    case "dashboard":
+      return <DashboardPage />;
+    case "ess":
+      return <EssPage />;
+    case "employees":
+      return param ? <EmployeeDetailPage employeeId={param} /> : <EmployeesPage />;
+    case "organization":
+      return <RoleGate perm="org:read"><OrganizationPage /></RoleGate>;
+    case "lifecycle":
+      return <RoleGate perm="lifecycle:manage"><LifecyclePage /></RoleGate>;
+    case "attendance":
+      return <AttendancePage />;
+    case "leave":
+      return <LeavePage />;
+    case "payroll":
+      return <PayrollPage />;
+    case "expenses":
+      return <ExpensesPage />;
+    case "recruitment":
+      return <RoleGate perm="recruitment:read"><RecruitmentPage /></RoleGate>;
+    case "performance":
+      return <PerformancePage />;
+    case "announcements":
+      return <AnnouncementsPage />;
+    case "documents":
+      return <DocumentsPage />;
+    case "assets":
+      return <RoleGate perm="assets:read"><AssetsPage /></RoleGate>;
+    case "letters":
+      return <LettersPage />;
+    case "helpdesk":
+      return <HelpdeskPage />;
+    case "polls":
+      return <PollsPage />;
+    case "notifications":
+      return <NotificationsPage />;
+    case "approvals":
+      return <ApprovalsPage />;
+    case "reports":
+      return <RoleGate perm="reports:read"><ReportsPage /></RoleGate>;
+    case "settings":
+      return <SettingsPage />;
+    default:
+      return <NotFoundPage fullScreen={false} homeTo="/app/dashboard" homeLabel="Back to dashboard" />;
+  }
+}
+
+function SidebarContent({
+  nav,
+  collapsed,
+  onToggle,
+  path,
+  onNavigate,
+}: {
+  nav: NavGroup[];
+  collapsed: boolean;
+  onToggle: () => void;
+  path: string;
+  onNavigate?: () => void;
+}) {
+  const session = useTenantSession();
+  const tenant = session?.tenant;
+  const effectivePath = path === "/app" || path === "/app/" ? defaultRouteFor(session?.permissions ?? EMPTY_PERMISSIONS) : path;
+  const isTrial = tenant?.status === "TRIAL" || Boolean(tenant?.trialEndsAt);
+  return (
+    <div className="flex h-full flex-col">
+      {/* pr-8 keeps the name clear of the mobile drawer's close button. */}
+      <div className={cn("flex h-[60px] items-center gap-3 border-b pl-4 pr-10", collapsed && "justify-center px-0")}>
+        <div
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10"
+          style={{ backgroundColor: tenant?.brandColor ?? "#059669" }}
+        >
+          {(tenant?.logoText || tenant?.name?.[0] || "M").slice(0, 2)}
+        </div>
+        {!collapsed && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold leading-tight">{tenant?.name ?? "Workspace"}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-muted-foreground">
+              <span
+                className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
+                aria-hidden="true"
+              />
+              {tenant?.planName ? `${tenant.planName} plan` : "Workspace"}
+              {isTrial ? " · Trial" : ""}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3" role="navigation" aria-label="Workspace navigation">
+        {nav.map((group) => (
+          <div key={group.group}>
+            {!collapsed && (
+              <p className="px-2 pb-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+                {group.group}
+              </p>
+            )}
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = effectivePath === item.to || (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`));
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => onNavigate?.()}
+                    title={collapsed ? item.label : undefined}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11",
+                      active
+                        ? "bg-sidebar-primary/10 font-semibold text-sidebar-primary"
+                        : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      collapsed && "justify-center px-0"
+                    )}
+                  >
+                    {active && !collapsed && (
+                      <span
+                        className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <item.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t p-2">
+        <button
+          onClick={onToggle}
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground max-sm:min-h-11 lg:flex",
+            collapsed && "justify-center px-0"
+          )}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          {!collapsed && "Collapse"}
+        </button>
+      </div>
+    </div>
+  );
+}

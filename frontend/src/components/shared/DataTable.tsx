@@ -1,0 +1,309 @@
+"use client";
+
+import { memo, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState } from "./EmptyState";
+import { cn } from "@/shared/utils/cn";
+
+// ---------- DataTable ----------
+
+/** True at the md breakpoint and up. Server snapshot is mobile-first;
+ *  this app only renders after mount (Splash gate), so there is no
+ *  hydration mismatch — and only ONE DataTable branch mounts, so
+ *  col.render(row) runs once per row instead of twice. */
+function useIsDesktop() {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(min-width: 768px)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => false,
+  );
+}
+
+export interface Column<T> {
+  key: string;
+  header: ReactNode;
+  render?: (row: T) => ReactNode;
+  className?: string;
+  ariaSort?: "ascending" | "descending" | "none";
+}
+
+// Memoized rows (Phase 1 Batch 0): a skipped row skips all its cells. The
+// cast restores the generic signature memo() would otherwise erase.
+function DesktopRowInner<T>({
+  row,
+  columns,
+  onRowClick,
+  compact,
+}: {
+  row: T;
+  columns: Column<T>[];
+  onRowClick?: (row: T) => void;
+  compact?: boolean;
+}) {
+  return (
+    <TableRow
+      className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+      tabIndex={onRowClick ? 0 : undefined}
+      onKeyDown={
+        onRowClick
+          ? (e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onRowClick(row);
+              }
+            }
+          : undefined
+      }
+    >
+      {columns.map((col) => (
+        <TableCell key={col.key} className={cn(compact ? "py-2.5" : undefined, col.className, "tabular-nums")}>
+          {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+}
+const DesktopRow = memo(DesktopRowInner) as typeof DesktopRowInner;
+
+function MobileRowInner<T>({
+  row,
+  infoColumns,
+  actionColumns,
+  onRowClick,
+}: {
+  row: T;
+  infoColumns: Column<T>[];
+  actionColumns: Column<T>[];
+  onRowClick?: (row: T) => void;
+}) {
+  return (
+    <li
+      className={cn("p-3", onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+      tabIndex={onRowClick ? 0 : undefined}
+      onKeyDown={
+        onRowClick
+          ? (e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onRowClick(row);
+              }
+            }
+          : undefined
+      }
+    >
+      <div className="space-y-1.5">
+        {infoColumns.map((col) => (
+          <div key={col.key} className="flex items-start justify-between gap-3">
+            <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {typeof col.header === "string" ? col.header : col.key}
+            </span>
+            <span className="min-w-0 text-right text-sm">
+              {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
+            </span>
+          </div>
+        ))}
+        {actionColumns.map((col) => (
+          <div key={col.key} className="pt-1" onClick={(e) => e.stopPropagation()}>
+            {col.render?.(row)}
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}
+const MobileRow = memo(MobileRowInner) as typeof MobileRowInner;
+
+function DataTableInner<T>({
+  columns,
+  rows,
+  loading,
+  error,
+  onRetry,
+  errorTitle = "Couldn't load this list",
+  errorDescription = "Something went wrong while fetching data. Check your connection and try again.",
+  rowKey,
+  onRowClick,
+  emptyState,
+  emptyTitle = "Nothing here yet",
+  emptyDescription,
+  emptyAction,
+  page,
+  total,
+  pageSize = 15,
+  onPageChange,
+  compact,
+}: {
+  columns: Column<T>[];
+  rows: T[];
+  loading?: boolean;
+  /** True when the backing query failed (shows the error state). */
+  error?: boolean;
+  onRetry?: () => void;
+  errorTitle?: string;
+  errorDescription?: string;
+  rowKey: (row: T, index: number) => string;
+  onRowClick?: (row: T) => void;
+  emptyState?: ReactNode;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  /** Primary action rendered inside the default empty state (e.g. "Add employee"). */
+  emptyAction?: ReactNode;
+  page?: number;
+  total?: number;
+  pageSize?: number;
+  onPageChange?: (page: number) => void;
+  compact?: boolean;
+}) {
+  const totalPages = total !== undefined ? Math.max(1, Math.ceil(total / pageSize)) : undefined;
+  const isDesktop = useIsDesktop();
+  // Hoisted out of the per-row map (was filter() per row per render).
+  const mobileInfoColumns = useMemo(() => columns.filter((c) => c.key !== "actions"), [columns]);
+  const mobileActionColumns = useMemo(() => columns.filter((c) => c.key === "actions"), [columns]);
+  return (
+    <div className="space-y-3" aria-busy={loading || undefined}>
+      <div className="overflow-hidden rounded-lg border bg-card shadow-card">
+        {/* Only one branch mounts (useIsDesktop) so col.render runs once per row. */}
+        {isDesktop ? (
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                {columns.map((col) => (
+                  <TableHead key={col.key} className={cn(col.className, "whitespace-nowrap")} aria-sort={col.ariaSort}>
+                    {col.header}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <TableRow key={i}>
+                    {columns.map((col) => (
+                      <TableCell key={col.key}>
+                        <Skeleton className="h-4 w-full max-w-24" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : error ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="p-0">
+                    <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+                      <CircleAlert className="h-8 w-8 text-destructive" />
+                      <div>
+                        <p className="text-sm font-medium">{errorTitle}</p>
+                        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{errorDescription}</p>
+                      </div>
+                      {onRetry && (
+                        <Button variant="outline" size="sm" onClick={onRetry}>
+                          Try again
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="p-0">
+                    {emptyState ?? <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((row, i) => (
+                  <DesktopRow key={rowKey(row, i)} row={row} columns={columns} onRowClick={onRowClick} compact={compact} />
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        ) : (
+        <div>
+          {loading ? (
+            <div className="space-y-3 p-4">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          ) : error ? (
+            <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+              <CircleAlert className="h-8 w-8 text-destructive" />
+              <div>
+                <p className="text-sm font-medium">{errorTitle}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{errorDescription}</p>
+              </div>
+              {onRetry && (
+                <Button variant="outline" size="sm" onClick={onRetry}>
+                  Try again
+                </Button>
+              )}
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="p-2">
+              {emptyState ?? <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {rows.map((row, i) => (
+                <MobileRow
+                  key={rowKey(row, i)}
+                  row={row}
+                  infoColumns={mobileInfoColumns}
+                  actionColumns={mobileActionColumns}
+                  onRowClick={onRowClick}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+        )}
+      </div>
+      {/* The count summary always renders when a total is known — a one-page
+          list should still tell you how many rows there are. Page controls
+          appear only when there is more than one page. */}
+      {totalPages !== undefined && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+          <span className="tabular-nums">
+            Showing{" "}
+            <span className="font-medium text-foreground">
+              {total === 0 ? 0 : ((page ?? 1) - 1) * pageSize + 1}–{Math.min((page ?? 1) * pageSize, total ?? 0)}
+            </span>{" "}
+            of {total}
+          </span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Previous page" disabled={(page ?? 1) <= 1} onClick={() => onPageChange?.((page ?? 1) - 1)}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="min-w-24 text-center tabular-nums" aria-live="polite">
+                Page {page ?? 1} of {totalPages}
+              </span>
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Next page" disabled={(page ?? 1) >= totalPages} onClick={() => onPageChange?.((page ?? 1) + 1)}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Public DataTable: memoized wrapper. Benefit requires the stable-props
+ * contract at callsites (stable columns/rows/rowKey/handlers — Batch 1+);
+ * until then row-level memo still helps when RQ structural sharing keeps
+ * row identities stable across refetches.
+ */
+export const DataTable = memo(DataTableInner) as typeof DataTableInner;

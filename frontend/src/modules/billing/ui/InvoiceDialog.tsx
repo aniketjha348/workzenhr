@@ -1,0 +1,163 @@
+"use client";
+
+// Printable invoice dialog — letterhead, billed-to block, line items and
+// status stamp for a single payment, with retry for failed charges.
+import { useQuery } from "@tanstack/react-query";
+import { Printer, RotateCcw } from "lucide-react";
+import { api } from "@/shared/middleware/client-api.client";
+import { fmtDate, inr } from "@/shared/utils/format";
+import type { PaymentDTO, PlanDTO, SubscriptionDTO } from "@/modules/billing/types";
+import { MutButton } from "@/components/shared/MutButton";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function periodLabel(month: number, year: number): string {
+  return `${MONTHS[month - 1] ?? month} ${year}`;
+}
+
+interface InvoicePayload {
+  payment: PaymentDTO;
+  tenant: { name: string; slug: string; logoText: string | null; brandColor: string } | null;
+  subscription: SubscriptionDTO | null;
+  plan: PlanDTO | null;
+}
+
+// ---------- Printable invoice dialog ----------
+
+export function InvoiceDialog({
+  paymentId,
+  onClose,
+  onRetry,
+  retrying,
+}: {
+  paymentId: string | null;
+  onClose: () => void;
+  onRetry: (id: string) => void;
+  retrying: boolean;
+}) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["platform", "payment", paymentId],
+    queryFn: () => api.get<InvoicePayload>(`/api/v1/platform/payments/${paymentId}`),
+    enabled: !!paymentId,
+  });
+
+  const payment = data?.payment;
+
+  return (
+    <Dialog open={!!paymentId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl rounded-lg">
+        <div className="no-print">
+          <DialogHeader>
+            <DialogTitle>Invoice {payment?.invoiceNumber ?? ""}</DialogTitle>
+            <DialogDescription>Review, retry or print this invoice.</DialogDescription>
+          </DialogHeader>
+        </div>
+
+        {isLoading || !payment ? (
+          <div className="space-y-3">
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="h-4 w-64" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+        ) : (
+          <div className="print-root rounded-lg border bg-white p-6 text-neutral-foreground">
+            {/* Letterhead */}
+            <div className="flex items-start justify-between border-b pb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-success text-sm font-bold text-white">M</span>
+                <div>
+                  <p className="text-base font-semibold leading-tight">WorkZen HR</p>
+                  <p className="text-xs text-muted-foreground">Platform Billing · workzenhr.example</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="font-mono text-sm font-semibold">{payment.invoiceNumber}</p>
+                <p className="text-xs text-muted-foreground">Issued {fmtDate(payment.createdAt)}</p>
+                {payment.paidAt && <p className="text-xs text-muted-foreground">Paid {fmtDate(payment.paidAt)}</p>}
+              </div>
+            </div>
+
+            {/* Bill to */}
+            <div className="grid gap-4 border-b py-4 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Billed to</p>
+                <p className="mt-1 text-sm font-medium">{data.tenant?.name ?? payment.tenantName}</p>
+                <p className="text-xs text-muted-foreground">{payment.tenantSlug}.workzenhr.example</p>
+              </div>
+              <div className="sm:text-right">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Billing period</p>
+                <p className="mt-1 text-sm font-medium">{periodLabel(payment.periodMonth, payment.periodYear)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {payment.method} · {payment.provider}
+                  {payment.providerRef ? ` · ${payment.providerRef}` : ""}
+                </p>
+              </div>
+            </div>
+
+            {/* Line items */}
+            <table className="w-full py-2 text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="py-2 font-semibold">Description</th>
+                  <th className="py-2 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b">
+                  <td className="py-3">
+                    <p className="font-medium">
+                      {data.plan?.name ?? payment.planName ?? "Subscription"} plan subscription
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {payment.seats ?? data.subscription?.seats ?? "—"} seats · {periodLabel(payment.periodMonth, payment.periodYear)} ·{" "}
+                      {data.subscription?.billingCycle === "YEARLY" ? "Yearly" : "Monthly"} billing
+                    </p>
+                  </td>
+                  <td className="py-3 text-right tabular-nums">{inr(payment.amount)}</td>
+                </tr>
+                <tr>
+                  <td className="py-3 text-right font-semibold">Total</td>
+                  <td className="py-3 text-right text-base font-semibold tabular-nums">{inr(payment.amount)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            {payment.failureReason && (
+              <p className="mt-2 rounded-md border border-danger/25 bg-danger-subtle px-3 py-2 text-xs text-danger">
+                Failure reason: {payment.failureReason}
+              </p>
+            )}
+
+            {/* Status stamp */}
+            <div className="flex items-center justify-between border-t pt-4">
+              <p className="text-xs text-muted-foreground">This is a system-generated invoice.</p>
+              <span className="inline-block -rotate-3 rounded-md border-[3px] border-success/25 px-3 py-1 text-sm font-bold uppercase tracking-widest text-success">
+                {payment.status}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="no-print flex flex-wrap items-center justify-end gap-2">
+          {payment?.status === "FAILED" && paymentId && (
+            <MutButton
+              variant="outline"
+              loading={retrying}
+              onClick={() =>
+                onRetry(paymentId)
+              }
+            >
+              <RotateCcw className="mr-1.5 h-4 w-4" /> Retry payment
+            </MutButton>
+          )}
+          <Button onClick={() => window.print()} disabled={!payment}>
+            <Printer className="mr-1.5 h-4 w-4" /> Print / PDF
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

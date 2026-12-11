@@ -1,0 +1,97 @@
+# WorkZenHR — frontend + backend + postgres + redis
+# Usage (from this folder): docker compose up --build
+services:
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        BACKEND_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      backend:
+        condition: service_started
+
+  backend:
+    build:
+      context: ../backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/workzenhr
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME must be set (see .env.example)}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set (see .env.example)}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # Required in prod profile — the backend refuses to boot without them.
+      WORKZENHR_TENANT_SUFFIX: ${WORKZENHR_TENANT_SUFFIX:?WORKZENHR_TENANT_SUFFIX must be set (see .env.example)}
+      WORKZENHR_TENANT_ADMIN_HOST: ${WORKZENHR_TENANT_ADMIN_HOST:?WORKZENHR_TENANT_ADMIN_HOST must be set (see .env.example)}
+    restart: unless-stopped
+    # Uploaded documents survive container replacement (local storage driver).
+    volumes:
+      - document-data:/data/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: workzenhr
+      POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME must be set (see .env.example)}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set (see .env.example)}
+    ports:
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d workzenhr"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  postgres-data:
+  redis-data:
+  document-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,201 @@
+"use client";
+
+// WorkZen HR — application root.
+// Single Next.js route (/) hosting three interfaces switched by hash route:
+//   #/         → marketing site
+//   #/admin/*  → platform administration (own auth boundary)
+//   #/app/*    → tenant HRMS workspace (own auth boundary)
+import { Suspense, lazy, useEffect, useSyncExternalStore } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/shared/utils/query-client.client";
+import { ThemeProvider } from "next-themes";
+import { Toaster } from "@/components/ui/sonner";
+import { useRoute, navigate } from "@/components/layout/router.client";
+import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import { APP_NAME } from "@/config/app";
+import { parseHostTopology } from "@/shared/tenant/host-topology";
+import { AppErrorBoundary } from "@/components/shared/ErrorPages";
+import {
+  loadMarketingApp,
+  loadPlatformApp,
+  loadPlatformLogin,
+  loadSignup,
+  loadTenantApp,
+  loadTenantLogin,
+} from "@/components/layout/lazy-pages";
+
+// Code-split per surface: a marketing visitor (or tenant login) must not
+// download the entire tenant HRMS + platform console (~445KB gzip monolith
+// before this change). Each surface loads only when its route renders;
+// Splash is the Suspense fallback. The import specifiers live in
+// lib/lazy-pages (single source) so router <Link> intent preloads warm
+// the exact same memoized chunks these lazy() boundaries suspend on.
+const MarketingApp = lazy(loadMarketingApp);
+const LoginPage = lazy(loadTenantLogin);
+const SignupPage = lazy(loadSignup);
+const PlatformLoginPage = lazy(loadPlatformLogin);
+const PlatformApp = lazy(loadPlatformApp);
+const TenantApp = lazy(loadTenantApp);
+
+export default function AppRoot() {
+  // Shared singleton from lib/query-client so the session store can clear it
+  // on logout / identity change (no previous-session data may survive).
+  return (
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+      <QueryClientProvider client={queryClient}>
+        <AppErrorBoundary>
+          <Router />
+        </AppErrorBoundary>
+        <Toaster richColors position="top-right" closeButton />
+      </QueryClientProvider>
+    </ThemeProvider>
+  );
+}
+
+function Splash() {
+  return (
+    <div role="status" aria-label="Loading" className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <span className="text-lg font-bold">M</span>
+        </div>
+        <p className="text-sm text-muted-foreground">{APP_NAME}</p>
+      </div>
+    </div>
+  );
+}
+
+function Redirect({ to }: { to: string }) {
+  useEffect(() => {
+    navigate(to, { replace: true });
+  }, [to]);
+  return <Splash />;
+}
+
+// Cross-host redirect (e.g. marketing/admin host -> platform subdomain).
+function ExternalRedirect({ to }: { to: string }) {
+  useEffect(() => {
+    window.location.replace(to);
+  }, [to]);
+  return <Splash />;
+}
+
+function Router() {
+  const route = useRoute();
+  // Hydration gate: false on the server/first paint, true after hydration —
+  // the canonical useSyncExternalStore pattern (no effect setState).
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const bootstrap = useSessionStore((s) => s.bootstrap);
+  const logout = useSessionStore((s) => s.logout);
+  const status = useSessionStore((s) => s.status);
+  const me = useSessionStore((s) => s.me);
+
+  useEffect(() => {
+    bootstrap();
+  }, [bootstrap]);
+
+  // Session-expiry resilience (ported from WorkZenHR web): any non-auth API
+  // 401 transitions to the signed-out surface instead of leaving dead error
+  // widgets across the workspace.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (me?.tenant) void logout("tenant");
+      else if (me?.platform) void logout("platform");
+    };
+    window.addEventListener("mhr:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("mhr:unauthorized", onUnauthorized);
+  }, [me, logout]);
+
+  if (!mounted) return <Splash />;
+  if (status === "loading") return <Splash />;
+
+  const root = route.segments[0] ?? "";
+
+  // Surface-first routing in subdomain deployments (WorkZenHR-style): the
+  // hostname fixes the interface regardless of the hash. A tenant workspace
+  // host never mounts the platform console or marketing, and the operator
+  // host never mounts tenant/auth pages. Single-host/sandbox (no base domain)
+  // keeps the classic hash dispatch untouched.
+  const topology = parseHostTopology(
+    typeof window !== "undefined" ? window.location.hostname : "",
+    process.env.NEXT_PUBLIC_BASE_DOMAIN
+  );
+  if (topology.surface === "tenant" && root !== "login" && root !== "app") {
+    return <Redirect to={me?.tenant ? "/app" : "/login"} />;
+  }
+  if (topology.surface === "platform" && root !== "admin") {
+    return <Redirect to={me?.platform ? "/admin/dashboard" : "/admin/login"} />;
+  }
+  // /admin/* lives on the platform subdomain: from any other host, go there
+  // (platform.<base>/login — the only platform console host).
+  if (topology.surface !== "platform" && root === "admin") {
+    const base = topology.base || "localhost";
+    const port = typeof window !== "undefined" && window.location.port ? `:${window.location.port}` : "";
+    const scheme = typeof window !== "undefined" ? window.location.protocol : "http:";
+    return <ExternalRedirect to={`${scheme}//platform.${base}${port}/login`} />;
+  }
+  // No generic tenant login: on the marketing apex (or a bare sandbox host)
+  // /login sends you home. Tenants sign in from their own workspace subdomain.
+  if ((topology.surface === "marketing" || topology.surface === "local") && root === "login") {
+    return <Redirect to="/" />;
+  }
+
+  // ---- Platform administration (#/admin/*) ----
+  if (root === "admin") {
+    const sub = route.segments[1] ?? "";
+    if (sub === "login") {
+      if (me?.platform) return <Redirect to="/admin/dashboard" />;
+      return (
+        <Suspense fallback={<Splash />}>
+          <PlatformLoginPage />
+        </Suspense>
+      );
+    }
+    if (!me?.platform) return <Redirect to="/admin/login" />;
+    return (
+      <Suspense fallback={<Splash />}>
+        <PlatformApp />
+      </Suspense>
+    );
+  }
+
+  // ---- Tenant workspace (#/app/*) ----
+  if (root === "app") {
+    if (!me?.tenant) return <Redirect to="/login" />;
+    return (
+      <Suspense fallback={<Splash />}>
+        <TenantApp />
+      </Suspense>
+    );
+  }
+
+  // ---- Auth ----
+  if (root === "login") {
+    if (me?.tenant) return <Redirect to="/app" />;
+    return (
+      <Suspense fallback={<Splash />}>
+        <LoginPage />
+      </Suspense>
+    );
+  }
+  if (root === "signup") {
+    if (me?.tenant) return <Redirect to="/app" />;
+    return (
+      <Suspense fallback={<Splash />}>
+        <SignupPage route={route} />
+      </Suspense>
+    );
+  }
+
+  // ---- Marketing (default) ----
+  return (
+    <Suspense fallback={<Splash />}>
+      <MarketingApp route={route} />
+    </Suspense>
+  );
+}
+

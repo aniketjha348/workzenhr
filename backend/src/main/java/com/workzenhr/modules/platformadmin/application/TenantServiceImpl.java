@@ -1,0 +1,388 @@
+package com.workzenhr.modules.platformadmin.application;
+
+import com.workzenhr.modules.auth.application.PasswordHasher;
+import com.workzenhr.modules.auth.domain.TenantUser;
+import com.workzenhr.modules.auth.infrastructure.SessionRepository;
+import com.workzenhr.modules.auth.infrastructure.TenantRoleRepository;
+import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
+import com.workzenhr.modules.platformadmin.domain.Tenant;
+import com.workzenhr.modules.platformadmin.infrastructure.PlatformAuditLogRepository;
+import com.workzenhr.modules.platformadmin.infrastructure.PlatformSettingRepository;
+import com.workzenhr.modules.platformadmin.infrastructure.TenantRepository;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
+import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * {@link TenantService} implementation  -  port of the TS tenant services
+ * ({@code tenant-query/-create/-update/-lifecycle/-reset-admin}).
+ *
+ * <p>Lifecycle state machine mirrors TS exactly: activate only from
+ * SUSPENDED, suspend only from ACTIVE, delete (soft) from any non-DELETED,
+ * restore only from DELETED; deleted tenants reject edits/resets. Suspend
+ * and delete revoke every live tenant session (auth {@link SessionRepository}).
+ *
+ * <p><b>Wave AE provisioning (genuine):</b> create persists Tenant + trial
+ * Subscription (billing via {@link TenantEntitlementPort}) + owner TenantUser
+ * (temp password, must-change) in one transaction, idempotent on replay.
+ * <p><b>Deferred (documented, not faked):</b> RLS role setup for a brand-new
+ * tenant is provisioning-layer work and is not performed here; the created
+ * workspace inherits the default tenant-scope policies. The {@code planKey}
+ * from the create body has no column on this entity and is recorded in the
+ * audit metadata (the trial subscription row carries it through billing). The
+ * reset-admin linked-employee EXITED/deleted guard needs the employees
+ * module read contract and is deferred; tenant-detail billing projections
+ * (subscription/payments/plan fields) stay {@code null}/empty. The list
+ * {@code planKey} filter is billing-owned and therefore not applied in this
+ * wave.
+ *
+ * <p>Mechanical extraction (no behaviour change): detail assembly, tenant
+ * update application, custom-domain/DNS policy, session revocation and
+ * provisioning construction live in package-private plain helpers in this
+ * package ({@link TenantDetailAssembler}, {@link TenantUpdateSupport},
+ * {@link TenantDomainSupport}, {@link TenantSessionRevoker},
+ * {@link TenantProvisioningSupport}). They are not Spring beans and carry no
+ * {@code @Transactional}, so every {@code @Transactional} boundary - notably
+ * one-transaction provisioning with its seat-limit check before minting the
+ * owner - remains on this facade exactly as before.
+ */
+@Service
+@Transactional(readOnly = true)
+public class TenantServiceImpl implements TenantService {
+
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String STATUS_SUSPENDED = "SUSPENDED";
+    private static final String STATUS_DELETED = "DELETED";
+
+    private final TenantRepository tenantRepository;
+    private final PlatformAuditLogRepository platformAuditLogRepository;
+    private final TenantUserRepository tenantUserRepository;
+    private final PasswordHasher passwordHasher;
+    private final TenantEntitlementPort entitlementPort;
+    private final TenantDetailAssembler detailAssembler;
+    private final TenantSessionRevoker sessionRevoker;
+    private final TenantDomainSupport domainSupport;
+
+    public TenantServiceImpl(TenantRepository tenantRepository,
+                             PlatformAuditLogRepository platformAuditLogRepository,
+                             TenantUserRepository tenantUserRepository,
+                             TenantRoleRepository tenantRoleRepository,
+                             SessionRepository sessionRepository,
+                             PasswordHasher passwordHasher,
+                             PlatformSettingRepository platformSettingRepository) {
+        this(tenantRepository, platformAuditLogRepository, tenantUserRepository, tenantRoleRepository,
+                sessionRepository, passwordHasher, platformSettingRepository, null, null);
+    }
+
+    @Autowired
+    public TenantServiceImpl(TenantRepository tenantRepository,
+                             PlatformAuditLogRepository platformAuditLogRepository,
+                             TenantUserRepository tenantUserRepository,
+                             TenantRoleRepository tenantRoleRepository,
+                             SessionRepository sessionRepository,
+                             PasswordHasher passwordHasher,
+                             PlatformSettingRepository platformSettingRepository,
+                             TenantEntitlementPort entitlementPort,
+                             EmployeeDirectoryPort employeeDirectoryPort) {
+        this.tenantRepository = tenantRepository;
+        this.platformAuditLogRepository = platformAuditLogRepository;
+        this.tenantUserRepository = tenantUserRepository;
+        this.passwordHasher = passwordHasher;
+        this.entitlementPort = entitlementPort;
+        this.detailAssembler = new TenantDetailAssembler(tenantUserRepository, tenantRoleRepository,
+                platformAuditLogRepository, entitlementPort, employeeDirectoryPort);
+        this.sessionRevoker = new TenantSessionRevoker(sessionRepository);
+        this.domainSupport = new TenantDomainSupport(tenantRepository, platformSettingRepository);
+    }
+
+    @Override
+    public ListResponseDto<TenantDto> listTenants(TenantListQueryDto query) {
+        int page = Math.max(query.page(), 1);
+        int pageSize = query.pageSize() <= 0 ? 15 : Math.min(query.pageSize(), 100);
+        String pattern = TenantServiceSupport.searchPattern(query.search());
+        PageRequest pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        Page<Tenant> result;
+        String status = query.status() == null ? "" : query.status().trim().toUpperCase(Locale.ROOT);
+        if (status.isBlank()) {
+            // TS default: deleted workspaces stay out of the directory.
+            result = tenantRepository.findByStatusNotAndSearchPattern(STATUS_DELETED, pattern, pageable);
+        } else {
+            result = tenantRepository.findByStatusAndSearchPattern(status, pattern, pageable);
+        }
+        // planKey filtering is billing-owned (subscriptions)  -  deferred, see class javadoc.
+        List<TenantDto> rows = result.getContent().stream().map(PlatformAdminDtos::toTenantDto).toList();
+        return new ListResponseDto<>(rows, result.getTotalElements(), page, pageSize);
+    }
+
+    @Override
+    public TenantDetailDto getTenantDetail(String id) {
+        Tenant tenant = findTenantOrThrow(id);
+        return detailAssembler.assemble(tenant, id);
+    }
+
+    @Override
+    @Transactional
+    public CreateTenantResponseDto createTenant(PlatformActorContextDto actor, CreateTenantRequestDto body, String ip) {
+        String slug = TenantServiceSupport.normalizeSlug(body.slug());
+        // Wave AE idempotency: a replay with same slug + ownerEmail + planKey
+        // returns the existing workspace (tempPassword null - never re-mint a
+        // secret); a conflicting reuse is a 409.
+        Optional<Tenant> replay = tenantRepository.findBySlugIgnoreCase(slug);
+        if (replay.isEmpty()) {
+            replay = tenantRepository.findBySlug(slug);
+        }
+        if (replay.isPresent()) {
+            Tenant existing = replay.get();
+            if (TenantProvisioningSupport.matchesReplay(existing, body, entitlementPort)) {
+                return new CreateTenantResponseDto(PlatformAdminDtos.toTenantDto(existing), null);
+            }
+            throw TenantServiceSupport.slugConflict(slug);
+        }
+        // Race/legacy guard: slug taken by a row the replay lookup missed
+        // (e.g. soft-deleted) is still a conflict, never a silent duplicate.
+        if (tenantRepository.existsBySlugIgnoreCase(slug)) {
+            throw TenantServiceSupport.slugConflict(slug);
+        }
+
+        Instant now = Instant.now();
+        Tenant tenant = TenantProvisioningSupport.buildTenant(body, slug, now);
+        Tenant saved = tenantRepository.save(tenant);
+
+        // Wave AE provisioning: billing trial subscription + owner login in
+        // the same transaction (port failures roll everything back loudly).
+        // The seat-limit check stays here, before minting the owner.
+        String tempPassword = null;
+        if (entitlementPort != null) {
+            entitlementPort.provisionTrial(saved.getId(), body.planKey(), now);
+            String ownerEmailNorm = saved.getOwnerEmail();
+            if (ownerEmailNorm != null && !ownerEmailNorm.isBlank()
+                    && tenantUserRepository.findByTenantIdAndEmailAndDeletedAtIsNull(saved.getId(), ownerEmailNorm).isEmpty()) {
+                if (entitlementPort.seatLimit(saved.getId()).isPresent()) {
+                    long used = tenantUserRepository.countByTenantIdAndDeletedAtIsNull(saved.getId());
+                    int limit = entitlementPort.seatLimit(saved.getId()).get();
+                    if (limit > 0 && used >= limit) {
+                        throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                                "Seat limit reached for this plan; cannot mint the owner account.");
+                    }
+                }
+                tempPassword = TempPasswords.generate();
+                TenantUser owner = TenantProvisioningSupport.buildOwner(saved.getId(), ownerEmailNorm,
+                        passwordHasher.hash(tempPassword));
+                tenantUserRepository.save(owner);
+            }
+        }
+
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("slug", saved.getSlug());
+        metadata.put("planKey", body.planKey());
+        metadata.put("ownerEmail", saved.getOwnerEmail());
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.created", "TENANT", saved.getId(),
+                "Workspace \"" + saved.getName() + "\" (" + saved.getSlug() + ") created on plan "
+                        + body.planKey() + ".",
+                PlatformAuditLogs.metadata(metadata), ip);
+
+        // tempPassword is non-null only when an owner login was minted just
+        // now (Wave AE); null on replay/no-port paths - honest, never faked.
+        return new CreateTenantResponseDto(PlatformAdminDtos.toTenantDto(saved), tempPassword);
+    }
+
+    @Override
+    @Transactional
+    public TenantResponseDto updateTenant(PlatformActorContextDto actor, String id,
+                                          UpdateTenantRequestDto body, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant)) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "A deleted workspace cannot be edited. Restore it first.");
+        }
+
+        List<String> changed = TenantUpdateSupport.apply(tenant, id, body, domainSupport);
+
+        Tenant saved = tenant;
+        if (!changed.isEmpty()) {
+            tenant.setUpdatedAt(Instant.now());
+            saved = tenantRepository.save(tenant);
+            PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.updated", "TENANT", id,
+                    "Workspace \"" + saved.getName() + "\" (" + saved.getSlug() + ") updated ("
+                            + String.join(", ", changed) + ").",
+                    PlatformAuditLogs.metadata(Map.of("changed", String.join(", ", changed))), ip);
+        }
+        return new TenantResponseDto(PlatformAdminDtos.toTenantDto(saved));
+    }
+
+    @Override
+    @Transactional
+    public TenantResponseDto activateTenant(PlatformActorContextDto actor, String id, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant)) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "A deleted workspace must be restored before it can be activated.");
+        }
+        if (!STATUS_SUSPENDED.equals(tenant.getStatus())) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "Only a suspended workspace can be activated.");
+        }
+        tenant.setStatus(STATUS_ACTIVE);
+        tenant.setSuspendedAt(null);
+        tenant.setUpdatedAt(Instant.now());
+        Tenant saved = tenantRepository.save(tenant);
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.activated", "TENANT", id,
+                "Workspace \"" + saved.getName() + "\" (" + saved.getSlug() + ") reactivated.", null, ip);
+        return new TenantResponseDto(PlatformAdminDtos.toTenantDto(saved));
+    }
+
+    @Override
+    @Transactional
+    public TenantResponseDto suspendTenant(PlatformActorContextDto actor, String id, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant)) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "A deleted workspace cannot be suspended. Restore it first.");
+        }
+        if (!STATUS_ACTIVE.equals(tenant.getStatus())) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "Only an active workspace can be suspended.");
+        }
+        Instant now = Instant.now();
+        tenant.setStatus(STATUS_SUSPENDED);
+        tenant.setSuspendedAt(now);
+        tenant.setUpdatedAt(now);
+        Tenant saved = tenantRepository.save(tenant);
+        long revoked = sessionRevoker.revokeTenantSessions(id);
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.suspended", "TENANT", id,
+                "Workspace \"" + saved.getName() + "\" (" + saved.getSlug() + ") suspended; "
+                        + revoked + " user session(s) revoked.",
+                PlatformAuditLogs.metadata(Map.of("sessionsRevoked", revoked)), ip);
+        return new TenantResponseDto(PlatformAdminDtos.toTenantDto(saved));
+    }
+
+    @Override
+    @Transactional
+    public TenantResponseDto deleteTenant(PlatformActorContextDto actor, String id, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant) || STATUS_DELETED.equals(tenant.getStatus())) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409, "This workspace is already deleted.");
+        }
+        Instant now = Instant.now();
+        tenant.setStatus(STATUS_DELETED);
+        tenant.setDeletedAt(now);
+        tenant.setUpdatedAt(now);
+        Tenant saved = tenantRepository.save(tenant);
+        long revoked = sessionRevoker.revokeTenantSessions(id);
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.deleted", "TENANT", id,
+                "Workspace \"" + saved.getName() + "\" (" + saved.getSlug() + ") soft-deleted; "
+                        + revoked + " user session(s) revoked.",
+                PlatformAuditLogs.metadata(Map.of("sessionsRevoked", revoked)), ip);
+        return new TenantResponseDto(PlatformAdminDtos.toTenantDto(saved));
+    }
+
+    @Override
+    @Transactional
+    public TenantResponseDto restoreTenant(PlatformActorContextDto actor, String id, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (!STATUS_DELETED.equals(tenant.getStatus())) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "Only a deleted workspace can be restored.");
+        }
+        tenant.setStatus(STATUS_ACTIVE);
+        tenant.setDeletedAt(null);
+        tenant.setSuspendedAt(null);
+        tenant.setUpdatedAt(Instant.now());
+        Tenant saved = tenantRepository.save(tenant);
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.restored", "TENANT", id,
+                "Workspace \"" + saved.getName() + "\" (" + saved.getSlug() + ") restored to active.", null, ip);
+        return new TenantResponseDto(PlatformAdminDtos.toTenantDto(saved));
+    }
+
+    @Override
+    @Transactional
+    public TempPasswordDto resetTenantAdmin(PlatformActorContextDto actor, String id,
+                                            ResetTenantAdminRequestDto body, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant)) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "A deleted workspace cannot hold a password reset. Restore it first.");
+        }
+
+        TenantUser user = tenantUserRepository.findById(body.userId())
+                .filter(candidate -> id.equals(candidate.getTenantId()))
+                .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404,
+                        "No user with that id belongs to this workspace."));
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "This user account is deleted and cannot be reset.");
+        }
+        if ("OWNER".equals(user.getRole())
+                && (actor == null || !"SUPER_ADMIN".equals(actor.actorRole()))) {
+            throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                    "Only a platform super admin can reset the workspace owner's password.");
+        }
+        // Linked-employee deleted/EXITED guard (TS SEC-N03) needs the employees
+        // module read contract  -  deferred to the integrator, see class javadoc.
+
+        String tempPassword = TempPasswords.generate();
+        user.setPasswordHash(passwordHasher.hash(tempPassword));
+        user.setStatus("ACTIVE");
+        user.setMustChangePassword(true);
+        user.setUpdatedAt(LocalDateTime.now());
+        tenantUserRepository.save(user);
+        long revoked = sessionRevoker.revokeUserSessions("TENANT", user.getId());
+
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.reset_admin", "TENANT_USER", user.getId(),
+                "Password reset for " + user.getEmail() + " in \"" + tenant.getName()
+                        + "\"  -  temp password issued" + (revoked > 0 ? ", " + revoked + " session(s) revoked" : "") + ".",
+                PlatformAuditLogs.metadata(Map.of("tenantId", id, "email", user.getEmail())), ip);
+        return new TempPasswordDto(tempPassword);
+    }
+
+    @Override
+    @Transactional
+    public TenantResponseDto verifyTenantDomain(PlatformActorContextDto actor, String id, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant)) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "A deleted workspace cannot verify a domain. Restore it first.");
+        }
+        String domain = tenant.getCustomDomain();
+        if (domain == null || domain.isBlank()) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "This workspace has no custom domain to verify.");
+        }
+        // Expected TXT value is the tenant id (documented contract): the
+        // domain owner proves control by publishing it at the host.
+        if (!domainSupport.txtRecordMatches(domain, tenant.getId())) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "DNS TXT record for " + domain + " does not contain the verification token (tenant id).");
+        }
+        tenant.setDomainVerified(true);
+        tenant.setUpdatedAt(Instant.now());
+        Tenant saved = tenantRepository.save(tenant);
+        PlatformAuditLogs.write(platformAuditLogRepository, actor, "tenant.domain_verified", "TENANT", id,
+                "Custom domain " + saved.getCustomDomain() + " verified for \"" + saved.getName() + "\".",
+                PlatformAuditLogs.metadata(Map.of("customDomain", saved.getCustomDomain())), ip);
+        return new TenantResponseDto(PlatformAdminDtos.toTenantDto(saved));
+    }
+
+    private Tenant findTenantOrThrow(String id) {
+        if (id == null || id.isBlank()) {
+            throw new BusinessException(ErrorCodes.NOT_FOUND, 404, "Tenant not found.");
+        }
+        return tenantRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404, "Tenant not found."));
+    }
+}

@@ -1,0 +1,316 @@
+package com.workzenhr.modules.expenses.application;
+
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
+import com.workzenhr.modules.expenses.domain.ExpenseClaim;
+import com.workzenhr.modules.expenses.infrastructure.ExpenseClaimRepository;
+import com.workzenhr.platform.tenant.EmployeeNotificationPort;
+import com.workzenhr.platform.tenant.TenantAuditPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Implementation of {@link ExpenseClaimService} — port of TS
+ * {@code expense-claim-list / -create / -action.service.server.ts}.
+ *
+ * <p>Mirrored TS rules: list {@code scope=all} needs {@code expenses:read_all}
+ * or {@code expenses:approve} (approve-only callers never see others' DRAFTs;
+ * an explicit DRAFT filter yields an empty result); personal stats always
+ * reflect the caller, workspace ({@code all*}) stats are only populated for
+ * read-all/approve callers, rows ordered {@code createdAt} descending.
+ * Get-by-id: owner, any {@code expenses:read_all} holder, or an approver for
+ * submitted-onwards claims (404 is checked before 403). Create: caller's
+ * employee profile required, {@code expenseDate} in {@code [today-90d, today]}
+ * (future dates and dates older than 90 days are rejected), {@code submit=false}
+ * creates DRAFT otherwise SUBMITTED, category defaults to {@code OTHER},
+ * amount positive / at most 1,000,000 / at most 2 decimal places.
+ *
+ * <p>Action state machine: {@code DRAFT -> SUBMITTED -> APPROVED/REJECTED ->
+ * REIMBURSED} (TS). As an extension required by master prompt §3.8C
+ * ("rejection/resubmission"), a REJECTED claim may also be resubmitted by its
+ * owner (90-day window re-validated, prior decision fields cleared) — TS only
+ * allows DRAFT submit. Approve/reject require SUBMITTED, reimburse requires
+ * APPROVED, submit is owner-only and re-validates the 90-day window, and the
+ * self-approval block forbids deciding your own claim. Every transition is the
+ * repository's status-guarded {@code transitionStatus} write; a zero row count
+ * (concurrent decision won) is a CONFLICT. There is no TS field-edit operation
+ * ({@code ExpenseClaimActionRequest} carries only action + reviewNote), so no
+ * draft field editing is invented here. Delete is owner-only, DRAFT-only, via
+ * the guarded {@code softDeleteDraft} write.
+ *
+ * <p>Validation/state guards live in {@link ExpenseClaimGuards}, decision
+ * side effects (claimant notification + audit) in
+ * {@link ExpenseClaimSideEffects}, and entity/DTO mapping in
+ * {@link ExpenseClaimMapper} — all plain non-transactional helpers. This
+ * facade keeps the transaction, the guarded repository transitions, and the
+ * orchestration/order of checks.
+ *
+ * <p>Error codes: NOT_FOUND (404) and CONFLICT (409, invalid transition /
+ * non-draft delete) use the shared {@link ErrorCodes}; the remaining TS codes
+ * are preserved verbatim as module-specific codes (INVALID_EXPENSE_DATE 422,
+ * SELF_APPROVAL 403, NO_EMPLOYEE_PROFILE 400) with FORBIDDEN / VALIDATION_FAILED
+ * from {@link ErrorCodes}.
+ *
+ * <p>Deferred (cross-module, documented — not faked): employeeName/employeeCode
+ * resolution (employees module join — DTO fields stay null, never fabricated).
+ * Route-level permission and maintenance gates stay in the HTTP layer,
+ * exactly as in TS.
+ */
+@Service
+@Transactional(readOnly = true)
+public class ExpenseClaimServiceImpl implements ExpenseClaimService {
+
+    private static final String PERM_READ_ALL = "expenses:read_all";
+    private static final String PERM_APPROVE = "expenses:approve";
+
+    private static final Set<String> STATUSES = Set.of(
+            ExpenseClaim.STATUS_DRAFT, ExpenseClaim.STATUS_SUBMITTED, ExpenseClaim.STATUS_APPROVED,
+            ExpenseClaim.STATUS_REJECTED, ExpenseClaim.STATUS_REIMBURSED);
+    private static final List<String> SUBMITTED_ONWARDS = List.of(
+            ExpenseClaim.STATUS_SUBMITTED, ExpenseClaim.STATUS_APPROVED,
+            ExpenseClaim.STATUS_REJECTED, ExpenseClaim.STATUS_REIMBURSED);
+
+    private final ExpenseClaimRepository expenseClaimRepository;
+    private final ExpenseClaimSideEffects sideEffects;
+
+    /** Legacy/unit-test constructor: no notification or audit sinks. */
+    public ExpenseClaimServiceImpl(ExpenseClaimRepository expenseClaimRepository) {
+        this(expenseClaimRepository, null, null);
+    }
+
+    @Autowired
+    public ExpenseClaimServiceImpl(ExpenseClaimRepository expenseClaimRepository,
+                                   EmployeeNotificationPort employeeNotificationPort,
+                                   TenantAuditPort tenantAuditPort) {
+        this.expenseClaimRepository = expenseClaimRepository;
+        this.sideEffects = new ExpenseClaimSideEffects(employeeNotificationPort, tenantAuditPort);
+    }
+
+    // ------------------------------------------------------------------
+    // List
+    // ------------------------------------------------------------------
+
+    @Override
+    public ExpenseClaimListResponse listExpenseClaims(ExpenseActorContext ctx, ExpenseListQuery query) {
+        String tenantId = ExpenseClaimGuards.requireTenant(ctx);
+        boolean canReadAll = ExpenseClaimGuards.hasPermission(ctx, PERM_READ_ALL);
+        boolean canApprove = ExpenseClaimGuards.hasPermission(ctx, PERM_APPROVE);
+        boolean canReadAllScope = canReadAll || canApprove;
+
+        int page = query == null || query.page() == null || query.page() < 1 ? 1 : query.page();
+        int pageSize = query == null || query.pageSize() == null || query.pageSize() < 1 ? 20 : query.pageSize();
+        if (pageSize > 100) {
+            pageSize = 100;
+        }
+        String status = query == null ? null : ExpenseClaimGuards.blankToNull(query.status());
+        if (status != null && !STATUSES.contains(status)) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "Unknown expense claim status: " + status);
+        }
+        // TS: "all" needs read_all OR approve; anyone else falls back to mine.
+        boolean allScope = query != null && "all".equals(query.scope()) && canReadAllScope;
+
+        PageRequest pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        String employeeId = ctx.employeeId();
+
+        Page<ExpenseClaim> result;
+        if (!allScope) {
+            // Mine: a caller without an employee profile has no claims.
+            if (employeeId == null || employeeId.isBlank()) {
+                result = new PageImpl<>(List.of(), pageable, 0);
+            } else if (status != null) {
+                result = expenseClaimRepository
+                        .findByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNull(tenantId, employeeId, status, pageable);
+            } else {
+                result = expenseClaimRepository
+                        .findByTenantIdAndEmployeeIdAndDeletedAtIsNull(tenantId, employeeId, pageable);
+            }
+        } else if (!canReadAll) {
+            // Approve-only queue: others' DRAFTs stay private.
+            if (ExpenseClaim.STATUS_DRAFT.equals(status)) {
+                result = new PageImpl<>(List.of(), pageable, 0);
+            } else if (status != null) {
+                result = expenseClaimRepository
+                        .findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, status, pageable);
+            } else {
+                result = expenseClaimRepository
+                        .findByTenantIdAndStatusNotAndDeletedAtIsNull(tenantId, ExpenseClaim.STATUS_DRAFT, pageable);
+            }
+        } else if (status != null) {
+            result = expenseClaimRepository
+                    .findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, status, pageable);
+        } else {
+            result = expenseClaimRepository.findByTenantIdAndDeletedAtIsNull(tenantId, pageable);
+        }
+
+        List<ExpenseClaimDTO> rows = new ArrayList<>();
+        if (result != null && result.getContent() != null) {
+            for (ExpenseClaim claim : result.getContent()) {
+                if (claim != null) {
+                    rows.add(ExpenseClaimMapper.toDTO(claim));
+                }
+            }
+        }
+        long total = result == null ? 0 : result.getTotalElements();
+
+        // Personal stats always reflect the caller.
+        long myPending = 0;
+        BigDecimal myPendingAmount = BigDecimal.ZERO;
+        BigDecimal myApprovedAmount = BigDecimal.ZERO;
+        BigDecimal myReimbursedAmount = BigDecimal.ZERO;
+        if (employeeId != null && !employeeId.isBlank()) {
+            myPending = expenseClaimRepository
+                    .countByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNull(
+                            tenantId, employeeId, ExpenseClaim.STATUS_SUBMITTED);
+            myPendingAmount = ExpenseClaimGuards.valueOrZero(expenseClaimRepository
+                    .sumAmountByTenantIdAndEmployeeIdAndStatus(tenantId, employeeId, ExpenseClaim.STATUS_SUBMITTED));
+            myApprovedAmount = ExpenseClaimGuards.valueOrZero(expenseClaimRepository
+                    .sumAmountByTenantIdAndEmployeeIdAndStatus(tenantId, employeeId, ExpenseClaim.STATUS_APPROVED));
+            myReimbursedAmount = ExpenseClaimGuards.valueOrZero(expenseClaimRepository
+                    .sumAmountByTenantIdAndEmployeeIdAndStatus(tenantId, employeeId, ExpenseClaim.STATUS_REIMBURSED));
+        }
+
+        // Workspace stats only for read-all/approve callers (all* stay null otherwise).
+        Long allPending = null;
+        BigDecimal allPendingAmount = null;
+        BigDecimal allApprovedAmount = null;
+        Long allSubmittedCount = null;
+        BigDecimal allReimbursedAmount = null;
+        if (canReadAllScope) {
+            allPending = expenseClaimRepository
+                    .countByTenantIdAndStatusAndDeletedAtIsNull(tenantId, ExpenseClaim.STATUS_SUBMITTED);
+            allPendingAmount = ExpenseClaimGuards.valueOrZero(expenseClaimRepository
+                    .sumAmountByTenantIdAndStatus(tenantId, ExpenseClaim.STATUS_SUBMITTED));
+            allApprovedAmount = ExpenseClaimGuards.valueOrZero(expenseClaimRepository
+                    .sumAmountByTenantIdAndStatus(tenantId, ExpenseClaim.STATUS_APPROVED));
+            // Everything that has entered the workflow (drafts were never submitted).
+            allSubmittedCount = expenseClaimRepository
+                    .countByTenantIdAndStatusInAndDeletedAtIsNull(tenantId, SUBMITTED_ONWARDS);
+            allReimbursedAmount = ExpenseClaimGuards.valueOrZero(expenseClaimRepository
+                    .sumAmountByTenantIdAndStatus(tenantId, ExpenseClaim.STATUS_REIMBURSED));
+        }
+
+        ExpenseStats stats = new ExpenseStats(
+                myPending, myPendingAmount, myApprovedAmount, myReimbursedAmount,
+                allPending, allPendingAmount, allApprovedAmount, allSubmittedCount, allReimbursedAmount);
+        return new ExpenseClaimListResponse(rows, total, page, pageSize, stats);
+    }
+
+    // ------------------------------------------------------------------
+    // Get by id
+    // ------------------------------------------------------------------
+
+    @Override
+    public ExpenseClaimDTO getExpenseClaim(ExpenseActorContext ctx, String id) {
+        String tenantId = ExpenseClaimGuards.requireTenant(ctx);
+        ExpenseClaim claim = findClaim(id, tenantId);
+        ExpenseClaimGuards.assertCanReadClaim(ctx, claim, PERM_READ_ALL, PERM_APPROVE);
+        return ExpenseClaimMapper.toDTO(claim);
+    }
+
+    // ------------------------------------------------------------------
+    // Create
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public ExpenseClaimDTO createExpenseClaim(ExpenseActorContext ctx, CreateExpenseClaimRequest body) {
+        String tenantId = ExpenseClaimGuards.requireTenant(ctx);
+        ExpenseClaimGuards.requireEmployeeProfile(ctx);
+        if (body == null) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400, "Expense claim details are required.");
+        }
+        ExpenseClaimGuards.ValidatedCreate validated = ExpenseClaimGuards.validateCreateRequest(body);
+
+        ExpenseClaim claim = ExpenseClaimMapper.newClaim(
+                tenantId, ctx.employeeId(), body, validated.title(), validated.category());
+
+        ExpenseClaim saved = expenseClaimRepository.save(claim);
+        return ExpenseClaimMapper.toDTO(saved != null ? saved : claim);
+    }
+
+    // ------------------------------------------------------------------
+    // Actions (patch)
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public ExpenseClaimDTO applyExpenseClaimAction(
+            ExpenseActorContext ctx, String id, ExpenseClaimActionRequest body) {
+        String tenantId = ExpenseClaimGuards.requireTenant(ctx);
+        String action = ExpenseClaimGuards.requireAction(body);
+
+        ExpenseClaim claim = findClaim(id, tenantId);
+        ExpenseClaimGuards.assertNotSelfApproval(ctx, action, claim);
+        ExpenseClaimGuards.TransitionPlan plan = ExpenseClaimGuards.planTransition(ctx, action, claim, body);
+
+        int transitioned = expenseClaimRepository.transitionStatus(
+                claim.getId(), tenantId, plan.expectedStatus(), plan.newStatus(),
+                plan.approverEmail(), plan.reviewNote(), plan.decidedAt(), plan.reimbursedAt());
+        if (transitioned != 1) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "The claim changed state meanwhile; refresh and retry.");
+        }
+
+        // The guarded bulk update is authoritative (and clearAutomatically
+        // detaches the entity); reflect it locally so the response DTO matches.
+        claim.setStatus(plan.newStatus());
+        claim.setApproverEmail(plan.approverEmail());
+        claim.setReviewNote(plan.reviewNote());
+        claim.setDecidedAt(plan.decidedAt());
+        claim.setReimbursedAt(plan.reimbursedAt());
+        if (!"submit".equals(action)) {
+            // The claimant learns the outcome of every approver/reimburse decision.
+            sideEffects.notifyClaimant(ctx, claim, plan.newStatus(), plan.reviewNote());
+        }
+        sideEffects.audit(ctx, "expense.claim." + action, claim);
+        return ExpenseClaimMapper.toDTO(claim);
+    }
+
+    // ------------------------------------------------------------------
+    // Delete
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public void deleteExpenseClaim(ExpenseActorContext ctx, String id) {
+        String tenantId = ExpenseClaimGuards.requireTenant(ctx);
+        ExpenseClaim claim = findClaim(id, tenantId);
+        ExpenseClaimGuards.assertCanDelete(ctx, claim);
+        int deleted = expenseClaimRepository.softDeleteDraft(
+                claim.getId(), tenantId, claim.getEmployeeId(), Instant.now());
+        if (deleted != 1) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "Only draft claims can be deleted.");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers kept in the facade
+    // ------------------------------------------------------------------
+
+    private ExpenseClaim findClaim(String id, String tenantId) {
+        if (id == null || id.isBlank()) {
+            throw new BusinessException(ErrorCodes.NOT_FOUND, 404, "Expense claim not found.");
+        }
+        return expenseClaimRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
+                .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404,
+                        "Expense claim not found."));
+    }
+
+    /** Kept for package callers; delegates to {@link ExpenseClaimMapper#toDTO}. */
+    static ExpenseClaimDTO toDTO(ExpenseClaim c) {
+        return ExpenseClaimMapper.toDTO(c);
+    }
+}

@@ -1,0 +1,53 @@
+"use client";
+
+// WorkZen HR — Onboarding & Exit (employee lifecycle) page: offers,
+// preboarding, onboarding task board, probation tracker, exit register
+// (with exit-flow configs) and checklist templates.
+
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ExitsTab } from "./ExitsTab";
+import { OffersTab } from "./OffersTab";
+import { OnboardingTab } from "./OnboardingTab";
+import { PreboardingTab } from "./PreboardingTab";
+import { ProbationTab } from "./ProbationTab";
+import { TemplatesTab } from "./TemplatesTab";
+
+export default function LifecyclePage() {
+  return (
+    <>
+      <PageHeader
+        title="Onboarding & Exit"
+        description="Offers, preboarding, onboarding checklists, probation tracking, exits and full & final settlements."
+      />
+      <Tabs defaultValue="onboarding">
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="offers">Offers</TabsTrigger>
+          <TabsTrigger value="preboarding">Preboarding</TabsTrigger>
+          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
+          <TabsTrigger value="probation">Probation</TabsTrigger>
+          <TabsTrigger value="exits">Exits</TabsTrigger>
+          <TabsTrigger value="templates">Templates</TabsTrigger>
+        </TabsList>
+        <TabsContent value="offers" className="mt-4">
+          <OffersTab />
+        </TabsContent>
+        <TabsContent value="preboarding" className="mt-4">
+          <PreboardingTab />
+        </TabsContent>
+        <TabsContent value="onboarding" className="mt-4">
+          <OnboardingTab />
+        </TabsContent>
+        <TabsContent value="probation" className="mt-4">
+          <ProbationTab />
+        </TabsContent>
+        <TabsContent value="exits" className="mt-4">
+          <ExitsTab />
+        </TabsContent>
+        <TabsContent value="templates" className="mt-4">
+          <TemplatesTab />
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}

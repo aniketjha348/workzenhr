@@ -1,0 +1,185 @@
+"use client";
+
+// Biometric device create dialog (Wave BF). Pick a catalogue model (vendor +
+// model, with its verification status shown honestly — PENDING vendors are
+// labelled "not lab-verified yet"), enter the serial number, optional
+// connector link, punch policy and auto-map flag.
+
+import { useState } from "react";
+import { MutButton } from "@/components/shared/MutButton";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import type { ConnectorDto, DeviceModelDto } from "./biometric-types";
+
+export interface DeviceForm {
+  modelId: string;
+  serialNumber: string;
+  label: string;
+  locationLabel: string;
+  ipAddress: string;
+  port: string;
+  connectorId: string;
+  punchPolicy: string;
+  autoMapByEmployeeCode: boolean;
+}
+
+export function verificationBadge(status: string | null | undefined): { text: string; className: string } {
+  if (status === "SIMULATOR_VERIFIED") {
+    return { text: "Simulator-verified", className: "bg-success/15 text-success dark:text-success" };
+  }
+  if (status === "PROTOCOL_DOCUMENTED") {
+    return { text: "Protocol documented", className: "bg-info text-info dark:text-info" };
+  }
+  return { text: "Not lab-verified", className: "bg-warning/15 text-warning dark:text-warning" };
+}
+
+export function BiometricDeviceDialog({
+  open,
+  onOpenChange,
+  models,
+  connectors,
+  loading,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  models: DeviceModelDto[];
+  connectors: ConnectorDto[];
+  loading: boolean;
+  onSave: (form: DeviceForm) => void;
+}) {
+  const [form, setForm] = useState<DeviceForm>({
+    modelId: "",
+    serialNumber: "",
+    label: "",
+    locationLabel: "",
+    ipAddress: "",
+    port: "",
+    connectorId: "",
+    punchPolicy: "FIRST_IN_THEN_OUT",
+    autoMapByEmployeeCode: false,
+  });
+
+  const selectedModel = models.find((m) => m.id === form.modelId);
+  const valid = form.modelId !== "" && form.serialNumber.trim().length > 0;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Register biometric device</DialogTitle>
+          <DialogDescription>
+            Register the physical terminal and, when a connector already exists, link it now.
+            Connector-on-LAN only — never expose the device to the public internet.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="bio-device-model">Device model</Label>
+            <Select value={form.modelId || undefined} onValueChange={(v) => setForm({ ...form, modelId: v })}>
+              <SelectTrigger id="bio-device-model">
+                <SelectValue placeholder="Select vendor / model" />
+              </SelectTrigger>
+              <SelectContent>
+                {models.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.vendor} — {m.model} ({m.protocol})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedModel && (
+              <p className="text-xs text-muted-foreground">
+                <span className={`mr-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${verificationBadge(selectedModel.verificationStatus).className}`}>
+                  {verificationBadge(selectedModel.verificationStatus).text}
+                </span>
+                {selectedModel.verificationStatus === "SIMULATOR_VERIFIED"
+                  ? "Generic push contract proven with the simulator — not physical hardware."
+                  : selectedModel.verificationStatus === "PROTOCOL_DOCUMENTED"
+                    ? `Official-protocol receiver implemented (not lab-verified). Set the device server URL to ${typeof window !== "undefined" ? window.location.origin : ""}${selectedModel.protocol === "ADMS_PUSH" ? "/iclock" : selectedModel.id === "bio-model-hikvision-isapi" ? "/api/v1/vendors/<connector-token>/hikvision/events?serial=" + (form.serialNumber.trim() || "<serial>") : "/api/v1/vendors/<connector-token>"} — better: use the prefixed token URL where the firmware allows it.`
+                    : "This vendor/model has not completed lab verification. Registering is allowed; compatibility claims are not made."}
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="bio-device-serial">Serial number</Label>
+              <Input
+                id="bio-device-serial"
+                value={form.serialNumber}
+                onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
+                placeholder="e.g. K40-2026-001"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bio-device-label">Label</Label>
+              <Input
+                id="bio-device-label"
+                value={form.label}
+                onChange={(e) => setForm({ ...form, label: e.target.value })}
+                placeholder="e.g. Main gate"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="bio-device-location">Location</Label>
+              <Input id="bio-device-location" value={form.locationLabel} onChange={(e) => setForm({ ...form, locationLabel: e.target.value })} placeholder="e.g. HQ lobby" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bio-device-connector">Connector (optional)</Label>
+              <Select value={form.connectorId || undefined} onValueChange={(v) => setForm({ ...form, connectorId: v })}>
+                <SelectTrigger id="bio-device-connector">
+                  <SelectValue placeholder="Link later" />
+                </SelectTrigger>
+                <SelectContent>
+                  {connectors.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="bio-device-policy">Punch policy</Label>
+            <Select value={form.punchPolicy} onValueChange={(v) => setForm({ ...form, punchPolicy: v })}>
+              <SelectTrigger id="bio-device-policy">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="FIRST_IN_THEN_OUT">First punch in, second out</SelectItem>
+                <SelectItem value="ALTERNATING">Alternating in/out</SelectItem>
+                <SelectItem value="EXPLICIT_ONLY">Vendor must say in/out (explicit only)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <label className="flex items-center justify-between rounded-md border bg-card px-3 py-2.5">
+            <span className="text-sm">
+              <span className="font-medium">Auto-map by employee code</span>
+              <span className="block text-xs text-muted-foreground">
+                Resolve the device code directly against Workzen employee codes when no mapping exists.
+              </span>
+            </span>
+            <Switch checked={form.autoMapByEmployeeCode} onCheckedChange={(v) => setForm({ ...form, autoMapByEmployeeCode: v })} />
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <MutButton loading={loading} disabled={!valid} onClick={() => onSave(form)}>
+            Register device
+          </MutButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

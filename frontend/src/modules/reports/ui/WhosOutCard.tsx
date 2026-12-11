@@ -1,0 +1,79 @@
+"use client";
+
+// Dashboard — who's out card, split from DashboardPage.tsx.
+import { CalendarCheck, CalendarOff } from "lucide-react";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
+import { fmtDate } from "@/shared/utils/format";
+import { navigate } from "@/components/layout/router.client";
+import type { HolidayDTO } from "@/modules/attendance/types";
+import type { WhosOutEntryDTO } from "@/modules/leave/types";
+
+export function WhosOutCard({
+  whosOut,
+  whosOutTotal,
+  upcomingHolidays,
+}: {
+  whosOut: WhosOutEntryDTO[];
+  whosOutTotal: number;
+  upcomingHolidays: HolidayDTO[];
+}) {
+  const more = Math.max(0, whosOutTotal - whosOut.length);
+  return (
+    <Card className="shadow-xs">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-[13px] font-semibold">
+            <CalendarOff className="h-4 w-4 text-muted-foreground" />
+            Who's out today
+          </CardTitle>
+          <p className="mt-1 text-xs text-muted-foreground">Employees on approved leave covering today</p>
+        </div>
+        <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
+          View all
+        </button>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {whosOut.length === 0 ? (
+          <EmptyState
+            icon={CalendarCheck}
+            title="Everyone's in today"
+            description="No approved leave covers today."
+            className="border-0 bg-transparent py-8"
+          />
+        ) : (
+          <>
+            <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+              {whosOut.map((o) => (
+                <li key={o.employeeId} className="flex items-center gap-3">
+                  <UserAvatar name={o.name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{o.name}</p>
+                    <p className="text-xs text-muted-foreground">back on {fmtDate(o.returnsOn)}</p>
+                  </div>
+                  <LeaveTypePill name={o.leaveTypeName} colorKey={o.colorKey} className="shrink-0" />
+                </li>
+              ))}
+            </ul>
+            {more > 0 && <p className="text-xs text-muted-foreground">+{more} more on leave today</p>}
+          </>
+        )}
+        {upcomingHolidays.length > 0 && (
+          <div className="border-t pt-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Upcoming holidays</p>
+            <ul className="flex flex-wrap gap-x-6 gap-y-1.5">
+              {upcomingHolidays.map((h) => (
+                <li key={h.id} className="flex items-baseline gap-2 text-sm">
+                  <span className="font-medium">{h.name}</span>
+                  <span className="text-xs text-muted-foreground">{fmtDate(h.date)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

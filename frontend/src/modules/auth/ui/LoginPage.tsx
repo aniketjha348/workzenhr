@@ -1,0 +1,223 @@
+"use client";
+
+// WorkZen HR — tenant login (#/login).
+// Split screen: a workspace sign-in form on the left, a dark brand panel on the
+// right. The workspace field resolves live against GET /api/v1/auth/workspace.
+
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { CircleAlert } from "lucide-react";
+import { toast } from "sonner";
+import { Logo } from "@/components/shared/Logo";
+import { MutButton } from "@/components/shared/MutButton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+import { initials } from "@/shared/utils/format";
+import { navigate } from "@/components/layout/router.client";
+import { parseHostTopology } from "@/shared/tenant/host-topology";
+import { brandOnLight } from "@/shared/utils/brand-color";
+import { WorkspaceNotFoundPage } from "@/components/shared/ErrorPages";
+import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import type { TenantSessionPayload } from "@/modules/auth/types";
+import { LoginBrandPanel } from "./LoginBrandPanel";
+
+// Deployment base domain for workspace hints (must match the platform setting).
+const BASE_DOMAIN = process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.example";
+
+/** Tenant slug when the page is served from a workspace subdomain. */
+function hostWorkspaceSlug(): string | null {
+  if (typeof window === "undefined") return null;
+  const topology = parseHostTopology(window.location.hostname, process.env.NEXT_PUBLIC_BASE_DOMAIN);
+  return topology.surface === "tenant" ? topology.slug : null;
+}
+
+const loginSchema = z.object({
+  email: z.email("Enter a valid email address."),
+  password: z.string().min(1, "Enter your password."),
+});
+type LoginValues = z.infer<typeof loginSchema>;
+
+interface WorkspaceInfo {
+  name: string;
+  logoText: string | null;
+  brandColor: string;
+}
+
+type Resolution =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "found"; info: WorkspaceInfo }
+  | { state: "missing" };
+
+export default function LoginPage() {
+  // The workspace is part of the address (acme.example.com) and is locked in
+  // the form; there is no manual slug entry.
+  const hostSlug = hostWorkspaceSlug() ?? "";
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // Start in "checking" when a workspace host is present: the effect below must
+  // not call setState synchronously (cascading render).
+  const [resolution, setResolution] = useState<Resolution>(() =>
+    hostSlug ? { state: "checking" } : { state: "idle" }
+  );
+
+  const form = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
+
+  // Workspace branding for the locked host (name/logo/brand).
+  useEffect(() => {
+    if (!hostSlug) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const info = await api.get<WorkspaceInfo>(`/api/v1/auth/workspace?slug=${encodeURIComponent(hostSlug)}`);
+        if (!cancelled) setResolution({ state: "found", info });
+      } catch (err) {
+        if (cancelled) return;
+        // 404 => the subdomain has no workspace; anything else is transient.
+        if (err instanceof ApiClientError && err.status === 404) setResolution({ state: "missing" });
+        else setResolution({ state: "idle" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hostSlug]);
+
+  const onSubmit = async (values: LoginValues) => {
+    setServerError(null);
+    setSubmitting(true);
+    try {
+      await api.post<TenantSessionPayload>("/api/v1/auth/login", {
+        email: values.email.trim(),
+        password: values.password,
+      });
+      // Re-fetch /auth/me so both authorization domains (tenant + platform)
+      // are represented in the store before the route guard runs.
+      await useSessionStore.getState().refresh();
+      toast.success("Welcome back");
+      navigate("/app");
+    } catch (err) {
+      setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Unknown workspace subdomain: render a real 404 instead of a login form.
+  if (resolution.state === "missing") return <WorkspaceNotFoundPage slug={hostSlug} />;
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      {/* ---- Left: sign-in form ---- */}
+      <div className="flex w-full flex-col lg:w-[480px] lg:shrink-0 lg:border-r">
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7 px-6 py-10 sm:px-8">
+          <div className="space-y-3">
+            <Logo />
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">Sign in to your workspace</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Enter your credentials to continue.
+              </p>
+            </div>
+          </div>
+
+          {serverError && (
+            <Alert variant="destructive">
+              <CircleAlert />
+              <AlertTitle>Couldn&apos;t sign in</AlertTitle>
+              <AlertDescription>{serverError}</AlertDescription>
+            </Alert>
+          )}
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+              {/* Workspace identity comes from the subdomain — read-only. */}
+              <div className="flex items-center gap-2.5 rounded-md border bg-muted/30 px-3 py-2.5">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold text-white"
+                  style={{
+                    // brandOnLight darkens pale brand colours so the white
+                    // chip text stays readable (FE-N06).
+                    backgroundColor:
+                      resolution.state === "found"
+                        ? (brandOnLight(resolution.info.brandColor) ?? resolution.info.brandColor)
+                        : "#059669",
+                  }}
+                >
+                  {resolution.state === "found"
+                    ? resolution.info.logoText || initials(resolution.info.name)
+                    : hostSlug.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {resolution.state === "found" ? resolution.info.name : hostSlug}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {hostSlug}.{BASE_DOMAIN}
+                  </span>
+                </span>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Work email</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        placeholder="you@company.com"
+                        autoComplete="email"
+                        className="h-10"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="password"
+                        placeholder="••••••••"
+                        autoComplete="current-password"
+                        className="h-10"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <MutButton type="submit" size="lg" className="w-full" loading={submitting}>
+                Sign in
+              </MutButton>
+            </form>
+          </Form>
+        </div>
+      </div>
+
+      {/* ---- Right: brand panel ---- */}
+      <LoginBrandPanel />
+    </div>
+  );
+}

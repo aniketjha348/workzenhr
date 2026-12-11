@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  frontend:
+    name: Frontend (typecheck + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Unit tests
+        run: bun test
+      - name: Build
+        run: bun run build
+
+  backend:
+    name: Backend (compile + tests + architecture)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Test (includes ArchUnit module-boundary test)
+        run: ./mvnw -B test
+
+  backend-integration:
+    name: Backend integration (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: verify
+          POSTGRES_DB: workzenhr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      WORKZENHR_VERIFY_DB_URL: jdbc:postgresql://localhost:5432/workzenhr
+      WORKZENHR_VERIFY_DB_USERNAME: postgres
+      WORKZENHR_VERIFY_DB_PASSWORD: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: DB-backed integration tests (Flyway + RLS + full-context flows)
+        run: ./mvnw -B test -Dtest='*IntegrationTest,SchemaMigrationVerificationTest'

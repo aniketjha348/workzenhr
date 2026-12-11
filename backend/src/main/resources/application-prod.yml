@@ -1,0 +1,25 @@
+# WorkZenHR — production profile (`--spring.profiles.active=prod`)
+#
+# Everything that must NOT default silently in production is required here
+# (no `:` fallback in the placeholder), so the context fails to initialise
+# when an operator forgets an environment variable. This is the deployment
+# guard the baseline `application.yml` cannot provide: local dev keeps the
+# convenient defaults, production refuses to boot on them.
+
+server:
+  forward-headers-strategy: native  # honour X-Forwarded-Proto/Host from the trusted Caddy proxy
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+workzenhr:
+  tenant:
+    # Apex domain tenants live under (e.g. example.com). No fallback: a
+    # missing value would silently mis-resolve every tenant host.
+    suffix: ${WORKZENHR_TENANT_SUFFIX}
+    # Platform-console host. Aligned with the frontend's canonical
+    # `platform.<apex>` label (see .env.example KNOWN DIVERGENCE note).
+    admin-host: ${WORKZENHR_TENANT_ADMIN_HOST}

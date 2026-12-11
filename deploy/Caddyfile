@@ -1,0 +1,31 @@
+# WorkZenHR — /api/* backend ko, baaki sab frontend ko
+# Usage: caddy run --config Caddyfile (ya docker-compose me caddy service ke saath)
+# Domain lagane par pehli line par domain likho, e.g. app.workzenhr.com { ... }
+
+{
+	auto_https disable_redirects
+}
+
+:80 {
+	# Compression for HTML/JSON/JS/CSS responses.
+	encode zstd gzip
+
+	# Baseline browser hardening. CSP is intentionally not set here: the
+	# Next.js app uses inline bootstrap scripts, so a cluster CSP must be
+	# designed and tested with the frontend (tracked in docs/engineering).
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

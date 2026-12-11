@@ -1,0 +1,397 @@
+package com.workzenhr.modules.auth.application;
+
+import com.workzenhr.modules.auth.domain.PlatformUser;
+import com.workzenhr.modules.auth.domain.SessionScope;
+import com.workzenhr.modules.auth.domain.TenantUser;
+import com.workzenhr.modules.auth.infrastructure.PlatformUserRepository;
+import com.workzenhr.modules.auth.infrastructure.SessionRepository;
+import com.workzenhr.modules.auth.infrastructure.TenantRoleRepository;
+import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
+import com.workzenhr.platform.tenant.MailPort;
+import com.workzenhr.platform.tenant.TenantContext;
+import com.workzenhr.platform.tenant.TenantContextHolder;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * {@link AuthService} implementation: tenant + platform login (BCrypt verify,
+ * ACTIVE-only, dummy verification for unknown accounts, DB session with
+ * hashed opaque token) and self-service password change (verify current,
+ * strength + differ checks, revoke other sessions keeping the current one).
+ *
+ * <p>Tenant resolution note (foundation wave): the login body carries no
+ * tenant id and the host slug maps to a tenant id only through the tenant
+ * module, which auth must not import in this wave. Login therefore looks up
+ * live tenant users by email, disambiguates multiple candidates by host slug
+ * (when it equals a candidate {@code tenantId}) and then by password, and
+ * binds the session to the authenticated row's {@code tenantId} — always
+ * server-derived, never taken from body/headers. Host-surface binding
+ * (tenant subdomain enforcement, TS parity) lands with the tenant wave.
+ * Employee EXITED/soft-delete gates likewise await the employees module.
+ *
+ * <p>Cross-module operations (signup provisioning, workspace branding,
+ * Razorpay ordering) have no honest implementation until their owning
+ * modules land; they fail with {@link BusinessException} instead of faking
+ * success (slug-check returns {@code available=false} with an explanatory
+ * error, never a false "available").
+ *
+ * <p>Transaction orchestration stays here ({@code @Transactional}); the
+ * extracted package-private helpers ({@link EmailVerificationService},
+ * {@link AccountLockoutService}, {@link AuthSessionIssuer},
+ * {@link TenantLoginResolver}, {@link MfaEnrollmentService},
+ * {@link PasswordChangeService}) are plain non-transactional collaborators
+ * instantiated from the dependencies injected into this facade, so calls run
+ * inside this transaction exactly as the former private methods did.
+ */
+@Service
+@Transactional
+public class AuthServiceImpl implements AuthService {
+
+    private final TenantUserRepository tenantUserRepository;
+    private final PlatformUserRepository platformUserRepository;
+    private final PasswordHasher passwordHasher;
+    private final CurrentUserProvider currentUserProvider;
+    private final TotpService totpService;
+    private final TenantSessionInfoService tenantSessionInfoService;
+    private final EmailVerificationService emailVerificationService;
+    private final AccountLockoutService accountLockoutService;
+    private final AuthSessionIssuer authSessionIssuer;
+    private final TenantLoginResolver tenantLoginResolver;
+    private final MfaEnrollmentService mfaEnrollmentService;
+    private final PasswordChangeService passwordChangeService;
+
+    /** Wave AE lockout policy (shared tenant+platform): 5 consecutive failures lock 15 min; reset on success. */
+    static final int LOCKOUT_THRESHOLD = AccountLockoutService.LOCKOUT_THRESHOLD;
+    static final Duration LOCKOUT_DURATION = AccountLockoutService.LOCKOUT_DURATION;
+    static final Duration EMAIL_TOKEN_TTL = EmailVerificationService.EMAIL_TOKEN_TTL;
+
+    public AuthServiceImpl(TenantUserRepository tenantUserRepository,
+                           PlatformUserRepository platformUserRepository,
+                           TenantRoleRepository tenantRoleRepository,
+                           SessionRepository sessionRepository,
+                           PasswordHasher passwordHasher,
+                           SessionTokenFactory sessionTokenFactory,
+                           CurrentUserProvider currentUserProvider,
+                           SessionService sessionService) {
+        this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
+                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, new TotpService(), null, null, "");
+    }
+
+    /** Test/back-compat constructor: no workspace projection, payload keeps the stub block. */
+    @SuppressWarnings("unused")
+    AuthServiceImpl(TenantUserRepository tenantUserRepository,
+                    PlatformUserRepository platformUserRepository,
+                    TenantRoleRepository tenantRoleRepository,
+                    SessionRepository sessionRepository,
+                    PasswordHasher passwordHasher,
+                    SessionTokenFactory sessionTokenFactory,
+                    CurrentUserProvider currentUserProvider,
+                    SessionService sessionService,
+                    TotpService totpService) {
+        this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
+                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, totpService, null, null, "");
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthServiceImpl(TenantUserRepository tenantUserRepository,
+                           PlatformUserRepository platformUserRepository,
+                           TenantRoleRepository tenantRoleRepository,
+                           SessionRepository sessionRepository,
+                           PasswordHasher passwordHasher,
+                           SessionTokenFactory sessionTokenFactory,
+                           CurrentUserProvider currentUserProvider,
+                           SessionService sessionService,
+                           TotpService totpService,
+                           TenantSessionInfoService tenantSessionInfoService,
+                           MailPort mailPort,
+                           @org.springframework.beans.factory.annotation.Value("${workzenhr.mail.verification.base-url:}") String emailVerificationBaseUrl) {
+        this.tenantUserRepository = tenantUserRepository;
+        this.platformUserRepository = platformUserRepository;
+        this.passwordHasher = passwordHasher;
+        this.currentUserProvider = currentUserProvider;
+        this.totpService = totpService == null ? new TotpService() : totpService;
+        this.tenantSessionInfoService = tenantSessionInfoService;
+        this.emailVerificationService = new EmailVerificationService(tenantUserRepository, mailPort, emailVerificationBaseUrl);
+        this.accountLockoutService = new AccountLockoutService(tenantUserRepository, platformUserRepository);
+        this.authSessionIssuer = new AuthSessionIssuer(sessionRepository, sessionTokenFactory, sessionService);
+        this.tenantLoginResolver = new TenantLoginResolver(passwordHasher, tenantRoleRepository);
+        this.mfaEnrollmentService = new MfaEnrollmentService(tenantUserRepository, currentUserProvider, passwordHasher, this.totpService);
+        this.passwordChangeService = new PasswordChangeService(passwordHasher);
+    }
+
+    @Override
+    public TenantSessionResponse loginTenant(TenantLoginRequest request, AuthAttemptContext context) {
+        String email = request == null ? null : trim(request.email());
+        String password = request == null ? null : request.password();
+        if (email == null || email.isBlank() || password == null) {
+            throw invalidCredentials("Incorrect workspace, email or password.");
+        }
+        String slug = parseHostSlug(context == null ? null : context.host());
+
+        // A host-resolved suspended/deleted workspace must not mint sessions,
+        // even though /auth/login is public (the boundary filter only guards
+        // /tenant/**). Unknown hosts keep the legacy candidate resolution.
+        TenantContextHolder.get().ifPresent(tenant -> {
+            if (!tenant.active()) {
+                throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                        "This workspace is not active. Contact your administrator.");
+            }
+        });
+
+        List<TenantUser> candidates = tenantUserRepository.findByEmailAndDeletedAtIsNull(email);
+        if (candidates == null || candidates.isEmpty()) {
+            passwordHasher.verifyAgainstDummy(password);
+            throw invalidCredentials("Incorrect workspace, email or password.");
+        }
+
+        // Scope candidates to the host-resolved tenant before lockout handling.
+        // Without this, the same email in tenants A and B would let failed
+        // logins against one workspace increment (or trip) the other
+        // workspace's lockout counter — a cross-tenant denial of service.
+        boolean tenantBound = TenantContextHolder.get().isPresent();
+        List<TenantUser> scoped = scopeToRequestTenant(candidates);
+        if (scoped.isEmpty()) {
+            passwordHasher.verifyAgainstDummy(password);
+            throw invalidCredentials("Incorrect workspace, email or password.");
+        }
+
+        // Wave AE lockout pre-check: locked account -> generic 403, no password/TOTP oracle. Expired locks fall through.
+        accountLockoutService.assertNoTenantLocked(scoped);
+        TenantUser user;
+        try {
+            user = tenantLoginResolver.resolveTenantLoginUser(scoped, password, slug);
+        } catch (BusinessException ex) {
+            // Only attribute a failure when the request is bound to a tenant
+            // (normal tenant-host login) or the email is unambiguous. An
+            // unbound public/apex host must not be able to lock an account it
+            // cannot prove it is targeting.
+            if (scoped.size() == 1 && (tenantBound || candidates.size() == 1)) {
+                accountLockoutService.registerTenantLoginFailure(scoped.get(0));
+            }
+            throw ex;
+        }
+        // Status checked only after password verification (TS parity): account
+        // state must not leak to callers who do not hold the password. Only
+        // ACTIVE logins authenticate (INVITED/DISABLED fail closed).
+        if (!"ACTIVE".equals(user.getStatus())) {
+            throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                    "This account has been deactivated. Contact your workspace admin.");
+        }
+
+        // Wave AE MFA: enrolled users must present a valid TOTP code; wrong codes count toward lockout.
+        // RFC 6238 §5.2 replay guard: a code is single-use. The accepted time
+        // step is persisted, so replaying the same code inside its ±1 step
+        // window (or an older one) is rejected instead of minting a session.
+        if (Boolean.TRUE.equals(user.getTotpEnabled()) && user.getTotpSecret() != null) {
+            long step = totpService.verifyStep(
+                    user.getTotpSecret(), request == null ? null : request.totpCode(), Instant.now());
+            if (step < 0) {
+                accountLockoutService.registerTenantLoginFailure(user);
+                throw invalidCredentials("Incorrect workspace, email or password.");
+            }
+            if (TotpService.isReplay(step, user.getTotpLastStep())) {
+                // Do not increment the lockout counter: a legitimate retry must
+                // not be able to lock the account whose code it just used.
+                throw invalidCredentials("Incorrect workspace, email or password.");
+            }
+            user.setTotpLastStep(step);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        accountLockoutService.recordTenantLoginSuccess(user, now);
+        authSessionIssuer.createSession(SessionScope.TENANT, user.getId(), user.getTenantId(), user.getRole(), context, now);
+
+        List<String> permissions = tenantLoginResolver.resolveTenantPermissions(user);
+        TenantSessionUser sessionUser = new TenantSessionUser(
+                user.getId(), SessionPayloads.displayName(user.getEmail()), user.getEmail(),
+                user.getRole(), user.getStatus(), user.getEmployeeId(),
+                Boolean.TRUE.equals(user.getMustChangePassword()));
+        TenantSessionInfo sessionInfo = tenantSessionInfoService == null
+                ? new TenantSessionInfo(SessionPayloads.tenantInfo(user.getTenantId()), List.of())
+                : tenantSessionInfoService.forTenant(user.getTenantId());
+        return new TenantSessionResponse(
+                "tenant", sessionUser, sessionInfo.info(), permissions, sessionInfo.planModules());
+    }
+
+    @Override
+    public PlatformSessionResponse loginPlatform(PlatformLoginRequest request, AuthAttemptContext context) {
+        String email = request == null ? null : trim(request.email());
+        String password = request == null ? null : request.password();
+        if (email == null || email.isBlank() || password == null) {
+            throw invalidCredentials("Incorrect email or password.");
+        }
+
+        Optional<PlatformUser> found = platformUserRepository.findByEmailAndDeletedAtIsNull(email);
+        if (found.isEmpty()) {
+            passwordHasher.verifyAgainstDummy(password);
+            throw invalidCredentials("Incorrect email or password.");
+        }
+        PlatformUser user = found.get();
+        accountLockoutService.assertNotLocked(user.getLockedUntil());
+        if (!passwordHasher.matches(password, user.getPasswordHash())) {
+            accountLockoutService.registerPlatformLoginFailure(user);
+            throw invalidCredentials("Incorrect email or password.");
+        }
+        if (!"ACTIVE".equals(user.getStatus())) {
+            throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                    "This account has been deactivated.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        accountLockoutService.recordPlatformLoginSuccess(user, now);
+        authSessionIssuer.createSession(SessionScope.PLATFORM, user.getId(), null, user.getRole(), context, now);
+
+        PlatformSessionUser sessionUser = new PlatformSessionUser(
+                user.getId(), user.getName(), user.getEmail(), user.getRole(),
+                Boolean.TRUE.equals(user.getMustChangePassword()));
+        return new PlatformSessionResponse("platform", sessionUser);
+    }
+
+    @Override
+    public TenantSessionResponse signup(SignupRequest request, AuthAttemptContext context) {
+        throw unavailable("Self-serve signup provisioning is not yet available in the Java backend"
+                + " (tenant/billing modules pending).");
+    }
+
+    @Override
+    public ChangePasswordResponse changePassword(ChangePasswordRequest request) {
+        // Plain current* forms (not require*): password change is the one
+        // operation allowed while mustChangePassword is set.
+        Optional<CurrentUser> tenantCurrent = currentUserProvider.currentTenantUser();
+        if (tenantCurrent.isPresent()) {
+            CurrentUser current = tenantCurrent.get();
+            TenantUser user = tenantUserRepository
+                    .findByIdAndTenantIdAndDeletedAtIsNull(current.userId(), current.tenantId())
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue."));
+            passwordChangeService.rotatePassword(request, user.getPasswordHash());
+            user.setPasswordHash(passwordHasher.hash(request.newPassword()));
+            user.setMustChangePassword(false);
+            tenantUserRepository.save(user);
+            authSessionIssuer.revokeOtherSessions(SessionScope.TENANT, user.getId());
+            return new ChangePasswordResponse(true, "tenant");
+        }
+
+        Optional<CurrentUser> platformCurrent = currentUserProvider.currentPlatformUser();
+        if (platformCurrent.isPresent()) {
+            CurrentUser current = platformCurrent.get();
+            PlatformUser user = platformUserRepository
+                    .findFirstByIdAndDeletedAtIsNull(current.userId())
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue."));
+            passwordChangeService.rotatePassword(request, user.getPasswordHash());
+            user.setPasswordHash(passwordHasher.hash(request.newPassword()));
+            user.setMustChangePassword(false);
+            platformUserRepository.save(user);
+            authSessionIssuer.revokeOtherSessions(SessionScope.PLATFORM, user.getId());
+            return new ChangePasswordResponse(true, "platform");
+        }
+
+        throw new BusinessException(ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue.");
+    }
+
+    @Override
+    public SlugCheckResponse checkSlugAvailability(SlugCheckRequest request) {
+        // Honest degradation: without the tenant registry we cannot claim
+        // availability. Never returns available=true on a guess.
+        return new SlugCheckResponse(false, "Slug availability check is temporarily unavailable.");
+    }
+
+    @Override
+    public WorkspaceResponse resolveWorkspace(String slug) {
+        return (tenantSessionInfoService == null
+                ? java.util.Optional.<WorkspaceResponse>empty()
+                : tenantSessionInfoService.resolveWorkspace(slug))
+                .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404, "Workspace not found."));
+    }
+
+    @Override
+    public RazorpayOrderResponse createRazorpayOrder(RazorpayOrderRequest request) {
+        throw unavailable("Razorpay order creation is not yet available in the Java backend.");
+    }
+
+    @Override
+    public EmailVerificationResponse verifyEmail(VerifyEmailRequest request) {
+        return emailVerificationService.verifyEmail(request);
+    }
+
+    @Override
+    public EmailVerificationResponse resendVerification() {
+        CurrentUser current = currentUserProvider.currentTenantUser()
+                .orElseThrow(() -> new BusinessException(ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue."));
+        TenantUser user = tenantUserRepository
+                .findByIdAndTenantIdAndDeletedAtIsNull(current.userId(), current.tenantId())
+                .orElseThrow(() -> new BusinessException(ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue."));
+        return emailVerificationService.resendVerification(user);
+    }
+
+    @Override
+    public MfaSetupResponse mfaSetup() {
+        return mfaEnrollmentService.mfaSetup();
+    }
+
+    @Override
+    public MfaStatusResponse mfaConfirm(MfaConfirmRequest request) {
+        return mfaEnrollmentService.mfaConfirm(request);
+    }
+
+    @Override
+    public MfaStatusResponse mfaDisable(MfaDisableRequest request) {
+        return mfaEnrollmentService.mfaDisable(request);
+    }
+
+    @Override
+    public MfaStatusResponse mfaStatus() {
+        return mfaEnrollmentService.mfaStatus();
+    }
+
+    /**
+     * First host label as slug ({@code acme.example.com} -&gt; {@code acme}),
+     * or {@code null} for apex/localhost/IP-style hosts. Used only to narrow
+     * multi-tenant email candidates; never trusted as tenant identity.
+     */
+    static String parseHostSlug(String host) {
+        return TenantLoginResolver.parseHostSlug(host);
+    }
+
+    /**
+     * Narrows email candidates to the tenant resolved from the request host
+     * (bound by {@code TenantResolutionFilter} before auth runs). When the
+     * host resolves no tenant (apex/localhost/platform host), the legacy
+     * unresolved candidate list is returned unchanged so password-based
+     * disambiguation still works.
+     *
+     * <p>A bound tenant that does not own the email yields an empty list:
+     * the caller answers the generic credential error and, critically, never
+     * touches another tenant's lockout counter.
+     */
+    private static List<TenantUser> scopeToRequestTenant(List<TenantUser> candidates) {
+        Optional<TenantContext> hostTenant = TenantContextHolder.get();
+        if (hostTenant.isEmpty()) {
+            return candidates;
+        }
+        String tenantId = hostTenant.get().tenantId();
+        return candidates.stream()
+                .filter(candidate -> tenantId.equals(candidate.getTenantId()))
+                .toList();
+    }
+
+    private static BusinessException invalidCredentials(String message) {
+        return new BusinessException(ErrorCodes.UNAUTHORIZED, 401, message);
+    }
+
+    private static BusinessException unavailable(String message) {
+        return new BusinessException(ErrorCodes.INTERNAL_ERROR, 503, message);
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.trim();
+    }
+}
