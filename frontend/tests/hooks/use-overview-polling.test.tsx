@@ -40,7 +40,7 @@ function makeWrapper() {
 describe("useOverviewPolling — constants", () => {
   test("query key + refetch interval config", () => {
     expect(OVERVIEW_QUERY_KEY).toEqual(["tenant", "overview"]);
-    expect(OVERVIEW_REFETCH_MS).toBe(60_000);
+    expect(OVERVIEW_REFETCH_MS).toBe(300_000);
   });
 });
 
