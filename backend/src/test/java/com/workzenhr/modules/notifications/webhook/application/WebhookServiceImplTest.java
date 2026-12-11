@@ -1,5 +1,6 @@
 package com.workzenhr.modules.notifications.webhook.application;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -22,6 +23,8 @@ import com.workzenhr.modules.notifications.webhook.domain.WebhookSubscription;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookDeliveryRepository;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookSubscriptionRepository;
 import java.lang.reflect.RecordComponent;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -58,7 +61,7 @@ class WebhookServiceImplTest {
 
     private static WebhookSubscription subscription(String id, String tenantId) {
         WebhookSubscription s = new WebhookSubscription(
-                tenantId, "hooks", "leave.requested", "https://hooks.example.com/leave", SECRET, "user-1");
+                tenantId, "hooks", "leave.requested", "https://93.184.216.34/leave", SECRET, "user-1");
         s.setId(id);
         return s;
     }
@@ -76,7 +79,7 @@ class WebhookServiceImplTest {
     void createGeneratesSecretReturnsItOnceAndStoresItServerSide() {
         WebhookSubscriptionCreated created = service.createSubscription("tenant-1", "user-1",
                 new CreateWebhookSubscriptionRequest("Leave hooks", "leave.requested",
-                        "https://hooks.example.com/leave"));
+                        "https://93.184.216.34/leave"));
 
         assertNotNull(created.signingSecret());
         assertEquals(64, created.signingSecret().length());
@@ -96,11 +99,121 @@ class WebhookServiceImplTest {
     @Test
     void createAcceptsHttpsAndLoopbackHttp() {
         assertNotNull(service.createSubscription("tenant-1", "user-1",
-                new CreateWebhookSubscriptionRequest(null, "a.b", "https://example.com/hook")));
+                new CreateWebhookSubscriptionRequest(null, "a.b", "https://93.184.216.34/hook")));
         assertNotNull(service.createSubscription("tenant-1", "user-1",
                 new CreateWebhookSubscriptionRequest(null, "a.b", "http://localhost:9090/hook")));
         assertNotNull(service.createSubscription("tenant-1", "user-1",
                 new CreateWebhookSubscriptionRequest(null, "a.b", "http://127.0.0.1:9090/hook")));
+    }
+
+    @Test
+    void createRejectsHttpsToLoopbackPrivateLinkLocalAndAnyLocalTargets() {
+        List<String> ssrfTargets = List.of(
+                "https://127.0.0.1/hook",
+                "https://10.0.0.9/hook",
+                "https://192.168.1.1/hook",
+                "https://172.16.0.9/hook",
+                "https://169.254.169.254/hook",
+                "https://[::1]/hook",
+                "https://0.0.0.0/hook",
+                "https://localhost/hook");
+        for (String targetUrl : ssrfTargets) {
+            BusinessException ex = assertThrows(BusinessException.class, () -> service.createSubscription(
+                    "tenant-1", "user-1",
+                    new CreateWebhookSubscriptionRequest(null, "a.b", targetUrl)),
+                    "https target must be rejected: " + targetUrl);
+            assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+            assertEquals(400, ex.status());
+        }
+        verify(subscriptionRepository, never()).save(any(WebhookSubscription.class));
+    }
+
+    @Test
+    void createAcceptsHttpsToPublicIpLiteralWithoutDns() {
+        assertNotNull(service.createSubscription("tenant-1", "user-1",
+                new CreateWebhookSubscriptionRequest(null, "a.b", "https://93.184.216.34/hook")));
+    }
+
+    @Test
+    void publicTargetAddressSeamRejectsMixedPublicAndPrivateResolutions() throws UnknownHostException {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(new InetAddress[] {
+                        InetAddress.getByName("93.184.216.34"),
+                        InetAddress.getByName("10.0.0.9") }));
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        assertEquals(400, ex.status());
+    }
+
+    @Test
+    void publicTargetAddressSeamAcceptsAllPublicResolutions() throws UnknownHostException {
+        InetAddress[] resolved = new InetAddress[] {
+                InetAddress.getByName("93.184.216.34"),
+                InetAddress.getByName("8.8.8.8") };
+        assertDoesNotThrow(() -> WebhookServiceImpl.assertPublicTargetAddresses(resolved));
+    }
+
+    @Test
+    void publicTargetAddressSeamRejectsEmptyAndNullResolutions() {
+        assertThrows(BusinessException.class,
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(new InetAddress[0]));
+        assertThrows(BusinessException.class,
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(null));
+    }
+
+    @Test
+    void createRejectsHttpsToIpv6UniqueLocalTarget() {
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.createSubscription(
+                "tenant-1", "user-1",
+                new CreateWebhookSubscriptionRequest(null, "a.b", "https://[fc00::1]/hook")));
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        assertEquals(400, ex.status());
+        verify(subscriptionRepository, never()).save(any(WebhookSubscription.class));
+    }
+
+    @Test
+    void createRejectsHttpsToCgnatSharedTarget() {
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.createSubscription(
+                "tenant-1", "user-1",
+                new CreateWebhookSubscriptionRequest(null, "a.b", "https://100.64.0.1/hook")));
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        assertEquals(400, ex.status());
+        verify(subscriptionRepository, never()).save(any(WebhookSubscription.class));
+    }
+
+    @Test
+    void createRejectsHttpsToMulticastTarget() {
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.createSubscription(
+                "tenant-1", "user-1",
+                new CreateWebhookSubscriptionRequest(null, "a.b", "https://224.0.0.1/hook")));
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        assertEquals(400, ex.status());
+        verify(subscriptionRepository, never()).save(any(WebhookSubscription.class));
+    }
+
+    @Test
+    void publicTargetAddressSeamRejectsIpv4MappedPrivateAddress() throws UnknownHostException {
+        assertThrows(BusinessException.class,
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(new InetAddress[] {
+                        InetAddress.getByName("::ffff:10.0.0.1") }));
+    }
+
+    @Test
+    void publicTargetAddressSeamRejectsRawIpv4MappedPrivateAndCgnatAddresses() throws UnknownHostException {
+        // Raw 16-byte IPv4-mapped forms (as an Inet6Address): the defensive
+        // byte-prefix branch must catch these even if a resolver ever hands
+        // back the un-normalized Inet6 shape.
+        InetAddress mappedPrivate = InetAddress.getByAddress(
+                new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 10, 0, 0, 9});
+        InetAddress mappedCgnat = InetAddress.getByAddress(
+                new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 100, 64, 0, 1});
+        InetAddress mappedPublic = InetAddress.getByAddress(
+                new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 93, -72, -40, 34});
+        assertThrows(BusinessException.class,
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(new InetAddress[] {mappedPrivate}));
+        assertThrows(BusinessException.class,
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(new InetAddress[] {mappedCgnat}));
+        assertDoesNotThrow(
+                () -> WebhookServiceImpl.assertPublicTargetAddresses(new InetAddress[] {mappedPublic}));
     }
 
     @Test
@@ -295,7 +408,7 @@ class WebhookServiceImplTest {
                 ArgumentCaptor.forClass(WebhookHttpTransport.Request.class);
         verify(transport).post(captor.capture());
         WebhookHttpTransport.Request sent = captor.getValue();
-        assertEquals("https://hooks.example.com/leave", sent.url());
+        assertEquals("https://93.184.216.34/leave", sent.url());
         assertEquals("leave.requested", sent.eventType());
         assertEquals("d1", sent.deliveryId());
         assertEquals("{\"id\":1}", sent.payload());
@@ -407,6 +520,87 @@ class WebhookServiceImplTest {
         assertEquals(DeliveryStatus.FAILED, row.getStatus());
         assertTrue(row.getLastError().contains("inactive"));
         verify(transport, never()).post(any(WebhookHttpTransport.Request.class));
+    }
+
+    @Test
+    void deliverToPrivateHttpsTargetPostsNothingAndRecordsFailure() {
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        WebhookSubscription sub = new WebhookSubscription(
+                "tenant-1", "hooks", "leave.requested", "https://10.0.0.9/hook", SECRET, "user-1");
+        sub.setId("s1");
+        when(deliveryRepository.findDue(eq("tenant-1"), eq(DeliveryStatus.PENDING), eq(NOW), any(Pageable.class)))
+                .thenReturn(List.of(row));
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(sub));
+        when(transport.post(any(WebhookHttpTransport.Request.class)))
+                .thenReturn(new WebhookHttpTransport.Response(200));
+
+        WebhookDeliverResult result = service.deliverPending("tenant-1", 10);
+
+        verify(transport, never()).post(any(WebhookHttpTransport.Request.class));
+        assertEquals(1, result.attempted());
+        assertEquals(0, result.succeeded());
+        assertEquals(1, result.retryScheduled());
+        assertEquals(0, result.failed());
+        assertEquals(DeliveryStatus.PENDING, row.getStatus());
+        assertEquals(1, row.getAttemptCount());
+        assertEquals(NOW, row.getLastAttemptAt());
+        assertTrue(row.getLastError().contains("targetUrl"), "lastError=" + row.getLastError());
+        assertEquals(NOW.plus(Duration.ofMinutes(2)), row.getNextAttemptAt());
+        assertNull(row.getDeliveredAt());
+        assertNull(row.getLastResponseStatus());
+        verify(deliveryRepository).save(row);
+    }
+
+    @Test
+    void deliverBatchContinuesPastPrivateTargetAndPostsToPublicTarget() {
+        WebhookDelivery privateRow = delivery("d1", "tenant-1", "s-private");
+        WebhookDelivery publicRow = delivery("d2", "tenant-1", "s-public");
+        WebhookSubscription privateSub = new WebhookSubscription(
+                "tenant-1", "hooks", "leave.requested", "https://10.0.0.9/hook", SECRET, "user-1");
+        privateSub.setId("s-private");
+        WebhookSubscription publicSub = new WebhookSubscription(
+                "tenant-1", "hooks", "leave.requested", "https://93.184.216.34/hook", SECRET, "user-1");
+        publicSub.setId("s-public");
+        when(deliveryRepository.findDue(eq("tenant-1"), eq(DeliveryStatus.PENDING), eq(NOW), any(Pageable.class)))
+                .thenReturn(List.of(privateRow, publicRow));
+        when(subscriptionRepository.findByIdAndTenantId("s-private", "tenant-1"))
+                .thenReturn(Optional.of(privateSub));
+        when(subscriptionRepository.findByIdAndTenantId("s-public", "tenant-1"))
+                .thenReturn(Optional.of(publicSub));
+        when(transport.post(any(WebhookHttpTransport.Request.class)))
+                .thenReturn(new WebhookHttpTransport.Response(200));
+
+        WebhookDeliverResult result = service.deliverPending("tenant-1", 10);
+
+        assertEquals(2, result.attempted());
+        assertEquals(1, result.succeeded());
+        assertEquals(1, result.retryScheduled());
+        assertEquals(0, result.failed());
+
+        ArgumentCaptor<WebhookHttpTransport.Request> captor =
+                ArgumentCaptor.forClass(WebhookHttpTransport.Request.class);
+        verify(transport, times(1)).post(captor.capture());
+        assertEquals("https://93.184.216.34/hook", captor.getValue().url());
+        assertEquals("d2", captor.getValue().deliveryId());
+
+        assertEquals(DeliveryStatus.PENDING, privateRow.getStatus());
+        assertEquals(1, privateRow.getAttemptCount());
+        assertTrue(privateRow.getLastError().contains("targetUrl"),
+                "lastError=" + privateRow.getLastError());
+        assertEquals(NOW.plus(Duration.ofMinutes(2)), privateRow.getNextAttemptAt());
+        assertNull(privateRow.getLastResponseStatus());
+        assertNull(privateRow.getDeliveredAt());
+
+        assertEquals(DeliveryStatus.SUCCEEDED, publicRow.getStatus());
+        assertEquals(1, publicRow.getAttemptCount());
+        assertEquals(200, publicRow.getLastResponseStatus());
+        assertEquals(NOW, publicRow.getDeliveredAt());
+        assertNull(publicRow.getNextAttemptAt());
+        assertNull(publicRow.getLastError());
+
+        verify(deliveryRepository).save(privateRow);
+        verify(deliveryRepository).save(publicRow);
     }
 
     @Test

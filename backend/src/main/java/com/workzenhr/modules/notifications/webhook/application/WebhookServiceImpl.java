@@ -7,8 +7,10 @@ import com.workzenhr.modules.notifications.webhook.domain.WebhookDelivery;
 import com.workzenhr.modules.notifications.webhook.domain.WebhookSubscription;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookDeliveryRepository;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookSubscriptionRepository;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.UnknownHostException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -49,7 +51,15 @@ import org.springframework.transaction.annotation.Transactional;
  * accepted ONLY for loopback hosts ({@code localhost}, {@code 127.0.0.1},
  * {@code ::1}) so local receivers work in dev; every non-loopback target must
  * be https, because payloads (and the HMAC header) would otherwise cross the
- * network in cleartext.
+ * network in cleartext. Https targets must additionally resolve ONLY to
+ * public addresses — loopback, site-local (private), link-local, any-local
+ * and multicast resolutions are rejected (SSRF H-4), and an unresolvable
+ * host fails closed. The same check is re-run at delivery time against the
+ * stored URL before any POST. Residual DNS-rebinding risk remains: the JDK
+ * {@code HttpClient} re-resolves the hostname when connecting and cannot pin
+ * the validated IP while preserving hostname TLS verification, so
+ * re-validation narrows but cannot eliminate a racing resolver returning a
+ * different address for the actual POST.
  *
  * <p><b>Transactions:</b> {@link #deliverPending} runs its bounded batch in one
  * transaction (including the HTTP calls; the batch limit bounds connection
@@ -269,6 +279,19 @@ public class WebhookServiceImpl implements WebhookService {
             delivery.setAttemptCount(delivery.getAttemptCount() + 1);
             delivery.setLastAttemptAt(now);
             try {
+                // SSRF re-validation at delivery time (H-4): re-run the full
+                // target check (parse + resolve + public-address check) on
+                // the stored URL before posting, rather than trusting
+                // create-time validation alone — a name rebound to a
+                // private/loopback/link-local address since creation is
+                // never POSTed. On failure the BusinessException lands in
+                // the catch below, so the attempt is recorded exactly like
+                // a transport failure (applyFailure: lastError, backoff
+                // retry, terminal FAILED once the budget is spent) and no
+                // HTTP call is made. Residual DNS-rebinding risk: the JDK
+                // HttpClient re-resolves when connecting and cannot pin the
+                // validated IP while preserving hostname TLS verification.
+                validateTargetUrl(subscription.getTargetUrl());
                 WebhookHttpTransport.Response response = transport.post(new WebhookHttpTransport.Request(
                         subscription.getTargetUrl(), delivery.getEventType(),
                         delivery.getId(), delivery.getPayload(), signature));
@@ -322,8 +345,12 @@ public class WebhookServiceImpl implements WebhookService {
     }
 
     /**
-     * URL rule: absolute http/https with a host; http only on loopback,
-     * https everywhere else (payloads must not cross the network in cleartext).
+     * URL rule: absolute http/https with a host; http only on loopback;
+     * https only to public addresses (payloads must not cross the network in
+     * cleartext, and the receiver must not be a loopback/private/link-local/
+     * internal host reachable from this server — SSRF H-4). An https host
+     * that cannot be resolved fails closed. IP-literal hosts resolve without
+     * DNS traffic via {@link InetAddress#getAllByName}.
      */
     static String validateTargetUrl(String rawUrl) {
         if (rawUrl == null || rawUrl.isBlank()) {
@@ -347,10 +374,115 @@ public class WebhookServiceImpl implements WebhookService {
         if (host == null || host.isBlank()) {
             throw validation("targetUrl must contain a host.");
         }
-        if ("http".equals(scheme) && !LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
-            throw validation("targetUrl must use https (http is allowed only for localhost).");
+        if ("http".equals(scheme)) {
+            if (!LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+                throw validation("targetUrl must use https (http is allowed only for localhost).");
+            }
+            return url;
         }
+        // https branch: loopback hostnames are rejected outright, then every
+        // resolved address must be public (checked by the seam below).
+        if (LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+            throw validation("targetUrl must use a public https host "
+                    + "(loopback, private, link-local and multicast targets are not allowed).");
+        }
+        InetAddress[] resolved;
+        try {
+            resolved = InetAddress.getAllByName(host);
+        } catch (UnknownHostException e) {
+            throw validation("targetUrl host cannot be resolved: " + host);
+        }
+        assertPublicTargetAddresses(resolved);
         return url;
+    }
+
+    /**
+     * Testable seam: rejects when {@code addresses} is null/empty (fail
+     * closed — nothing resolved, nothing public) or when ANY address is
+     * loopback, site-local (private), link-local, any-local, or multicast.
+     * The JDK predicates miss two non-public ranges, checked additionally
+     * by explicit byte prefixes in {@link #hasNonPublicBytePrefix}: IPv6
+     * unique-local {@code fc00::/7} and IPv4 shared/CGNAT
+     * {@code 100.64.0.0/10} (fix round 1, I-1). Package-private static so
+     * unit tests can inject fake resolutions without depending on DNS.
+     */
+    static void assertPublicTargetAddresses(InetAddress[] addresses) {
+        if (addresses == null || addresses.length == 0) {
+            throw validation("targetUrl host cannot be resolved to a public address.");
+        }
+        for (InetAddress address : addresses) {
+            if (address == null
+                    || address.isLoopbackAddress()
+                    || address.isSiteLocalAddress()
+                    || address.isLinkLocalAddress()
+                    || address.isAnyLocalAddress()
+                    || address.isMulticastAddress()
+                    || hasNonPublicBytePrefix(address)) {
+                throw validation("targetUrl must resolve only to public addresses "
+                        + "(loopback, private, link-local, any-local, multicast, "
+                        + "IPv6 unique-local and shared/CGNAT targets are not allowed).");
+            }
+        }
+    }
+
+    /**
+     * Explicit deny prefixes the JDK {@code InetAddress} predicates miss:
+     * IPv6 unique-local {@code fc00::/7} (RFC 4193 — first byte with the low
+     * bit masked off is {@code 0xFC}) and IPv4 shared/CGNAT
+     * {@code 100.64.0.0/10} (RFC 6598 — first octet 100, second octet's top
+     * two bits {@code 01}). Handles the 4-byte Inet4 form, the 16-byte
+     * Inet6 form, and the IPv4-mapped IPv6 form ({@code ::ffff:a.b.c.d}):
+     * for the mapped form the embedded last four bytes are re-checked
+     * against the IPv4 predicates plus CGNAT, because the predicates ran
+     * on the Inet6 shape miss them (e.g. raw {@code ::ffff:10.0.0.1} reports
+     * every predicate false). {@code getByName} normalizes mapped literals
+     * to Inet4 on this JDK, but the raw Inet6 shape is still caught
+     * defensively. Any other address length simply has no prefix match.
+     */
+    private static boolean hasNonPublicBytePrefix(InetAddress address) {
+        byte[] bytes = address.getAddress();
+        if (bytes == null) {
+            return false;
+        }
+        if (bytes.length == 4) {
+            return isCgnat(bytes, 0);
+        }
+        if (bytes.length == 16) {
+            if ((bytes[0] & 0xFE) == 0xFC) {
+                return true;
+            }
+            if (isIpv4Mapped(bytes)) {
+                byte[] embeddedBytes = {bytes[12], bytes[13], bytes[14], bytes[15]};
+                InetAddress embedded;
+                try {
+                    embedded = InetAddress.getByAddress(embeddedBytes);
+                } catch (UnknownHostException e) {
+                    return true;
+                }
+                return embedded.isLoopbackAddress()
+                        || embedded.isSiteLocalAddress()
+                        || embedded.isLinkLocalAddress()
+                        || embedded.isAnyLocalAddress()
+                        || embedded.isMulticastAddress()
+                        || isCgnat(bytes, 12);
+            }
+        }
+        return false;
+    }
+
+    /** IPv4-mapped IPv6 prefix {@code ::ffff:}: ten zero bytes, then {@code ff ff}. */
+    private static boolean isIpv4Mapped(byte[] bytes) {
+        for (int i = 0; i < 10; i++) {
+            if (bytes[i] != 0) {
+                return false;
+            }
+        }
+        return bytes[10] == (byte) 0xFF && bytes[11] == (byte) 0xFF;
+    }
+
+    /** RFC 6598 shared address space {@code 100.64.0.0/10} at {@code offset}. */
+    private static boolean isCgnat(byte[] bytes, int offset) {
+        return (bytes[offset] & 0xFF) == 100 && (bytes[offset + 1] & 0xC0) == 0x40;
     }
 
     static String validateEventType(String rawEventType) {
