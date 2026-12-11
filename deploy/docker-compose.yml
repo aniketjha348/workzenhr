@@ -7,7 +7,9 @@ services:
       args:
         BACKEND_URL: http://backend:8080
     ports:
-      - "3000:3000"
+      # Loopback only: external traffic arrives via Caddy (published :80),
+      # which reaches this service over the compose network by name.
+      - "127.0.0.1:3000:3000"
     environment:
       NODE_ENV: production
     restart: unless-stopped
@@ -25,7 +27,9 @@ services:
     build:
       context: ../backend
     ports:
-      - "8080:8080"
+      # Loopback only (see frontend): publishing on all interfaces would
+      # bypass Caddy/host routing and expose the backend directly.
+      - "127.0.0.1:8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:postgresql://postgres:5432/workzenhr
@@ -36,6 +40,10 @@ services:
       # Required in prod profile — the backend refuses to boot without them.
       WORKZENHR_TENANT_SUFFIX: ${WORKZENHR_TENANT_SUFFIX:?WORKZENHR_TENANT_SUFFIX must be set (see .env.example)}
       WORKZENHR_TENANT_ADMIN_HOST: ${WORKZENHR_TENANT_ADMIN_HOST:?WORKZENHR_TENANT_ADMIN_HOST must be set (see .env.example)}
+      # Required in prod profile (application-prod.yml has no fallback):
+      # Base64-encoded 32-byte AES-256 key for custom-field encryption at
+      # rest. `:?` also rejects an empty value at compose resolution time.
+      WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY: ${WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY:?WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY must be set (see .env.example)}
     restart: unless-stopped
     # Uploaded documents survive container replacement (local storage driver).
     volumes:

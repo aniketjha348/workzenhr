@@ -15,7 +15,34 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+# API docs are a development aid: never expose the OpenAPI document or
+# Swagger UI on the public production surface (property names verified
+# against springdoc-openapi 2.8.6: SpringDocConfigProperties.ApiDocs.enabled
+# and SwaggerUiConfigProperties.enabled).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 workzenhr:
+  payroll:
+    attendance-feed:
+      # Forced true in prod (no env opt-out): an attendance-feed outage must
+      # abort payroll compute loudly instead of silently paying full wages
+      # ignoring unpaid leave. An accidental
+      # WORKZENHR_PAYROLL_ATTENDANCE_FAIL_CLOSED=false must not re-enable
+      # fail-open here; the env var is only honoured outside prod
+      # (application.yml default false).
+      fail-closed: true
+  custom-fields:
+    # Required in prod: no `:` fallback (same pattern as the datasource and
+    # tenant vars above), so an absent env var fails placeholder resolution
+    # and a present-but-empty one is rejected at startup by
+    # CustomFieldServiceImpl#initEncryptionKey's prod check — either way the
+    # context refuses to boot instead of silently storing sensitive
+    # custom-field values as plaintext. Base64-encoded 32-byte AES-256 key.
+    encryption-key: "${WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY}"
   tenant:
     # Apex domain tenants live under (e.g. example.com). No fallback: a
     # missing value would silently mis-resolve every tenant host.

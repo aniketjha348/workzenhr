@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -177,12 +178,25 @@ public class CustomFieldServiceImpl implements CustomFieldService {
 
     /**
      * Raw config value (attendance-feed fail-closed precedent: a plain
-     * {@code @Value} field, empty = disabled). Parsed eagerly in
+     * {@code @Value} field, empty = disabled outside prod). Parsed eagerly in
      * {@link #initEncryptionKey()} so a malformed key fails startup fast
-     * instead of surfacing on the first sensitive write.
+     * instead of surfacing on the first sensitive write. In the prod profile
+     * a blank/absent key is rejected there instead of disabling encryption.
      */
     @Value("${workzenhr.custom-fields.encryption-key:}")
     private String encryptionKeyBase64;
+
+    /**
+     * Environment for prod-profile detection in {@link #initEncryptionKey()}
+     * (canonical {@code getActiveProfiles()} — reflects activation from any
+     * source: CLI arg, {@code SPRING_PROFILES_ACTIVE} env var, or property;
+     * same injection {@code MailPortConfiguration} uses). Field-injected like
+     * the {@code @Value} keys above, and {@code null} on direct constructions
+     * in tests/tools, where the prod check simply does not apply — legacy
+     * constructors and reflection-based test wiring keep working.
+     */
+    @Autowired(required = false)
+    private Environment environment;
 
     /** Derived AES key; null when encryption is disabled (plain storage). */
     private SecretKeySpec encryptionKey;
@@ -226,10 +240,29 @@ public class CustomFieldServiceImpl implements CustomFieldService {
         this(employeeRepository, defRepository, valueRepository, entitlementPort, null);
     }
 
-    /** Eager key validation: present-but-invalid config fails startup fast. */
+    /**
+     * Eager key validation: present-but-invalid config fails startup fast.
+     * In the prod profile a blank/absent key also fails startup rather than
+     * silently disabling encryption — application-prod.yml already has no
+     * placeholder fallback, but a present-but-empty env var resolves to ""
+     * and would otherwise re-open that path on direct (non-compose) runs.
+     * Outside prod, blank keeps the legacy meaning: encryption disabled.
+     */
     @PostConstruct
     void initEncryptionKey() {
+        if (prodProfileActive() && (encryptionKeyBase64 == null || encryptionKeyBase64.isBlank())) {
+            throw new IllegalStateException(
+                    "workzenhr.custom-fields.encryption-key must be set to a Base64-encoded 32-byte "
+                            + "AES-256 key in the prod profile (WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY); "
+                            + "refusing to store sensitive custom-field values as plaintext.");
+        }
         this.encryptionKey = parseEncryptionKey(encryptionKeyBase64);
+    }
+
+    /** True only when this instance was Spring-wired with the {@code prod} profile active. */
+    private boolean prodProfileActive() {
+        return environment != null
+                && Arrays.asList(environment.getActiveProfiles()).contains("prod");
     }
 
     /**

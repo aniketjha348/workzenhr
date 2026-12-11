@@ -1,0 +1,14 @@
+# Keep host build artifacts out of the image: `COPY . .` in the builder
+# stage must not merge a Windows host node_modules/.next over the
+# container-installed (lockfile-faithful) tree.
+node_modules
+.next
+target
+.git
+logs
+*.log
+__pycache__
+**/__pycache__
+*.tsbuildinfo
+.env*
+!.env.example

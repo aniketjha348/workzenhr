@@ -24,6 +24,13 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+  servlet:
+    multipart:
+      # Without these, Boot defaults (1MB file / 10MB request) silently
+      # pre-empt the application's 5MB document-upload cap. File cap
+      # matches the app cap; request cap leaves headroom for parts.
+      max-file-size: 5MB
+      max-request-size: 10MB
 
 workzenhr:
   tenant:
