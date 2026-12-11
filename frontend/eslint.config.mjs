@@ -70,6 +70,30 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     ],
   },
 }, {
+  // Server-only AI gateway (fix round 1, I1): value imports of
+  // lib/ai/neon-gateway are forbidden from client areas — that module
+  // reads NEON_AI_API_KEY and has runtime browser guards, but lint is
+  // the structural layer that stops the import at review time.
+  // Type-only imports stay allowed (erased at compile time);
+  // AIInsightPanel receives requestInsight injected from a server
+  // action (C3), never by direct import.
+  files: ["src/components/**/*.{ts,tsx}", "src/modules/**/*.{ts,tsx}"],
+  rules: {
+    "@typescript-eslint/no-restricted-imports": [
+      "error",
+      {
+        patterns: [
+          {
+            group: ["**/lib/ai/neon-gateway"],
+            allowTypeImports: true,
+            message:
+              "neon-gateway is server-only (reads NEON_AI_API_KEY). Client code may import types only — inject requestInsight from a server action instead (see AIInsightPanel).",
+          },
+        ],
+      },
+    ],
+  },
+}, {
   ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", ".agents/**", ".superpowers/**"]
 }];
 

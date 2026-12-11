@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import {
-  parseInsightJson,
-  requestInsight,
-  type InsightRequest,
-} from "@/lib/ai/neon-gateway";
+import { requestInsight, type InsightRequest } from "@/lib/ai/neon-gateway";
+import { parseInsightJson } from "@/lib/ai/parse-insight";
 
 // Task D3 (brief, ledger P12): server-only Neon AI gateway client.
 // OpenAI-compatible POST {baseUrl}/chat/completions, Bearer auth,
@@ -287,6 +284,41 @@ describe("requestInsight — programmer errors throw TypeError", () => {
     const err = await catchError(requestInsight({ ...REQ, model: " " }, deps));
     expect(err).toBeInstanceOf(TypeError);
     expect((err as Error).message).toMatch(/model/);
+  });
+});
+
+describe("requestInsight — browser-context boundary guard (fix round 1, I1)", () => {
+  test("throws TypeError (boundary violation) when window === globalThis, without calling fetch", async () => {
+    const { fetchFn, calls } = mockFetch(async () => okJson(chatBody("x")));
+    const globals = globalThis as unknown as Record<string, unknown>;
+    const originalWindow = globals.window;
+    // Simulate a real browser global: window IS the global object.
+    globals.window = globalThis;
+    try {
+      const err = await catchError(
+        requestInsight(REQ, { fetch: fetchFn, apiKey: KEY, baseUrl: BASE }),
+      );
+      expect(err).toBeInstanceOf(TypeError);
+      expect((err as Error).message).toMatch(/server-only/i);
+      expect((err as Error).message).toMatch(/browser/i);
+      expect(calls.length).toBe(0);
+    } finally {
+      globals.window = originalWindow;
+    }
+  });
+
+  test("import guard predicate: module imported fine under happy-dom (separate window) and calls work there", async () => {
+    // The static import at the top of this file executed under the
+    // happy-dom preload, where `window` is a separate object and
+    // `window !== globalThis` — the module-level guard therefore did
+    // not fire. Pin that harness fact: the EXEMPTION is what makes
+    // mocked-fetch tests importable, while a real browser global
+    // (window === globalThis, previous test) trips both guards.
+    const globals = globalThis as unknown as Record<string, unknown>;
+    expect(globals.window).not.toBe(globalThis);
+    const { fetchFn } = mockFetch(async () => okJson(chatBody("after restore")));
+    const result = await requestInsight(REQ, { fetch: fetchFn, apiKey: KEY, baseUrl: BASE });
+    expect(result.status).toBe("ok");
   });
 });
 

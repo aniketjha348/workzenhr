@@ -7,19 +7,28 @@
 // C3 will call requestInsight server-side) and imports only TYPES
 // from here, which are erased at compile time.
 //
-// Guard choice: the canonical `import "server-only"` package was
-// evaluated and rejected for this repo — under Bun's default export
-// conditions the package's entry always throws "cannot be imported
-// from a Client Component" (verified empirically), which breaks the
-// `bun test` harness that imports this module with a mocked fetch.
-// Per the brief's fallback, a module-level window guard is used
-// instead: in a real browser `window === globalThis`, on the server
-// `window` is undefined. The DOM-emulated test preload assigns a
-// *separate* happy-dom window object to globalThis.window (so
-// `window !== globalThis` there) — the guard targets real client
-// bundles, and mocked-fetch unit tests stay importable. The
-// gateway's fetch below also refuses to run if somehow reached in a
-// browser, so the key cannot be used from client code either way.
+// Enforcement (fix round 1, I1) — truthfully, there are exactly
+// three layers and NONE of them is build-graph enforcement:
+// 1. eslint `@typescript-eslint/no-restricted-imports` (eslint.config
+//    .mjs) forbids VALUE imports of this module from client areas
+//    (src/components/**, src/modules/**); type-only imports are
+//    allowed (erased at compile time). This is the structural layer.
+// 2. Module-level runtime guard below: importing this module when
+//    `window === globalThis` (a real browser global) throws.
+// 3. In-function runtime guard at requestInsight entry: calling it
+//    from a browser context throws TypeError (boundary violation),
+//    even if the module was somehow already loaded.
+// The canonical `import "server-only"` package would add build-graph
+// enforcement in Next, but was evaluated and rejected for this repo:
+// under Bun's default export conditions its entry always throws
+// (verified empirically), breaking the `bun test` harness that
+// imports this module with a mocked fetch. Layers 2-3 use the
+// predicate `window === globalThis`: real browser -> true; server
+// -> `window` undefined; the happy-dom test preload assigns a
+// *separate* window object (predicate false there), which is what
+// keeps mocked-fetch unit tests importable. NOTE for C3: pass a
+// server action / server wrapper as AIInsightPanel's `gateway`
+// prop — never pass this module's requestInsight from client code.
 //
 // v1 is non-streaming: one POST with `stream:false`, 20s timeout via
 // AbortSignal.timeout. Token streaming (the panel's loading state
@@ -29,16 +38,22 @@
 // calling fetch (the UI must never fake insights). Transport, HTTP
 // and parse failures -> {status:"error", reason} with a safe,
 // constant reason string (never echoing gateway bodies, which could
-// contain request data). requestInsight never throws to its caller
-// EXCEPT TypeError on programmer errors (blank/non-string system or
-// user prompt, blank model, non-object request) — mirroring D2.
+// contain request data). requestInsight throws TypeError ONLY on
+// programmer/boundary errors: browser-context call (layer 3 above),
+// blank/non-string system or user prompt, blank model, non-object
+// request — mirroring D2. Data/transport problems never throw.
+//
+// The pure response parser lives in ./parse-insight and is imported
+// from there directly by both server and client code; this module
+// deliberately does NOT re-export it (fix round 1), so no client
+// import path leads back into this server-only module.
 
-import { parseInsightJson } from "./parse-insight";
+/** True in a real browser global scope (see enforcement layer 2/3). */
+function isBrowserContext(): boolean {
+  return typeof window !== "undefined" && window === globalThis;
+}
 
-export { parseInsightJson };
-export type { InsightAction, InsightAnomaly, InsightJson } from "./parse-insight";
-
-if (typeof window !== "undefined" && window === globalThis) {
+if (isBrowserContext()) {
   throw new Error(
     "neon-gateway is server-only: it reads NEON_AI_API_KEY and must not be imported from client code. " +
       "Inject requestInsight from a server action instead (see AIInsightPanel).",
@@ -128,13 +143,27 @@ function extractContent(data: unknown): string | undefined {
  * Request one insight from the Neon AI gateway (OpenAI-compatible
  * POST {baseUrl}/chat/completions, Bearer auth, stream:false).
  *
- * @throws TypeError only on programmer errors (see module header).
- * All other failures resolve to a typed error/unavailable result.
+ * @throws TypeError on programmer/boundary errors only: the browser-
+ * context guard (server-only boundary violation — wiring client code
+ * straight to this function is a programmer error, not a data
+ * problem, so it throws like an empty prompt rather than resolving
+ * to a typed result the UI might mistake for a usable state), blank
+ * prompts/model, non-object request. All other failures resolve to
+ * a typed error/unavailable result.
  */
 export async function requestInsight(
   req: InsightRequest,
   deps: InsightGatewayDeps = {},
 ): Promise<InsightResult> {
+  // Enforcement layer 3 (fix round 1, I1): refuse to run — and never
+  // touch fetch or the API key — when called from a browser context.
+  if (isBrowserContext()) {
+    throw new TypeError(
+      "requestInsight: server-only gateway called from a browser context — " +
+        "NEON_AI_API_KEY must never be used client-side. Inject requestInsight " +
+        "via a server action (see AIInsightPanel) instead.",
+    );
+  }
   if (!isRecord(req)) {
     throw new TypeError("requestInsight: request must be an object with {system, user}");
   }

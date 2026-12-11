@@ -5,8 +5,10 @@
 // SERVER-ONLY gateway in neon-gateway.ts, because the client panel
 // (D4) must parse model output in the browser: importing the parser
 // from the gateway module would drag a server-only module (and its
-// guard) into the client bundle. neon-gateway.ts re-exports
-// `parseInsightJson` so server-side callers have one import path.
+// guard) into the client bundle. Server and client callers alike
+// import the parser directly from here; the gateway module
+// deliberately does not re-export it (fix round 1), so no client
+// import path leads back into the server-only module.
 //
 // Tolerance rules (models disobey JSON-only instructions constantly):
 // - ```json / ``` code fences are stripped; prose around a JSON

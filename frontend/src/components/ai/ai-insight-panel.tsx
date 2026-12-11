@@ -7,9 +7,10 @@
 // server-only gateway module (neon-gateway.ts reads the API key);
 // C3 wires a server action that calls requestInsight server-side and
 // passes it here. Only TYPES are imported from that module (erased
-// at compile time). Model output is parsed by the pure, client-safe
-// `parseInsightJson` (lib/ai/parse-insight.ts, re-exported by the
-// gateway for server callers).
+// at compile time; eslint forbids VALUE imports of the gateway from
+// client areas). Model output is parsed by the pure, client-safe
+// `parseInsightJson` imported directly from lib/ai/parse-insight.ts
+// (the gateway module does not re-export it).
 //
 // States: idle (Generate) -> loading (aria-busy skeleton) ->
 // unavailable (message + icon) | error (message + retry) | ok
