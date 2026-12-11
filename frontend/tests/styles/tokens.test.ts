@@ -12,6 +12,16 @@ const tokensCss = existsSync(tokensPath) ? readFileSync(tokensPath, "utf-8") : "
 const globalsCss = existsSync(globalsPath) ? readFileSync(globalsPath, "utf-8") : "";
 const combinedCss = `${tokensCss}\n${globalsCss}`;
 
+// A token counts as defined only by a line-anchored definition
+// (`--token:` at line start, optional indent), not by a substring mention:
+// bare includes() would let `--color-success-foreground` satisfy
+// `--color-success`, and the line anchor stops `--color-surface-raised:`
+// satisfying `--surface-raised` and mid-line comment examples (e.g. the
+// tokens.css header's `--color-primary: var(--primary)`) satisfying anything.
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const definesToken = (css: string, token: string) =>
+  new RegExp(`^[ \\t]*${escapeRegExp(token)}\\s*:`, "m").test(css);
+
 // Verbatim required-token list from the A1 plan (Step 1). Per ledger ruling P2,
 // tokens are asserted in tokens.css ∪ globals.css combined: :root defines
 // `--primary` etc. and `@theme inline` maps `--color-primary: var(--primary)`.
@@ -61,26 +71,36 @@ describe("design tokens (A1)", () => {
   });
 
   test("tokens.css holds the :root/.dark custom-property definitions", () => {
-    expect(tokensCss).toContain(":root");
-    expect(tokensCss).toContain(".dark");
-    expect(tokensCss).toContain("--primary");
-    expect(tokensCss).toContain("--background");
+    // Line-anchored block openers: the header comment mentioning `:root`/`.dark`
+    // must not be able to satisfy residence if the definitions were deleted.
+    expect(/^:root\s*\{/m.test(tokensCss)).toBe(true);
+    expect(/^\.dark\s*\{/m.test(tokensCss)).toBe(true);
+    expect(definesToken(tokensCss, "--primary")).toBe(true);
+    expect(definesToken(tokensCss, "--background")).toBe(true);
   });
 
   test("all required tokens defined in tokens.css + globals.css combined", () => {
-    const missing = required.filter((token) => !combinedCss.includes(token));
+    const missing = required.filter((token) => !definesToken(combinedCss, token));
     expect(missing).toEqual([]);
   });
 
   test("@theme inline maps colour/shadow aliases used by utilities", () => {
     const themeInline = globalsCss.match(/@theme inline\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
     expect(themeInline).not.toBe("");
-    for (const alias of ["--color-primary:", "--color-accent:", "--shadow-card:", "--shadow-modal:"]) {
-      expect(themeInline).toContain(alias);
+    // Full mappings, RHS included: a wrong target such as
+    // `--color-primary: var(--background)` must fail, not just a missing LHS.
+    const mappings = [
+      /--color-primary:\s*var\(--primary\)/,
+      /--color-accent:\s*var\(--accent\)/,
+      /--shadow-card:\s*var\(--shadow-card-raw\)/,
+      /--shadow-modal:\s*var\(--shadow-modal-raw\)/,
+    ];
+    for (const mapping of mappings) {
+      expect(mapping.test(themeInline)).toBe(true);
     }
   });
 
   test("--text-mono carries a line-height companion token", () => {
-    expect(combinedCss).toContain("--text-mono--line-height");
+    expect(definesToken(combinedCss, "--text-mono--line-height")).toBe(true);
   });
 });
