@@ -45,6 +45,18 @@ export function RehireDialog({
   const [loginPassword, setLoginPassword] = useState("");
   const [loginRole, setLoginRole] = useState("EMPLOYEE");
   const [syncKey, setSyncKey] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const nextKey = `${open}-${employee.id}`;
   if (nextKey !== syncKey) {
@@ -61,6 +73,7 @@ export function RehireDialog({
       setCreateLogin(false);
       setLoginPassword("");
       setLoginRole("EMPLOYEE");
+      setErrors({});
     }
   }
 
@@ -96,25 +109,25 @@ export function RehireDialog({
   });
 
   function submit() {
-    if (!joiningDate) return toast.error("Joining date is required.");
-    if (!isRealDateString(joiningDate)) return toast.error("Joining date must be a real calendar date (YYYY-MM-DD).");
+    if (!joiningDate) return fail("joiningDate", "Joining date is required.", "rehire-joining-date");
+    if (!isRealDateString(joiningDate)) return fail("joiningDate", "Joining date must be a real calendar date (YYYY-MM-DD).", "rehire-joining-date");
     const trimmedEmail = email.trim();
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      return toast.error("Enter a valid email address.");
+      return fail("email", "Enter a valid email address.", "rehire-email");
     }
     let probation: number | undefined;
     if (probationMonths.trim() !== "") {
       probation = Number(probationMonths);
       if (!Number.isInteger(probation) || probation < 1 || probation > 24) {
-        return toast.error("Probation must be a whole number between 1 and 24 months.");
+        return fail("probationMonths", "Probation must be a whole number between 1 and 24 months.", "rehire-probation");
       }
     }
     if (createLogin) {
       if (!trimmedEmail || trimmedEmail.toLowerCase() === (employee.email ?? "").toLowerCase()) {
-        return toast.error("Creating a login needs a different email from the exited record.");
+        return fail("email", "Creating a login needs a different email from the exited record.", "rehire-email");
       }
       if (!isStrong(loginPassword)) {
-        return toast.error("Login password must be at least 8 characters and contain letters and numbers.");
+        return fail("loginPassword", "Login password must be at least 8 characters and contain letters and numbers.", "rehire-login-password");
       }
     }
     mutation.mutate({
@@ -145,11 +158,11 @@ export function RehireDialog({
       className="max-h-[85vh] overflow-y-auto rounded-lg"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Joining date" required controlId="rehire-joining-date">
-          <Input id="rehire-joining-date" aria-required type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} />
+        <Field label="Joining date" required error={errors.joiningDate} controlId="rehire-joining-date">
+          <Input id="rehire-joining-date" aria-required type="date" value={joiningDate} onChange={(e) => { setJoiningDate(e.target.value); clearError("joiningDate"); }} />
         </Field>
-        <Field label="Email" hint={employee.email ? `Leave empty to keep ${employee.email}` : undefined} controlId="rehire-email">
-          <Input id="rehire-email" type="email" spellCheck={false} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="New email address" />
+        <Field label="Email" hint={employee.email ? `Leave empty to keep ${employee.email}` : undefined} error={errors.email} controlId="rehire-email">
+          <Input id="rehire-email" type="email" spellCheck={false} autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); clearError("email"); }} placeholder="New email address" />
         </Field>
         <Field label="Department" labelMode="labelledBy" labelId="rehire-department-label">
           {(ids) => (
@@ -216,10 +229,23 @@ export function RehireDialog({
             </Select>
           )}
         </Field>
-        <Field label="Probation (months)" hint="1–24; leave empty to reset" controlId="rehire-probation">
-          <Input id="rehire-probation" type="number" min={1} max={24} step={1} inputMode="numeric" value={probationMonths} onChange={(e) => setProbationMonths(e.target.value)} placeholder={employee.probationMonths != null ? String(employee.probationMonths) : "e.g. 3"} />
+        <Field label="Probation (months)" hint="1–24; leave empty to reset" error={errors.probationMonths} controlId="rehire-probation">
+          <Input id="rehire-probation" type="number" min={1} max={24} step={1} inputMode="numeric" value={probationMonths} onChange={(e) => { setProbationMonths(e.target.value); clearError("probationMonths"); }} placeholder={employee.probationMonths != null ? String(employee.probationMonths) : "e.g. 3"} />
         </Field>
       </div>
+
+      {(org.isError || managers.isError) && (
+        <p role="alert" className="text-xs text-destructive">
+          Couldn&apos;t load {org.isError ? "departments/designations/locations" : "managers"}.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => (org.isError ? void org.refetch() : void managers.refetch())}
+          >
+            Try again
+          </button>
+        </p>
+      )}
 
       <div className="mt-4 space-y-3">
         <div className="flex items-center justify-between rounded-lg border p-3">
@@ -231,8 +257,8 @@ export function RehireDialog({
         </div>
         {createLogin && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Login password" required controlId="rehire-login-password">
-              <Input id="rehire-login-password" aria-required type="password" autoComplete="new-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} />
+            <Field label="Login password" required error={errors.loginPassword} controlId="rehire-login-password">
+              <Input id="rehire-login-password" aria-required type="password" autoComplete="new-password" value={loginPassword} onChange={(e) => { setLoginPassword(e.target.value); clearError("loginPassword"); }} />
             </Field>
             <Field label="Login role" labelMode="labelledBy" labelId="rehire-login-role-label">
               {(ids) => (

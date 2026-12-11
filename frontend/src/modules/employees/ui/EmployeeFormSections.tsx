@@ -23,17 +23,17 @@ export function Section({ title, description, children }: { title: string; descr
   );
 }
 
-export function PersonalSection({ form, set }: { form: FormState; set: FormFieldSetter }) {
+export function PersonalSection({ form, set, errors }: { form: FormState; set: FormFieldSetter; errors?: Record<string, string> }) {
   return (
     <Section title="Personal">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="First name" required controlId="emp-first-name">
+        <Field label="First name" required error={errors?.firstName} controlId="emp-first-name">
           <Input id="emp-first-name" aria-required value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="Ananya" />
         </Field>
-        <Field label="Last name" required controlId="emp-last-name">
+        <Field label="Last name" required error={errors?.lastName} controlId="emp-last-name">
           <Input id="emp-last-name" aria-required value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Rao" />
         </Field>
-        <Field label="Email" controlId="emp-email">
+        <Field label="Email" error={errors?.email} controlId="emp-email">
           <Input id="emp-email" type="email" spellCheck={false} autoComplete="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="name@company.com" />
         </Field>
         <Field label="Phone" controlId="emp-phone">
@@ -73,7 +73,7 @@ export function PersonalSection({ form, set }: { form: FormState; set: FormField
 }
 
 export function JobSection({
-  form, set, org, managers, orgError, managersError, refetchOrg, refetchManagers,
+  form, set, org, managers, orgError, managersError, refetchOrg, refetchManagers, errors,
 }: {
   form: FormState;
   set: FormFieldSetter;
@@ -83,6 +83,7 @@ export function JobSection({
   managersError: boolean;
   refetchOrg: () => void;
   refetchManagers: () => void;
+  errors?: Record<string, string>;
 }) {
   return (
     <Section title="Job">
@@ -152,7 +153,7 @@ export function JobSection({
             </Select>
           )}
         </Field>
-        <Field label="Joining date" required controlId="emp-joining-date">
+        <Field label="Joining date" required error={errors?.joiningDate} controlId="emp-joining-date">
           <Input id="emp-joining-date" aria-required type="date" value={form.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} />
         </Field>
         <Field label="Work location" controlId="emp-work-location">

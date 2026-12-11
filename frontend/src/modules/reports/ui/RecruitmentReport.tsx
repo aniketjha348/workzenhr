@@ -19,7 +19,7 @@ export function RecruitmentReport() {
     queryFn: () => api.get<RecruitmentReport>("/api/v1/tenant/reports/recruitment"),
   });
 
-  if (q.error) return <InlineErrorMessage message={q.error.message} />;
+  if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
       <ReportGrid>
@@ -28,7 +28,7 @@ export function RecruitmentReport() {
       </ReportGrid>
     );
   const data = q.data;
-  if (!data) return null;
+  if (!data) return <InlineErrorMessage message="No data returned from server." onRetry={() => void q.refetch()} />;
 
   const avgTimeToHire = data.timeToHire.length
     ? Math.round((data.timeToHire.reduce((s, t) => s + t.days, 0) / data.timeToHire.length) * 10) / 10
@@ -58,7 +58,11 @@ export function RecruitmentReport() {
             <p className="text-sm font-medium">Candidate funnel</p>
             <p className="mt-1 text-xs text-muted-foreground">All candidates by current stage.</p>
             <div className="mt-4">
-              <FunnelBars data={data.funnel} />
+              {data.funnel.length === 0 ? (
+                <EmptyState title="No candidates yet" description="Candidates will appear once applications are received." className="border-0 bg-transparent" />
+              ) : (
+                <FunnelBars data={data.funnel} />
+              )}
             </div>
           </CardContent>
         </Card>

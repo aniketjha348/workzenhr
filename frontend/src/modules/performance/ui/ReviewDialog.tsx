@@ -55,6 +55,14 @@ export function ReviewDialog({ review, onClose }: { review: PerformanceReviewDTO
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const overallTrimmed = overall.trim();
+  const overallNumber = overallTrimmed === "" ? null : Number(overallTrimmed);
+  const overallError =
+    overallTrimmed !== "" &&
+    (overallNumber === null || !Number.isFinite(overallNumber) || overallNumber < 1 || overallNumber > 5)
+      ? "Overall rating must be between 1 and 5."
+      : null;
+
   const draftPayload = () => ({
     ...(Object.keys(ratings).length ? { ratings } : {}),
     ...(overall.trim() ? { overallRating: Number(overall) } : {}),
@@ -71,7 +79,7 @@ export function ReviewDialog({ review, onClose }: { review: PerformanceReviewDTO
         if (!saveMutation.isPending && !open) onClose();
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">
             <UserAvatar name={review.employeeName} />
@@ -121,9 +129,14 @@ export function ReviewDialog({ review, onClose }: { review: PerformanceReviewDTO
                 step={0.1}
                 value={overall}
                 disabled={!editable}
+                aria-invalid={overallError ? true : undefined}
+                aria-describedby={overallError ? "perf-review-overall-hint" : undefined}
                 onChange={(e) => setOverall(e.target.value)}
                 placeholder="e.g. 4.2"
               />
+              {overallError && (
+                <p id="perf-review-overall-hint" className="text-xs text-danger dark:text-danger">{overallError}</p>
+              )}
             </div>
             {review.overallRating != null && !editable && (
               <div className="flex items-end">
@@ -212,12 +225,14 @@ export function ReviewDialog({ review, onClose }: { review: PerformanceReviewDTO
             <MutButton
               variant="outline"
               loading={saveMutation.isPending}
+              disabled={!!overallError}
               onClick={() => saveMutation.mutate(draftPayload())}
             >
               Save draft
             </MutButton>
             <MutButton
               loading={saveMutation.isPending}
+              disabled={!!overallError}
               onClick={() => saveMutation.mutate({ ...draftPayload(), action: "submit" })}
             >
               Submit review

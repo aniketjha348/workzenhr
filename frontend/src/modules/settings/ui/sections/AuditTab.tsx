@@ -76,7 +76,7 @@ export function AuditTab() {
       </div>
 
       {auditQ.error ? (
-        <InlineErrorMessage message={auditQ.error.message} />
+        <InlineErrorMessage message={auditQ.error.message} onRetry={() => void auditQ.refetch()} />
       ) : (
         <DataTable
           columns={auditColumns}

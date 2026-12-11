@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import type { JobOpeningDTO } from "@/modules/recruitment/types";
 import { MutButton } from "@/components/shared/MutButton";
+import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -22,11 +23,13 @@ export function AddCandidateDialog({
   open,
   jobs,
   defaultJobId,
+  canWrite,
   onOpenChange,
 }: {
   open: boolean;
   jobs: JobOpeningDTO[];
   defaultJobId: string;
+  canWrite: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
@@ -60,10 +63,12 @@ export function AddCandidateDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const emailInvalid = form.email.trim() !== "" && !emailPattern.test(form.email.trim());
   const valid =
     !!form.jobOpeningId &&
     form.name.trim().length >= 2 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
+    emailPattern.test(form.email.trim());
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -74,14 +79,27 @@ export function AddCandidateDialog({
             Add a person to an opening&apos;s pipeline. They start in the Applied stage.
           </DialogDescription>
         </DialogHeader>
+        {!canWrite ? (
+          <RestrictedState what="add candidates" />
+        ) : (
+          <>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
-            <Label id="cand-job-label">Job opening</Label>
+            <Label id="cand-job-label">
+              Job opening <span className="sr-only">required</span>
+            </Label>
             <Select
               value={form.jobOpeningId || "none"}
               onValueChange={(v) => setForm((f) => ({ ...f, jobOpeningId: v === "none" ? "" : v }))}
             >
-              <SelectTrigger id="cand-job" aria-labelledby="cand-job-label" className="w-full"><SelectValue placeholder="Select an opening" /></SelectTrigger>
+              <SelectTrigger
+                id="cand-job"
+                aria-labelledby="cand-job-label"
+                aria-describedby={jobs.length === 0 ? "cand-job-hint" : undefined}
+                className="w-full"
+              >
+                <SelectValue placeholder="Select an opening" />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none" disabled>Select an opening</SelectItem>
                 {jobs.map((j) => (
@@ -89,30 +107,52 @@ export function AddCandidateDialog({
                 ))}
               </SelectContent>
             </Select>
+            {jobs.length === 0 && (
+              <p id="cand-job-hint" className="text-xs text-muted-foreground">
+                Create a job opening first, then add candidates to it.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cand-name">Name</Label>
+            <Label htmlFor="cand-name">
+              Name <span className="sr-only">required</span>
+            </Label>
             <Input
               id="cand-name"
               value={form.name}
+              autoComplete="name"
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="e.g. Ananya Rao"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cand-email">Email</Label>
+            <Label htmlFor="cand-email">
+              Email <span className="sr-only">required</span>
+            </Label>
             <Input
               id="cand-email"
               type="email"
+              inputMode="email"
+              autoComplete="email"
               value={form.email}
+              aria-invalid={emailInvalid || undefined}
+              aria-describedby={emailInvalid ? "cand-email-error" : undefined}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="ananya@example.com"
             />
+            {emailInvalid && (
+              <p id="cand-email-error" className="text-xs text-danger dark:text-danger">
+                Enter a valid email address.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cand-phone">Phone</Label>
             <Input
               id="cand-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               value={form.phone}
               onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
               placeholder="+91 98765 43210"
@@ -147,6 +187,8 @@ export function AddCandidateDialog({
             Add candidate
           </MutButton>
         </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

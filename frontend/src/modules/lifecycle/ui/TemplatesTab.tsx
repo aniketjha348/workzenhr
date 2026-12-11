@@ -12,6 +12,7 @@ import { api } from "@/shared/middleware/client-api.client";
 import type { HrTaskTemplateV14 } from "./lifecycle-v14-types";
 import { statusStyle } from "@/shared/utils/format";
 import { cn } from "@/shared/utils/cn";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -30,6 +31,15 @@ const TEMPLATES_URL = "/api/v1/tenant/lifecycle/templates";
 const KIND_OPTIONS = [
   { value: "ONBOARDING", label: "Onboarding" },
   { value: "EXIT", label: "Exit" },
+];
+
+const TEMPLATE_EXPORT_COLUMNS: ExportColumn<HrTaskTemplateV14>[] = [
+  { key: "title", label: "Title" },
+  { key: "kind", label: "Kind", format: (v) => (v === "ONBOARDING" ? "Onboarding" : "Exit") },
+  { key: "category", label: "Category" },
+  { key: "offsetDays", label: "Offset days" },
+  { key: "active", label: "Status", format: (_v, r) => (r.active ? "Active" : "Inactive") },
+  { key: "mandatory", label: "Mandatory", format: (_v, r) => (r.mandatory ? "Yes" : "No") },
 ];
 
 const EMPTY_TEMPLATE_ROWS: HrTaskTemplateV14[] = [];
@@ -203,10 +213,6 @@ export function TemplatesTab() {
     [setEditing, setFormOpen, setDeleting],
   );
 
-  if (isError) {
-    return <InlineErrorMessage message={error.message} onRetry={handleRetry} />;
-  }
-
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -231,12 +237,18 @@ export function TemplatesTab() {
           <Plus className="mr-1.5 h-4 w-4" /> Add template
         </Button>
       </div>
-      <DataTable
-        columns={columns}
-        rows={rows}
-        loading={isLoading}
-        rowKey={templateRowKey}
-        compact
+      {isError ? (
+        <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          loading={isLoading}
+          rowKey={templateRowKey}
+          compact
+          exportSlot={
+            <ExportButton rows={rows} columns={TEMPLATE_EXPORT_COLUMNS} filename="task-templates.csv" formats={["csv", "excel"]} />
+          }
         emptyState={
           <EmptyState
             icon={ListChecks}
@@ -254,7 +266,8 @@ export function TemplatesTab() {
             }
           />
         }
-      />
+        />
+      )}
 
       <TemplateFormDialog
         open={formOpen}

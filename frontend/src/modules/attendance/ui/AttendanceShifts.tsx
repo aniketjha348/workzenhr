@@ -120,10 +120,12 @@ export function ShiftsTab() {
 
   // Tier B: the actions column captures only the stable `setEditing` /
   // `setDialogOpen` / `setDeleting` setters.
-  const columns = useMemo<Column<ShiftRowWithCount>[]>(
-    () => buildShiftColumns({ setEditing, setDialogOpen, setDeleting }),
-    [setEditing, setDialogOpen, setDeleting],
-  );
+  // G1: without manage_shifts the edit/delete actions column is dropped
+  // entirely (server remains authoritative).
+  const columns = useMemo<Column<ShiftRowWithCount>[]>(() => {
+    const all = buildShiftColumns({ setEditing, setDialogOpen, setDeleting });
+    return canManage ? all : all.filter((c) => c.key !== "actions");
+  }, [setEditing, setDialogOpen, setDeleting, canManage]);
 
   // Tier C: the actions column is gated on the `canManage` permission
   // primitive and the shift cell reads the `defaultShiftName` primitive —
@@ -139,17 +141,19 @@ export function ShiftsTab() {
         <p className="text-sm text-muted-foreground">
           Shifts drive late, overtime and work-duration calculations for attendance.
         </p>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setDialogOpen(true);
-          }}
-        >
-          <Plus className="mr-1.5 h-4 w-4" /> Add shift
-        </Button>
+        {canManage && (
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setDialogOpen(true);
+            }}
+          >
+            <Plus className="mr-1.5 h-4 w-4" /> Add shift
+          </Button>
+        )}
       </div>
 
-      {shifts.length === 0 && !isLoading ? (
+      {shifts.length === 0 && !isLoading && !isError ? (
         <EmptyState
           title="No shifts configured"
           description="Create at least one shift — the default shift is used for check-in calculations."

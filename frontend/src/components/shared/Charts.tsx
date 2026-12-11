@@ -175,6 +175,7 @@ export function SimpleBarChart({
         <XAxis dataKey={xKey} tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={yWidth} allowDecimals={false} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
+        <Legend wrapperStyle={LEGEND_STYLE} iconType="circle" iconSize={8} />
         {series.map((s) => (
           <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[3, 3, 0, 0]} />
         ))}

@@ -154,7 +154,8 @@ export function CorrectionsTab() {
                       value={notes[c.id] ?? ""}
                       onChange={(e) => setNotes((n) => ({ ...n, [c.id]: e.target.value }))}
                       placeholder="Optional review note"
-                      className="h-8 w-full max-w-xs bg-card text-sm"
+                      aria-label="Review note"
+                      className="h-8 w-full max-w-xs bg-card text-sm max-sm:min-h-11"
                     />
                     <MutButton
                       size="sm"

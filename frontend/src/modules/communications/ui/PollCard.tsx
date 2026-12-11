@@ -10,7 +10,7 @@ import {
   Building2, CalendarClock, Check, EyeOff, Lock, RotateCcw, Trash2, Vote,
 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
-import { timeAgo } from "@/shared/utils/format";
+import { timeAgo, fmtDateTime } from "@/shared/utils/format";
 import type { PollDTO } from "@/modules/communications/types";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { MutButton } from "@/components/shared/MutButton";
@@ -116,7 +116,7 @@ export function PollCard({ poll, canManage }: { poll: PollDTO; canManage: boolea
                         ? CLOSED_STYLE
                         : "border-warning/30 bg-warning-subtle text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning"
                     )}
-                    title={new Date(poll.closesAt).toLocaleString()}
+                    title={fmtDateTime(poll.closesAt)}
                   >
                     <CalendarClock className="mr-1 h-3 w-3" />
                     {closesInLabel(poll.closesAt, now)}

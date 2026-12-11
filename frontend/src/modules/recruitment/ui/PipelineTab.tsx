@@ -33,6 +33,7 @@ export function PipelineTab({
   onSearch,
   canWrite,
   onOpenCandidate,
+  onRetry,
 }: {
   loading?: boolean;
   error?: string;
@@ -45,6 +46,7 @@ export function PipelineTab({
   onSearch: (v: string) => void;
   canWrite: boolean;
   onOpenCandidate: (id: string) => void;
+  onRetry?: () => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   // Deferred (Pattern B, client filter — pure win, no network): typing stays
@@ -80,7 +82,7 @@ export function PipelineTab({
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               placeholder="Search name or email…"
-              className="h-9 pl-8"
+              className="min-h-11 sm:h-9 sm:min-h-9 pl-8"
               aria-label="Search candidates"
             />
           </div>
@@ -101,7 +103,7 @@ export function PipelineTab({
       </div>
 
       {error ? (
-        <InlineErrorMessage message={error} />
+        <InlineErrorMessage message={error} onRetry={onRetry} />
       ) : loading ? (
         <div className="flex gap-4 overflow-hidden">
           {STAGES.map((s) => (
@@ -123,8 +125,21 @@ export function PipelineTab({
             </Button>
           ) : undefined}
         />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title="No candidates match your search"
+          description="Try a different name or email, or clear the search to see every candidate."
+          action={
+            <Button variant="outline" onClick={() => onSearch("")}>
+              Clear search
+            </Button>
+          }
+        />
       ) : (
         <div
+          tabIndex={0}
+          aria-label="Candidate pipeline by stage"
           className={`flex gap-4 overflow-x-auto pb-2 transition-opacity ${searchStale ? "opacity-60" : ""}`}
           aria-busy={searchStale || undefined}
         >
@@ -139,6 +154,7 @@ export function PipelineTab({
         open={addOpen}
         jobs={jobs}
         defaultJobId={jobFilter !== "ALL" ? jobFilter : ""}
+        canWrite={canWrite}
         onOpenChange={setAddOpen}
       />
     </div>
@@ -149,9 +165,9 @@ function KanbanColumn({ stage, rows, onOpen }: { stage: string; rows: CandidateD
   return (
     <div className="w-72 shrink-0">
       <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {statusLabel(stage)}
-        </p>
+        </h3>
         <Badge variant="secondary" className="tabular-nums">{rows.length}</Badge>
       </div>
       <div className="mt-3 space-y-2">
@@ -181,7 +197,7 @@ const CandidateCard = memo(function CandidateCard({
   const sourceLabel = SOURCE_OPTIONS.find((s) => s.value === c.source)?.label ?? statusLabel(c.source);
   return (
     <Card
-      className="cursor-pointer shadow-xs transition-shadow hover:shadow-md"
+      className="cursor-pointer shadow-xs transition-shadow hover:shadow-md focus-visible:border-ring focus-visible:shadow-md"
       onClick={() => onOpen(c.id)}
       role="button"
       tabIndex={0}

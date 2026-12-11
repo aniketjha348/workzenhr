@@ -2,7 +2,9 @@
 
 // Platform settings — second tab group: tenant module feature flags,
 // demo-request data retention and maintenance mode.
+import { useState } from "react";
 import type { PlatformSettingsSectionProps } from "./PlatformSettingsGeneralSections";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { MutButton } from "@/components/shared/MutButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,7 +24,10 @@ const MODULES: { key: string; label: string; description: string }[] = [
 ];
 
 export function ModulesSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const disabledNames = MODULES.filter((m) => settings.features[m.key] === false).map((m) => m.label);
   return (
+    <>
     <TabsContent value="modules" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
@@ -50,7 +55,7 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
           <div className="flex justify-end border-t pt-4">
             <MutButton
               loading={pendingTab === "modules"}
-              onClick={() => onSave("modules", { features: settings.features })}
+              onClick={() => (disabledNames.length > 0 ? setConfirmOpen(true) : onSave("modules", { features: settings.features }))}
             >
               Save modules
             </MutButton>
@@ -58,11 +63,23 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
         </CardContent>
       </Card>
     </TabsContent>
+    <ConfirmDialog
+      open={confirmOpen}
+      onOpenChange={(o) => !o && setConfirmOpen(false)}
+      title="Disable modules for all tenants?"
+      description={`These modules will be hidden from every tenant workspace: ${disabledNames.join(", ")}. Existing data is preserved.`}
+      confirmLabel="Disable modules"
+      destructive
+      onConfirm={async () => onSave("modules", { features: settings.features })}
+    />
+    </>
   );
 }
 
 export function RetentionSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   return (
+    <>
     <TabsContent value="retention" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
@@ -120,7 +137,11 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
           <div className="flex justify-end border-t pt-4">
             <MutButton
               loading={pendingTab === "retention"}
-              onClick={() => onSave("retention", { demoRetention: settings.demoRetention })}
+              onClick={() =>
+                settings.demoRetention.mode === "DELETE"
+                  ? setConfirmOpen(true)
+                  : onSave("retention", { demoRetention: settings.demoRetention })
+              }
             >
               Save retention policy
             </MutButton>
@@ -128,11 +149,23 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
         </CardContent>
       </Card>
     </TabsContent>
+    <ConfirmDialog
+      open={confirmOpen}
+      onOpenChange={(o) => !o && setConfirmOpen(false)}
+      title="Delete demo requests after retention?"
+      description="Processed demo requests older than the retention period will be permanently deleted by the daily job. This cannot be undone."
+      confirmLabel="Save retention policy"
+      destructive
+      onConfirm={async () => onSave("retention", { demoRetention: settings.demoRetention })}
+    />
+    </>
   );
 }
 
 export function MaintenanceSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+  const [confirmEnable, setConfirmEnable] = useState(false);
   return (
+    <>
     <TabsContent value="maintenance" className="mt-4">
       <Card className="border-danger/25 bg-danger-subtle shadow-xs dark:border-danger/25 dark:bg-danger-subtle">
         <CardHeader className="pb-4">
@@ -167,7 +200,11 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
             <MutButton
               variant="destructive"
               loading={pendingTab === "maintenance"}
-              onClick={() => onSave("maintenance", { maintenance: settings.maintenance })}
+              onClick={() =>
+                settings.maintenance.enabled
+                  ? setConfirmEnable(true)
+                  : onSave("maintenance", { maintenance: settings.maintenance })
+              }
             >
               {settings.maintenance.enabled ? "Enable & save" : "Save maintenance settings"}
             </MutButton>
@@ -175,5 +212,15 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
         </CardContent>
       </Card>
     </TabsContent>
+    <ConfirmDialog
+      open={confirmEnable}
+      onOpenChange={(o) => !o && setConfirmEnable(false)}
+      title="Enable maintenance mode?"
+      description="All tenant workspaces will show the maintenance page and tenant APIs will be paused. The platform console stays available."
+      confirmLabel="Enable maintenance mode"
+      destructive
+      onConfirm={async () => onSave("maintenance", { maintenance: settings.maintenance })}
+    />
+    </>
   );
 }

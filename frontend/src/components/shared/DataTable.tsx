@@ -1,8 +1,20 @@
 "use client";
 
-import { memo, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { memo, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import {
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type ColumnFiltersState,
+  type PaginationState,
+  type SortingState,
+} from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "./EmptyState";
@@ -31,7 +43,51 @@ export interface Column<T> {
   header: ReactNode;
   render?: (row: T) => ReactNode;
   className?: string;
+  /**
+   * A3: makes the header a sort toggle (TanStack sorting state, driven by
+   * the raw `row[key]` value) and sets `aria-sort` from that state.
+   * Declaring it is the opt-in — existing callers without it are unchanged.
+   */
+  sortable?: boolean;
+  /** A3: adds a per-column text filter input in the toolbar above the table. */
+  filterable?: boolean;
+  /**
+   * Legacy static sort indicator for non-sortable headers. Superseded by
+   * `sortable` (which owns aria-sort); kept for existing callers.
+   */
   ariaSort?: "ascending" | "descending" | "none";
+}
+
+export interface DataTableProps<T> {
+  columns: Column<T>[];
+  rows: T[];
+  loading?: boolean;
+  /** True when the backing query failed (shows the error state). */
+  error?: boolean;
+  onRetry?: () => void;
+  errorTitle?: string;
+  errorDescription?: string;
+  rowKey: (row: T, index: number) => string;
+  onRowClick?: (row: T) => void;
+  emptyState?: ReactNode;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  /** Primary action rendered inside the default empty state (e.g. "Add employee"). */
+  emptyAction?: ReactNode;
+  page?: number;
+  total?: number;
+  pageSize?: number;
+  onPageChange?: (page: number) => void;
+  compact?: boolean;
+  /**
+   * A3: opt into client-side pagination over `rows` (TanStack pagination
+   * row model, `pageSize` rows per page). Server pagination wins when
+   * `total`/`onPageChange` are supplied — those callers keep their
+   * controlled page chunk and footer exactly as before.
+   */
+  pagination?: boolean;
+  /** A3: toolbar slot above the table, right-aligned (e.g. E3's export button). */
+  exportSlot?: ReactNode;
 }
 
 // Memoized rows (Phase 1 Batch 0): a skipped row skips all its cells. The
@@ -41,14 +97,18 @@ function DesktopRowInner<T>({
   columns,
   onRowClick,
   compact,
+  index,
 }: {
   row: T;
   columns: Column<T>[];
   onRowClick?: (row: T) => void;
   compact?: boolean;
+  /** Position within the rendered page (A3: asserted by sorting tests/consumers). */
+  index: number;
 }) {
   return (
     <TableRow
+      data-row-index={index}
       className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
       onClick={onRowClick ? () => onRowClick(row) : undefined}
       tabIndex={onRowClick ? 0 : undefined}
@@ -79,14 +139,17 @@ function MobileRowInner<T>({
   infoColumns,
   actionColumns,
   onRowClick,
+  index,
 }: {
   row: T;
   infoColumns: Column<T>[];
   actionColumns: Column<T>[];
   onRowClick?: (row: T) => void;
+  index: number;
 }) {
   return (
     <li
+      data-row-index={index}
       className={cn("p-3", onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
       onClick={onRowClick ? () => onRowClick(row) : undefined}
       tabIndex={onRowClick ? 0 : undefined}
@@ -143,35 +206,117 @@ function DataTableInner<T>({
   pageSize = 15,
   onPageChange,
   compact,
-}: {
-  columns: Column<T>[];
-  rows: T[];
-  loading?: boolean;
-  /** True when the backing query failed (shows the error state). */
-  error?: boolean;
-  onRetry?: () => void;
-  errorTitle?: string;
-  errorDescription?: string;
-  rowKey: (row: T, index: number) => string;
-  onRowClick?: (row: T) => void;
-  emptyState?: ReactNode;
-  emptyTitle?: string;
-  emptyDescription?: string;
-  /** Primary action rendered inside the default empty state (e.g. "Add employee"). */
-  emptyAction?: ReactNode;
-  page?: number;
-  total?: number;
-  pageSize?: number;
-  onPageChange?: (page: number) => void;
-  compact?: boolean;
-}) {
-  const totalPages = total !== undefined ? Math.max(1, Math.ceil(total / pageSize)) : undefined;
+  pagination,
+  exportSlot,
+}: DataTableProps<T>) {
   const isDesktop = useIsDesktop();
+
+  // ----- A3: headless state via @tanstack/react-table (inside DataTable) --
+  // Features are opt-in per column/flag, so existing callers (server-paginated,
+  // unsorted/unfiltered) keep byte-identical behaviour: no sparse row models
+  // are registered for them and the core row model returns `rows` untouched.
+  // Sorting/filtering use the raw `row[key]` value; `render` stays purely
+  // presentational (as it was before A3). Row selection and virtualization
+  // are deliberate follow-ups (no current consumer; mobile cards have no
+  // checkbox column) — see the A3 report.
+  const sortingEnabled = columns.some((c) => c.sortable);
+  const filteringEnabled = columns.some((c) => c.filterable);
+  const serverPaginated = total !== undefined || onPageChange !== undefined;
+  const clientPaginated = pagination === true && !serverPaginated;
+
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [paginationState, setPaginationState] = useState<PaginationState>({ pageIndex: 0, pageSize });
+
+  const columnDefs = useMemo<ColumnDef<T>[]>(
+    () =>
+      columns.map((col) => ({
+        id: col.key,
+        accessorFn: (row: T) => (row as Record<string, unknown>)[col.key],
+        enableSorting: !!col.sortable,
+        // Always ascend first (TanStack otherwise descends first for
+        // numeric columns, which surprises header-click users).
+        sortDescFirst: false,
+        // Type-aware compare: the default alphanumeric fn orders numbers
+        // lexically (10 < 100 < 9). Numbers sort numerically; strings use
+        // numeric collation so "User 2" precedes "User 10".
+        sortingFn: (rowA, rowB, columnId) => {
+          const a = rowA.getValue(columnId);
+          const b = rowB.getValue(columnId);
+          if (typeof a === "number" && typeof b === "number") return a - b;
+          return String(a ?? "").localeCompare(String(b ?? ""), undefined, {
+            numeric: true,
+            sensitivity: "base",
+          });
+        },
+        enableColumnFilter: !!col.filterable,
+        filterFn: (row, columnId, filterValue) =>
+          String(row.getValue(columnId) ?? "")
+            .toLowerCase()
+            .includes(String(filterValue).toLowerCase()),
+      })),
+    [columns],
+  );
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table instances cannot be compiler-memoized; processedRows is recomputed from table state every render, so skipping is safe.
+  const table = useReactTable<T>({
+    data: rows,
+    columns: columnDefs,
+    state: { sorting, columnFilters, pagination: paginationState },
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    onPaginationChange: setPaginationState,
+    autoResetPageIndex: clientPaginated,
+    getCoreRowModel: getCoreRowModel(),
+    ...(sortingEnabled ? { getSortedRowModel: getSortedRowModel() } : {}),
+    ...(filteringEnabled ? { getFilteredRowModel: getFilteredRowModel() } : {}),
+    ...(clientPaginated ? { getPaginationRowModel: getPaginationRowModel() } : {}),
+  });
+
+  const processedRows = table.getRowModel().rows.map((r) => r.original);
+  const filteredCount = filteringEnabled ? table.getFilteredRowModel().rows.length : rows.length;
+  const hasActiveFilter = filteringEnabled && columnFilters.some((f) => f.value !== "" && f.value != null);
+  const effectiveEmptyTitle = hasActiveFilter ? "No results match your filters" : emptyTitle;
+
+  const effectiveTotal = clientPaginated ? filteredCount : total;
+  const totalPages =
+    effectiveTotal !== undefined ? Math.max(1, Math.ceil(effectiveTotal / pageSize)) : undefined;
+  const currentPage = clientPaginated ? paginationState.pageIndex + 1 : (page ?? 1);
+  const handlePageChange = (next: number) => {
+    if (clientPaginated) {
+      setPaginationState((s) => ({ ...s, pageIndex: next - 1 }));
+    } else {
+      onPageChange?.(next);
+    }
+  };
+  const headerText = (col: Column<T>) => (typeof col.header === "string" ? col.header : col.key);
+  const filterValueFor = (id: string) => {
+    const f = columnFilters.find((cf) => cf.id === id);
+    return typeof f?.value === "string" ? f.value : "";
+  };
   // Hoisted out of the per-row map (was filter() per row per render).
   const mobileInfoColumns = useMemo(() => columns.filter((c) => c.key !== "actions"), [columns]);
   const mobileActionColumns = useMemo(() => columns.filter((c) => c.key === "actions"), [columns]);
   return (
     <div className="space-y-3" aria-busy={loading || undefined}>
+      {(filteringEnabled || exportSlot) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {filteringEnabled &&
+            columns
+              .filter((c) => c.filterable)
+              .map((col) => (
+                <Input
+                  key={col.key}
+                  placeholder={`Filter ${headerText(col)}...`}
+                  aria-label={`Filter by ${headerText(col)}`}
+                  value={filterValueFor(col.key)}
+                  onChange={(e) => table.getColumn(col.key)?.setFilterValue(e.target.value)}
+                  className="h-9 w-44 max-w-full"
+                />
+              ))}
+          {exportSlot && <div className="ml-auto flex items-center gap-2">{exportSlot}</div>}
+        </div>
+      )}
       <div className="overflow-hidden rounded-lg border bg-card shadow-card">
         {/* Only one branch mounts (useIsDesktop) so col.render runs once per row. */}
         {isDesktop ? (
@@ -179,11 +324,39 @@ function DataTableInner<T>({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
-                {columns.map((col) => (
-                  <TableHead key={col.key} className={cn(col.className, "whitespace-nowrap")} aria-sort={col.ariaSort}>
-                    {col.header}
-                  </TableHead>
-                ))}
+                {columns.map((col) => {
+                  const tanstackCol = col.sortable ? table.getColumn(col.key) : undefined;
+                  const direction = tanstackCol?.getIsSorted();
+                  const ariaSort = col.sortable
+                    ? direction === "asc"
+                      ? "ascending"
+                      : direction === "desc"
+                        ? "descending"
+                        : "none"
+                    : col.ariaSort;
+                  return (
+                    <TableHead key={col.key} className={cn(col.className, "whitespace-nowrap")} aria-sort={ariaSort}>
+                      {col.sortable ? (
+                        <button
+                          type="button"
+                          onClick={tanstackCol?.getToggleSortingHandler()}
+                          className="inline-flex items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {col.header}
+                          {direction === "asc" ? (
+                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : direction === "desc" ? (
+                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <ArrowUpDown className="h-3.5 w-3.5 opacity-50" aria-hidden="true" />
+                          )}
+                        </button>
+                      ) : (
+                        col.header
+                      )}
+                    </TableHead>
+                  );
+                })}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -214,15 +387,15 @@ function DataTableInner<T>({
                     </div>
                   </TableCell>
                 </TableRow>
-              ) : rows.length === 0 ? (
+              ) : processedRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="p-0">
-                    {emptyState ?? <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
+                    {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
                   </TableCell>
                 </TableRow>
               ) : (
-                rows.map((row, i) => (
-                  <DesktopRow key={rowKey(row, i)} row={row} columns={columns} onRowClick={onRowClick} compact={compact} />
+                processedRows.map((row, i) => (
+                  <DesktopRow key={rowKey(row, i)} row={row} columns={columns} onRowClick={onRowClick} compact={compact} index={i} />
                 ))
               )}
             </TableBody>
@@ -249,19 +422,20 @@ function DataTableInner<T>({
                 </Button>
               )}
             </div>
-          ) : rows.length === 0 ? (
+          ) : processedRows.length === 0 ? (
             <div className="p-2">
-              {emptyState ?? <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
+              {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
             </div>
           ) : (
             <ul className="divide-y">
-              {rows.map((row, i) => (
+              {processedRows.map((row, i) => (
                 <MobileRow
                   key={rowKey(row, i)}
                   row={row}
                   infoColumns={mobileInfoColumns}
                   actionColumns={mobileActionColumns}
                   onRowClick={onRowClick}
+                  index={i}
                 />
               ))}
             </ul>
@@ -277,19 +451,19 @@ function DataTableInner<T>({
           <span className="tabular-nums">
             Showing{" "}
             <span className="font-medium text-foreground">
-              {total === 0 ? 0 : ((page ?? 1) - 1) * pageSize + 1}–{Math.min((page ?? 1) * pageSize, total ?? 0)}
+              {effectiveTotal === 0 ? 0 : (currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, effectiveTotal ?? 0)}
             </span>{" "}
-            of {total}
+            of {effectiveTotal}
           </span>
           {totalPages > 1 && (
             <div className="flex items-center gap-1.5">
-              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Previous page" disabled={(page ?? 1) <= 1} onClick={() => onPageChange?.((page ?? 1) - 1)}>
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="min-w-24 text-center tabular-nums" aria-live="polite">
-                Page {page ?? 1} of {totalPages}
+                Page {currentPage} of {totalPages}
               </span>
-              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Next page" disabled={(page ?? 1) >= totalPages} onClick={() => onPageChange?.((page ?? 1) + 1)}>
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Next page" disabled={currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -307,3 +481,10 @@ function DataTableInner<T>({
  * row identities stable across refetches.
  */
 export const DataTable = memo(DataTableInner) as typeof DataTableInner;
+
+/**
+ * Plan-name alias (A3): the plan's "DataGrid" is this enhanced DataTable —
+ * built on the ui/table.tsx primitives with TanStack headless state inside,
+ * never a parallel table renderer (ledger P7).
+ */
+export const DataGrid = DataTable;

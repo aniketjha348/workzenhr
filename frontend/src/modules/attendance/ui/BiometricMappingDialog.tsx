@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -55,6 +56,7 @@ export function BiometricMappingDialog({
   onOpenChange,
   devices,
   employees,
+  employeesUnavailable,
   loading,
   onSave,
   onImportCsv,
@@ -63,6 +65,8 @@ export function BiometricMappingDialog({
   onOpenChange: (open: boolean) => void;
   devices: DeviceDto[];
   employees: EmployeeOption[];
+  /** B2: employees query failed — the select would otherwise look merely empty. */
+  employeesUnavailable?: boolean;
   loading: boolean;
   onSave: (form: MappingForm) => void;
   onImportCsv: (deviceId: string, rows: CsvRow[]) => void;
@@ -130,6 +134,9 @@ export function BiometricMappingDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {employeesUnavailable && (
+                <p className="text-xs text-muted-foreground">Couldn't load employees.</p>
+              )}
             </div>
           </div>
           <div className="space-y-1.5">
@@ -142,9 +149,9 @@ export function BiometricMappingDialog({
             <p className="text-xs text-muted-foreground">
               Columns: <code>deviceEmployeeCode,employeeCode[,note]</code>. Paste below or choose a file.
             </p>
-            <textarea
+            <Textarea
               id="bio-map-csv"
-              className="min-h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+              className="min-h-24"
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder={"7,EMP001\n12,EMP002"}

@@ -5,6 +5,7 @@
 
 import { CalendarDays } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { daysUntil, fmtDate } from "@/shared/utils/format";
 import type { HolidayDTO } from "@/modules/attendance/types";
 
@@ -25,7 +26,7 @@ export function HolidaysCard({ holidays }: { holidays: HolidayDTO[] }) {
       </CardHeader>
       <CardContent>
         {holidays.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">No upcoming holidays scheduled.</p>
+          <EmptyState title="No upcoming holidays scheduled." className="py-6" />
         ) : (
           <ul className="divide-y">
             {holidays.map((h) => (

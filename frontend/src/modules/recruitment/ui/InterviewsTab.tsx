@@ -12,7 +12,9 @@ import type { InterviewDTO } from "@/modules/recruitment/types";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { MutButton } from "@/components/shared/MutButton";
+import { RestrictedState } from "@/components/shared/RestrictedState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { StarRating } from "@/modules/performance/ui/StarRating";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +28,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { INTERVIEW_OUTCOMES } from "./recruitment-constants";
+
+const PAST_INTERVIEW_EXPORT_COLUMNS: readonly ExportColumn<InterviewDTO>[] = [
+  { key: "candidateName", label: "Candidate" },
+  { key: "jobTitle", label: "Opening" },
+  { key: "round", label: "Round" },
+  { key: "scheduledAt", label: "When", format: (v) => (typeof v === "string" ? fmtDateTime(v) : null) },
+  { key: "interviewer", label: "Interviewer" },
+  { key: "rating", label: "Rating" },
+  { key: "outcome", label: "Outcome", format: (v) => (typeof v === "string" ? statusLabel(v) : null) },
+];
 // ---------- Interviews ----------
 
 export function InterviewsTab({
@@ -34,12 +46,14 @@ export function InterviewsTab({
   interviews,
   canWrite,
   onFeedback,
+  onRetry,
 }: {
   loading?: boolean;
   error?: string;
   interviews: InterviewDTO[];
   canWrite: boolean;
   onFeedback: (interview: InterviewDTO) => void;
+  onRetry?: () => void;
 }) {
   const [now] = useState(() => Date.now());
   const upcoming = interviews
@@ -49,7 +63,7 @@ export function InterviewsTab({
     .filter((i) => new Date(i.scheduledAt).getTime() < now)
     .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
 
-  if (error) return <InlineErrorMessage message={error} />;
+  if (error) return <InlineErrorMessage message={error} onRetry={onRetry} />;
 
   return (
     <div className="space-y-6">
@@ -121,6 +135,18 @@ export function InterviewsTab({
             emptyTitle="No past interviews"
             emptyDescription="Completed interviews will be listed here with their outcome."
             compact
+            exportSlot={
+              // R16 (E12 landed): client export of the already-loaded first
+              // 100 interviews (pageSize cap — labelled as such). Columns
+              // carry no candidate email; route is recruitment:read-gated.
+              <ExportButton
+                rows={past}
+                columns={PAST_INTERVIEW_EXPORT_COLUMNS}
+                filename="past-interviews.csv"
+                formats={["csv", "excel"]}
+                label="Export (first 100)"
+              />
+            }
           />
         )}
       </section>
@@ -128,7 +154,15 @@ export function InterviewsTab({
   );
 }
 
-export function FeedbackDialog({ interview, onClose }: { interview: InterviewDTO; onClose: () => void }) {
+export function FeedbackDialog({
+  interview,
+  canWrite,
+  onClose,
+}: {
+  interview: InterviewDTO;
+  canWrite: boolean;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const [rating, setRating] = useState<number | null>(interview.rating);
   const [feedback, setFeedback] = useState(interview.feedback ?? "");
@@ -158,6 +192,10 @@ export function FeedbackDialog({ interview, onClose }: { interview: InterviewDTO
             {interview.candidateName} · {interview.round} · {fmtDateTime(interview.scheduledAt)}
           </DialogDescription>
         </DialogHeader>
+        {!canWrite ? (
+          <RestrictedState what="save interview feedback" />
+        ) : (
+          <>
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label id="feedback-rating-label" className="text-xs text-muted-foreground">Rating</Label>
@@ -191,6 +229,8 @@ export function FeedbackDialog({ interview, onClose }: { interview: InterviewDTO
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <MutButton loading={mutation.isPending} onClick={() => mutation.mutate()}>Save feedback</MutButton>
         </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

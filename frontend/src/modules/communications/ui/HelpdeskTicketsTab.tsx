@@ -165,10 +165,7 @@ export function TicketsTab({ scope, onRaise }: { scope: "mine" | "all"; onRaise?
         placeholder="All statuses"
       />
 
-      {list.isError ? (
-        <InlineErrorMessage message={list.error.message} onRetry={handleRetry} />
-      ) : (
-        <DataTable
+      <DataTable
           columns={columns}
           rows={rows}
           loading={list.isLoading}
@@ -200,7 +197,6 @@ export function TicketsTab({ scope, onRaise }: { scope: "mine" | "all"; onRaise?
             />
           }
         />
-      )}
 
       <TicketDetailDialog ticket={viewing} open={Boolean(viewing)} onOpenChange={(o) => !o && setViewing(null)} />
 

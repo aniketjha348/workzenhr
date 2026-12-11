@@ -11,6 +11,7 @@ import { ChartCard } from "@/components/shared/ChartCard";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,7 +44,7 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1.5">
           <Label id="leave-report-year-label" className="text-xs text-muted-foreground">Year</Label>
-          <div role="group" aria-labelledby="leave-report-year-label" className="flex h-9 items-center gap-1 rounded-lg bg-muted p-[3px]">
+          <div role="group" aria-labelledby="leave-report-year-label" className="flex min-h-9 h-auto items-center gap-1 rounded-lg bg-muted p-[3px]">
             {[currentYear, currentYear - 1, currentYear - 2].map((y) => (
               <button
                 key={y}
@@ -61,9 +62,9 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
       </div>
 
       {q.error ? (
-        <InlineErrorMessage message={q.error.message} />
+        <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <KpiSkeleton count={3} />
+        <KpiSkeleton count={4} />
       ) : q.data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -75,12 +76,16 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
 
           <ReportGrid>
             <ChartCard title="Leave days by month" subtitle={`Year ${year}`} height={240}>
-              <Suspense fallback={<ChartFallback />}>
-                <SimpleBarChart
-                  data={chartData}
-                  series={[{ key: "days", name: "Days", color: CHART.secondary }]}
-                />
-              </Suspense>
+              {chartData.length === 0 ? (
+                <EmptyState title="No leave data" description="Leave days will appear once requests are approved." className="border-0 bg-transparent h-full" />
+              ) : (
+                <Suspense fallback={<ChartFallback />}>
+                  <SimpleBarChart
+                    data={chartData}
+                    series={[{ key: "days", name: "Days", color: CHART.secondary }]}
+                  />
+                </Suspense>
+              )}
             </ChartCard>
             <Card className="shadow-xs">
               <CardContent className="p-5">

@@ -25,6 +25,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/Field";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
 import { api } from "@/shared/middleware/client-api.client";
@@ -76,6 +78,7 @@ export function EmployeeCustomFieldsSection({
 }) {
   const qc = useQueryClient();
   const [edits, setEdits] = useState<Record<string, EditValue>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const query = useQuery<CustomFieldValueDTO[]>({
     queryKey: customFieldsKey(employeeId),
@@ -127,11 +130,13 @@ export function EmployeeCustomFieldsSection({
     const values: Record<string, string | number | boolean | null> = {};
     for (const { row, value } of changed) {
       if (row.fieldType === "NUMBER" && value !== null && (typeof value !== "number" || !Number.isFinite(value))) {
-        toast.error(`"${row.label}" must be a number.`);
+        setFieldErrors((prev) => ({ ...prev, [row.fieldKey]: `"${row.label}" must be a number.` }));
+        document.getElementById(`cf-${row.fieldKey}`)?.focus();
         return;
       }
       if (row.fieldType === "DATE" && typeof value === "string" && !isRealDateString(value)) {
-        toast.error(`"${row.label}" must be a real calendar date (YYYY-MM-DD).`);
+        setFieldErrors((prev) => ({ ...prev, [row.fieldKey]: `"${row.label}" must be a real calendar date (YYYY-MM-DD).` }));
+        document.getElementById(`cf-${row.fieldKey}`)?.focus();
         return;
       }
       values[row.fieldKey] = value;
@@ -140,8 +145,15 @@ export function EmployeeCustomFieldsSection({
     save.mutate(values);
   }
 
-  const setEdit = (fieldKey: string, value: EditValue) =>
+  const setEdit = (fieldKey: string, value: EditValue) => {
     setEdits((prev) => ({ ...prev, [fieldKey]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[fieldKey]) return prev;
+      const next = { ...prev };
+      delete next[fieldKey];
+      return next;
+    });
+  };
 
   const hasRequired = rows.some((r) => r.required);
 
@@ -166,16 +178,22 @@ export function EmployeeCustomFieldsSection({
       <Card className="shadow-xs">
         <CardContent className="p-5">
           {query.isPending ? (
-            <p className="py-4 text-sm text-muted-foreground">Loading custom fields…</p>
+            <div className="space-y-3 py-4" aria-busy="true">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
           ) : query.isError ? (
             <InlineErrorMessage
               message={(query.error as Error).message || "Could not load custom fields."}
               onRetry={() => void query.refetch()}
             />
           ) : rows.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">
-              No custom fields defined yet. HR can add fields in Organization → Custom fields.
-            </p>
+            <EmptyState
+              title="No custom fields defined yet"
+              description="HR can add fields in Organization → Custom fields."
+              className="py-6"
+            />
           ) : (
             <div className="space-y-4">
               <div className="space-y-5">
@@ -189,6 +207,7 @@ export function EmployeeCustomFieldsSection({
                           row={row}
                           value={currentEdit(row)}
                           disabled={!canWrite}
+                          error={fieldErrors[row.fieldKey]}
                           onChange={(v) => setEdit(row.fieldKey, v)}
                         />
                       ))}
@@ -218,11 +237,12 @@ export function EmployeeCustomFieldsSection({
 }
 
 function CustomFieldInput({
-  row, value, disabled, onChange,
+  row, value, disabled, error, onChange,
 }: {
   row: CustomFieldValueDTO;
   value: EditValue;
   disabled: boolean;
+  error?: string;
   onChange: (value: EditValue) => void;
 }) {
   const controlId = `cf-${row.fieldKey}`;
@@ -234,7 +254,6 @@ function CustomFieldInput({
         <span
           id={controlId}
           className="flex h-9 items-center gap-1.5 text-sm text-muted-foreground"
-          aria-label={`${row.label}: hidden`}
         >
           <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           •••• (hidden — salary permission required)
@@ -261,8 +280,8 @@ function CustomFieldInput({
 
   if (row.fieldType === "BOOLEAN") {
     return (
-      <Field label={row.label} required={row.required} hint={sensitiveHint} className={spanWide} controlId={controlId}>
-        <div className="flex h-9 items-center gap-2">
+      <div className={`flex items-center gap-2 ${spanWide}`}>
+        <Field label={row.label} required={row.required} hint={sensitiveHint} error={error} className="min-w-0 flex-1" controlId={controlId}>
           <Switch
             id={controlId}
             checked={value === true}
@@ -270,10 +289,10 @@ function CustomFieldInput({
             aria-label={row.label}
             onCheckedChange={(v) => onChange(v)}
           />
-          <span className="text-sm text-muted-foreground">{value === true ? "Yes" : "No"}</span>
-          {clearButton}
-        </div>
-      </Field>
+        </Field>
+        <span className="text-sm text-muted-foreground">{value === true ? "Yes" : "No"}</span>
+        {clearButton}
+      </div>
     );
   }
 
@@ -282,15 +301,21 @@ function CustomFieldInput({
     const current = typeof value === "string" ? value : "";
     const orphan = current !== "" && !options.includes(current);
     return (
-      <Field label={row.label} required={row.required} hint={sensitiveHint} labelMode="labelledBy" labelId={`${controlId}-label`} className={spanWide}>
-        {(ids) => (
-          <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${spanWide}`}>
+        <Field label={row.label} required={row.required} hint={sensitiveHint} error={error} labelMode="labelledBy" labelId={`${controlId}-label`} className="min-w-0 flex-1">
+          {(ids) => (
             <Select
               value={current === "" ? NONE : current}
               disabled={disabled}
               onValueChange={(v) => onChange(v === NONE ? "" : v)}
             >
-              <SelectTrigger id={controlId} aria-labelledby={ids.labelId} className="w-full">
+              <SelectTrigger
+                id={controlId}
+                aria-labelledby={ids.labelId}
+                aria-describedby={[error ? ids.errorId : null, sensitiveHint ? ids.hintId : null].filter(Boolean).join(" ") || undefined}
+                aria-invalid={error ? true : undefined}
+                className="w-full"
+              >
                 <SelectValue placeholder="Select…" />
               </SelectTrigger>
               <SelectContent>
@@ -299,17 +324,17 @@ function CustomFieldInput({
                 {options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
               </SelectContent>
             </Select>
-            {clearButton}
-          </div>
-        )}
-      </Field>
+          )}
+        </Field>
+        {clearButton}
+      </div>
     );
   }
 
   if (row.fieldType === "TEXTAREA") {
     return (
-      <Field label={row.label} required={row.required} hint={sensitiveHint} controlId={controlId} className={spanWide}>
-        <div className="space-y-1">
+      <div className={spanWide}>
+        <Field label={row.label} required={row.required} hint={sensitiveHint} error={error} controlId={controlId}>
           <Textarea
             id={controlId}
             className="min-h-16"
@@ -318,16 +343,16 @@ function CustomFieldInput({
             value={typeof value === "string" ? value : ""}
             onChange={(e) => onChange(e.target.value)}
           />
-          {clearButton}
-        </div>
-      </Field>
+        </Field>
+        {clearButton}
+      </div>
     );
   }
 
   if (row.fieldType === "NUMBER") {
     return (
-      <Field label={row.label} required={row.required} hint={sensitiveHint} controlId={controlId} className={spanWide}>
-        <div className="flex items-center gap-2">
+      <div className={`flex items-end gap-2 ${spanWide}`}>
+        <Field label={row.label} required={row.required} hint={sensitiveHint} error={error} controlId={controlId} className="min-w-0 flex-1">
           <Input
             id={controlId}
             type="number"
@@ -338,16 +363,16 @@ function CustomFieldInput({
             placeholder="e.g. 42.5"
             onChange={(e) => onChange(e.target.value)}
           />
-          {clearButton}
-        </div>
-      </Field>
+        </Field>
+        {clearButton}
+      </div>
     );
   }
 
   if (row.fieldType === "DATE") {
     return (
-      <Field label={row.label} required={row.required} hint={sensitiveHint} controlId={controlId} className={spanWide}>
-        <div className="flex items-center gap-2">
+      <div className={`flex items-end gap-2 ${spanWide}`}>
+        <Field label={row.label} required={row.required} hint={sensitiveHint} error={error} controlId={controlId} className="min-w-0 flex-1">
           <Input
             id={controlId}
             type="date"
@@ -355,16 +380,16 @@ function CustomFieldInput({
             value={typeof value === "string" ? value : ""}
             onChange={(e) => onChange(e.target.value)}
           />
-          {clearButton}
-        </div>
-      </Field>
+        </Field>
+        {clearButton}
+      </div>
     );
   }
 
   // TEXT (and any unknown type): plain text input, max 255 chars server-side.
   return (
-    <Field label={row.label} required={row.required} hint={sensitiveHint} controlId={controlId} className={spanWide}>
-      <div className="flex items-center gap-2">
+    <div className={`flex items-end gap-2 ${spanWide}`}>
+      <Field label={row.label} required={row.required} hint={sensitiveHint} error={error} controlId={controlId} className="min-w-0 flex-1">
         <Input
           id={controlId}
           maxLength={255}
@@ -372,9 +397,9 @@ function CustomFieldInput({
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
         />
-        {clearButton}
-        {row.sensitive && !disabled && <Badge variant="secondary" className="shrink-0 text-xs">Sensitive</Badge>}
-      </div>
-    </Field>
+      </Field>
+      {clearButton}
+      {row.sensitive && !disabled && <Badge variant="secondary" className="shrink-0 text-xs">Sensitive</Badge>}
+    </div>
   );
 }

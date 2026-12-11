@@ -17,6 +17,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterSelect } from "@/components/shared/FilterSelect";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { LetterKindBadge } from "./LetterKindBadge";
@@ -60,7 +61,7 @@ export function MyRequestsTab() {
 
   // The API hides inactive templates from non-managers; managers see all, so
   // filter to active for the request picker either way.
-  const { data: templates, isLoading: templatesLoading } = useQuery({
+  const { data: templates, isLoading: templatesLoading, error: templatesError, refetch: refetchTemplates } = useQuery({
     queryKey: ["letters", "templates"],
     queryFn: () => api.get<{ rows: LetterTemplateDTO[] }>("/api/v1/tenant/letters/templates"),
   });
@@ -183,6 +184,8 @@ export function MyRequestsTab() {
         onOpenChange={setRequestOpen}
         templates={activeTemplates}
         loading={templatesLoading}
+        error={templatesError?.message ?? null}
+        onRetry={refetchTemplates}
         submitting={createRequest.isPending}
         onSubmit={(templateId, note) => createRequest.mutate({ templateId, note })}
       />

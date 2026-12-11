@@ -327,6 +327,7 @@ export function TypeDialog({
                     key={key}
                     type="button"
                     aria-label={`Color ${key}`}
+                    aria-pressed={form.colorKey === key}
                     onClick={() => setForm({ ...form, colorKey: key })}
                     className={
                       "flex h-7 w-7 items-center justify-center rounded-full border-2 transition " +
@@ -390,7 +391,7 @@ export function TypeDialog({
             ).map(([field, label]) => (
               <label key={field} className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5">
                 <span className="text-sm">{label}</span>
-                <Switch checked={form[field]} onCheckedChange={(v) => setForm({ ...form, [field]: v })} />
+                <Switch checked={form[field]} aria-label={label} onCheckedChange={(v) => setForm({ ...form, [field]: v })} />
               </label>
             ))}
           </div>
@@ -466,6 +467,7 @@ export function TypeDialog({
               <span className="text-sm">Probationers eligible</span>
               <Switch
                 checked={form.eligibility.probationEligible}
+                aria-label="Probationers eligible"
                 onCheckedChange={(v) => setEligibility({ probationEligible: v })}
               />
             </label>
@@ -521,7 +523,7 @@ export function TypeDialog({
             </div>
             <label className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5">
               <span className="text-sm">Encashment eligible</span>
-              <Switch checked={form.encashmentEligible} onCheckedChange={(v) => setForm({ ...form, encashmentEligible: v })} />
+              <Switch checked={form.encashmentEligible} aria-label="Encashment eligible" onCheckedChange={(v) => setForm({ ...form, encashmentEligible: v })} />
             </label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
@@ -570,7 +572,7 @@ export function TypeDialog({
               </div>
               <label className="flex items-center justify-between gap-2 self-start rounded-md border bg-card px-3 py-2.5">
                 <span className="text-sm">Allow negative balance</span>
-                <Switch checked={form.allowNegativeBalance} onCheckedChange={(v) => setForm({ ...form, allowNegativeBalance: v })} />
+                <Switch checked={form.allowNegativeBalance} aria-label="Allow negative balance" onCheckedChange={(v) => setForm({ ...form, allowNegativeBalance: v })} />
               </label>
             </div>
           </div>
@@ -638,7 +640,7 @@ function EligibilityMultiSelect({
             <label key={o.id} className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted/50">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-primary"
+                className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                 checked={selected.includes(o.id)}
                 onChange={() => onToggle(o.id)}
               />

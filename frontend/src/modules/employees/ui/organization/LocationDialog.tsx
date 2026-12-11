@@ -4,7 +4,6 @@
 // Extracted verbatim from `OrganizationPage.tsx` (behavior-preserving split).
 
 import { useState } from "react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,11 +25,13 @@ export function LocationDialog({
   const [address, setAddress] = useState("");
   const [isHQ, setIsHQ] = useState(false);
   const [syncKey, setSyncKey] = useState("");
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
     setSyncKey(nextKey);
     if (open) {
+      setNameError(undefined);
       setName(initial?.name ?? "");
       setCity(initial?.city ?? "");
       setAddress(initial?.address ?? "");
@@ -42,7 +43,8 @@ export function LocationDialog({
 
   function submit() {
     if (!name.trim()) {
-      toast.error("Location name is required.");
+      setNameError("Location name is required.");
+      document.getElementById("loc-name")?.focus();
       return;
     }
     mutation.mutate({
@@ -65,8 +67,8 @@ export function LocationDialog({
       className="rounded-lg"
     >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Name" required controlId="loc-name">
-            <Input id="loc-name" aria-required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Andheri HQ" />
+          <Field label="Name" required error={nameError} controlId="loc-name">
+            <Input id="loc-name" aria-required value={name} onChange={(e) => { setName(e.target.value); setNameError(undefined); }} placeholder="e.g. Andheri HQ" />
           </Field>
           <Field label="City" controlId="loc-city">
             <Input id="loc-city" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Mumbai" />

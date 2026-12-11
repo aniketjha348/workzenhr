@@ -46,6 +46,15 @@ export function brandOnLight(brand: string, min = 4.5): string | null {
   for (let i = 0; i < 24 && contrastRatio(current, WHITE) < min; i++) {
     current = { r: current.r * 0.92, g: current.g * 0.92, b: current.b * 0.92 };
   }
+  // Re-check the ROUNDED hex: float contrast can pass while the rounded
+  // value lands marginally below `min` (e.g. #44eecc -> #268572 at
+  // 4.487:1). Step from the rounded value until the returned hex itself
+  // passes; colours that already pass return unchanged.
+  for (let i = 0; i < 24; i++) {
+    const rounded = parseHex(toHex(current));
+    if (!rounded || contrastRatio(rounded, WHITE) >= min) return toHex(current);
+    current = { r: rounded.r * 0.92, g: rounded.g * 0.92, b: rounded.b * 0.92 };
+  }
   return toHex(current);
 }
 
@@ -59,6 +68,17 @@ export function brandOnDark(brand: string, min = 4.5): string | null {
       r: current.r + (255 - current.r) * 0.12,
       g: current.g + (255 - current.g) * 0.12,
       b: current.b + (255 - current.b) * 0.12,
+    };
+  }
+  // Rounded re-check, as in brandOnLight: #4466aa used to return #5a78b4
+  // at 4.480:1 on the near-black surface despite the float loop passing.
+  for (let i = 0; i < 24; i++) {
+    const rounded = parseHex(toHex(current));
+    if (!rounded || contrastRatio(rounded, NEAR_BLACK) >= min) return toHex(current);
+    current = {
+      r: rounded.r + (255 - rounded.r) * 0.12,
+      g: rounded.g + (255 - rounded.g) * 0.12,
+      b: rounded.b + (255 - rounded.b) * 0.12,
     };
   }
   return toHex(current);

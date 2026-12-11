@@ -11,7 +11,7 @@ const BRAND_POINTS = [
 
 export function LoginBrandPanel() {
   return (
-    <div className="relative hidden flex-1 overflow-hidden bg-neutral-subtle p-12 text-white lg:flex lg:flex-col xl:p-16">
+    <div className="relative hidden flex-1 overflow-hidden bg-brand-panel p-12 text-brand-panel-foreground lg:flex lg:flex-col xl:p-16">
       {/* Subtle emerald glow */}
       <div className="pointer-events-none absolute -top-40 right-[-12%] h-[30rem] w-[30rem] rounded-full bg-success/20 blur-3xl" />
       <div className="pointer-events-none absolute bottom-[-18%] left-[-10%] h-[24rem] w-[24rem] rounded-full bg-success/10 blur-3xl" />
@@ -40,7 +40,7 @@ export function LoginBrandPanel() {
           </h2>
           <ul className="space-y-3.5">
             {BRAND_POINTS.map((point) => (
-              <li key={point} className="flex items-center gap-3 text-sm text-neutral-foreground">
+              <li key={point} className="flex items-center gap-3 text-sm text-brand-panel-foreground">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
                   <Check className="h-3 w-3" />
                 </span>
@@ -50,7 +50,7 @@ export function LoginBrandPanel() {
           </ul>
         </div>
 
-        <div className="flex items-center gap-2.5 border-t border-white/10 pt-5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2.5 border-t border-white/10 pt-5 text-xs text-brand-panel-foreground">
           <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
           <span>Role-based access · Tenant-isolated data · Full audit trail</span>
         </div>

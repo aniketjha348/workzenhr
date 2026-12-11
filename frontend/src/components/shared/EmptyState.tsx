@@ -6,25 +6,38 @@ import { cn } from "@/shared/utils/cn";
 
 // ---------- EmptyState ----------
 
+export type EmptyStateHeadingLevel = 2 | 3 | 4;
+
 export function EmptyState({
   icon: Icon = Inbox,
   title,
   description,
   action,
   className,
+  headingLevel = 3,
+  live = "polite",
 }: {
   icon?: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
   className?: string;
+  /** Heading rank in the surrounding outline. Defaults to h3 (existing behaviour). */
+  headingLevel?: EmptyStateHeadingLevel;
+  /**
+   * Live-region semantics: "polite" = role=status (default), "assertive" = role=alert,
+   * "off" = no live role (use when a wrapper already owns the announcement, e.g. an alert).
+   */
+  live?: "polite" | "assertive" | "off";
 }) {
+  const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
+  const role = live === "off" ? undefined : live === "assertive" ? "alert" : "status";
   return (
-    <div role="status" className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}>
+    <div role={role} className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}>
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
         <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
       </div>
-      <h3 className="mt-4 text-sm font-semibold">{title}</h3>
+      <Heading className="mt-4 text-sm font-semibold">{title}</Heading>
       {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>

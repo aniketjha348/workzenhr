@@ -41,9 +41,21 @@ export function EmployeeFormDialog({
   );
   const editing = Boolean(employee);
 
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setTouched(true);
     setForm((f) => ({ ...f, [key]: value }));
+    setErrors((prev) => {
+      if (!prev[key as string]) return prev;
+      const next = { ...prev };
+      delete next[key as string];
+      return next;
+    });
   };
 
   // Dirty tracking for the discard guard: any field edit marks the form
@@ -55,6 +67,7 @@ export function EmployeeFormDialog({
   if (seedKey !== prevSeedKey) {
     setPrevSeedKey(seedKey);
     if (touched) setTouched(false);
+    setErrors({});
   }
 
   // Org + manager option lists (cached across pages via shared query keys).
@@ -141,21 +154,25 @@ export function EmployeeFormDialog({
   });
 
   function submit() {
-    if (!form.firstName.trim() || !form.lastName.trim()) {
-      toast.error("First name and last name are required.");
+    if (!form.firstName.trim()) {
+      fail("firstName", "First name is required.", "emp-first-name");
+      return;
+    }
+    if (!form.lastName.trim()) {
+      fail("lastName", "Last name is required.", "emp-last-name");
       return;
     }
     if (!form.joiningDate) {
-      toast.error("Joining date is required.");
+      fail("joiningDate", "Joining date is required.", "emp-joining-date");
       return;
     }
     if (!editing && form.createLogin) {
       if (!form.email.trim()) {
-        toast.error("An email address is required to create a login.");
+        fail("email", "An email address is required to create a login.", "emp-email");
         return;
       }
       if (!isStrong(form.loginPassword)) {
-        toast.error("Login password must be at least 8 characters and contain letters and numbers.");
+        fail("loginPassword", "Login password must be at least 8 characters and contain letters and numbers.", "emp-login-password");
         return;
       }
     }
@@ -180,7 +197,7 @@ export function EmployeeFormDialog({
       className="max-h-[85vh] overflow-y-auto rounded-lg"
     >
         <div className="space-y-6">
-          <PersonalSection form={form} set={set} />
+          <PersonalSection form={form} set={set} errors={errors} />
           <JobSection
             form={form}
             set={set}
@@ -190,12 +207,13 @@ export function EmployeeFormDialog({
             managersError={managersError}
             refetchOrg={refetchOrg}
             refetchManagers={refetchManagers}
+            errors={errors}
           />
           {canReadSalary && (
             <SalaryBankSection form={form} set={set} />
           )}
           {!editing && (
-            <LoginSection form={form} set={set} />
+            <LoginSection form={form} set={set} errors={errors} />
           )}
         </div>
 

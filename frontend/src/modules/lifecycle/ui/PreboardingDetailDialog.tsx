@@ -69,26 +69,33 @@ const TIMELINE_STEPS = ["Invited", "Submitted", "Verified", "Converted"] as cons
 function StatusTimeline({ record }: { record: PreboardingDto }) {
   const dates = [record.createdAt, record.submittedAt, record.verifiedAt, record.convertedAt];
   const reached = TIMELINE_STEPS.map((_, i) => Boolean(dates[i]));
+  let currentIndex = -1;
+  reached.forEach((r, i) => {
+    if (r) currentIndex = i;
+  });
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        {TIMELINE_STEPS.map((label, i) => (
-          <span key={label} className="flex items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-                reached[i]
-                  ? "border-success/25 bg-success-subtle text-success dark:border-success/25 dark:bg-success-subtle dark:text-success"
-                  : "bg-muted/40 text-muted-foreground"
-              )}
-            >
-              {reached[i] && <Check className="h-3 w-3" />}
-              {label}
-              {dates[i] && <span className="font-normal opacity-80">{fmtDate(dates[i])}</span>}
-            </span>
-            {i < TIMELINE_STEPS.length - 1 && <span className="h-px w-4 bg-border" aria-hidden />}
-          </span>
-        ))}
+        <ol className="flex flex-wrap items-center gap-2">
+          {TIMELINE_STEPS.map((label, i) => (
+            <li key={label} className="flex items-center gap-2">
+              <span
+                aria-current={i === currentIndex ? "step" : undefined}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+                  reached[i]
+                    ? "border-success/25 bg-success-subtle text-success dark:border-success/25 dark:bg-success-subtle dark:text-success"
+                    : "bg-muted/40 text-muted-foreground"
+                )}
+              >
+                {reached[i] && <Check className="h-3 w-3" aria-hidden />}
+                {label}
+                {dates[i] && <span className="font-normal opacity-80">{fmtDate(dates[i])}</span>}
+              </span>
+              {i < TIMELINE_STEPS.length - 1 && <span className="h-px w-4 bg-border" aria-hidden />}
+            </li>
+          ))}
+        </ol>
         <StatusBadge value={record.status} />
       </div>
       {record.status === "EXPIRED" && (

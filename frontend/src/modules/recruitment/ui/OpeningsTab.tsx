@@ -30,6 +30,7 @@ export function OpeningsTab({
   onEdit,
   onCreate,
   onViewCandidates,
+  onRetry,
 }: {
   loading?: boolean;
   error?: string;
@@ -38,6 +39,7 @@ export function OpeningsTab({
   onEdit: (job: JobOpeningDTO) => void;
   onCreate: () => void;
   onViewCandidates: (jobId: string) => void;
+  onRetry?: () => void;
 }) {
   const [statusFilter, setStatusFilter] = useState("ALL");
 
@@ -65,7 +67,7 @@ export function OpeningsTab({
       </div>
 
       {error ? (
-        <InlineErrorMessage message={error} />
+        <InlineErrorMessage message={error} onRetry={onRetry} />
       ) : loading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -81,13 +83,14 @@ export function OpeningsTab({
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((job) => (
+          {filtered.map((job, index) => (
             <JobCard
               key={job.id}
               job={job}
               canWrite={canWrite}
               onEdit={() => onEdit(job)}
               onViewCandidates={() => onViewCandidates(job.id)}
+              isFirst={index === 0}
             />
           ))}
         </div>
@@ -96,8 +99,9 @@ export function OpeningsTab({
   );
 }
 
-function JobCard({ job, canWrite, onEdit, onViewCandidates }: { job: JobOpeningDTO; canWrite: boolean; onEdit: () => void; onViewCandidates: () => void }) {
+function JobCard({ job, canWrite, onEdit, onViewCandidates, isFirst }: { job: JobOpeningDTO; canWrite: boolean; onEdit: () => void; onViewCandidates: () => void; isFirst?: boolean }) {
   const qc = useQueryClient();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const statusMutation = useMutation({
     mutationFn: (status: string) => api.patch(`/api/v1/tenant/recruitment/jobs/${job.id}`, { status }),
@@ -114,7 +118,7 @@ function JobCard({ job, canWrite, onEdit, onViewCandidates }: { job: JobOpeningD
       <CardContent className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate font-semibold">{job.title}</p>
+            <h3 className="truncate font-semibold">{job.title}</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">Posted {fmtDate(job.postedAt)}</p>
           </div>
           <StatusBadge value={job.status} />
@@ -150,27 +154,28 @@ function JobCard({ job, canWrite, onEdit, onViewCandidates }: { job: JobOpeningD
         <div className="mt-auto flex items-center justify-between border-t pt-3">
           <button
             onClick={onViewCandidates}
-            className="text-xs font-medium text-primary hover:underline"
+            className="inline-flex min-h-6 items-center px-1 py-0.5 text-xs font-medium text-primary hover:underline"
+            aria-label={isFirst ? "View candidates" : `Open candidates for ${job.title}`}
           >
             View candidates
           </button>
           {canWrite && (
             <div className="flex items-center">
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} aria-label="Edit opening">
+              <Button variant="ghost" size="icon" onClick={onEdit} aria-label={`Edit opening ${job.title}`}>
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Opening actions">
+              <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
+                <DropdownMenuTrigger asChild onPointerDown={() => setDropdownOpen(true)}>
+                  <Button variant="ghost" size="icon" aria-label={`Opening actions for ${job.title}`}>
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuContent align="end" className="w-44" forceMount>
                   <DropdownMenuLabel className="text-xs">Set status</DropdownMenuLabel>
                   {(["OPEN", "ON_HOLD", "CLOSED"] as const).map((s) => (
                     <DropdownMenuItem
                       key={s}
-                      disabled={job.status === s}
+                      disabled={job.status === s || statusMutation.isPending}
                       onClick={() => statusMutation.mutate(s)}
                     >
                       {statusLabel(s)}

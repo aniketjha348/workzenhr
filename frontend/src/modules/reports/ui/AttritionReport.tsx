@@ -10,6 +10,7 @@ import type { AttritionReport } from "@/modules/reports/types";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { HBarList } from "@/components/shared/ChartBars";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,10 +22,10 @@ export function AttritionReport() {
     queryFn: () => api.get<AttritionReport>("/api/v1/tenant/reports/attrition"),
   });
 
-  if (q.error) return <InlineErrorMessage message={q.error.message} />;
-  if (q.isLoading) return <KpiSkeleton count={2} />;
+  if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
+  if (q.isLoading) return <KpiSkeleton count={4} />;
   const data = q.data;
-  if (!data) return null;
+  if (!data) return <InlineErrorMessage message="No data returned from server." onRetry={() => void q.refetch()} />;
 
   const chartData = data.chart.map((m) => ({ ...m, label: monthLabel(m.month) }));
 
@@ -54,12 +55,16 @@ export function AttritionReport() {
 
       <ReportGrid>
         <ChartCard title="Exits per month" subtitle="Trailing 12 months" height={240}>
-          <Suspense fallback={<ChartFallback />}>
-            <SimpleBarChart
-              data={chartData}
-              series={[{ key: "exits", name: "Exits", color: CHART.quaternary }]}
-            />
-          </Suspense>
+          {chartData.length === 0 ? (
+            <EmptyState title="No attrition data" description="Exit records will appear once employees leave." className="border-0 bg-transparent h-full" />
+          ) : (
+            <Suspense fallback={<ChartFallback />}>
+              <SimpleBarChart
+                data={chartData}
+                series={[{ key: "exits", name: "Exits", color: CHART.quaternary }]}
+              />
+            </Suspense>
+          )}
         </ChartCard>
         <Card className="shadow-xs">
           <CardContent className="p-5">

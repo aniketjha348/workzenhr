@@ -9,8 +9,10 @@ import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { statusLabel } from "@/shared/utils/format";
+import { isValidSalaryRange } from "@/modules/recruitment/services/recruitment-logic";
 import type { JobOpeningDTO } from "@/modules/recruitment/types";
 import { MutButton } from "@/components/shared/MutButton";
+import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -22,7 +24,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { EMPLOYMENT_TYPES, WORK_MODES } from "./recruitment-constants";
 // ---------- Job create/edit dialog ----------
 
-export function JobDialog({ open, job, onOpenChange }: { open: boolean; job: JobOpeningDTO | null; onOpenChange: (open: boolean) => void }) {
+export function JobDialog({
+  open,
+  job,
+  canWrite,
+  onOpenChange,
+}: {
+  open: boolean;
+  job: JobOpeningDTO | null;
+  canWrite: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const qc = useQueryClient();
   const permissions = usePermissions();
   // Parent remounts this dialog per job (key prop), so initial state is safe.
@@ -38,11 +50,22 @@ export function JobDialog({ open, job, onOpenChange }: { open: boolean; job: Job
     description: job?.description ?? "",
   });
 
+  const canReadDepartments = hasPerm(permissions, "org:read");
   const departmentsQ = useQuery({
     queryKey: ["departments"],
     queryFn: () => api.get<{ departments: { id: string; name: string }[] }>("/api/v1/tenant/organization"),
-    enabled: open && hasPerm(permissions, "org:read"),
+    enabled: open && canWrite && canReadDepartments,
   });
+  const departments = departmentsQ.data?.departments ?? [];
+  // R04: the department select must not fail silently while loading, on
+  // error, or when the role lacks org:read.
+  const departmentHint = !canReadDepartments
+    ? "Departments are not available to your role — the current department is kept."
+    : departmentsQ.isPending
+      ? "Loading departments…"
+      : departmentsQ.isError
+        ? "Could not load departments."
+        : null;
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -77,7 +100,11 @@ export function JobDialog({ open, job, onOpenChange }: { open: boolean; job: Job
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const valid = form.title.trim().length >= 3 && Number(form.openings) >= 1;
+  const titleInvalid = form.title.trim().length > 0 && form.title.trim().length < 3;
+  const minSalary = form.minSalary.trim() === "" ? null : Number(form.minSalary);
+  const maxSalary = form.maxSalary.trim() === "" ? null : Number(form.maxSalary);
+  const salaryInvalid = !isValidSalaryRange(minSalary, maxSalary);
+  const valid = form.title.trim().length >= 3 && Number(form.openings) >= 1 && !salaryInvalid;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -88,22 +115,63 @@ export function JobDialog({ open, job, onOpenChange }: { open: boolean; job: Job
             {job ? "Update the details of this job opening." : "Publish a new role to start accepting candidates."}
           </DialogDescription>
         </DialogHeader>
+        {!canWrite ? (
+          <RestrictedState what="create or edit job openings" />
+        ) : (
+          <>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="job-title">Title</Label>
-            <Input id="job-title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Senior Backend Engineer" />
+            <Label htmlFor="job-title">
+              Title <span className="sr-only">required</span>
+            </Label>
+            <Input
+              id="job-title"
+              value={form.title}
+              aria-invalid={titleInvalid || undefined}
+              aria-describedby={titleInvalid ? "job-title-error" : undefined}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="e.g. Senior Backend Engineer"
+            />
+            {titleInvalid && (
+              <p id="job-title-error" className="text-xs text-danger dark:text-danger">
+                Title needs at least 3 characters.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label id="job-department-label">Department</Label>
             <Select value={form.departmentId || "none"} onValueChange={(v) => setForm((f) => ({ ...f, departmentId: v === "none" ? "" : v }))}>
-              <SelectTrigger id="job-department" aria-labelledby="job-department-label" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger
+                id="job-department"
+                aria-labelledby="job-department-label"
+                aria-describedby={departmentHint ? "job-department-hint" : undefined}
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Unassigned</SelectItem>
-                {(departmentsQ.data?.departments ?? []).map((d) => (
+                {form.departmentId && !departments.some((d) => d.id === form.departmentId) && (
+                  <SelectItem value={form.departmentId}>{job?.departmentName ?? "Current department"}</SelectItem>
+                )}
+                {departments.map((d) => (
                   <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {departmentHint && (
+              <p
+                id="job-department-hint"
+                className={departmentsQ.isError ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}
+              >
+                {departmentHint}{" "}
+                {departmentsQ.isError && (
+                  <button type="button" className="underline" onClick={() => void departmentsQ.refetch()}>
+                    Try again
+                  </button>
+                )}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="job-location">Location</Label>
@@ -133,15 +201,42 @@ export function JobDialog({ open, job, onOpenChange }: { open: boolean; job: Job
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="job-openings">Openings</Label>
-            <Input id="job-openings" type="number" min={1} value={form.openings} onChange={(e) => setForm((f) => ({ ...f, openings: e.target.value }))} />
+            <Input id="job-openings" type="number" inputMode="numeric" min={1} value={form.openings} onChange={(e) => setForm((f) => ({ ...f, openings: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
             <Label id="job-salary-range-label" className="text-xs text-muted-foreground">Salary range (₹ / month)</Label>
             <div role="group" aria-labelledby="job-salary-range-label" className="flex items-center gap-2">
-              <Input type="number" min={0} value={form.minSalary} onChange={(e) => setForm((f) => ({ ...f, minSalary: e.target.value }))} placeholder="Min" aria-label="Minimum salary" />
+              <Input
+                id="job-min-salary"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={form.minSalary}
+                aria-invalid={salaryInvalid || undefined}
+                aria-describedby={salaryInvalid ? "job-salary-error" : undefined}
+                onChange={(e) => setForm((f) => ({ ...f, minSalary: e.target.value }))}
+                placeholder="Min"
+                aria-label="Minimum salary"
+              />
               <span className="text-xs text-muted-foreground">to</span>
-              <Input type="number" min={0} value={form.maxSalary} onChange={(e) => setForm((f) => ({ ...f, maxSalary: e.target.value }))} placeholder="Max" aria-label="Maximum salary" />
+              <Input
+                id="job-max-salary"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={form.maxSalary}
+                aria-invalid={salaryInvalid || undefined}
+                aria-describedby={salaryInvalid ? "job-salary-error" : undefined}
+                onChange={(e) => setForm((f) => ({ ...f, maxSalary: e.target.value }))}
+                placeholder="Max"
+                aria-label="Maximum salary"
+              />
             </div>
+            {salaryInvalid && (
+              <p id="job-salary-error" className="text-xs text-danger dark:text-danger">
+                Maximum salary must be at least the minimum salary.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="job-description">Description</Label>
@@ -154,6 +249,8 @@ export function JobDialog({ open, job, onOpenChange }: { open: boolean; job: Job
             {job ? "Save changes" : "Create opening"}
           </MutButton>
         </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

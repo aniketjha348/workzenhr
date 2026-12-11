@@ -178,13 +178,13 @@ function DocumentsModule() {
               {rangeStart}–{rangeEnd} of {total} document{total === 1 ? "" : "s"}
             </span>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(Math.max(1, page - 1))}>
+              <Button variant="outline" size="icon" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(Math.max(1, page - 1))}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="tabular-nums">
                 Page {page} of {totalPages}
               </span>
-              <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Next page" disabled={page >= totalPages} onClick={() => setPage(Math.min(totalPages, page + 1))}>
+              <Button variant="outline" size="icon" aria-label="Next page" disabled={page >= totalPages} onClick={() => setPage(Math.min(totalPages, page + 1))}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

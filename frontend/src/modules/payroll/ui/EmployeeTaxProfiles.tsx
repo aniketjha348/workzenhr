@@ -115,7 +115,7 @@ export function TaxProfilesTab() {
         header: "",
         render: (r) => (
           <div className="flex flex-wrap justify-end gap-1.5">
-            {r.hasProfile && r.declarationStatus === "SUBMITTED" && (
+            {canProcess && r.hasProfile && r.declarationStatus === "SUBMITTED" && (
               <>
                 <Button
                   size="sm"
@@ -134,9 +134,11 @@ export function TaxProfilesTab() {
                 </Button>
               </>
             )}
-            <Button variant="outline" size="sm" onClick={() => setProofsFor(r)}>
-              Proofs
-            </Button>
+            {canProcess && (
+              <Button variant="outline" size="sm" onClick={() => setProofsFor(r)}>
+                Proofs
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setForm16(r)}>
               <FileText className="mr-1 h-3.5 w-3.5" /> Form 16
             </Button>

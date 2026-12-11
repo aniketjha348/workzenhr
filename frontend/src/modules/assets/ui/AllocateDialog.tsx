@@ -92,9 +92,10 @@ export function AllocateDialog({
           <div className="space-y-1.5">
             <Label htmlFor="allocate-employee">Employee</Label>
             {employees.isError ? (
-              <p className="text-sm text-danger dark:text-danger">
-                The employee list could not be loaded — your role may not have directory access.
-              </p>
+              <div className="space-y-1.5" role="alert">
+                <p className="text-sm text-danger">The employee list could not be loaded — your role may not have directory access.</p>
+                <Button variant="outline" size="sm" onClick={() => employees.refetch()}>Try again</Button>
+              </div>
             ) : (
               <Select value={employeeId} onValueChange={setEmployeeId}>
                 <SelectTrigger id="allocate-employee" className="w-full">

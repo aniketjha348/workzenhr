@@ -90,6 +90,8 @@ function PollsModule() {
 
       {pollsQ.isLoading ? (
         <KpiSkeleton count={3} />
+      ) : pollsQ.error ? (
+        <KpiSkeleton count={3} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
           <StatCard label="Open polls" value={stats.open} icon={ListChecks} />

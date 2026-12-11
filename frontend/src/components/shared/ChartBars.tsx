@@ -14,16 +14,17 @@ export function FunnelBars({ data, className }: { data: { stage: string; count: 
       {data.map((d, i) => (
         <div key={d.stage} className="flex items-center gap-3">
           <p className="w-20 shrink-0 text-xs font-medium text-muted-foreground sm:w-24">{statusLabel(d.stage)}</p>
-          <div className="h-6 min-w-8 flex-1 overflow-hidden rounded-md bg-muted/60">
+          <div className="h-6 min-w-8 flex-1 overflow-hidden rounded-md bg-muted/60 relative">
             <div
-              className="flex h-full min-w-8 items-center justify-end rounded-md px-2"
+              className="h-full min-w-8 rounded-md"
               style={{
                 width: `${Math.max(4, (d.count / max) * 100)}%`,
                 backgroundColor: CHART.series[i % CHART.series.length],
               }}
-            >
-              <span className="text-xs font-semibold tabular-nums text-white">{d.count}</span>
-            </div>
+            />
+            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold tabular-nums text-foreground whitespace-nowrap">
+              {d.count}
+            </span>
           </div>
         </div>
       ))}
@@ -53,13 +54,14 @@ export function HBarList({
           <p className={cn("shrink-0 truncate text-xs font-medium text-muted-foreground", labelWidth)} title={d.name}>
             {d.name}
           </p>
-          <div className="h-5 min-w-8 flex-1 overflow-hidden rounded-md bg-muted/60">
+          <div className="h-5 min-w-8 flex-1 overflow-hidden rounded-md bg-muted/60 relative">
             <div
-              className="flex h-full min-w-8 items-center justify-end rounded-md px-2"
+              className="h-full min-w-8 rounded-md"
               style={{ width: `${Math.max(4, (d.count / max) * 100)}%`, backgroundColor: color }}
-            >
-              <span className="text-xs font-semibold tabular-nums text-white">{d.count}</span>
-            </div>
+            />
+            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold tabular-nums text-foreground whitespace-nowrap">
+              {d.count}
+            </span>
           </div>
         </div>
       ))}

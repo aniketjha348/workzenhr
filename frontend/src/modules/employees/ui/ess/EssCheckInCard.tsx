@@ -80,8 +80,8 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               <p>Out {fmtTime(record.checkOut)}</p>
             </div>
             <div className="flex flex-col gap-1 text-xs">
-              {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning dark:bg-warning-subtle dark:text-warning">Late by {record.lateMinutes}m</span>}
-              {record.overtimeMinutes > 0 && <span className="rounded-full bg-success-subtle px-2 py-0.5 font-medium text-success dark:bg-success-subtle dark:text-success">Overtime {record.overtimeMinutes}m</span>}
+              {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning">Late by {record.lateMinutes}m</span>}
+              {record.overtimeMinutes > 0 && <span className="rounded-full bg-success-subtle px-2 py-0.5 font-medium text-success">Overtime {record.overtimeMinutes}m</span>}
             </div>
           </div>
         )}

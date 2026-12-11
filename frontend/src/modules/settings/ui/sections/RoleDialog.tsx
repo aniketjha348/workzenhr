@@ -75,7 +75,7 @@ export function RoleDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="custom-role-name">Role name</Label>
-              <Input id="custom-role-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Payroll Viewer" />
+              <Input id="custom-role-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Payroll Viewer" aria-describedby="custom-role-validity-hint" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="custom-role-description">Description (optional)</Label>
@@ -121,6 +121,10 @@ export function RoleDialog({
             </div>
           </div>
         </div>
+
+        <p id="custom-role-validity-hint" className={valid ? "text-xs text-muted-foreground" : "text-xs text-danger"}>
+          Name needs 2+ characters · pick at least one permission
+        </p>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

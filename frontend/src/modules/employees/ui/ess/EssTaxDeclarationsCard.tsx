@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ interface EssProofRow {
   status: string;
 }
 
-export function TaxDeclarationsCard({ employeeId }: { employeeId: string | null }) {
+export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId: string | null; enabled?: boolean }) {
   const qc = useQueryClient();
   const financialYear = currentFinancialYear();
   const [section, setSection] = useState("80C");
@@ -64,6 +65,7 @@ export function TaxDeclarationsCard({ employeeId }: { employeeId: string | null 
         `/api/v1/tenant/payroll/tax-profiles?financialYear=${encodeURIComponent(financialYear)}&scope=mine`,
         signal
       ),
+    enabled,
   });
   const proofsQ = useQuery({
     queryKey: ["ess", "tax-proofs", financialYear],
@@ -72,6 +74,7 @@ export function TaxDeclarationsCard({ employeeId }: { employeeId: string | null 
         `/api/v1/tenant/payroll/tax-profiles/proofs?financialYear=${encodeURIComponent(financialYear)}`,
         signal
       ),
+    enabled,
   });
 
   const submitMutation = useMutation({
@@ -125,9 +128,11 @@ export function TaxDeclarationsCard({ employeeId }: { employeeId: string | null 
             onRetry={() => void profileQ.refetch()}
           />
         ) : !row?.hasProfile ? (
-          <p className="text-sm text-muted-foreground">
-            No declaration captured yet — payroll will set up your tax profile, then you can submit it here.
-          </p>
+          <EmptyState
+            title="No declaration captured yet"
+            description="Payroll will set up your tax profile, then you can submit it here."
+            className="py-6"
+          />
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge value={status ?? "DRAFT"} />
@@ -157,7 +162,7 @@ export function TaxDeclarationsCard({ employeeId }: { employeeId: string | null 
               onRetry={() => void proofsQ.refetch()}
             />
           ) : proofs.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">No proofs added yet.</p>
+            <EmptyState title="No proofs added yet." className="py-6" />
           ) : (
             <ul className="divide-y">
               {proofs.map((p) => (

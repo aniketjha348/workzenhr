@@ -11,6 +11,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Copy, KeyRound, Plus, RefreshCw } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { Column } from "@/components/shared/DataTable";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -45,7 +47,7 @@ function formatInstant(value: string | null): string {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
 }
 
-function statusPill(status: string | null): { text: string; className: string } {
+export function statusPill(status: string | null): { text: string; className: string } {
   switch (status) {
     case "CONNECTED":
     case "APPLIED":
@@ -54,12 +56,12 @@ function statusPill(status: string | null): { text: string; className: string } 
     case "FAILED":
     case "ERROR":
     case "REVOKED":
-      return { text: status ?? "—", className: "bg-danger text-danger dark:text-danger" };
+      return { text: status ?? "—", className: "bg-danger/15 text-danger dark:text-danger" };
     case "UNMAPPED":
     case "DISCONNECTED":
       return { text: status, className: "bg-warning/15 text-warning dark:text-warning" };
     case "CONFLICT":
-      return { text: status, className: "bg-purple-500/15 text-purple-700 dark:text-purple-300" };
+      return { text: status, className: "bg-warning-subtle text-warning dark:text-warning" };
     default:
       return { text: status ?? "—", className: "bg-muted text-muted-foreground" };
   }
@@ -68,7 +70,7 @@ function statusPill(status: string | null): { text: string; className: string } 
 function Pill({ value }: { value: string | null }) {
   const pill = statusPill(value);
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${pill.className}`}>
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium ${pill.className}`}>
       {pill.text}
     </span>
   );
@@ -78,6 +80,10 @@ const ALL_DEVICES = "__all__";
 
 export function BiometricTab() {
   const qc = useQueryClient();
+  // G1 defence-in-depth: mirror the page gate (AttendancePage biometric tab)
+  // inside the tab so admin actions never render without the perm. The
+  // server remains authoritative.
+  const canManageDevices = hasPerm(usePermissions(), "attendance:manage_devices");
   const invalidateBiometric = useCallback(() => {
     qc.invalidateQueries({ queryKey: ["att", "biometric"] });
   }, [qc]);
@@ -262,6 +268,7 @@ export function BiometricTab() {
   }, [shownToken]);
 
   const dash = dashboard.data;
+  const dashUnavailable = dashboard.isLoading || dashboard.isError;
   const actionBusy = createDevice.isPending || createConnector.isPending || mintToken.isPending || saveMapping.isPending || importCsv.isPending;
 
   const deviceColumns = useMemo<Column<DeviceDto>[]>(() => [
@@ -283,7 +290,7 @@ export function BiometricTab() {
       render: (d) => {
         const badge = verificationBadge(d.verificationStatus);
         return (
-          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.className}`}>
+          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium ${badge.className}`}>
             {badge.text}
           </span>
         );
@@ -303,20 +310,23 @@ export function BiometricTab() {
     {
       key: "actions",
       header: "Actions",
-      render: (d) => (
-        <span className="flex flex-wrap gap-1.5">
-          <Button variant="outline" size="sm" disabled={testConnection.isPending} onClick={() => testConnection.mutate(d)}>
-            Test connection
-          </Button>
-          {d.status !== "DISABLED" && (
-            <Button variant="outline" size="sm" disabled={disableDevice.isPending} onClick={() => disableDevice.mutate(d)}>
-              Disable
+      render: (d) =>
+        canManageDevices ? (
+          <span className="flex flex-wrap gap-1.5">
+            <Button variant="outline" size="sm" disabled={testConnection.isPending} onClick={() => testConnection.mutate(d)}>
+              Test connection
             </Button>
-          )}
-        </span>
-      ),
+            {d.status !== "DISABLED" && (
+              <Button variant="outline" size="sm" disabled={disableDevice.isPending} onClick={() => disableDevice.mutate(d)}>
+                Disable
+              </Button>
+            )}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
-  ], [testConnection, disableDevice]);
+  ], [testConnection, disableDevice, canManageDevices]);
 
   const connectorColumns = useMemo<Column<ConnectorDto>[]>(() => [
     {
@@ -344,21 +354,24 @@ export function BiometricTab() {
     {
       key: "actions",
       header: "Actions",
-      render: (c) => (
-        <span className="flex flex-wrap gap-1.5">
-          <Button variant="outline" size="sm" disabled={mintToken.isPending || c.status === "REVOKED"} onClick={() => mintToken.mutate({ connector: c, rotate: c.hasToken })}>
-            <KeyRound className="mr-1 h-3.5 w-3.5" />
-            {c.hasToken ? "Rotate token" : "Mint token"}
-          </Button>
-          {c.status !== "REVOKED" && (
-            <Button variant="outline" size="sm" disabled={revokeConnector.isPending} onClick={() => revokeConnector.mutate(c)}>
-              Revoke
+      render: (c) =>
+        canManageDevices ? (
+          <span className="flex flex-wrap gap-1.5">
+            <Button variant="outline" size="sm" disabled={mintToken.isPending || c.status === "REVOKED"} onClick={() => mintToken.mutate({ connector: c, rotate: c.hasToken })}>
+              <KeyRound className="mr-1 h-3.5 w-3.5" />
+              {c.hasToken ? "Rotate token" : "Mint token"}
             </Button>
-          )}
-        </span>
-      ),
+            {c.status !== "REVOKED" && (
+              <Button variant="outline" size="sm" disabled={revokeConnector.isPending} onClick={() => revokeConnector.mutate(c)}>
+                Revoke
+              </Button>
+            )}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
-  ], [mintToken, revokeConnector]);
+  ], [mintToken, revokeConnector, canManageDevices]);
 
   const mappingColumns = useMemo<Column<MappingDto>[]>(() => [
     {
@@ -384,13 +397,15 @@ export function BiometricTab() {
       render: (m) =>
         m.validTo ? (
           <span className="text-xs text-muted-foreground">Closed {formatInstant(m.validTo)}</span>
-        ) : (
+        ) : canManageDevices ? (
           <Button variant="outline" size="sm" disabled={removeMapping.isPending} onClick={() => removeMapping.mutate(m)}>
             Remove
           </Button>
+        ) : (
+          <span className="text-muted-foreground">—</span>
         ),
     },
-  ], [removeMapping]);
+  ], [removeMapping, canManageDevices]);
 
   const eventColumns = useMemo<Column<AttendanceEventDto>[]>(() => [
     {
@@ -415,13 +430,16 @@ export function BiometricTab() {
     {
       key: "actions",
       header: "Actions",
-      render: (e) => (
-        <Button variant="outline" size="sm" disabled={reprocess.isPending} onClick={() => reprocess.mutate(e)}>
-          <RefreshCw className="mr-1 h-3.5 w-3.5" /> Reprocess
-        </Button>
-      ),
+      render: (e) =>
+        canManageDevices ? (
+          <Button variant="outline" size="sm" disabled={reprocess.isPending} onClick={() => reprocess.mutate(e)}>
+            <RefreshCw className="mr-1 h-3.5 w-3.5" /> Reprocess
+          </Button>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
-  ], [reprocess]);
+  ], [reprocess, canManageDevices]);
 
   const handleRetry = useCallback(() => {
     void dashboard.refetch();
@@ -436,25 +454,33 @@ export function BiometricTab() {
           Physical terminals feed this workspace through a LAN connector. Punch logs only — no biometric templates are stored.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setConnectorDialogOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" /> Add connector
+          <Button variant="outline" onClick={handleRetry}>
+            <RefreshCw className="mr-1.5 h-4 w-4" /> Refresh
           </Button>
-          <Button onClick={() => setDeviceDialogOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" /> Register device
-          </Button>
+          {canManageDevices && (
+            <>
+              <Button variant="outline" onClick={() => setConnectorDialogOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" /> Add connector
+              </Button>
+              <Button onClick={() => setDeviceDialogOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" /> Register device
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatChip label="Devices" value={dash?.totalDevices ?? "—"} hint={`${dash?.connectedDevices ?? 0} connected now`} dot="#10b981" />
-        <StatChip label="Needs attention" value={dash?.attentionDevices ?? "—"} hint="error or stale devices" dot="#f59e0b" />
-        <StatChip label="Last sync" value={formatInstant(dash?.lastSyncAt ?? null)} hint={`${dash?.totalConnectors ?? 0} connector(s)`} />
-        <StatChip label="Events to review" value={dash?.pendingEvents ?? "—"} hint={`${dash?.unmappedEvents ?? 0} unmapped · ${dash?.conflictEvents ?? 0} conflict`} dot="#ef4444" />
+        <StatChip label="Devices" value={dash?.totalDevices ?? "—"} hint={dashUnavailable ? "—" : `${dash?.connectedDevices ?? 0} connected now`} dot="var(--success)" />
+        <StatChip label="Needs attention" value={dash?.attentionDevices ?? "—"} hint="error or stale devices" dot="var(--warning)" />
+        <StatChip label="Last sync" value={formatInstant(dash?.lastSyncAt ?? null)} hint={dashUnavailable ? "—" : `${dash?.totalConnectors ?? 0} connector(s)`} />
+        <StatChip label="Events to review" value={dash?.pendingEvents ?? "—"} hint={dashUnavailable ? "—" : `${dash?.unmappedEvents ?? 0} unmapped · ${dash?.conflictEvents ?? 0} conflict`} dot="var(--danger)" />
       </div>
+      {dashboard.isError && <p className="text-xs text-danger dark:text-danger">Couldn't load dashboard stats.</p>}
 
       <section className="space-y-3">
         <h3 className="text-sm font-semibold">Devices</h3>
-        {deviceRows.length === 0 && !devices.isLoading ? (
+        {deviceRows.length === 0 && !devices.isLoading && !devices.isError ? (
           <EmptyState
             title="No biometric devices registered"
             description="Register a terminal, create a connector on the office LAN, mint its token, then link the two."
@@ -475,7 +501,7 @@ export function BiometricTab() {
 
       <section className="space-y-3">
         <h3 className="text-sm font-semibold">Connectors</h3>
-        {connectorRows.length === 0 && !connectors.isLoading ? (
+        {connectorRows.length === 0 && !connectors.isLoading && !connectors.isError ? (
           <EmptyState title="No connectors yet" description="A connector is the small service that polls/pushes device logs to Workzen HR over HTTPS." />
         ) : (
           <DataTable
@@ -507,9 +533,11 @@ export function BiometricTab() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" onClick={() => setMappingDialogOpen(true)} disabled={deviceRows.length === 0}>
-              <Plus className="mr-1.5 h-4 w-4" /> Map employee / import CSV
-            </Button>
+            {canManageDevices && (
+              <Button variant="outline" size="sm" onClick={() => setMappingDialogOpen(true)} disabled={deviceRows.length === 0}>
+                <Plus className="mr-1.5 h-4 w-4" /> Map employee / import CSV
+              </Button>
+            )}
           </div>
         </div>
         <DataTable
@@ -563,6 +591,7 @@ export function BiometricTab() {
         onOpenChange={setDeviceDialogOpen}
         models={modelRows}
         connectors={connectorRows}
+        modelsUnavailable={models.isError}
         loading={createDevice.isPending}
         onSave={(form) => createDevice.mutate(form)}
       />
@@ -572,6 +601,7 @@ export function BiometricTab() {
         onOpenChange={setMappingDialogOpen}
         devices={deviceRows}
         employees={employeeRows}
+        employeesUnavailable={employees.isError}
         loading={actionBusy}
         onSave={(form) => saveMapping.mutate(form)}
         onImportCsv={(deviceId, rows) => importCsv.mutate({ deviceId, rows })}

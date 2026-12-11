@@ -55,11 +55,11 @@ export function SalaryBankSection({ form, set }: { form: FormState; set: FormFie
           <Input id="emp-pf-number" maxLength={30} spellCheck={false} autoComplete="off" value={form.pfNumber} onChange={(e) => set("pfNumber", e.target.value)} placeholder="MH/BAN/12345/000/0000123" />
         </Field>
         <div className="flex items-center gap-2 pt-1 sm:col-span-2">
-          <Switch id="emp-eps" checked={form.epsEligible} onCheckedChange={(v) => set("epsEligible", v)} />
+          <Switch id="emp-eps" checked={form.epsEligible} onCheckedChange={(v) => set("epsEligible", v)} aria-label="EPS member (pension share of employer PF)" />
           <Label htmlFor="emp-eps">EPS member (pension share of employer PF)</Label>
         </div>
         <div className="flex items-center gap-2 pt-1 sm:col-span-2">
-          <Switch id="emp-pf-exempt" checked={form.pfExempt} onCheckedChange={(v) => set("pfExempt", v)} />
+          <Switch id="emp-pf-exempt" checked={form.pfExempt} onCheckedChange={(v) => set("pfExempt", v)} aria-label="PF exempt (trust) — excluded from ECR" />
           <Label htmlFor="emp-pf-exempt">PF exempt (trust) — excluded from ECR</Label>
         </div>
         <Field label="Emergency contact name" controlId="emp-emergency-contact-name">
@@ -73,7 +73,7 @@ export function SalaryBankSection({ form, set }: { form: FormState; set: FormFie
   );
 }
 
-export function LoginSection({ form, set }: { form: FormState; set: FormFieldSetter }) {
+export function LoginSection({ form, set, errors }: { form: FormState; set: FormFieldSetter; errors?: Record<string, string> }) {
   return (
     <Section title="Workspace login" description="Optionally give this person access to the workspace.">
       <div className="space-y-3 rounded-lg border p-3">
@@ -100,19 +100,19 @@ export function LoginSection({ form, set }: { form: FormState; set: FormFieldSet
                 </Select>
               )}
             </Field>
-            <Field label="Password" controlId="emp-login-password">
-              <div className="flex gap-2">
+            <div className="flex items-start gap-2">
+              <Field label="Password" error={errors?.loginPassword} controlId="emp-login-password" className="min-w-0 flex-1">
                 <Input id="emp-login-password" type="password" autoComplete="new-password" spellCheck={false} value={form.loginPassword} onChange={(e) => set("loginPassword", e.target.value)} placeholder="Min 8 chars, letters + numbers" />
-                <button
-                  type="button"
-                  onClick={() => set("loginPassword", generatePassword())}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-medium hover:bg-muted"
-                  title="Auto-generate a strong password"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> Generate
-                </button>
-              </div>
-            </Field>
+              </Field>
+              <button
+                type="button"
+                onClick={() => set("loginPassword", generatePassword())}
+                className="mt-6 inline-flex h-9 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-medium hover:bg-muted"
+                title="Auto-generate a strong password"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Generate
+              </button>
+            </div>
           </div>
         )}
       </div>

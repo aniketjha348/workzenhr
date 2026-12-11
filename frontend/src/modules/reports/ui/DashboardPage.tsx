@@ -10,6 +10,7 @@ import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SetupChecklist, type OnboardingItem } from "@/modules/lifecycle/ui/SetupChecklist";
 import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
@@ -24,7 +25,8 @@ import { DashboardKpis } from "./DashboardKpis";
 import { LeaveSummaryCard } from "./LeaveSummaryCard";
 import { PendingLeavesCard } from "./PendingLeavesCard";
 import { WhosOutCard } from "./WhosOutCard";
-import type { OverviewDTO } from "./DashboardShared";
+import { ChartFallback } from "./DashboardShared";
+import { useOverviewPolling } from "@/hooks/use-overview-polling";
 
 function greetingForHour(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -37,6 +39,7 @@ export default function DashboardPage() {
   const permissions = usePermissions();
   const isOwner = session?.user.role === "OWNER";
   const canApproveLeave = hasPerm(permissions, "leave:approve");
+  const canViewLeave = hasPerm(permissions, "leave:read_all");
   const canViewRecruitment = hasPerm(permissions, "recruitment:read");
 
   // Same permission/feature-filtered list as the topbar Create menu.
@@ -54,11 +57,9 @@ export default function DashboardPage() {
     }
   });
 
-  const overview = useQuery({
-    queryKey: ["tenant", "overview"],
-    queryFn: () => api.get<OverviewDTO>("/api/v1/tenant/overview"),
-    enabled: hasPerm(permissions, "employees:read"),
-  });
+  // Overview query + visibility-gated polling now live in the hook (B2);
+  // queryKey/fetcher/enabled gate identical to the former inline query.
+  const overview = useOverviewPolling({ enabled: hasPerm(permissions, "employees:read") });
   const onboarding = useQuery({
     queryKey: ["tenant", "onboarding"],
     queryFn: () => api.get<{ items: OnboardingItem[]; done: number; total: number }>("/api/v1/tenant/onboarding"),
@@ -68,6 +69,10 @@ export default function DashboardPage() {
   const handleRetry = useCallback(() => {
     void refetchOverview();
   }, [refetchOverview]);
+  const refetchOnboarding = onboarding.refetch;
+  const handleOnboardingRetry = useCallback(() => {
+    void refetchOnboarding();
+  }, [refetchOnboarding]);
 
   if (!hasPerm(permissions, "employees:read")) {
     return (
@@ -101,7 +106,7 @@ export default function DashboardPage() {
           <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             {greetingForHour(now.getHours())} · {todayLabel}
           </p>
-          <h1 className="mt-1.5 text-[22px] font-semibold leading-7 tracking-tight">
+          <h1 className="mt-1.5 text-title font-semibold leading-7 tracking-tight">
             Hello, {firstName}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -123,6 +128,13 @@ export default function DashboardPage() {
           </div>
         )}
       </header>
+
+      {isOwner && !checklistDismissed && onboarding.isError && (
+        <InlineErrorMessage message={onboarding.error.message} onRetry={handleOnboardingRetry} />
+      )}
+      {isOwner && !checklistDismissed && onboarding.isLoading && (
+        <Skeleton className="h-28 w-full rounded-lg" aria-label="Loading setup checklist" />
+      )}
 
       {isOwner && onboarding.data && !checklistDismissed && (
         <SetupChecklist
@@ -152,15 +164,15 @@ export default function DashboardPage() {
             ) : null
           }
         />
-        {loading ? <KpiSkeleton count={6} /> : <DashboardKpis data={data} canViewRecruitment={canViewRecruitment} />}
+        {loading ? <KpiSkeleton count={6} /> : <DashboardKpis data={data} canViewRecruitment={canViewRecruitment} canViewLeave={canViewLeave} />}
       </section>
 
       <section className="space-y-3">
         <SectionHeading title="Workforce insights" />
         {loading ? (
           <div className="grid gap-4 lg:grid-cols-3">
-            <ChartCard title="Attendance trend" className="lg:col-span-2"><div /></ChartCard>
-            <ChartCard title="People by department"><div /></ChartCard>
+            <ChartCard title="Attendance trend" className="lg:col-span-2"><ChartFallback /></ChartCard>
+            <ChartCard title="People by department"><ChartFallback /></ChartCard>
           </div>
         ) : (
           <DashboardCharts data={data} />
@@ -172,12 +184,12 @@ export default function DashboardPage() {
         {loading ? (
           <div className="grid gap-4 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <Card key={i}><CardContent className="p-5"><div className="h-36" /></CardContent></Card>
+              <Card key={i} className="shadow-xs"><CardContent className="p-5"><ChartFallback className="h-36" /></CardContent></Card>
             ))}
           </div>
         ) : (
           <div className="grid gap-4 lg:grid-cols-3">
-            <PendingLeavesCard canApprove={canApproveLeave} requests={data.pendingLeaveRequests} />
+            <PendingLeavesCard canApprove={canApproveLeave} canViewLeave={canViewLeave} requests={data.pendingLeaveRequests} />
             <WhosOutCard whosOut={data.whosOut} whosOutTotal={data.whosOutTotal} upcomingHolidays={data.upcomingHolidays} />
             <CelebrationsCard data={data} />
           </div>
@@ -188,18 +200,25 @@ export default function DashboardPage() {
         <SectionHeading title="Attendance & leave" />
         {loading ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card><CardContent className="p-5"><div className="h-36" /></CardContent></Card>
-            <Card><CardContent className="p-5"><div className="h-36" /></CardContent></Card>
+            <Card className="shadow-xs"><CardContent className="p-5"><ChartFallback className="h-36" /></CardContent></Card>
+            <Card className="shadow-xs"><CardContent className="p-5"><ChartFallback className="h-36" /></CardContent></Card>
           </div>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <AttendanceTodayCard kpis={data.kpis} />
-            <LeaveSummaryCard requests={data.pendingLeaveRequests} />
+            <LeaveSummaryCard requests={data.pendingLeaveRequests} canViewLeave={canViewLeave} />
           </div>
         )}
       </section>
 
-      {loading ? null : <DashboardActivity data={data} canViewRecruitment={canViewRecruitment} />}
+      {loading ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card className="shadow-xs"><CardContent className="p-5"><ChartFallback className="h-36" /></CardContent></Card>
+            <Card className="shadow-xs"><CardContent className="p-5"><ChartFallback className="h-36" /></CardContent></Card>
+          </div>
+        ) : (
+          <DashboardActivity data={data} canViewRecruitment={canViewRecruitment} />
+        )}
     </div>
   );
 }

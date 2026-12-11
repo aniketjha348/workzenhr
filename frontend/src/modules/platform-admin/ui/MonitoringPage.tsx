@@ -2,7 +2,7 @@
 
 // Platform monitoring — service health, per-tenant resource usage, recent API
 // errors and the demo-request inbox.
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Clock, Database, Globe2, HardDrive, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 
 interface MonitoringPayload {
   health: {
@@ -69,26 +70,6 @@ function fmtUptime(seconds: number): string {
   return `${h}h ${m}m`;
 }
 
-// Tier-A module columns: renders capture only module-stable refs
-// (StatusBadge, fmtBytes) — no component closures.
-const USAGE_COLUMNS: Column<MonitoringPayload["tenantUsage"][number]>[] = [
-  {
-    key: "name",
-    header: "Organization",
-    render: (t) => (
-      <div className="min-w-0">
-        <p className="truncate font-medium">{t.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{t.slug}.workzenhr.example</p>
-      </div>
-    ),
-  },
-  { key: "status", header: "Status", render: (t) => <StatusBadge value={t.status} /> },
-  { key: "employees", header: "Employees", render: (t) => <span className="tabular-nums">{t.employees}</span>, className: "tabular-nums" },
-  { key: "users", header: "Users", render: (t) => <span className="tabular-nums">{t.users}</span>, className: "tabular-nums" },
-  { key: "attendanceRecords", header: "Attendance rows", render: (t) => <span className="tabular-nums">{t.attendanceRecords.toLocaleString("en-IN")}</span>, className: "tabular-nums" },
-  { key: "storageBytes", header: "Storage", render: (t) => fmtBytes(t.storageBytes) },
-];
-
 const EMPTY_TENANT_USAGE: MonitoringPayload["tenantUsage"] = [];
 
 function tenantUsageRowKey(t: MonitoringPayload["tenantUsage"][number]) {
@@ -105,6 +86,27 @@ export default function MonitoringPage() {
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
+  const baseDomain = useTenantBaseDomain();
+  const usageColumns = useMemo<Column<MonitoringPayload["tenantUsage"][number]>[]>(
+    () => [
+      {
+        key: "name",
+        header: "Organization",
+        render: (t) => (
+          <div className="min-w-0">
+            <p className="truncate font-medium">{t.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</p>
+          </div>
+        ),
+      },
+      { key: "status", header: "Status", render: (t) => <StatusBadge value={t.status} /> },
+      { key: "employees", header: "Employees", render: (t) => <span className="tabular-nums">{t.employees}</span>, className: "tabular-nums" },
+      { key: "users", header: "Users", render: (t) => <span className="tabular-nums">{t.users}</span>, className: "tabular-nums" },
+      { key: "attendanceRecords", header: "Attendance rows", render: (t) => <span className="tabular-nums">{t.attendanceRecords.toLocaleString("en-IN")}</span>, className: "tabular-nums" },
+      { key: "storageBytes", header: "Storage", render: (t) => fmtBytes(t.storageBytes) },
+    ],
+    [baseDomain],
+  );
 
   const demoStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
@@ -118,6 +120,18 @@ export default function MonitoringPage() {
   });
 
   const health = data?.health;
+
+  if (error && !data) {
+    return (
+      <>
+        <PageHeader
+          title="Monitoring"
+          description="Live platform health, tenant resource usage and the demo-request pipeline."
+        />
+        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -146,7 +160,7 @@ export default function MonitoringPage() {
         <div className="lg:col-span-2">
           <p className="mb-2 text-sm font-medium">Tenant usage</p>
           <DataTable<MonitoringPayload["tenantUsage"][number]>
-            columns={USAGE_COLUMNS}
+            columns={usageColumns}
             rows={data?.tenantUsage ?? EMPTY_TENANT_USAGE}
             loading={isLoading}
             rowKey={tenantUsageRowKey}

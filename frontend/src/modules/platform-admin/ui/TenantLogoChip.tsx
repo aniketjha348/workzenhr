@@ -1,0 +1,33 @@
+import { brandOnLight } from "@/shared/utils/brand-color";
+
+/**
+ * Chip background darkened (via the shared brandOnLight helper) until white
+ * initials on it reach WCAG AA (>=4.5:1) — pale tenant colours and the
+ * `#059669` fallback (CR 3.77 raw) included (P7).
+ */
+export function tenantLogoChipBackground(brandColor: string): string {
+  return brandOnLight(brandColor || "#059669") ?? (brandColor || "#059669");
+}
+
+/** Small square logo chip in the tenant's brand color (deduped, P7). */
+export function TenantLogoChip({
+  logoText,
+  name,
+  brandColor,
+  className = "h-8 w-8 rounded-md text-xs",
+}: {
+  logoText: string | null;
+  name: string;
+  brandColor: string;
+  className?: string;
+}) {
+  const label = logoText || name.slice(0, 2).toUpperCase();
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center font-bold text-white ${className}`}
+      style={{ backgroundColor: tenantLogoChipBackground(brandColor) }}
+    >
+      {label}
+    </span>
+  );
+}

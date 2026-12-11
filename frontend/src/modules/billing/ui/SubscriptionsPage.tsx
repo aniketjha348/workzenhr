@@ -225,9 +225,8 @@ export default function SubscriptionsPage() {
         title="Renew subscription?"
         description={
           renewed
-            ? `Extends ${renewed.tenantName}'s period from ${fmtDate(renewed.currentPeriodEnd)} to ${format(
-                addMonths(new Date(renewed.currentPeriodEnd), renewed.billingCycle === "YEARLY" ? 12 : 1),
-                "d MMM yyyy"
+            ? `Extends ${renewed.tenantName}'s period from ${fmtDate(renewed.currentPeriodEnd)} to ${fmtDate(
+                addMonths(new Date(renewed.currentPeriodEnd), renewed.billingCycle === "YEARLY" ? 12 : 1).toISOString().split("T")[0]
               )} and records the renewal invoice at the subscription's snapshot terms. (In production this needs a verified gateway payment and will refuse until then; the console driver only records paid invoices outside production.)`
             : undefined
         }

@@ -27,7 +27,7 @@ function CycleCard({ cycle: c }: { cycle: PerformanceOverview["cycles"][number] 
     <Card className="shadow-xs">
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between">
-          <p className="font-semibold">{c.cycleName}</p>
+          <h3 className="font-semibold">{c.cycleName}</h3>
           <Badge variant="secondary">{c.total} reviews</Badge>
         </div>
         <div>
@@ -35,7 +35,7 @@ function CycleCard({ cycle: c }: { cycle: PerformanceOverview["cycles"][number] 
             <span className="text-muted-foreground">Submitted</span>
             <span className="font-medium tabular-nums">{c.submitted}/{c.total} · {pct}%</span>
           </div>
-          <Progress value={pct} className="h-2" />
+          <Progress value={pct} aria-label={`Reviews submitted for ${c.cycleName}: ${c.submitted} of ${c.total}`} className="h-2" />
         </div>
         <p className="text-xs text-muted-foreground">{c.acknowledged} acknowledged by employees</p>
       </CardContent>
@@ -84,7 +84,7 @@ export function CyclesTab() {
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <Target className="h-4 w-4 text-primary" />
-              <p className="text-sm font-semibold">My goals</p>
+              <h3 className="text-sm font-semibold">My goals</h3>
             </div>
             {data.myGoals.length === 0 ? (
               <p className="py-4 text-sm text-muted-foreground">No goals assigned to you yet.</p>
@@ -107,7 +107,7 @@ export function CyclesTab() {
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <Award className="h-4 w-4 text-primary" />
-              <p className="text-sm font-semibold">My reviews</p>
+              <h3 className="text-sm font-semibold">My reviews</h3>
             </div>
             {data.myReviews.length === 0 ? (
               <p className="py-4 text-sm text-muted-foreground">No reviews about you yet.</p>

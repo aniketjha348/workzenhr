@@ -113,6 +113,15 @@ export default function OrganizationPage() {
         description="Departments, designations, teams, locations and the reporting structure."
       />
 
+      {employees.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Couldn&apos;t load employees for the pickers.{" "}
+          <button type="button" className="underline" onClick={() => void employees.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+
       {org.isError ? (
         <InlineErrorMessage message={org.error.message} onRetry={handleRetry} />
       ) : (
@@ -127,6 +136,7 @@ export default function OrganizationPage() {
           canWrite={canWrite}
           designationColumns={designationColumns}
           canOpenProfile={canListEmployees}
+          canReadEmployees={canListEmployees}
           onAddDepartment={() => setDeptDialog({ open: true, initial: null })}
           onEditDepartment={(d) => setDeptDialog({ open: true, initial: d })}
           onDeleteDepartment={(d) => setDeleteTarget({ kind: "departments", id: d.id, name: d.name })}

@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -71,7 +72,7 @@ export function LeaveApprovalsTab() {
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
   const [historyStatus, setHistoryStatus] = useState("ALL");
 
-  const { data: pending, isLoading: pendingLoading } = useQuery({
+  const { data: pending, isLoading: pendingLoading, isError: pendingIsError, error: pendingError, refetch: refetchPending } = useQuery({
     queryKey: ["leave", "requests", "all", "PENDING"],
     queryFn: () =>
       api.get<ListResponse<LeaveRequestDTO>>("/api/v1/tenant/leave/requests?scope=all&status=PENDING&pageSize=50"),
@@ -142,6 +143,9 @@ export function LeaveApprovalsTab() {
   const handleRetry = useCallback(() => {
     void refetchHistory();
   }, [refetchHistory]);
+  const handleRetryPending = useCallback(() => {
+    void refetchPending();
+  }, [refetchPending]);
 
   return (
     <div className="space-y-6">
@@ -153,7 +157,7 @@ export function LeaveApprovalsTab() {
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-primary"
+                  className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                   checked={allSelected}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(pendingRows.map((r) => r.id)))}
                 />
@@ -178,6 +182,8 @@ export function LeaveApprovalsTab() {
               <div key={i} className="h-24 animate-pulse rounded-lg border bg-muted/30" />
             ))}
           </div>
+        ) : pendingIsError ? (
+          <InlineErrorMessage message={pendingError?.message ?? "Couldn't load pending leave requests."} onRetry={handleRetryPending} />
         ) : pendingRows.length === 0 ? (
           <EmptyState title="Queue is clear" description="Pending leave requests from across the workspace appear here." />
         ) : (
@@ -185,10 +191,10 @@ export function LeaveApprovalsTab() {
             {pendingRows.map((r) => (
               <div key={r.id} className="rounded-lg border border-warning/30 bg-card p-4 shadow-xs dark:border-warning/30">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <label className="-m-2 flex cursor-pointer items-center gap-3 p-2">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-primary"
+                      className="h-4 w-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       checked={selected.has(r.id)}
                       onChange={() => toggleSelected(r.id)}
                       aria-label={`Select ${r.employeeName}'s leave request`}
@@ -204,7 +210,7 @@ export function LeaveApprovalsTab() {
                         {r.startDate !== r.endDate && <> – {fmtDate(r.endDate)}</>} · {leaveDaysLabel(r.days)} · applied {timeAgo(r.createdAt)}
                       </p>
                     </div>
-                  </div>
+                  </label>
                   <div className="flex gap-2">
                     <Button size="sm" onClick={() => setReview({ action: "approve", request: r })}>
                       <Check className="mr-1 h-3.5 w-3.5" /> Approve

@@ -84,7 +84,7 @@ function headFromCatalog(
   };
 }
 
-export function FbpCard({ employeeId }: { employeeId: string | null }) {
+export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: string | null; employeeIdKnown?: boolean }) {
   const qc = useQueryClient();
   const permissions = usePermissions();
   const canReadPlans = hasPerm(permissions, "payroll:read_all");
@@ -275,10 +275,20 @@ export function FbpCard({ employeeId }: { employeeId: string | null }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        {employeeId && proofsQ.isError && (
+          <InlineErrorMessage
+            message={proofsQ.error instanceof Error ? proofsQ.error.message : "Could not load your proofs."}
+            onRetry={() => void proofsQ.refetch()}
+          />
+        )}
         {!employeeId ? (
-          <p className="text-sm text-muted-foreground">
-            Your FBP choices appear here once your account is linked to an employee profile.
-          </p>
+          employeeIdKnown ? (
+            <p className="text-sm text-muted-foreground">
+              Your FBP choices appear here once your account is linked to an employee profile.
+            </p>
+          ) : (
+            <Skeleton className="h-24 w-full" />
+          )
         ) : allocationsQ.isLoading ||
           (planOptions.length === 0 &&
             // Wait for the session catalog too: with zero allocations the
@@ -332,6 +342,7 @@ export function FbpCard({ employeeId }: { employeeId: string | null }) {
                 heads={heads}
                 allocationByComponent={allocationByComponent}
                 listedProofByComponent={listedProofByComponent}
+                proofsUnavailable={proofsQ.isError}
                 onSaved={() => {
                   void qc.invalidateQueries({ queryKey: ["ess", "fbp-allocations"] });
                 }}
@@ -350,6 +361,7 @@ function FbpHeadsEditor({
   heads,
   allocationByComponent,
   listedProofByComponent,
+  proofsUnavailable = false,
   onSaved,
 }: {
   planId: string;
@@ -357,6 +369,7 @@ function FbpHeadsEditor({
   heads: EssFbpHead[];
   allocationByComponent: Map<string, EmployeeFbpAllocationDTO>;
   listedProofByComponent: Map<string, FbpProofDTO>;
+  proofsUnavailable?: boolean;
   onSaved: () => void;
 }) {
   // Seeded from the saved rows; the parent remounts this editor (key change)
@@ -446,7 +459,7 @@ function FbpHeadsEditor({
                   : "Payroll applies the plan limit when it validates your choice."}
               </p>
               {warning && (
-                <p className="mt-0.5 text-xs text-warning dark:text-warning">{warning}</p>
+                <p id={`${inputId}-warning`} aria-live="polite" className="mt-0.5 text-xs text-warning">{warning}</p>
               )}
             </div>
             <Input
@@ -459,16 +472,19 @@ function FbpHeadsEditor({
               }
               placeholder="0"
               aria-label={`${head.label} monthly amount`}
+              aria-describedby={warning ? `${inputId}-warning` : undefined}
+              aria-invalid={warning ? true : undefined}
             />
             <Button
               size="sm"
+              aria-label={`Save ${head.label}`}
               disabled={!canSave}
               onClick={() => saveMutation.mutate({ componentId: head.componentId, monthlyAmount: num })}
             >
               {savingThis ? "Saving…" : "Save"}
             </Button>
           </div>
-          {proofRequired && (
+          {proofRequired && !proofsUnavailable && (
             <EssFbpProofRow
               headLabel={head.label}
               allocation={allocation}
@@ -580,7 +596,7 @@ function EssFbpProofRow({
         {status ? (
           <FbpProofStatusBadge status={status} />
         ) : (
-          <span className="rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <span className="rounded-full border px-2 py-0.5 text-2xs font-medium text-muted-foreground">
             {categoryKnown ? "Proof required" : "Expense proof"}
           </span>
         )}
@@ -597,7 +613,7 @@ function EssFbpProofRow({
       </div>
 
       {rejected && (
-        <p className="text-xs text-danger dark:text-danger">
+        <p id={`${inputId}-rejected`} className="text-xs text-danger">
           Rejected{info?.reviewNote ? `: ${info.reviewNote}` : ""} — correct the amount and
           resubmit your proof.
         </p>
@@ -617,10 +633,12 @@ function EssFbpProofRow({
               onChange={(e) => setClaimedRaw(e.target.value)}
               placeholder={allocated != null && allocated > 0 ? String(allocated) : "Claimed amount (₹)"}
               aria-label={`${headLabel} claimed amount`}
+              aria-describedby={[capWarning ? `${inputId}-cap-warning` : null, rejected ? `${inputId}-rejected` : null].filter(Boolean).join(" ") || undefined}
+              aria-invalid={capWarning ? true : undefined}
               className="h-9 bg-card"
             />
             {capWarning && (
-              <p className="mt-1 text-xs text-warning dark:text-warning">{capWarning}</p>
+              <p id={`${inputId}-cap-warning`} aria-live="polite" className="mt-1 text-xs text-warning">{capWarning}</p>
             )}
           </div>
           <Button

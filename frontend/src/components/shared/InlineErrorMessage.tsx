@@ -13,6 +13,7 @@ export const InlineErrorMessage = memo(function InlineErrorMessage({ message, on
   return (
     <div role="alert">
       <EmptyState
+        live="off"
         title="Something went wrong"
         description={message}
         action={onRetry && <Button variant="outline" onClick={onRetry}>Try again</Button>}

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
 
 import { cn } from "@/shared/utils/cn"
 
@@ -40,19 +41,74 @@ function Button({
   variant,
   size,
   asChild = false,
+  loading = false,
+  disabled,
+  children,
+  "aria-busy": ariaBusy,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /**
+     * Async loading state: disables the button, sets `aria-busy`, and shows
+     * a centred spinner without changing the button's width (the label stays
+     * in layout, visually hidden). Composes with `asChild={false}` only —
+     * with `asChild` + `loading` a real <button> is rendered instead of the
+     * Slot child (keeping only the child's content), because a link cannot
+     * carry disabled/aria-busy semantics.
+     */
+    loading?: boolean
   }) {
-  const Comp = asChild ? Slot : "button"
+  const Comp = asChild && !loading ? Slot : "button"
+
+  // With asChild + loading we render a real <button> instead of the Slot
+  // child (see above), so drop the interactive child element itself and
+  // keep only its content — nesting the link/button inside this disabled
+  // control would leave a focusable, interactive descendant behind.
+  const loadingContent =
+    asChild && React.isValidElement(children)
+      ? (children.props as { children?: React.ReactNode }).children
+      : children
 
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      data-loading={loading || undefined}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        loading && "relative"
+      )}
       {...props}
-    />
+      disabled={disabled || loading || undefined}
+      aria-busy={loading ? true : ariaBusy}
+    >
+      {loading ? (
+        <>
+          {/* Absolutely-positioned wrapper (not a direct <svg> child) so the
+              spinner neither widens the button nor trips the size variants'
+              has-[>svg] padding rules. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
+            <Loader2 className="size-4 animate-spin" />
+          </span>
+          <span className="sr-only">Loading…</span>
+          {/* Layout copy: reserves the label's width while visually hidden.
+              visibility:hidden also removes it from the accessible name, so
+              it is aria-hidden explicitly and repeated for AT below. */}
+          <span aria-hidden="true" className="invisible">
+            {loadingContent}
+          </span>
+          {/* Accessible copy of the label, after "Loading…", so the
+              button's accessible name stays e.g. "Loading… Save" instead of
+              collapsing to just "Loading…". */}
+          <span className="sr-only">{loadingContent}</span>
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 

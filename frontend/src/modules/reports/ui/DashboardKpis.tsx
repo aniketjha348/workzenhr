@@ -40,7 +40,7 @@ function Tile({
       <p className="truncate text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         {label}
       </p>
-      <p className="text-[1.65rem] font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
+      <p className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
       <p className="mt-auto truncate text-2xs text-muted-foreground">{hint}</p>
       {footer}
     </div>
@@ -59,7 +59,7 @@ function Tile({
   );
 }
 
-export function DashboardKpis({ data, canViewRecruitment }: { data: OverviewDTO; canViewRecruitment: boolean }) {
+export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data: OverviewDTO; canViewRecruitment: boolean; canViewLeave: boolean }) {
   const k = data.kpis;
   const attendanceRate = share(k.presentToday, k.totalEmployees);
   const absenceRate = share(k.absentToday, k.totalEmployees);
@@ -75,7 +75,7 @@ export function DashboardKpis({ data, canViewRecruitment }: { data: OverviewDTO;
           hint={`${attendanceRate}% of ${k.totalEmployees}`}
           footer={
             <div className="text-success">
-              <MomentumSparkline values={presentTrend} width={200} height={24} label="Present headcount, last 14 days" />
+              <MomentumSparkline values={presentTrend} height={24} label="Present headcount, last 14 days" />
             </div>
           }
         />
@@ -86,21 +86,28 @@ export function DashboardKpis({ data, canViewRecruitment }: { data: OverviewDTO;
           value={k.absentToday}
           hint="unmarked / no-show"
           footer={
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div
+              role="meter"
+              aria-valuenow={absenceRate}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Absence rate: ${absenceRate}%`}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+            >
               <div className="h-full rounded-full bg-danger/70" style={{ width: `${Math.min(absenceRate, 100)}%` }} />
             </div>
           }
         />
         <Tile
           label="Approvals pending"
-          value={k.pendingApprovals}
-          hint={k.pendingApprovals > 0 ? "awaiting decision" : "all caught up"}
-          onClick={() => navigate("/app/leave")}
+          value={canViewLeave ? k.pendingApprovals : "—"}
+          hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
+          onClick={canViewLeave ? () => navigate("/app/leave") : undefined}
         />
         <Tile
           label="Open positions"
-          value={k.openPositions}
-          hint="active requisitions"
+          value={canViewRecruitment ? k.openPositions : "—"}
+          hint={canViewRecruitment ? "active requisitions" : "requires recruitment:read"}
           onClick={canViewRecruitment ? () => navigate("/app/recruitment") : undefined}
         />
       </div>

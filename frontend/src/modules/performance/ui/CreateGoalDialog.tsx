@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,6 +68,8 @@ export function CreateGoalDialog({
   });
 
   const valid = form.title.trim().length >= 3 && form.metric.trim().length >= 1 && Number(form.targetValue) > 0;
+  const titleInvalid = form.title.trim().length > 0 && form.title.trim().length < 3;
+  const targetInvalid = form.targetValue.trim() !== "" && !(Number(form.targetValue) > 0);
 
   return (
     // Guard: see CreateReviewDialog — no close while the create mutation is
@@ -77,7 +80,7 @@ export function CreateGoalDialog({
         if (!mutation.isPending) onOpenChange(o);
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New goal</DialogTitle>
           <DialogDescription>Set a measurable goal for the quarter.</DialogDescription>
@@ -86,7 +89,7 @@ export function CreateGoalDialog({
           {canAssign && (
             <div className="space-y-1.5 sm:col-span-2">
               <Label id="perf-goal-owner-label">Owner</Label>
-              <Select value={form.employeeId || "self"} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v === "self" ? "" : v }))}>
+              <Select value={form.employeeId || "self"} disabled={employeesQ.isLoading} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v === "self" ? "" : v }))}>
                 <SelectTrigger id="perf-goal-owner" aria-labelledby="perf-goal-owner-label" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="self">Myself</SelectItem>
@@ -97,11 +100,17 @@ export function CreateGoalDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {employeesQ.isLoading ? (
+                <p className="text-xs text-muted-foreground">Loading employees…</p>
+              ) : employeesQ.isError ? (
+                <InlineErrorMessage message={employeesQ.error.message} onRetry={() => void employeesQ.refetch()} />
+              ) : null}
             </div>
           )}
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="perf-goal-title">Title</Label>
-            <Input id="perf-goal-title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Close Q1 hiring plan" />
+            <Input id="perf-goal-title" value={form.title} aria-invalid={titleInvalid || undefined} aria-describedby="perf-goal-title-hint" onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Close Q1 hiring plan" />
+            <p id="perf-goal-title-hint" className={titleInvalid ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}>Title needs at least 3 characters.</p>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="perf-goal-description">Description (optional)</Label>
@@ -109,11 +118,13 @@ export function CreateGoalDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="perf-goal-metric">Metric</Label>
-            <Input id="perf-goal-metric" value={form.metric} onChange={(e) => setForm((f) => ({ ...f, metric: e.target.value }))} placeholder="e.g. hires" />
+            <Input id="perf-goal-metric" value={form.metric} aria-describedby="perf-goal-metric-hint" onChange={(e) => setForm((f) => ({ ...f, metric: e.target.value }))} placeholder="e.g. hires" />
+            <p id="perf-goal-metric-hint" className="text-xs text-muted-foreground">A metric is required (e.g. hires).</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="perf-goal-target-value">Target value</Label>
-            <Input id="perf-goal-target-value" type="number" min={0} step="any" value={form.targetValue} onChange={(e) => setForm((f) => ({ ...f, targetValue: e.target.value }))} placeholder="e.g. 12" />
+            <Input id="perf-goal-target-value" type="number" min={0} step="any" value={form.targetValue} aria-invalid={targetInvalid || undefined} aria-describedby="perf-goal-target-value-hint" onChange={(e) => setForm((f) => ({ ...f, targetValue: e.target.value }))} placeholder="e.g. 12" />
+            <p id="perf-goal-target-value-hint" className={targetInvalid ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}>Target value must be greater than 0.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="perf-goal-unit">Unit (optional)</Label>

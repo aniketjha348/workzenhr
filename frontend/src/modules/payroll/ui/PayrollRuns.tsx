@@ -37,7 +37,7 @@ import { loadPayGroups, PAY_GROUPS_QUERY_KEY } from "./PayGroupsTab";
 const EMPTY_RUN_ROWS: PayrollRunDTO[] = [];
 const runRowKey = (r: PayrollRunDTO) => r.id;
 
-function buildRunColumns(payGroupNameById: ReadonlyMap<string, string>): Column<PayrollRunDTO>[] {
+function buildRunColumns(payGroupNameById: ReadonlyMap<string, string>, payGroupsUnavailable = false): Column<PayrollRunDTO>[] {
   return [
   { key: "period", header: "Period", render: (r) => <span className="font-medium">{periodLabel(r.periodMonth, r.periodYear)}</span> },
   { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} /> },
@@ -51,7 +51,7 @@ function buildRunColumns(payGroupNameById: ReadonlyMap<string, string>): Column<
     header: "Pay group",
     render: (r) =>
       r.payGroupId ? (
-        <Badge variant="secondary">{payGroupNameById.get(r.payGroupId) ?? "Grouped run"}</Badge>
+        <Badge variant="secondary">{payGroupNameById.get(r.payGroupId) ?? (payGroupsUnavailable ? "Pay group unavailable" : "Grouped run")}</Badge>
       ) : (
         <span className="text-muted-foreground">All employees</span>
       ),
@@ -113,7 +113,7 @@ export function RunsTab() {
   const rows = useMemo(() => data?.rows ?? EMPTY_RUN_ROWS, [data]);
   // Pay-group names for the badge column (run DTO carries payGroupId only).
   // Shared cache entry with the Pay groups tab / new-run dialog; fails soft.
-  const { data: payGroups } = useQuery({
+  const { data: payGroups, isError: payGroupsError } = useQuery({
     queryKey: PAY_GROUPS_QUERY_KEY,
     queryFn: loadPayGroups,
     retry: false,
@@ -128,10 +128,10 @@ export function RunsTab() {
   const hasPayGroup = useMemo(() => rows.some((r) => !!r.payGroupId), [rows]);
   const columns = useMemo(
     () =>
-      buildRunColumns(payGroupNameById).filter(
+      buildRunColumns(payGroupNameById, payGroupsError).filter(
         (c) => (hasRunType || c.key !== "runTypeBadge") && (hasPayGroup || c.key !== "payGroupBadge"),
       ),
-    [hasRunType, hasPayGroup, payGroupNameById],
+    [hasRunType, hasPayGroup, payGroupNameById, payGroupsError],
   );
   const handleRetry = useCallback(() => {
     void refetch();

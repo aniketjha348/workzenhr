@@ -34,7 +34,7 @@ export function LopInputs({
   const [days, setDays] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError: optionsError, refetch: refetchOptions } = useQuery({
     queryKey: ["payroll", "lop-employee-options"],
     queryFn: () =>
       api.get<{ rows: EmployeeOptionDTO[] }>("/api/v1/tenant/employees/options?limit=200"),
@@ -101,13 +101,13 @@ export function LopInputs({
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1 space-y-1.5">
           <Label id="payroll-lop-employee-label">Employee</Label>
-          <Select value={employeeId} onValueChange={setEmployeeId}>
+          <Select value={employeeId} onValueChange={setEmployeeId} disabled={optionsError}>
             <SelectTrigger
               id="payroll-lop-employee"
               aria-labelledby="payroll-lop-employee-label"
               className="w-full"
             >
-              <SelectValue placeholder={isLoading ? "Loading…" : "Select employee"} />
+              <SelectValue placeholder={optionsError ? "Employees unavailable" : isLoading ? "Loading…" : "Select employee"} />
             </SelectTrigger>
             <SelectContent>
               {options
@@ -138,6 +138,14 @@ export function LopInputs({
           <Plus className="mr-1 h-3.5 w-3.5" /> Add
         </Button>
       </div>
+      {optionsError && (
+        <p role="alert" className="text-xs text-destructive">
+          Couldn&apos;t load employees.{" "}
+          <button type="button" className="underline" onClick={() => void refetchOptions()}>
+            Try again
+          </button>
+        </p>
+      )}
       {error && <p className="text-xs text-danger dark:text-danger">{error}</p>}
     </div>
   );

@@ -872,7 +872,7 @@ function FbpPlanDialog({
                           All-or-nothing
                         </label>
                         {!canRestrict && (
-                          <p className="mt-1 text-[11px] text-muted-foreground">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             Needs a positive limit — then employees may choose only 0 or the full limit.
                           </p>
                         )}

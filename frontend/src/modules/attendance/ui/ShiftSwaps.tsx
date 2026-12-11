@@ -62,7 +62,7 @@ export function ShiftSwapsTab() {
   }, [refetch]);
 
   // Same cache key/payload as the Shifts tab — used only to name requested shifts.
-  const { data: shiftsData } = useQuery({
+  const { data: shiftsData, isError: shiftsIsError } = useQuery({
     queryKey: ["att", "shifts"],
     queryFn: () => api.get<ShiftsResponse>("/api/v1/tenant/attendance/shifts"),
     staleTime: 5 * 60_000,
@@ -70,7 +70,7 @@ export function ShiftSwapsTab() {
   const shifts = useMemo<ShiftRow[]>(() => shiftsData?.rows ?? [], [shiftsData]);
 
   // Employee names when the caller may read the picker list; ids otherwise.
-  const { data: employeeOptions } = useQuery({
+  const { data: employeeOptions, isError: employeesIsError } = useQuery({
     queryKey: ["att", "shift-swaps", "employees"],
     queryFn: () =>
       api.get<{ rows: EmployeeOptionDTO[] }>("/api/v1/tenant/employees/options?limit=200"),
@@ -129,6 +129,10 @@ export function ShiftSwapsTab() {
         />
         <Button onClick={() => setCreateOpen(true)}>Request swap</Button>
       </div>
+
+      {(shiftsIsError || employeesIsError) && (
+        <p className="text-xs text-muted-foreground">Couldn't load employee or shift names — showing IDs.</p>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">
@@ -207,7 +211,8 @@ export function ShiftSwapsTab() {
                         value={notes[s.id] ?? ""}
                         onChange={(e) => setNotes((n) => ({ ...n, [s.id]: e.target.value }))}
                         placeholder="Optional review note"
-                        className="h-8 w-full max-w-xs bg-card text-sm"
+                        aria-label="Review note"
+                        className="h-8 w-full max-w-xs bg-card text-sm max-sm:min-h-11"
                       />
                       <MutButton
                         size="sm"

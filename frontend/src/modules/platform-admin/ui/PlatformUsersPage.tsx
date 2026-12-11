@@ -32,6 +32,7 @@ export default function PlatformUsersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [roleUser, setRoleUser] = useState<PlatformUserDTO | null>(null);
   const [toggleUser, setToggleUser] = useState<PlatformUserDTO | null>(null);
+  const [resetUser, setResetUser] = useState<PlatformUserDTO | null>(null);
   const [passwordInfo, setPasswordInfo] = useState<{ name: string; tempPassword: string } | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -66,9 +67,9 @@ export default function PlatformUsersPage() {
   const resetBusyId = resetMutation.isPending ? resetMutation.variables : null;
 
   // Primitive "you" flag for the columns memo (me identity is session-long;
-  // the id itself never churns). `mutate` is stable across renders.
+  // the id itself never churns).
   const myUserId = me?.platform?.user.id ?? null;
-  const resetMutate = resetMutation.mutate;
+  const myRole = me?.platform?.user.role ?? null;
 
   const columns = useMemo<Column<PlatformUserDTO>[]>(
     () => [
@@ -92,35 +93,38 @@ export default function PlatformUsersPage() {
       {
         key: "actions",
         header: "",
-        render: (u) => (
-          <div className="text-right">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${u.name}`} onClick={(e) => e.stopPropagation()}>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setRoleUser(u)}>
-                  <UserCog className="mr-2 h-4 w-4" /> Change role
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => resetMutate(u.id)} disabled={resetBusyId === u.id}>
-                  <KeyRound className="mr-2 h-4 w-4" /> Reset password
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setToggleUser(u)}
-                  className={u.status === "ACTIVE" ? "text-danger focus:text-danger dark:text-danger" : undefined}
-                >
-                  <ShieldBan className="mr-2 h-4 w-4" /> {u.status === "ACTIVE" ? "Disable" : "Enable"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
+        render: (u) =>
+          // Self-row: no Change role / Reset / Disable (P3) — an operator must
+          // not demote, reset or disable themselves from this list.
+          u.id === myUserId ? null : (
+            <div className="text-right">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${u.name}`} onClick={(e) => e.stopPropagation()}>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => setRoleUser(u)}>
+                    <UserCog className="mr-2 h-4 w-4" /> Change role
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setResetUser(u)} disabled={resetBusyId === u.id}>
+                    <KeyRound className="mr-2 h-4 w-4" /> Reset password
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setToggleUser(u)}
+                    className={u.status === "ACTIVE" ? "text-danger focus:text-danger dark:text-danger" : undefined}
+                  >
+                    <ShieldBan className="mr-2 h-4 w-4" /> {u.status === "ACTIVE" ? "Disable" : "Enable"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ),
       },
     ],
-    [myUserId, resetBusyId, resetMutate, setRoleUser, setToggleUser]
+    [myUserId, resetBusyId, setResetUser, setRoleUser, setToggleUser]
   );
 
   const handleRetry = useCallback(() => {
@@ -160,7 +164,7 @@ export default function PlatformUsersPage() {
         onSaved={invalidate}
       />
 
-      <ChangeRoleDialog key={roleUser?.id ?? "role-none"} user={roleUser} onClose={() => setRoleUser(null)} onSaved={invalidate} />
+      <ChangeRoleDialog key={roleUser?.id ?? "role-none"} user={roleUser} actorRole={myRole} onClose={() => setRoleUser(null)} onSaved={invalidate} />
 
       <ConfirmDialog
         open={!!toggleUser}
@@ -175,6 +179,17 @@ export default function PlatformUsersPage() {
         destructive={toggleUser?.status === "ACTIVE"}
         onConfirm={async () => {
           if (toggleUser) await toggleStatusMutation.mutateAsync(toggleUser);
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!resetUser}
+        onOpenChange={(o) => !o && setResetUser(null)}
+        title="Reset password?"
+        description={`${resetUser?.name ?? ""}'s current password will stop working immediately. A new temporary password will be shown once — hand it over securely; they must change it at next sign-in.`}
+        confirmLabel="Reset password"
+        onConfirm={async () => {
+          if (resetUser) await resetMutation.mutateAsync(resetUser.id);
         }}
       />
 

@@ -18,6 +18,8 @@ export interface StatCardProps {
   tone?: "default" | "success" | "warning" | "info" | "danger";
   className?: string;
   onClick?: () => void;
+  /** Extra content below the hint (A3) — e.g. a meter or secondary meta line. */
+  footer?: ReactNode;
 }
 
 const TONE_ICON: Record<NonNullable<StatCardProps["tone"]>, string> = {
@@ -40,6 +42,7 @@ export const StatCard = memo(function StatCard({
   tone = "default",
   className,
   onClick,
+  footer,
 }: StatCardProps) {
   const body = (
     <div className="flex h-full flex-col gap-1.5 p-5">
@@ -52,10 +55,11 @@ export const StatCard = memo(function StatCard({
         )}
       </div>
       <div className="flex items-baseline gap-2">
-        <p className="text-[1.65rem] font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
+        <p className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
         {trend}
       </div>
       {hint && <p className="mt-auto truncate text-xs text-muted-foreground">{hint}</p>}
+      {footer && <div className={cn("text-xs text-muted-foreground", !hint && "mt-auto")}>{footer}</div>}
     </div>
   );
 

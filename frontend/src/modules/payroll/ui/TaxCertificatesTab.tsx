@@ -18,7 +18,9 @@ import type { TaxCertificateDTO } from "@/modules/payroll/types";
 import { certificateForFinancialYear } from "@/modules/payroll/calculators/tax-certificate";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -178,13 +180,14 @@ export function TaxCertificatesTab() {
       </div>
 
       {listQ.isLoading ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading certificates…</p>
+        <Skeleton className="h-24 w-full" />
       ) : listQ.isError ? (
         <InlineErrorMessage message={errText(listQ.error)} onRetry={() => void listQ.refetch()} />
       ) : rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          No certificates imported yet. Download the official PDF from TRACES and import it above.
-        </p>
+        <EmptyState
+          title="No certificates imported yet"
+          description="Download the official PDF from TRACES and import it above."
+        />
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">

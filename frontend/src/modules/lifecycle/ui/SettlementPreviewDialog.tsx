@@ -82,7 +82,9 @@ export function SettlementPreviewDialog({
           <InlineErrorMessage message={detail.error.message} onRetry={handleRetry} />
         ) : d ? (
           <div className="space-y-4">
-            {d.tasks.length > 0 && (
+            {d.tasks.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No checklist tasks (no active EXIT templates)</p>
+            ) : (
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Offboarding checklist ({d.tasks.filter((t) => t.status === "DONE").length}/{d.tasks.length} done)

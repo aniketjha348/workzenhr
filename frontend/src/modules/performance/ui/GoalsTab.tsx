@@ -142,7 +142,7 @@ function GoalCard({
       <CardContent className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate font-semibold">{goal.title}</p>
+            <h3 className="truncate font-semibold">{goal.title}</h3>
             {showOwner && <p className="mt-0.5 text-xs text-muted-foreground">{goal.employeeName}</p>}
           </div>
           <StatusBadge value={goal.status} />
@@ -157,7 +157,14 @@ function GoalCard({
             </span>
             <span className="font-semibold tabular-nums">{goal.progress}%</span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-2.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.min(100, Math.max(0, goal.progress))}
+            aria-label={`Progress on ${goal.title}`}
+          >
             <div className={cn(goalProgressColor(goal.status), "h-full rounded-full transition-all")} style={{ width: `${Math.min(100, Math.max(0, goal.progress))}%` }} />
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">Metric: {goal.metric}</p>

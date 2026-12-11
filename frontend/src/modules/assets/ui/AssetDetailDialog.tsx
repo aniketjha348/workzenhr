@@ -34,7 +34,7 @@ export function AssetDetailDialog({
           </DialogDescription>
         </DialogHeader>
         {asset && (
-          <div className="space-y-4">
+          <dl className="space-y-4">
             <div className="flex items-center gap-3">
               <StatusBadge value={asset.status} />
               {asset.value != null && <span className="text-sm text-muted-foreground">Value {inr(asset.value)}</span>}
@@ -47,7 +47,7 @@ export function AssetDetailDialog({
               <DetailRow label="Allocations to date" value={String(asset.assignmentCount ?? 0)} />
             </div>
             {asset.notes && <p className="rounded-md bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{asset.notes}</p>}
-          </div>
+          </dl>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

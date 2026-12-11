@@ -4,6 +4,7 @@
 // ExitsTab.tsx (behavior-preserving refactor).
 
 import { useState } from "react";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,9 +69,7 @@ export function InitiateExitDialog({
           <div className="space-y-1.5">
             <Label htmlFor="exit-employee">Employee</Label>
             {employees.isError ? (
-              <p className="text-sm text-danger dark:text-danger">
-                The employee list could not be loaded — your role may not have directory access.
-              </p>
+              <InlineErrorMessage message={employees.error.message} onRetry={() => void employees.refetch()} />
             ) : (
               <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
                 <SelectTrigger id="exit-employee" className="w-full">

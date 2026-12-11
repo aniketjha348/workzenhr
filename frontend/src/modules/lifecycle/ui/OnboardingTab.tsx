@@ -74,6 +74,10 @@ export function OnboardingTab() {
   const handleBoardRetry = useCallback(() => {
     void refetchBoard();
   }, [refetchBoard]);
+  const refetchEmployees = employees.refetch;
+  const handleEmployeesRetry = useCallback(() => {
+    void refetchEmployees();
+  }, [refetchEmployees]);
 
   const createTask = useMutation({
     mutationFn: (form: TaskForm) =>
@@ -190,7 +194,7 @@ export function OnboardingTab() {
             value={employee}
             onChange={setEmployee}
             options={employeeOptions}
-            placeholder="All employees"
+            placeholder={employees.isLoading ? "Loading employees…" : "All employees"}
           />
           <FilterSelect
             label="Status"
@@ -204,6 +208,10 @@ export function OnboardingTab() {
           <Plus className="mr-1.5 h-4 w-4" /> Add task
         </Button>
       </div>
+
+      {employees.isError && (
+        <InlineErrorMessage message={employees.error.message} onRetry={handleEmployeesRetry} />
+      )}
 
       {board.isError ? (
         <InlineErrorMessage message={board.error.message} onRetry={handleBoardRetry} />

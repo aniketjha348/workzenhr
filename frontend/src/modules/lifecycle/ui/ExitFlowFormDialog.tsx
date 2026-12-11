@@ -147,7 +147,7 @@ export function ExitFlowFormDialog({
           <div className="space-y-1.5">
             <label className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5">
               <span className="text-sm font-medium">Active</span>
-              <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} />
+              <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} aria-label="Active" />
             </label>
             <p className="text-xs text-muted-foreground">
               The active flow for this exit type seeds new exits; other flows of the type stay available for reference.
@@ -181,7 +181,7 @@ export function ExitFlowFormDialog({
                 Offset days are relative to the last working day (negative = before LWD).
               </p>
               {form.steps.map((step, i) => (
-                <div key={i} className="grid grid-cols-[1fr_110px_90px_auto] items-end gap-2 rounded-md border px-3 py-2.5 sm:grid-cols-[1fr_130px_100px_90px_auto]">
+                <div key={i} className="grid grid-cols-1 items-end gap-2 rounded-md border px-3 py-2.5 sm:grid-cols-[1fr_130px_100px_90px_auto]">
                   <div className="space-y-1">
                     <Label htmlFor={`step-title-${i}`} className="text-xs">Title</Label>
                     <Input

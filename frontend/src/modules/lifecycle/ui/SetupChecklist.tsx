@@ -47,7 +47,14 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
           </button>
         </div>
 
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-valuenow={Math.round((done / total) * 100)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`Workspace setup: ${done} of ${total} complete`}
+        >
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(done / total) * 100}%` }} />
         </div>
 
@@ -70,6 +77,7 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
               </div>
               {!item.done && (
                 <button
+                  aria-label={`Go to ${item.label}`}
                   onClick={() => navigate(ROUTES[item.key] ?? "/app/dashboard")}
                   className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
                 >

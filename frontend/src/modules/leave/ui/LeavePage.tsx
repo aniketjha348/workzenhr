@@ -18,6 +18,7 @@ export default function LeavePage() {
   const permissions = usePermissions();
   const session = useTenantSession();
 
+  const canRequest = hasPerm(permissions, "leave:request");
   const canApprove = hasPerm(permissions, "leave:approve");
   const readAll = hasPerm(permissions, "leave:read_all");
   const manageTypes = hasPerm(permissions, "leave:manage_types");
@@ -58,7 +59,7 @@ export default function LeavePage() {
           {manageTypes && <TabsTrigger value="types">Types</TabsTrigger>}
         </TabsList>
         <TabsContent value="my" className="mt-4">
-          <MyLeaveTab />
+          <MyLeaveTab canRequest={canRequest} />
         </TabsContent>
         {canApprove && (
           <TabsContent value="approvals" className="mt-4">

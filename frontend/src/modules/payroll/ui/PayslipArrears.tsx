@@ -16,7 +16,7 @@ const STATUTORY_KEY = "__STATUTORY__";
 /** Shared "Arrears" chip for payslip list/detail surfaces (Wave BK follow-up). */
 export function ArrearsBadge() {
   return (
-    <span className="rounded-full border border-warning/30 bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
+    <span className="rounded-full border border-warning/30 bg-warning-subtle px-2 py-0.5 text-xs font-medium text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
       Arrears
     </span>
   );
@@ -112,6 +112,7 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
       {componentRows.length > 0 && (
         <div className="mt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Component changes by past period</p>
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
@@ -127,7 +128,7 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
                   <td className="py-1.5 whitespace-nowrap">
                     {periodLabel(line.periodMonth, line.periodYear)}
                     {line.kind === "NEW_JOINEE" && (
-                      <span className="block text-[11px] text-muted-foreground">New joinee arrears</span>
+                      <span className="block text-xs text-muted-foreground">New joinee arrears</span>
                     )}
                   </td>
                   <td className="py-1.5">{componentLabel(line.componentKey)}</td>
@@ -149,12 +150,14 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {statutoryTotals && (
         <div className="mt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Statutory arrears</p>
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <tbody>
               {STATUTORY_ROWS.map(({ key, label }) => {
@@ -183,6 +186,7 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </section>

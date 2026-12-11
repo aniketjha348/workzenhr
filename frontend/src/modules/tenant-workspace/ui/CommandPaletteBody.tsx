@@ -13,7 +13,7 @@
 //                   the API already filters each section by permissions.
 import { useDeferredValue, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Briefcase, FileText, Megaphone, UserPlus, Wallet } from "lucide-react";
+import { Briefcase, FileText, Megaphone } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -28,25 +28,20 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { NAV } from "@/modules/tenant-workspace/services/navigation";
+import { quickActionsFor } from "@/modules/tenant-workspace/services/quick-actions";
 import { useCommandPaletteStore } from "@/modules/tenant-workspace/services/command-palette-store.client";
 import type { GlobalSearchResult } from "@/modules/reports/types";
 
-// Permission keys verified against PERMISSION_CATALOG (src/lib/rbac.ts).
-// `feature` mirrors the sidebar NAV feature gating of the destination page.
-const QUICK_ACTIONS: { label: string; to: string; icon: typeof UserPlus; perm: string; feature?: string }[] = [
-  { label: "Add employee", to: "/app/employees", icon: UserPlus, perm: "employees:write" },
-  { label: "New announcement", to: "/app/announcements", icon: Megaphone, perm: "announcements:write" },
-  { label: "Run payroll", to: "/app/payroll", icon: Wallet, perm: "payroll:process", feature: "payroll" },
-  { label: "Add candidate", to: "/app/recruitment", icon: Briefcase, perm: "recruitment:write", feature: "recruitment" },
-];
-
 const EMPTY_FEATURES: Record<string, boolean> = {};
+const EMPTY_PLAN_MODULES: string[] = [];
 
 export function CommandPaletteBody() {
   const open = useCommandPaletteStore((s) => s.open);
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
   const permissions = usePermissions();
-  const features = useTenantSession()?.tenant.features ?? EMPTY_FEATURES;
+  const session = useTenantSession();
+  const features = session?.tenant.features ?? EMPTY_FEATURES;
+  const planModules = session?.planModules ?? EMPTY_PLAN_MODULES;
   const [search, setSearch] = useState("");
   // The input stays urgent (raw `search`); the deferred value drives the
   // query, so keystrokes never wait on the search render/fetch cycle.
@@ -61,23 +56,24 @@ export function CommandPaletteBody() {
     staleTime: 15_000,
   });
 
-  // Same gating as the sidebar: permission + feature flag.
+  // Same gating as the sidebar: permission + feature flag + plan entitlement.
   const navItems = useMemo(
     () =>
       NAV.flatMap((g) =>
         g.items
           .filter(
-            (item) => (!item.perm || hasPerm(permissions, item.perm)) && (!item.feature || features[item.feature] !== false)
+            (item) =>
+              (!item.perm || hasPerm(permissions, item.perm)) &&
+              (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)))
           )
           .map((item) => ({ ...item, group: g.group }))
       ),
-    [permissions, features]
+    [permissions, features, planModules]
   );
 
   const quickActions = useMemo(
-    () =>
-      QUICK_ACTIONS.filter((a) => hasPerm(permissions, a.perm) && (!a.feature || features[a.feature] !== false)),
-    [permissions, features]
+    () => quickActionsFor(permissions, features, planModules),
+    [permissions, features, planModules]
   );
 
   function close() {

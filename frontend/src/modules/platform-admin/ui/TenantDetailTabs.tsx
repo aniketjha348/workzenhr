@@ -12,6 +12,8 @@ import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TenantLogoChip } from "./TenantLogoChip";
+import { tenantAddress } from "./tenant-address";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -28,19 +30,6 @@ export function periodLabel(month: number, year: number): string {
 
 function statusWord(value: string): string {
   return value === "MONTHLY" ? "Monthly" : value === "YEARLY" ? "Yearly" : value;
-}
-
-/** Small square logo chip in the tenant's brand color. */
-function TenantLogoChip({ logoText, name, brandColor }: { logoText: string | null; name: string; brandColor: string }) {
-  const label = logoText || name.slice(0, 2).toUpperCase();
-  return (
-    <span
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"
-      style={{ backgroundColor: brandColor || "#059669" }}
-    >
-      {label}
-    </span>
-  );
 }
 
 // Tier-A module columns: renders capture only module-stable refs
@@ -79,6 +68,7 @@ export function TenantDetailTabs({
   paymentColumns,
   paymentPreviewColumns,
   previewPayments,
+  baseDomain,
 }: {
   tenant: TenantDTO;
   stats: TenantDetailStats;
@@ -89,13 +79,14 @@ export function TenantDetailTabs({
   paymentColumns: Column<PaymentDTO>[];
   paymentPreviewColumns: Column<PaymentDTO>[];
   previewPayments: PaymentDTO[];
+  baseDomain?: string;
 }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4 shadow-xs">
-        <TenantLogoChip logoText={tenant.logoText} name={tenant.name} brandColor={tenant.brandColor} />
+        <TenantLogoChip logoText={tenant.logoText} name={tenant.name} brandColor={tenant.brandColor} className="h-11 w-11 rounded-lg text-sm" />
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-sm">{tenant.slug}.workzenhr.example</p>
+          <p className="font-mono text-sm">{tenantAddress(tenant.slug, baseDomain)}</p>
           <p className="text-xs text-muted-foreground">
             {tenant.industry ?? "Industry not set"} · {tenant.companySize ?? "Size not set"} · Created {fmtDate(tenant.createdAt)}
             {tenant.suspendedAt ? ` · Suspended ${fmtDate(tenant.suspendedAt)}` : ""}

@@ -24,13 +24,16 @@ import type { ApproverOptions, WorkflowLevel, WorkflowRow } from "../types";
 const EMPTY_LEVEL: WorkflowLevel = { approverType: "MANAGER", managerDepth: 1 };
 
 export function WorkflowDialog({
-  open, onOpenChange, workflow, modules, options, onSaved,
+  open, onOpenChange, workflow, modules, options, optionsLoading, optionsError, onRetryOptions, onSaved,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   workflow: WorkflowRow | null;
   modules: { value: string; label: string }[];
   options: ApproverOptions | undefined;
+  optionsLoading: boolean;
+  optionsError: string | null;
+  onRetryOptions: () => void;
   onSaved: () => void;
 }) {
   return (
@@ -42,6 +45,9 @@ export function WorkflowDialog({
             workflow={workflow}
             modules={modules}
             options={options}
+            optionsLoading={optionsLoading}
+            optionsError={optionsError}
+            onRetryOptions={onRetryOptions}
             onSaved={onSaved}
             onClose={() => onOpenChange(false)}
           />
@@ -52,11 +58,14 @@ export function WorkflowDialog({
 }
 
 function WorkflowForm({
-  workflow, modules, options, onSaved, onClose,
+  workflow, modules, options, optionsLoading, optionsError, onRetryOptions, onSaved, onClose,
 }: {
   workflow: WorkflowRow | null;
   modules: { value: string; label: string }[];
   options: ApproverOptions | undefined;
+  optionsLoading: boolean;
+  optionsError: string | null;
+  onRetryOptions: () => void;
   onSaved: () => void;
   onClose: () => void;
 }) {
@@ -90,7 +99,8 @@ function WorkflowForm({
     }
   }
 
-  const valid = name.trim().length >= 2 && levels.length > 0;
+  const hasRoleOrUserLevels = levels.some((l) => l.approverType === "ROLE" || l.approverType === "USER");
+  const valid = name.trim().length >= 2 && levels.length > 0 && (!hasRoleOrUserLevels || (options && !optionsError));
 
   return (
     <>
@@ -135,7 +145,8 @@ function WorkflowForm({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Level {i + 1}</span>
                   <Button type="button" variant="ghost" size="sm" disabled={levels.length === 1}
-                    onClick={() => setLevels((rows) => rows.filter((_, j) => j !== i))}>
+                    onClick={() => setLevels((rows) => rows.filter((_, j) => j !== i))}
+                    aria-label={`Remove level ${i + 1}`}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -154,20 +165,56 @@ function WorkflowForm({
                       onChange={(e) => patchLevel(i, { managerDepth: Number(e.target.value) || 1 })} />
                   )}
                   {level.approverType === "ROLE" && (
-                    <Select value={level.approverRole ?? ""} onValueChange={(v) => patchLevel(i, { approverRole: v })}>
-                      <SelectTrigger aria-label={`Level ${i + 1} approver role`}><SelectValue placeholder="Choose a role" /></SelectTrigger>
-                      <SelectContent>
-                        {(options?.roles ?? []).map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <div className="space-y-1.5">
+                      {optionsLoading ? (
+                        <Input placeholder="Loading approvers…" disabled />
+                      ) : optionsError ? (
+                        <div className="space-y-1.5">
+                          <p className="text-sm text-destructive" role="alert">
+                            Could not load roles — <button type="button" className="underline" onClick={onRetryOptions}>try again</button>
+                          </p>
+                          <Select value={level.approverRole ?? ""} onValueChange={(v) => patchLevel(i, { approverRole: v })} disabled>
+                            <SelectTrigger aria-label={`Level ${i + 1} approver role`}><SelectValue placeholder="Choose a role" /></SelectTrigger>
+                            <SelectContent>
+                              {(options?.roles ?? []).map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : (
+                        <Select value={level.approverRole ?? ""} onValueChange={(v) => patchLevel(i, { approverRole: v })}>
+                          <SelectTrigger aria-label={`Level ${i + 1} approver role`}><SelectValue placeholder="Choose a role" /></SelectTrigger>
+                          <SelectContent>
+                            {(options?.roles ?? []).map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
                   )}
                   {level.approverType === "USER" && (
-                    <Select value={level.approverUserId ?? ""} onValueChange={(v) => patchLevel(i, { approverUserId: v })}>
-                      <SelectTrigger aria-label={`Level ${i + 1} approver user`}><SelectValue placeholder="Choose a member" /></SelectTrigger>
-                      <SelectContent>
-                        {(options?.users ?? []).map((u) => <SelectItem key={u.id} value={u.id}>{u.email}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <div className="space-y-1.5">
+                      {optionsLoading ? (
+                        <Input placeholder="Loading approvers…" disabled />
+                      ) : optionsError ? (
+                        <div className="space-y-1.5">
+                          <p className="text-sm text-destructive" role="alert">
+                            Could not load members — <button type="button" className="underline" onClick={onRetryOptions}>try again</button>
+                          </p>
+                          <Select value={level.approverUserId ?? ""} onValueChange={(v) => patchLevel(i, { approverUserId: v })} disabled>
+                            <SelectTrigger aria-label={`Level ${i + 1} approver user`}><SelectValue placeholder="Choose a member" /></SelectTrigger>
+                            <SelectContent>
+                              {(options?.users ?? []).map((u) => <SelectItem key={u.id} value={u.id}>{u.email}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : (
+                        <Select value={level.approverUserId ?? ""} onValueChange={(v) => patchLevel(i, { approverUserId: v })}>
+                          <SelectTrigger aria-label={`Level ${i + 1} approver user`}><SelectValue placeholder="Choose a member" /></SelectTrigger>
+                          <SelectContent>
+                            {(options?.users ?? []).map((u) => <SelectItem key={u.id} value={u.id}>{u.email}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
                   )}
                   <Input value={level.label ?? ""} placeholder="Label (optional)"
                     aria-label={`Level ${i + 1} label`}

@@ -57,7 +57,7 @@ function IconButton({
       aria-label={label}
       className={cn(
         "rounded-md border bg-card p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground",
-        destructive && "hover:text-danger dark:hover:text-danger"
+        destructive && "hover:text-danger"
       )}
     >
       {children}
@@ -255,6 +255,18 @@ function CustomFieldDefDialog({
   const [sortOrder, setSortOrder] = useState("");
   const [active, setActive] = useState(true);
   const [syncKey, setSyncKey] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fail = (key: string, message: string, controlId: string) => {
+    setErrors((prev) => ({ ...prev, [key]: message }));
+    document.getElementById(controlId)?.focus();
+  };
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const nextKey = `${open}-${initial?.id ?? "new"}`;
   if (nextKey !== syncKey) {
@@ -269,6 +281,7 @@ function CustomFieldDefDialog({
       setSection(initial?.section ?? "");
       setSortOrder(initial?.sortOrder != null ? String(initial.sortOrder) : "");
       setActive(initial?.active ?? true);
+      setErrors({});
     }
   }
 
@@ -287,16 +300,16 @@ function CustomFieldDefDialog({
 
   function submit() {
     const trimmedLabel = label.trim();
-    if (!trimmedLabel) { toast.error("Label is required."); return; }
-    if (trimmedLabel.length > 255) { toast.error("Label must be at most 255 characters."); return; }
+    if (!trimmedLabel) { fail("label", "Label is required.", "cfd-label"); return; }
+    if (trimmedLabel.length > 255) { fail("label", "Label must be at most 255 characters.", "cfd-label"); return; }
     const trimmedSection = section.trim();
-    if (trimmedSection.length > 255) { toast.error("Section must be at most 255 characters."); return; }
+    if (trimmedSection.length > 255) { fail("section", "Section must be at most 255 characters.", "cfd-section"); return; }
 
     let sortValue = 0;
     if (sortOrder.trim() !== "") {
       sortValue = Number(sortOrder);
       if (!Number.isInteger(sortValue) || sortValue < 0) {
-        toast.error("Sort order must be a whole number, 0 or more.");
+        fail("sortOrder", "Sort order must be a whole number, 0 or more.", "cfd-sort");
         return;
       }
     }
@@ -305,15 +318,15 @@ function CustomFieldDefDialog({
     if (fieldType === "SELECT") {
       cleanedOptions = options.map((o) => o.trim());
       if (cleanedOptions.length === 0 || cleanedOptions.some((o) => o === "")) {
-        toast.error("SELECT fields need at least one non-blank option.");
+        fail("options", "SELECT fields need at least one non-blank option.", "cfd-option-0");
         return;
       }
       if (cleanedOptions.some((o) => o.length > 255)) {
-        toast.error("Each option must be at most 255 characters.");
+        fail("options", "Each option must be at most 255 characters.", "cfd-option-0");
         return;
       }
       if (new Set(cleanedOptions).size !== cleanedOptions.length) {
-        toast.error("Options must be unique.");
+        fail("options", "Options must be unique.", "cfd-option-0");
         return;
       }
     }
@@ -337,7 +350,7 @@ function CustomFieldDefDialog({
 
     const key = fieldKey.trim();
     if (!key || key.length > 64 || !FIELD_KEY_RE.test(key)) {
-      toast.error("Field key must match ^[a-z][a-z0-9_]*$ (lowercase, max 64 characters).");
+      fail("fieldKey", "Field key must match ^[a-z][a-z0-9_]*$ (lowercase, max 64 characters).", "cfd-key");
       return;
     }
     mutation.mutate({
@@ -367,19 +380,19 @@ function CustomFieldDefDialog({
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
-          label="Field key" required controlId="cfd-key"
+          label="Field key" required error={errors.fieldKey} controlId="cfd-key"
           hint={initial ? "Key can't be changed" : "Must match ^[a-z][a-z0-9_]*$"}
         >
           <Input
             id="cfd-key" aria-required maxLength={64} disabled={Boolean(initial)}
-            value={fieldKey} onChange={(e) => setFieldKey(e.target.value)}
+            value={fieldKey} onChange={(e) => { setFieldKey(e.target.value); clearError("fieldKey"); }}
             placeholder="e.g. blood_group" className="font-mono text-sm"
           />
         </Field>
-        <Field label="Label" required controlId="cfd-label">
+        <Field label="Label" required error={errors.label} controlId="cfd-label">
           <Input
             id="cfd-label" aria-required maxLength={255}
-            value={label} onChange={(e) => setLabel(e.target.value)}
+            value={label} onChange={(e) => { setLabel(e.target.value); clearError("label"); }}
             placeholder="e.g. Blood group"
           />
         </Field>
@@ -389,7 +402,7 @@ function CustomFieldDefDialog({
         >
           {(ids) => (
             <Select value={fieldType} disabled={Boolean(initial)} onValueChange={setFieldType}>
-              <SelectTrigger id="cfd-type" aria-labelledby={ids.labelId} className="w-full">
+              <SelectTrigger id="cfd-type" aria-labelledby={ids.labelId} aria-describedby={initial ? ids.hintId : undefined} className="w-full">
                 <SelectValue placeholder="Pick a type" />
               </SelectTrigger>
               <SelectContent>
@@ -402,13 +415,14 @@ function CustomFieldDefDialog({
         <Field
           label="Section"
           hint={initial ? "Groups this field on employee profiles; blank clears it back to Details" : "Groups this field on employee profiles; blank = Details"}
+          error={errors.section}
           controlId="cfd-section"
           className="sm:col-span-2"
         >
           <Input
             id="cfd-section"
             maxLength={255}
-            value={section} onChange={(e) => setSection(e.target.value)}
+            value={section} onChange={(e) => { setSection(e.target.value); clearError("section"); }}
             placeholder="e.g. Emergency contacts"
           />
         </Field>
@@ -420,10 +434,13 @@ function CustomFieldDefDialog({
             {options.map((opt, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Input
+                  id={`cfd-option-${i}`}
                   aria-label={`Option ${i + 1}`}
+                  aria-describedby={errors.options ? "cfd-options-error" : undefined}
+                  aria-invalid={errors.options ? true : undefined}
                   maxLength={255}
                   value={opt}
-                  onChange={(e) => setOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))}
+                  onChange={(e) => { setOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o))); clearError("options"); }}
                   placeholder={`Option ${i + 1}`}
                 />
                 <Button
@@ -434,16 +451,19 @@ function CustomFieldDefDialog({
                 </Button>
               </div>
             ))}
+            {errors.options && (
+              <p id="cfd-options-error" className="text-xs font-medium text-destructive">{errors.options}</p>
+            )}
             <Button type="button" variant="outline" size="sm" onClick={() => setOptions((prev) => [...prev, ""])}>
               <Plus className="mr-1.5 h-3.5 w-3.5" /> Add option
             </Button>
           </div>
         )}
 
-        <Field label="Sort order" hint="Lower shows first (default 0)" controlId="cfd-sort">
+        <Field label="Sort order" hint="Lower shows first (default 0)" error={errors.sortOrder} controlId="cfd-sort">
           <Input
             id="cfd-sort" type="number" min={0} step={1} inputMode="numeric"
-            value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} placeholder="0"
+            value={sortOrder} onChange={(e) => { setSortOrder(e.target.value); clearError("sortOrder"); }} placeholder="0"
           />
         </Field>
         <div className="grid content-end gap-3">

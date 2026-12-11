@@ -16,6 +16,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { PageLoading } from "@/components/shared/PageLoading";
+import { RestrictedState } from "@/components/shared/RestrictedState";
+import { hasPlatformRank } from "@/shared/permissions/permissions";
 import { APP_NAME } from "@/config/app";
 import { cn } from "@/shared/utils/cn";
 import { statusLabel } from "@/shared/utils/format";
@@ -36,25 +38,25 @@ const NAV = [
   {
     group: "Overview",
     items: [
-      { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard },
-      { label: "Monitoring", to: "/admin/monitoring", icon: Activity },
+      { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard, minRole: "SUPPORT" },
+      { label: "Monitoring", to: "/admin/monitoring", icon: Activity, minRole: "SUPPORT" },
     ],
   },
   {
     group: "Tenants",
     items: [
-      { label: "Organizations", to: "/admin/tenants", icon: Building2 },
-      { label: "Subscriptions", to: "/admin/subscriptions", icon: CreditCard },
-      { label: "Billing & Invoices", to: "/admin/billing", icon: Receipt },
-      { label: "Plans", to: "/admin/plans", icon: Layers },
+      { label: "Organizations", to: "/admin/tenants", icon: Building2, minRole: "SUPPORT" },
+      { label: "Subscriptions", to: "/admin/subscriptions", icon: CreditCard, minRole: "SUPPORT" },
+      { label: "Billing & Invoices", to: "/admin/billing", icon: Receipt, minRole: "SUPPORT" },
+      { label: "Plans", to: "/admin/plans", icon: Layers, minRole: "SUPPORT" },
     ],
   },
   {
     group: "Platform",
     items: [
-      { label: "Users", to: "/admin/users", icon: Users },
-      { label: "Audit Logs", to: "/admin/audit-logs", icon: ScrollText },
-      { label: "Settings", to: "/admin/settings", icon: Settings },
+      { label: "Users", to: "/admin/users", icon: Users, minRole: "SUPER_ADMIN" },
+      { label: "Audit Logs", to: "/admin/audit-logs", icon: ScrollText, minRole: "SUPPORT" },
+      { label: "Settings", to: "/admin/settings", icon: Settings, minRole: "SUPPORT" },
     ],
   },
 ];
@@ -65,6 +67,15 @@ export default function PlatformApp() {
   const toggleSidebar = useSessionStore((s) => s.toggleSidebar);
   const logout = useSessionStore((s) => s.logout);
   const session = usePlatformSession();
+  const role = session?.user.role;
+  // UI rank filter only — mirrors backend read minima; server remains authoritative.
+  const visibleNav = useMemo(
+    () =>
+      NAV.map((g) => ({ ...g, items: g.items.filter((i) => hasPlatformRank(role, i.minRole)) })).filter(
+        (g) => g.items.length > 0,
+      ),
+    [role],
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -79,13 +90,13 @@ export default function PlatformApp() {
 
   // Topbar context: group + destination for the current route.
   const currentNav = useMemo(() => {
-    const flat = NAV.flatMap((g) => g.items.map((item) => ({ ...item, group: g.group })));
+    const flat = visibleNav.flatMap((g) => g.items.map((item) => ({ ...item, group: g.group })));
     return (
       flat
         .filter((item) => path === item.to || path.startsWith(`${item.to}/`))
         .sort((a, b) => b.to.length - a.to.length)[0] ?? null
     );
-  }, [path]);
+  }, [path, visibleNav]);
 
   // A temporary password blocks the console until it is replaced.
   if (session?.user.mustChangePassword) {
@@ -103,7 +114,7 @@ export default function PlatformApp() {
     case "subscriptions": content = <SubscriptionsPage />; break;
     case "billing": content = <BillingPage />; break;
     case "plans": content = <PlansPage />; break;
-    case "users": content = <PlatformUsersPage />; break;
+    case "users": content = hasPlatformRank(role, "SUPER_ADMIN") ? <PlatformUsersPage /> : <RestrictedState what="manage platform users" />; break;
     case "audit-logs": content = <AuditLogsPage />; break;
     case "monitoring": content = <MonitoringPage />; break;
     case "settings": content = <PlatformSettingsPage />; break;
@@ -124,7 +135,7 @@ export default function PlatformApp() {
           collapsed ? "w-[72px]" : "w-[264px]"
         )}
       >
-        <PlatformSidebar nav={NAV} collapsed={collapsed} onToggle={toggleSidebar} path={path} />
+        <PlatformSidebar nav={visibleNav} collapsed={collapsed} onToggle={toggleSidebar} path={path} />
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -214,7 +225,7 @@ export default function PlatformApp() {
         </div>
         <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <PlatformSidebar nav={NAV} collapsed={false} onToggle={() => setMobileOpen(false)} path={path} onNavigate={() => setMobileOpen(false)} />
+          <PlatformSidebar nav={visibleNav} collapsed={false} onToggle={() => setMobileOpen(false)} path={path} onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
     </div>
@@ -238,7 +249,7 @@ function PlatformSidebar({
     <div className="flex h-full flex-col">
       {/* pr-8 keeps the name clear of the mobile drawer's close button. */}
       <div className={cn("flex h-16 items-center gap-3 border-b border-border pl-4 pr-10", collapsed && "justify-center px-0")}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-subtle text-sm font-bold text-white shadow-xs ring-1 ring-black/10 dark:bg-neutral-subtle dark:text-neutral-foreground dark:ring-white/10">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-xs ring-1 ring-black/10 dark:ring-white/10">
           W
         </div>
         {!collapsed && (

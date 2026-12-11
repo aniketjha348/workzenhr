@@ -46,7 +46,7 @@ export function buildLoanColumns(
             e.stopPropagation();
             setDetailId(l.id);
           }}
-          className="text-xs font-medium text-primary hover:underline"
+          className="rounded-md text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
         >
           View
         </button>

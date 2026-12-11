@@ -25,6 +25,7 @@ import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
 import { NAV } from "@/modules/tenant-workspace/services/navigation";
 import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { brandOnLight } from "@/shared/utils/brand-color";
 import { cn } from "@/shared/utils/cn";
 
 // Per-view lazy loading (ported from WorkZenHR web): the shell stays eager
@@ -331,7 +332,7 @@ function SidebarContent({
       <div className={cn("flex h-[60px] items-center gap-3 border-b pl-4 pr-10", collapsed && "justify-center px-0")}>
         <div
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10"
-          style={{ backgroundColor: tenant?.brandColor ?? "#059669" }}
+          style={{ backgroundColor: brandOnLight(tenant?.brandColor ?? "") ?? tenant?.brandColor ?? "#059669" }}
         >
           {(tenant?.logoText || tenant?.name?.[0] || "M").slice(0, 2)}
         </div>

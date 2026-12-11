@@ -116,7 +116,7 @@ export function OrganizationTab() {
       !sameWeekdaySet(weeklyOffDays, org.weeklyOffDays ?? [0]));
   const colorValid = /^#[0-9a-fA-F]{6}$/.test(effectiveColor);
 
-  if (settingsQ.error) return <InlineErrorMessage message={settingsQ.error.message} />;
+  if (settingsQ.error) return <InlineErrorMessage message={settingsQ.error.message} onRetry={() => void settingsQ.refetch()} />;
   if (settingsQ.isLoading || !org) {
     return (
       <div className="grid gap-4 lg:grid-cols-3">

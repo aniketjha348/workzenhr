@@ -38,7 +38,13 @@ interface BalancesResponse {
 const EMPTY_LEAVE_ROWS: LeaveRequestDTO[] = [];
 const leaveRowKey = (r: LeaveRequestDTO) => r.id;
 
-export function MyLeaveTab() {
+// `canRequest` (leave:request) is computed by LeavePage — the page owns
+// all permission gating in this module (Task F / M2); server remains the
+// authority, this only avoids rendering a button whose submit would 403.
+// Default is FALSE (fail-closed, I-1): the sole production caller
+// (LeavePage) always passes it explicitly, so a future/direct caller
+// omitting the prop must not resurrect the dead-end Apply button.
+export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
   const qc = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
   const [cancelling, setCancelling] = useState<LeaveRequestDTO | null>(null);
@@ -100,7 +106,7 @@ export function MyLeaveTab() {
               <TooltipProvider delayDuration={100}>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Review note">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Review note">
                       <span className="text-xs font-semibold text-muted-foreground">i</span>
                     </Button>
                   </TooltipTrigger>
@@ -139,9 +145,11 @@ export function MyLeaveTab() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Balances — {balances?.year ?? new Date().getFullYear()}</h2>
-          <Button onClick={() => setApplyOpen(true)}>
-            <CalendarPlus className="mr-1.5 h-4 w-4" /> Apply for leave
-          </Button>
+          {canRequest && (
+            <Button onClick={() => setApplyOpen(true)}>
+              <CalendarPlus className="mr-1.5 h-4 w-4" /> Apply for leave
+            </Button>
+          )}
         </div>
         {balancesLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -167,7 +175,7 @@ export function MyLeaveTab() {
                     {formatLeaveDays(b.available)}
                     <span className="ml-1 text-sm font-normal text-muted-foreground">days available</span>
                   </p>
-                  <Progress value={usedPct} className="mt-2.5 h-1.5" />
+                  <Progress value={usedPct} aria-label={`${b.leaveTypeName} leave used: ${usedPct}%`} className="mt-2.5 h-1.5" />
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {formatLeaveDays(b.used)} of {formatLeaveDays(b.entitled)} used
                     {b.carriedForward > 0 && <span> · +{formatLeaveDays(b.carriedForward)} carried forward</span>}

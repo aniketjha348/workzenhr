@@ -12,6 +12,7 @@ import { LogOut, Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { ExitRecordDTO } from "@/modules/lifecycle/types";
 import { fmtDate, inr } from "@/shared/utils/format";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -69,6 +70,16 @@ const HISTORY_COLUMNS: Column<ExitRecordDTO>[] = [
         <span className="text-muted-foreground">—</span>
       ),
   },
+];
+
+const HISTORY_EXPORT_COLUMNS: ExportColumn<ExitRecordDTO>[] = [
+  { key: "employeeName", label: "Employee" },
+  { key: "employeeCode", label: "Code" },
+  { key: "type", label: "Type", format: (_v, r) => exitTypeLabel(r.type) },
+  { key: "noticeDate", label: "Notice date" },
+  { key: "lastWorkingDate", label: "Last working day" },
+  { key: "status", label: "Status" },
+  { key: "settledAt", label: "Settled" },
 ];
 
 export function ExitsTab() {
@@ -133,10 +144,6 @@ export function ExitsTab() {
     [rows],
   );
 
-  if (isError) {
-    return <InlineErrorMessage message={error.message} onRetry={handleRetry} />;
-  }
-
   return (
     <div className="space-y-6">
       <div className="space-y-3">
@@ -146,7 +153,9 @@ export function ExitsTab() {
             <Plus className="mr-1.5 h-4 w-4" /> Initiate exit
           </Button>
         </div>
-        {isLoading ? (
+        {isError ? (
+          <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+        ) : isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="h-36 animate-pulse rounded-lg border bg-muted/30" />
@@ -178,18 +187,28 @@ export function ExitsTab() {
         )}
       </div>
 
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold">History</h2>
-        <DataTable
-          columns={HISTORY_COLUMNS}
-          rows={history}
-          loading={isLoading}
-          rowKey={exitRowKey}
-          compact
-          emptyTitle="No completed exits yet"
-          emptyDescription="Settled and cancelled exits appear here."
-        />
-      </div>
+      {!isError && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold">History</h2>
+          <DataTable
+            columns={HISTORY_COLUMNS}
+            rows={history}
+            loading={isLoading}
+            rowKey={exitRowKey}
+            compact
+            emptyTitle="No completed exits yet"
+            emptyDescription="Settled and cancelled exits appear here."
+            exportSlot={
+              <ExportButton
+                rows={history}
+                columns={HISTORY_EXPORT_COLUMNS}
+                filename="exit-history.csv"
+                formats={["csv", "excel"]}
+              />
+            }
+          />
+        </div>
+      )}
 
       <InitiateExitDialog
         open={initiateOpen}

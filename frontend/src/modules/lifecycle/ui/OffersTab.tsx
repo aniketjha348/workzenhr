@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { FileSignature, Plus, RefreshCw } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, fmtDateTime } from "@/shared/utils/format";
+import { ExportButton, type ExportColumn } from "@/components/export/export-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -24,6 +25,16 @@ import { OfferRegenerateDialog, type OfferRegenerateForm } from "./OfferRegenera
 import { OfferRespondDialog, type OfferRespondForm } from "./OfferRespondDialog";
 import { OfferSendDialog, type OfferSendForm } from "./OfferSendDialog";
 import { formatOfferPay, OFFERS_URL, type OfferDto } from "./lifecycle-v14-types";
+
+const OFFER_EXPORT_COLUMNS: ExportColumn<OfferDto>[] = [
+  { key: "candidateName", label: "Candidate", format: (v) => (v == null ? "" : String(v)) },
+  { key: "candidateEmail", label: "Email", format: (v) => (v == null ? "" : String(v)) },
+  { key: "jobTitle", label: "Job title", format: (v) => (v == null ? "" : String(v)) },
+  { key: "status", label: "Status" },
+  { key: "payScheduleAmount", label: "Pay", format: (_v, r) => formatOfferPay(r) },
+  { key: "joiningDate", label: "Joining", format: (v) => (v == null ? "" : String(v)) },
+  { key: "expiresAt", label: "Expires", format: (v) => (v == null ? "" : String(v)) },
+];
 
 const EMPTY_OFFER_ROWS: OfferDto[] = [];
 const offerRowKey = (o: OfferDto) => o.id;
@@ -249,6 +260,9 @@ export function OffersTab() {
           loading={isLoading}
           rowKey={offerRowKey}
           compact
+          exportSlot={
+            <ExportButton rows={rows} columns={OFFER_EXPORT_COLUMNS} filename="offers.csv" formats={["csv", "excel"]} />
+          }
           emptyState={
             <EmptyState
               icon={FileSignature}

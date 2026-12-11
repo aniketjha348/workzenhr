@@ -98,7 +98,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
         <Card className="shadow-xs">
           <CardContent className="space-y-3 p-6">
             <Skeleton className="h-6 w-56" />
-            <Skeleton className="h-4 w-80" />
+            <Skeleton className="h-4 w-full max-w-80" />
           </CardContent>
         </Card>
       </>

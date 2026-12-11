@@ -36,7 +36,7 @@ export function verificationBadge(status: string | null | undefined): { text: st
     return { text: "Simulator-verified", className: "bg-success/15 text-success dark:text-success" };
   }
   if (status === "PROTOCOL_DOCUMENTED") {
-    return { text: "Protocol documented", className: "bg-info text-info dark:text-info" };
+    return { text: "Protocol documented", className: "bg-info/15 text-info dark:text-info" };
   }
   return { text: "Not lab-verified", className: "bg-warning/15 text-warning dark:text-warning" };
 }
@@ -46,6 +46,7 @@ export function BiometricDeviceDialog({
   onOpenChange,
   models,
   connectors,
+  modelsUnavailable,
   loading,
   onSave,
 }: {
@@ -53,6 +54,8 @@ export function BiometricDeviceDialog({
   onOpenChange: (open: boolean) => void;
   models: DeviceModelDto[];
   connectors: ConnectorDto[];
+  /** B2: models query failed — the select would otherwise look merely empty. */
+  modelsUnavailable?: boolean;
   loading: boolean;
   onSave: (form: DeviceForm) => void;
 }) {
@@ -96,9 +99,12 @@ export function BiometricDeviceDialog({
                 ))}
               </SelectContent>
             </Select>
+            {modelsUnavailable && (
+              <p className="text-xs text-muted-foreground">Couldn't load device models.</p>
+            )}
             {selectedModel && (
               <p className="text-xs text-muted-foreground">
-                <span className={`mr-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${verificationBadge(selectedModel.verificationStatus).className}`}>
+                <span className={`mr-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium ${verificationBadge(selectedModel.verificationStatus).className}`}>
                   {verificationBadge(selectedModel.verificationStatus).text}
                 </span>
                 {selectedModel.verificationStatus === "SIMULATOR_VERIFIED"

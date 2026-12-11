@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FALLBACK_BASE_DOMAIN, tenantAddress, useTenantBaseDomain } from "./tenant-address";
 
 function slugify(value: string): string {
   return value
@@ -60,6 +61,7 @@ export function CreateTenantDialog({
 
   const slug = (slugOverride ?? slugify(name)).trim();
   const deferredSlug = useDeferredValue(slug);
+  const baseDomain = useTenantBaseDomain();
 
   // Live slug availability check (deferred, cached per candidate).
   const slugCheck = useQuery({
@@ -146,7 +148,7 @@ export function CreateTenantDialog({
               <DialogTitle>New organization</DialogTitle>
               <DialogDescription>
                 Provisions the workspace, owner login and a trial subscription. The owner signs in from{" "}
-                <span className="font-medium">{slug || "slug"}.workzenhr.example</span>.
+                <span className="font-medium">{tenantAddress(slug || "slug", baseDomain)}</span>.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">
@@ -164,7 +166,7 @@ export function CreateTenantDialog({
                     placeholder="acme"
                     className="font-mono"
                   />
-                  <span className="shrink-0 text-xs text-muted-foreground">.workzenhr.example</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">.{baseDomain?.trim() || FALLBACK_BASE_DOMAIN}</span>
                 </div>
                 {slug.length >= 3 && (
                   <p className="flex items-center gap-1.5 text-xs">
@@ -172,7 +174,7 @@ export function CreateTenantDialog({
                       <span className="text-muted-foreground">Checking availability…</span>
                     ) : slugAvailable ? (
                       <span className="flex items-center gap-1 text-success dark:text-success">
-                        <Check className="h-3.5 w-3.5" /> {slug}.workzenhr.example is available
+                        <Check className="h-3.5 w-3.5" /> {tenantAddress(slug, baseDomain)} is available
                       </span>
                     ) : slugError ? (
                       <span className="flex items-center gap-1 text-danger dark:text-danger">
