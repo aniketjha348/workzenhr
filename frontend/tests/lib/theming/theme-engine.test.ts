@@ -129,15 +129,17 @@ describe("deriveThemeColors", () => {
     }
   });
 
-  test("fixes the legacy float->hex rounding edge (legacy hex marginally below AA)", () => {
-    // brandOnLight("#44eecc") checks contrast on unrounded floats and
-    // returns #268572, which rounds to 4.487:1 on white (verified by
-    // scan). The new derivation must not ship a sub-AA variant.
-    expect(rgbContrastRatio(parseHex(brandOnLight("#44eecc")!)!, { r: 255, g: 255, b: 255 })).toBeLessThan(4.5);
+  test("float->hex rounding edge: source fix makes returned legacy hex AA-safe", () => {
+    // Fixed at source in brand-color.ts (fix round 1): brandOnLight now
+    // re-checks the rounded hex, so #44eecc no longer returns the old
+    // sub-AA #268572 (4.487:1). Source-level regressions live in
+    // tests/shared/utils/brand-color.test.ts; here we assert the derived
+    // OKLCH variants inherit the same guarantee.
+    expect(rgbContrastRatio(parseHex(brandOnLight("#44eecc")!)!, { r: 255, g: 255, b: 255 })).toBeGreaterThanOrEqual(4.5);
     const result = deriveThemeColors("#44eecc")!;
     expect(contrastRatio(oklchToHex(result.light), "#ffffff")!).toBeGreaterThanOrEqual(4.5);
-    // Same edge on the dark side: brandOnDark("#4466aa") -> #5a78b4 (4.480:1 on #0b0b0b).
-    expect(rgbContrastRatio(parseHex(brandOnDark("#4466aa")!)!, { r: 11, g: 11, b: 11 })).toBeLessThan(4.5);
+    // Same edge on the dark side: brandOnDark("#4466aa") formerly #5a78b4 (4.480:1 on #0b0b0b).
+    expect(rgbContrastRatio(parseHex(brandOnDark("#4466aa")!)!, { r: 11, g: 11, b: 11 })).toBeGreaterThanOrEqual(4.5);
     const darkResult = deriveThemeColors("#4466aa")!;
     expect(contrastRatio(oklchToHex(darkResult.dark), "#0b0b0b")!).toBeGreaterThanOrEqual(4.5);
   });

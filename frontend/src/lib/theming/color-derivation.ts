@@ -1,11 +1,11 @@
 // Pure theme derivation for multi-tenant branding (Task A7).
 //
 // Location: `src/lib/theming/` is the plan-prescribed home for the theme
-// engine (plan Task A7 file list). The legacy colour math stays untouched
-// in `src/shared/utils/brand-color.ts` (`brandOnLight`/`brandOnDark`/
-// `parseHex`/RGB `contrastRatio`) because LoginPage, PayslipModal and
-// BrandingSection already consume it; this module builds on it instead of
-// duplicating the WCAG stepping loops.
+// engine (plan Task A7 file list). The colour math lives in
+// `src/shared/utils/brand-color.ts` (`brandOnLight`/`brandOnDark`/
+// `parseHex`/RGB `contrastRatio`), consumed by LoginPage, PayslipModal
+// and BrandingSection; this module builds on it instead of duplicating
+// the WCAG stepping loops.
 //
 // Two serializations of the same derivation:
 // - `deriveThemeColors` returns OKLCH strings (the token colour space).
@@ -15,12 +15,12 @@
 //   fallbacks) see byte-identical values for primary-only themes.
 // Both share the internal hex derivation below.
 //
-// Rounding fix (extension, legacy exports unchanged): brand-color's loops
-// test contrast on unrounded float RGB, then round to hex. For a few
-// colours (verified by scan: #44eecc light, #4466aa dark) the returned
-// hex lands marginally below 4.5:1. The internal derivation re-checks the
-// rounded hex and takes one more step only when it actually fails AA, so
-// the A7 guarantee ("meets WCAG AA") holds for the returned value.
+// Rounding guarantee lives at source: brand-color's loops re-check the
+// ROUNDED hex before returning, so `brandOnLight`/`brandOnDark` results
+// meet AA as returned (fix round 1; regressions in
+// tests/shared/utils/brand-color.test.ts). This module relies on that
+// guarantee directly — the local rounded re-check helpers from the
+// initial A7 commit were removed as redundant (output-identical).
 //
 // Accent: derived exactly like primary into --brand-accent /
 // --brand-accent-dark. These are intentionally NOT wired into the
@@ -36,13 +36,6 @@ import {
   contrastRatio as rgbContrastRatio,
   parseHex,
 } from "@/shared/utils/brand-color";
-
-type Rgb = { r: number; g: number; b: number };
-
-const WHITE: Rgb = { r: 255, g: 255, b: 255 };
-// Same near-black surface brandOnDark targets in brand-color.ts.
-const NEAR_BLACK: Rgb = { r: 11, g: 11, b: 11 };
-const AA_MIN = 4.5;
 
 export interface DerivedThemeColors {
   /** Variant that carries white text on light surfaces (OKLCH). */
@@ -66,42 +59,11 @@ export interface TenantThemeInput {
 
 export type TenantTheme = TenantThemeInput;
 
-const toHex = (c: Rgb) =>
-  `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
-
-/**
- * Re-check a rounded hex colour against its surface and step once more
- * (same 0.92 darken / 0.12 lighten increments as brand-color) only if
- * rounding left it below AA. Colours that already pass return unchanged.
- */
-function ensureOnWhite(rgb: Rgb): string {
-  let current = rgb;
-  for (let i = 0; i < 100 && rgbContrastRatio(current, WHITE) < AA_MIN; i++) {
-    current = { r: current.r * 0.92, g: current.g * 0.92, b: current.b * 0.92 };
-  }
-  return toHex(current);
-}
-
-function ensureOnNearBlack(rgb: Rgb): string {
-  let current = rgb;
-  for (let i = 0; i < 100 && rgbContrastRatio(current, NEAR_BLACK) < AA_MIN; i++) {
-    current = {
-      r: current.r + (255 - current.r) * 0.12,
-      g: current.g + (255 - current.g) * 0.12,
-      b: current.b + (255 - current.b) * 0.12,
-    };
-  }
-  return toHex(current);
-}
-
 function deriveHexColors(hex: string): { light: string; dark: string } | null {
-  const lightHex = brandOnLight(hex);
-  const darkHex = brandOnDark(hex);
-  if (!lightHex || !darkHex) return null;
-  const lightRgb = parseHex(lightHex);
-  const darkRgb = parseHex(darkHex);
-  if (!lightRgb || !darkRgb) return null;
-  return { light: ensureOnWhite(lightRgb), dark: ensureOnNearBlack(darkRgb) };
+  const light = brandOnLight(hex);
+  const dark = brandOnDark(hex);
+  if (!light || !dark) return null;
+  return { light, dark };
 }
 
 const linearize = (v: number) => {
