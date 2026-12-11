@@ -1,5 +1,6 @@
 package com.workzenhr.modules.billing.api;
 
+import com.workzenhr.modules.auth.application.CurrentUserProvider;
 import com.workzenhr.modules.billing.application.RepriceResultDTO;
 import com.workzenhr.modules.billing.application.RenewSubscriptionResultDTO;
 import com.workzenhr.modules.billing.application.SingleSubscriptionResponseDTO;
@@ -22,18 +23,22 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Platform subscriptions. TS source: {@code src/app/api/v1/platform/subscriptions}
- * (stubs to {@code modules/billing/api/subscriptions}); role gates in TS are
- * SUPPORT (list, snapshots) / OPERATIONS (patch, renew, reprice) via the
- * auth foundation — not reproduced here (see MODULE.md).
+ * (stubs to {@code modules/billing/api/subscriptions}); role gates are
+ * SUPPORT (list, snapshots) / OPERATIONS (patch, renew, reprice), now
+ * enforced via {@link CurrentUserProvider#requirePlatformUser(String)} at
+ * the start of every handler (audit H-1).
  */
 @RestController
 @RequestMapping("/api/v1/platform/subscriptions")
 public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
+    private final CurrentUserProvider currentUserProvider;
 
-    public SubscriptionController(SubscriptionService subscriptionService) {
+    public SubscriptionController(SubscriptionService subscriptionService,
+                                  CurrentUserProvider currentUserProvider) {
         this.subscriptionService = subscriptionService;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @GetMapping
@@ -42,6 +47,7 @@ public class SubscriptionController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "15") int pageSize) {
+        currentUserProvider.requirePlatformUser("SUPPORT");
         int cappedPageSize = Math.min(pageSize, 100);
         SubscriptionListQueryDTO query = new SubscriptionListQueryDTO(status, search, page, cappedPageSize);
         return ApiResponse.ok(subscriptionService.listSubscriptions(query));
@@ -51,22 +57,26 @@ public class SubscriptionController {
     public ApiResponse<SingleSubscriptionResponseDTO> patchSubscription(
             @PathVariable String id,
             @Valid @RequestBody SubscriptionPatchRequest request) {
+        currentUserProvider.requirePlatformUser("OPERATIONS");
         SubscriptionDTO subscription = subscriptionService.patchSubscription(id, request);
         return ApiResponse.ok(new SingleSubscriptionResponseDTO(subscription));
     }
 
     @PostMapping("/{id}/renew")
     public ApiResponse<RenewSubscriptionResultDTO> renewSubscription(@PathVariable String id) {
+        currentUserProvider.requirePlatformUser("OPERATIONS");
         return ApiResponse.ok(subscriptionService.renewSubscription(id));
     }
 
     @PostMapping("/{id}/reprice")
     public ApiResponse<RepriceResultDTO> repriceSubscription(@PathVariable String id) {
+        currentUserProvider.requirePlatformUser("OPERATIONS");
         return ApiResponse.ok(subscriptionService.repriceSubscription(id));
     }
 
     @GetMapping("/{id}/snapshots")
     public ApiResponse<SnapshotListResponseDTO> listSnapshots(@PathVariable String id) {
+        currentUserProvider.requirePlatformUser("SUPPORT");
         return ApiResponse.ok(subscriptionService.listSnapshots(id));
     }
 }
