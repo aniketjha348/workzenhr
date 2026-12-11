@@ -8,7 +8,7 @@ import { CHART } from "@/shared/utils/format";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 import { ChartFallback, DonutChart } from "./DashboardShared";
 
-export function LeaveSummaryCard({ requests }: { requests: LeaveRequestDTO[] }) {
+export function LeaveSummaryCard({ requests, canViewLeave }: { requests: LeaveRequestDTO[]; canViewLeave: boolean }) {
   const byType = new Map<string, number>();
   for (const r of requests) byType.set(r.leaveTypeName, (byType.get(r.leaveTypeName) ?? 0) + r.days);
   const entries = Array.from(byType, ([name, value]) => ({ name, value }));
@@ -19,12 +19,14 @@ export function LeaveSummaryCard({ requests }: { requests: LeaveRequestDTO[] }) 
     <Card className="shadow-xs">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="text-[13px] font-semibold">Leave summary</CardTitle>
+          <CardTitle className="text-sm font-semibold">Leave summary</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Pending requests by type</p>
         </div>
-        <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
-          View details
-        </button>
+        {canViewLeave && (
+          <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
+            View details
+          </button>
+        )}
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-4">

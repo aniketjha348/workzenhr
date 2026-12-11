@@ -42,6 +42,9 @@ export function AttendanceTodayCard({ kpis }: { kpis: OverviewDTO["kpis"] }) {
                 <span className="font-medium tabular-nums">{s.value}</span>
               </li>
             ))}
+            {slices.length === 0 && (
+              <li className="sr-only">No records</li>
+            )}
             <li className="flex items-center justify-between border-t pt-1.5 text-xs">
               <span className="text-muted-foreground">Headcount</span>
               <span className="font-medium tabular-nums">{kpis.totalEmployees}</span>

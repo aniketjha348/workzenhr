@@ -25,7 +25,7 @@ export function WhosOutCard({
     <Card className="shadow-xs">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="flex items-center gap-2 text-[13px] font-semibold">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <CalendarOff className="h-4 w-4 text-muted-foreground" />
             Who's out today
           </CardTitle>

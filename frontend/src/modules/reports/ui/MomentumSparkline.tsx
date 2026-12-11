@@ -26,12 +26,11 @@ export function MomentumSparkline({
   const gid = `spark-${values.length}-${Math.round(values.reduce((a, b) => a + b, 0))}`;
   return (
     <svg
-      width={width}
-      height={height}
+      className="w-full overflow-visible"
       viewBox={`0 0 ${width} ${height}`}
-      className="overflow-visible"
       role="img"
       aria-label={label ?? "Recent trend"}
+      style={{ height, width: "100%" }}
     >
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">

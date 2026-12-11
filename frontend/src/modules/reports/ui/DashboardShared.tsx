@@ -18,8 +18,8 @@ export const SeriesPieChart = lazy(() =>
 export const DonutChart = lazy(() =>
   import("@/components/shared/Charts").then((m) => ({ default: m.DonutChart })),
 );
-export function ChartFallback() {
-  return <div className="h-full w-full animate-pulse rounded-md bg-muted/40" aria-hidden />;
+export function ChartFallback({ className }: { className?: string }) {
+  return <div className={className ? `${className} w-full animate-pulse rounded-md bg-muted/40` : "h-full w-full animate-pulse rounded-md bg-muted/40"} aria-hidden />;
 }
 
 export interface OverviewDTO {

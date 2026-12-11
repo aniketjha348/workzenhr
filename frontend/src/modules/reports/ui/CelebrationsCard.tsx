@@ -39,10 +39,13 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
                         <p className="truncate text-sm font-medium">{b.name}</p>
                         <p className="text-xs text-muted-foreground">{fmtDate(b.date)} · turning {b.turning}</p>
                       </div>
-                      <Cake
-                        className={cn("h-4 w-4 shrink-0", soon(b.date) ? "text-danger" : "text-muted-foreground/50")}
-                        aria-label={soon(b.date) ? "Within 7 days" : undefined}
-                      />
+                      <span className="flex items-center gap-1.5">
+                        <Cake
+                          className={cn("h-4 w-4 shrink-0", soon(b.date) ? "text-danger" : "text-muted-foreground/50")}
+                          aria-hidden="true"
+                        />
+                        {soon(b.date) && <span className="sr-only">(within 7 days)</span>}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -59,7 +62,7 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
                         <p className="truncate text-sm font-medium">{a.name}</p>
                         <p className="text-xs text-muted-foreground">{fmtDate(a.date)} · {a.years} {a.years === 1 ? "year" : "years"}</p>
                       </div>
-                      <Award className="h-4 w-4 shrink-0 text-warning" />
+                      <Award className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
                     </li>
                   ))}
                 </ul>

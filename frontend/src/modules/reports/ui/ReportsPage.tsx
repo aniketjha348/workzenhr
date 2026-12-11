@@ -40,11 +40,14 @@ const TABS: { key: TabKey; label: string }[] = [
 export default function ReportsPage() {
   const session = useTenantSession();
   const permissions = usePermissions();
+  // Payroll tab requires either payroll:read_all or employees:read_salary (server double-gate).
+  const canViewPayroll = hasPerm(permissions, "payroll:read_all") || hasPerm(permissions, "employees:read_salary");
+  const tabs = TABS.filter((t) => t.key !== "payroll" || canViewPayroll);
   // URL Batch 3: tab/year/from/to live in the URL (defaults stripped).
   // Shared report filters live here so they survive tab switches (tabs unmount).
   // Invalid seeded values narrow to the defaults WITHOUT write-back.
   const [tabParam, setTabParam] = useUrlString("tab", "headcount");
-  const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : "headcount";
+  const tab: TabKey = tabs.some((t) => t.key === tabParam) ? (tabParam as TabKey) : tabs[0]?.key ?? "headcount";
   const currentYear = String(new Date().getFullYear());
   const allowedYears = [currentYear, String(Number(currentYear) - 1), String(Number(currentYear) - 2)];
   const [yearParam, setYearParam] = useUrlString("year", currentYear);
@@ -76,7 +79,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader title="Reports" description="Workforce analytics across headcount, time, payroll and hiring." />
-      <SegmentedTabs tabs={TABS} active={tab} onChange={(k) => setTabParam(k)} />
+      <SegmentedTabs tabs={tabs} active={tab} onChange={(k) => setTabParam(k)} />
       {tab === "headcount" && <HeadcountReport />}
       {tab === "attendance" && (
         <AttendanceReport
@@ -87,7 +90,7 @@ export default function ReportsPage() {
         />
       )}
       {tab === "leave" && <LeaveReport year={year} onYearChange={setYearParam} />}
-      {tab === "payroll" && <PayrollReport year={year} onYearChange={setYearParam} />}
+      {tab === "payroll" && canViewPayroll && <PayrollReport year={year} onYearChange={setYearParam} />}
       {tab === "attrition" && <AttritionReport />}
       {tab === "recruitment" && <RecruitmentReport />}
     </>

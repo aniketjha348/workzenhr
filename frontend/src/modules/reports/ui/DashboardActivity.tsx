@@ -10,7 +10,7 @@ import type { OverviewDTO } from "./DashboardShared";
 function SnapshotStat({ icon: Icon, label, value }: { icon: typeof Briefcase; label: string; value: number }) {
   return (
     <div className="rounded-lg border bg-muted/30 p-3 text-center">
-      <Icon className="mx-auto h-4 w-4 text-primary" />
+      <Icon className="mx-auto h-4 w-4 text-primary" aria-hidden="true" />
       <p className="mt-1.5 text-xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs leading-tight text-muted-foreground">{label}</p>
     </div>
@@ -23,9 +23,9 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle className="text-[13px] font-semibold">Recent activity</CardTitle>
+          <CardTitle className="text-sm font-semibold">Recent activity</CardTitle>
           {items.length > 0 && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
               latest {items.length}
             </span>
           )}
@@ -56,7 +56,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
 
       <Card className="shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle className="text-[13px] font-semibold">Recruitment snapshot</CardTitle>
+          <CardTitle className="text-sm font-semibold">Recruitment snapshot</CardTitle>
           {canViewRecruitment && (
             <button onClick={() => navigate("/app/recruitment")} className="text-xs font-medium text-primary hover:underline">
               Open recruitment
@@ -64,11 +64,15 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
           )}
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-3">
-            <SnapshotStat icon={Briefcase} label="Open jobs" value={data.recruitmentSnapshot.openJobs} />
-            <SnapshotStat icon={Users} label="Active candidates" value={data.recruitmentSnapshot.activeCandidates} />
-            <SnapshotStat icon={Video} label="Interviews this week" value={data.recruitmentSnapshot.interviewsThisWeek} />
-          </div>
+          {canViewRecruitment ? (
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
+              <SnapshotStat icon={Briefcase} label="Open jobs" value={data.recruitmentSnapshot.openJobs} />
+              <SnapshotStat icon={Users} label="Active candidates" value={data.recruitmentSnapshot.activeCandidates} />
+              <SnapshotStat icon={Video} label="Interviews this week" value={data.recruitmentSnapshot.interviewsThisWeek} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Recruitment data requires recruitment:read permission.</p>
+          )}
         </CardContent>
       </Card>
     </div>

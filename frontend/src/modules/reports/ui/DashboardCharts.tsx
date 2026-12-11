@@ -11,20 +11,49 @@ import type { OverviewDTO } from "./DashboardShared";
 export function DashboardCharts({ data }: { data: OverviewDTO }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <ChartCard title="Attendance trend" subtitle="Last 14 days · present / absent / on leave" className="lg:col-span-2">
-        <Suspense fallback={<ChartFallback />}>
-          <StackedAreaChart
-            data={data.attendanceTrend}
-            xKey="date"
-            xTickFormatter={shortDay}
-            tooltipLabelFormatter={(d) => fmtDate(String(d))}
-            series={[
-              { key: "present", name: "Present", color: CHART.primary },
-              { key: "onLeave", name: "On leave", color: CHART.secondary },
-              { key: "absent", name: "Absent", color: CHART.quaternary },
-            ]}
-          />
-        </Suspense>
+      <ChartCard title="Attendance trend" subtitle="Last 14 days · present / absent / on leave" className="lg:col-span-2" aria-label="Stacked area chart showing present, on leave, and absent counts over the last 14 days">
+        {data.attendanceTrend.length === 0 ? (
+          <EmptyState title="No attendance data" description="Attendance records will appear here once employees mark attendance." className="border-0 bg-transparent h-full" />
+        ) : (
+          <>
+            <Suspense fallback={<ChartFallback />}>
+              <StackedAreaChart
+                data={data.attendanceTrend}
+                xKey="date"
+                xTickFormatter={shortDay}
+                tooltipLabelFormatter={(d) => fmtDate(String(d))}
+                series={[
+                  { key: "present", name: "Present", color: CHART.primary },
+                  { key: "onLeave", name: "On leave", color: CHART.secondary },
+                  { key: "absent", name: "Absent", color: CHART.quaternary },
+                ]}
+              />
+            </Suspense>
+            <div className="sr-only" aria-live="polite">
+              <table>
+                <caption>Attendance trend data</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Present</th>
+                    <th scope="col">On leave</th>
+                    <th scope="col">Absent</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.attendanceTrend.map((d) => (
+                    <tr key={d.date}>
+                      <td>{shortDay(d.date)}</td>
+                      <td>{d.present}</td>
+                      <td>{d.onLeave}</td>
+                      <td>{d.absent}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </ChartCard>
 
       <ChartCard title="People by department" subtitle="Active employees per department">

@@ -12,7 +12,7 @@ import { fmtDate } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 
-export function PendingLeavesCard({ requests, canApprove }: { requests: LeaveRequestDTO[]; canApprove: boolean }) {
+export function PendingLeavesCard({ requests, canApprove, canViewLeave }: { requests: LeaveRequestDTO[]; canApprove: boolean; canViewLeave: boolean }) {
   const qc = useQueryClient();
   const mutation = useMutation({
     mutationFn: (vars: { id: string; action: "approve" | "reject" }) =>
@@ -32,12 +32,14 @@ export function PendingLeavesCard({ requests, canApprove }: { requests: LeaveReq
     <Card className="shadow-xs">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="text-[13px] font-semibold">Pending leave requests</CardTitle>
+          <CardTitle className="text-sm font-semibold">Pending leave requests</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Awaiting a decision</p>
         </div>
-        <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
-          View all
-        </button>
+        {canViewLeave && (
+          <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
+            View all
+          </button>
+        )}
       </CardHeader>
       <CardContent>
         {requests.length === 0 ? (
