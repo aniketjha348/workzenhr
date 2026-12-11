@@ -39,23 +39,44 @@ public class TaxCertificateServiceImpl implements TaxCertificateService {
     public List<TaxCertificateResponse> listTaxCertificates(String tenantId, String financialYear,
                                                             String employeeId, String status) {
         String tenant = PayrollMapper.tenant(tenantId);
-        if (employeeId != null && !employeeId.isBlank()) {
-            return repository.findByTenantIdAndEmployeeIdAndFinancialYearAndDeletedAtIsNull(
-                            tenant, employeeId, financialYear).stream()
-                    .map(PayrollMapper::certificate).toList();
+        String fy = PayrollMapper.trimToNull(financialYear);
+        String employee = PayrollMapper.trimToNull(employeeId);
+        String certificateStatus = PayrollMapper.trimToNull(status);
+        List<TaxCertificate> certificates;
+        if (employee != null && fy != null && certificateStatus != null) {
+            certificates = repository.findByTenantIdAndEmployeeIdAndFinancialYearAndStatusAndDeletedAtIsNull(
+                    tenant, employee, fy, certificateStatus);
+        } else if (employee != null && fy != null) {
+            certificates = repository.findByTenantIdAndEmployeeIdAndFinancialYearAndDeletedAtIsNull(
+                    tenant, employee, fy);
+        } else if (employee != null && certificateStatus != null) {
+            certificates = repository.findByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(
+                    tenant, employee, certificateStatus);
+        } else if (employee != null) {
+            certificates = repository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+                    tenant, employee);
+        } else if (fy != null && certificateStatus != null) {
+            certificates = repository.findByTenantIdAndFinancialYearAndStatusAndDeletedAtIsNull(
+                    tenant, fy, certificateStatus);
+        } else if (fy != null) {
+            certificates = repository.findByTenantIdAndFinancialYearAndDeletedAtIsNullOrderByCreatedAtDesc(
+                    tenant, fy);
+        } else if (certificateStatus != null) {
+            certificates = repository.findByTenantIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(
+                    tenant, certificateStatus);
+        } else {
+            certificates = repository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenant);
         }
-        if (financialYear != null && !financialYear.isBlank() && status != null && !status.isBlank()) {
-            return repository.findByTenantIdAndFinancialYearAndStatusAndDeletedAtIsNull(
-                            tenant, financialYear, status).stream()
-                    .map(PayrollMapper::certificate).toList();
-        }
-        return repository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenant).stream()
-                .map(PayrollMapper::certificate).toList();
+        return certificates.stream().map(PayrollMapper::certificate).toList();
     }
 
     @Override
     public List<TaxCertificateResponse> listMyTaxCertificates(String tenantId, String employeeId) {
-        return listTaxCertificates(tenantId, null, employeeId, null);
+        // Direct employee-scoped finder: delegating with financialYear=null
+        // compiled the derived query to `financial_year IS NULL` (always empty).
+        String tenant = PayrollMapper.tenant(tenantId);
+        return repository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenant, employeeId)
+                .stream().map(PayrollMapper::certificate).toList();
     }
 
     @Override

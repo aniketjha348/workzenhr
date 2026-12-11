@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TaxCertificateImportForm } from "./TaxCertificateImportForm";
+import { normalizeFbpList } from "./fbp-helpers";
 const CERTS_KEY = ["payroll", "tax-certificates"] as const;
 
 function errText(err: unknown): string {
@@ -51,12 +52,15 @@ export function TaxCertificatesTab() {
 
   const listQ = useQuery({
     queryKey: [...CERTS_KEY, fyFilter],
-    queryFn: () =>
-      api.get<{ rows: TaxCertificateDTO[] }>(
-        `/api/v1/tenant/payroll/tax-certificates${fyFilter ? `?financialYear=${encodeURIComponent(fyFilter)}` : ""}`
+    // Backend returns ApiResponse<List<...>> — unwrapped to a bare array.
+    queryFn: async () =>
+      normalizeFbpList<TaxCertificateDTO>(
+        await api.get<unknown>(
+          `/api/v1/tenant/payroll/tax-certificates${fyFilter ? `?financialYear=${encodeURIComponent(fyFilter)}` : ""}`
+        ),
       ),
   });
-  const rows = useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const rows = useMemo(() => listQ.data ?? [], [listQ.data]);
 
   // Debounced (~300ms) employee search for the picker below; the settled
   // value drives the options query (server `search` matches name/code).
@@ -202,7 +206,7 @@ export function TaxCertificatesTab() {
                   </td>
                   <td className="px-3 py-2">
                     <div>
-                      {c.formLabel} · FY {c.financialYear}
+                      {certificateForFinancialYear(c.financialYear)?.formLabel ?? c.formLabel ?? "Form 16"} · FY {c.financialYear}
                       {c.isDuplicate ? " · duplicate" : ""}
                     </div>
                     <div className="text-xs text-muted-foreground">{c.fileName}</div>

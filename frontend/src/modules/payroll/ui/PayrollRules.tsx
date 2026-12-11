@@ -13,12 +13,66 @@ import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { PayrollRuleConfig, PayrollRuleDTO } from "@/modules/payroll/types";
+import { normalizeRuleConfig } from "@/modules/payroll/calculators/payroll-engine-config";
+import { normalizeFbpList } from "./fbp-helpers";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { RuleVersionDialog } from "./PayrollRuleVersionDialog";
+
+/**
+ * Shared loader for the rules list (mirrors the loadPayGroups precedent).
+ * The backend returns a bare List<PayrollRuleResponse> ordered version DESC
+ * with `config` as a JSON string; the UI works with {current, versions} and
+ * parsed config objects. Partial stored configs are upgraded via
+ * normalizeRuleConfig (the BE allows partial rule docs and renders
+ * dereference config.pf.enabled etc unchecked).
+ */
+export function normalizePayrollRuleList(payload: unknown): {
+  current: PayrollRuleDTO | null;
+  versions: PayrollRuleDTO[];
+} {
+  const rawRows = normalizeFbpList<Record<string, unknown>>(payload);
+  const versions: PayrollRuleDTO[] = [];
+  for (const row of rawRows) {
+    if (!row || typeof row !== "object") continue;
+    let parsedConfig: unknown;
+    const rawConfig = row.config;
+    if (typeof rawConfig === "string") {
+      try {
+        parsedConfig = JSON.parse(rawConfig);
+      } catch {
+        parsedConfig = undefined;
+      }
+    } else {
+      parsedConfig = rawConfig;
+    }
+    const configInput =
+      parsedConfig && typeof parsedConfig === "object"
+        ? (parsedConfig as PayrollRuleConfig)
+        : ({} as PayrollRuleConfig);
+    versions.push({
+      id: row.id as string,
+      version: row.version as number,
+      name: row.name as string,
+      config: normalizeRuleConfig(configInput),
+      effectiveFrom: row.effectiveFrom as string,
+      isActive: row.isActive as boolean,
+      createdAt: row.createdAt as string,
+    });
+  }
+  const current = versions.find((v) => v.isActive === true) ?? versions[0] ?? null;
+  return { current, versions };
+}
+
+export async function loadPayrollRules(): Promise<{
+  current: PayrollRuleDTO | null;
+  versions: PayrollRuleDTO[];
+}> {
+  return normalizePayrollRuleList(await api.get<unknown>("/api/v1/tenant/payroll/rules"));
+}
 
 export function RulesTab() {
   const permissions = usePermissions();
@@ -28,7 +82,7 @@ export function RulesTab() {
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["payroll", "rules"],
-    queryFn: () => api.get<{ current: PayrollRuleDTO | null; versions: PayrollRuleDTO[] }>("/api/v1/tenant/payroll/rules"),
+    queryFn: loadPayrollRules,
   });
 
   // Stable handler so the InlineErrorMessage retry button keeps a stable
@@ -38,8 +92,14 @@ export function RulesTab() {
   }, [refetch]);
 
   const create = useMutation({
+    // BE PayrollRuleCreateRequest declares config as String; Jackson rejects
+    // an object token for a String field (pinned in PayrollRuleServiceImplTest),
+    // so the config is stringified here.
     mutationFn: (payload: { name: string; config: PayrollRuleConfig }) =>
-      api.post("/api/v1/tenant/payroll/rules", payload),
+      api.post("/api/v1/tenant/payroll/rules", {
+        name: payload.name,
+        config: JSON.stringify(payload.config),
+      }),
     onSuccess: () => {
       toast.success("New rule version published — previous version deactivated.");
       setDialogOpen(false);

@@ -10,8 +10,8 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { SalaryStructureDTO } from "@/modules/payroll/types";
+import { normalizeFbpList } from "./fbp-helpers";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -44,10 +44,14 @@ export function StructuresTab() {
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["payroll", "structures", employeeId],
-    queryFn: () => api.get<ListResponse<SalaryStructureDTO>>(`/api/v1/tenant/payroll/structures?employeeId=${employeeId}`),
+    // Backend returns ApiResponse<List<...>> — unwrapped to a bare array.
+    queryFn: async () =>
+      normalizeFbpList<SalaryStructureDTO>(
+        await api.get<unknown>(`/api/v1/tenant/payroll/structures?employeeId=${employeeId}`),
+      ),
     enabled: !!employeeId,
   });
-  const rows = useMemo(() => data?.rows ?? EMPTY_STRUCTURE_ROWS, [data]);
+  const rows = useMemo(() => data ?? EMPTY_STRUCTURE_ROWS, [data]);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);

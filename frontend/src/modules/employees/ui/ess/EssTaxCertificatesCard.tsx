@@ -13,14 +13,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiClientError, api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
 import type { TaxCertificateDTO } from "@/modules/payroll/types";
+import { certificateForFinancialYear } from "@/modules/payroll/calculators/tax-certificate";
+import { normalizeFbpList } from "@/modules/payroll/ui/fbp-helpers";
 
 
 export function TaxCertificatesCard() {
   const certsQ = useQuery({
     queryKey: ["ess", "tax-certificates"],
-    queryFn: () => api.get<{ rows: TaxCertificateDTO[] }>("/api/v1/tenant/payroll/tax-certificates/mine"),
+    // Backend returns ApiResponse<List<...>> — unwrapped to a bare array.
+    queryFn: async () =>
+      normalizeFbpList<TaxCertificateDTO>(
+        await api.get<unknown>("/api/v1/tenant/payroll/tax-certificates/mine"),
+      ),
   });
-  const rows = certsQ.data?.rows ?? [];
+  const rows = certsQ.data ?? [];
 
   return (
     <Card className="shadow-xs">
@@ -43,7 +49,7 @@ export function TaxCertificatesCard() {
               <li key={c.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
-                    {c.formLabel} · FY {c.financialYear}
+                    {certificateForFinancialYear(c.financialYear)?.formLabel ?? c.formLabel ?? "Form 16"} · FY {c.financialYear}
                     {c.isDuplicate ? " (duplicate)" : ""}
                   </p>
                   <p className="text-xs text-muted-foreground">

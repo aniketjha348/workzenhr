@@ -16,8 +16,8 @@ import { computeForm16 } from "@/modules/payroll/calculators/form16";
 import { isSeniorCitizen, isVerySeniorCitizen } from "@/modules/payroll/calculators/chapter-vi-a";
 import { certificateForFinancialYear } from "@/modules/payroll/calculators/tax-certificate";
 import type { AnnexureTwoRow } from "@/modules/payroll/calculators/annexure-two";
-import type { PayrollRuleDTO } from "@/modules/payroll/types";
 import type { StatutoryProfileDTO } from "../types";
+import { loadPayrollRules } from "./PayrollRules";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -38,7 +38,7 @@ export function Form16PartBDialog({
   });
   const rulesQ = useQuery({
     queryKey: ["payroll", "rules"],
-    queryFn: () => api.get<{ current: PayrollRuleDTO | null }>("/api/v1/tenant/payroll/rules"),
+    queryFn: loadPayrollRules,
   });
 
   const [printing, setPrinting] = useState(false);

@@ -10,6 +10,11 @@ public interface TaxCertificateRepository extends JpaRepository<TaxCertificate, 
     List<TaxCertificate> findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(String tenantId);
     List<TaxCertificate> findByTenantIdAndFinancialYearAndStatusAndDeletedAtIsNull(String tenantId, String financialYear, String status);
     List<TaxCertificate> findByTenantIdAndEmployeeIdAndFinancialYearAndDeletedAtIsNull(String tenantId, String employeeId, String financialYear);
+    List<TaxCertificate> findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(String tenantId, String employeeId);
+    List<TaxCertificate> findByTenantIdAndEmployeeIdAndFinancialYearAndStatusAndDeletedAtIsNull(String tenantId, String employeeId, String financialYear, String status);
+    List<TaxCertificate> findByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(String tenantId, String employeeId, String status);
+    List<TaxCertificate> findByTenantIdAndFinancialYearAndDeletedAtIsNullOrderByCreatedAtDesc(String tenantId, String financialYear);
+    List<TaxCertificate> findByTenantIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(String tenantId, String status);
     Optional<TaxCertificate> findByTenantIdAndIdAndDeletedAtIsNull(String tenantId, String id);
     Optional<TaxCertificate> findFirstByTenantIdAndEmployeeIdAndFinancialYearAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(String tenantId, String employeeId, String financialYear, String status);
 }
