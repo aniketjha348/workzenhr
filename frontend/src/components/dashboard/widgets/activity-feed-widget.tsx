@@ -125,10 +125,24 @@ export function ActivityFeedWidget({
   }, []);
 
   const cap = Number.isFinite(maxItems) && maxItems >= 0 ? Math.floor(maxItems) : 20;
-  const merged = [...liveItems, ...items].slice(0, cap);
-  const visible = selectedKind === null ? merged : merged.filter((i) => i.kind === selectedKind);
+  // Effective kind (fix round 1, I2): a selection the current
+  // filterTypes no longer offers falls back to All instead of
+  // stranding the feed on a phantom filter.
+  const effectiveKind =
+    selectedKind !== null && filterTypes?.includes(selectedKind) ? selectedKind : null;
+  // Filter by kind FIRST, then cap (I2): slicing before filtering
+  // starved rare kinds beyond the cap window.
+  const filtered =
+    effectiveKind === null
+      ? [...liveItems, ...items]
+      : [...liveItems, ...items].filter((i) => i.kind === effectiveKind);
+  const visible = filtered.slice(0, cap);
   const isEmpty = empty === true || visible.length === 0;
   const showState = hasWidgetState({ loading, error, empty: isEmpty });
+  // Chips stay mounted while filtered-empty (I2 dead-end fix) so the
+  // user can always return to All; they hide only for loading/error.
+  const hasError = typeof error === "string" && error.trim() !== "";
+  const showChips = Boolean(filterTypes && filterTypes.length > 0) && !loading && !hasError;
 
   return (
     <WidgetShell
@@ -142,13 +156,13 @@ export function ActivityFeedWidget({
       className={className}
     >
       {live && <LiveBridge factory={liveEventSourceFactory} onNotification={handlePush} />}
-      {filterTypes && filterTypes.length > 0 && !showState && (
+      {showChips && filterTypes && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter activity by type">
           <Button
             type="button"
             size="sm"
-            variant={selectedKind === null ? "secondary" : "outline"}
-            aria-pressed={selectedKind === null}
+            variant={effectiveKind === null ? "secondary" : "outline"}
+            aria-pressed={effectiveKind === null}
             onClick={() => setSelectedKind(null)}
           >
             All
@@ -158,8 +172,8 @@ export function ActivityFeedWidget({
               key={kind}
               type="button"
               size="sm"
-              variant={selectedKind === kind ? "secondary" : "outline"}
-              aria-pressed={selectedKind === kind}
+              variant={effectiveKind === kind ? "secondary" : "outline"}
+              aria-pressed={effectiveKind === kind}
               onClick={() => setSelectedKind(kind)}
             >
               {kind}

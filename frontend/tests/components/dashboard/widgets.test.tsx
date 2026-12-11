@@ -562,6 +562,68 @@ describe("ListWidget", () => {
     expect(link.getAttribute("href")).toBe("/employees/1");
   });
 
+  test("per-item action is a sibling outside the clickable row, not inside it (I1)", () => {
+    let rowClicks = 0;
+    let actionClicks = 0;
+    render(
+      <ListWidget
+        title="People"
+        items={[
+          {
+            id: "1",
+            title: "Alice Johnson",
+            subtitle: "Engineering",
+            onSelect: () => {
+              rowClicks += 1;
+            },
+            action: (
+              <button
+                type="button"
+                data-testid="pin-action"
+                onClick={() => {
+                  actionClicks += 1;
+                }}
+              >
+                Pin
+              </button>
+            ),
+          },
+        ]}
+      />,
+    );
+    const rowButton = screen.getByRole("button", { name: "Alice Johnson" });
+    const actionButton = screen.getByTestId("pin-action");
+    // Structure: action is NOT a descendant of the row button (no
+    // interactive-in-interactive nesting), and shares the row <li>.
+    expect(rowButton.contains(actionButton)).toBe(false);
+    expect(rowButton.closest("li")?.contains(actionButton)).toBe(true);
+    // Clicking the action must not trigger the row handler.
+    fireEvent.click(actionButton);
+    expect(actionClicks).toBe(1);
+    expect(rowClicks).toBe(0);
+    // Row click still works.
+    fireEvent.click(rowButton);
+    expect(rowClicks).toBe(1);
+  });
+
+  test("per-item action sits outside href rows too (I1)", () => {
+    render(
+      <ListWidget
+        title="Links"
+        items={[
+          {
+            id: "a",
+            title: "Open profile",
+            href: "/employees/1",
+            action: <button type="button" data-testid="pin-action">Pin</button>,
+          },
+        ]}
+      />,
+    );
+    const link = screen.getByRole("link", { name: /open profile/i });
+    expect(link.contains(screen.getByTestId("pin-action"))).toBe(false);
+  });
+
   test("empty, loading and error states", () => {
     const { rerender } = render(<ListWidget title="People" items={[]} />);
     expect(screen.getByText("No data yet")).not.toBeNull();
@@ -674,6 +736,60 @@ describe("ActivityFeedWidget", () => {
     expect(screen.getByText("Payroll posted")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getByText("Leave approved")).not.toBeNull();
+  });
+
+  test("kind filter applies BEFORE the cap so rare kinds are not starved (I2)", () => {
+    const items: ActivityFeedItem[] = [
+      { id: "1", title: "Approval one", kind: "approval" },
+      { id: "2", title: "Approval two", kind: "approval" },
+      { id: "3", title: "Approval three", kind: "approval" },
+      { id: "4", title: "Rare payroll", kind: "payroll" },
+    ];
+    render(
+      <ActivityFeedWidget title="Activity" items={items} filterTypes={["approval", "payroll"]} maxItems={2} />,
+    );
+    // Unfiltered: cap shows the first two approvals only.
+    expect(screen.getByText("Approval one")).not.toBeNull();
+    expect(screen.queryByText("Rare payroll")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "payroll" }));
+    // Filtered first, then capped: the rare payroll item is visible.
+    expect(screen.getByText("Rare payroll")).not.toBeNull();
+    expect(screen.queryByText("Approval one")).toBeNull();
+  });
+
+  test("filtered-empty keeps the chips mounted so the user can return to All (I2)", () => {
+    render(
+      <ActivityFeedWidget
+        title="Activity"
+        items={[{ id: "1", title: "Leave approved", kind: "approval" }]}
+        filterTypes={["approval", "payroll"]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "payroll" }));
+    expect(screen.getByText("No data yet")).not.toBeNull();
+    // Not trapped: chips (incl. All) are still there and work.
+    expect(screen.getByRole("button", { name: "All" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByText("Leave approved")).not.toBeNull();
+  });
+
+  test("selected kind clears when filterTypes drops it (I2)", () => {
+    const items: ActivityFeedItem[] = [
+      { id: "1", title: "Leave approved", kind: "approval" },
+      { id: "2", title: "Payroll posted", kind: "payroll" },
+    ];
+    const { rerender } = render(
+      <ActivityFeedWidget title="Activity" items={items} filterTypes={["approval", "payroll"]} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "payroll" }));
+    expect(screen.queryByText("Leave approved")).toBeNull();
+    expect(screen.getByText("Payroll posted")).not.toBeNull();
+    // filterTypes no longer offers payroll: selection must not strand
+    // the feed on a phantom filter — effective kind falls back to All.
+    rerender(<ActivityFeedWidget title="Activity" items={items} filterTypes={["approval"]} />);
+    expect(screen.getByText("Leave approved")).not.toBeNull();
+    expect(screen.getByText("Payroll posted")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   test("B2 live wiring: factory only consulted when live, pushes prepend, close on unmount", () => {

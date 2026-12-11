@@ -57,8 +57,12 @@ function resolveCap(maxItems: number | undefined, pageSize: number | undefined):
   return Number.isFinite(cap) && cap >= 0 ? Math.floor(cap) : DEFAULT_MAX_ITEMS;
 }
 
+// The clickable main content of a row. It is a SIBLING of the per-item
+// action node inside a flex row container — never its parent — so an
+// interactive action can never nest inside (or trigger) the row's
+// <a>/<button> (fix round 1, I1: interactive-in-interactive).
 const ROW_CLASS =
-  "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ListWidget({
   title,
@@ -121,37 +125,40 @@ export function ListWidget({
                     </span>
                   ) : null}
                 </span>
-                {item.action}
               </>
             );
             const key = item.id ?? `${index}-${item.title}`;
-            if (item.href) {
-              return (
-                <li key={key}>
-                  <a href={item.href} aria-label={item.title} className={cn(ROW_CLASS, "hover:bg-muted/60")}>
-                    {body}
-                  </a>
-                </li>
-              );
-            }
             const select = item.onSelect ?? (onItemSelect ? () => onItemSelect(item) : undefined);
-            if (select) {
-              return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    onClick={select}
-                    aria-label={item.title}
-                    className={cn(ROW_CLASS, "cursor-pointer hover:bg-muted/60")}
-                  >
-                    {body}
-                  </button>
-                </li>
-              );
-            }
+            const main = item.href ? (
+              <a href={item.href} aria-label={item.title} className={cn(ROW_CLASS, "hover:bg-muted/60")}>
+                {body}
+              </a>
+            ) : select ? (
+              <button
+                type="button"
+                onClick={select}
+                aria-label={item.title}
+                className={cn(ROW_CLASS, "cursor-pointer hover:bg-muted/60")}
+              >
+                {body}
+              </button>
+            ) : (
+              <div className={ROW_CLASS}>{body}</div>
+            );
             return (
               <li key={key}>
-                <div className={ROW_CLASS}>{body}</div>
+                <div className="flex items-center gap-1">
+                  {main}
+                  {item.action ? (
+                    <div
+                      data-slot="list-item-action"
+                      className="shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {item.action}
+                    </div>
+                  ) : null}
+                </div>
               </li>
             );
           })}
