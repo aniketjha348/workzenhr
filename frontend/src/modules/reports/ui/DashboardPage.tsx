@@ -4,6 +4,7 @@
 // Owner additionally sees the setup checklist while onboarding is incomplete.
 import { useCallback, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
@@ -26,6 +27,7 @@ import { LeaveSummaryCard } from "./LeaveSummaryCard";
 import { PendingLeavesCard } from "./PendingLeavesCard";
 import { WhosOutCard } from "./WhosOutCard";
 import { ChartFallback } from "./DashboardShared";
+import { EmptyWorkspaceCard } from "./EmptyWorkspaceCard";
 import { useOverviewPolling } from "@/hooks/use-overview-polling";
 
 function greetingForHour(hour: number): string {
@@ -94,6 +96,9 @@ export default function DashboardPage() {
 
   const data = overview.data;
   const loading = overview.isLoading || !data;
+  // No employee records yet: the zero-KPI grid would read as broken, not new.
+  const emptyWorkspace = !loading && data.kpis.totalEmployees === 0;
+  const dataUpdatedAt = overview.dataUpdatedAt;
   const firstName = (session?.user.name ?? "there").split(" ")[0];
   const now = new Date();
   const todayLabel = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
@@ -113,8 +118,27 @@ export default function DashboardPage() {
             Here&apos;s what&apos;s happening at {session?.tenant.name ?? "your workspace"} today.
           </p>
         </div>
+        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+          {!loading && (
+            <div className="flex items-center gap-1.5 text-2xs text-muted-foreground sm:justify-end">
+              <span className="tabular-nums">
+                Updated{" "}
+                {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+              <button
+                type="button"
+                onClick={handleRetry}
+                disabled={overview.isFetching}
+                aria-label="Refresh dashboard data"
+                title="Refresh dashboard data"
+                className="flex h-6 w-6 items-center justify-center rounded-md border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <RefreshCw className={overview.isFetching ? "h-3 w-3 animate-spin" : "h-3 w-3"} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         {quickActions.length >= 2 && !loading && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
             {quickActions.slice(0, 6).map(({ label, icon: Icon, to }) => (
               <button
                 key={to}
@@ -127,6 +151,7 @@ export default function DashboardPage() {
             ))}
           </div>
         )}
+        </div>
       </header>
 
       {isOwner && !checklistDismissed && onboarding.isError && (
@@ -150,6 +175,13 @@ export default function DashboardPage() {
         />
       )}
 
+      {emptyWorkspace ? (
+        <EmptyWorkspaceCard
+          canAddEmployees={hasPerm(permissions, "employees:write")}
+          canManageOrg={hasPerm(permissions, "org:write")}
+        />
+      ) : (
+        <>
       <section className="space-y-3">
         <SectionHeading
           title="Today at a glance"
@@ -219,6 +251,8 @@ export default function DashboardPage() {
         ) : (
           <DashboardActivity data={data} canViewRecruitment={canViewRecruitment} />
         )}
+        </>
+      )}
     </div>
   );
 }

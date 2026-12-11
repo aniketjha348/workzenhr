@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RunsTab } from "./PayrollRuns";
 import { PayslipsTab } from "./PayslipHistory";
 import { StructuresTab } from "./SalaryStructures";
+import { TemplatesTab } from "./SalaryTemplatesTab";
 import { RulesTab } from "./PayrollRules";
 import { TdsTab } from "./PayrollTds";
 import { TaxProfilesTab } from "./EmployeeTaxProfiles";
@@ -23,7 +24,7 @@ import { ContractorsTab } from "./ContractorsTab";
 import { FbpTab } from "./FbpTab";
 import { GlConfigTab } from "./GlConfigTab";
 
-const PAYROLL_TABS = ["runs", "mine", "all", "structures", "rules", "tds", "tax", "certificates", "loans", "groups", "contractors", "fbp", "gl-config"] as const;
+const PAYROLL_TABS = ["runs", "mine", "all", "structures", "templates", "rules", "tds", "tax", "certificates", "loans", "groups", "contractors", "fbp", "gl-config"] as const;
 
 export default function PayrollPage() {
   const permissions = usePermissions();
@@ -70,6 +71,7 @@ export default function PayrollPage() {
           <TabsTrigger value="mine">My payslips</TabsTrigger>
           <TabsTrigger value="all">All payslips</TabsTrigger>
           <TabsTrigger value="structures">Structures</TabsTrigger>
+          <TabsTrigger value="templates">Salary templates</TabsTrigger>
           <TabsTrigger value="rules">Rules</TabsTrigger>
           <TabsTrigger value="tds">TDS</TabsTrigger>
           <TabsTrigger value="tax">Tax profiles</TabsTrigger>
@@ -91,6 +93,9 @@ export default function PayrollPage() {
         </TabsContent>
         <TabsContent value="structures" className="mt-4">
           <StructuresTab />
+        </TabsContent>
+        <TabsContent value="templates" className="mt-4">
+          <TemplatesTab />
         </TabsContent>
         <TabsContent value="rules" className="mt-4">
           <RulesTab />

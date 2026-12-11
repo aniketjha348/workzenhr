@@ -507,6 +507,46 @@ export interface FbpPlanComponentInput {
   sortOrder?: number;
 }
 
+// ---------- Salary templates (backend `SalaryTemplateController`) ----------
+
+/** One template line, mirroring backend `TemplateComponentResponse`.
+ *  `kind` is one of FIXED | PERCENT_OF_BASIC | PERCENT_OF_GROSS |
+ *  PERCENT_OF_CTC | BALANCE_OF_CTC | FORMULA (SalaryComponents); `value`
+ *  is the fixed amount or the percentage per kind (unused for
+ *  BALANCE_OF_CTC); `formula` is the safe-DSL expression (FORMULA only). */
+export interface TemplateComponentDTO {
+  id: string;
+  templateId: string;
+  componentId: string;
+  kind: string | null;
+  value: number | null;
+  formula: string | null;
+  sortOrder: number | null;
+}
+
+/** Mirrors backend `SalaryTemplateResponse`. At most one template per
+ *  tenant is `isDefault` — it applies to employees whose structure has
+ *  no template of its own. */
+export interface SalaryTemplateDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  isDefault: boolean | null;
+  effectiveFrom: string | null;
+  components: TemplateComponentDTO[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/** Write shape for one template line (`TemplateComponentLineRequest`). */
+export interface TemplateComponentInput {
+  componentId: string;
+  kind?: string | null;
+  value?: number | null;
+  formula?: string | null;
+  sortOrder?: number | null;
+}
+
 /** Mirrors backend `EmployeeFbpAllocationResponse`: one employee's
  *  full-month choice for one plan head in one financial year.
  *  The proof fields are additive/optional (slice F11/T1): absent on the

@@ -12,8 +12,9 @@ import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
-import type { SalaryStructureDTO } from "@/modules/payroll/types";
+import type { SalaryStructureDTO, SalaryTemplateDTO } from "@/modules/payroll/types";
 import { normalizeFbpList } from "./fbp-helpers";
+import { SALARY_TEMPLATES_QUERY_KEY } from "./SalaryTemplatesTab";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -31,6 +32,7 @@ import {
 import { todayStr } from "@/shared/utils/format";
 
 const EMPTY_STRUCTURE_ROWS: SalaryStructureDTO[] = [];
+const EMPTY_TEMPLATES: SalaryTemplateDTO[] = [];
 const salaryStructureRowKey = (s: SalaryStructureDTO) => s.id;
 
 export function StructuresTab() {
@@ -60,6 +62,19 @@ export function StructuresTab() {
     void refetch();
   }, [refetch]);
 
+  // Salary templates (Payroll → Salary templates tab share this cache):
+  // the revision dialog can link the structure to one, or leave it empty
+  // to use the tenant default at pay-run time.
+  const { data: templatesData } = useQuery({
+    queryKey: SALARY_TEMPLATES_QUERY_KEY,
+    queryFn: async () =>
+      normalizeFbpList<SalaryTemplateDTO>(
+        await api.get<unknown>("/api/v1/tenant/payroll/salary-templates"),
+      ),
+    staleTime: 60_000,
+  });
+  const templates = useMemo(() => templatesData ?? EMPTY_TEMPLATES, [templatesData]);
+
   const create = useMutation({
     mutationFn: (form: StructureForm) =>
       api.post("/api/v1/tenant/payroll/structures", {
@@ -70,6 +85,8 @@ export function StructuresTab() {
         variablePayMonthly: Number(form.variable),
         effectiveFrom: form.effectiveFrom,
         note: form.note.trim() || undefined,
+        templateId: form.templateId || undefined,
+        ctcMonthly: form.ctcMonthly.trim() === "" ? undefined : Number(form.ctcMonthly),
       }),
     onSuccess: () => {
       toast.success("New salary revision recorded.");
@@ -90,9 +107,19 @@ export function StructuresTab() {
       header: "Total (monthly)",
       render: (s) => <span className="font-semibold tabular-nums">{inr(s.basicMonthly + s.hraMonthly + s.otherAllowancesMonthly + s.variablePayMonthly)}</span>,
     },
+    {
+      key: "template",
+      header: "Template",
+      render: (s) => (
+        <span className="text-muted-foreground">
+          {(s.templateId && templates.find((t) => t.id === s.templateId)?.name) ||
+            "Tenant default / legacy"}
+        </span>
+      ),
+    },
     { key: "note", header: "Note", render: (s) => <span className="text-muted-foreground">{s.note ?? "—"}</span> },
     { key: "createdAt", header: "Recorded", render: (s) => <span className="text-muted-foreground">{fmtDate(s.createdAt.slice(0, 10))}</span> },
-  ], []);
+  ], [templates]);
 
   const employeeOptions = (employees?.rows ?? []).map((e) => ({
     value: e.id,
@@ -159,6 +186,7 @@ export function StructuresTab() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         employees={employeeOptions}
+        templates={templates}
         defaultEmployeeId={employeeId}
         defaultEmployeeLabel={selectedName}
         loading={create.isPending}
@@ -176,12 +204,15 @@ interface StructureForm {
   variable: string;
   effectiveFrom: string;
   note: string;
+  templateId: string;
+  ctcMonthly: string;
 }
 
 function StructureDialog({
   open,
   onOpenChange,
   employees,
+  templates,
   defaultEmployeeId,
   defaultEmployeeLabel,
   loading,
@@ -190,6 +221,7 @@ function StructureDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employees: { value: string; label: string }[];
+  templates: SalaryTemplateDTO[];
   defaultEmployeeId: string;
   defaultEmployeeLabel?: string;
   loading: boolean;
@@ -203,6 +235,8 @@ function StructureDialog({
     variable: "0",
     effectiveFrom: todayStr(),
     note: "",
+    templateId: "",
+    ctcMonthly: "",
   });
 
   // Reset on open (guarded render-phase re-seed).
@@ -219,12 +253,17 @@ function StructureDialog({
         variable: "0",
         effectiveFrom: todayStr(),
         note: "",
+        templateId: "",
+        ctcMonthly: "",
       });
     }
   }
 
   const monthly = (Number(form.basic) || 0) + (Number(form.hra) || 0) + (Number(form.allowances) || 0) + (Number(form.variable) || 0);
-  const valid = !!form.employeeId && Number(form.basic) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(form.effectiveFrom);
+  const ctcOk =
+    form.ctcMonthly.trim() === "" ||
+    (Number.isFinite(Number(form.ctcMonthly)) && Number(form.ctcMonthly) > 0);
+  const valid = !!form.employeeId && Number(form.basic) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(form.effectiveFrom) && ctcOk;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -261,6 +300,36 @@ function StructureDialog({
           <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
             Total monthly cost: <span className="font-semibold tabular-nums">{inr(monthly)}</span>
           </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="st-template">Salary template</Label>
+            <Select
+              value={form.templateId || "default"}
+              onValueChange={(v) => setForm({ ...form, templateId: v === "default" ? "" : v })}
+            >
+              <SelectTrigger id="st-template" className="w-full" aria-label="Salary template">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">
+                  Tenant default / legacy 4-bucket
+                </SelectItem>
+                {templates.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}{t.isDefault === true ? " (default)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {templates.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No templates yet — create one under Payroll → Salary templates.
+              </p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="st-ctc">Monthly CTC (optional)</Label>
+            <Input id="st-ctc" type="number" min={0} value={form.ctcMonthly} onChange={(e) => setForm({ ...form, ctcMonthly: e.target.value })} placeholder="Leave blank — uses Basic+HRA+Allowances+Variable" />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="st-note">Note</Label>
             <Input id="st-note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. Annual increment 2027" />

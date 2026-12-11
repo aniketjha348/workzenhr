@@ -22,7 +22,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, KeyRound, Plus, Users } from "lucide-react";
+import { Download, KeyRound, LockKeyhole, Plus, Users } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -356,6 +356,7 @@ export function ContractorsTab() {
   const [historyFor, setHistoryFor] = useState<ContractorDTO | null>(null);
   // Raw portal token lives only here until the show-once dialog closes.
   const [issuedPortalToken, setIssuedPortalToken] = useState<IssuedPortalToken | null>(null);
+  const [passwordFor, setPasswordFor] = useState<ContractorDTO | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: [...CONTRACTORS_QUERY_KEY, statusFilter],
@@ -435,6 +436,9 @@ export function ContractorsTab() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  // W3/V35: set/change the contractor's portal password. The backend hashes
+  // it (never echoed), so this dialog is the only UI for the code+password
+  // login path on /contractor.
   const endContract = useMutation({
     mutationFn: (id: string) =>
       // {} → contractEndDate null → backend keeps the recorded end, else today.
@@ -572,6 +576,11 @@ export function ContractorsTab() {
             </Button>
           )}
           {canProcess && (
+            <Button variant="outline" size="sm" className="h-7" onClick={() => setPasswordFor(c)}>
+              <LockKeyhole className="mr-1.5 h-3.5 w-3.5" /> Portal password
+            </Button>
+          )}
+          {canProcess && (
             <Button variant="outline" size="sm" className="h-7" onClick={() => openEdit(c)}>
               Edit
             </Button>
@@ -686,6 +695,14 @@ export function ContractorsTab() {
         issued={issuedPortalToken}
         onOpenChange={(open) => !open && setIssuedPortalToken(null)}
       />
+
+      {passwordFor && (
+        <PortalPasswordDialog
+          key={passwordFor.id}
+          contractor={passwordFor}
+          onClose={() => setPasswordFor(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={!!ending}
@@ -1057,6 +1074,96 @@ function ContractorPayslipsDialog({
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------- Portal password dialog (W3/V35) ----------
+
+/** Sets the contractor's portal password for the code+password login on
+ *  /contractor. Mirrors the backend v1 rule: at least 8 characters with a
+ *  letter and a digit. The password is hashed server-side and never returned,
+ *  so there is nothing to show after saving. */
+function PortalPasswordDialog({
+  contractor,
+  onClose,
+}: {
+  contractor: ContractorDTO;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const save = useMutation({
+    mutationFn: () =>
+      api.post(`/api/v1/tenant/payroll/contractors/${contractor.id}/portal-password`, { password }),
+    onSuccess: () => {
+      toast.success(`Portal password set for ${contractor.name}.`);
+      void qc.invalidateQueries({ queryKey: ["payroll"] });
+      onClose();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const strongEnough = password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password);
+  const matches = password.length > 0 && password === confirm;
+  const canSave = strongEnough && matches && !save.isPending;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Portal password — {contractor.name}</DialogTitle>
+          <DialogDescription>
+            The contractor signs in at <span className="font-mono">/contractor</span> with code{" "}
+            <span className="font-mono">{contractor.contractorCode}</span> and this password. Setting a new password
+            replaces the old one immediately; existing portal-token links keep working.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <Field
+            label="New password"
+            controlId="contractor-portal-password"
+            required
+            hint="At least 8 characters, including a letter and a digit."
+          >
+            <Input
+              id="contractor-portal-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </Field>
+          <Field
+            label="Confirm password"
+            controlId="contractor-portal-password-confirm"
+            required
+            error={confirm.length > 0 && !matches ? "Passwords do not match." : undefined}
+          >
+            <Input
+              id="contractor-portal-password-confirm"
+              type="password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete="new-password"
+            />
+          </Field>
+          <p className="text-xs text-muted-foreground">
+            Share the password with the contractor out-of-band. It is stored hashed and cannot be viewed later —
+            setting a new one is how you reset it.
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={!canSave}>
+            {save.isPending ? "Saving…" : "Set password"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

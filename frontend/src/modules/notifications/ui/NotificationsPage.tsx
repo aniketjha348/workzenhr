@@ -20,6 +20,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { WorkflowExecutionsSection, WorkflowRulesSection } from "./WorkflowAdminSection";
+import { WebhooksSection } from "./WebhooksSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,14 +61,19 @@ export default function NotificationsPage() {
   // endpoint requires settings:manage, so the tabs only exist with it.
   const permissions = usePermissions();
   const canManageWorkflows = hasPerm(permissions, "settings:manage");
+  // Outbound integrations live beside the inbox too; the webhook API (reads
+  // included) is gated on notifications:manage_webhooks, so the tab only
+  // exists with it.
+  const canManageWebhooks = hasPerm(permissions, "notifications:manage_webhooks");
   const tabs = useMemo(() => {
     const t = [{ key: "inbox", label: "Inbox" }];
     if (canManageWorkflows) {
       t.push({ key: "workflows", label: "Workflows" });
       t.push({ key: "executions", label: "Executions" });
     }
+    if (canManageWebhooks) t.push({ key: "webhooks", label: "Webhooks" });
     return t;
-  }, [canManageWorkflows]);
+  }, [canManageWorkflows, canManageWebhooks]);
   const [tabParam, setTabParam] = useUrlString("tab", "inbox");
   const effectiveTab = tabs.some((t) => t.key === tabParam) ? tabParam : "inbox";
 
@@ -136,6 +142,7 @@ export default function NotificationsPage() {
 
       {effectiveTab === "workflows" && <WorkflowRulesSection canManage={canManageWorkflows} />}
       {effectiveTab === "executions" && <WorkflowExecutionsSection canManage={canManageWorkflows} />}
+      {effectiveTab === "webhooks" && <WebhooksSection canManage={canManageWebhooks} />}
 
       {effectiveTab === "inbox" && (
         <>

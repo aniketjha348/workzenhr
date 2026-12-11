@@ -39,8 +39,15 @@ export function ContractorPortalTokenDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const token = issued?.portalToken ?? null;
   const expiresAt = issued?.portalTokenExpiresAt ?? null;
+  // The portal page (/contractor) is what actually consumes the token; the
+  // raw token alone leaves HR with nothing to send.
+  const portalLink =
+    token && typeof window !== "undefined"
+      ? `${window.location.origin}/contractor?t=${encodeURIComponent(token)}`
+      : null;
 
   async function copyToken() {
     if (!token) return;
@@ -51,6 +58,18 @@ export function ContractorPortalTokenDialog({
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Copy failed — select the token and copy it manually.");
+    }
+  }
+
+  async function copyLink() {
+    if (!portalLink) return;
+    try {
+      await navigator.clipboard.writeText(portalLink);
+      setLinkCopied(true);
+      toast.success("Portal link copied — send it to the contractor.");
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      toast.error("Copy failed — select the link and copy it manually.");
     }
   }
 
@@ -72,6 +91,27 @@ export function ContractorPortalTokenDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          {portalLink && (
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Portal link</p>
+              <p className="text-xs text-muted-foreground">
+                Send this link to the contractor — it opens their payslip portal with the token already attached.
+              </p>
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={portalLink}
+                  aria-label="Contractor portal link"
+                  className="font-mono text-xs"
+                  onFocus={(e) => e.target.select()}
+                />
+                <Button variant="outline" onClick={() => void copyLink()}>
+                  {linkCopied ? <Check className="mr-1.5 h-4 w-4 text-success" /> : <Copy className="mr-1.5 h-4 w-4" />}
+                  {linkCopied ? "Copied" : "Copy link"}
+                </Button>
+              </div>
+            </div>
+          )}
           <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-subtle px-3 py-2.5 text-sm text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
@@ -102,6 +142,10 @@ export function ContractorPortalTokenDialog({
               No expiry set. Rotating mints a fresh token and burns the previous one.
             </p>
           )}
+          <p className="text-xs text-muted-foreground">
+            Prefer a code + password? Set a portal password from the contractor row — the contractor then signs in at
+            {" "}<span className="font-mono">/contractor</span> with their contractor code instead of a link.
+          </p>
         </div>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>I&apos;ve saved it</Button>
