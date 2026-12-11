@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { describe, expect, test } from "bun:test";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { Controller, useForm } from "react-hook-form";
 
 import { DatePicker } from "@/components/forms/date-picker";
@@ -65,6 +71,31 @@ describe("DatePicker single (A4)", () => {
     expect(screen.queryByRole("button", { name: /clear date/i })).toBeNull();
   });
 
+  test("clearing moves focus to the trigger when the clear button unmounts (I4)", () => {
+    render(<SingleDateHarness initial={JAN_15} />);
+    const trigger = screen.getByRole("button", { name: /15 Jan 2026/ });
+    const clear = screen.getByRole("button", { name: /clear date/i });
+    act(() => {
+      (clear as HTMLElement).focus();
+    });
+    fireEvent.click(clear);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  test("selecting a day closes the popover and returns focus to the trigger (I4)", async () => {
+    render(<SingleDateHarness initial={JAN_15} />);
+    const trigger = screen.getByRole("button", { name: /15 Jan 2026/ });
+    openPopover(trigger);
+    fireEvent.click(dayButton("20"));
+    expect(screen.queryByLabelText(/year/i)).toBeNull();
+    // Assert via textContent first so a failure prints a small string, not
+    // the whole happy-dom document graph.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toContain("20 Jan 2026");
+    });
+    expect(document.activeElement).toBe(trigger);
+  });
+
   test("disabled disables trigger and clear", () => {
     render(<DatePicker value={JAN_15} onChange={() => {}} disabled />);
     const trigger = screen.getByRole("button", { name: /15 Jan 2026/ }) as HTMLButtonElement;
@@ -95,6 +126,24 @@ describe("DatePicker single (A4)", () => {
     expect(screen.getByText(/January 2026/)).not.toBeNull();
     expect(yearInput.value).toBe("2026");
     fireEvent.click(screen.getByRole("button", { name: /15 Jan 2026/ }));
+  });
+
+  test("month navigation syncs the year field; blur does not snap back (I1)", () => {
+    render(<SingleDateHarness initial={new Date(2026, 11, 15)} />);
+    openPopover(screen.getByRole("button", { name: /15 Dec 2026/ }));
+    const yearInput = screen.getByLabelText(/year/i) as HTMLInputElement;
+    expect(yearInput.value).toBe("2026");
+
+    fireEvent.click(screen.getByRole("button", { name: /next month/i }));
+    expect(screen.getByText(/January 2027/)).not.toBeNull();
+    expect(yearInput.value).toBe("2027");
+
+    // Blur must not re-apply the stale 2026 year and snap back.
+    fireEvent.focusOut(yearInput);
+    expect(screen.getByText(/January 2027/)).not.toBeNull();
+    expect(yearInput.value).toBe("2027");
+
+    fireEvent.click(screen.getByRole("button", { name: /15 Dec 2026/ }));
   });
 
   test("keyboard: ArrowRight on a day moves focus to the next day (DayPicker nav)", () => {
@@ -228,6 +277,28 @@ describe("MultiSelect (A4)", () => {
     fireEvent.click(screen.getByRole("button", { name: /remove alice/i }));
     expect(screen.queryByText("Alice")).toBeNull();
     expect(screen.getByText("Bob")).not.toBeNull();
+  });
+
+  test("options container is a labelled group, not a listbox (I2)", () => {
+    render(<MultiSelectHarness initial={["alice"]} />);
+    openPopover(screen.getByRole("button", { name: /1 selected/i }));
+    expect(screen.getByRole("group", { name: /options/i })).not.toBeNull();
+    expect(screen.queryByRole("listbox")).toBeNull();
+    // Checkbox children (not role=option) keep their accessible names.
+    expect(screen.getByRole("checkbox", { name: /alice/i })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /1 selected/i }));
+  });
+
+  test("removing a chip moves focus to the trigger (I4)", () => {
+    render(<MultiSelectHarness initial={["alice", "bob"]} />);
+    const remove = screen.getByRole("button", { name: /remove alice/i });
+    act(() => {
+      (remove as HTMLElement).focus();
+    });
+    fireEvent.click(remove);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /1 selected/i }),
+    );
   });
 
   test("toggling options in the popover updates selection via checkboxes", () => {
@@ -375,6 +446,15 @@ describe("FileUpload (A4)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  test("no invisible tab stops: dropzone unfocusable, sr-only input tabindex=-1 (I3)", () => {
+    const { container } = render(<FileUploadHarness />);
+    expect(dropzone(container).getAttribute("tabindex")).toBeNull();
+    expect(fileInput(container).getAttribute("tabindex")).toBe("-1");
+    // The Browse button remains the (only) keyboard path into the picker.
+    const browse = screen.getByRole("button", { name: /browse files/i });
+    expect(browse.getAttribute("tabindex")).not.toBe("-1");
+  });
+
   test("selecting a valid file lists it and reports it via onChange", () => {
     const { container } = render(<FileUploadHarness />);
     fireEvent.change(fileInput(container), { target: { files: [pdf()] } });
@@ -429,9 +509,9 @@ describe("FileUpload (A4)", () => {
     expect(screen.getByText("dropped.pdf")).not.toBeNull();
   });
 
-  test("paste adds files", () => {
-    const { container } = render(<FileUploadHarness />);
-    fireEvent.paste(dropzone(container), {
+  test("paste adds files (via focus-within: event bubbles from the Browse button)", () => {
+    render(<FileUploadHarness />);
+    fireEvent.paste(screen.getByRole("button", { name: /browse files/i }), {
       clipboardData: { files: [pdf("pasted.pdf")] },
     });
     expect(screen.getByText("pasted.pdf")).not.toBeNull();
@@ -442,6 +522,19 @@ describe("FileUpload (A4)", () => {
     fireEvent.change(fileInput(container), { target: { files: [pdf()] } });
     fireEvent.click(screen.getByRole("button", { name: /remove report\.pdf/i }));
     expect(screen.queryByText("report.pdf")).toBeNull();
+  });
+
+  test("removing a file moves focus to the Browse button (I4)", () => {
+    const { container } = render(<FileUploadHarness />);
+    fireEvent.change(fileInput(container), { target: { files: [pdf()] } });
+    const remove = screen.getByRole("button", { name: /remove report\.pdf/i });
+    act(() => {
+      (remove as HTMLElement).focus();
+    });
+    fireEvent.click(remove);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /browse files/i }),
+    );
   });
 
   test("no progress element unless the caller supplies progress; then it is a real progressbar", () => {

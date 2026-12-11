@@ -75,6 +75,7 @@ export function MultiSelect({
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -97,6 +98,9 @@ export function MultiSelect({
   const removeValue = (optionValue: string) => {
     if (disabled) return;
     onChange(value.filter((v) => v !== optionValue));
+    // Removing a chip unmounts this (focused) button; move focus to the
+    // trigger instead of dropping it on <body> (I4).
+    triggerRef.current?.focus();
   };
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -137,6 +141,7 @@ export function MultiSelect({
           })}
           <PopoverTrigger asChild>
             <Button
+              ref={triggerRef}
               id={id}
               type="button"
               variant="outline"
@@ -166,7 +171,16 @@ export function MultiSelect({
             </Button>
           </PopoverTrigger>
         </div>
-        <PopoverContent align="start" className="w-64 p-2">
+        <PopoverContent
+          align="start"
+          className="w-64 p-2"
+          // Return focus to the trigger on close (e.g. Escape from the
+          // search input) rather than dropping it on <body> (I4).
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+        >
           {searchable && (
             <Input
               aria-label="Search options"
@@ -176,15 +190,17 @@ export function MultiSelect({
               className="mb-2 h-9"
             />
           )}
+          {/* Options render as a labelled group of checkbox labels —
+              deliberately NOT a listbox: rows are native checkboxes,
+              not role=option elements (I2). */}
           {filteredOptions.length === 0 ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
               {emptyMessage}
             </p>
           ) : (
             <div
-              role="listbox"
+              role="group"
               aria-label="Options"
-              aria-multiselectable="true"
               className="max-h-60 overflow-y-auto"
             >
               {filteredOptions.map((option) => {

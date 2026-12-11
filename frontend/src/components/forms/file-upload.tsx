@@ -129,6 +129,7 @@ export function FileUpload({
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const browseRef = React.useRef<HTMLButtonElement>(null);
 
   const controlled = value !== undefined;
   const [uncontrolledFiles, setUncontrolledFiles] = React.useState<File[]>([]);
@@ -183,6 +184,9 @@ export function FileUpload({
     const next = files.filter((_, i) => i !== index);
     if (!controlled) setUncontrolledFiles(next);
     onChange?.(next);
+    // Removing a file unmounts this (focused) button; move focus to the
+    // Browse button instead of dropping it on <body> (I4).
+    browseRef.current?.focus();
   };
 
   const autoHint = [
@@ -213,9 +217,12 @@ export function FileUpload({
 
   return (
     <div className={cn("grid gap-2", className)}>
+      {/* Not focusable (I3): an unnamed, invisible tab stop helps nobody.
+          The Browse button below is the keyboard path; paste still works
+          via focus-within because onPaste bubbles from any focused
+          descendant. The div carries no role — it is a plain container. */}
       <div
         data-slot="file-upload-dropzone"
-        tabIndex={disabled ? -1 : 0}
         aria-describedby={describedBy}
         onDragOver={(event) => {
           event.preventDefault();
@@ -261,6 +268,7 @@ export function FileUpload({
           </p>
         )}
         <Button
+          ref={browseRef}
           type="button"
           variant="outline"
           size="sm"
@@ -273,6 +281,9 @@ export function FileUpload({
           ref={inputRef}
           id={inputId}
           type="file"
+          // Out of the tab order (I3): sr-only + focusable was an invisible
+          // tab stop. Still programmatically focusable/clickable via Browse.
+          tabIndex={-1}
           className="sr-only"
           accept={accept}
           multiple={multiple}

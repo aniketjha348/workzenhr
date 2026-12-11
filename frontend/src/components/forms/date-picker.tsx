@@ -115,6 +115,15 @@ export function DatePicker(props: DatePickerProps) {
     String((selectedAnchor ?? defaultMonth ?? new Date()).getFullYear()),
   );
   const yearId = React.useId();
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+  // Every month change (nav buttons, keyboard month jumps, year entry)
+  // keeps the year field in sync, so the field can never hold a stale year
+  // that blur would snap the calendar back to (I1).
+  const handleMonthChange = (nextMonth: Date) => {
+    setMonth(nextMonth);
+    setYearText(String(nextMonth.getFullYear()));
+  };
 
   // Follow external value changes (e.g. RHF reset) into the visible month,
   // without fighting manual month navigation while nothing changes.
@@ -134,7 +143,7 @@ export function DatePicker(props: DatePickerProps) {
   const applyYear = () => {
     const trimmed = yearText.trim();
     if (/^\d{4}$/.test(trimmed) && Number(trimmed) >= 1) {
-      setMonth(new Date(Number(trimmed), month.getMonth(), 1));
+      handleMonthChange(new Date(Number(trimmed), month.getMonth(), 1));
     } else {
       setYearText(String(month.getFullYear()));
     }
@@ -156,6 +165,9 @@ export function DatePicker(props: DatePickerProps) {
     } else {
       (props as DatePickerSingleProps).onChange?.(undefined);
     }
+    // Clearing unmounts this (focused) button; move focus to the trigger
+    // instead of dropping it on <body> (I4).
+    triggerRef.current?.focus();
   };
 
   const triggerText = isRange
@@ -205,6 +217,7 @@ export function DatePicker(props: DatePickerProps) {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            ref={triggerRef}
             id={id}
             type="button"
             variant="outline"
@@ -224,7 +237,17 @@ export function DatePicker(props: DatePickerProps) {
             <span className="truncate">{triggerText}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-3">
+        <PopoverContent
+          align="start"
+          className="w-auto p-3"
+          // Programmatic close (selection) unmounts the focused day button;
+          // explicitly return focus to the trigger instead of relying on
+          // Radix's default close-focus behaviour (I4).
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+        >
           <div className="mb-2 flex items-center gap-2">
             <label
               htmlFor={yearId}
@@ -257,7 +280,7 @@ export function DatePicker(props: DatePickerProps) {
               selected={rangeValue}
               onSelect={handleRangeSelect}
               month={month}
-              onMonthChange={setMonth}
+              onMonthChange={handleMonthChange}
               disabled={disabledDays}
               numberOfMonths={numberOfMonths}
               showOutsideDays
@@ -269,7 +292,7 @@ export function DatePicker(props: DatePickerProps) {
               selected={singleValue}
               onSelect={handleSingleSelect}
               month={month}
-              onMonthChange={setMonth}
+              onMonthChange={handleMonthChange}
               disabled={disabledDays}
               numberOfMonths={numberOfMonths}
               showOutsideDays
