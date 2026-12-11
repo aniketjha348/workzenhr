@@ -40,9 +40,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Admin surface /api/v1/tenant/attendance/biometric/** (Wave BF). Behind the
- * session identity boundary; mutation + device/connector/token endpoints
- * require {@code attendance:manage_devices}. Token plaintext appears only in
- * mint/rotate responses.
+ * session identity boundary; mutations and all tenant-data reads (devices —
+ * serial/IP disclosure — dashboard, connectors, events, checkpoints) require
+ * {@code attendance:manage_devices}. Only the static model catalogue stays
+ * session-only. Token plaintext appears only in mint/rotate responses.
  */
 @RestController
 @RequestMapping("/api/v1/tenant/attendance/biometric")
@@ -76,7 +77,7 @@ public class BiometricAdminController {
 
     @GetMapping("/dashboard")
     public ApiResponse<DashboardDto> dashboard() {
-        return ApiResponse.ok(queryService.dashboard(context(false)));
+        return ApiResponse.ok(queryService.dashboard(context(true)));
     }
 
     @GetMapping("/models")
@@ -89,7 +90,7 @@ public class BiometricAdminController {
 
     @GetMapping("/devices")
     public ApiResponse<List<DeviceDto>> listDevices() {
-        return ApiResponse.ok(deviceService.listDevices(context(false)));
+        return ApiResponse.ok(deviceService.listDevices(context(true)));
     }
 
     @PostMapping("/devices")
@@ -117,7 +118,7 @@ public class BiometricAdminController {
 
     @GetMapping("/connectors")
     public ApiResponse<List<ConnectorDto>> listConnectors() {
-        return ApiResponse.ok(connectorService.listConnectors(context(false)));
+        return ApiResponse.ok(connectorService.listConnectors(context(true)));
     }
 
     @PostMapping("/connectors")
@@ -186,22 +187,22 @@ public class BiometricAdminController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String deviceId,
             @RequestParam(defaultValue = "50") int limit) {
-        return ApiResponse.ok(queryService.listEvents(context(false), status, deviceId, limit));
+        return ApiResponse.ok(queryService.listEvents(context(true), status, deviceId, limit));
     }
 
     @GetMapping("/events/failed")
     public ApiResponse<List<AttendanceEventDto>> failedEvents(@RequestParam(defaultValue = "50") int limit) {
-        return ApiResponse.ok(queryService.failedEvents(context(false), limit));
+        return ApiResponse.ok(queryService.failedEvents(context(true), limit));
     }
 
     @GetMapping("/events/unmapped")
     public ApiResponse<List<AttendanceEventDto>> unmappedEvents(@RequestParam(defaultValue = "50") int limit) {
-        return ApiResponse.ok(queryService.unmappedEvents(context(false), limit));
+        return ApiResponse.ok(queryService.unmappedEvents(context(true), limit));
     }
 
     @GetMapping("/events/unmapped-codes")
     public ApiResponse<List<String>> unmappedCodes() {
-        return ApiResponse.ok(queryService.unmappedDeviceCodes(context(false)));
+        return ApiResponse.ok(queryService.unmappedDeviceCodes(context(true)));
     }
 
     @PostMapping("/events/{id}/reprocess")
@@ -211,7 +212,7 @@ public class BiometricAdminController {
 
     @GetMapping("/checkpoints")
     public ApiResponse<List<CheckpointDto>> checkpoints() {
-        return ApiResponse.ok(queryService.listCheckpoints(context(false)));
+        return ApiResponse.ok(queryService.listCheckpoints(context(true)));
     }
 
     private BiometricActorContext context(boolean manageDevices) {

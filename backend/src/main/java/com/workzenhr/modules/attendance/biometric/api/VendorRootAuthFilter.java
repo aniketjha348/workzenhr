@@ -33,11 +33,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>Caveat (documented): serial knowledge is weaker than the prefixed
  * connector token — prefixed mode stays primary wherever firmware allows a
- * full server URL. The tenant/session holders are saved, cleared (so the
- * lookup transaction takes the platform binding) and restored around the
- * resolution; the resulting machine holders are then set for the chain and
- * always cleared in a finally. NOT a {@code @Component}; chain-registered
- * only, with container auto-registration disabled.
+ * full server URL. Root mode can be disabled wholesale via
+ * {@code workzenhr.attendance.biometric.root-mode-enabled} (default
+ * {@code true} for firmware compatibility; the prod profile forces
+ * {@code false}): when disabled every root-vendor request is rejected in
+ * vendor shape WITHOUT any serial resolution. When enabled, each serial
+ * resolution attempt is throttled per client IP by an atomic
+ * reserve-then-refund token bucket (see {@code ATTEMPT_IP_*}): one token
+ * is reserved BEFORE resolution, refunded (capped at capacity) on a
+ * successful resolution, and kept on a miss/exception — so concurrent miss
+ * floods cannot exceed the attempt capacity, while valid serials net zero
+ * and legitimate polling is unaffected. The throttle is in-memory per-JVM.
+ * The tenant/session holders are saved,
+ * cleared (so the lookup transaction takes the platform binding) and
+ * restored around the resolution; the resulting machine holders are then
+ * set for the chain and always cleared in a finally. NOT a
+ * {@code @Component}; chain-registered only, with container
+ * auto-registration disabled.
  */
 public class VendorRootAuthFilter extends OncePerRequestFilter {
 
@@ -45,12 +57,35 @@ public class VendorRootAuthFilter extends OncePerRequestFilter {
             "/login", "/poll", "/setevent", "/getcmd", "/getconfig", "/updatecmd", "/updateconfig");
     private static final int BURST_CAPACITY = 600;
     private static final long REFILL_PER_SECOND = 60L;
+    // Pre-auth attempt throttle per client IP (reserve-then-refund):
+    // capacity 60 concurrent/queued attempts, refill 1 token per 10s.
+    // Reserving atomically BEFORE resolution bounds concurrent miss floods
+    // to the capacity regardless of interleaving; a miss/exception keeps
+    // its token, a successful resolution refunds it, so valid devices
+    // (Matrix polls /poll every ~5s) net zero and are unaffected over time.
+    // Tradeoff: more than 60 SIMULTANEOUS polls from one IP (e.g. many
+    // devices behind one NAT polling at the same instant) are transiently
+    // rejected in vendor shape until in-flight valid resolutions refund
+    // their tokens; devices retry on their next poll cycle. A shared IP
+    // whose budget is exhausted by misses likewise recovers 1 attempt
+    // per 10s (valid serials from that IP stay blocked until then).
+    private static final long ATTEMPT_IP_CAPACITY = 60L;
+    private static final long ATTEMPT_IP_REFILL_INTERVAL_NANOS =
+            java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
 
     private final ObjectProvider<DirectPushService> directPushProvider;
+    private final boolean rootModeEnabled;
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final Map<String, Bucket> attemptIpBuckets = new ConcurrentHashMap<>();
 
     public VendorRootAuthFilter(ObjectProvider<DirectPushService> directPushProvider) {
+        this(directPushProvider, true);
+    }
+
+    public VendorRootAuthFilter(ObjectProvider<DirectPushService> directPushProvider,
+                                boolean rootModeEnabled) {
         this.directPushProvider = directPushProvider;
+        this.rootModeEnabled = rootModeEnabled;
     }
 
     /** Direct-instantiation constructor (tests / hand-built wiring). */
@@ -86,9 +121,22 @@ public class VendorRootAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         boolean adms = request.getRequestURI() != null && request.getRequestURI().startsWith("/iclock/");
+        if (!rootModeEnabled) {
+            rejectVendor(response, adms);
+            return;
+        }
         DirectPushService service = directPushProvider.getIfAvailable();
         String serial = extractSerial(request);
         if (service == null || serial == null || serial.isBlank()) {
+            rejectVendor(response, adms);
+            return;
+        }
+        // Atomic reserve BEFORE resolution (single synchronized tryAcquire):
+        // parallel attempts can never collectively exceed the capacity.
+        Bucket attemptBucket = attemptIpBuckets.computeIfAbsent(
+                clientIp(request),
+                id -> new Bucket(ATTEMPT_IP_CAPACITY, 1L, ATTEMPT_IP_REFILL_INTERVAL_NANOS));
+        if (!attemptBucket.tryAcquire()) {
             rejectVendor(response, adms);
             return;
         }
@@ -110,9 +158,13 @@ public class VendorRootAuthFilter extends OncePerRequestFilter {
             savedUser.ifPresent(user -> SessionContextHolder.set(user, savedSession.orElse(null)));
         }
         if (binding.isEmpty()) {
+            // Miss/exception: the reserved token stays consumed.
             rejectVendor(response, adms);
             return;
         }
+        // Successful resolution: refund the reserved token (capped at
+        // capacity) so valid serials consume no attempt budget net.
+        attemptBucket.refund();
         if (!tryAcquire("serial:" + serial)) {
             response.setHeader("Retry-After", "1");
             rejectVendor(response, adms);
@@ -162,28 +214,64 @@ public class VendorRootAuthFilter extends OncePerRequestFilter {
         }
     }
 
+    private static String clientIp(HttpServletRequest request) {
+        String remoteAddr = request.getRemoteAddr();
+        return remoteAddr == null || remoteAddr.isBlank() ? "unknown" : remoteAddr;
+    }
+
     private boolean tryAcquire(String key) {
-        Bucket bucket = buckets.computeIfAbsent(key, id -> new Bucket());
+        Bucket bucket = buckets.computeIfAbsent(key, id -> new Bucket(
+                BURST_CAPACITY, REFILL_PER_SECOND,
+                java.util.concurrent.TimeUnit.SECONDS.toNanos(1)));
         return bucket.tryAcquire();
     }
 
-    /** Fixed-window-ish token bucket: refill {@code REFILL_PER_SECOND}/s up to burst capacity. */
+    /**
+     * Token bucket: starts full, refills {@code refillTokens} per
+     * {@code refillIntervalNanos} up to capacity. The post-resolution serial
+     * bucket uses 600 / 60-per-second. The pre-auth attempt bucket uses
+     * 60 / 1-per-10-seconds with reserve-then-refund semantics:
+     * {@link #tryAcquire()} atomically reserves one token before resolution
+     * and {@link #refund()} returns it (capped) on success.
+     */
     private static final class Bucket {
-        private long tokens = BURST_CAPACITY;
+        private final long capacity;
+        private final long refillTokens;
+        private final long refillIntervalNanos;
+        private long tokens;
         private long lastRefillNanos = System.nanoTime();
 
+        Bucket(long capacity, long refillTokens, long refillIntervalNanos) {
+            this.capacity = capacity;
+            this.refillTokens = refillTokens;
+            this.refillIntervalNanos = refillIntervalNanos;
+            this.tokens = capacity;
+        }
+
         synchronized boolean tryAcquire() {
-            long now = System.nanoTime();
-            long elapsedSeconds = (now - lastRefillNanos) / 1_000_000_000L;
-            if (elapsedSeconds > 0) {
-                tokens = Math.min(BURST_CAPACITY, tokens + elapsedSeconds * REFILL_PER_SECOND);
-                lastRefillNanos = now;
-            }
+            refill();
             if (tokens <= 0) {
                 return false;
             }
             tokens--;
             return true;
+        }
+
+        /** Returns one previously reserved token, capped at capacity. */
+        synchronized void refund() {
+            refill();
+            if (tokens < capacity) {
+                tokens++;
+            }
+        }
+
+        private void refill() {
+            long now = System.nanoTime();
+            long intervals = (now - lastRefillNanos) / refillIntervalNanos;
+            if (intervals > 0) {
+                tokens = Math.min(capacity, tokens + intervals * refillTokens);
+                lastRefillNanos += intervals * refillIntervalNanos;
+            }
         }
     }
 }

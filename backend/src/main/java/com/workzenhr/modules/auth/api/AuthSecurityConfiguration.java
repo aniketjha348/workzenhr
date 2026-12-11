@@ -8,6 +8,7 @@ import com.workzenhr.modules.attendance.biometric.application.ConnectorTokenServ
 import com.workzenhr.modules.attendance.biometric.application.DirectPushService;
 import com.workzenhr.platform.tenant.api.TenantResolutionFilter;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -148,8 +149,10 @@ public class AuthSecurityConfiguration {
      * execution after the prefixed vendor filter.
      */
     @Bean
-    public VendorRootAuthFilter vendorRootAuthFilter(ObjectProvider<DirectPushService> svc) {
-        return new VendorRootAuthFilter(svc);
+    public VendorRootAuthFilter vendorRootAuthFilter(
+            ObjectProvider<DirectPushService> svc,
+            @Value("${workzenhr.attendance.biometric.root-mode-enabled:true}") boolean rootModeEnabled) {
+        return new VendorRootAuthFilter(svc, rootModeEnabled);
     }
 
     @Bean

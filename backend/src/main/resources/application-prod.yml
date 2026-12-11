@@ -26,6 +26,16 @@ springdoc:
     enabled: false
 
 workzenhr:
+  attendance:
+    biometric:
+      # Forced false in prod (no env opt-out): root-mode push authenticates
+      # by device serial alone and acts as a serial-enumeration oracle, so
+      # production must use prefixed-token mode (VendorPrefixedAuthFilter),
+      # which stays unchanged. An accidental
+      # WORKZENHR_ATTENDANCE_BIOMETRIC_ROOT_MODE_ENABLED=true must not
+      # re-enable serial-only auth here; the env var is only honoured
+      # outside prod (application.yml default true).
+      root-mode-enabled: false
   payroll:
     attendance-feed:
       # Forced true in prod (no env opt-out): an attendance-feed outage must
