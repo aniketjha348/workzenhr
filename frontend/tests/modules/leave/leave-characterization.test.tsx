@@ -155,6 +155,17 @@ describe("M2 — leave:request gate hides Apply (LeavePage wiring)", () => {
     render(<LeavePage />, { wrapper: makeWrapper() });
     expect(await screen.findByRole("button", { name: /Apply for leave/ })).not.toBeNull();
   });
+
+  // I-1 (fix round 1): the prop must fail CLOSED — a caller omitting
+  // `canRequest` (e.g. a future direct render of MyLeaveTab) must not
+  // resurrect the dead-end Apply button. Explicit-true path is pinned
+  // end-to-end by the LeavePage test above.
+  test("omitting canRequest renders NO Apply button (fail-closed default)", async () => {
+    mockMyLeaveApi();
+    render(<MyLeaveTab />, { wrapper: makeWrapper() });
+    await screen.findByText(/days available/);
+    expect(screen.queryByRole("button", { name: /Apply for leave/ }) === null).toBe(true);
+  });
 });
 
 describe("M1 — pending-queue error branch (never 'Queue is clear' on failure)", () => {

@@ -41,7 +41,10 @@ const leaveRowKey = (r: LeaveRequestDTO) => r.id;
 // `canRequest` (leave:request) is computed by LeavePage — the page owns
 // all permission gating in this module (Task F / M2); server remains the
 // authority, this only avoids rendering a button whose submit would 403.
-export function MyLeaveTab({ canRequest = true }: { canRequest?: boolean }) {
+// Default is FALSE (fail-closed, I-1): the sole production caller
+// (LeavePage) always passes it explicitly, so a future/direct caller
+// omitting the prop must not resurrect the dead-end Apply button.
+export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
   const qc = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
   const [cancelling, setCancelling] = useState<LeaveRequestDTO | null>(null);
