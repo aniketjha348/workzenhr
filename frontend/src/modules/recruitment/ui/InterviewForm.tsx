@@ -44,10 +44,12 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
   });
 
   const valid = form.round.trim().length >= 2 && form.scheduledAt && form.interviewer.trim().length >= 2;
+  const roundInvalid = form.round.trim().length > 0 && form.round.trim().length < 2;
+  const interviewerInvalid = form.interviewer.trim().length > 0 && form.interviewer.trim().length < 2;
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
-      <p className="text-sm font-medium">Schedule interview</p>
+      <h3 className="text-sm font-medium" role="heading">Schedule interview</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="interview-round" className="text-xs text-muted-foreground">Round</Label>
@@ -55,8 +57,15 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
             id="interview-round"
             value={form.round}
             onChange={(e) => setForm((f) => ({ ...f, round: e.target.value }))}
+            aria-invalid={roundInvalid || undefined}
+            aria-describedby={roundInvalid ? "interview-round-error" : undefined}
             placeholder="Technical Round 1"
           />
+          {roundInvalid && (
+            <p className="text-xs text-danger dark:text-danger" id="interview-round-error">
+              Round must be at least 2 characters.
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="interview-when" className="text-xs text-muted-foreground">When</Label>
@@ -84,8 +93,15 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
             id="interview-interviewer"
             value={form.interviewer}
             onChange={(e) => setForm((f) => ({ ...f, interviewer: e.target.value }))}
+            aria-invalid={interviewerInvalid || undefined}
+            aria-describedby={interviewerInvalid ? "interview-interviewer-error" : undefined}
             placeholder="e.g. Priya Nair"
           />
+          {interviewerInvalid && (
+            <p className="text-xs text-danger dark:text-danger" id="interview-interviewer-error">
+              Interviewer must be at least 2 characters.
+            </p>
+          )}
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="interview-location" className="text-xs text-muted-foreground">Location or link</Label>

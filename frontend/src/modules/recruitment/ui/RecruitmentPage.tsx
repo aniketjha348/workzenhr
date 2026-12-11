@@ -119,6 +119,7 @@ function RecruitmentModule() {
           onSearch={setPipelineSearch}
           canWrite={canWrite}
           onOpenCandidate={openCandidate}
+          onRetry={() => void candidatesQ.refetch()}
         />
       )}
 
@@ -135,6 +136,7 @@ function RecruitmentModule() {
             // (tab=undefined strips the default "pipeline").
             writeParams({ jobFilter: jobId, tab: undefined });
           }}
+          onRetry={() => void jobsQ.refetch()}
         />
       )}
 
@@ -145,10 +147,18 @@ function RecruitmentModule() {
           interviews={interviewsQ.data?.rows ?? []}
           canWrite={canWrite}
           onFeedback={setFeedbackInterview}
+          onRetry={() => void interviewsQ.refetch()}
         />
       )}
 
-      {tab === "analytics" && <AnalyticsTab loading={analyticsQ.isLoading} error={analyticsQ.error?.message} data={analyticsQ.data ?? null} />}
+      {tab === "analytics" && (
+        <AnalyticsTab
+          loading={analyticsQ.isLoading}
+          error={analyticsQ.error?.message}
+          data={analyticsQ.data ?? null}
+          onRetry={() => void analyticsQ.refetch()}
+        />
+      )}
 
       {selectedCandidate && (
         <CandidateDialog
@@ -162,11 +172,12 @@ function RecruitmentModule() {
         key={jobDialog.open ? jobDialog.job?.id ?? "new" : "closed"}
         open={jobDialog.open}
         job={jobDialog.job}
+        canWrite={canWrite}
         onOpenChange={(open) => setJobDialog((s) => ({ ...s, open }))}
       />
 
       {feedbackInterview && (
-        <FeedbackDialog interview={feedbackInterview} onClose={() => setFeedbackInterview(null)} />
+        <FeedbackDialog interview={feedbackInterview} canWrite={canWrite} onClose={() => setFeedbackInterview(null)} />
       )}
     </>
   );
