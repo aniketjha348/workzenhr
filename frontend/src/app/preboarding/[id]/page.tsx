@@ -203,7 +203,7 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
         )}
 
         {submitted && view && (
-          <p className="mt-6 rounded-md border border-success/25 bg-success/10 px-4 py-3 text-sm">
+          <p role="status" aria-live="polite" className="mt-6 rounded-md border border-success/25 bg-success/10 px-4 py-3 text-sm">
             Thank you — your details were submitted (status: {view.status}). HR will review them and
             reach out if anything needs correction.
           </p>
@@ -224,12 +224,16 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
               type="text"
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               autoComplete="off"
             />
             <button
               type="submit"
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              disabled={!token.trim()}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             >
               View details
             </button>
@@ -393,7 +397,7 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
               >
                 {submitting ? "Submitting…" : submitted ? "Update submission" : "Submit details"}
               </button>
@@ -415,7 +419,7 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
 }
 
 const inputClass =
-  "w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
+  "w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 
 function Field({
   label,

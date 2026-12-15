@@ -30,7 +30,14 @@ export function WorkspaceStep({
   onContinue: () => Promise<void>;
 }) {
   return (
-    <div className="space-y-6">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onContinue();
+      }}
+      className="space-y-6"
+      noValidate
+    >
       <div className="space-y-1">
         <h2 className="text-lg font-semibold tracking-tight">Name your workspace</h2>
         <p className="text-sm text-muted-foreground">
@@ -39,8 +46,8 @@ export function WorkspaceStep({
       </div>
 
       {stepError && (
-        <Alert variant="destructive">
-          <CircleAlert />
+        <Alert variant="destructive" role="alert" aria-live="polite">
+          <CircleAlert aria-hidden="true" />
           <AlertTitle>Workspace address unavailable</AlertTitle>
           <AlertDescription>{stepError}</AlertDescription>
         </Alert>
@@ -74,6 +81,7 @@ export function WorkspaceStep({
                   autoCorrect="off"
                   spellCheck={false}
                   autoComplete="off"
+                  aria-describedby="slug-availability-status"
                   className="h-10"
                   {...field}
                   onChange={(e) => {
@@ -82,21 +90,23 @@ export function WorkspaceStep({
                   }}
                 />
               </FormControl>
-              {slugCheck.state === "checking" && (
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Checking availability…
-                </p>
-              )}
-              {slugCheck.state === "available" && (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                  <CircleCheck className="h-3.5 w-3.5" /> Available at {field.value}.workzenhr.example
-                </p>
-              )}
-              {slugCheck.state === "unavailable" && (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
-                  <CircleAlert className="h-3.5 w-3.5" /> {slugCheck.message}
-                </p>
-              )}
+              <div id="slug-availability-status" aria-live="polite">
+                {slugCheck.state === "checking" && (
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Checking availability…
+                  </p>
+                )}
+                {slugCheck.state === "available" && (
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                    <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Available at {field.value}.workzenhr.example
+                  </p>
+                )}
+                {slugCheck.state === "unavailable" && (
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
+                    <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" /> {slugCheck.message}
+                  </p>
+                )}
+              </div>
               <FormMessage />
             </FormItem>
           )}
@@ -108,7 +118,9 @@ export function WorkspaceStep({
             name="industry"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Industry</FormLabel>
+                <FormLabel>
+                  Industry <span className="font-normal text-muted-foreground">(Optional)</span>
+                </FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger className="h-10 w-full">
@@ -132,7 +144,9 @@ export function WorkspaceStep({
             name="companySize"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Company size</FormLabel>
+                <FormLabel>
+                  Company size <span className="font-normal text-muted-foreground">(Optional)</span>
+                </FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger className="h-10 w-full">
@@ -158,10 +172,10 @@ export function WorkspaceStep({
         <Button type="button" variant="outline" onClick={onBack} disabled={submitting}>
           Back
         </Button>
-        <Button type="button" onClick={onContinue} disabled={submitting}>
-          Continue <ArrowRight className="h-4 w-4" />
+        <Button type="submit" disabled={submitting}>
+          Continue <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

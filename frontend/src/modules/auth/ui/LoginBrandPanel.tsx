@@ -42,7 +42,7 @@ export function LoginBrandPanel() {
             {BRAND_POINTS.map((point) => (
               <li key={point} className="flex items-center gap-3 text-sm text-brand-panel-foreground">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
-                  <Check className="h-3 w-3" />
+                  <Check className="h-3 w-3" aria-hidden="true" />
                 </span>
                 {point}
               </li>

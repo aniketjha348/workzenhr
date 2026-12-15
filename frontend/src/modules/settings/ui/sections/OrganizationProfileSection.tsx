@@ -21,7 +21,7 @@ export function OrganizationProfileSection({
   return (
     <>
       <div className="flex items-center gap-2">
-        <Building2 className="h-4 w-4 text-primary" />
+        <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
         <p className="text-sm font-semibold">Organization profile</p>
       </div>
 
@@ -56,16 +56,16 @@ export function OrganizationProfileSection({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label id="org-settings-timezone-label">Timezone</Label>
+          <Label htmlFor="org-settings-timezone" id="org-settings-timezone-label">Timezone</Label>
           <Select value={form.timezone} onValueChange={(v) => setForm((f) => ({ ...f, timezone: v }))}>
-            <SelectTrigger aria-labelledby="org-settings-timezone-label" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="org-settings-timezone" aria-labelledby="org-settings-timezone-label" aria-describedby="org-settings-timezone-hint" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(TIMEZONE_OPTIONS.includes(form.timezone) ? TIMEZONE_OPTIONS : [form.timezone, ...TIMEZONE_OPTIONS]).map((tz) => (
                 <SelectItem key={tz} value={tz}>{tz}</SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
+          <p id="org-settings-timezone-hint" className="text-xs text-muted-foreground">
             Business dates (attendance day, leave years, payroll cut-off) use this zone. Timestamps are stored in UTC.
           </p>
         </div>

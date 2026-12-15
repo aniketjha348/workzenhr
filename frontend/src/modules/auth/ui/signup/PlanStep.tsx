@@ -34,7 +34,7 @@ export function PlanStep({
             onClick={() => onSelectPlan(plan.key)}
             aria-pressed={effectivePlanKey === plan.key}
             className={cn(
-              "rounded-lg border p-4 text-left transition-colors",
+              "rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               effectivePlanKey === plan.key ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-card hover:border-foreground/25"
             )}
           >
@@ -46,7 +46,7 @@ export function PlanStep({
                 </span>
               )}
             </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight">
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
               {plan.priceMonthly === 0 ? "Free" : inr(plan.priceMonthly)}
               {plan.priceMonthly !== 0 && (
                 <span className="text-xs font-normal text-muted-foreground"> /employee/mo</span>
@@ -55,7 +55,7 @@ export function PlanStep({
             <ul className="mt-3 space-y-1.5">
               {plan.features.slice(0, 6).map((feature) => (
                 <li key={feature} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                   {feature}
                 </li>
               ))}
@@ -68,7 +68,7 @@ export function PlanStep({
       </div>
       <div className="flex justify-end border-t pt-5">
         <Button type="button" onClick={onContinue}>
-          Continue <ArrowRight className="h-4 w-4" />
+          Continue <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
     </div>

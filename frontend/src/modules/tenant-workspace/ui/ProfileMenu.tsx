@@ -14,7 +14,8 @@ export function ProfileMenu({ onLogout, name, email, role }: { onLogout: () => v
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex h-9 items-center gap-2 rounded-md p-1 pr-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0"
+          type="button"
+          className="flex h-9 items-center gap-2 rounded-md p-1 pr-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0"
           aria-label="Account menu"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary max-sm:h-11 max-sm:w-11 max-sm:text-sm">
@@ -34,14 +35,14 @@ export function ProfileMenu({ onLogout, name, email, role }: { onLogout: () => v
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate("/app/ess")}>
-          <UserRound className="mr-2 h-4 w-4" /> My workspace
+          <UserRound className="mr-2 h-4 w-4" aria-hidden="true" /> My workspace
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate("/app/settings")}>
-          <Settings className="mr-2 h-4 w-4" /> Settings
+          <Settings className="mr-2 h-4 w-4" aria-hidden="true" /> Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={onLogout} className="text-danger focus:text-danger">
-          <LogOut className="mr-2 h-4 w-4" /> Sign out
+          <LogOut className="mr-2 h-4 w-4" aria-hidden="true" /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

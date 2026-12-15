@@ -151,7 +151,7 @@ export function CareersPage({ route }: { route: RouteInfo }) {
           onClick={() => navigate("/")}
           className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to home
         </button>
       </header>

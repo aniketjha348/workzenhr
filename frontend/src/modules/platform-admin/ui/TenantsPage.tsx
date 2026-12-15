@@ -129,7 +129,7 @@ export default function TenantsPage() {
         description="Every tenant workspace on the platform — provision, inspect and control access."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" /> New organization
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New organization
           </Button>
         }
       />
@@ -141,6 +141,9 @@ export default function TenantsPage() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Name, slug or owner email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             className="h-9 w-full bg-card sm:w-72"
           />
         </div>

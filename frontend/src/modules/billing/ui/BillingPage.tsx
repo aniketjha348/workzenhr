@@ -175,6 +175,9 @@ export default function BillingPage() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Organization name or slug"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             className="h-9 w-full bg-card sm:w-72"
           />
         </div>

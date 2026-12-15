@@ -198,9 +198,9 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
             type="button"
             onClick={() => (step === 0 ? navigate("/") : setStep(step - 1))}
             disabled={submitting}
-            className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {step === 0 ? "Back to website" : "Back"}
           </button>
           <Logo />

@@ -85,7 +85,7 @@ export function Pricing() {
             value={Math.min(seats, 500)}
             onChange={(e) => setSeatsText(e.target.value)}
             aria-label="Team size slider"
-            className="w-56 accent-emerald-600"
+            className="w-56 rounded-sm accent-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             id="pricing-seats"
@@ -158,6 +158,7 @@ export function Pricing() {
                       <Check
                         className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                         strokeWidth={2.5}
+                        aria-hidden="true"
                       />
                       <span className="text-muted-foreground">{feature}</span>
                     </li>

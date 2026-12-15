@@ -69,7 +69,7 @@ export function Navbar() {
                 e.preventDefault();
                 scrollToSection(link.target);
               }}
-              className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {link.label}
             </a>
@@ -107,7 +107,7 @@ export function Navbar() {
                 className="lg:hidden"
                 aria-label="Open navigation menu"
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-80">
@@ -129,7 +129,7 @@ export function Navbar() {
                       setMenuOpen(false);
                       scrollToSection(link.target);
                     }}
-                    className="rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {link.label}
                   </a>

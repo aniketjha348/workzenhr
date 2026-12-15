@@ -115,6 +115,7 @@ export function ContractorPortalClient() {
   const [token, setToken] = useState("");
   const [contractorCode, setContractorCode] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [ready, setReady] = useState(false);
 
   const loadPayslips = useCallback(async (sessionToken: string) => {
@@ -261,7 +262,7 @@ export function ContractorPortalClient() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="rounded-md border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              className="rounded-md border bg-background px-3 py-1.5 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >
               Sign out
             </button>
@@ -271,6 +272,7 @@ export function ContractorPortalClient() {
         {error && (
           <p
             role="alert"
+            aria-live="polite"
             className="mt-6 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
             {error}
@@ -281,15 +283,15 @@ export function ContractorPortalClient() {
 
         {ready && !session && (
           <section className="mt-8 space-y-4 rounded-lg border bg-background p-5 sm:p-6">
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setMode("token")}
                 aria-pressed={mode === "token"}
                 className={
                   mode === "token"
-                    ? "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-                    : "rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                    ? "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
+                    : "rounded-md border px-3 py-1.5 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                 }
               >
                 Portal link / token
@@ -300,8 +302,8 @@ export function ContractorPortalClient() {
                 aria-pressed={mode === "password"}
                 className={
                   mode === "password"
-                    ? "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-                    : "rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                    ? "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
+                    : "rounded-md border px-3 py-1.5 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                 }
               >
                 Contractor code + password
@@ -322,12 +324,16 @@ export function ContractorPortalClient() {
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   autoComplete="off"
-                  className="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-ring"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="Paste your portal token…"
+                  className="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <button
                   type="submit"
                   disabled={loading || !token.trim()}
-                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                 >
                   {loading ? "Opening…" : "Open portal"}
                 </button>
@@ -344,21 +350,34 @@ export function ContractorPortalClient() {
                     value={contractorCode}
                     onChange={(e) => setContractorCode(e.target.value)}
                     autoComplete="username"
-                    className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="contractor-password" className="block text-sm font-medium">
                     Portal password
                   </label>
-                  <input
-                    id="contractor-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                  />
+                  <div className="relative">
+                    <input
+                      id="contractor-password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      className="w-full rounded-md border bg-transparent px-3 py-2 pr-14 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 rounded-r-md px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Your company is detected from this link — always sign in from the workspace URL HR shared.
@@ -366,7 +385,7 @@ export function ContractorPortalClient() {
                 <button
                   type="submit"
                   disabled={loading || !contractorCode.trim() || !password}
-                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                 >
                   {loading ? "Signing in…" : "Sign in"}
                 </button>
@@ -401,16 +420,16 @@ export function ContractorPortalClient() {
                   ))}
                 </div>
                 <div className="overflow-x-auto rounded-lg border bg-background">
-                  <table className="w-full text-sm">
+                  <table aria-label="Contractor payslips" className="w-full text-sm">
                     <thead className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
-                        <th className="px-4 py-2.5 font-medium">Period</th>
-                        <th className="px-4 py-2.5 text-right font-medium">Gross</th>
-                        <th className="px-4 py-2.5 text-right font-medium">TDS</th>
-                        <th className="px-4 py-2.5 text-right font-medium">Deductions</th>
-                        <th className="px-4 py-2.5 text-right font-medium">Net</th>
-                        <th className="px-4 py-2.5 font-medium">Status</th>
-                        <th className="px-4 py-2.5 font-medium">Paid</th>
+                        <th scope="col" className="px-4 py-2.5 font-medium">Period</th>
+                        <th scope="col" className="px-4 py-2.5 text-right font-medium">Gross</th>
+                        <th scope="col" className="px-4 py-2.5 text-right font-medium">TDS</th>
+                        <th scope="col" className="px-4 py-2.5 text-right font-medium">Deductions</th>
+                        <th scope="col" className="px-4 py-2.5 text-right font-medium">Net</th>
+                        <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                        <th scope="col" className="px-4 py-2.5 font-medium">Paid</th>
                       </tr>
                     </thead>
                     <tbody>

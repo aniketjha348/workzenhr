@@ -53,7 +53,7 @@ export default function PlansPage() {
         description="Pricing tiers offered to organizations during signup and provisioning."
         actions={
           <Button onClick={() => setEditing("new")}>
-            <Plus className="mr-1.5 h-4 w-4" /> New plan
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New plan
           </Button>
         }
       />
@@ -79,7 +79,7 @@ export default function PlansPage() {
           description="Create your first pricing tier to start onboarding organizations."
           action={
             <Button onClick={() => setEditing("new")}>
-              <Plus className="mr-1.5 h-4 w-4" /> New plan
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New plan
             </Button>
           }
         />
@@ -99,7 +99,7 @@ export default function PlansPage() {
               >
                 {plan.isPopular && (
                   <Badge className="absolute -top-2.5 left-4 gap-1 bg-primary text-primary-foreground">
-                    <Star className="h-3 w-3" /> Most popular
+                    <Star className="h-3 w-3" aria-hidden="true" /> Most popular
                   </Badge>
                 )}
                 <CardHeader className="pb-3">
@@ -111,7 +111,7 @@ export default function PlansPage() {
                 </CardHeader>
                 <CardContent className="flex-1 space-y-4">
                   <div>
-                    <p className="text-2xl font-semibold tracking-tight">
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums">
                       {monthly > 0 ? inr(monthly) : "Free"}
                       {monthly > 0 && <span className="text-sm font-normal text-muted-foreground"> / employee / month</span>}
                     </p>
@@ -126,7 +126,7 @@ export default function PlansPage() {
                   <ul className="space-y-1.5">
                     {plan.features.map((f) => (
                       <li key={f} className="flex items-start gap-2 text-sm">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                         <span>{f}</span>
                       </li>
                     ))}

@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ShieldCheck, ShieldOff } from "lucide-react";
+import { Check, Copy, ShieldCheck, ShieldOff } from "lucide-react";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ export function MfaCard() {
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [copiedSecret, setCopiedSecret] = useState(false);
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["auth", "mfa-status"] });
@@ -105,13 +106,13 @@ export function MfaCard() {
               <StatusBadge value={enabled ? "ENABLED" : pending ? "PENDING" : "OFF"} />
               {enabled && (
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5 text-success" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-success" aria-hidden="true" />
                   A code from your authenticator is required at every sign-in.
                 </span>
               )}
               {!enabled && !pending && (
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <ShieldOff className="h-3.5 w-3.5" />
+                  <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                   Sign-in uses only your password.
                 </span>
               )}
@@ -128,7 +129,29 @@ export function MfaCard() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     1 · Add this secret to your authenticator app
                   </p>
-                  <p className="break-all font-mono text-sm">{setup.secret}</p>
+                  <div className="flex items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5">
+                    <p className="break-all font-mono text-sm">{setup.secret}</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 shrink-0 px-2 text-xs"
+                      aria-label={copiedSecret ? "Secret copied" : "Copy authenticator secret"}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(setup.secret);
+                        setCopiedSecret(true);
+                        toast.success("Secret copied to clipboard");
+                        setTimeout(() => setCopiedSecret(false), 2000);
+                      }}
+                    >
+                      {copiedSecret ? (
+                        <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span className="ml-1">{copiedSecret ? "Copied" : "Copy"}</span>
+                    </Button>
+                  </div>
                   {setup.otpauthUri && (
                     <p className="break-all font-mono text-[11px] text-muted-foreground">
                       {setup.otpauthUri}
@@ -151,7 +174,7 @@ export function MfaCard() {
                       value={code}
                       onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                       placeholder="123456"
-                      className="w-36"
+                      className="w-36 font-mono tracking-[0.2em] tabular-nums"
                     />
                   </div>
                   <Button
@@ -190,6 +213,7 @@ export function MfaCard() {
                       id="mfa-disable-password"
                       type="password"
                       autoComplete="current-password"
+                      placeholder="Enter your password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-56"

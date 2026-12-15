@@ -61,7 +61,7 @@ export function MembersSection({
                 <span className="text-xs font-medium text-muted-foreground">Owner</span>
               ) : (
                 <Button variant="outline" size="sm" onClick={() => onChangeRole(m)}>
-                  <UserCog className="mr-1.5 h-3.5 w-3.5" /> Change role
+                  <UserCog className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Change role
                 </Button>
               ),
           },

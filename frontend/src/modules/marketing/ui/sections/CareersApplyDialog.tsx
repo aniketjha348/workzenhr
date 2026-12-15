@@ -2,7 +2,7 @@
 
 // Careers application dialog (public apply form, honeypot included) — moved
 // verbatim from CareersPage.tsx (behaviour-preserving UI refactor).
-import { useState, type FormEvent, type ReactNode } from "react";
+import { cloneElement, isValidElement, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { z } from "zod";
 import { CircleCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -133,7 +133,7 @@ export function ApplyDialog({
         {job && applied ? (
           <div className="flex flex-col items-center gap-4 py-4 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-              <CircleCheck className="h-6 w-6" />
+              <CircleCheck className="h-6 w-6" aria-hidden="true" />
             </span>
             <div className="space-y-1.5">
               <DialogTitle>Application received</DialogTitle>
@@ -202,6 +202,9 @@ export function ApplyDialog({
                     type="email"
                     placeholder="priya@example.com"
                     autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     aria-invalid={!!errors.email}
                     value={values.email}
                     onChange={(e) => setField("email", e.target.value)}
@@ -242,7 +245,7 @@ export function ApplyDialog({
                   {company ? ` at ${company}` : ""}.
                 </p>
                 <Button type="submit" disabled={submitting}>
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {submitting ? "Submitting…" : "Submit application"}
                 </Button>
               </DialogFooter>
@@ -265,11 +268,22 @@ function Field({
   error?: string;
   children: ReactNode;
 }) {
+  const errorId = error ? `${htmlFor}-error` : undefined;
+  const childWithAria =
+    error && isValidElement(children)
+      ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, {
+          "aria-describedby": errorId,
+        })
+      : children;
   return (
     <div className="space-y-2">
       <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+      {childWithAria}
+      {error && (
+        <p id={errorId} className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

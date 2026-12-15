@@ -8,13 +8,14 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/shared/Logo";
 import { MutButton } from "@/components/shared/MutButton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { initials } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
@@ -59,6 +60,11 @@ export default function LoginPage() {
   const hostSlug = hostWorkspaceSlug() ?? "";
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // MFA: revealed after the backend answers MFA_REQUIRED (password already
+  // verified). Without this field an enrolled member could never sign in.
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   // Start in "checking" when a workspace host is present: the effect below must
   // not call setState synchronously (cascading render).
   const [resolution, setResolution] = useState<Resolution>(() =>
@@ -100,6 +106,7 @@ export default function LoginPage() {
       await api.post<TenantSessionPayload>("/api/v1/auth/login", {
         email: values.email.trim(),
         password: values.password,
+        ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
       });
       // Re-fetch /auth/me so both authorization domains (tenant + platform)
       // are represented in the store before the route guard runs.
@@ -107,7 +114,12 @@ export default function LoginPage() {
       toast.success("Welcome back");
       navigate("/app");
     } catch (err) {
-      setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+      if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
+        setMfaRequired(true);
+        setServerError(err.message);
+      } else {
+        setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -132,8 +144,8 @@ export default function LoginPage() {
           </div>
 
           {serverError && (
-            <Alert variant="destructive">
-              <CircleAlert />
+            <Alert variant="destructive" role="alert" aria-live="polite">
+              <CircleAlert aria-hidden="true" />
               <AlertTitle>Couldn&apos;t sign in</AlertTitle>
               <AlertDescription>{serverError}</AlertDescription>
             </Alert>
@@ -179,6 +191,9 @@ export default function LoginPage() {
                         type="email"
                         placeholder="you@company.com"
                         autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         className="h-10"
                         {...field}
                       />
@@ -195,21 +210,57 @@ export default function LoginPage() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="••••••••"
-                        autoComplete="current-password"
-                        className="h-10"
-                        {...field}
-                      />
+                      <div className="relative">
+                        <Input
+                          type={showPassword ? "text" : "password"}
+                          placeholder="••••••••"
+                          autoComplete="current-password"
+                          className="h-10 pr-10"
+                          {...field}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-pressed={showPassword}
+                          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
+              {mfaRequired && (
+                <div className="space-y-2">
+                  <Label htmlFor="login-totp">Authenticator code</Label>
+                  <Input
+                    id="login-totp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="123456"
+                    aria-describedby="login-totp-help"
+                    className="h-10 font-mono tracking-[0.3em] tabular-nums"
+                    value={totpCode}
+                    onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  />
+                  <p id="login-totp-help" className="text-xs text-muted-foreground">
+                    Open your authenticator app and enter the current code to finish signing in.
+                  </p>
+                </div>
+              )}
+
               <MutButton type="submit" size="lg" className="w-full" loading={submitting}>
-                Sign in
+                {mfaRequired ? "Verify & sign in" : "Sign in"}
               </MutButton>
             </form>
           </Form>

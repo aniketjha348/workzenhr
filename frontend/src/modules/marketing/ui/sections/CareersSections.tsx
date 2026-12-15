@@ -75,15 +75,18 @@ export function CareersCompanyLookup({
           >
             <div className="space-y-2">
               <Label htmlFor="careers-slug">Company address</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   id="careers-slug"
                   placeholder="e.g. acme"
                   value={input}
                   onChange={(e) => onInputChange(e.target.value)}
                   autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   spellCheck={false}
                   aria-invalid={state.kind === "notfound"}
+                  aria-describedby="careers-slug-status"
                   className="flex-1"
                 />
                 <Button
@@ -91,32 +94,34 @@ export function CareersCompanyLookup({
                   disabled={state.kind === "searching" || input.trim().length < 3}
                 >
                   {state.kind === "searching" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Search className="h-4 w-4" />
+                    <Search className="h-4 w-4" aria-hidden="true" />
                   )}
                   View openings
                 </Button>
               </div>
             </div>
           </form>
-          {state.kind === "idle" && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Enter the address from the company&apos;s careers link — for example{" "}
-              <span className="font-medium text-foreground">acme</span>.
-            </p>
-          )}
-          {state.kind === "searching" && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Looking up company…
-            </p>
-          )}
-          {state.kind === "notfound" && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              No openings found for this company. Double-check the address and try again.
-            </p>
-          )}
+          <div id="careers-slug-status" aria-live="polite" className="mt-2">
+            {state.kind === "idle" && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Enter the address from the company&apos;s careers link — for example{" "}
+                <span className="font-medium text-foreground">acme</span>.
+              </p>
+            )}
+            {state.kind === "searching" && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Looking up company…
+              </p>
+            )}
+            {state.kind === "notfound" && (
+              <p role="alert" className="text-xs font-medium leading-relaxed text-destructive">
+                No openings found for this company. Double-check the address and try again.
+              </p>
+            )}
+          </div>
         </CardContent>
       </Card>
       )}

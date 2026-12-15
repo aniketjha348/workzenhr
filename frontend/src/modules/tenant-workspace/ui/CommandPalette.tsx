@@ -49,7 +49,7 @@ export function CommandPaletteTrigger({ className }: { className?: string }) {
         className
       )}
     >
-      <Search className="h-4 w-4 shrink-0" />
+      <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="hidden truncate sm:inline">Search people, payroll…</span>
       <kbd className="ml-auto hidden shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-2xs font-medium text-muted-foreground sm:inline-block">
         {modKey}

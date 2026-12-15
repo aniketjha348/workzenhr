@@ -84,7 +84,7 @@ export function DemoRequestPage() {
           onClick={() => navigate("/")}
           className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to home
         </button>
       </header>
@@ -135,6 +135,9 @@ export function DemoRequestPage() {
                         type="email"
                         placeholder="priya@company.com"
                         autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         aria-invalid={!!errors.email}
                         {...form.register("email")}
                       />
@@ -196,7 +199,7 @@ export function DemoRequestPage() {
                   </Field>
 
                   <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                     {submitting ? "Sending…" : "Request demo"}
                   </Button>
 
@@ -246,7 +249,7 @@ function SuccessCard() {
     <Card className="shadow-lg shadow-emerald-950/5 dark:shadow-black/40">
       <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center sm:px-10">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-          <CircleCheck className="h-6 w-6" />
+          <CircleCheck className="h-6 w-6" aria-hidden="true" />
         </span>
         <h1 className="text-xl font-semibold tracking-tight">
           Thanks — our team will reach out within one business day.

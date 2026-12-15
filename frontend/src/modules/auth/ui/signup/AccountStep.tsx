@@ -44,8 +44,8 @@ export function AccountStep({
       </div>
 
       {paidPlanSelected && (
-        <Alert variant="destructive">
-          <CircleAlert />
+        <Alert variant="destructive" role="alert">
+          <CircleAlert aria-hidden="true" />
           <AlertTitle>Paid plan selected</AlertTitle>
           <AlertDescription>
             Paid plans require payment before activation, so they can&apos;t be provisioned from this form.
@@ -55,8 +55,8 @@ export function AccountStep({
       )}
 
       {stepError && (
-        <Alert variant="destructive">
-          <CircleAlert />
+        <Alert variant="destructive" role="alert" aria-live="polite">
+          <CircleAlert aria-hidden="true" />
           <AlertTitle>Couldn&apos;t create your workspace</AlertTitle>
           <AlertDescription>{stepError}</AlertDescription>
         </Alert>
@@ -88,6 +88,9 @@ export function AccountStep({
                     type="email"
                     placeholder="priya@company.com"
                     autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     className="h-10"
                     {...field}
                   />
@@ -111,21 +114,25 @@ export function AccountStep({
                       type={showPassword ? "text" : "password"}
                       placeholder="Create a password"
                       autoComplete="new-password"
+                      aria-describedby="signup-password-strength"
                       className="h-10 pr-10"
                       {...field}
                     />
                     <button
                       type="button"
-                      tabIndex={-1}
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </FormControl>
-                <p className={cn("text-xs", passwordStrong ? "text-primary" : "text-muted-foreground")}>
+                <p
+                  id="signup-password-strength"
+                  className={cn("text-xs", passwordStrong ? "text-primary" : "text-muted-foreground")}
+                >
                   {passwordStrong
                     ? "Good — 8+ characters with letters and numbers."
                     : "Use at least 8 characters with a mix of letters and numbers."}
@@ -151,12 +158,12 @@ export function AccountStep({
                     />
                     <button
                       type="button"
-                      tabIndex={-1}
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </FormControl>

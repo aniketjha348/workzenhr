@@ -51,6 +51,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState("");
+  const [confirmingDecline, setConfirmingDecline] = useState(false);
   const [responding, setResponding] = useState<"ACCEPT" | "DECLINE" | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
@@ -159,12 +160,16 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
               type="text"
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               autoComplete="off"
             />
             <button
               type="submit"
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              disabled={!token.trim()}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             >
               View offer
             </button>
@@ -219,7 +224,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
             )}
 
             {terminalMessage ? (
-              <p className="rounded-md bg-muted/40 px-4 py-3 text-sm">{terminalMessage}</p>
+              <p role="status" aria-live="polite" className="rounded-md bg-muted/40 px-4 py-3 text-sm">{terminalMessage}</p>
             ) : (
               <div className="space-y-3">
                 <label htmlFor="offer-note" className="block text-sm font-medium">
@@ -231,26 +236,52 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Anything you would like the hiring team to know…"
-                  className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    disabled={responding !== null}
-                    onClick={() => void respond("ACCEPT")}
-                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-                  >
-                    {responding === "ACCEPT" ? "Accepting…" : "Accept offer"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={responding !== null}
-                    onClick={() => void respond("DECLINE")}
-                    className="rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-60"
-                  >
-                    {responding === "DECLINE" ? "Declining…" : "Decline offer"}
-                  </button>
-                </div>
+                {confirmingDecline ? (
+                  <div className="space-y-3 rounded-md border border-destructive/30 bg-destructive/5 p-3.5">
+                    <p className="text-sm font-medium text-destructive">
+                      Are you sure you want to decline this offer? This response cannot be undone.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={responding !== null}
+                        onClick={() => void respond("DECLINE")}
+                        className="rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground outline-none transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      >
+                        {responding === "DECLINE" ? "Declining…" : "Confirm decline"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={responding !== null}
+                        onClick={() => setConfirmingDecline(false)}
+                        className="rounded-md border px-4 py-2 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      disabled={responding !== null}
+                      onClick={() => void respond("ACCEPT")}
+                      className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                    >
+                      {responding === "ACCEPT" ? "Accepting…" : "Accept offer"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={responding !== null}
+                      onClick={() => setConfirmingDecline(true)}
+                      className="rounded-md border px-4 py-2 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                    >
+                      Decline offer
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>

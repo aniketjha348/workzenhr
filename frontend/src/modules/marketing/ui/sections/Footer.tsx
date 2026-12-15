@@ -67,7 +67,7 @@ export function Footer() {
               href="mailto:support@workzenhr.example"
               className="mt-5 inline-flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Mail className="h-4 w-4" />
+              <Mail className="h-4 w-4" aria-hidden="true" />
               support@workzenhr.example
             </a>
             <p className="mt-1.5 text-xs text-muted-foreground/80">
@@ -102,7 +102,7 @@ export function Footer() {
                   aria-label={social.label}
                   className="rounded-md p-2 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <social.icon className="h-4 w-4" />
+                  <social.icon className="h-4 w-4" aria-hidden="true" />
                 </a>
               ))}
             </div>
