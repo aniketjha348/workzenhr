@@ -15,6 +15,11 @@ export function inr(value: number | null | undefined, opts?: { compact?: boolean
   })}`;
 }
 
+export function formatNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return value.toLocaleString("en-IN");
+}
+
 export function fmtDate(value: string | Date | null | undefined): string {
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value.length === 10 ? `${value}T00:00:00` : value) : value;
@@ -81,7 +86,7 @@ export function statusLabel(value: string | null | undefined): string {
  */
 export const STATUS_TONES = {
   success: "bg-success-subtle text-success border-success/25",
-  warning: "bg-warning-subtle text-warning border-warning/30",
+  warning: "bg-warning-subtle text-warning-foreground dark:text-warning border-warning/30",
   info: "bg-info-subtle text-info border-info/25",
   danger: "bg-danger-subtle text-danger border-danger/25",
   neutral: "bg-neutral-subtle text-muted-foreground border-border",

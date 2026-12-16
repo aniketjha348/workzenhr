@@ -6,12 +6,15 @@ import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, FolderLock, UserRound } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
+import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { ApiClientError, api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useTenantSession, usePermissions } from "@/modules/auth/services/session-store.client";
+import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { cn } from "@/shared/utils/cn";
 import type { AnnouncementDTO } from "@/modules/communications/types";
 import type { AttendanceRecordDTO, HolidayDTO } from "@/modules/attendance/types";
@@ -46,12 +49,23 @@ interface EssDTO {
   } | null;
 }
 
+type EssTab = "overview" | "tax-benefits" | "security";
+
+const ESS_TABS: { key: EssTab; label: string }[] = [
+  { key: "overview", label: "Overview" },
+  { key: "tax-benefits", label: "Tax & benefits" },
+  { key: "security", label: "Security" },
+];
+
 export default function EssPage() {
   const session = useTenantSession();
   const permissions = usePermissions();
   const features = session?.tenant.features ?? {};
   const attendanceOn = features.attendance !== false;
   const leaveOn = features.leave !== false;
+
+  const [sectionParam, setSectionParam] = useUrlString("section", "overview");
+  const section: EssTab = ESS_TABS.some((t) => t.key === sectionParam) ? (sectionParam as EssTab) : "overview";
 
   const canAccessEss = hasPerm(permissions, "ess:access");
   const ess = useQuery({
@@ -73,7 +87,12 @@ export default function EssPage() {
   });
 
   if (!canAccessEss) {
-    return <RestrictedState what="use employee self-service" />;
+    return (
+      <>
+        <PageHeader title="My workspace" description="Employee self-service portal." />
+        <RestrictedState what="use employee self-service" />
+      </>
+    );
   }
 
   if (ess.isError) {
@@ -94,6 +113,7 @@ export default function EssPage() {
   }
 
   const data = ess.data;
+  const bothRow1 = attendanceOn && leaveOn;
 
   return (
     <>
@@ -107,41 +127,60 @@ export default function EssPage() {
         )}
       </EssGreeting>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {hasPerm(permissions, "employees:read") && profile && (
-          <QuickLink icon={UserRound} label="My profile" onClick={() => navigate(`/app/employees/${profile.employeeId}`)} />
-        )}
-        <QuickLink icon={FolderLock} label="Documents" onClick={() => navigate("/app/documents")} />
-        {attendanceOn && <QuickLink icon={Clock} label="Attendance" onClick={() => navigate("/app/attendance")} />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {hasPerm(permissions, "employees:read") && profile && (
+            <QuickLink icon={UserRound} label="My profile" onClick={() => navigate(`/app/employees/${profile.employeeId}`)} />
+          )}
+          <QuickLink icon={FolderLock} label="Documents" onClick={() => navigate("/app/documents")} />
+          {attendanceOn && <QuickLink icon={Clock} label="Attendance" onClick={() => navigate("/app/attendance")} />}
+        </div>
       </div>
 
-      <div className={cn("grid gap-4", attendanceOn ? "lg:grid-cols-5" : "lg:grid-cols-2")}>
-        {attendanceOn && (data ? <CheckInCard record={data.todayAttendance} /> : <CardSkeleton className="lg:col-span-3" />)}
-        {leaveOn &&
-          (data ? (
-            <BalancesCard balances={data.balances} className="lg:col-span-2" />
-          ) : (
-            <CardSkeleton className="lg:col-span-2" />
-          ))}
-      </div>
+      <SegmentedTabs tabs={ESS_TABS} active={section} onChange={(k) => setSectionParam(k)} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {leaveOn && (data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} /> : <CardSkeleton />)}
-        {data ? <PayslipsCard payslips={data.payslips} /> : <CardSkeleton />}
-      </div>
+      {section === "overview" && (
+        <div className="space-y-5">
+          {(attendanceOn || leaveOn) && (
+            <div className={cn("grid gap-4", bothRow1 ? "md:grid-cols-2 lg:grid-cols-5" : "grid-cols-1")}>
+              {attendanceOn && (
+                <div className={cn(bothRow1 && "lg:col-span-3")}>
+                  {data ? <CheckInCard record={data.todayAttendance} /> : <CardSkeleton />}
+                </div>
+              )}
+              {leaveOn && (
+                <div className={cn(bothRow1 && "lg:col-span-2")}>
+                  {data ? <BalancesCard balances={data.balances} /> : <CardSkeleton />}
+                </div>
+              )}
+            </div>
+          )}
 
-      <TaxCertificatesCard enabled={canAccessEss} />
+          <div className={cn("grid gap-4", leaveOn ? "md:grid-cols-2" : "grid-cols-1")}>
+            {leaveOn && (data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} /> : <CardSkeleton />)}
+            {data ? <PayslipsCard payslips={data.payslips} /> : <CardSkeleton />}
+          </div>
 
-      <TaxDeclarationsCard employeeId={profile?.employeeId ?? null} enabled={canAccessEss} />
+          <div className="grid gap-4 md:grid-cols-2">
+            {data ? <AnnouncementsCard announcements={data.announcements} /> : <CardSkeleton />}
+            {data ? <HolidaysCard holidays={data.holidays} /> : <CardSkeleton />}
+          </div>
+        </div>
+      )}
 
-      <FbpCard employeeId={profile?.employeeId ?? null} employeeIdKnown={!!ess.data} />
+      {section === "tax-benefits" && (
+        <div className="max-w-4xl space-y-5">
+          <TaxCertificatesCard enabled={canAccessEss} />
+          <TaxDeclarationsCard employeeId={profile?.employeeId ?? null} enabled={canAccessEss} />
+          <FbpCard employeeId={profile?.employeeId ?? null} employeeIdKnown={!!ess.data} />
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {data ? <AnnouncementsCard announcements={data.announcements} /> : <CardSkeleton />}
-        {data ? <HolidaysCard holidays={data.holidays} /> : <CardSkeleton />}
-      </div>
-
-      <MfaCard />
+      {section === "security" && (
+        <div className="max-w-3xl">
+          <MfaCard />
+        </div>
+      )}
     </>
   );
 }

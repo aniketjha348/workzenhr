@@ -28,14 +28,16 @@
 // props into widgets — containers only, so a server-paginated table can
 // never silently receive client-sort props from here (C3's contract).
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -139,7 +141,10 @@ export function DashboardGrid({
   // keeps accidental drags starting from widget controls rare, and the
   // Move buttons remain the guaranteed path on every pointer type.
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(TouchSensor, {
       activationConstraint: { delay: 250, tolerance: 5 },
     }),
     useSensor(KeyboardSensor, {
@@ -147,55 +152,108 @@ export function DashboardGrid({
     }),
   );
 
-  const emit = (nextWidgets: PlacedWidget[]) => {
-    onLayoutChange?.({ ...layout, widgets: nextWidgets });
-  };
+  const emit = useCallback(
+    (nextWidgets: PlacedWidget[]) => {
+      onLayoutChange?.({ ...layout, widgets: nextWidgets });
+    },
+    [layout, onLayoutChange],
+  );
 
-  const handleMove = (widgetId: string, dir: WidgetMoveDirection) => {
-    if (!moveAvailability(layout.widgets, widgetId)[dir]) return;
-    emit(moveWidget(layout.widgets, widgetId, dir));
-  };
+  const handleMove = useCallback(
+    (widgetId: string, dir: WidgetMoveDirection) => {
+      if (!moveAvailability(layout.widgets, widgetId)[dir]) return;
+      emit(moveWidget(layout.widgets, widgetId, dir));
+    },
+    [layout.widgets, emit],
+  );
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    emit(
-      reorderWidgets(
-        layout.widgets,
-        String(active.id),
-        String(over.id),
-      ),
-    );
-  };
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (!over || active.id === over.id) return;
+      emit(
+        reorderWidgets(
+          layout.widgets,
+          String(active.id),
+          String(over.id),
+        ),
+      );
+    },
+    [layout.widgets, emit],
+  );
 
-  const items = layout.widgets.map((placed) => {
-    const definition = definitionsById.get(placed.widgetId);
-    const title = definition?.title ?? placed.widgetId;
-    return (
-      <WidgetPlacement
-        key={placed.widgetId}
-        placed={placed}
-        title={title}
-        editable={editable}
-        canMove={moveAvailability(layout.widgets, placed.widgetId)}
-        onMove={(dir) => handleMove(placed.widgetId, dir)}
-      >
-        {renderWidget ? (
-          renderWidget({ placed, definition })
-        ) : (
-          <DefaultWidgetContent placed={placed} definition={definition} />
-        )}
-      </WidgetPlacement>
-    );
-  });
+  const titleFor = useCallback(
+    (id: string | number) => {
+      const key = String(id);
+      return definitionsById.get(key)?.title ?? key;
+    },
+    [definitionsById],
+  );
+
+  const announcements = useMemo<Announcements>(
+    () => ({
+      onDragStart({ active }) {
+        return `Picked up widget ${titleFor(active.id)}.`;
+      },
+      onDragOver({ active, over }) {
+        if (over) return `Widget ${titleFor(active.id)} is over ${titleFor(over.id)}.`;
+        return `Widget ${titleFor(active.id)} is no longer over a droppable slot.`;
+      },
+      onDragEnd({ active, over }) {
+        if (over) return `Dropped widget ${titleFor(active.id)} onto ${titleFor(over.id)}.`;
+        return `Dropped widget ${titleFor(active.id)}.`;
+      },
+      onDragCancel({ active }) {
+        return `Cancelled moving widget ${titleFor(active.id)}.`;
+      },
+    }),
+    [titleFor],
+  );
+
+  const items = useMemo(
+    () =>
+      layout.widgets.map((placed) => {
+        const definition = definitionsById.get(placed.widgetId);
+        const title = definition?.title ?? placed.widgetId;
+        const canMove = moveAvailability(layout.widgets, placed.widgetId);
+        return (
+          <WidgetPlacement
+            key={placed.widgetId}
+            placed={placed}
+            title={title}
+            editable={editable}
+            canMove={canMove}
+            onMove={(dir) => handleMove(placed.widgetId, dir)}
+          >
+            {renderWidget ? (
+              renderWidget({ placed, definition })
+            ) : (
+              <DefaultWidgetContent placed={placed} definition={definition} />
+            )}
+          </WidgetPlacement>
+        );
+      }),
+    [layout.widgets, definitionsById, editable, handleMove, renderWidget],
+  );
+
+  const sortableIds = useMemo(
+    () => layout.widgets.map((widget) => widget.widgetId),
+    [layout.widgets],
+  );
 
   const grid = (
     <div
       data-dashboard-grid
       aria-label={ariaLabel}
-      className={cn("grid auto-rows-[5rem] grid-cols-12 gap-4", className)}
+      className={cn("grid auto-rows-[minmax(5rem,auto)] grid-cols-12 gap-4", className)}
     >
-      {items}
+      {items.length === 0 ? (
+        <p className="col-span-12 rounded-lg border border-dashed bg-card/50 py-10 text-center text-sm text-muted-foreground">
+          No widgets placed on this dashboard.
+        </p>
+      ) : (
+        items
+      )}
     </div>
   );
 
@@ -207,10 +265,11 @@ export function DashboardGrid({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      accessibility={{ announcements }}
       onDragEnd={handleDragEnd}
     >
       <SortableContext
-        items={layout.widgets.map((widget) => widget.widgetId)}
+        items={sortableIds}
         strategy={rectSortingStrategy}
       >
         {grid}

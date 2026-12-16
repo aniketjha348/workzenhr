@@ -4,6 +4,7 @@
 import { CalendarCheck, CalendarOff } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
 import { fmtDate } from "@/shared/utils/format";
@@ -22,18 +23,18 @@ export function WhosOutCard({
 }) {
   const more = Math.max(0, whosOutTotal - whosOut.length);
   return (
-    <Card className="shadow-xs">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <CalendarOff className="h-4 w-4 text-muted-foreground" />
+            <CalendarOff className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Who's out today
           </CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Employees on approved leave covering today</p>
         </div>
-        <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
+        <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/leave")}>
           View all
-        </button>
+        </Button>
       </CardHeader>
       <CardContent className="space-y-4">
         {whosOut.length === 0 ? (
@@ -45,7 +46,7 @@ export function WhosOutCard({
           />
         ) : (
           <>
-            <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="space-y-3">
               {whosOut.map((o) => (
                 <li key={o.employeeId} className="flex items-center gap-3">
                   <UserAvatar name={o.name} />

@@ -190,7 +190,7 @@ export function ChartWidget({
     color: s.color ?? CHART.series[i % CHART.series.length],
   }));
 
-  const height = gridConfig ? Math.max(180, gridConfig.h * 80 - 110) : 260;
+  const height = gridConfig ? Math.min(360, Math.max(180, gridConfig.h * 80 - 110)) : 260;
 
   const exportColumns = [
     { key: xKey, label: xKey },
@@ -221,10 +221,11 @@ export function ChartWidget({
       subtitle={subtitle}
       action={action}
       exportSlot={exportable || exportSlot ? resolvedExportSlot : undefined}
+      footer={dropped > 0 ? <p className="text-2xs text-muted-foreground">{dropped} missing values omitted from chart.</p> : undefined}
       height={height}
       className={className}
     >
-      <div data-widget-chart aria-label={ariaNote} className="h-full">
+      <div data-widget-chart role="region" aria-label={ariaNote} className="h-full">
         {dropped > 0 && (
           <span className="sr-only">{dropped} missing values omitted from chart.</span>
         )}

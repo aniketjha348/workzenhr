@@ -30,16 +30,14 @@ export function NotFoundPage({
     >
       <div className="flex max-w-md flex-col items-start gap-4">
         <Logo />
-        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">404</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="font-mono text-xs font-medium text-muted-foreground">404</p>
+        <h1 className="text-title font-semibold">{title}</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button
             onClick={() => {
               navigate(homeTo);
-              // If we are already on the home path, navigate is a no-op by
-              // design; still give the click visible feedback.
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              window.scrollTo({ top: 0 });
             }}
           >
             {homeLabel}
@@ -83,10 +81,10 @@ export function ErrorFallback({ message, onRetry }: { message?: string; onRetry?
     <div role="alert" className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="flex max-w-md flex-col items-start gap-4">
         <Logo />
-        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">500</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
+        <p className="font-mono text-xs font-medium text-muted-foreground">500</p>
+        <h1 className="text-title font-semibold">Something went wrong</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          An unexpected error occurred while rendering this page. Your data is safe — try reloading.
+          This view could not load right now. Your saved data is unaffected — try reloading the view.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
           {onRetry && <Button onClick={onRetry}>Try again</Button>}

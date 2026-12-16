@@ -73,6 +73,22 @@ export function formatMetricValue(value: unknown, options?: FormatMetricOptions)
   return "—";
 }
 
+/** Returns sanitized href if relative ("/") or safe protocol (http/https/mailto/tel), else undefined. */
+export function safeWidgetHref(href: string | undefined): string | undefined {
+  if (!href) return undefined;
+  const trimmed = href.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/")) return trimmed.startsWith("//") ? undefined : trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "mailto:" || parsed.protocol === "tel:"
+      ? trimmed
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Percent for a progress value: `value / target * 100` when a positive
  * finite target is given, otherwise the value itself as a percent.

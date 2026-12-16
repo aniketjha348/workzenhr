@@ -8,8 +8,9 @@
   --color-background: var(--background);
   --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-plus-jakarta-sans), var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -59,38 +60,33 @@
   --shadow-lg: var(--shadow-pop-raw);
   --shadow-xl: var(--shadow-modal-raw);
   --shadow-2xl: var(--shadow-modal-raw);
-  /* Type scale: keep one ladder (xs/sm/base/lg and up), plus display sizes
-     used only by auth/marketing. Modules should never invent text-[13px]. */
-  --text-display: 1.75rem;
-  --text-display--line-height: 2.125rem;
-  --text-display--letter-spacing: -0.02em;
-  --text-title: 1.25rem;
-  --text-title--line-height: 1.75rem;
-  --text-title--letter-spacing: -0.015em;
+  /* Type scale: deliberate hierarchy from display (36px) -> title (24px) ->
+     body/sm (16px/14px) -> compact (13px) -> xs (12px) -> 2xs (11px). */
+  --text-display: 2.25rem;
+  --text-display--line-height: 2.625rem;
+  --text-display--letter-spacing: -0.025em;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-title--letter-spacing: -0.02em;
   /* 11px micro-label — replaces the ~565 text-[11px] one-offs across modules. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 0.9375rem;
   --text-2xs--letter-spacing: 0.01em;
   /* 13px compact label (sidebar/menu rows) and 9px micro text inside the
-     scaled-down product previews on marketing pages. Both were arbitrary
-     text-[13px]/text-[9px] one-offs; keeping the exact sizes as tokens makes
-     them a deliberate part of the ladder instead of drift. */
+     scaled-down product previews on marketing pages. */
   --text-compact: 0.8125rem;
   --text-compact--line-height: 1.125rem;
   --text-3xs: 0.5625rem;
   --text-3xs--line-height: 0.75rem;
-  /* Body + mono sizes (Task A1): body mirrors the base step; sm/xs restate
-     the stock Tailwind ladder values verbatim so existing text-sm/text-xs
-     utilities render identically; mono is the numeric/code size to pair
-     with the font-mono utility. */
+  /* Body + mono sizes */
   --text-body: 1rem;
   --text-body--line-height: 1.5rem;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
-  --text-mono: 1rem;
-  --text-mono--line-height: 1.5rem;
+  --text-mono: 0.875rem;
+  --text-mono--line-height: 1.25rem;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -119,7 +115,13 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+  table {
+    font-variant-numeric: tabular-nums;
   }
   ::selection {
     @apply bg-primary/15 text-foreground;
@@ -129,10 +131,7 @@
 /* ---------- Custom scrollbars ---------- */
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.871 0.006 255.5) transparent;
-}
-.dark * {
-  scrollbar-color: oklch(0.371 0.01 255.5) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 ::-webkit-scrollbar {
   width: 8px;
@@ -142,14 +141,38 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: oklch(0.871 0.006 255.5);
+  background: var(--border);
   border-radius: 8px;
 }
-.dark ::-webkit-scrollbar-thumb {
-  background: oklch(0.371 0.01 255.5);
-}
 ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.741 0.01 255.5);
+  background: var(--muted-foreground);
+}
+
+/* Dark-mode AA contrast overrides for dynamic inline-styled leave pills. */
+.dark .leave-type-pill[data-leave-color="emerald"] {
+  color: oklch(0.84 0.14 162) !important;
+  background-color: oklch(0.32 0.07 162 / 0.45) !important;
+  border-color: oklch(0.68 0.14 162 / 0.45) !important;
+}
+.dark .leave-type-pill[data-leave-color="teal"] {
+  color: oklch(0.85 0.11 186) !important;
+  background-color: oklch(0.32 0.06 186 / 0.45) !important;
+  border-color: oklch(0.68 0.12 186 / 0.45) !important;
+}
+.dark .leave-type-pill[data-leave-color="rose"] {
+  color: oklch(0.84 0.13 18) !important;
+  background-color: oklch(0.32 0.08 18 / 0.45) !important;
+  border-color: oklch(0.7 0.14 18 / 0.45) !important;
+}
+.dark .leave-type-pill[data-leave-color="amber"] {
+  color: oklch(0.86 0.12 80) !important;
+  background-color: oklch(0.34 0.07 78 / 0.45) !important;
+  border-color: oklch(0.74 0.13 80 / 0.45) !important;
+}
+.dark .leave-type-pill[data-leave-color="zinc"] {
+  color: oklch(0.84 0.01 255) !important;
+  background-color: oklch(0.3 0.01 255 / 0.55) !important;
+  border-color: oklch(0.65 0.01 255 / 0.4) !important;
 }
 
 /* ---------- Print (payslips & invoices) ----------
@@ -185,39 +208,46 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  [data-slot="skeleton"] {
+    background-color: color-mix(in oklch, var(--muted) 78%, var(--foreground) 12%) !important;
+  }
+  [aria-busy="true"] .animate-spin {
+    opacity: 0.78;
+  }
 }
 
 /* ---------- Focus + press: one interaction system ----------
-   Every control shows the same ring on keyboard focus. Raw <button>s across
-   the modules carried hover states only, so keyboard users lost their place.
-   Unlayered on purpose: it has to beat the `outline-none` utilities. */
-a[href]:focus-visible,
-button:focus-visible,
-[role="button"]:focus-visible,
-[role="tab"]:focus-visible,
-[role="menuitem"]:focus-visible,
-[role="option"]:focus-visible,
+   Primitives carrying Tailwind `focus-visible:ring-*` render that single ring;
+   raw links/buttons without a `focus-visible:ring` utility inherit this
+   fallback outline so keyboard focus is always visible without double rings. */
+a[href]:not([class*="focus-visible:ring"]):focus-visible,
+button:not([data-slot]):not([class*="focus-visible:ring"]):focus-visible,
+[role="button"]:not([data-slot]):not([class*="focus-visible:ring"]):focus-visible,
+[role="tab"]:not([data-slot]):not([class*="focus-visible:ring"]):focus-visible,
+[role="menuitem"]:not([data-slot]):not([class*="focus-visible:ring"]):focus-visible,
+[role="option"]:not([data-slot]):not([class*="focus-visible:ring"]):focus-visible,
 summary:focus-visible,
-[tabindex]:not([tabindex="-1"]):focus-visible {
+[tabindex]:not([tabindex="-1"]):not([data-slot]):not([class*="focus-visible:ring"]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/* Buttons step on hover (styles) and press on click (this nudge). */
+/* Buttons step on hover and press on click, excluding tabs, full cards, and
+   compact inline chips/calendar cells. */
 @media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):active {
+  button:not(:disabled):not([role="tab"]):not([data-no-press]):not([data-compact]):active {
     transform: translateY(1px);
   }
 }
 
-/* Touch targets: on a phone every control clears 44px, including the dense
-   row actions and inline buttons that are 28-36px on a pointer device. */
-@media (max-width: 40rem) {
-  button,
-  [role="button"],
-  [role="menuitem"],
-  [role="option"],
-  a[role="button"] {
+/* Touch targets: standalone controls clear 44px on phones and coarse-pointer
+   tablets without blowing up compact inline chip actions or calendar day cells. */
+@media (max-width: 40rem), (pointer: coarse) {
+  button:not([data-compact]):not(.rdp-day_button),
+  [role="button"]:not([data-compact]),
+  [role="menuitem"]:not([data-compact]),
+  [role="option"]:not([data-compact]),
+  a[role="button"]:not([data-compact]) {
     min-height: 44px;
     min-width: 44px;
   }

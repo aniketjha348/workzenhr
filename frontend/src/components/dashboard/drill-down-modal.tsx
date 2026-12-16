@@ -31,7 +31,6 @@
 // in here would couple every future drill-down to one param scheme.
 
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
 
 import { Link } from "@/components/layout/router.client";
 import { Button } from "@/components/ui/button";
@@ -79,16 +78,17 @@ export function DrillDownModal({
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
       <DialogContent
         className={cn(
-          // Mobile full-screen; desktop wide + centered (base dialog
-          // classes already center it — max-sm:* overrides only below sm).
-          "max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 sm:max-w-3xl",
+          // Mobile full-screen; desktop wide + centered, keeping header/footer pinned while body scrolls.
+          "flex max-h-[90dvh] flex-col max-sm:inset-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 sm:max-w-3xl",
           className,
         )}
       >
         <DialogHeader>
-          <p className="text-muted-foreground text-xs font-medium tracking-wide">
-            {parentLabel}
-          </p>
+          {parentLabel && (
+            <p className="text-muted-foreground text-xs font-medium">
+              {parentLabel}
+            </p>
+          )}
           <DialogTitle>{title}</DialogTitle>
           {subtitle ? (
             <DialogDescription>{subtitle}</DialogDescription>
@@ -101,7 +101,7 @@ export function DrillDownModal({
           )}
         </DialogHeader>
 
-        <div className="min-h-0">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
 
         {fullReportHref ? (
           <DialogFooter>
@@ -111,7 +111,6 @@ export function DrillDownModal({
                 onClick={() => onOpenChange(false)}
               >
                 View full report
-                <ArrowRight aria-hidden="true" />
               </Link>
             </Button>
           </DialogFooter>

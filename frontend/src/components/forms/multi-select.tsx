@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -129,10 +130,11 @@ export function MultiSelect({
                 {label}
                 <button
                   type="button"
+                  data-compact=""
                   aria-label={`Remove ${label}`}
                   disabled={disabled}
                   onClick={() => removeValue(optionValue)}
-                  className="-mr-1 grid size-4 place-items-center rounded-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  className="relative -mr-1 grid size-4 place-items-center rounded-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-2"
                 >
                   <XIcon className="size-3" aria-hidden="true" />
                 </button>
@@ -173,7 +175,7 @@ export function MultiSelect({
         </div>
         <PopoverContent
           align="start"
-          className="w-64 p-2"
+          className="w-64 min-w-[var(--radix-popover-trigger-width)] max-w-sm p-2"
           // Return focus to the trigger on close (e.g. Escape from the
           // search input) rather than dropping it on <body> (I4).
           onCloseAutoFocus={(event) => {
@@ -183,7 +185,7 @@ export function MultiSelect({
         >
           {searchable && (
             <Input
-              aria-label="Search options"
+              aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -215,12 +217,10 @@ export function MultiSelect({
                         "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-inherit focus-within:bg-transparent focus-within:text-inherit",
                     )}
                   >
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 shrink-0 accent-primary"
+                    <Checkbox
                       checked={selected}
                       disabled={optionDisabled}
-                      onChange={() => toggle(option)}
+                      onCheckedChange={() => toggle(option)}
                     />
                     <span className="flex-1">{option.label}</span>
                     {selected && (

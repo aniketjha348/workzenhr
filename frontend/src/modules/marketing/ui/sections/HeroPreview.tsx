@@ -119,7 +119,7 @@ export function HeroPreview() {
             <aside className="hidden w-44 shrink-0 flex-col border-r bg-zinc-50/70 dark:bg-zinc-900/30 md:flex">
               <div className="flex items-center gap-2 border-b px-4 py-3">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-primary text-3xs font-bold text-primary-foreground">
-                  M
+                  W
                 </span>
                 <span className="text-xs font-semibold tracking-tight">Acme Inc</span>
               </div>
@@ -130,8 +130,8 @@ export function HeroPreview() {
                     className={cn(
                       "flex items-center gap-2 rounded-md px-2.5 py-[7px] text-xs font-medium",
                       navItem.active
-                        ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                        : "text-zinc-500 dark:text-zinc-400"
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground"
                     )}
                   >
                     <navItem.icon className="h-3.5 w-3.5" strokeWidth={2} />
@@ -139,16 +139,6 @@ export function HeroPreview() {
                   </span>
                 ))}
               </nav>
-              <div className="mt-auto border-t p-2.5">
-                <div className="rounded-md border bg-background p-2.5">
-                  <p className="text-3xs font-medium text-zinc-600 dark:text-zinc-300">
-                    Seats · 18 of 30 used
-                  </p>
-                  <div className="mt-1.5 h-1 rounded-full bg-zinc-100 dark:bg-zinc-800">
-                    <div className="h-full w-2/3 rounded-full bg-emerald-500" />
-                  </div>
-                </div>
-              </div>
             </aside>
 
             {/* Main panel */}
@@ -213,8 +203,8 @@ export function HeroPreview() {
                     >
                       <defs>
                         <linearGradient id="workzen-hero-area" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#059669" stopOpacity="0.16" />
-                          <stop offset="100%" stopColor="#059669" stopOpacity="0" />
+                          <stop offset="0%" stopColor="var(--primary, #0b6b50)" stopOpacity="0.16" />
+                          <stop offset="100%" stopColor="var(--primary, #0b6b50)" stopOpacity="0" />
                         </linearGradient>
                       </defs>
                       {[30, 65, 100].map((y) => (

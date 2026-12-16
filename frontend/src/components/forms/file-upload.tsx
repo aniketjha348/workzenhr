@@ -4,6 +4,7 @@ import * as React from "react";
 import { UploadIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/shared/utils/cn";
 
 // ---------- FileUpload (A4) ----------
@@ -190,15 +191,15 @@ export function FileUpload({
   };
 
   const autoHint = [
-    accept ? `Accepted types: ${accept}` : null,
+    accept ? `Accepted: ${accept}` : null,
     maxSizeBytes !== undefined
-      ? `Max size: ${formatFileSize(maxSizeBytes)} per file`
+      ? `Max ${formatFileSize(maxSizeBytes)} per file`
       : null,
     multiple && maxFiles !== undefined ? `Up to ${maxFiles} files` : null,
     "Drag, paste, or browse to upload.",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   const hintContent = hint ?? autoHint;
 
   const progressValue =
@@ -288,7 +289,7 @@ export function FileUpload({
           accept={accept}
           multiple={multiple}
           disabled={disabled}
-          aria-label="Upload files"
+          aria-label={typeof title === "string" ? title : "Upload files"}
           aria-describedby={describedBy}
           aria-invalid={errors.length > 0 ? true : ariaInvalid}
           onChange={(event) => {
@@ -306,27 +307,15 @@ export function FileUpload({
           className="rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive"
         >
           <ul className="list-disc pl-4">
-            {errors.map((error) => (
-              <li key={error}>{error}</li>
+            {errors.map((error, index) => (
+              <li key={`${error}-${index}`}>{error}</li>
             ))}
           </ul>
         </div>
       )}
 
       {progressValue !== undefined && (
-        <div
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progressValue}
-          aria-label="Upload progress"
-          className="h-2 w-full overflow-hidden rounded-full bg-secondary"
-        >
-          <div
-            className="h-full bg-primary transition-[width]"
-            style={{ width: `${progressValue}%` }}
-          />
-        </div>
+        <Progress value={progressValue} aria-label="Upload progress" />
       )}
 
       {files.length > 0 && (
@@ -344,10 +333,11 @@ export function FileUpload({
               </span>
               <button
                 type="button"
+                data-compact=""
                 aria-label={`Remove ${file.name}`}
                 disabled={disabled}
                 onClick={() => removeAt(index)}
-                className="grid size-6 shrink-0 place-items-center rounded-md outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                className="relative grid size-6 shrink-0 place-items-center rounded-md outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-2"
               >
                 <XIcon className="size-4" aria-hidden="true" />
               </button>

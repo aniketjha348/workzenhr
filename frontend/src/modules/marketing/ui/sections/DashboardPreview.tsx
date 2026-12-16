@@ -64,10 +64,10 @@ const ATTENDANCE_ROWS = [
 
 const STATUS_TINTS: Record<string, string> = {
   emerald:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300",
+    "border-success/25 bg-success-subtle text-success",
   amber:
-    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300",
-  zinc: "border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning",
+  zinc: "border-border bg-muted text-muted-foreground",
 };
 
 export function DashboardPreview() {
@@ -80,7 +80,7 @@ export function DashboardPreview() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
           <Reveal>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
               Product
             </p>
             <h2
@@ -90,13 +90,13 @@ export function DashboardPreview() {
               A command center for your entire org
             </h2>
             <p className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground">
-              WorkZen's dashboard turns scattered spreadsheets into one live view of your
-              organization — with filters, exports and approvals living right where the data lives.
+              WorkZen's dashboard brings attendance, headcount trends and leave approvals
+              together in one structured view for managers and HR teams.
             </p>
             <ul className="mt-8 space-y-5">
               {POINTS.map((point) => (
                 <li key={point.title} className="flex gap-3.5">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                   </span>
                   <div>
@@ -133,12 +133,9 @@ function AttendancePanel() {
             <p className="text-sm font-semibold tracking-tight">Attendance today</p>
             <p className="text-xs text-muted-foreground">Tuesday, 14 January</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            </span>
-            19 of 24 present
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success-subtle px-2.5 py-1 text-xs font-medium text-success">
+            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+            19 of 24 present today
           </span>
         </div>
 
@@ -200,14 +197,14 @@ function AttendancePanel() {
       {/* Floating detail card for depth */}
       <div
         aria-hidden="true"
-        className="absolute -bottom-6 -right-2 hidden items-center gap-3 rounded-lg border bg-card px-4 py-3 shadow-lg shadow-emerald-950/5 dark:shadow-black/50 sm:flex lg:-right-6"
+        className="absolute -bottom-6 -right-2 hidden items-center gap-3 rounded-lg border bg-card px-4 py-3 shadow-card sm:flex lg:-right-6"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
           <BadgeCheck className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-xs font-semibold">Payroll · March cycle</p>
-          <p className="text-xs text-muted-foreground">Approved · 24 payslips issued</p>
+          <p className="text-xs font-semibold">Payroll · Monthly run</p>
+          <p className="text-xs text-muted-foreground">Ready for finalization in Payroll</p>
         </div>
       </div>
     </div>

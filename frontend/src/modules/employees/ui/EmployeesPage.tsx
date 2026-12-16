@@ -99,6 +99,28 @@ export default function EmployeesPage() {
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
+  const actionParam = route.query.action;
+  const effectiveFormOpen = formOpen || (canWrite && actionParam === "new");
+  const effectiveImportOpen = importOpen || (canWrite && actionParam === "import");
+  const handleFormOpenChange = useCallback(
+    (next: boolean) => {
+      setFormOpen(next);
+      if (!next && actionParam === "new") {
+        writeParams({ action: undefined }, { replace: true });
+      }
+    },
+    [actionParam, writeParams],
+  );
+  const handleImportOpenChange = useCallback(
+    (next: boolean) => {
+      setImportOpen(next);
+      if (!next && actionParam === "import") {
+        writeParams({ action: undefined }, { replace: true });
+      }
+    },
+    [actionParam, writeParams],
+  );
+
   const query = useQuery({
     queryKey: ["tenant", "employees", { search: deferredSearch, departmentId, status, employmentType, sort, direction, page }],
     queryFn: ({ signal }) => {
@@ -266,7 +288,7 @@ export default function EmployeesPage() {
         />
       )}
 
-      <EmployeeFormDialog open={formOpen} onOpenChange={setFormOpen} employee={editing} />
+      <EmployeeFormDialog open={effectiveFormOpen} onOpenChange={handleFormOpenChange} employee={editing} />
 
       <ResetPasswordDialog
         employee={resetting ? { id: resetting.id, name: resetting.name ?? `${resetting.firstName} ${resetting.lastName}` } : null}
@@ -281,7 +303,7 @@ export default function EmployeesPage() {
         onOpenChange={(o) => { if (!o) { setStatusTarget(null); setStatusAction(null); } }}
       />
 
-      <EmployeeImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <EmployeeImportDialog open={effectiveImportOpen} onOpenChange={handleImportOpenChange} />
     </>
   );
 }

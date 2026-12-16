@@ -226,7 +226,7 @@ export function ExportButton<T>({
         </DropdownMenuContent>
       </DropdownMenu>
       {error ? (
-        <span role="alert" className="text-xs text-danger">
+        <span role="alert" className="text-xs text-destructive">
           {error}
         </span>
       ) : null}

@@ -30,6 +30,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +91,8 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
   const canReadPlans = hasPerm(permissions, "payroll:read_all");
   const financialYear = currentFinancialYear();
   const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
 
   const allocationsQ = useQuery({
     queryKey: ["ess", "fbp-allocations", financialYear],
@@ -314,7 +317,17 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
           <>
             <div className="space-y-1.5">
               <Label id="ess-fbp-plan-label" className="text-xs text-muted-foreground">Plan</Label>
-              <Select value={planId} onValueChange={setSelectedPlanId}>
+              <Select
+                value={planId}
+                onValueChange={(nextPlan) => {
+                  if (nextPlan === planId) return;
+                  if (hasUnsavedEdits) {
+                    setPendingPlanId(nextPlan);
+                    return;
+                  }
+                  setSelectedPlanId(nextPlan);
+                }}
+              >
                 <SelectTrigger
                   id="ess-fbp-plan"
                   aria-labelledby="ess-fbp-plan-label"
@@ -343,6 +356,7 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
                 allocationByComponent={allocationByComponent}
                 listedProofByComponent={listedProofByComponent}
                 proofsUnavailable={proofsQ.isError}
+                onDirtyChange={setHasUnsavedEdits}
                 onSaved={() => {
                   void qc.invalidateQueries({ queryKey: ["ess", "fbp-allocations"] });
                 }}
@@ -351,6 +365,21 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
           </>
         )}
       </CardContent>
+      <ConfirmDialog
+        open={pendingPlanId !== null}
+        onOpenChange={(open) => !open && setPendingPlanId(null)}
+        title="Discard unsaved FBP changes?"
+        description="You have unsaved monthly amount edits for this benefit plan. Switching plans will discard them."
+        confirmLabel="Switch plan"
+        destructive
+        onConfirm={() => {
+          if (pendingPlanId) {
+            setSelectedPlanId(pendingPlanId);
+            setHasUnsavedEdits(false);
+            setPendingPlanId(null);
+          }
+        }}
+      />
     </Card>
   );
 }
@@ -362,6 +391,7 @@ function FbpHeadsEditor({
   allocationByComponent,
   listedProofByComponent,
   proofsUnavailable = false,
+  onDirtyChange,
   onSaved,
 }: {
   planId: string;
@@ -370,6 +400,7 @@ function FbpHeadsEditor({
   allocationByComponent: Map<string, EmployeeFbpAllocationDTO>;
   listedProofByComponent: Map<string, FbpProofDTO>;
   proofsUnavailable?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSaved: () => void;
 }) {
   // Seeded from the saved rows; the parent remounts this editor (key change)
@@ -383,6 +414,21 @@ function FbpHeadsEditor({
     ),
   );
 
+  function computeDirty(nextAmounts: Record<string, string>, ignoreComponentId?: string) {
+    return heads.some((h) => {
+      if (h.componentId === ignoreComponentId) return false;
+      const saved = allocationByComponent.get(h.componentId)?.monthlyAmount;
+      const initial = saved != null ? String(saved) : "";
+      return (nextAmounts[h.componentId] ?? "") !== initial;
+    });
+  }
+
+  function updateAmount(componentId: string, nextValue: string) {
+    const next = { ...amounts, [componentId]: nextValue };
+    setAmounts(next);
+    onDirtyChange?.(computeDirty(next));
+  }
+
   const saveMutation = useMutation({
     mutationFn: ({ componentId, monthlyAmount }: { componentId: string; monthlyAmount: number }) =>
       api.post("/api/v1/tenant/payroll/fbp-allocations/me", {
@@ -391,8 +437,9 @@ function FbpHeadsEditor({
         monthlyAmount,
         financialYear,
       }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       toast.success("FBP choice saved.");
+      onDirtyChange?.(computeDirty(amounts, vars.componentId));
       onSaved();
     },
     // Server 400s (over limit, restrict-override, inactive plan) verbatim.
@@ -408,6 +455,16 @@ function FbpHeadsEditor({
 
   return (
     <div className="space-y-3">
+      {saveMutation.isError && (
+        <p
+          role="alert"
+          className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger"
+        >
+          {saveMutation.error instanceof Error
+            ? saveMutation.error.message
+            : "Could not save your FBP choice."}
+        </p>
+      )}
       {heads.map((head) => {
         const raw = amounts[head.componentId] ?? "";
         const num = Number(raw);
@@ -459,7 +516,7 @@ function FbpHeadsEditor({
                   : "Payroll applies the plan limit when it validates your choice."}
               </p>
               {warning && (
-                <p id={`${inputId}-warning`} aria-live="polite" className="mt-0.5 text-xs text-warning">{warning}</p>
+                <p id={`${inputId}-warning`} aria-live="polite" className="mt-0.5 text-xs text-warning-foreground dark:text-warning">{warning}</p>
               )}
             </div>
             <Input
@@ -467,9 +524,7 @@ function FbpHeadsEditor({
               type="number"
               min={0}
               value={raw}
-              onChange={(e) =>
-                setAmounts((prev) => ({ ...prev, [head.componentId]: e.target.value }))
-              }
+              onChange={(e) => updateAmount(head.componentId, e.target.value)}
               placeholder="0"
               aria-label={`${head.label} monthly amount`}
               aria-describedby={warning ? `${inputId}-warning` : undefined}
@@ -638,7 +693,7 @@ function EssFbpProofRow({
               className="h-9 bg-card"
             />
             {capWarning && (
-              <p id={`${inputId}-cap-warning`} aria-live="polite" className="mt-1 text-xs text-warning">{capWarning}</p>
+              <p id={`${inputId}-cap-warning`} aria-live="polite" className="mt-1 text-xs text-warning-foreground dark:text-warning">{capWarning}</p>
             )}
           </div>
           <Button

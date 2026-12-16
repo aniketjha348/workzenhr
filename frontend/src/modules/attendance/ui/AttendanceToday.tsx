@@ -23,27 +23,30 @@ import { attStatusDot } from "@/modules/attendance/ui/attendance-colors";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { useTenantSession } from "@/modules/auth/services/session-store.client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/shared/SegmentedTabs";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
 const COLUMNS: Column<AttendanceRecordDTO>[] = [
   {
-    key: "employee",
+    key: "employeeName",
     header: "Employee",
+    sortable: true,
     render: (r) => (
       <div className="flex items-center gap-2.5">
         <UserAvatar name={r.employeeName} className="h-7 w-7" />
-        <span className="font-medium">{r.employeeName}</span>
+        <span className="font-medium">{r.employeeName || "Unnamed employee"}</span>
       </div>
     ),
   },
   { key: "employeeCode", header: "Code", className: "text-muted-foreground" },
-  { key: "checkIn", header: "Check-in", render: (r) => <span className="tabular-nums">{fmtTime(r.checkIn)}</span> },
+  { key: "checkIn", header: "Check-in", sortable: true, render: (r) => <span className="tabular-nums">{fmtTime(r.checkIn)}</span> },
   { key: "checkOut", header: "Check-out", render: (r) => <span className="tabular-nums">{fmtTime(r.checkOut)}</span> },
-  { key: "worked", header: "Worked", render: (r) => fmtMinutes(r.workedMinutes) },
+  { key: "workedMinutes", header: "Worked", sortable: true, render: (r) => fmtMinutes(r.workedMinutes) },
   { key: "ot", header: "Overtime", render: (r) => <OtBadge minutes={r.overtimeMinutes} /> },
-  { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} /> },
+  { key: "status", header: "Status", sortable: true, render: (r) => <StatusBadge value={r.status} /> },
   {
     key: "correction",
     header: "Correction",
@@ -69,9 +72,11 @@ export function TodayTab() {
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecordDTO | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // URL Batch 3: ?date= seeds the board date (no in-page control sets it —
-  // deep-link/Back only). Absent = today, exactly as before.
-  const [dateParam] = useUrlString("date", todayStr());
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+
+  // URL Batch 3: ?date= seeds the board date; user can also pick a date in-page.
+  const [dateParam, setDateParam] = useUrlString("date", todayStr());
   const today = isDateParam(dateParam) ? dateParam : todayStr();
   // Server-side paging: the board used to fetch only the first 100 rows and
   // silently hide the rest on larger tenants (the chip counts were already
@@ -94,7 +99,7 @@ export function TodayTab() {
   // Counts come from the summary endpoint (all of today's records), not the
   // first 100 rows of the board — tenants with >100 punches got understated
   // chips. Falls back to row counts while the summary loads.
-  const { data: summaryData, isError: summaryIsError } = useQuery({
+  const { data: summaryData, isError: summaryIsError, refetch: refetchSummary } = useQuery({
     queryKey: ["att", "today-summary", today],
     queryFn: ({ signal }) =>
       api.get<{ totals: { present: number; late: number; absent: number; onLeave: number } }>(
@@ -107,6 +112,17 @@ export function TodayTab() {
   });
 
   const rows = useMemo(() => data?.rows ?? EMPTY_ROWS, [data]);
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (r.employeeName ?? "").toLowerCase().includes(q) ||
+        (r.employeeCode ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [rows, search, statusFilter]);
 
   // Audit: the actions column captures `myEmployeeId` (reactive session id)
   // plus `setCorrectionRecord`/`setDialogOpen`, which are React state setters
@@ -159,18 +175,53 @@ export function TodayTab() {
         <StatChip label="On leave" value={counts.onLeave} dot={attStatusDot("ON_LEAVE")} />
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-1">
-        <p className="text-sm text-muted-foreground">
-          {rows.length} of {data?.total ?? rows.length} employees with records today.
-          {isFetching && !isLoading ? " Refreshing…" : ""}
-        </p>
-        <Button variant="ghost" size="sm" onClick={() => refetch()} disabled={isFetching}>
-          Refresh
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search employee or code…"
+            aria-label="Filter employees on this board"
+            className="h-9 w-56 max-w-full bg-card"
+          />
+          <Segmented
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: "ALL", label: "All" },
+              { value: "PRESENT", label: "Present" },
+              { value: "LATE", label: "Late" },
+              { value: "ABSENT", label: "Absent" },
+              { value: "ON_LEAVE", label: "On leave" },
+            ]}
+          />
+          <Input
+            type="date"
+            aria-label="Board date"
+            value={today}
+            onChange={(e) => setDateParam(e.target.value || todayStr())}
+            className="h-9 w-40 bg-card max-sm:min-h-11"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            {filteredRows.length} of {data?.total ?? rows.length} records
+            {isFetching && !isLoading ? " · Refreshing…" : ""}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {summaryIsError && (
-        <p className="text-xs text-muted-foreground">Summary unavailable — counts shown from board rows.</p>
+        <div role="status" className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Summary unavailable — counts shown from board rows.</span>
+          <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => void refetchSummary()}>
+            Retry
+          </Button>
+        </div>
       )}
 
       {isError ? (
@@ -178,7 +229,7 @@ export function TodayTab() {
       ) : (
         <DataTable
           columns={columns}
-          rows={rows}
+          rows={filteredRows}
           loading={isLoading}
           rowKey={ROW_KEY}
           compact

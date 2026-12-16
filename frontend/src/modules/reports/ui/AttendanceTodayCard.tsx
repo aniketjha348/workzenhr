@@ -14,12 +14,12 @@ export function AttendanceTodayCard({ kpis }: { kpis: OverviewDTO["kpis"] }) {
     { name: "Absent", value: kpis.absentToday, color: CHART.quaternary },
   ].filter((s) => s.value > 0);
   const data = slices.length ? slices : [{ name: "No records", value: 1, color: CHART.muted }];
-  const pct = kpis.totalEmployees > 0 ? Math.round(((kpis.presentToday + kpis.onLeaveToday) / kpis.totalEmployees) * 100) : 0;
+  const pct = kpis.totalEmployees > 0 ? Math.round((kpis.presentToday / kpis.totalEmployees) * 100) : 0;
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-semibold">Attendance overview</CardTitle>
-        <p className="text-xs text-muted-foreground">Today</p>
+        <p className="text-xs text-muted-foreground">Present today</p>
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-4">
@@ -29,7 +29,7 @@ export function AttendanceTodayCard({ kpis }: { kpis: OverviewDTO["kpis"] }) {
             </Suspense>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xl font-semibold tabular-nums">{pct}%</span>
-              <span className="text-xs text-muted-foreground">in today</span>
+              <span className="text-xs text-muted-foreground">present</span>
             </div>
           </div>
           <ul className="min-w-0 flex-1 space-y-1.5">

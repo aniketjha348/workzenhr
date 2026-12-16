@@ -4,6 +4,7 @@
 // The SSE subscription moved to useNotificationStream in B2 (behavior kept).
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Bell } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { Link, navigate } from "@/components/layout/router.client";
@@ -40,12 +41,20 @@ export function NotificationBell() {
   const unread = data?.unread ?? 0;
 
   async function markRead(id: string) {
-    await api.post(`/api/v1/tenant/notifications/${id}/read`);
-    qc.invalidateQueries({ queryKey: ["notifications"] });
+    try {
+      await api.post(`/api/v1/tenant/notifications/${id}/read`);
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not mark notification as read.");
+    }
   }
   async function markAll() {
-    await api.post("/api/v1/tenant/notifications/read-all");
-    qc.invalidateQueries({ queryKey: ["notifications"] });
+    try {
+      await api.post("/api/v1/tenant/notifications/read-all");
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not mark all notifications as read.");
+    }
   }
 
   return (
@@ -102,7 +111,7 @@ export function NotificationBell() {
               type="button"
               key={n.id}
               onClick={() => {
-                void markRead(n.id).catch(() => undefined);
+                void markRead(n.id);
                 if (n.link) {
                   const target = n.link.startsWith("#") ? n.link.slice(1) : n.link;
                   // Only same-origin absolute paths: reject protocol-relative

@@ -17,10 +17,10 @@ export function StatChip({
   hint?: string;
 }) {
   return (
-    <div className="rounded-lg border bg-card p-4 shadow-xs">
+    <div className="rounded-lg border bg-card p-4 shadow-card">
       <div className="flex items-center gap-1.5">
         {dot && <ColorDot color={dot} />}
-        <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
       </div>
       <p className="mt-1.5 text-xl font-semibold tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>}

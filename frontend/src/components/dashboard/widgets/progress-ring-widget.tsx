@@ -99,57 +99,65 @@ export function ProgressRingWidget({
           emptyDescription={emptyDescription}
         />
       ) : (
-        <div className="flex flex-1 items-center gap-4">
-          <div className="relative shrink-0" style={{ width: size, height: size }}>
-            <svg
-              role="progressbar"
-              aria-label={title}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              aria-valuetext={centerLabel}
-              viewBox="0 0 120 120"
-              width={size}
-              height={size}
-              className="block"
-            >
-              <circle
-                cx="60"
-                cy="60"
-                r={radius}
-                fill="none"
-                strokeWidth="10"
-                style={{ stroke: "var(--border)" }}
-              />
-              <circle
-                cx="60"
-                cy="60"
-                r={radius}
-                fill="none"
-                strokeWidth="10"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={offset}
-                transform="rotate(-90 60 60)"
-                style={{ stroke: "var(--primary)" }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-lg font-semibold tabular-nums">{centerLabel}</span>
+        <div className="@container flex flex-1 items-center">
+          <div className="flex w-full flex-col items-center gap-3 @xs:flex-row @xs:gap-4">
+            <div className="relative shrink-0" style={{ width: size, height: size }}>
+              <svg
+                role="progressbar"
+                aria-label={title}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+                aria-valuetext={
+                  percent === undefined
+                    ? "Unavailable"
+                    : hasTarget
+                      ? `${Math.round(percent)}% (${centerLabel} of ${formatMetricValue(target, { decimals })}${unit ? ` ${unit}` : ""})`
+                      : `${Math.round(percent)}% (${centerLabel})`
+                }
+                viewBox="0 0 120 120"
+                width={size}
+                height={size}
+                className="block"
+              >
+                <circle
+                  cx="60"
+                  cy="60"
+                  r={radius}
+                  fill="none"
+                  strokeWidth="10"
+                  style={{ stroke: "var(--border)" }}
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r={radius}
+                  fill="none"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={offset}
+                  transform="rotate(-90 60 60)"
+                  style={{ stroke: "var(--primary)" }}
+                />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-lg font-semibold tabular-nums">{centerLabel}</span>
+              </div>
             </div>
-          </div>
-          <div className="min-w-0">
-            {hasTarget ? (
-              <p className="text-muted-foreground text-sm tabular-nums">
-                {formatMetricValue(value, { decimals })} of{" "}
-                {formatMetricValue(target, { decimals })}
-                {unit ? ` ${unit}` : ""}
-              </p>
-            ) : null}
-            {hint ? <p className="text-muted-foreground mt-1 text-xs">{hint}</p> : null}
-            {percent === undefined ? (
-              <p className="text-muted-foreground mt-1 text-xs">Value unavailable</p>
-            ) : null}
+            <div className="min-w-0 text-center @xs:text-left">
+              {hasTarget ? (
+                <p className="text-muted-foreground text-sm tabular-nums">
+                  {formatMetricValue(value, { decimals })} of{" "}
+                  {formatMetricValue(target, { decimals })}
+                  {unit ? ` ${unit}` : ""}
+                </p>
+              ) : null}
+              {hint ? <p className="text-muted-foreground mt-1 text-xs">{hint}</p> : null}
+              {percent === undefined ? (
+                <p className="text-muted-foreground mt-1 text-xs">Value unavailable</p>
+              ) : null}
+            </div>
           </div>
         </div>
       )}

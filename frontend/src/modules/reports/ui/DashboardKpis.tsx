@@ -9,6 +9,7 @@
 // endpoints — every value comes from OverviewDTO.
 import type { ReactNode } from "react";
 import { navigate } from "@/components/layout/router.client";
+import { formatNumber } from "@/shared/utils/format";
 import { MomentumSparkline } from "./MomentumSparkline";
 import type { OverviewDTO } from "./DashboardShared";
 
@@ -29,26 +30,28 @@ function Tile({
   onClick?: () => void;
   emphasis?: boolean;
 }) {
+  const formattedValue = typeof value === "number" ? formatNumber(value) : value;
   const body = (
-    <div
+    <span
       className={
-        "flex h-full min-h-[92px] flex-col gap-1 p-4 text-left transition-colors " +
-        (emphasis ? "bg-primary/[0.03] " : "") +
+        "flex h-full min-h-[120px] flex-col gap-1 bg-card p-4 text-left transition-colors " +
+        (emphasis ? "bg-primary/[0.04] " : "") +
         (onClick ? "hover:bg-muted/50 " : "")
       }
     >
-      <p className="truncate text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
         {label}
-      </p>
-      <p className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">{value}</p>
-      <p className="mt-auto truncate text-2xs text-muted-foreground">{hint}</p>
-      {footer}
-    </div>
+      </span>
+      <span className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">{formattedValue}</span>
+      <span className="mt-auto truncate text-2xs text-muted-foreground">{hint}</span>
+      <span className="mt-1 flex h-6 items-center">{footer ?? null}</span>
+    </span>
   );
 
   return onClick ? (
     <button
-      className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      type="button"
+      className="block h-full w-full bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={onClick}
       aria-label={`${label} — open`}
     >
@@ -67,16 +70,16 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
 
   return (
     <div className="@container">
-      <div className="grid grid-cols-2 divide-x divide-y overflow-hidden rounded-lg border bg-card shadow-card @lg:grid-cols-3 @3xl:grid-cols-6 @3xl:divide-y-0">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6">
         <Tile
           emphasis
           label="Present today"
           value={k.presentToday}
-          hint={`${attendanceRate}% of ${k.totalEmployees}`}
+          hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
           footer={
-            <div className="text-success">
+            <span className="block w-full text-success">
               <MomentumSparkline values={presentTrend} height={24} label="Present headcount, last 14 days" />
-            </div>
+            </span>
           }
         />
         <Tile label="Headcount" value={k.totalEmployees} hint="active employees" />
@@ -86,16 +89,16 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
           value={k.absentToday}
           hint="unmarked / no-show"
           footer={
-            <div
+            <span
               role="meter"
               aria-valuenow={absenceRate}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label={`Absence rate: ${absenceRate}%`}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+              className="block h-1.5 w-full overflow-hidden rounded-full bg-muted"
             >
-              <div className="h-full rounded-full bg-danger/70" style={{ width: `${Math.min(absenceRate, 100)}%` }} />
-            </div>
+              <span className="block h-full rounded-full bg-danger/70" style={{ width: `${Math.min(absenceRate, 100)}%` }} />
+            </span>
           }
         />
         <Tile

@@ -9,8 +9,9 @@ import type { RecruitmentReport } from "@/modules/reports/types";
 import { FunnelBars, HBarList } from "@/components/shared/ChartBars";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarsSkeleton, ExportButton, ReportGrid } from "./ReportsShared";
 
 export function RecruitmentReport() {
@@ -22,10 +23,13 @@ export function RecruitmentReport() {
   if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
-      <ReportGrid>
-        <BarsSkeleton />
-        <BarsSkeleton />
-      </ReportGrid>
+      <div className="space-y-6">
+        <KpiSkeleton count={3} className="sm:grid-cols-2 lg:grid-cols-3" />
+        <ReportGrid>
+          <BarsSkeleton />
+          <BarsSkeleton />
+        </ReportGrid>
+      </div>
     );
   const data = q.data;
   if (!data) return <InlineErrorMessage message="No data returned from server." onRetry={() => void q.refetch()} />;
@@ -53,33 +57,35 @@ export function RecruitmentReport() {
       </div>
 
       <ReportGrid>
-        <Card className="shadow-xs">
-          <CardContent className="p-5">
-            <p className="text-sm font-medium">Candidate funnel</p>
-            <p className="mt-1 text-xs text-muted-foreground">All candidates by current stage.</p>
-            <div className="mt-4">
-              {data.funnel.length === 0 ? (
-                <EmptyState title="No candidates yet" description="Candidates will appear once applications are received." className="border-0 bg-transparent" />
-              ) : (
-                <FunnelBars data={data.funnel} />
-              )}
-            </div>
+        <Card>
+          <CardHeader className="pb-0">
+            <CardTitle className="text-sm font-semibold">Candidate funnel</CardTitle>
+            <p className="text-xs text-muted-foreground">All candidates by current stage.</p>
+          </CardHeader>
+          <CardContent className="pt-4">
+            {data.funnel.length === 0 ? (
+              <EmptyState title="No candidates yet" description="Candidates will appear once applications are received." className="border-0 bg-transparent" />
+            ) : (
+              <FunnelBars data={data.funnel} />
+            )}
           </CardContent>
         </Card>
         <div className="space-y-4">
-          <Card className="shadow-xs">
-            <CardContent className="p-5">
-              <p className="text-sm font-medium">Candidate sources</p>
-              <div className="mt-4">
-                <HBarList data={data.sources.map((s) => ({ name: statusLabel(s.source), count: s.count }))} labelWidth="w-24" color={CHART.secondary} />
-              </div>
+          <Card>
+            <CardHeader className="pb-0">
+              <CardTitle className="text-sm font-semibold">Candidate sources</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <HBarList data={data.sources.map((s) => ({ name: statusLabel(s.source), count: s.count }))} labelWidth="w-24" color={CHART.secondary} />
             </CardContent>
           </Card>
           {data.timeToHire.length > 0 && (
-            <Card className="shadow-xs">
-              <CardContent className="p-5">
-                <p className="text-sm font-medium">Time-to-hire by opening</p>
-                <ul className="mt-3 space-y-2">
+            <Card>
+              <CardHeader className="pb-0">
+                <CardTitle className="text-sm font-semibold">Time-to-hire by opening</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-3">
+                <ul className="space-y-2">
                   {data.timeToHire.map((t) => (
                     <li key={t.jobTitle} className="flex items-center justify-between gap-3 text-sm">
                       <span className="truncate">{t.jobTitle}</span>

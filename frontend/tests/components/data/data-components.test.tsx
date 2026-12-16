@@ -114,7 +114,7 @@ describe("DataTable filtering (A3)", () => {
 
   test("text filter input filters rows by the filterable column", () => {
     render(<DataTable columns={columns} rows={people} rowKey={rowKey} />);
-    const input = screen.getByPlaceholderText("Filter Name...");
+    const input = screen.getByPlaceholderText("Filter Name…");
     fireEvent.change(input, { target: { value: "Ali" } });
     expect(screen.getByText("Alice")).not.toBeNull();
     expect(screen.queryByText("Bob")).toBeNull();
@@ -125,9 +125,11 @@ describe("DataTable filtering (A3)", () => {
 
   test("filtering to zero rows shows the no-results empty state", () => {
     render(<DataTable columns={columns} rows={people} rowKey={rowKey} />);
-    fireEvent.change(screen.getByPlaceholderText("Filter Name..."), { target: { value: "Zzz" } });
+    fireEvent.change(screen.getByPlaceholderText("Filter Name…"), { target: { value: "Zzz" } });
     expect(screen.queryByText("Alice")).toBeNull();
     expect(screen.getByText("No results match your filters")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText("Alice")).not.toBeNull();
   });
 
   test("no filter inputs when no column is filterable", () => {

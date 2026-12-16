@@ -126,7 +126,7 @@ export function CommandPaletteBody() {
           {isError ? (
             <span className="text-destructive">
               Search is temporarily unavailable.{" "}
-              <button type="button" className="underline" onClick={() => refetch()}>Try again</button>
+              <button type="button" data-compact="" className="underline" onClick={() => refetch()}>Try again</button>
             </span>
           ) : (
             emptyText
@@ -179,7 +179,7 @@ export function CommandPaletteBody() {
               <Megaphone className="h-4 w-4" />
               <span className="truncate">{a.title}</span>
               {a.priority !== "NORMAL" && (
-                <span className="ml-auto shrink-0 text-xs font-medium text-warning dark:text-warning">
+                <span className="ml-auto shrink-0 text-xs font-medium text-warning-foreground dark:text-warning">
                   {a.priority}
                 </span>
               )}

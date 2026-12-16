@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { MutButton } from "@/components/shared/MutButton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,9 +112,9 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
   const canAddProof = Boolean(employeeId && label.trim().length >= 1 && Number(amount) > 0);
 
   return (
-    <Card className="shadow-xs">
+    <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">My tax declarations</CardTitle>
+        <CardTitle as="h2" className="text-sm font-semibold">My tax declarations</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
           FY {financialYear} · submit your declaration and add investment proofs for payroll to verify. Verified proofs
           replace the declared amounts in your tax calculation.
@@ -179,7 +180,14 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
             </ul>
           )}
 
-          <div className="grid gap-2 pt-1 sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!canAddProof || addProofMutation.isPending) return;
+              addProofMutation.mutate();
+            }}
+            className="grid gap-2 pt-1 sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end"
+          >
             <div className="space-y-1.5">
               <Label id="ess-proof-section-label" className="text-xs text-muted-foreground">Section</Label>
               <Select value={section} onValueChange={setSection}>
@@ -194,12 +202,12 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ess-proof-label" className="text-xs text-muted-foreground">Proof label</Label>
+              <Label htmlFor="ess-proof-label" className="text-xs text-muted-foreground">Proof label / receipt ref</Label>
               <Input
                 id="ess-proof-label"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="e.g. LIC premium receipt"
+                placeholder="e.g. LIC premium receipt #402"
               />
             </div>
             <div className="space-y-1.5">
@@ -207,20 +215,26 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
               <Input
                 id="ess-proof-amount"
                 type="number"
-                min={0}
+                min={1}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="60000"
               />
             </div>
-            <Button
+            <MutButton
+              type="submit"
               size="sm"
-              disabled={!canAddProof || addProofMutation.isPending}
-              onClick={() => addProofMutation.mutate()}
+              loading={addProofMutation.isPending}
+              disabled={!canAddProof}
             >
-              {addProofMutation.isPending ? "Adding…" : "Add proof"}
-            </Button>
-          </div>
+              Add proof
+            </MutButton>
+          </form>
+          {addProofMutation.isError && (
+            <InlineErrorMessage
+              message={addProofMutation.error instanceof ApiClientError ? addProofMutation.error.message : "Could not add proof."}
+            />
+          )}
         </div>
       </CardContent>
     </Card>

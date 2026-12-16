@@ -48,7 +48,8 @@ export function CustomWidget({
   gridConfig,
   className,
 }: CustomWidgetProps) {
-  const showState = hasWidgetState({ loading, error, empty: empty === true });
+  const isEmpty = empty === true || children === undefined || children === null;
+  const showState = hasWidgetState({ loading, error, empty: isEmpty });
 
   return (
     <WidgetShell
@@ -67,12 +68,12 @@ export function CustomWidget({
           loading={loading}
           error={error}
           onRetry={onRetry}
-          empty={empty === true}
+          empty={isEmpty}
           emptyTitle={emptyTitle}
           emptyDescription={emptyDescription}
         />
       ) : (
-        <div className="min-h-0 flex-1">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       )}
     </WidgetShell>
   );

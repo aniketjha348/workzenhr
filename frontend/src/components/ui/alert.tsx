@@ -10,7 +10,13 @@ const alertVariants = cva(
       variant: {
         default: "bg-card text-card-foreground",
         destructive:
-          "text-destructive bg-card [&>svg]:text-current *:data-[slot=alert-description]:text-destructive/90",
+          "border-danger/30 bg-danger-subtle text-destructive [&>svg]:text-current *:data-[slot=alert-description]:text-destructive/90",
+        success:
+          "border-success/25 bg-success-subtle text-success [&>svg]:text-current *:data-[slot=alert-description]:text-success/90",
+        warning:
+          "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning [&>svg]:text-current *:data-[slot=alert-description]:text-warning-foreground/90 dark:*:data-[slot=alert-description]:text-warning/90",
+        info:
+          "border-info/25 bg-info-subtle text-info [&>svg]:text-current *:data-[slot=alert-description]:text-info/90",
       },
     },
     defaultVariants: {

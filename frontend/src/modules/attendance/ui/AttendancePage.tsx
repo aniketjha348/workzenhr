@@ -8,8 +8,8 @@ import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
+import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TodayTab } from "./AttendanceToday";
 import { RecordsTab } from "./AttendanceRecords";
 import { MyAttendanceTab } from "./AttendanceMe";
@@ -54,56 +54,34 @@ export default function AttendancePage() {
     );
   }
 
+  const tabs = [
+    ...(readAll ? [{ key: "today", label: "Today" }] : []),
+    { key: "records", label: "Records" },
+    { key: "me", label: "My attendance" },
+    { key: "corrections", label: "Corrections" },
+    { key: "shift-swaps", label: "Shift swaps" },
+    ...(manageShifts ? [{ key: "shifts", label: "Shifts" }] : []),
+    ...(manageHolidays ? [{ key: "holidays", label: "Holidays" }] : []),
+    ...(manageDevices ? [{ key: "biometric", label: "Biometric" }] : []),
+  ];
+
   return (
     <>
       <PageHeader
         title="Attendance"
         description={readAll ? "Live board, records, corrections, shifts and the holiday calendar." : "Your punches, month summary and correction requests."}
       />
-      <Tabs value={tab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList className="h-auto flex-wrap">
-          {readAll && <TabsTrigger value="today">Today</TabsTrigger>}
-          <TabsTrigger value="records">Records</TabsTrigger>
-          <TabsTrigger value="me">My attendance</TabsTrigger>
-          <TabsTrigger value="corrections">Corrections</TabsTrigger>
-          <TabsTrigger value="shift-swaps">Shift swaps</TabsTrigger>
-          {manageShifts && <TabsTrigger value="shifts">Shifts</TabsTrigger>}
-          {manageHolidays && <TabsTrigger value="holidays">Holidays</TabsTrigger>}
-          {manageDevices && <TabsTrigger value="biometric">Biometric</TabsTrigger>}
-        </TabsList>
-        {readAll && (
-          <TabsContent value="today" className="mt-4">
-            <TodayTab />
-          </TabsContent>
-        )}
-        <TabsContent value="records" className="mt-4">
-          <RecordsTab />
-        </TabsContent>
-        <TabsContent value="me" className="mt-4">
-          <MyAttendanceTab />
-        </TabsContent>
-        <TabsContent value="corrections" className="mt-4">
-          <CorrectionsTab />
-        </TabsContent>
-        <TabsContent value="shift-swaps" className="mt-4">
-          <ShiftSwapsTab />
-        </TabsContent>
-        {manageShifts && (
-          <TabsContent value="shifts" className="mt-4">
-            <ShiftsTab />
-          </TabsContent>
-        )}
-        {manageHolidays && (
-          <TabsContent value="holidays" className="mt-4">
-            <HolidaysTab />
-          </TabsContent>
-        )}
-        {manageDevices && (
-          <TabsContent value="biometric" className="mt-4">
-            <BiometricTab />
-          </TabsContent>
-        )}
-      </Tabs>
+      <SegmentedTabs tabs={tabs} active={tab} onChange={(v) => setTabParam(v)} />
+      <div role="tabpanel" className="mt-4">
+        {tab === "today" && readAll && <TodayTab />}
+        {tab === "records" && <RecordsTab />}
+        {tab === "me" && <MyAttendanceTab />}
+        {tab === "corrections" && <CorrectionsTab />}
+        {tab === "shift-swaps" && <ShiftSwapsTab />}
+        {tab === "shifts" && manageShifts && <ShiftsTab />}
+        {tab === "holidays" && manageHolidays && <HolidaysTab />}
+        {tab === "biometric" && manageDevices && <BiometricTab />}
+      </div>
     </>
   );
 }

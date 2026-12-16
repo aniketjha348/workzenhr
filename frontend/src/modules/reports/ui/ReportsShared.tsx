@@ -61,12 +61,12 @@ export function ExportButton({ url, filename }: { url: string; filename: string 
 }
 
 export function ReportGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-4 lg:grid-cols-2">{children}</div>;
+  return <div className="grid gap-4 md:grid-cols-2">{children}</div>;
 }
 
 export function BarsSkeleton() {
   return (
-    <Card className="shadow-xs">
+    <Card>
       <CardContent className="space-y-3 p-5">
         <Skeleton className="h-4 w-36" />
         {Array.from({ length: 5 }).map((_, i) => (

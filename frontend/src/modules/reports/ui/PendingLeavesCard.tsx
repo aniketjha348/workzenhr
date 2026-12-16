@@ -1,10 +1,13 @@
 "use client";
 
 // Dashboard — pending leave requests card, split from DashboardPage.tsx.
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
 import { api } from "@/shared/middleware/client-api.client";
@@ -12,8 +15,11 @@ import { fmtDate } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 
+const MAX_VISIBLE = 6;
+
 export function PendingLeavesCard({ requests, canApprove, canViewLeave }: { requests: LeaveRequestDTO[]; canApprove: boolean; canViewLeave: boolean }) {
   const qc = useQueryClient();
+  const [rejectTarget, setRejectTarget] = useState<LeaveRequestDTO | null>(null);
   const mutation = useMutation({
     mutationFn: (vars: { id: string; action: "approve" | "reject" }) =>
       api.patch(`/api/v1/tenant/leave/requests/${vars.id}`, { action: vars.action }),
@@ -27,26 +33,28 @@ export function PendingLeavesCard({ requests, canApprove, canViewLeave }: { requ
 
   const range = (r: LeaveRequestDTO) =>
     r.startDate === r.endDate ? fmtDate(r.startDate) : `${fmtDate(r.startDate)} – ${fmtDate(r.endDate)}`;
+  const visible = requests.slice(0, MAX_VISIBLE);
+  const hiddenCount = Math.max(0, requests.length - visible.length);
 
   return (
-    <Card className="shadow-xs">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
           <CardTitle className="text-sm font-semibold">Pending leave requests</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Awaiting a decision</p>
         </div>
         {canViewLeave && (
-          <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
+          <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/leave")}>
             View all
-          </button>
+          </Button>
         )}
       </CardHeader>
       <CardContent>
-        {requests.length === 0 ? (
+        {visible.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No pending leave requests.</p>
         ) : (
           <ul className="space-y-3">
-            {requests.map((r) => {
+            {visible.map((r) => {
               const busy = mutation.isPending && mutation.variables?.id === r.id;
               return (
                 <li key={r.id} className="flex items-center gap-3">
@@ -61,25 +69,31 @@ export function PendingLeavesCard({ requests, canApprove, canViewLeave }: { requ
                     </p>
                   </div>
                   {canApprove && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
                         onClick={() => mutation.mutate({ id: r.id, action: "approve" })}
                         disabled={busy}
                         title="Approve"
                         aria-label={`Approve leave for ${r.employeeName}`}
-                        className="rounded-md border bg-card p-1.5 text-success hover:bg-success-subtle disabled:opacity-50 dark:hover:bg-success-subtle"
+                        className="h-8 w-8 text-success hover:bg-success-subtle hover:text-success dark:hover:bg-success-subtle"
                       >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => mutation.mutate({ id: r.id, action: "reject" })}
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setRejectTarget(r)}
                         disabled={busy}
                         title="Reject"
                         aria-label={`Reject leave for ${r.employeeName}`}
-                        className="rounded-md border bg-card p-1.5 text-danger hover:bg-danger-subtle disabled:opacity-50 dark:hover:bg-danger-subtle"
+                        className="h-8 w-8 text-danger hover:bg-danger-subtle hover:text-danger dark:hover:bg-danger-subtle"
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
                     </div>
                   )}
                 </li>
@@ -87,7 +101,30 @@ export function PendingLeavesCard({ requests, canApprove, canViewLeave }: { requ
             })}
           </ul>
         )}
+        {hiddenCount > 0 && canViewLeave && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            +{hiddenCount} more awaiting review in Leave
+          </p>
+        )}
       </CardContent>
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRejectTarget(null);
+        }}
+        title="Reject leave request"
+        description={
+          rejectTarget
+            ? `Reject ${rejectTarget.employeeName}'s ${rejectTarget.leaveTypeName} request (${range(rejectTarget)}, ${rejectTarget.days} ${rejectTarget.days === 1 ? "day" : "days"})?`
+            : undefined
+        }
+        confirmLabel="Reject request"
+        destructive
+        onConfirm={async () => {
+          if (!rejectTarget) return;
+          await mutation.mutateAsync({ id: rejectTarget.id, action: "reject" });
+        }}
+      />
     </Card>
   );
 }

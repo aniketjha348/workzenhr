@@ -11,6 +11,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Popover,
   PopoverContent,
@@ -114,6 +115,7 @@ export function DatePicker(props: DatePickerProps) {
   const [yearText, setYearText] = React.useState<string>(() =>
     String((selectedAnchor ?? defaultMonth ?? new Date()).getFullYear()),
   );
+  const [yearError, setYearError] = React.useState(false);
   const yearId = React.useId();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
 
@@ -123,6 +125,7 @@ export function DatePicker(props: DatePickerProps) {
   const handleMonthChange = (nextMonth: Date) => {
     setMonth(nextMonth);
     setYearText(String(nextMonth.getFullYear()));
+    setYearError(false);
   };
 
   // Follow external value changes (e.g. RHF reset) into the visible month,
@@ -143,8 +146,10 @@ export function DatePicker(props: DatePickerProps) {
   const applyYear = () => {
     const trimmed = yearText.trim();
     if (/^\d{4}$/.test(trimmed) && Number(trimmed) >= 1) {
+      setYearError(false);
       handleMonthChange(new Date(Number(trimmed), month.getMonth(), 1));
     } else {
+      setYearError(true);
       setYearText(String(month.getFullYear()));
     }
   };
@@ -248,26 +253,34 @@ export function DatePicker(props: DatePickerProps) {
             triggerRef.current?.focus();
           }}
         >
-          <div className="mb-2 flex items-center gap-2">
-            <label
-              htmlFor={yearId}
-              className="text-sm text-muted-foreground"
-            >
-              Year
-            </label>
-            <Input
-              id={yearId}
-              value={yearText}
-              inputMode="numeric"
-              pattern="[0-9]*"
-              disabled={disabled}
-              className="h-8 w-24"
-              onChange={(event) => setYearText(event.target.value)}
-              onBlur={applyYear}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") applyYear();
-              }}
-            />
+          <div className="mb-2 space-y-1">
+            <div className="flex items-center gap-2">
+              <Label htmlFor={yearId} className="text-sm font-normal text-muted-foreground">
+                Year
+              </Label>
+              <Input
+                id={yearId}
+                value={yearText}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                disabled={disabled}
+                aria-invalid={yearError || undefined}
+                className="h-8 w-24"
+                onChange={(event) => {
+                  setYearError(false);
+                  setYearText(event.target.value);
+                }}
+                onBlur={applyYear}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") applyYear();
+                }}
+              />
+            </div>
+            {yearError && (
+              <p role="status" className="text-xs text-destructive">
+                Enter a 4-digit year.
+              </p>
+            )}
           </div>
           {isRange ? (
             <DayPicker

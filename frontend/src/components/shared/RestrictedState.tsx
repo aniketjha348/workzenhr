@@ -6,7 +6,7 @@ import { EmptyState, type EmptyStateHeadingLevel } from "./EmptyState";
 // ---------- Restricted (no permission) ----------
 
 export function RestrictedState({
-  what = "this module",
+  what = "view this module",
   headingLevel = 3,
 }: {
   what?: string;

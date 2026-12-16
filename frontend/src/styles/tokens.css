@@ -6,50 +6,50 @@
    working unchanged. Raw names are kept intentionally (ledger P2):
    `--primary`, not `--color-primary`. Brand defaults stay emerald (P9),
    overridable per tenant via BrandTheme (`--brand-primary` /
-   `--brand-primary-dark` fallbacks below). Fonts stay Geist (P8):
-   --font-geist-sans/--font-geist-mono are set by next/font in
-   src/app/layout.tsx and consumed by `@theme inline` in globals.css. */
+   `--brand-primary-dark` fallbacks below). Fonts use Plus Jakarta Sans
+   (display) + IBM Plex Sans (UI/tables) + IBM Plex Mono (IDs/codes),
+   set by next/font in src/app/layout.tsx and consumed by `@theme inline`. */
 
 :root {
   --radius: 0.5rem;
-  /* Marketing/auth/public pages keep a white page; the signed-in shells paint
-     the cool-neutral canvas themselves, so cards read as paper. */
+  /* Marketing/auth/public pages keep a clean paper white; signed-in shells
+     paint the cool-mineral canvas themselves so cards read as paper. */
   --background: oklch(1 0 0);
-  --canvas: oklch(0.975 0.003 247.896);
-  --foreground: oklch(0.208 0.014 254.604);
+  --canvas: oklch(0.974 0.004 145);
+  --foreground: oklch(0.205 0.014 252);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.208 0.014 254.604);
+  --card-foreground: oklch(0.205 0.014 252);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.014 254.604);
-  /* Brand: emerald-700, overridable per tenant (see BrandTheme) */
-  --primary: var(--brand-primary, oklch(0.508 0.118 165.612));
+  --popover-foreground: oklch(0.205 0.014 252);
+  /* Brand: deep botanical ledger emerald, overridable per tenant (see BrandTheme) */
+  --primary: var(--brand-primary, oklch(0.475 0.115 164));
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.968 0.003 247.896);
-  --secondary-foreground: oklch(0.208 0.014 254.604);
-  --muted: oklch(0.968 0.003 247.896);
-  --muted-foreground: oklch(0.505 0.013 254.9);
-  --accent: oklch(0.955 0.004 247.9);
-  --accent-foreground: oklch(0.208 0.014 254.604);
+  --secondary: oklch(0.966 0.004 240);
+  --secondary-foreground: oklch(0.205 0.014 252);
+  --muted: oklch(0.966 0.004 240);
+  --muted-foreground: oklch(0.485 0.015 252);
+  --accent: oklch(0.953 0.005 240);
+  --accent-foreground: oklch(0.205 0.014 252);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0.005 255.5);
-  --input: oklch(0.898 0.006 255.5);
-  --ring: var(--brand-primary, oklch(0.596 0.145 163.225));
-  /* Chart palette: emerald, teal, amber, rose, violet, slate */
-  --chart-1: oklch(0.596 0.145 163.225);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.769 0.188 70.08);
+  --border: oklch(0.916 0.006 245);
+  --input: oklch(0.892 0.007 245);
+  --ring: var(--brand-primary, oklch(0.475 0.115 164));
+  /* Chart palette: brand emerald, teal, amber, rose, violet, slate */
+  --chart-1: var(--brand-primary, oklch(0.55 0.135 164));
+  --chart-2: oklch(0.58 0.118 186);
+  --chart-3: oklch(0.75 0.18 72);
   --chart-4: oklch(0.584 0.233 27.08);
-  --chart-5: oklch(0.606 0.25 29.5);
+  --chart-5: oklch(0.575 0.185 292);
   /* Navigation rail sits one step below the canvas to separate chrome from
      content without introducing a second accent colour. */
-  --sidebar: oklch(0.99 0.002 247.839);
-  --sidebar-foreground: oklch(0.208 0.014 254.604);
-  --sidebar-primary: var(--brand-primary, oklch(0.508 0.118 165.612));
+  --sidebar: oklch(0.962 0.004 240);
+  --sidebar-foreground: oklch(0.205 0.014 252);
+  --sidebar-primary: var(--brand-primary, oklch(0.475 0.115 164));
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.955 0.004 247.9);
-  --sidebar-accent-foreground: oklch(0.208 0.014 254.604);
-  --sidebar-border: oklch(0.922 0.005 255.5);
-  --sidebar-ring: oklch(0.596 0.145 163.225);
+  --sidebar-accent: oklch(0.953 0.005 240);
+  --sidebar-accent-foreground: oklch(0.205 0.014 252);
+  --sidebar-border: oklch(0.916 0.006 245);
+  --sidebar-ring: var(--brand-primary, oklch(0.475 0.115 164));
 
   /* Destructive foreground is white on light, near-black on dark (solid fills). */
   --destructive-foreground: oklch(0.985 0 0);
@@ -58,34 +58,33 @@
      These replace the raw emerald/amber/rose/zinc badge classes. `-subtle` is
      the tinted surface for chips/alerts; the base colour is for icons, borders
      and solid fills; `-foreground` is the text designed to sit on the base. */
-  --success: oklch(0.53 0.13 155);
+  --success: oklch(0.51 0.13 155);
   --success-foreground: oklch(0.985 0 0);
   --success-subtle: oklch(0.955 0.035 158);
   --warning: oklch(0.66 0.15 72);
   --warning-foreground: oklch(0.24 0.03 72);
   --warning-subtle: oklch(0.965 0.045 85);
-  --info: oklch(0.56 0.12 240);
+  --info: oklch(0.54 0.12 240);
   --info-foreground: oklch(0.985 0 0);
   --info-subtle: oklch(0.955 0.03 240);
   --danger: oklch(0.577 0.245 27.325);
   --danger-foreground: oklch(0.985 0 0);
   --danger-subtle: oklch(0.955 0.03 27);
-  --neutral: oklch(0.55 0.012 255);
+  --neutral: oklch(0.52 0.012 255);
   --neutral-foreground: oklch(0.985 0 0);
-  --neutral-subtle: oklch(0.968 0.003 247.896);
+  --neutral-subtle: oklch(0.966 0.004 240);
 
-  /* Login brand panel: constant dark surface in both themes. White on
-     --neutral-subtle is ~1.1:1 in light; --foreground flips per theme, so
-     this pair is literal on purpose. */
+  /* Login brand panel: constant dark surface in both themes. */
   --brand-panel: oklch(0.208 0.014 254.604);
   --brand-panel-foreground: oklch(0.985 0 0);
 
   /* ---------- Surfaces + elevation ----------
-     One card elevation and one popover/modal elevation; no ad-hoc dropshadows. */
+     Border-led flat hierarchy; card shadow stays whisper-quiet while popovers
+     and modals carry crisp elevation. */
   --surface-raised: oklch(1 0 0);
-  --surface-sunken: oklch(0.968 0.003 247.896);
-  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.04);
-  --shadow-pop-raw: 0 4px 12px -2px oklch(0 0 0 / 0.1), 0 2px 4px -2px oklch(0 0 0 / 0.06);
+  --surface-sunken: oklch(0.966 0.004 240);
+  --shadow-card-raw: 0 1px 1px 0 oklch(0 0 0 / 0.03);
+  --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.1), 0 2px 4px -2px oklch(0 0 0 / 0.05);
   --shadow-modal-raw: 0 24px 48px -12px oklch(0 0 0 / 0.18);
 }
 
@@ -103,18 +102,18 @@
   --secondary: oklch(0.255 0.01 255.5);
   --secondary-foreground: oklch(0.97 0.002 247.839);
   --muted: oklch(0.255 0.01 255.5);
-  --muted-foreground: oklch(0.704 0.012 254.9);
+  --muted-foreground: oklch(0.71 0.012 254.9);
   --accent: oklch(0.27 0.011 255.5);
   --accent-foreground: oklch(0.97 0.002 247.839);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
   --ring: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --chart-1: oklch(0.696 0.17 162.48);
+  --chart-1: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.584 0.233 27.08);
-  --chart-5: oklch(0.606 0.25 29.5);
+  --chart-4: oklch(0.69 0.195 24);
+  --chart-5: oklch(0.68 0.175 292);
   --sidebar: oklch(0.15 0.008 255.5);
   --sidebar-foreground: oklch(0.97 0.002 247.839);
   --sidebar-primary: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
@@ -145,7 +144,7 @@
 
   --surface-raised: oklch(0.21 0.009 255.5);
   --surface-sunken: oklch(0.145 0.008 255.5);
-  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.4);
+  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.35);
   --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.5), 0 2px 6px -2px oklch(0 0 0 / 0.4);
   --shadow-modal-raw: 0 28px 56px -12px oklch(0 0 0 / 0.65);
 }

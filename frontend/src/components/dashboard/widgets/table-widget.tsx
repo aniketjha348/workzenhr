@@ -190,8 +190,7 @@ export function TableWidget<T>({
     >
       {!isClient && (
         <p data-widget-server-note className="text-muted-foreground text-xs">
-          Sorting and filtering are handled by the server for this paginated
-          table — client sorting would only apply to the rows in hand.
+          Sorting and filtering are handled by the server across all records.
         </p>
       )}
       <DataTable<T>

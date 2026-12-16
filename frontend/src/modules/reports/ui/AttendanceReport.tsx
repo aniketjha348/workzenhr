@@ -2,10 +2,11 @@
 
 // Reports — Attendance report, split from ReportsPage.tsx.
 import { Suspense, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { format, subDays } from "date-fns";
 import { CalendarCheck, CalendarDays, TrendingUp } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
-import { CHART, fmtMinutes } from "@/shared/utils/format";
+import { CHART, fmtMinutes, todayStr } from "@/shared/utils/format";
 import type { AttendanceReport } from "@/modules/reports/types";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { DataTable } from "@/components/shared/DataTable";
@@ -14,17 +15,19 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChartFallback, ExportButton, SimpleLineChart, monthLabel } from "./ReportsShared";
+import { shortDay } from "./DashboardShared";
+import { BarsSkeleton, ChartFallback, ExportButton, SimpleLineChart } from "./ReportsShared";
 
 const ATTENDANCE_BY_EMPLOYEE_COLUMNS: Column<AttendanceReport["byEmployee"][number]>[] = [
-  { key: "name", header: "Employee", render: (r) => <span className="font-medium">{r.name}</span> },
-  { key: "present", header: "Present" },
-  { key: "late", header: "Late" },
-  { key: "absent", header: "Absent" },
-  { key: "onLeave", header: "On leave" },
-  { key: "ot", header: "Overtime", render: (r) => fmtMinutes(r.overtimeMinutes) },
+  { key: "name", header: "Employee", sortable: true, render: (r) => <span className="font-medium">{r.name}</span> },
+  { key: "present", header: "Present", sortable: true },
+  { key: "late", header: "Late", sortable: true },
+  { key: "absent", header: "Absent", sortable: true },
+  { key: "onLeave", header: "On leave", sortable: true },
+  { key: "overtimeMinutes", header: "Overtime", sortable: true, render: (r) => fmtMinutes(r.overtimeMinutes) },
 ];
 
 export function AttendanceReport({
@@ -38,15 +41,22 @@ export function AttendanceReport({
   onFromChange: (value: string) => void;
   onToChange: (value: string) => void;
 }) {
+  const applyPreset = (days: number) => {
+    const end = todayStr();
+    const start = format(subDays(new Date(), days - 1), "yyyy-MM-dd");
+    onFromChange(start);
+    onToChange(end);
+  };
 
   const q = useQuery({
     queryKey: ["report-attendance", from, to],
     queryFn: () => api.get<AttendanceReport>(`/api/v1/tenant/reports/attendance?from=${from}&to=${to}`),
     enabled: from <= to,
+    placeholderData: keepPreviousData,
   });
 
   const chartData = useMemo(
-    () => (q.data?.chart ?? []).map((d) => ({ ...d, label: monthLabel(d.date) })),
+    () => (q.data?.chart ?? []).map((d) => ({ ...d, label: shortDay(d.date) })),
     [q.data]
   );
 
@@ -56,13 +66,18 @@ export function AttendanceReport({
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="reports-from" className="text-xs text-muted-foreground">From</Label>
-            <Input id="reports-from" type="date" value={from} onChange={(e) => onFromChange(e.target.value)} className="h-9 bg-card max-sm:min-h-11" />
+            <Input id="reports-from" type="date" max={to} value={from} onChange={(e) => onFromChange(e.target.value)} className="h-9 bg-card max-sm:min-h-11" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="reports-to" className="text-xs text-muted-foreground">To</Label>
-            <Input id="reports-to" type="date" value={to} onChange={(e) => onToChange(e.target.value)} className="h-9 bg-card max-sm:min-h-11" />
+            <Input id="reports-to" type="date" min={from} value={to} onChange={(e) => onToChange(e.target.value)} className="h-9 bg-card max-sm:min-h-11" />
           </div>
-          {from > to && <p className="pb-2 text-xs text-danger">"From" must be before "to".</p>}
+          <div className="flex items-center gap-1.5 pb-0.5" role="group" aria-label="Quick date range presets">
+            <Button type="button" variant="outline" size="sm" onClick={() => applyPreset(7)}>7d</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => applyPreset(30)}>30d</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => applyPreset(90)}>90d</Button>
+          </div>
+          {from > to && <p role="alert" className="pb-2 text-xs text-danger">"From" must be before "to".</p>}
         </div>
         <ExportButton url={`/api/v1/tenant/reports/attendance?format=csv&from=${from}&to=${to}`} filename="attendance-report.csv" />
       </div>
@@ -70,10 +85,13 @@ export function AttendanceReport({
       {q.error ? (
         <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <KpiSkeleton count={5} />
+        <div className="space-y-6">
+          <KpiSkeleton count={5} className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" />
+          <BarsSkeleton />
+        </div>
       ) : q.data ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <StatCard label="Present days" value={q.data.summary.presentDays} icon={CalendarCheck} iconClassName="text-primary" />
             <StatCard label="Late marks" value={q.data.summary.lateDays} icon={CalendarDays} iconClassName="text-warning" />
             <StatCard label="Absent days" value={q.data.summary.absentDays} icon={CalendarDays} iconClassName="text-danger" />
@@ -81,9 +99,9 @@ export function AttendanceReport({
             <StatCard label="Overtime" value={fmtMinutes(q.data.summary.overtimeMinutes)} icon={TrendingUp} iconClassName="text-primary" />
           </div>
 
-          <ChartCard title="Attendance rate" subtitle={`Share of employees present per day · ${from} to ${to}`} height={260} aria-label="Line chart showing present percentage per day over the selected date range">
+          <ChartCard title="Attendance rate" headingLevel="h2" subtitle={`Share of employees present per day · ${from} to ${to}`} height={260} aria-label="Line chart showing present percentage per day over the selected date range">
             {chartData.length === 0 ? (
-              <EmptyState title="No attendance data" description="Attendance rate will appear once the date range has records." className="border-0 bg-transparent h-full" />
+              <EmptyState title="No attendance data" description="Attendance rate will appear once the date range has records." className="h-full border-0 bg-transparent" />
             ) : (
               <>
                 <Suspense fallback={<ChartFallback />}>
@@ -106,7 +124,7 @@ export function AttendanceReport({
                     </thead>
                     <tbody>
                       {chartData.map((d) => (
-                        <tr key={d.label}>
+                        <tr key={d.date}>
                           <td>{d.label}</td>
                           <td>{d.presentPct}%</td>
                         </tr>
@@ -124,6 +142,8 @@ export function AttendanceReport({
               columns={ATTENDANCE_BY_EMPLOYEE_COLUMNS}
               rows={q.data.byEmployee}
               rowKey={(r) => r.employeeId}
+              pagination
+              pageSize={25}
               emptyTitle="No attendance in this range"
               compact
             />

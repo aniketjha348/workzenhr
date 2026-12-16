@@ -13,8 +13,8 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
-import { Card, CardContent } from "@/components/ui/card";
-import { ChartFallback, ExportButton, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BarsSkeleton, ChartFallback, ExportButton, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
 
 export function AttritionReport() {
   const q = useQuery({
@@ -23,7 +23,16 @@ export function AttritionReport() {
   });
 
   if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
-  if (q.isLoading) return <KpiSkeleton count={4} />;
+  if (q.isLoading)
+    return (
+      <div className="space-y-6">
+        <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
+        <ReportGrid>
+          <BarsSkeleton />
+          <BarsSkeleton />
+        </ReportGrid>
+      </div>
+    );
   const data = q.data;
   if (!data) return <InlineErrorMessage message="No data returned from server." onRetry={() => void q.refetch()} />;
 
@@ -54,25 +63,46 @@ export function AttritionReport() {
       </div>
 
       <ReportGrid>
-        <ChartCard title="Exits per month" subtitle="Trailing 12 months" height={240}>
+        <ChartCard title="Exits per month" subtitle="Trailing 12 months" height={240} aria-label="Bar chart showing monthly exits over the trailing 12 months">
           {chartData.length === 0 ? (
-            <EmptyState title="No attrition data" description="Exit records will appear once employees leave." className="border-0 bg-transparent h-full" />
+            <EmptyState title="No attrition data" description="Exit records will appear once employees leave." className="h-full border-0 bg-transparent" />
           ) : (
-            <Suspense fallback={<ChartFallback />}>
-              <SimpleBarChart
-                data={chartData}
-                series={[{ key: "exits", name: "Exits", color: CHART.quaternary }]}
-              />
-            </Suspense>
+            <>
+              <Suspense fallback={<ChartFallback />}>
+                <SimpleBarChart
+                  data={chartData}
+                  series={[{ key: "exits", name: "Exits", color: CHART.quaternary }]}
+                />
+              </Suspense>
+              <div className="sr-only">
+                <table>
+                  <caption>Exits per month</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Month</th>
+                      <th scope="col">Exits</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chartData.map((d) => (
+                      <tr key={d.label}>
+                        <td>{d.label}</td>
+                        <td>{d.exits}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </ChartCard>
-        <Card className="shadow-xs">
-          <CardContent className="p-5">
-            <p className="text-sm font-medium">Exits by department</p>
-            <p className="mt-1 text-xs text-muted-foreground">Where attrition is concentrated.</p>
-            <div className="mt-4">
-              <HBarList data={data.byDepartment.map((d) => ({ name: d.name, count: d.exits }))} color={CHART.quaternary} />
-            </div>
+        <Card>
+          <CardHeader className="pb-0">
+            <CardTitle className="text-sm font-semibold">Exits by department</CardTitle>
+            <p className="text-xs text-muted-foreground">Where attrition is concentrated.</p>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <HBarList data={data.byDepartment.map((d) => ({ name: d.name, count: d.exits }))} color={CHART.quaternary} />
           </CardContent>
         </Card>
       </ReportGrid>
