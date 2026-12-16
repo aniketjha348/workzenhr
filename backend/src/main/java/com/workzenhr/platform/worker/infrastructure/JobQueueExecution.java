@@ -121,8 +121,12 @@ public class JobQueueExecution {
         }
         singleRun.execute(() -> {
             try {
-                recoverAbandonedPeriodically();
-                drain();
+                try {
+                    recoverAbandonedPeriodically();
+                    drain();
+                } catch (RuntimeException e) {
+                    log.warn("job-queue drain skipped: {}", e.getMessage());
+                }
             } finally {
                 draining.set(false);
             }
