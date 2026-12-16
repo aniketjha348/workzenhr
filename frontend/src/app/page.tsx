@@ -1,7 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import AppRoot from "@/components/layout/AppRoot";
-import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { SITE_URL } from "@/config/app";
 import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import {
@@ -19,7 +16,7 @@ import {
   PageWrap,
 } from "@/modules/marketing/ui/landing/LandingSections";
 
-const marketingMetadata: Metadata = {
+export const metadata: Metadata = {
   title: "WorkZen HR — HRMS Software in India | Payroll, Attendance & Leave",
   description:
     "Manage employee records, attendance, leave, Indian payroll, recruitment and performance in one HRMS. Start with WorkZen HR's free plan for up to 10 employees.",
@@ -34,27 +31,6 @@ const marketingMetadata: Metadata = {
     type: "website",
   },
 };
-
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "";
-  const topology = parseHostTopology(host, (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.in"));
-
-  // Workspace and operator hosts are application surfaces, not public
-  // marketing documents. Prevent a canonical marketing URL from leaking
-  // onto tenant/platform workspaces.
-  if (topology.surface !== "marketing") {
-    return {
-      title: "WorkZen HR Workspace",
-      robots: { index: false, follow: false },
-    };
-  }
-
-  return marketingMetadata;
-}
 
 const MODULES = [
   {
@@ -117,20 +93,6 @@ async function getPlans(): Promise<MarketingPlan[]> {
 }
 
 export default async function Home() {
-  // Keep the product SPA on tenant/platform/local hosts and for every
-  // rewritten application path. Only the configured marketing host gets
-  // this server-rendered public homepage.
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "";
-  const topology = parseHostTopology(host, (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.in"));
-
-  if (topology.surface !== "marketing") {
-    return <AppRoot />;
-  }
-
   const plans = await getPlans();
 
   return (
