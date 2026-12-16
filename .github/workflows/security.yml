@@ -54,7 +54,7 @@ jobs:
       - name: Resolve dependency graph
         run: ./mvnw -B -q dependency:go-offline
       - name: Cache NVD database
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/owasp
           key: nvd-${{ runner.os }}-${{ github.run_id }}
