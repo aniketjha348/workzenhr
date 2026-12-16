@@ -1,0 +1,384 @@
+package com.workzenhr.modules.performance.application;
+
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
+import com.workzenhr.modules.performance.domain.Goal;
+import com.workzenhr.modules.performance.infrastructure.GoalRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
+import org.springframework.beans.factory.annotation.Autowired;
+
+/**
+ * Implementation of {@link GoalService} — port of TS
+ * {@code services/goal.service.server.ts} ({@code listGoals}/{@code createGoal}/
+ * {@code patchGoal}).
+ *
+ * <p>Mirrored TS rules:
+ * <ul>
+ *   <li>List: {@code scope=all} needs {@code performance:read_all};
+ *       {@code scope=mine} is scoped to the caller's employee profile (no
+ *       profile → empty page, no query), optional {@code quarter} filter,
+ *       rows ordered {@code createdAt} descending.</li>
+ *   <li>Create: an explicit {@code employeeId} other than the caller's own
+ *       needs {@code performance:read_all} or {@code performance:manage_cycles};
+ *       without one the caller's profile is required
+ *       ({@code NO_EMPLOYEE_PROFILE}). Progress is always derived:
+ *       {@code clamp(round(current/target*100), 0, 100)}; {@code currentValue}
+ *       defaults to 0 and {@code targetValue} must be positive. Status is
+ *       {@code COMPLETED} at 100%, otherwise {@code ON_TRACK}. There is no
+ *       period date pair on goals (the {@code periodEnd >= periodStart} refine
+ *       belongs to review creation); {@code quarter}/{@code dueDate} formats
+ *       are re-validated here.</li>
+ *   <li>Patch: find-by-id is tenant-scoped (404 before 403); owner or
+ *       {@code read_all}/{@code manage_cycles} may update. {@code currentValue}
+ *       recomputes progress ({@code status follows progress}: reaching 100%
+ *       always completes — even over an explicit status in the same patch —
+ *       and dropping below 100% reopens a {@code COMPLETED} goal to
+ *       {@code ON_TRACK} unless a status is set in the same patch); an explicit
+ *       {@code status} otherwise applies as-is. An empty patch is
+ *       {@code NO_CHANGES}. {@code COMPLETED} is not a guarded terminal state
+ *       in TS — reopen-on-drop is the only rule.</li>
+ * </ul>
+ *
+ * <p>Error codes: NOT_FOUND (404, TS {@code GOAL_NOT_FOUND}) and FORBIDDEN
+ * (403) use {@link ErrorCodes}; the remaining TS codes are preserved verbatim
+ * ({@code NO_EMPLOYEE_PROFILE} 400, {@code NO_CHANGES} 400).
+ *
+ * <p>Deferred (cross-module, documented — not faked): {@code employeeName}
+ * enrichment (employees-module join — the DTO field stays null, never
+ * fabricated) and employee-existence validation on create (employees
+ * contract not available to this module; ownership rules above still apply),
+ * tenant audit writes ({@code performance.goal_created/goal_updated}), and
+ * the TS route-level feature/maintenance gates (HTTP layer). There is no
+ * TS get-by-id goal operation; the tenant-scoped find inside patch is the
+ * only single-goal read (404 {@code "Goal not found."}).
+ */
+@Service
+@Transactional(readOnly = true)
+public class GoalServiceImpl implements GoalService {
+
+    private static final String PERM_READ_ALL = "performance:read_all";
+    private static final String PERM_MANAGE_CYCLES = "performance:manage_cycles";
+
+    private static final String STATUS_ON_TRACK = "ON_TRACK";
+    private static final String STATUS_COMPLETED = "COMPLETED";
+    private static final Set<String> STATUSES = Set.of("ON_TRACK", "AT_RISK", "BEHIND", "COMPLETED");
+
+    private final GoalRepository goalRepository;
+    private final EmployeeDirectoryPort directoryPort;
+
+    public GoalServiceImpl(GoalRepository goalRepository) {
+        this(goalRepository, null);
+    }
+
+    @Autowired
+    public GoalServiceImpl(GoalRepository goalRepository, EmployeeDirectoryPort directoryPort) {
+        this.goalRepository = goalRepository;
+        this.directoryPort = directoryPort;
+    }
+
+    // ------------------------------------------------------------------
+    // List
+    // ------------------------------------------------------------------
+
+    @Override
+    public GoalListResponseDTO listGoals(GoalActorContext ctx, GoalListQueryDTO query) {
+        String tenantId = requireTenant(ctx);
+        String scope = normalizeScope(query == null ? null : query.scope());
+        int page = normalizePage(query == null ? 0 : query.page());
+        int pageSize = normalizePageSize(query == null ? 0 : query.pageSize());
+        String quarter = blankToNull(query == null ? null : query.quarter());
+
+        if ("all".equals(scope)) {
+            if (!hasPermission(ctx, PERM_READ_ALL)) {
+                throw forbidden("You do not have permission to view all goals.");
+            }
+        } else if (ctx.employeeId() == null || ctx.employeeId().isBlank()) {
+            // Mine without an employee profile: TS returns an empty page.
+            return new GoalListResponseDTO(List.of(), 0, page, pageSize);
+        }
+
+        PageRequest pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Goal> result;
+        if ("all".equals(scope)) {
+            result = quarter != null
+                    ? goalRepository.findByTenantIdAndQuarter(tenantId, quarter, pageable)
+                    : goalRepository.findByTenantId(tenantId, pageable);
+        } else {
+            result = quarter != null
+                    ? goalRepository.findByTenantIdAndEmployeeIdAndQuarter(tenantId, ctx.employeeId(), quarter, pageable)
+                    : goalRepository.findByTenantIdAndEmployeeId(tenantId, ctx.employeeId(), pageable);
+        }
+        if (result == null) {
+            result = new PageImpl<>(List.of(), pageable, 0);
+        }
+
+        List<GoalDTO> rows = new ArrayList<>();
+        if (result.getContent() != null) {
+            for (Goal goal : result.getContent()) {
+                if (goal != null) {
+                    rows.add(toDTOWithNames(goal));
+                }
+            }
+        }
+        return new GoalListResponseDTO(rows, result.getTotalElements(), page, pageSize);
+    }
+
+    // ------------------------------------------------------------------
+    // Create
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public GoalDTO createGoal(GoalActorContext ctx, GoalCreateRequestDTO body) {
+        String tenantId = requireTenant(ctx);
+        if (body == null) {
+            throw validation("Goal details are required.");
+        }
+        String title = body.title() == null ? "" : body.title().trim();
+        if (title.length() < 3 || title.length() > 160) {
+            throw validation("Title must be between 3 and 160 characters.");
+        }
+        String metric = body.metric() == null ? "" : body.metric().trim();
+        if (metric.isEmpty() || metric.length() > 80) {
+            throw validation("Metric must be between 1 and 80 characters.");
+        }
+        String description = blankToNull(body.description());
+        if (body.description() != null && body.description().trim().length() > 2000) {
+            throw validation("Description must be at most 2000 characters.");
+        }
+        String unit = blankToNull(body.unit());
+        if (body.unit() != null && body.unit().trim().length() > 20) {
+            throw validation("Unit must be at most 20 characters.");
+        }
+        if (body.targetValue() == null || body.targetValue() <= 0) {
+            throw validation("Target value must be greater than zero.");
+        }
+        double currentValue = body.currentValue() == null ? 0d : body.currentValue();
+        if (currentValue < 0) {
+            throw validation("Current value must be at least 0.");
+        }
+        String quarter = body.quarter() == null ? "" : body.quarter().trim();
+        if (!quarter.matches("^Q[1-4] \\d{4}$")) {
+            throw validation("quarter must look like 'Q1 2026'");
+        }
+        String dueDate = blankToNull(body.dueDate());
+        if (dueDate != null && !dueDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+            throw validation("dueDate must be YYYY-MM-DD");
+        }
+
+        String employeeId;
+        String requestedEmployeeId = blankToNull(body.employeeId());
+        if (requestedEmployeeId != null) {
+            boolean isSelf = requestedEmployeeId.equals(ctx.employeeId());
+            if (!isSelf && !hasPermission(ctx, PERM_READ_ALL) && !hasPermission(ctx, PERM_MANAGE_CYCLES)) {
+                throw forbidden("You can only create goals for yourself.");
+            }
+            // Employee existence (TS: id + tenant + not deleted) is deferred
+            // to the employees contract — see class Javadoc.
+            employeeId = requestedEmployeeId;
+        } else {
+            if (ctx.employeeId() == null || ctx.employeeId().isBlank()) {
+                throw new BusinessException("NO_EMPLOYEE_PROFILE", 400,
+                        "Your account is not linked to an employee profile.");
+            }
+            employeeId = ctx.employeeId();
+        }
+
+        int progress = computeProgress(currentValue, body.targetValue());
+
+        Goal goal = new Goal();
+        goal.setTenantId(tenantId);
+        goal.setEmployeeId(employeeId);
+        goal.setTitle(title);
+        goal.setDescription(description);
+        goal.setMetric(metric);
+        goal.setTargetValue(body.targetValue());
+        goal.setCurrentValue(currentValue);
+        goal.setUnit(unit);
+        goal.setProgress(progress);
+        goal.setStatus(progress >= 100 ? STATUS_COMPLETED : STATUS_ON_TRACK);
+        goal.setQuarter(quarter);
+        goal.setDueDate(dueDate);
+
+        Goal saved = goalRepository.save(goal);
+        return toDTOWithNames(saved != null ? saved : goal);
+    }
+
+    // ------------------------------------------------------------------
+    // Patch
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public GoalDTO patchGoal(GoalActorContext ctx, String id, GoalPatchRequestDTO body) {
+        String tenantId = requireTenant(ctx);
+        Goal goal = findGoal(id, tenantId);
+        if (body == null) {
+            throw new BusinessException("NO_CHANGES", 400, "Nothing to update.");
+        }
+        if (body.currentValue() != null && body.currentValue() < 0) {
+            throw validation("Current value must be at least 0.");
+        }
+        String requestedStatus = blankToNull(body.status());
+        if (requestedStatus != null && !STATUSES.contains(requestedStatus)) {
+            throw validation("Unknown goal status: " + requestedStatus);
+        }
+
+        boolean isOwner = ctx.employeeId() != null && ctx.employeeId().equals(goal.getEmployeeId());
+        if (!isOwner && !hasPermission(ctx, PERM_READ_ALL) && !hasPermission(ctx, PERM_MANAGE_CYCLES)) {
+            throw forbidden("You can only update your own goals.");
+        }
+
+        boolean hasCurrentValue = body.currentValue() != null;
+        if (!hasCurrentValue && requestedStatus == null) {
+            // TS: an empty data object is NO_CHANGES.
+            throw new BusinessException("NO_CHANGES", 400, "Nothing to update.");
+        }
+
+        Integer newProgress = goal.getProgress();
+        if (hasCurrentValue) {
+            newProgress = computeProgress(body.currentValue(), goal.getTargetValue());
+        }
+        // Status follows progress when currentValue moves (TS order):
+        // >=100% always completes; else an explicit status wins; else a
+        // drop below 100% reopens a COMPLETED goal.
+        String newStatus = goal.getStatus();
+        if (hasCurrentValue && newProgress != null && newProgress >= 100) {
+            newStatus = STATUS_COMPLETED;
+        } else if (requestedStatus != null) {
+            newStatus = requestedStatus;
+        } else if (hasCurrentValue && STATUS_COMPLETED.equals(goal.getStatus())) {
+            newStatus = STATUS_ON_TRACK;
+        }
+
+        if (hasCurrentValue) {
+            goal.setCurrentValue(body.currentValue());
+            goal.setProgress(newProgress);
+        }
+        goal.setStatus(newStatus);
+
+        Goal saved = goalRepository.save(goal);
+        return toDTOWithNames(saved != null ? saved : goal);
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    private Goal findGoal(String id, String tenantId) {
+        if (id == null || id.isBlank()) {
+            throw new BusinessException(ErrorCodes.NOT_FOUND, 404, "Goal not found.");
+        }
+        Optional<Goal> found = goalRepository.findByIdAndTenantId(id, tenantId);
+        if (found == null || found.isEmpty()) {
+            throw new BusinessException(ErrorCodes.NOT_FOUND, 404, "Goal not found.");
+        }
+        return found.get();
+    }
+
+    /** TS: {@code clamp(Math.round(current/target*100), 0, 100)}. */
+    static int computeProgress(double currentValue, Double targetValue) {
+        if (targetValue == null || targetValue <= 0) {
+            return 0;
+        }
+        long rounded = Math.round((currentValue / targetValue) * 100d);
+        if (rounded < 0) {
+            return 0;
+        }
+        if (rounded > 100) {
+            return 100;
+        }
+        return (int) rounded;
+    }
+
+    private static String requireTenant(GoalActorContext ctx) {
+        if (ctx == null || ctx.tenantId() == null || ctx.tenantId().isBlank()) {
+            throw validation("Tenant context is required.");
+        }
+        return ctx.tenantId();
+    }
+
+    private static boolean hasPermission(GoalActorContext ctx, String permission) {
+        // TS hasPerm: a "*" grant satisfies every permission.
+        return ctx != null && ctx.permissions() != null
+                && (ctx.permissions().contains("*") || ctx.permissions().contains(permission));
+    }
+
+    private static String normalizeScope(String scope) {
+        if (scope == null || scope.isBlank()) {
+            return "mine";
+        }
+        String normalized = scope.trim();
+        if (!"mine".equals(normalized) && !"all".equals(normalized)) {
+            throw validation("Unknown goal scope: " + scope);
+        }
+        return normalized;
+    }
+
+    private static int normalizePage(int page) {
+        return page < 1 ? 1 : page;
+    }
+
+    private static int normalizePageSize(int pageSize) {
+        if (pageSize < 1) {
+            return 50;
+        }
+        return Math.min(pageSize, 100);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static BusinessException forbidden(String message) {
+        return new BusinessException(ErrorCodes.FORBIDDEN, 403, message);
+    }
+
+    private static BusinessException validation(String message) {
+        return new BusinessException(ErrorCodes.VALIDATION_FAILED, 400, message);
+    }
+
+    /** Tenant-aware: employeeName via foundation directory port (Wave AE). */
+    GoalDTO toDTOWithNames(Goal g) {
+        String name = null;
+        if (directoryPort != null && g != null && g.getTenantId() != null && g.getEmployeeId() != null) {
+            var s = directoryPort.summariesById(g.getTenantId(), java.util.List.of(g.getEmployeeId())).get(g.getEmployeeId());
+            name = s == null ? null : s.displayName();
+        }
+        return toDTO(g, name);
+    }
+
+    static GoalDTO toDTO(Goal g, String employeeName) {
+        return new GoalDTO(
+                g.getId(),
+                g.getEmployeeId(),
+                employeeName,
+                g.getTitle(),
+                g.getDescription(),
+                g.getMetric(),
+                g.getTargetValue(),
+                g.getCurrentValue(),
+                g.getUnit(),
+                g.getProgress(),
+                g.getStatus(),
+                g.getQuarter(),
+                g.getDueDate());
+    }
+
+
+
+    /** Legacy static (tests/overview): employeeName null. */
+    static GoalDTO toDTO(Goal g) { return toDTO(g, (String) null); }
+
+}

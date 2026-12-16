@@ -1,0 +1,63 @@
+# Dependency update automation. Without this, vulnerability alerts have no
+# path to a fix — CodeQL/Trivy (see codeql.yml / security.yml) tell us what is
+# broken; Dependabot is what keeps it from staying broken.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # Spring Boot parent owns most versions; keep its BOM bump in one PR so
+      # the effective dependency graph is reviewed as a whole.
+      spring:
+        patterns:
+          - "org.springframework*"
+    labels:
+      - dependencies
+      - backend
+
+  - package-ecosystem: bun
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      next-react:
+        patterns:
+          - "next"
+          - "react*"
+      testing:
+        patterns:
+          - "@testing-library/*"
+          - "*test*"
+    labels:
+      - dependencies
+      - frontend
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - ci
+
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - docker
+
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - docker

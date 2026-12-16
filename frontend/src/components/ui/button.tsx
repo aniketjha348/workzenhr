@@ -1,0 +1,115 @@
+import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
+import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
+
+import { cn } from "@/shared/utils/cn"
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:pointer-events-none disabled:opacity-50 max-sm:min-h-11 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 aria-invalid:border-danger",
+  {
+    variants: {
+      variant: {
+        default:
+          "bg-primary text-primary-foreground shadow-card hover:bg-primary/90",
+        destructive:
+          "bg-danger text-danger-foreground shadow-card hover:bg-danger/90 focus-visible:ring-danger/25",
+        outline:
+          "border bg-card shadow-card hover:bg-accent hover:text-accent-foreground dark:border-input dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground shadow-card hover:bg-secondary/80",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        icon: "size-9 max-sm:size-11",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+
+function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  loading = false,
+  disabled,
+  children,
+  "aria-busy": ariaBusy,
+  ...props
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+    /**
+     * Async loading state: disables the button, sets `aria-busy`, and shows
+     * a centred spinner without changing the button's width (the label stays
+     * in layout, visually hidden). Composes with `asChild={false}` only —
+     * with `asChild` + `loading` a real <button> is rendered instead of the
+     * Slot child (keeping only the child's content), because a link cannot
+     * carry disabled/aria-busy semantics.
+     */
+    loading?: boolean
+  }) {
+  const Comp = asChild && !loading ? Slot : "button"
+
+  // With asChild + loading we render a real <button> instead of the Slot
+  // child (see above), so drop the interactive child element itself and
+  // keep only its content — nesting the link/button inside this disabled
+  // control would leave a focusable, interactive descendant behind.
+  const loadingContent =
+    asChild && React.isValidElement(children)
+      ? (children.props as { children?: React.ReactNode }).children
+      : children
+
+  return (
+    <Comp
+      data-slot="button"
+      data-loading={loading || undefined}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        loading && "relative"
+      )}
+      {...props}
+      disabled={disabled || loading || undefined}
+      aria-busy={loading ? true : ariaBusy}
+    >
+      {loading ? (
+        <>
+          {/* Absolutely-positioned wrapper (not a direct <svg> child) so the
+              spinner neither widens the button nor trips the size variants'
+              has-[>svg] padding rules. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
+            <Loader2 className="size-4 animate-spin" />
+          </span>
+          <span className="sr-only">Loading…</span>
+          {/* Layout copy: reserves the label's width while visually hidden.
+              visibility:hidden also removes it from the accessible name, so
+              it is aria-hidden explicitly and repeated for AT below. */}
+          <span aria-hidden="true" className="invisible">
+            {loadingContent}
+          </span>
+          {/* Accessible copy of the label, after "Loading…", so the
+              button's accessible name stays e.g. "Loading… Save" instead of
+              collapsing to just "Loading…". */}
+          <span className="sr-only">{loadingContent}</span>
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
+  )
+}
+
+export { Button, buttonVariants }

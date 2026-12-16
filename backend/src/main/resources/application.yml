@@ -1,0 +1,175 @@
+# WorkZenHR backend — placeholder config (env-driven, secrets via environment only)
+#
+# Production runs with `--spring.profiles.active=prod`, which makes every
+# tenant/domain/datasource value REQUIRED (see application-prod.yml). The
+# defaults here are for local development only.
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/plain
+    min-response-size: 1024
+
+# Operational surface — deliberately NOT on the application port. Caddy
+# proxies :8080 (and the frontend rewrites /api/* to it), so anything served
+# there is publicly reachable. Probes live on a second port that compose
+# publishes on loopback only, so a missing route rule cannot expose /actuator.
+#
+# Only health (liveness/readiness groups) and info are exposed: this build has
+# no Prometheus registry, so /actuator/metrics would be HTTP-only JSON and is
+# not worth an unauthenticated surface. Add micrometer-registry-prometheus
+# before moving metrics to a scrape.
+#
+# The datasource contributes to readiness ONLY — a DB outage must not restart
+# a process whose JVM is healthy (liveness = livenessState alone). Health
+# probes read cached state, never Postgres per request: an unauthenticated
+# endpoint that queries the DB on every hit is a cheap connection-exhaustion
+# vector.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+    address: ${MANAGEMENT_ADDRESS:0.0.0.0}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+          show-details: never
+        liveness:
+          include: livenessState
+          show-details: never
+  health:
+    redis:
+      # Redis backs the job queue and lockout counters, not request serving:
+      # a Redis outage must not mark every pod unready and remove it from
+      # rotation while it can still serve.
+      enabled: false
+  info:
+    # /actuator/info stays empty: the build produces no git.properties and
+    # environment names leak deployment detail. Enable deliberately if an
+    # operator dashboard needs a version string.
+    env:
+      enabled: false
+
+spring:
+  application:
+    name: workzenhr-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/workzenhr}
+    username: ${DB_USERNAME:workzenhr}
+    password: ${DB_PASSWORD:}
+  jpa:
+    # No lazy loading after the service transaction ends: every DTO is mapped
+    # inside the service, so keeping the EntityManager open for view rendering
+    # would only hold DB connections longer than needed.
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  servlet:
+    multipart:
+      # Without these, Boot defaults (1MB file / 10MB request) silently
+      # pre-empt the application's 5MB document-upload cap. File cap
+      # matches the app cap; request cap leaves headroom for parts.
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+workzenhr:
+  tenant:
+    # Local dev defaults. In prod these are required (application-prod.yml).
+    suffix: ${WORKZENHR_TENANT_SUFFIX:example.com}
+    # Aligned with the frontend's canonical platform-console label,
+    # `platform.<apex>` — see .env.example KNOWN DIVERGENCE / ADMIN_HOST.
+    admin-host: ${WORKZENHR_TENANT_ADMIN_HOST:platform.example.com}
+  documents:
+    # Local filesystem by default; "s3" selects the S3 driver (bucket/region below).
+    storage-driver: ${STORAGE_DRIVER:local}
+    s3:
+      bucket: ${S3_BUCKET:}
+      region: ${S3_REGION:ap-south-1}
+  payroll:
+    attendance-feed:
+      fail-closed: "${WORKZENHR_PAYROLL_ATTENDANCE_FAIL_CLOSED:false}"
+  attendance:
+    biometric:
+      # Root-mode direct push (/iclock/** + Matrix root paths) authenticates
+      # by device serial alone — weaker than the prefixed connector token,
+      # which stays primary. Default true for existing firmware compat
+      # (devices that cannot send the prefixed token); set false to reject
+      # every root-mode request in vendor shape without serial resolution.
+      # The prod profile forces this to false.
+      root-mode-enabled: "${WORKZENHR_ATTENDANCE_BIOMETRIC_ROOT_MODE_ENABLED:true}"
+  custom-fields:
+    # Encryption at rest for sensitive TEXT/TEXTAREA/SELECT custom-field
+    # values (AES-256-GCM, stored as enc:v1:<base64> in value_text).
+    # Base64-encoded 32-byte key; empty (default) = plain storage, exactly
+    # the legacy behaviour. Sensitive NUMBER/DATE/BOOLEAN values stay plain
+    # either way (typed columns cannot hold ciphertext; masking still applies).
+    # NEVER commit a real key — environment only. Losing or changing the key
+    # makes values encrypted under it unreadable (masked null on read).
+    # Rotation: POST .../custom-fields/defs/re-encrypt (employees:write,
+    # {oldKeyBase64,newKeyBase64}) re-encrypts enc:v1: values in one tx; the
+    # new key applies only to that operation — afterwards set this env var
+    # to the new key and restart/redeploy.
+    encryption-key: "${WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY:}"
+    # Async key-rotation drain keys (V36 worker `custom-fields-rotate`). Set
+    # BOTH during a rotation window, enqueue via POST
+    # .../custom-fields/defs/re-encrypt-async, wait for the job to reach DONE,
+    # then set encryption-key above to the new key, restart, and unset these.
+    # Empty (default) = pending rotation jobs FAIL with a clear summary.
+    rotation-old-key: "${WORKZENHR_CUSTOM_FIELDS_ROTATION_OLD_KEY:}"
+    rotation-new-key: "${WORKZENHR_CUSTOM_FIELDS_ROTATION_NEW_KEY:}"
+  worker:
+    # Daily-ops cron (Spring 6-field: sec min hour day-of-month month day-of-week).
+    # Consumed by WorkerScheduler's @Scheduled placeholder; override via
+    # WORKZENHR_DAILY_OPS_CRON. Default: daily at 02:00.
+    daily-ops-cron: "${WORKZENHR_DAILY_OPS_CRON:0 0 2 * * *}"
+    queue:
+      # Durable job queue (Redis lists). The consumer polls on this cron; jobs
+      # are also claimable across replicas because each id is claimed once.
+      poll-cron: "${WORKZENHR_JOB_QUEUE_POLL_CRON:*/5 * * * * *}"
+      # Attempts before a repeatedly failing job is moved to the dead-letter list.
+      max-attempts: "${WORKZENHR_JOB_QUEUE_MAX_ATTEMPTS:3}"
+      stall-timeout: "${WORKZENHR_JOB_QUEUE_STALL_TIMEOUT:PT15M}"
+  # --- Workstream 4: mail delivery (disabled by default, fail-closed) ---
+  # When disabled (or smtp/from unset) the log-only MailPort adapter returns
+  # NOT_CONFIGURED for every send — nothing is ever reported as sent.
+  # Secrets come ONLY from the environment; no credentials in this file.
+  # SPF/DKIM must be published for the sending domain (see workstreams report).
+  mail:
+    enabled: "${WORKZENHR_MAIL_ENABLED:false}"
+    from: "${WORKZENHR_MAIL_FROM:}"
+    from-name: "${WORKZENHR_MAIL_FROM_NAME:}"
+    verification:
+      base-url: "${WORKZENHR_MAIL_VERIFICATION_BASE_URL:}"
+    smtp:
+      host: "${WORKZENHR_MAIL_SMTP_HOST:}"
+      port: "${WORKZENHR_MAIL_SMTP_PORT:587}"
+      username: "${WORKZENHR_MAIL_SMTP_USERNAME:}"
+      password: "${WORKZENHR_MAIL_SMTP_PASSWORD:}"
+      auth: "${WORKZENHR_MAIL_SMTP_AUTH:true}"
+      start-tls: "${WORKZENHR_MAIL_SMTP_STARTTLS:true}"
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: alpha
+  show-actuator: false

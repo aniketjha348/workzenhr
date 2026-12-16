@@ -1,0 +1,53 @@
+package com.workzenhr.platform.tenant;
+
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Read-only employee display directory for modules that must render employee
+ * names/codes without importing the employees module (ArchUnit:
+ * business-to-business imports forbidden). Adapter lives in employees
+ * infrastructure. All lookups are tenant-scoped and ignore soft-deleted rows.
+ */
+public interface EmployeeDirectoryPort {
+
+    /** Display facts for one employee (name + code), empty when absent/deleted/cross-tenant. */
+    record EmployeeSummary(String id, String displayName, String employeeCode) {
+    }
+
+    /** Display facts for the given employee ids (missing ids simply absent from the map). */
+    Map<String, EmployeeSummary> summariesById(String tenantId, Iterable<String> employeeIds);
+
+    /**
+     * Display facts for every live (non-deleted) employee of the tenant, in
+     * directory order. Default empty for adapters that predate this lookup.
+     */
+    default java.util.List<EmployeeSummary> listSummaries(String tenantId) {
+        return java.util.List.of();
+    }
+
+    /**
+     * Live, non-EXITED employee count for a tenant — the billable seat usage
+     * (soft-deleted and EXITED rows excluded). Also used for management stats.
+     */
+    long countActiveEmployees(String tenantId);
+
+    /**
+     * Department id an employee belongs to (tenant-scoped, soft-deleted rows
+     * excluded), empty when the employee is absent or unassigned. Used by
+     * request routes to match department-scoped approval criteria.
+     */
+    default Optional<String> departmentIdOf(String tenantId, String employeeId) {
+        return Optional.empty();
+    }
+
+    /** Department display name, empty when absent/deleted/cross-tenant. */
+    Optional<String> departmentName(String tenantId, String departmentId);
+
+    /**
+     * Ids of the employees who report directly to {@code managerEmployeeId}
+     * (tenant-scoped, soft-deleted rows excluded). Used by "team" scopes in
+     * other modules; empty when the manager has no direct reports.
+     */
+    java.util.List<String> directReportIds(String tenantId, String managerEmployeeId);
+}

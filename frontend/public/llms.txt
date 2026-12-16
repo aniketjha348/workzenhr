@@ -1,0 +1,50 @@
+# WorkZen HR — HRMS software in India
+
+> WorkZen HR (https://workzenhr.in) is a cloud-based HRMS software platform built for Indian companies. It unifies employee records, attendance, leave, payroll, recruitment, performance and documents in one secure multi-tenant workspace — each organization gets its own subdomain (for example acme.workzenhr.in) with database-level tenant isolation.
+
+## Product facts
+
+- Category: HRMS software / HR software / payroll software in India
+- Company: WorkZen HR
+- Website: https://workzenhr.in
+- Pricing (per employee per month, INR, exclusive of taxes): Starter ₹0 (free forever, up to 10 employees), Professional ₹149, Business ₹249, Enterprise ₹499. Annual billing: Professional/Business at 10 months' price (two months free).
+- Free plan: employee management, attendance, leave, announcements, employee self-service for up to 10 employees. No credit card required.
+- Core modules: employee directory and org chart, attendance (web punch, shifts, corrections with approval chains, biometric device ingestion for ZKTeco/eSSL, Matrix and Hikvision), leave management (types, policies, accrual, carry-forward, balances, calendar), payroll (salary templates and structures, pay runs with maker-checker approval, payslips, loans/advances, contractors with TDS), Indian statutory payroll (PF, ESI, professional tax, TDS, LWF, gratuity provision, statutory bonus, ECR/ESI/PT export files, Form 16 support), recruitment (jobs, candidates, interviews, public careers pages), performance reviews and goals, documents with access logs, expenses, assets, lifecycle (offers, preboarding, onboarding, probation, exits), approvals (multi-level workflows), reports and dashboards.
+- Statutory compliance: PF, ESI, professional tax and TDS are modelled as configurable, versioned rule sets reviewed against official notifications, so any payslip can be traced to the exact rule set that produced it.
+- Data isolation: every organization is a separate tenant; data is scoped at the database layer with PostgreSQL row-level security; permissions are re-checked on every request.
+- Data export: administrators can export employees, attendance, leave and payroll data to CSV at any time.
+- Migration: CSV import wizard maps existing spreadsheet columns to employee fields with validation and preview; the team assists with HRMS migrations.
+
+## Key URLs
+
+- Home: https://workzenhr.in/
+- HRMS software in India: https://workzenhr.in/hrms-software
+- Payroll software in India: https://workzenhr.in/payroll-software-india
+- Pricing: https://workzenhr.in/pricing
+- Book a demo: https://workzenhr.in/demo
+- Careers: https://workzenhr.in/careers
+- Privacy: https://workzenhr.in/privacy
+- Terms: https://workzenhr.in/terms
+- Security: https://workzenhr.in/security
+- DPA: https://workzenhr.in/dpa
+- Sign up: https://workzenhr.in/signup
+
+## Frequently asked questions
+
+### How is my organization's data isolated from others?
+Every organization is a separate tenant with its own workspace, user directory and access control, reachable only at its own subdomain. Employee records, payroll inputs and documents are scoped to your tenant at the database layer — one company's admins can never query another's data, and permissions are re-checked on every request, not just at login.
+
+### How do subdomains and custom domains work?
+When you sign up you choose a workspace slug — for example acme.workzenhr.in — and that isolated workspace is live within seconds. Business and Enterprise plans can point a custom domain such as hr.yourcompany.com at WorkZen, with TLS provisioned automatically.
+
+### How do you keep payroll compliant with Indian statutory rules?
+Statutory components — PF, ESI, professional tax and TDS — are modeled as configurable, versioned rule sets rather than hard-coded formulas. Our team reviews every rule change against official notifications and versions it before it reaches production, so any payslip can be traced back to the exact rule set that produced it.
+
+### What does the free plan include?
+The Starter plan is free forever: employee management, attendance and leave, announcements and employee self-service for up to 10 employees. Paid plans add payroll, recruitment, performance, documents and more — upgrade whenever you need them, and nothing is ever deleted without notice.
+
+### Can we export our data if we ever leave?
+Yes. Administrators can export employees, attendance, leave and payroll data to CSV at any time, and every stored document is individually downloadable.
+
+### Can we migrate from spreadsheets or another HRMS?
+Yes. The import wizard maps existing CSV columns to employee fields, validates each row and shows a preview before anything is committed. The team will help plan and run the migration end to end.

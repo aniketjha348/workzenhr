@@ -1,0 +1,230 @@
+import type { ReactNode } from "react";
+import { SITE_URL } from "@/config/app";
+import { LogoMark } from "@/components/shared/Logo";
+
+/**
+ * Server-rendered chrome + sections for the crawlable marketing landing
+ * pages (/hrms-software, /payroll-software-india, /pricing). These pages
+ * intentionally live OUTSIDE the client SPA shell so search engines and
+ * AI crawlers receive real HTML with headings, links and structured data.
+ */
+
+const NAV = [
+  { label: "HRMS software", href: "/hrms-software" },
+  { label: "Payroll software", href: "/payroll-software-india" },
+  { label: "Pricing", href: "/pricing" },
+];
+
+const FOOTER_COLS: { title: string; links: { label: string; href: string }[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "HRMS software in India", href: "/hrms-software" },
+      { label: "Payroll software in India", href: "/payroll-software-india" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "Home", href: "/" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "Book a demo", href: "/demo" },
+      { label: "Careers", href: "/careers" },
+      { label: "Start free", href: "/signup" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+      { label: "Security", href: "/security" },
+      { label: "DPA", href: "/dpa" },
+    ],
+  },
+];
+
+export function LandingShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <a href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight" aria-label="WorkZen HR home">
+            <LogoMark />
+            <span>WorkZen</span>
+          </a>
+          <nav aria-label="Marketing" className="hidden items-center gap-6 text-sm md:flex">
+            {NAV.map((item) => (
+              <a key={item.href} href={item.href} className="text-muted-foreground transition-colors hover:text-foreground">
+                {item.label}
+              </a>
+            ))}
+          </nav>
+          <div className="flex items-center gap-3">
+            <a href="/demo" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+              Book a demo
+            </a>
+            <a
+              href="/signup"
+              className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Start free
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1">{children}</main>
+
+      <footer className="border-t">
+        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+          <div>
+            <a href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight" aria-label="WorkZen HR home">
+              <LogoMark />
+              <span>WorkZen</span>
+            </a>
+            <p className="mt-3 max-w-xs text-sm text-muted-foreground">
+              HRMS software in India — employees, attendance, leave, payroll, recruitment and performance in one
+              secure workspace.
+            </p>
+          </div>
+          {FOOTER_COLS.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <h2 className="text-sm font-semibold">{col.title}</h2>
+              <ul className="mt-3 space-y-2 text-sm">
+                {col.links.map((link) => (
+                  <li key={link.href + link.label}>
+                    <a href={link.href} className="text-muted-foreground transition-colors hover:text-foreground">
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="border-t">
+          <p className="mx-auto w-full max-w-6xl px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+            © WorkZen HR. All rights reserved.
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export function LandingSection({
+  id,
+  title,
+  intro,
+  children,
+}: {
+  id?: string;
+  title: string;
+  intro?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={id ? `${id}-heading` : undefined} className="py-10 sm:py-12">
+      <h2 id={id ? `${id}-heading` : undefined} className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        {title}
+      </h2>
+      {intro ? <p className="mt-3 max-w-3xl text-base leading-relaxed text-muted-foreground">{intro}</p> : null}
+      <div className="mt-6">{children}</div>
+    </section>
+  );
+}
+
+export function FeatureGrid({ items }: { items: { title: string; desc: string }[] }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((item) => (
+        <article key={item.title} className="rounded-xl border bg-card p-5 shadow-sm">
+          <h3 className="text-base font-semibold">{item.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+export function StepsList({ steps }: { steps: { title: string; desc: string }[] }) {
+  return (
+    <ol className="space-y-4">
+      {steps.map((step, i) => (
+        <li key={step.title} className="flex gap-4">
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+          >
+            {i + 1}
+          </span>
+          <div>
+            <h3 className="font-semibold">{step.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.desc}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function FaqList({ faqs }: { faqs: readonly { q: string; a: string }[] }) {
+  return (
+    <div className="space-y-6">
+      {faqs.map((faq) => (
+        <div key={faq.q}>
+          <h3 className="font-semibold">{faq.q}</h3>
+          <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">{faq.a}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CtaBand({ title, text }: { title: string; text: string }) {
+  return (
+    <section className="rounded-2xl bg-primary px-6 py-10 text-center text-primary-foreground sm:px-10">
+      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
+      <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed opacity-90">{text}</p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="/signup"
+          className="inline-flex h-11 items-center rounded-md bg-background px-5 text-sm font-semibold text-foreground transition-colors hover:bg-background/90"
+        >
+          Start free
+        </a>
+        <a
+          href="/demo"
+          className="inline-flex h-11 items-center rounded-md border border-primary-foreground/40 px-5 text-sm font-semibold transition-colors hover:bg-primary-foreground/10"
+        >
+          Book a demo
+        </a>
+      </div>
+    </section>
+  );
+}
+
+export function BreadcrumbJsonLd({ trail }: { trail: { name: string; path: string }[] }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: trail.map((item, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            name: item.name,
+            item: `${SITE_URL}${item.path}`,
+          })),
+        }),
+      }}
+    />
+  );
+}
+
+export function PageWrap({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">{children}</div>;
+}

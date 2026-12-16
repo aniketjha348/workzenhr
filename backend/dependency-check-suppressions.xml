@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+  <!--
+    swagger-ui webjar bundles DOMPurify 3.4.17, flagged for CVE-2026-144292.
+    No fixed swagger-ui release exists yet (5.36.0 is the latest webjar).
+    Exposure is dev-only: production disables springdoc entirely
+    (application-prod.yml: springdoc.api-docs.enabled=false,
+    springdoc.swagger-ui.enabled=false), so the Swagger UI is not served
+    in production. REMOVE this suppression as soon as a swagger-ui release
+    with a patched DOMPurify is available, then re-run dependency-check.
+  -->
+  <suppress>
+    <notes>Prod disables Swagger UI; bundled DOMPurify CVE pending upstream swagger-ui fix. Remove when webjar updates.</notes>
+    <gav regex="true">^org\.webjars:swagger-ui:.*$</gav>
+    <cve>CVE-2026-144292</cve>
+  </suppress>
+  <suppress>
+    <notes>Same CVE via the embedded JS bundle identity OWASP reports (pkg:javascript/DOMPurify).</notes>
+    <packageUrl regex="true">^pkg:javascript/DOMPurify@.*$</packageUrl>
+    <cve>CVE-2026-144292</cve>
+  </suppress>
+
+</suppressions>
