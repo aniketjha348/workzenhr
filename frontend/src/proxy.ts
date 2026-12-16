@@ -6,10 +6,7 @@ import { parseHostTopology } from "@/shared/tenant/host-topology";
 // Rewrite only "/" before the App Router resolves the filesystem page; the
 // browser URL remains "/" and the internal /spa page is marked noindex.
 export function proxy(request: NextRequest) {
-  const host =
-    request.headers.get("x-forwarded-host") ??
-    request.headers.get("host") ??
-    request.nextUrl.hostname;
+  const host = request.nextUrl.hostname;
   const topology = parseHostTopology(
     host,
     process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.in",
