@@ -141,7 +141,7 @@ const nextConfig: NextConfig = {
       // real HTTP 404 (not-found.tsx). Filesystem routes (api, sitemap,
       // robots, images, public files) still resolve first via afterFiles.
       // Rollback = restore the previous negative-lookahead source line.
-      afterFiles: [{ source: SPA_REWRITE_SOURCE, destination: "/" }],
+      afterFiles: [{ source: SPA_REWRITE_SOURCE, destination: "/spa" }],
     };
   },
 };
