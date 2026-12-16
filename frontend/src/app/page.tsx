@@ -71,7 +71,7 @@ const inr = (amount: number) =>
   `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 async function getPlans(): Promise<MarketingPlan[]> {
-  const origin = (process.env.BACKEND_URL ?? "https://api.workzenhr.in").replace(/\\/+$/, "");
+  const origin = (process.env.BACKEND_URL ?? "https://api.workzenhr.in").replace(/\/+$/, "");
   try {
     const response = await fetch(`${origin}/api/v1/public/plans`, {
       next: { revalidate: 300 },
