@@ -3,13 +3,14 @@
 // ESS — my leave requests card and apply-leave dialog.
 // Extracted verbatim from `EssPage.tsx` (behavior-preserving split).
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Field } from "@/components/shared/Field";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,11 +31,11 @@ export function MyRequestsCard({ requests, balances }: { requests: LeaveRequestD
     r.startDate === r.endDate ? fmtDate(r.startDate) : `${fmtDate(r.startDate)} – ${fmtDate(r.endDate)}`;
 
   return (
-    <Card className="shadow-xs">
+    <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-        <CardTitle className="text-sm font-medium">My leave requests</CardTitle>
-        <Button size="sm" onClick={() => setApplyOpen(true)}>
-          <CalendarPlus className="mr-1.5 h-3.5 w-3.5" /> Apply for leave
+        <CardTitle as="h2" className="text-sm font-semibold">My leave requests</CardTitle>
+        <Button type="button" variant="outline" size="sm" onClick={() => setApplyOpen(true)}>
+          <CalendarPlus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Apply for leave
         </Button>
       </CardHeader>
       <CardContent>
@@ -67,13 +68,32 @@ function ApplyLeaveDialog({
   onOpenChange: (open: boolean) => void;
   balances: LeaveBalanceDTO[];
 }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <ApplyLeaveDialogBody
+          key={balances.map((b) => b.leaveTypeId).join(",")}
+          onOpenChange={onOpenChange}
+          balances={balances}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function ApplyLeaveDialogBody({
+  onOpenChange, balances,
+}: {
+  onOpenChange: (open: boolean) => void;
+  balances: LeaveBalanceDTO[];
+}) {
   const qc = useQueryClient();
-  const [leaveTypeId, setLeaveTypeId] = useState("");
-  const [startDate, setStartDate] = useState(todayStr());
-  const [endDate, setEndDate] = useState(todayStr());
+  const [leaveTypeId, setLeaveTypeId] = useState(balances[0]?.leaveTypeId ?? "");
+  const [startDate, setStartDate] = useState(todayStr);
+  const [endDate, setEndDate] = useState(todayStr);
   const [reason, setReason] = useState("");
-  const [syncKey, setSyncKey] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const fail = (key: string, message: string, controlId: string) => {
     setErrors((prev) => ({ ...prev, [key]: message }));
     document.getElementById(controlId)?.focus();
@@ -86,46 +106,47 @@ function ApplyLeaveDialog({
       return next;
     });
 
-  const nextKey = `${open}-${balances.map((b) => b.leaveTypeId).join(",")}`;
-  if (nextKey !== syncKey) {
-    setSyncKey(nextKey);
-    if (open) {
-      setLeaveTypeId(balances[0]?.leaveTypeId ?? "");
-      setStartDate(todayStr());
-      setEndDate(todayStr());
-      setReason("");
-      setErrors({});
+  const estimatedDays = useMemo(() => {
+    if (!startDate || !endDate || endDate < startDate) return null;
+    const start = new Date(`${startDate}T00:00:00`);
+    const end = new Date(`${endDate}T00:00:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+    let count = 0;
+    const cursor = new Date(start);
+    while (cursor <= end && count < 366) {
+      if (cursor.getDay() !== 0) count += 1;
+      cursor.setDate(cursor.getDate() + 1);
     }
-  }
+    return count;
+  }, [startDate, endDate]);
 
   const mutation = useMutation({
     mutationFn: () =>
       api.post("/api/v1/tenant/leave/requests", { leaveTypeId, startDate, endDate, reason: reason.trim() }),
     onSuccess: () => {
+      setSubmitError(null);
       toast.success("Leave request submitted for approval");
       void qc.invalidateQueries({ queryKey: ["tenant", "ess"] });
       onOpenChange(false);
     },
     onError: (err: Error) => {
+      let msg = err.message;
       if (err instanceof ApiClientError) {
         if (err.code === "INSUFFICIENT_BALANCE") {
-          toast.error("Not enough leave balance for this request.");
-          return;
-        }
-        if (err.code === "OVERLAP") {
-          toast.error("You already have a pending or approved leave request overlapping these dates.");
-          return;
+          msg = "Not enough leave balance for this request.";
+        } else if (err.code === "OVERLAP") {
+          msg = "You already have a pending or approved leave request overlapping these dates.";
         }
       }
-      toast.error(err.message);
+      setSubmitError(msg);
+      toast.error(msg);
     },
   });
 
   const selected = balances.find((b) => b.leaveTypeId === leaveTypeId);
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!mutation.isPending) onOpenChange(o); }}>
-      <DialogContent className="rounded-lg">
+    <DialogContent className="rounded-lg">
         <DialogHeader>
           <DialogTitle>Apply for leave</DialogTitle>
           <DialogDescription>
@@ -156,7 +177,7 @@ function ApplyLeaveDialog({
                   </SelectContent>
                 </Select>
                 {selected && selected.available <= 0 && (
-                  <p id="ess-leave-type-warning" className="mt-1 text-xs text-warning">You have no balance left for this type.</p>
+                  <p id="ess-leave-type-warning" className="mt-1 text-xs text-warning-foreground dark:text-warning">You have no balance left for this type.</p>
                 )}
               </>
             )}
@@ -170,6 +191,12 @@ function ApplyLeaveDialog({
               <Input id="ess-leave-end" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }} />
             </Field>
           </div>
+          {estimatedDays !== null && (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Estimated working days (excl. Sundays): <span className="font-medium text-foreground">{estimatedDays}</span> {estimatedDays === 1 ? "day" : "days"}
+            </p>
+          )}
+          {submitError && <InlineErrorMessage message={submitError} />}
 
           <Field label="Reason" error={errors.reason} controlId="ess-leave-reason">
             <Textarea id="ess-leave-reason"
@@ -208,7 +235,6 @@ function ApplyLeaveDialog({
             Submit request
           </MutButton>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </DialogContent>
   );
 }

@@ -144,7 +144,7 @@ export default function MonitoringPage() {
         error ? (
           <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
         ) : (
-          <KpiSkeleton count={5} />
+          <KpiSkeleton count={5} className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" />
         )
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

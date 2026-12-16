@@ -27,6 +27,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { useEmbeddedSurface } from "@/components/shared/card-context";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { cn } from "@/shared/utils/cn";
@@ -131,6 +132,8 @@ export interface WidgetShellProps {
   gridConfig?: WidgetGridConfig;
   /** Fallback min rows when no gridConfig is supplied (C1 defaults: 3). */
   fallbackMinRows?: number;
+  /** Suppresses outer border/shadow when inside WidgetPlacement. */
+  embedded?: boolean;
 }
 
 /** The consistent widget frame: header + body on card tokens. */
@@ -145,15 +148,20 @@ export function WidgetShell({
   minHeight,
   gridConfig,
   fallbackMinRows = 3,
+  embedded,
 }: WidgetShellProps) {
-  const resolvedMinHeight = minHeight ?? widgetMinHeight(gridConfig, fallbackMinRows);
+  const inPlacement = useEmbeddedSurface();
+  const isEmbedded = embedded ?? inPlacement;
+  const resolvedMinHeight = isEmbedded ? undefined : (minHeight ?? widgetMinHeight(gridConfig, fallbackMinRows));
+  const ShellTag = isEmbedded ? "div" : "section";
   return (
-    <section
+    <ShellTag
       data-slot="widget-shell"
-      aria-label={title}
-      style={{ minHeight: resolvedMinHeight }}
+      aria-label={isEmbedded ? undefined : title}
+      style={resolvedMinHeight !== undefined ? { minHeight: resolvedMinHeight } : undefined}
       className={cn(
-        "bg-card text-card-foreground flex h-full min-h-0 flex-col gap-3 rounded-lg border p-4 shadow-card",
+        "flex h-full min-h-0 flex-col gap-3 p-4 text-card-foreground",
+        !isEmbedded && "rounded-lg border bg-card shadow-card",
         className,
       )}
     >
@@ -177,6 +185,6 @@ export function WidgetShell({
         )}
       </div>
       {children}
-    </section>
+    </ShellTag>
   );
 }

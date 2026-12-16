@@ -13,8 +13,8 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
-import { Card, CardContent } from "@/components/ui/card";
-import { ChartFallback, ExportButton, GradientAreaChart, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BarsSkeleton, ChartFallback, ExportButton, GradientAreaChart, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
 
 export function HeadcountReport() {
   const q = useQuery({
@@ -23,7 +23,17 @@ export function HeadcountReport() {
   });
 
   if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
-  if (q.isLoading) return <KpiSkeleton count={4} />;
+  if (q.isLoading)
+    return (
+      <div className="space-y-6">
+        <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
+        <BarsSkeleton />
+        <ReportGrid>
+          <BarsSkeleton />
+          <BarsSkeleton />
+        </ReportGrid>
+      </div>
+    );
   const data = q.data;
   if (!data) return <InlineErrorMessage message="No data returned from server." onRetry={() => void q.refetch()} />;
 
@@ -82,28 +92,51 @@ export function HeadcountReport() {
       </ChartCard>
 
       <ReportGrid>
-        <ChartCard title="Joins vs exits" subtitle="Monthly movement" height={240}>
+        <ChartCard title="Joins vs exits" subtitle="Monthly movement" height={240} aria-label="Bar chart showing monthly joins and exits">
           {chartData.length === 0 ? (
-            <EmptyState title="No movement data" description="Joins and exits will appear once employees join or leave." className="border-0 bg-transparent h-full" />
+            <EmptyState title="No movement data" description="Joins and exits will appear once employees join or leave." className="h-full border-0 bg-transparent" />
           ) : (
-            <Suspense fallback={<ChartFallback />}>
-              <SimpleBarChart
-                data={chartData}
-                series={[
-                  { key: "joins", name: "Joins", color: CHART.primary },
-                  { key: "exits", name: "Exits", color: CHART.quaternary },
-                ]}
-              />
-            </Suspense>
+            <>
+              <Suspense fallback={<ChartFallback />}>
+                <SimpleBarChart
+                  data={chartData}
+                  series={[
+                    { key: "joins", name: "Joins", color: CHART.primary },
+                    { key: "exits", name: "Exits", color: CHART.quaternary },
+                  ]}
+                />
+              </Suspense>
+              <div className="sr-only">
+                <table>
+                  <caption>Joins vs exits data</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Month</th>
+                      <th scope="col">Joins</th>
+                      <th scope="col">Exits</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chartData.map((d) => (
+                      <tr key={d.label}>
+                        <td>{d.label}</td>
+                        <td>{d.joins}</td>
+                        <td>{d.exits}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </ChartCard>
-        <Card className="shadow-xs">
-          <CardContent className="p-5">
-            <p className="text-sm font-medium">Headcount by department</p>
-            <p className="mt-1 text-xs text-muted-foreground">Current employees per department.</p>
-            <div className="mt-4">
-              <HBarList data={data.byDepartment} />
-            </div>
+        <Card>
+          <CardHeader className="pb-0">
+            <CardTitle className="text-sm font-semibold">Headcount by department</CardTitle>
+            <p className="text-xs text-muted-foreground">Current employees per department.</p>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <HBarList data={data.byDepartment} />
           </CardContent>
         </Card>
       </ReportGrid>

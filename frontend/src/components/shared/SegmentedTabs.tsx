@@ -38,7 +38,7 @@ export function SegmentedTabs({
 
   return (
     <div
-      className="-mx-1 flex gap-1 overflow-x-auto border-b px-1"
+      className="-mx-1 flex gap-1 overflow-x-auto border-b px-1 py-0.5 max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
       role="tablist"
       aria-orientation="horizontal"
       onKeyDown={onKeyDown}
@@ -53,11 +53,12 @@ export function SegmentedTabs({
             }}
             type="button"
             role="tab"
+            data-no-press=""
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(t.key)}
             className={cn(
-              "whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors",
+              "whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-t-sm",
               isActive
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground"
@@ -76,24 +77,34 @@ export function Segmented({
   value,
   onChange,
   className,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: {
   options: { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
 }) {
   return (
-    <div className={cn("inline-flex h-9 items-center rounded-lg bg-muted p-[3px]", className)} role="group">
+    <div
+      className={cn("inline-flex h-9 items-center rounded-lg bg-muted p-[3px]", className)}
+      role="group"
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+    >
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
+          data-no-press=""
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-full rounded-md px-3 text-sm font-medium transition-colors",
+            "h-full rounded-md border border-transparent px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
             o.value === value
-              ? "bg-card text-foreground shadow-xs"
+              ? "bg-background text-foreground shadow-xs dark:border-input dark:bg-input/30"
               : "text-muted-foreground hover:text-foreground"
           )}
         >

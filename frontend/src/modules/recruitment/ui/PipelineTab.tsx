@@ -3,8 +3,10 @@
 // Recruitment — Pipeline (kanban) tab, split from RecruitmentPage.tsx:
 // stage columns of candidate cards with job/search filters and the
 // add-candidate dialog mount.
-import { memo, useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Search, UserPlus } from "lucide-react";
+import { navigate, useRoute } from "@/components/layout/router.client";
+import { buildQueryString } from "@/shared/utils/use-url-state.client";
 import { statusLabel, timeAgo } from "@/shared/utils/format";
 import type { CandidateDTO, JobOpeningDTO } from "@/modules/recruitment/types";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -48,7 +50,19 @@ export function PipelineTab({
   onOpenCandidate: (id: string) => void;
   onRetry?: () => void;
 }) {
+  const route = useRoute();
   const [addOpen, setAddOpen] = useState(false);
+  const actionParam = route.query.action;
+  const effectiveAddOpen = addOpen || (canWrite && actionParam === "new");
+  const handleAddOpenChange = useCallback(
+    (next: boolean) => {
+      setAddOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query],
+  );
   // Deferred (Pattern B, client filter — pure win, no network): typing stays
   // instant while the ≤100-card filter/bucket work settles behind it.
   const deferredSearch = useDeferredValue(search);
@@ -150,12 +164,12 @@ export function PipelineTab({
       )}
 
       <AddCandidateDialog
-        key={addOpen ? "add-candidate" : "closed"}
-        open={addOpen}
+        key={effectiveAddOpen ? "add-candidate" : "closed"}
+        open={effectiveAddOpen}
         jobs={jobs}
         defaultJobId={jobFilter !== "ALL" ? jobFilter : ""}
         canWrite={canWrite}
-        onOpenChange={setAddOpen}
+        onOpenChange={handleAddOpenChange}
       />
     </div>
   );

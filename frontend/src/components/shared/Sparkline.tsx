@@ -49,7 +49,7 @@ export interface SparklineProps {
   className?: string;
 }
 
-export function Sparkline({ values, color = "currentColor", width = 96, height = 30, className }: SparklineProps) {
+export function Sparkline({ values, color = "var(--primary)", width = 96, height = 30, className }: SparklineProps) {
   const reactId = useId().replace(/:/g, "");
   if (values.length < 2) return null;
   const { line, area } = buildSparklinePath(values, width, height);

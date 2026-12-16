@@ -55,6 +55,17 @@ export default function TenantsPage() {
   const [pageParam, setPageUrl] = useUrlInt("page", 1);
   const page = Math.max(1, pageParam);
   const [createOpen, setCreateOpen] = useState(false);
+  const actionParam = route.query.action;
+  const effectiveCreateOpen = createOpen || actionParam === "new";
+  const handleCreateOpenChange = useCallback(
+    (next: boolean) => {
+      setCreateOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query],
+  );
 
   // Filter change + page reset must land in ONE navigate: the per-key URL
   // setters close over the pre-change route.query, so calling setStatus and
@@ -170,9 +181,9 @@ export default function TenantsPage() {
       )}
 
       <CreateTenantDialog
-        key={createOpen ? "create-open" : "create-closed"}
-        open={createOpen}
-        onOpenChange={setCreateOpen}
+        key={effectiveCreateOpen ? "create-open" : "create-closed"}
+        open={effectiveCreateOpen}
+        onOpenChange={handleCreateOpenChange}
         planOptions={planOptions}
         defaultPlanKey={planKey !== "ALL" ? planKey : undefined}
         onCreated={() => queryClient.invalidateQueries({ queryKey: ["platform", "tenants"] })}

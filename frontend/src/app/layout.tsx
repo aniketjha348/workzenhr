@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import { SITE_URL } from "@/config/app";
 import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import WebVitals from "@/components/shared/WebVitals";
@@ -12,13 +12,19 @@ export const instant = false;
 // Toasts: Sonner only (mounted in app-root). The Radix toaster that used to
 // mount here was dead weight — nothing called useToast().
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta-sans",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const ibmPlexSans = IBM_Plex_Sans({
+  variable: "--font-ibm-plex-sans",
+  subsets: ["latin"],
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
+  weight: ["400", "500", "600"],
   subsets: ["latin"],
 });
 
@@ -26,7 +32,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: "WorkZen HR — HRMS Software in India | Payroll, Attendance & Leave",
-    template: "%s · WorkZen HR",
+    template: "%s — WorkZen HR",
   },
   description:
     "WorkZen HR is cloud HRMS software in India: employee records, attendance, leave, payroll with PF, ESI, PT & TDS, recruitment and performance in one secure workspace. Free plan for up to 10 employees.",
@@ -50,7 +56,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#047857" },
+    { media: "(prefers-color-scheme: light)", color: "#0b6b50" },
     { media: "(prefers-color-scheme: dark)", color: "#052e22" },
   ],
 };
@@ -63,7 +69,7 @@ export default function RootLayout({
   return (
     <html lang="en-IN" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
+        className={`${plusJakartaSans.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} antialiased bg-background text-foreground`}
       >
         <WebVitals />
         {children}

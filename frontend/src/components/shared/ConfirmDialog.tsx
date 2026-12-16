@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,23 +47,25 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={busy}
-            aria-busy={busy || undefined}
-            className={destructive ? buttonVariants({ variant: "destructive" }) : undefined}
-            onClick={async (e) => {
-              e.preventDefault();
-              try {
-                setBusy(true);
-                await onConfirm();
-                onOpenChange(false);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-            {confirmLabel}
+          <AlertDialogAction asChild>
+            <Button
+              type="button"
+              variant={destructive ? "destructive" : "default"}
+              loading={busy}
+              className={destructive ? buttonVariants({ variant: "destructive" }) : undefined}
+              onClick={async (e) => {
+                e.preventDefault();
+                try {
+                  setBusy(true);
+                  await onConfirm();
+                  onOpenChange(false);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {confirmLabel}
+            </Button>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

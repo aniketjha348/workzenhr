@@ -18,10 +18,11 @@
 // against INSIGHT_TEMPLATE_KEYS at runtime because registry metadata
 // is a plain string.
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Info, type LucideIcon } from "lucide-react";
 
 import { AIInsightPanel, type AIInsightFeedback } from "@/components/ai/ai-insight-panel";
+import { Button } from "@/components/ui/button";
 import type { InsightContextInput } from "@/lib/ai/context";
 import { INSIGHT_TEMPLATE_KEYS, type InsightTemplateKey } from "@/lib/ai/prompt-templates";
 import type { InsightRequest, InsightResult } from "@/lib/ai/neon-gateway";
@@ -82,6 +83,7 @@ export function AIInsightWidget({
   gridConfig,
   className,
 }: AIInsightWidgetProps) {
+  const [panelDismissed, setPanelDismissed] = useState(false);
   const showState = hasWidgetState({ loading, error, empty: empty === true });
   const templateKnown = isTemplateKey(promptKey);
 
@@ -109,9 +111,16 @@ export function AIInsightWidget({
         </UnavailableNote>
       ) : !gateway ? (
         <UnavailableNote>
-          AI insights are unavailable. No insight gateway is configured for
-          this widget.
+          AI insights are unavailable. AI summaries are not enabled for this
+          workspace.
         </UnavailableNote>
+      ) : panelDismissed ? (
+        <div className="flex flex-1 items-center justify-between gap-3 rounded-md border border-dashed bg-muted/20 px-3 py-3 text-xs text-muted-foreground">
+          <span>Insight dismissed for this session.</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => setPanelDismissed(false)}>
+            Show again
+          </Button>
+        </div>
       ) : (
         <AIInsightPanel
           title={title}
@@ -119,6 +128,9 @@ export function AIInsightWidget({
           templateKey={promptKey}
           gateway={gateway}
           onFeedback={onFeedback}
+          onDismiss={() => setPanelDismissed(true)}
+          embedded
+          hideHeader
         />
       )}
     </WidgetShell>

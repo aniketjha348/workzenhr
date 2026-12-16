@@ -67,7 +67,7 @@ export function StackedAreaChart({
   marginTop?: number;
 }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       <AreaChart data={data} margin={{ top: marginTop, right: 8, left: marginLeft, bottom: 0 }}>
         <CartesianGrid stroke={GRID_STROKE} vertical={false} />
         <XAxis
@@ -91,6 +91,7 @@ export function StackedAreaChart({
             stroke={s.color}
             fill={s.color}
             fillOpacity={0.16}
+            isAnimationActive={false}
           />
         ))}
       </AreaChart>
@@ -123,7 +124,7 @@ export function GradientAreaChart({
   showLegend?: boolean;
 }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       <AreaChart data={data} margin={{ top: marginTop, right: 8, left: marginLeft, bottom: 0 }}>
         <defs>
           {series.map((s) => (
@@ -137,7 +138,7 @@ export function GradientAreaChart({
         <XAxis dataKey={xKey} tickFormatter={xTickFormatter} tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={yWidth} allowDecimals={false} />
         <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={tooltipLabelFormatter} />
-        {showLegend && <Legend wrapperStyle={{ fontSize: 12 }} />}
+        {showLegend && <Legend wrapperStyle={LEGEND_STYLE} iconType="circle" iconSize={8} />}
         {series.map((s) => (
           <Area
             key={s.key}
@@ -147,6 +148,7 @@ export function GradientAreaChart({
             stroke={s.color}
             strokeWidth={2}
             fill={`url(#${gradientId}-${s.key})`}
+            isAnimationActive={false}
           />
         ))}
       </AreaChart>
@@ -169,7 +171,7 @@ export function SimpleBarChart({
   marginLeft?: number;
 }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: marginLeft, bottom: 0 }}>
         <CartesianGrid stroke={GRID_STROKE} vertical={false} />
         <XAxis dataKey={xKey} tick={AXIS_TICK} tickLine={false} axisLine={false} />
@@ -177,7 +179,7 @@ export function SimpleBarChart({
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={LEGEND_STYLE} iconType="circle" iconSize={8} />
         {series.map((s) => (
-          <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[3, 3, 0, 0]} />
+          <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
         ))}
       </BarChart>
     </ResponsiveContainer>
@@ -207,7 +209,7 @@ export function SimpleLineChart({
   marginLeft?: number;
 }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       <LineChart data={data} margin={{ top: 8, right: 8, left: marginLeft, bottom: 0 }}>
         <CartesianGrid stroke={GRID_STROKE} vertical={false} />
         <XAxis dataKey={xKey} tick={AXIS_TICK} tickLine={false} axisLine={false} />
@@ -222,7 +224,7 @@ export function SimpleLineChart({
         />
         <Tooltip contentStyle={TOOLTIP_STYLE} formatter={tooltipFormatter} />
         {series.map((s) => (
-          <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={false} />
+          <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={false} isAnimationActive={false} />
         ))}
       </LineChart>
     </ResponsiveContainer>
@@ -248,15 +250,15 @@ export function SeriesPieChart({
   showLegend?: boolean;
 }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       <PieChart>
-        <Pie data={data} dataKey={dataKey} nameKey={nameKey} innerRadius={innerRadius} outerRadius={outerRadius} paddingAngle={2} strokeWidth={0}>
+        <Pie data={data} dataKey={dataKey} nameKey={nameKey} innerRadius={innerRadius} outerRadius={outerRadius} paddingAngle={2} strokeWidth={0} isAnimationActive={false}>
           {data.map((entry, i) => (
             <Cell key={String(entry[nameKey] ?? i)} fill={CHART.series[i % CHART.series.length]} />
           ))}
         </Pie>
         <Tooltip contentStyle={TOOLTIP_STYLE} formatter={tooltipFormatter} />
-        {showLegend && <Legend wrapperStyle={{ fontSize: 12 }} />}
+        {showLegend && <Legend wrapperStyle={LEGEND_STYLE} iconType="circle" iconSize={8} />}
       </PieChart>
     </ResponsiveContainer>
   );
@@ -273,9 +275,9 @@ export interface DonutSlice {
  *  slice with CHART.muted explicitly. */
 export function DonutChart({ data }: { data: DonutSlice[] }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       <PieChart>
-        <Pie data={data} dataKey="value" innerRadius="68%" outerRadius="95%" paddingAngle={2} strokeWidth={0}>
+        <Pie data={data} dataKey="value" innerRadius="68%" outerRadius="95%" paddingAngle={2} strokeWidth={0} isAnimationActive={false}>
           {data.map((s, i) => (
             <Cell
               key={s.name}

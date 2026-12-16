@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useState, type FormEvent, type ReactNode } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/shared/utils/cn";
 
 // ---------- FormDialog (flat shell + compound escape hatch) ----------
@@ -126,29 +126,52 @@ export function FormDialogFrame({
   };
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={cn(maxWidth && FORM_DIALOG_MAX_WIDTH[maxWidth], className)}>
+      <DialogContent
+        className={cn(
+          confirmDiscard ? "sm:max-w-md" : maxWidth && FORM_DIALOG_MAX_WIDTH[maxWidth],
+          className,
+        )}
+      >
         <FormDialogContext.Provider value={value}>
-          {handleSubmit ? (
-            <form onSubmit={handleSubmit} className="grid gap-4">
-              {children}
-            </form>
-          ) : (
-            children
+          {/* Keep the form mounted (hidden when confirming discard) so form state
+              survives if the user chooses "Keep editing", while avoiding a nested
+              competing Radix AlertDialog focus trap. */}
+          <div className={cn(confirmDiscard ? "hidden" : !handleSubmit && "grid gap-4")}>
+            {handleSubmit ? (
+              <form onSubmit={handleSubmit} className="grid gap-4">
+                {children}
+              </form>
+            ) : (
+              children
+            )}
+          </div>
+          {confirmDiscard && (
+            <div className="grid gap-4">
+              <DialogHeader>
+                <DialogTitle>Discard unsaved changes?</DialogTitle>
+                <DialogDescription>
+                  Unsaved changes will be lost if you close this form.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setConfirmDiscard(false)}>
+                  Keep editing
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => {
+                    setConfirmDiscard(false);
+                    onOpenChange(false);
+                  }}
+                >
+                  Discard changes
+                </Button>
+              </DialogFooter>
+            </div>
           )}
         </FormDialogContext.Provider>
       </DialogContent>
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title="Discard changes?"
-        description="You have unsaved changes. Closing now will lose them."
-        confirmLabel="Discard"
-        destructive
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          onOpenChange(false);
-        }}
-      />
     </Dialog>
   );
 }

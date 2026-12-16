@@ -8,6 +8,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen, Menu, HelpCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link, useRoute } from "@/components/layout/router.client";
+import { Container } from "@/components/layout/Container";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { PageLoading } from "@/components/shared/PageLoading";
@@ -148,11 +149,11 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex min-h-[60px] flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+          <header className="sticky top-0 z-30 flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
                 aria-label="Open navigation"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
@@ -168,28 +169,28 @@ export default function TenantApp() {
               ) : null}
             </div>
 
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
               <CommandPaletteTrigger />
               <QuickCreateMenu permissions={permissions} features={features} planModules={planModules} />
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <NotificationBell />
-              <ThemeToggle />
+              <ThemeToggle className="hidden sm:flex" />
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Help and keyboard shortcuts"
-                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11"
+                className="hidden h-9 w-9 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
               >
                 <HelpCircle className="h-4 w-4" aria-hidden="true" />
               </button>
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-              <ProfileMenu onLogout={() => logout("tenant")} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
+              <ProfileMenu onLogout={() => logout("tenant")} onOpenHelp={() => setHelpOpen(true)} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
             </div>
           </header>
           {session?.tenant.maintenance?.enabled && (
             <div
               role="status"
-              className="border-b border-warning/30 bg-warning-subtle px-4 py-2 text-center text-xs font-medium text-warning"
+              className="border-b border-warning/30 bg-warning-subtle px-4 py-2 text-center text-xs font-medium text-warning-foreground dark:text-warning"
             >
               {session.tenant.maintenance.message}
             </div>
@@ -198,7 +199,7 @@ export default function TenantApp() {
             <div className="sr-only" aria-live="polite" aria-atomic="true">
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
             </div>
-            <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-7">{content}</div>
+            <Container className="space-y-5 py-4 sm:py-6 lg:py-7">{content}</Container>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span className="truncate">
@@ -212,7 +213,7 @@ export default function TenantApp() {
         </div>
         <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
+          <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
       <CommandPalette />
@@ -316,12 +317,14 @@ function SidebarContent({
   onToggle,
   path,
   onNavigate,
+  isMobileDrawer,
 }: {
   nav: NavGroup[];
   collapsed: boolean;
   onToggle: () => void;
   path: string;
   onNavigate?: () => void;
+  isMobileDrawer?: boolean;
 }) {
   const session = useTenantSession();
   const tenant = session?.tenant;
@@ -333,9 +336,9 @@ function SidebarContent({
       <div className={cn("flex h-[60px] items-center gap-3 border-b pl-4 pr-10", collapsed && "justify-center px-0")}>
         <div
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10"
-          style={{ backgroundColor: brandOnLight(tenant?.brandColor ?? "") ?? tenant?.brandColor ?? "#059669" }}
+          style={{ backgroundColor: brandOnLight(tenant?.brandColor ?? "") ?? "#0b6b50" }}
         >
-          {(tenant?.logoText || tenant?.name?.[0] || "M").slice(0, 2)}
+          {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
         </div>
         {!collapsed && (
           <div className="min-w-0 flex-1">
@@ -352,11 +355,11 @@ function SidebarContent({
         )}
       </div>
 
-      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3" role="navigation" aria-label="Workspace navigation">
+      <nav className="flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5" role="navigation" aria-label="Workspace navigation">
         {nav.map((group) => (
           <div key={group.group}>
             {!collapsed && (
-              <p className="px-2 pb-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+              <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">
                 {group.group}
               </p>
             )}
@@ -402,10 +405,10 @@ function SidebarContent({
             "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-compact font-medium text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 lg:flex",
             collapsed && "justify-center px-0"
           )}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={isMobileDrawer ? "Close navigation" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
-          {!collapsed && "Collapse"}
+          {!collapsed && (isMobileDrawer ? "Close menu" : "Collapse")}
         </button>
       </div>
     </div>

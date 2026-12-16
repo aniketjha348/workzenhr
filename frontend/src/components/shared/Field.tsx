@@ -31,10 +31,10 @@ type FieldBaseProps = {
  * Props are a discriminated union on `labelMode`:
  * - default ("for"): pass `controlId`; the <label> gets htmlFor={controlId}
  *   and `children` is the control node. The caller gives the control
- *   `id={controlId}` and wires aria itself (Field never clones children):
- *   `aria-invalid={!!error}` and
- *   `aria-describedby={error ? \`${controlId}-error\` : hint ? \`${controlId}-hint\` : undefined}`
- *   (compose both ids when hint and error are shown together).
+ *   `id={controlId}`; when `children` is a single React element, Field
+ *   automatically supplies `aria-invalid`, `aria-describedby` (combining
+ *   hint and error ids), and `aria-required` unless already specified by
+ *   the caller.
  * - "labelledBy": pass `labelId`; the <label> gets `id={labelId}` and NO
  *   htmlFor, and `children` is a render prop receiving
  *   `{ labelId, hintId, errorId }` (hintId/errorId are `${labelId}-hint` /

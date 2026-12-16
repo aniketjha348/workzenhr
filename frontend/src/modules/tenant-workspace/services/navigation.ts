@@ -30,54 +30,41 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    group: "People",
+    group: "People & Org",
     items: [
       { label: "Employees", to: "/app/employees", icon: Users, perm: "employees:read" },
       { label: "Onboarding & Exit", to: "/app/lifecycle", icon: ClipboardCheck, perm: "lifecycle:manage" },
       { label: "Organization", to: "/app/organization", icon: Network, perm: "org:read" },
+      { label: "Documents", to: "/app/documents", icon: FolderLock, feature: "documents" },
+      { label: "Letters", to: "/app/letters", icon: FileText },
     ],
   },
   {
-    group: "Time",
+    group: "Time & Talent",
     items: [
       { label: "Attendance", to: "/app/attendance", icon: Clock, feature: "attendance" },
       { label: "Leave", to: "/app/leave", icon: CalendarDays, feature: "leave" },
-    ],
-  },
-  {
-    group: "Finance",
-    items: [
-      { label: "Payroll", to: "/app/payroll", icon: Wallet, feature: "payroll" },
-      { label: "Expenses", to: "/app/expenses", icon: Receipt },
-    ],
-  },
-  {
-    group: "Talent",
-    items: [
       { label: "Recruitment", to: "/app/recruitment", icon: UserPlus, perm: "recruitment:read", feature: "recruitment" },
       { label: "Performance", to: "/app/performance", icon: Target, feature: "performance" },
     ],
   },
   {
-    group: "Workplace",
+    group: "Operations & Pay",
     items: [
-      { label: "Announcements", to: "/app/announcements", icon: Megaphone },
-      { label: "Documents", to: "/app/documents", icon: FolderLock, feature: "documents" },
+      { label: "Payroll", to: "/app/payroll", icon: Wallet, feature: "payroll" },
+      { label: "Expenses", to: "/app/expenses", icon: Receipt },
       { label: "Assets", to: "/app/assets", icon: Laptop, perm: "assets:read" },
-      { label: "Letters", to: "/app/letters", icon: FileText },
       { label: "Helpdesk", to: "/app/helpdesk", icon: LifeBuoy, perm: "helpdesk:request" },
-      { label: "Polls", to: "/app/polls", icon: Vote, perm: "polls:vote" },
-      { label: "Notifications", to: "/app/notifications", icon: Bell },
+      { label: "Approvals", to: "/app/approvals", icon: ListChecks },
     ],
   },
   {
-    group: "Insights",
-    items: [{ label: "Reports", to: "/app/reports", icon: BarChart3, perm: "reports:read", feature: "reports" }],
-  },
-  {
-    group: "Configure",
+    group: "Workspace",
     items: [
-      { label: "Approvals", to: "/app/approvals", icon: ListChecks },
+      { label: "Announcements", to: "/app/announcements", icon: Megaphone },
+      { label: "Polls", to: "/app/polls", icon: Vote, perm: "polls:vote" },
+      { label: "Notifications", to: "/app/notifications", icon: Bell },
+      { label: "Reports", to: "/app/reports", icon: BarChart3, perm: "reports:read", feature: "reports" },
       { label: "Settings", to: "/app/settings", icon: Settings },
     ],
   },

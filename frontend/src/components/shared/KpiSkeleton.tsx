@@ -4,11 +4,43 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 
 // ---------- KpiSkeleton ----------
-// Mirrors StatCard's shell (rounded-lg / border / p-5) so the load state and
-// the loaded state share the same footprint — no layout jump on hydration.
+// Mirrors either StatCard's grid shell ("cards") or DashboardKpis's connected
+// strip ("strip") so loading and loaded states keep identical footprint and columns.
 
-export function KpiSkeleton({ count = 4, className }: { count?: number; className?: string }) {
+export function KpiSkeleton({
+  count = 4,
+  variant = "cards",
+  className,
+}: {
+  count?: number;
+  variant?: "cards" | "strip";
+  className?: string;
+}) {
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  if (variant === "strip") {
+    return (
+      <div className="@container">
+        <div
+          role="status"
+          aria-label="Loading metrics"
+          aria-busy="true"
+          className={cn(
+            "grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6",
+            className,
+          )}
+        >
+          {Array.from({ length: safeCount }).map((_, i) => (
+            <div key={i} className="flex min-h-[120px] flex-col gap-1.5 bg-card p-4">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-7 w-16" />
+              <Skeleton className="mt-auto h-3 w-24" />
+              <Skeleton className="h-6 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       role="status"
@@ -19,10 +51,10 @@ export function KpiSkeleton({ count = 4, className }: { count?: number; classNam
       {Array.from({ length: safeCount }).map((_, i) => (
         <div key={i} className="rounded-lg border bg-card p-5 shadow-card">
           <div className="flex items-start justify-between gap-3">
-            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-3.5 w-24" />
             <Skeleton className="h-7 w-7 rounded-md" />
           </div>
-          <Skeleton className="mt-3 h-9 w-24" />
+          <Skeleton className="mt-3 h-8 w-24" />
           <Skeleton className="mt-2 h-3 w-16" />
         </div>
       ))}

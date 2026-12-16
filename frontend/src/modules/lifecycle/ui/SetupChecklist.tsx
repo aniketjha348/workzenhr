@@ -3,6 +3,7 @@
 // Owner onboarding checklist — shown at the top of the tenant dashboard while
 // setup is incomplete. Dismissable (state managed by the parent).
 import { Check, ChevronRight, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { navigate } from "@/components/layout/router.client";
 import { cn } from "@/shared/utils/cn";
@@ -16,11 +17,11 @@ export interface OnboardingItem {
 
 const ROUTES: Record<string, string> = {
   profile: "/app/settings",
-  departments: "/app/organization",
+  departments: "/app/organization?tab=departments",
   employees: "/app/employees",
   leaveTypes: "/app/leave",
   payrollRule: "/app/payroll",
-  locations: "/app/organization",
+  locations: "/app/organization?tab=locations",
 };
 
 export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; onDismiss: () => void }) {
@@ -29,22 +30,25 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
   if (total === 0 || done === total) return null;
 
   return (
-    <Card className="border-primary/30 shadow-xs">
+    <Card className="border-primary/30">
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold">Set up your workspace</p>
+            <h2 className="text-sm font-semibold">Set up your workspace</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {done}/{total} complete — finish the basics to get the most out of WorkZen HR.
             </p>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={onDismiss}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
             aria-label="Dismiss setup checklist"
           >
-            <X className="h-4 w-4" />
-          </button>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
         </div>
 
         <div
@@ -76,13 +80,17 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
                 {!item.done && <p className="mt-0.5 text-xs text-muted-foreground">{item.hint}</p>}
               </div>
               {!item.done && (
-                <button
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  data-compact=""
                   aria-label={`Go to ${item.label}`}
                   onClick={() => navigate(ROUTES[item.key] ?? "/app/dashboard")}
-                  className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
+                  className="mt-0.5 h-auto shrink-0 gap-0.5 p-0 text-xs font-semibold"
                 >
-                  Go <ChevronRight className="h-3 w-3" />
-                </button>
+                  Go <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                </Button>
               )}
             </li>
           ))}

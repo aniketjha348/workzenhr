@@ -4,10 +4,14 @@
 // Distinct authorization domain from tenant workspaces.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
-  LayoutDashboard, Building2, CreditCard, Receipt, Layers, Users, ScrollText,
-  Activity, Settings, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon, Globe, ChevronDown, ChevronRight,
+  LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon, Globe, ChevronDown,
 } from "lucide-react";
+import { PLATFORM_NAV } from "@/modules/platform-admin/services/navigation";
+import { PlatformCommandPalette, PlatformCommandPaletteTrigger } from "@/modules/platform-admin/ui/PlatformCommandPalette";
 import { Link, useRoute } from "@/components/layout/router.client";
+import { Container } from "@/components/layout/Container";
+import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { LogoMark } from "@/components/shared/Logo";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { useSessionStore, usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { ChangePasswordScreen } from "@/modules/auth/ui/ChangePasswordScreen";
@@ -20,7 +24,7 @@ import { RestrictedState } from "@/components/shared/RestrictedState";
 import { hasPlatformRank } from "@/shared/permissions/permissions";
 import { APP_NAME } from "@/config/app";
 import { cn } from "@/shared/utils/cn";
-import { statusLabel } from "@/shared/utils/format";
+import { initials, statusLabel } from "@/shared/utils/format";
 
 // Per-view lazy loading (ported from WorkZenHR web).
 const PlatformDashboard = lazy(() => import("@/modules/platform-admin/ui/DashboardPage"));
@@ -34,33 +38,6 @@ const AuditLogsPage = lazy(() => import("@/modules/platform-admin/ui/AuditLogsPa
 const MonitoringPage = lazy(() => import("@/modules/platform-admin/ui/MonitoringPage"));
 const PlatformSettingsPage = lazy(() => import("@/modules/platform-admin/ui/PlatformSettingsPage"));
 
-const NAV = [
-  {
-    group: "Overview",
-    items: [
-      { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard, minRole: "SUPPORT" },
-      { label: "Monitoring", to: "/admin/monitoring", icon: Activity, minRole: "SUPPORT" },
-    ],
-  },
-  {
-    group: "Tenants",
-    items: [
-      { label: "Organizations", to: "/admin/tenants", icon: Building2, minRole: "SUPPORT" },
-      { label: "Subscriptions", to: "/admin/subscriptions", icon: CreditCard, minRole: "SUPPORT" },
-      { label: "Billing & Invoices", to: "/admin/billing", icon: Receipt, minRole: "SUPPORT" },
-      { label: "Plans", to: "/admin/plans", icon: Layers, minRole: "SUPPORT" },
-    ],
-  },
-  {
-    group: "Platform",
-    items: [
-      { label: "Users", to: "/admin/users", icon: Users, minRole: "SUPER_ADMIN" },
-      { label: "Audit Logs", to: "/admin/audit-logs", icon: ScrollText, minRole: "SUPPORT" },
-      { label: "Settings", to: "/admin/settings", icon: Settings, minRole: "SUPPORT" },
-    ],
-  },
-];
-
 export default function PlatformApp() {
   const route = useRoute();
   const collapsed = useSessionStore((s) => s.sidebarCollapsed);
@@ -71,7 +48,7 @@ export default function PlatformApp() {
   // UI rank filter only — mirrors backend read minima; server remains authoritative.
   const visibleNav = useMemo(
     () =>
-      NAV.map((g) => ({ ...g, items: g.items.filter((i) => hasPlatformRank(role, i.minRole)) })).filter(
+      PLATFORM_NAV.map((g) => ({ ...g, items: g.items.filter((i) => hasPlatformRank(role, i.minRole)) })).filter(
         (g) => g.items.length > 0,
       ),
     [role],
@@ -132,7 +109,7 @@ export default function PlatformApp() {
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[72px]" : "w-[264px]"
+          collapsed ? "w-[72px]" : "w-[256px]"
         )}
       >
         <PlatformSidebar nav={visibleNav} collapsed={collapsed} onToggle={toggleSidebar} path={path} />
@@ -140,7 +117,7 @@ export default function PlatformApp() {
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+          <header className="sticky top-0 z-30 flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -160,17 +137,17 @@ export default function PlatformApp() {
 
             <div className="hidden min-w-0 items-center gap-2 md:flex">
               {currentNav && (
-                <>
-                  <span className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    {currentNav.group}
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-                  <span className="truncate text-sm font-medium">{currentNav.label}</span>
-                </>
+                <Breadcrumbs
+                  homeTo="/admin/dashboard"
+                  items={[{ label: currentNav.group }, { label: currentNav.label }]}
+                  className="truncate"
+                />
               )}
             </div>
 
             <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+              <PlatformCommandPaletteTrigger />
+              <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <a
                 href={process.env.NEXT_PUBLIC_MARKETING_URL ?? (process.env.NEXT_PUBLIC_BASE_DOMAIN ? `https://${process.env.NEXT_PUBLIC_BASE_DOMAIN}` : "/")}
                 target="_blank"
@@ -189,8 +166,8 @@ export default function PlatformApp() {
                     className="flex h-9 items-center gap-2 rounded-md p-1 pr-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0"
                     aria-label="Account menu"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground max-sm:h-11 max-sm:w-11 max-sm:text-sm">
-                      {(session?.user.name ?? "A").split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                      {initials(session?.user.name ?? "Admin")}
                     </span>
                     <span className="hidden min-w-0 flex-col leading-tight md:flex">
                       <span className="max-w-36 truncate text-compact font-medium">{session?.user.name}</span>
@@ -216,9 +193,12 @@ export default function PlatformApp() {
             </div>
           </header>
           <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
-            <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
-              <Suspense fallback={<PageLoading />}>{content}</Suspense>
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Platform Console"}
             </div>
+            <Container className="space-y-5 py-4 sm:py-6 lg:py-7">
+              <Suspense fallback={<PageLoading />}>{content}</Suspense>
+            </Container>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span>{APP_NAME} Platform · Internal use only</span>
@@ -227,9 +207,10 @@ export default function PlatformApp() {
         </div>
         <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <PlatformSidebar nav={visibleNav} collapsed={false} onToggle={() => setMobileOpen(false)} path={path} onNavigate={() => setMobileOpen(false)} />
+          <PlatformSidebar nav={visibleNav} collapsed={false} onToggle={() => setMobileOpen(false)} path={path} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
+      <PlatformCommandPalette />
     </div>
   );
 }
@@ -240,20 +221,20 @@ function PlatformSidebar({
   onToggle,
   path,
   onNavigate,
+  isMobileDrawer,
 }: {
-  nav: typeof NAV;
+  nav: typeof PLATFORM_NAV;
   collapsed: boolean;
   onToggle: () => void;
   path: string;
   onNavigate?: () => void;
+  isMobileDrawer?: boolean;
 }) {
   return (
     <div className="flex h-full flex-col">
       {/* pr-8 keeps the name clear of the mobile drawer's close button. */}
-      <div className={cn("flex h-16 items-center gap-3 border-b border-border pl-4 pr-10", collapsed && "justify-center px-0")}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-xs ring-1 ring-black/10 dark:ring-white/10">
-          W
-        </div>
+      <div className={cn("flex h-[60px] items-center gap-3 border-b border-border pl-4 pr-10", collapsed && "justify-center px-0")}>
+        <LogoMark className="h-9 w-9" />
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <p className="truncate text-compact font-semibold leading-tight">WorkZen</p>
@@ -265,7 +246,7 @@ function PlatformSidebar({
         {nav.map((group) => (
           <div key={group.group}>
             {!collapsed && (
-              <p className="px-2 pb-1.5 text-2xs font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
+              <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">
                 {group.group}
               </p>
             )}
@@ -280,7 +261,7 @@ function PlatformSidebar({
                     title={collapsed ? item.label : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-compact font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                      "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                       active
                         ? "bg-sidebar-primary/10 font-semibold text-sidebar-primary"
                         : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -310,10 +291,10 @@ function PlatformSidebar({
             "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-compact font-medium text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 lg:flex",
             collapsed && "justify-center px-0"
           )}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={isMobileDrawer ? "Close navigation" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
-          {!collapsed && "Collapse"}
+          {!collapsed && (isMobileDrawer ? "Close menu" : "Collapse")}
         </button>
       </div>
     </div>

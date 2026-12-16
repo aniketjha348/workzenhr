@@ -350,4 +350,43 @@ describe("DashboardGrid integration (the seam F mounts)", () => {
     ).toBeTruthy();
     expect(screen.getByText("Mon")).toBeTruthy();
   });
+
+  test("embedded placement drops nested WidgetShell border and avoids duplicate AIInsight headings", () => {
+    const aiDef = defById("ai-insight");
+    const gateway = async () => ({ status: "unavailable" as const, reason: "Off" });
+    render(
+      <DashboardGrid
+        layout={{
+          role: "manager",
+          version: 1,
+          widgets: [{ widgetId: aiDef.id, x: 0, y: 0, w: 4, h: 4 }],
+        }}
+        widgets={[aiDef]}
+        editable={false}
+        renderWidget={({ placed, definition }) => (
+          <DashboardWidget
+            definition={definition}
+            placed={placed}
+            input={{
+              insightContext: {
+                widgetId: "kpi-headcount",
+                metricLabel: "Headcount",
+                role: "manager",
+                periodLabel: "Last 30 days",
+                currentValue: 42,
+              },
+              gateway,
+            }}
+          />
+        )}
+      />,
+    );
+    const widget = screen.getByTestId(`widget-${aiDef.id}`);
+    const shell = widget.querySelector('[data-slot="widget-shell"]');
+    const panel = widget.querySelector('[data-slot="ai-insight-panel"]');
+    expect(shell?.className).not.toContain("shadow-card");
+    expect(panel?.className).not.toContain("shadow-card");
+    // Heading appears once in WidgetShell, not duplicated in AIInsightPanel.
+    expect(within(widget).getAllByRole("heading", { name: aiDef.title }).length).toBe(1);
+  });
 });

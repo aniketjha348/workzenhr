@@ -44,6 +44,7 @@ import {
   GripVertical,
 } from "lucide-react";
 
+import { EmbeddedSurfaceContext } from "@/components/shared/card-context";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import type { PlacedWidget } from "@/lib/widgets/types";
@@ -159,15 +160,22 @@ function placementLayout(placed: PlacedWidget): PlacementLayout {
   );
   const y = Math.max(0, Math.trunc(placed.y) || 0);
   const h = Math.max(1, Math.trunc(placed.h) || 1);
-  const rowStart = Math.min(y + 1, MAX_LG_ROW_START);
+  const rawRowStart = y + 1;
+  const rowStart = Math.min(rawRowStart, MAX_LG_ROW_START);
+  const mdSpan = w <= 6 ? "md:col-span-6" : "md:col-span-12";
+  const style: CSSProperties =
+    rawRowStart > MAX_LG_ROW_START
+      ? { gridRowStart: rawRowStart, gridRowEnd: `span ${h}` }
+      : { gridRowEnd: `span ${h}` };
   return {
     className: [
       "col-span-12",
+      mdSpan,
       LG_COL_SPAN[w],
       LG_COL_START[x + 1],
       LG_ROW_START[rowStart],
     ].join(" "),
-    style: { gridRowEnd: `span ${h}` },
+    style,
   };
 }
 
@@ -197,9 +205,10 @@ function PlacementShell({
   ) => (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
-      className="bg-card"
+      data-compact=""
+      className="size-7 [@media(pointer:coarse)]:size-11"
       aria-label={`Move ${title} ${label}`}
       disabled={!canMove[dir]}
       onClick={() => onMove?.(dir)}
@@ -218,7 +227,7 @@ function PlacementShell({
       aria-label={title}
       style={{ ...layout.style, ...sortableStyle }}
       className={cn(
-        "group relative min-w-0 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-card",
+        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-lg border border-border bg-card text-card-foreground shadow-card",
         layout.className,
         isDragging && "z-10 opacity-90",
       )}
@@ -226,12 +235,10 @@ function PlacementShell({
       {editable && (
         <div
           className={cn(
-            // Hidden clusters must not intercept pointer events aimed at
-            // widget content underneath (fix round 1 / I3): none by
-            // default, auto exactly under the variants that reveal it.
-            // Keyboard focus is unaffected by pointer-events, and
-            // focus-within reveals the cluster once a button is tabbed to.
-            "pointer-events-none absolute top-2 right-2 z-10 flex gap-1 opacity-0 transition-opacity",
+            // Centered at the top edge so header Export/action slots at
+            // top-right stay clear on hover/focus; hidden cluster stays
+            // pointer-events-none until revealed.
+            "pointer-events-none absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-border bg-popover/95 p-0.5 opacity-0 shadow-pop backdrop-blur-xs transition-opacity",
             "group-hover:pointer-events-auto group-hover:opacity-100",
             "group-focus-within:pointer-events-auto group-focus-within:opacity-100",
             "focus-within:pointer-events-auto focus-within:opacity-100",
@@ -244,9 +251,10 @@ function PlacementShell({
           {moveButton("right", "right", <ChevronRight aria-hidden="true" />)}
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="cursor-grab bg-card active:cursor-grabbing"
+            data-compact=""
+            className="size-7 touch-none cursor-grab active:cursor-grabbing [@media(pointer:coarse)]:size-11"
             aria-label={`Reorder ${title}`}
             {...dragHandleProps}
           >
@@ -256,7 +264,7 @@ function PlacementShell({
       )}
       <div
         className={cn(
-          "h-full min-h-0",
+          "min-h-0 flex-1",
           // On coarse pointers the control cluster is always visible, so
           // reserve its strip at the top instead of covering content
           // (fix round 1 / I2+I3). Fine pointers reveal controls only
@@ -264,7 +272,9 @@ function PlacementShell({
           editable && "[@media(pointer:coarse)]:pt-14",
         )}
       >
-        {children}
+        <EmbeddedSurfaceContext.Provider value={true}>
+          {children}
+        </EmbeddedSurfaceContext.Provider>
       </div>
     </section>
   );

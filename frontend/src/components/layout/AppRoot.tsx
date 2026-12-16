@@ -10,6 +10,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/utils/query-client.client";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useRoute, navigate } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { Splash } from "@/components/layout/Splash";
@@ -43,10 +44,12 @@ export default function AppRoot() {
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
-        <AppErrorBoundary>
-          <Router />
-        </AppErrorBoundary>
-        <Toaster richColors position="top-right" closeButton />
+        <TooltipProvider delayDuration={300}>
+          <AppErrorBoundary>
+            <Router />
+          </AppErrorBoundary>
+          <Toaster richColors position="top-right" closeButton />
+        </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

@@ -28,8 +28,9 @@ export function LeaveTypePill({
   const hex = leaveHex(colorKey);
   return (
     <span
+      data-leave-color={colorKey ?? "zinc"}
       className={cn(
-        "inline-flex max-w-40 items-center gap-1.5 truncate rounded-full border px-2 py-0.5 text-xs font-medium leading-none",
+        "leave-type-pill inline-flex max-w-40 items-center gap-1.5 truncate rounded-full border px-2 py-0.5 text-xs font-medium leading-none",
         className
       )}
       style={{ borderColor: `${hex}55`, backgroundColor: `${hex}14`, color: leaveColorText(colorKey) }}

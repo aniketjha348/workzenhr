@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { Link } from "@/components/layout/router.client";
 import { cn } from "@/shared/utils/cn";
 import type { WidgetGridConfig } from "@/lib/widgets/types";
 
@@ -21,6 +22,7 @@ import {
   hasWidgetState,
   type WidgetStateProps,
 } from "./widget-shell";
+import { safeWidgetHref } from "./widget-utils";
 
 export interface ListWidgetItem {
   id?: string;
@@ -129,10 +131,17 @@ export function ListWidget({
             );
             const key = item.id ?? `${index}-${item.title}`;
             const select = item.onSelect ?? (onItemSelect ? () => onItemSelect(item) : undefined);
-            const main = item.href ? (
-              <a href={item.href} aria-label={item.title} className={cn(ROW_CLASS, "hover:bg-muted/60")}>
-                {body}
-              </a>
+            const href = safeWidgetHref(item.href);
+            const main = href ? (
+              href.startsWith("/") ? (
+                <Link to={href} aria-label={item.title} className={cn(ROW_CLASS, "hover:bg-muted/60")}>
+                  {body}
+                </Link>
+              ) : (
+                <a href={href} target="_blank" rel="noopener noreferrer" aria-label={item.title} className={cn(ROW_CLASS, "hover:bg-muted/60")}>
+                  {body}
+                </a>
+              )
             ) : select ? (
               <button
                 type="button"

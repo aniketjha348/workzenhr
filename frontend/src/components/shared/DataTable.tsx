@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "./EmptyState";
+import { useEmbeddedSurface } from "./card-context";
 import { cn } from "@/shared/utils/cn";
 
 // ---------- DataTable ----------
@@ -168,7 +169,7 @@ function MobileRowInner<T>({
       <div className="space-y-1.5">
         {infoColumns.map((col) => (
           <div key={col.key} className="flex items-start justify-between gap-3">
-            <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">
               {typeof col.header === "string" ? col.header : col.key}
             </span>
             <span className="min-w-0 text-right text-sm">
@@ -277,6 +278,13 @@ function DataTableInner<T>({
   const filteredCount = filteringEnabled ? table.getFilteredRowModel().rows.length : rows.length;
   const hasActiveFilter = filteringEnabled && columnFilters.some((f) => f.value !== "" && f.value != null);
   const effectiveEmptyTitle = hasActiveFilter ? "No results match your filters" : emptyTitle;
+  const resolvedEmptyAction =
+    emptyAction ??
+    (hasActiveFilter ? (
+      <Button variant="outline" size="sm" onClick={() => setColumnFilters([])}>
+        Clear filters
+      </Button>
+    ) : undefined);
 
   const effectiveTotal = clientPaginated ? filteredCount : total;
   const totalPages =
@@ -295,6 +303,7 @@ function DataTableInner<T>({
     return typeof f?.value === "string" ? f.value : "";
   };
   // Hoisted out of the per-row map (was filter() per row per render).
+  const isEmbedded = useEmbeddedSurface();
   const mobileInfoColumns = useMemo(() => columns.filter((c) => c.key !== "actions"), [columns]);
   const mobileActionColumns = useMemo(() => columns.filter((c) => c.key === "actions"), [columns]);
   return (
@@ -307,7 +316,7 @@ function DataTableInner<T>({
               .map((col) => (
                 <Input
                   key={col.key}
-                  placeholder={`Filter ${headerText(col)}...`}
+                  placeholder={`Filter ${headerText(col)}…`}
                   aria-label={`Filter by ${headerText(col)}`}
                   value={filterValueFor(col.key)}
                   onChange={(e) => table.getColumn(col.key)?.setFilterValue(e.target.value)}
@@ -317,7 +326,7 @@ function DataTableInner<T>({
           {exportSlot && <div className="ml-auto flex items-center gap-2">{exportSlot}</div>}
         </div>
       )}
-      <div className="overflow-hidden rounded-lg border bg-card shadow-card">
+      <div className={cn("overflow-hidden rounded-lg border bg-card shadow-card", isEmbedded && "border-0 bg-transparent shadow-none")}>
         {/* Only one branch mounts (useIsDesktop) so col.render runs once per row. */}
         {isDesktop ? (
         <div className="overflow-x-auto">
@@ -390,7 +399,7 @@ function DataTableInner<T>({
               ) : processedRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="p-0">
-                    {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
+                    {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -424,7 +433,7 @@ function DataTableInner<T>({
             </div>
           ) : processedRows.length === 0 ? (
             <div className="p-2">
-              {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={emptyAction} className="border-0 bg-transparent" />}
+              {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
             </div>
           ) : (
             <ul className="divide-y">

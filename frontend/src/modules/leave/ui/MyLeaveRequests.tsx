@@ -8,6 +8,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarPlus, X } from "lucide-react";
+import { navigate, useRoute } from "@/components/layout/router.client";
+import { buildQueryString } from "@/shared/utils/use-url-state.client";
 import { api } from "@/shared/middleware/client-api.client";
 import type { ListResponse } from "@/shared/types/common.types";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
@@ -46,8 +48,20 @@ const leaveRowKey = (r: LeaveRequestDTO) => r.id;
 // omitting the prop must not resurrect the dead-end Apply button.
 export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
   const qc = useQueryClient();
+  const route = useRoute();
   const [applyOpen, setApplyOpen] = useState(false);
   const [cancelling, setCancelling] = useState<LeaveRequestDTO | null>(null);
+  const actionParam = route.query.action;
+  const effectiveApplyOpen = applyOpen || (canRequest && actionParam === "new");
+  const handleApplyOpenChange = useCallback(
+    (next: boolean) => {
+      setApplyOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query],
+  );
 
   const { data: balances, isLoading: balancesLoading, isError: balancesIsError, error: balancesError, refetch: refetchBalances } = useQuery({
     queryKey: ["leave", "balances"],
@@ -179,7 +193,7 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {formatLeaveDays(b.used)} of {formatLeaveDays(b.entitled)} used
                     {b.carriedForward > 0 && <span> · +{formatLeaveDays(b.carriedForward)} carried forward</span>}
-                    {b.pending > 0 && <span className="text-warning dark:text-warning"> · {formatLeaveDays(b.pending)} pending approval</span>}
+                    {b.pending > 0 && <span className="text-warning-foreground dark:text-warning"> · {formatLeaveDays(b.pending)} pending approval</span>}
                   </p>
                   {b.encashmentEligible && Number(b.encashmentEligibleDays ?? 0) > 0 && (
                     <p className="mt-1 text-xs">
@@ -212,10 +226,10 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
       </div>
 
       <ApplyLeaveDialog
-        open={applyOpen}
-        onOpenChange={setApplyOpen}
+        open={effectiveApplyOpen}
+        onOpenChange={handleApplyOpenChange}
         onApplied={() => {
-          setApplyOpen(false);
+          handleApplyOpenChange(false);
           qc.invalidateQueries({ queryKey: ["leave"] });
         }}
       />

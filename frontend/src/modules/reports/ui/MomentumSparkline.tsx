@@ -6,6 +6,7 @@
 // The path builder now lives in the shared Sparkline (A3); this module keeps
 // its existing role="img" + aria-label contract for DashboardKpis.
 
+import { useId } from "react";
 import { buildSparklinePath } from "@/components/shared/Sparkline";
 
 export function MomentumSparkline({
@@ -21,9 +22,10 @@ export function MomentumSparkline({
   height?: number;
   label?: string;
 }) {
+  const uid = useId();
   if (values.length < 2) return null;
   const { line, area } = buildSparklinePath(values, width, height);
-  const gid = `spark-${values.length}-${Math.round(values.reduce((a, b) => a + b, 0))}`;
+  const gid = `spark-${uid.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <svg
       className="w-full overflow-visible"

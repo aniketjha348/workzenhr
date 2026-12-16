@@ -33,9 +33,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, Info, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 
+import { useEmbeddedSurface } from "@/components/shared/card-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/shared/utils/cn";
 import { buildInsightContext, type InsightContextInput } from "@/lib/ai/context";
 import {
   parseInsightJson,
@@ -66,6 +68,12 @@ export interface AIInsightPanelProps {
   gateway: (req: InsightRequest) => Promise<InsightResult>;
   /** Optional feedback sink (👍/👎). Logging persistence is later work. */
   onFeedback?: (feedback: AIInsightFeedback) => void;
+  /** Suppresses outer card border/shadow when embedded inside WidgetShell. */
+  embedded?: boolean;
+  /** Hides the panel heading when an outer shell already renders it. */
+  hideHeader?: boolean;
+  /** Optional callback fired when the user dismisses the insight panel. */
+  onDismiss?: () => void;
 }
 
 type PanelState =
@@ -212,7 +220,12 @@ export function AIInsightPanel({
   templateKey,
   gateway,
   onFeedback,
+  embedded,
+  hideHeader = false,
+  onDismiss,
 }: AIInsightPanelProps) {
+  const inPlacement = useEmbeddedSurface();
+  const isEmbedded = embedded ?? inPlacement;
   const [state, setState] = useState<PanelState>({ kind: "idle" });
   const [dismissed, setDismissed] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackSentiment | null>(null);
@@ -300,28 +313,36 @@ export function AIInsightPanel({
     <section
       aria-label={resolvedTitle}
       data-slot="ai-insight-panel"
-      className="bg-card text-card-foreground flex flex-col gap-3 rounded-lg border px-4 py-4 shadow-card"
+      className={cn(
+        "flex flex-col gap-3 text-card-foreground",
+        !isEmbedded && "rounded-lg border bg-card px-4 py-4 shadow-card",
+      )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold">{resolvedTitle}</h3>
-        {state.kind === "ok" ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Dismiss insight"
-            onClick={() => setDismissed(true)}
-            className="-mt-1 -mr-2"
-          >
-            <X aria-hidden="true" />
-          </Button>
-        ) : null}
-      </div>
+      {!hideHeader && (
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-sm font-semibold">{resolvedTitle}</h3>
+          {state.kind === "ok" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Dismiss insight"
+              onClick={() => {
+                setDismissed(true);
+                onDismiss?.();
+              }}
+              className="-mt-1 -mr-2"
+            >
+              <X aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+      )}
 
       {state.kind === "idle" ? (
         <>
           <p className="text-muted-foreground text-sm">
-            Generate an AI summary of this metric from the current context.
+            Summarize trends and notable changes for this metric.
           </p>
           <div>
             <Button
@@ -382,9 +403,24 @@ export function AIInsightPanel({
 
       {state.kind === "ok" ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={badge.variant}>{badge.label}</Badge>
-            <Badge variant="neutral">AI-generated</Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={badge.variant}>{badge.label}</Badge>
+              <Badge variant="neutral">AI-generated</Badge>
+            </div>
+            {hideHeader && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                data-compact=""
+                aria-label="Dismiss insight"
+                onClick={() => setDismissed(true)}
+                className="-mr-1 size-7"
+              >
+                <X aria-hidden="true" />
+              </Button>
+            )}
           </div>
           {leadParagraph ? <p className="text-sm">{leadParagraph}</p> : null}
           {bullets.length > 0 ? (

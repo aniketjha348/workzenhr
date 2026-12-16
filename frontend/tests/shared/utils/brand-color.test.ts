@@ -9,10 +9,11 @@ import {
 import { DEFAULT_BRAND_COLORS } from "@/shared/constants/app-constants";
 
 const WHITE = { r: 255, g: 255, b: 255 };
-const NEAR_BLACK = { r: 11, g: 11, b: 11 };
+// `.dark` --card (oklch(0.196 0.009 255.5) ≈ #121519)
+const DARK_CARD = { r: 18, g: 21, b: 25 };
 
 const contrastOnWhite = (hex: string) => contrastRatio(parseHex(hex)!, WHITE);
-const contrastOnNearBlack = (hex: string) => contrastRatio(parseHex(hex)!, NEAR_BLACK);
+const contrastOnDarkCard = (hex: string) => contrastRatio(parseHex(hex)!, DARK_CARD);
 
 describe("brandOnLight (rounded-hex AA guarantee)", () => {
   test("#44eecc regression: returned hex meets AA on white (was #268572 at 4.487:1)", () => {
@@ -50,18 +51,17 @@ describe("brandOnLight (rounded-hex AA guarantee)", () => {
 });
 
 describe("brandOnDark (rounded-hex AA guarantee)", () => {
-  test("#4466aa regression: returned hex meets AA on near-black (was #5a78b4 at 4.480:1)", () => {
+  test("#4466aa regression: returned hex meets AA on dark card surface (was #5a78b4 at 4.480:1)", () => {
     const returned = brandOnDark("#4466aa")!;
     expect(returned).not.toBe("#5a78b4");
-    expect(contrastOnNearBlack(returned)).toBeGreaterThanOrEqual(4.5);
-    // Minimal fix: exactly one extra lighten step from the old rounded value.
-    expect(returned).toBe("#6e88bd");
+    expect(contrastOnDarkCard(returned)).toBeGreaterThanOrEqual(4.5);
+    expect(returned).toBe("#6e89bd");
   });
 
-  test("returned hex meets AA on near-black for sample brand colours", () => {
+  test("returned hex meets AA on dark card surface for sample brand colours", () => {
     for (const hex of ["#1E40AF", "#ffffff", "#000000", "#ff0000", "#ffff00", ...DEFAULT_BRAND_COLORS]) {
       const returned = brandOnDark(hex)!;
-      expect(contrastOnNearBlack(returned)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastOnDarkCard(returned)).toBeGreaterThanOrEqual(4.5);
     }
   });
 

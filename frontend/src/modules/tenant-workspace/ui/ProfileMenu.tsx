@@ -1,15 +1,30 @@
 "use client";
 
 // Extracted from tenant-app.tsx in Wave 20 (plan section 6).
-import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { ChevronDown, HelpCircle, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { useTheme } from "next-themes";
 import { navigate } from "@/components/layout/router.client";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { statusLabel } from "@/shared/utils/format";
+import { statusLabel, initials } from "@/shared/utils/format";
 
-export function ProfileMenu({ onLogout, name, email, role }: { onLogout: () => void; name?: string; email?: string; role?: string }) {
+export function ProfileMenu({
+  onLogout,
+  onOpenHelp,
+  name,
+  email,
+  role,
+}: {
+  onLogout: () => void;
+  onOpenHelp?: () => void;
+  name?: string;
+  email?: string;
+  role?: string;
+}) {
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  const isDark = (resolvedTheme ?? theme) === "dark";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -18,8 +33,8 @@ export function ProfileMenu({ onLogout, name, email, role }: { onLogout: () => v
           className="flex h-9 items-center gap-2 rounded-md p-1 pr-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0"
           aria-label="Account menu"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary max-sm:h-11 max-sm:w-11 max-sm:text-sm">
-            {(name ?? "?").split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            {initials(name)}
           </span>
           <span className="hidden min-w-0 flex-col leading-tight md:flex">
             <span className="max-w-36 truncate text-sm font-medium">{name}</span>
@@ -40,6 +55,15 @@ export function ProfileMenu({ onLogout, name, email, role }: { onLogout: () => v
         <DropdownMenuItem onClick={() => navigate("/app/settings")}>
           <Settings className="mr-2 h-4 w-4" aria-hidden="true" /> Settings
         </DropdownMenuItem>
+        <DropdownMenuItem className="sm:hidden" onClick={() => setTheme(isDark ? "light" : "dark")}>
+          {isDark ? <Sun className="mr-2 h-4 w-4" aria-hidden="true" /> : <Moon className="mr-2 h-4 w-4" aria-hidden="true" />}
+          {isDark ? "Light theme" : "Dark theme"}
+        </DropdownMenuItem>
+        {onOpenHelp && (
+          <DropdownMenuItem className="sm:hidden" onClick={onOpenHelp}>
+            <HelpCircle className="mr-2 h-4 w-4" aria-hidden="true" /> Help & shortcuts
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={onLogout} className="text-danger focus:text-danger">
           <LogOut className="mr-2 h-4 w-4" aria-hidden="true" /> Sign out

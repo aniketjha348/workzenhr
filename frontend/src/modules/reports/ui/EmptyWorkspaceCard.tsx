@@ -37,19 +37,19 @@ export function EmptyWorkspaceCard({
 
       <div className="flex flex-wrap items-center gap-2 px-5 py-4 sm:px-6">
         {canAddEmployees && (
-          <Button onClick={() => navigate("/app/employees")}>
+          <Button type="button" onClick={() => navigate("/app/employees?action=new")}>
             <UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
             Add employee
           </Button>
         )}
         {canAddEmployees && (
-          <Button variant="outline" onClick={() => navigate("/app/employees")}>
+          <Button type="button" variant="outline" onClick={() => navigate("/app/employees?action=import")}>
             <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
             Import from CSV
           </Button>
         )}
         {canManageOrg && (
-          <Button variant="outline" onClick={() => navigate("/app/organization")}>
+          <Button type="button" variant="outline" onClick={() => navigate("/app/organization?tab=departments")}>
             <Network className="mr-1.5 h-4 w-4" aria-hidden="true" />
             Set up organization
           </Button>

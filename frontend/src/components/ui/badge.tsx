@@ -23,8 +23,10 @@ const badgeVariants = cva(
         warning:
           "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning [a&]:hover:bg-warning-subtle",
         info: "border-info/25 bg-info-subtle text-info [a&]:hover:bg-info-subtle",
+        danger:
+          "border-danger/25 bg-danger-subtle text-danger [a&]:hover:bg-danger-subtle",
         neutral:
-          "border-border bg-neutral-subtle text-neutral [a&]:hover:bg-neutral-subtle",
+          "border-border bg-neutral-subtle text-muted-foreground [a&]:hover:bg-neutral-subtle",
       },
     },
     defaultVariants: {

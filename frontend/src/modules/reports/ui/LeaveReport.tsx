@@ -13,10 +13,11 @@ import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
+import { Segmented } from "@/components/shared/SegmentedTabs";
 import { StatCard } from "@/components/shared/StatCard";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { ChartFallback, ExportButton, ReportGrid, SimpleBarChart, shortMonth } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, ExportButton, ReportGrid, SimpleBarChart, shortMonth } from "./ReportsShared";
 
 const LEAVE_BY_TYPE_COLUMNS: Column<LeaveReport["byType"][number]>[] = [
   { key: "name", header: "Type", render: (t) => <span className="font-medium">{t.name}</span> },
@@ -44,19 +45,12 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1.5">
           <Label id="leave-report-year-label" className="text-xs text-muted-foreground">Year</Label>
-          <div role="group" aria-labelledby="leave-report-year-label" className="flex min-h-9 h-auto items-center gap-1 rounded-lg bg-muted p-[3px]">
-            {[currentYear, currentYear - 1, currentYear - 2].map((y) => (
-              <button
-                key={y}
-                aria-pressed={year === String(y)} onClick={() => onYearChange(String(y))}
-                className={`h-full rounded-md px-3 text-sm font-medium transition-colors ${
-                  year === String(y) ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {y}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            aria-labelledby="leave-report-year-label"
+            value={year}
+            onChange={onYearChange}
+            options={[currentYear, currentYear - 1, currentYear - 2].map((y) => ({ value: String(y), label: String(y) }))}
+          />
         </div>
         <ExportButton url={`/api/v1/tenant/reports/leave?format=csv&year=${year}`} filename="leave-report.csv" />
       </div>
@@ -64,7 +58,13 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
       {q.error ? (
         <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <KpiSkeleton count={4} />
+        <div className="space-y-6">
+          <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
+          <ReportGrid>
+            <BarsSkeleton />
+            <BarsSkeleton />
+          </ReportGrid>
+        </div>
       ) : q.data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -75,30 +75,57 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
           </div>
 
           <ReportGrid>
-            <ChartCard title="Leave days by month" subtitle={`Year ${year}`} height={240}>
+            <ChartCard
+              title="Leave days by month"
+              headingLevel="h2"
+              subtitle={`Year ${year}`}
+              height={240}
+              aria-label={`Bar chart showing leave days taken per month in ${year}`}
+            >
               {chartData.length === 0 ? (
-                <EmptyState title="No leave data" description="Leave days will appear once requests are approved." className="border-0 bg-transparent h-full" />
+                <EmptyState title="No leave data" description="Leave days will appear once requests are approved." className="h-full border-0 bg-transparent" />
               ) : (
-                <Suspense fallback={<ChartFallback />}>
-                  <SimpleBarChart
-                    data={chartData}
-                    series={[{ key: "days", name: "Days", color: CHART.secondary }]}
-                  />
-                </Suspense>
+                <>
+                  <Suspense fallback={<ChartFallback />}>
+                    <SimpleBarChart
+                      data={chartData}
+                      series={[{ key: "days", name: "Days", color: CHART.secondary }]}
+                    />
+                  </Suspense>
+                  <div className="sr-only">
+                    <table>
+                      <caption>Leave days by month</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Month</th>
+                          <th scope="col">Days</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chartData.map((d) => (
+                          <tr key={d.label}>
+                            <td>{d.label}</td>
+                            <td>{d.days}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </ChartCard>
-            <Card className="shadow-xs">
-              <CardContent className="p-5">
-                <p className="text-sm font-medium">Leave days by type</p>
-                <div className="mt-4">
-                  <DataTable
-                    columns={LEAVE_BY_TYPE_COLUMNS}
-                    rows={q.data.byType}
-                    rowKey={(t) => t.name}
-                    emptyTitle="No leave this year"
-                    compact
-                  />
-                </div>
+            <Card>
+              <CardHeader className="pb-0">
+                <CardTitle as="h2" className="text-sm font-semibold">Leave days by type</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <DataTable
+                  columns={LEAVE_BY_TYPE_COLUMNS}
+                  rows={q.data.byType}
+                  rowKey={(t) => t.name}
+                  emptyTitle="No leave this year"
+                  compact
+                />
               </CardContent>
             </Card>
           </ReportGrid>

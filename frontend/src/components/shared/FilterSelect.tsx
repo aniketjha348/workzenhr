@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { ChevronsUpDown } from "lucide-react";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -32,14 +32,17 @@ export function FilterSelect({
   const labelId = label ? `filter-${uid}` : undefined;
   const triggerId = label ? `${labelId}-trigger` : undefined;
   return (
-    <div className={cn("space-y-1", className)}>
-      {label && <label id={labelId} htmlFor={triggerId} className="text-xs font-medium text-muted-foreground">{label}</label>}
+    <div className={cn("space-y-1.5", className)}>
+      {label && (
+        <Label id={labelId} htmlFor={triggerId} className="text-xs text-muted-foreground">
+          {label}
+        </Label>
+      )}
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger id={triggerId} aria-labelledby={labelId} className="h-9 w-full min-w-32 bg-card">
-          <span className="flex items-center gap-1 truncate">
-            <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+          <SelectValue placeholder={placeholder}>
             {value && value !== "ALL" ? (options.find((o) => o.value === value)?.label ?? value) : placeholder}
-          </span>
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">{placeholder}</SelectItem>

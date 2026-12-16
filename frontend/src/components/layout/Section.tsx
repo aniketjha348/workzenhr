@@ -53,7 +53,7 @@ export function Section({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
             {hasHeading && (
-              <HeadingTag id={headingId} className="text-sm font-semibold break-words">
+              <HeadingTag id={headingId} className="text-base font-semibold tracking-tight break-words">
                 {title}
               </HeadingTag>
             )}

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useEmbeddedSurface } from "@/components/shared/card-context";
 import { cn } from "@/shared/utils/cn";
 
 // ---------- ChartCard ----------
@@ -12,17 +13,43 @@ export interface ChartCardProps {
   action?: ReactNode;
   /** Export affordance rendered beside `action` in the header (A3 slot; E3 fills it). */
   exportSlot?: ReactNode;
+  /** Optional footer rendered below the fixed-height plot box (e.g., long legends). */
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
   height?: number;
+  /** Heading tag used for the card title (default `h3`). */
+  headingLevel?: "h2" | "h3";
+  /** Suppresses outer card border/shadow when inside another card frame. */
+  embedded?: boolean;
+  "aria-label"?: string;
 }
 
-export function ChartCard({ title, subtitle, action, exportSlot, children, className, height = 260 }: ChartCardProps) {
+export function ChartCard({
+  title,
+  subtitle,
+  action,
+  exportSlot,
+  footer,
+  children,
+  className,
+  height = 260,
+  headingLevel = "h3",
+  embedded,
+  "aria-label": ariaLabel,
+}: ChartCardProps) {
+  const inPlacement = useEmbeddedSurface();
+  const isEmbedded = embedded ?? inPlacement;
+  const Heading = headingLevel;
   return (
-    <Card className={cn(className)}>
+    <Card
+      role={ariaLabel ? "region" : undefined}
+      aria-label={ariaLabel}
+      className={cn(isEmbedded && "border-0 bg-transparent shadow-none", className)}
+    >
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold leading-none tracking-tight">{title}</h3>
+          <Heading className="truncate text-sm font-semibold leading-none tracking-tight">{title}</Heading>
           {subtitle && <p className="mt-1.5 truncate text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         {(action || exportSlot) && (
@@ -36,6 +63,7 @@ export function ChartCard({ title, subtitle, action, exportSlot, children, class
         <div style={{ height }} className="mt-1">
           {children}
         </div>
+        {footer && <div className="mt-3">{footer}</div>}
       </CardContent>
     </Card>
   );

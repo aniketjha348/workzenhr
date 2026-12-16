@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import { Button } from "@/components/ui/button";
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Dialog,
   DialogContent,
@@ -202,7 +204,7 @@ describe("Dialog (A2 audit)", () => {
     expect(dialog.getAttribute("data-state")).toBe("open");
 
     const close = screen.getByRole("button", { name: /close/i });
-    expect(close.className).toContain("focus:ring-ring");
+    expect(close.className).toContain("focus-visible:ring-ring");
     const icon = close.querySelector("svg");
     expect(icon).not.toBeNull();
     expect(icon?.getAttribute("aria-hidden")).toBe("true");
@@ -282,5 +284,52 @@ describe("Reduced-motion safety (A2 audit)", () => {
     expect(globalsCss).toContain("@media (prefers-reduced-motion: reduce)");
     expect(globalsCss).toContain("animation-duration: 0.01ms");
     expect(globalsCss).toContain("transition-duration: 0.01ms");
+  });
+});
+
+describe("Checkbox & SearchableSelect (UI audit fixes)", () => {
+  test("Checkbox exposes native checkbox semantics and invokes onCheckedChange", () => {
+    let checked = false;
+    render(
+      <Checkbox
+        aria-label="Accept terms"
+        checked={checked}
+        onCheckedChange={(next) => {
+          checked = next;
+        }}
+      />,
+    );
+    const box = screen.getByRole("checkbox", { name: "Accept terms" });
+    fireEvent.click(box);
+    expect(checked).toBe(true);
+  });
+
+  test("Badge danger variant uses subtle danger surface", () => {
+    expect(badgeVariants({ variant: "danger" })).toContain("bg-danger-subtle");
+    expect(badgeVariants({ variant: "danger" })).toContain("text-danger");
+  });
+
+  test("SearchableSelect wires aria-activedescendant and selects via keyboard", () => {
+    let selected: string | number | (string | number)[] = "";
+    render(
+      <SearchableSelect
+        label="Department"
+        options={[
+          { value: "eng", label: "Engineering" },
+          { value: "ops", label: "People Ops" },
+        ]}
+        value={selected}
+        onChange={(v) => {
+          selected = v;
+        }}
+      />,
+    );
+    const combobox = screen.getByRole("combobox", { name: "Department" });
+    fireEvent.click(combobox);
+    expect(combobox.getAttribute("aria-expanded")).toBe("true");
+    expect(combobox.getAttribute("aria-activedescendant")).toBeTruthy();
+    fireEvent.keyDown(combobox, { key: "ArrowDown" });
+    fireEvent.keyDown(combobox, { key: "Enter" });
+    expect(selected).toBe("ops");
   });
 });

@@ -28,14 +28,14 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     label: "Add employee",
     description: "Create an employee record",
-    to: "/app/employees",
+    to: "/app/employees?action=new",
     icon: UserPlus,
     perm: "employees:write",
   },
   {
     label: "Run payroll",
     description: "Start a payroll run",
-    to: "/app/payroll",
+    to: "/app/payroll?action=new",
     icon: Wallet,
     perm: "payroll:process",
     feature: "payroll",
@@ -50,7 +50,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     label: "Add candidate",
     description: "Create a recruitment pipeline entry",
-    to: "/app/recruitment",
+    to: "/app/recruitment?action=new",
     icon: UserRoundPlus,
     perm: "recruitment:write",
     feature: "recruitment",
@@ -58,7 +58,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     label: "Request leave",
     description: "Apply for time off",
-    to: "/app/leave",
+    to: "/app/leave?action=new",
     icon: CalendarPlus,
   },
 ];

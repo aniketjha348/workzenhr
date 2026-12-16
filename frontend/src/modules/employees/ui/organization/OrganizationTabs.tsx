@@ -6,6 +6,7 @@
 
 import { useMemo, useState } from "react";
 import { Building2, LayoutGrid, ListTree, MapPin, Plus, Users } from "lucide-react";
+import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -78,8 +79,17 @@ export function OrganizationTabs({
         } as Column<GradeDTO>]
       : []),
   ], [canWrite, onEditGrade, onDeleteGrade]);
+  const [tabParam, setTabParam] = useUrlString("tab", "departments");
+  const validTabs = useMemo(
+    () =>
+      canReadEmployees !== false
+        ? ["departments", "designations", "grades", "teams", "locations", "custom-fields", "chart"]
+        : ["departments", "designations", "grades", "teams", "locations", "chart"],
+    [canReadEmployees],
+  );
+  const activeTab = validTabs.includes(tabParam) ? tabParam : "departments";
   return (
-    <Tabs defaultValue="departments">
+    <Tabs value={activeTab} onValueChange={setTabParam}>
       <TabsList>
         <TabsTrigger value="departments">Departments</TabsTrigger>
         <TabsTrigger value="designations">Designations</TabsTrigger>

@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogIn, LogOut } from "lucide-react";
 import { toast } from "sonner";
+import { MutButton } from "@/components/shared/MutButton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
@@ -43,10 +43,10 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
     : 0;
 
   return (
-    <Card className="shadow-xs lg:col-span-3">
+    <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="text-sm font-medium">Today at work</CardTitle>
+          <CardTitle as="h2" className="text-sm font-semibold">Today at work</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">{fmtDate(todayStr())}</p>
         </div>
         {record && <StatusBadge value={record.status} />}
@@ -55,9 +55,9 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
         {!record ? (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">No check-in recorded today.</p>
-            <Button size="lg" className="h-11 px-6 text-sm" disabled={mutation.isPending} onClick={() => mutation.mutate("check-in")}>
-              <LogIn className="mr-2 h-4 w-4" /> Check in
-            </Button>
+            <MutButton size="lg" className="h-11 px-6 text-sm" loading={mutation.isPending} onClick={() => mutation.mutate("check-in")}>
+              <LogIn className="mr-2 h-4 w-4" aria-hidden="true" /> Check in
+            </MutButton>
           </div>
         ) : record.checkIn && !record.checkOut ? (
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -65,9 +65,9 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               <p className="text-xs text-muted-foreground">Checked in at {fmtTime(record.checkIn)} · working</p>
               <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">{fmtMinutes(elapsedMinutes)}</p>
             </div>
-            <Button size="lg" variant="outline" className="h-11 px-6 text-sm" disabled={mutation.isPending} onClick={() => mutation.mutate("check-out")}>
-              <LogOut className="mr-2 h-4 w-4" /> Check out
-            </Button>
+            <MutButton size="lg" variant="outline" className="h-11 px-6 text-sm" loading={mutation.isPending} onClick={() => mutation.mutate("check-out")}>
+              <LogOut className="mr-2 h-4 w-4" aria-hidden="true" /> Check out
+            </MutButton>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -80,7 +80,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               <p>Out {fmtTime(record.checkOut)}</p>
             </div>
             <div className="flex flex-col gap-1 text-xs">
-              {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning">Late by {record.lateMinutes}m</span>}
+              {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning-foreground dark:text-warning">Late by {record.lateMinutes}m</span>}
               {record.overtimeMinutes > 0 && <span className="rounded-full bg-success-subtle px-2 py-0.5 font-medium text-success">Overtime {record.overtimeMinutes}m</span>}
             </div>
           </div>

@@ -13,6 +13,7 @@ import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { AppErrorBoundary, ErrorFallback } from "@/components/shared/ErrorPages";
+import { FormDialog } from "@/components/shared/FormDialog";
 
 describe("Alert (A6 audit)", () => {
   test("destructive variant renders title/description in an assertive alert region", () => {
@@ -46,6 +47,58 @@ describe("Alert (A6 audit)", () => {
       </Alert>,
     );
     expect(screen.getByRole("alert")).not.toBeNull();
+  });
+
+  test("semantic variants (success/warning/info) use subtle token surfaces", () => {
+    const { rerender } = render(
+      <Alert variant="success">
+        <AlertTitle>Saved</AlertTitle>
+      </Alert>,
+    );
+    expect(screen.getByRole("status").className).toContain("bg-success-subtle");
+    rerender(
+      <Alert variant="warning">
+        <AlertTitle>Heads up</AlertTitle>
+      </Alert>,
+    );
+    expect(screen.getByRole("status").className).toContain("bg-warning-subtle");
+    rerender(
+      <Alert variant="info">
+        <AlertTitle>FYI</AlertTitle>
+      </Alert>,
+    );
+    expect(screen.getByRole("status").className).toContain("bg-info-subtle");
+  });
+});
+
+describe("FormDialog dirty-discard single focus-trap (UI audit fix)", () => {
+  test("dirty close confirms inline inside the same single dialog without mounting a second AlertDialog", () => {
+    let open = true;
+    render(
+      <FormDialog
+        open={open}
+        onOpenChange={(next) => {
+          open = next;
+        }}
+        dirty
+        title="Edit employee"
+      >
+        <p>Form fields</p>
+      </FormDialog>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // Only one modal dialog is mounted, showing inline discard confirmation.
+    expect(screen.getAllByRole("dialog").length).toBe(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByText("Discard unsaved changes?")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByText("Discard unsaved changes?")).toBeNull();
+    expect(open).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(open).toBe(false);
   });
 });
 

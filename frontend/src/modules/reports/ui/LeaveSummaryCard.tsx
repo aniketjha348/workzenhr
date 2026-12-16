@@ -2,6 +2,7 @@
 
 // Dashboard — leave summary card, split from DashboardPage.tsx.
 import { Suspense } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { navigate } from "@/components/layout/router.client";
 import { CHART } from "@/shared/utils/format";
@@ -16,16 +17,16 @@ export function LeaveSummaryCard({ requests, canViewLeave }: { requests: LeaveRe
     ? entries.map((e, i) => ({ ...e, color: CHART.series[i % CHART.series.length] }))
     : [{ name: "No pending requests", value: 1, color: CHART.muted }];
   return (
-    <Card className="shadow-xs">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="text-sm font-semibold">Leave summary</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">Pending requests by type</p>
+          <CardTitle className="text-sm font-semibold">Pending leave breakdown</CardTitle>
+          <p className="mt-1 text-xs text-muted-foreground">Queued requests by type</p>
         </div>
         {canViewLeave && (
-          <button onClick={() => navigate("/app/leave")} className="text-xs font-medium text-primary hover:underline">
+          <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/leave")}>
             View details
-          </button>
+          </Button>
         )}
       </CardHeader>
       <CardContent>

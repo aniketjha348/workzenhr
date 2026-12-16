@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { Link } from "@/components/layout/router.client";
 import { Button } from "@/components/ui/button";
 import { hasPerm } from "@/shared/permissions/permissions";
 import type { WidgetGridConfig } from "@/lib/widgets/types";
@@ -22,6 +23,7 @@ import {
   hasWidgetState,
   type WidgetStateProps,
 } from "./widget-shell";
+import { safeWidgetHref } from "./widget-utils";
 
 export interface QuickAction {
   id?: string;
@@ -67,8 +69,17 @@ export function QuickActionsWidget({
   const visible = actions.filter(
     (a) => !a.permission || hasPerm(permissions, a.permission),
   );
+  const filteredOutByPermission =
+    actions.length > 0 && visible.length === 0 && empty !== true;
   const isEmpty = empty === true || visible.length === 0;
   const showState = hasWidgetState({ loading, error, empty: isEmpty });
+  const resolvedEmptyTitle =
+    emptyTitle ?? (filteredOutByPermission ? "No permitted actions" : undefined);
+  const resolvedEmptyDescription =
+    emptyDescription ??
+    (filteredOutByPermission
+      ? "Contact your administrator if you need access to these quick actions."
+      : undefined);
 
   return (
     <WidgetShell
@@ -88,8 +99,8 @@ export function QuickActionsWidget({
           error={error}
           onRetry={onRetry}
           empty={isEmpty}
-          emptyTitle={emptyTitle}
-          emptyDescription={emptyDescription}
+          emptyTitle={resolvedEmptyTitle}
+          emptyDescription={resolvedEmptyDescription}
         />
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -102,12 +113,19 @@ export function QuickActionsWidget({
               </>
             );
             const key = item.id ?? `${index}-${item.label}`;
-            if (item.href && !item.disabled) {
+            const href = safeWidgetHref(item.href);
+            if (href && !item.disabled) {
               return (
                 <Button key={key} asChild variant="outline">
-                  <a href={item.href} onClick={item.onSelect}>
-                    {content}
-                  </a>
+                  {href.startsWith("/") ? (
+                    <Link to={href} onClick={item.onSelect}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <a href={href} target="_blank" rel="noopener noreferrer" onClick={item.onSelect}>
+                      {content}
+                    </a>
+                  )}
                 </Button>
               );
             }

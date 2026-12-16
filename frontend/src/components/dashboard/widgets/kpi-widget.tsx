@@ -15,7 +15,9 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { useEmbeddedSurface } from "@/components/shared/card-context";
 import { KPICard } from "@/components/shared/KPICard";
+import { cn } from "@/shared/utils/cn";
 import type { WidgetGridConfig } from "@/lib/widgets/types";
 
 import {
@@ -68,6 +70,7 @@ export function KPIWidget({
   gridConfig,
   className,
 }: KPIWidgetProps) {
+  const isEmbedded = useEmbeddedSurface();
   const isEmpty = empty === true || value === undefined || value === null;
   const showState = hasWidgetState({ loading, error, empty: isEmpty });
 
@@ -77,7 +80,7 @@ export function KPIWidget({
         title={title}
         icon={icon}
         gridConfig={gridConfig}
-        fallbackMinRows={3}
+        fallbackMinRows={2}
         className={className}
       >
         <WidgetStateView
@@ -107,7 +110,10 @@ export function KPIWidget({
   if (formatted === "—") notes.push("Value unavailable");
 
   return (
-    <div style={{ minHeight: widgetMinHeight(gridConfig, 3) }} className={className}>
+    <div
+      style={isEmbedded ? undefined : { minHeight: widgetMinHeight(gridConfig, 2) }}
+      className={cn(isEmbedded && "h-full", className)}
+    >
       <KPICard
         label={title}
         value={formatted}
@@ -116,7 +122,7 @@ export function KPIWidget({
         trend={effectiveTrend}
         trendLabel={trendLabel}
         onClick={onSelect}
-        footer={notes.length > 0 ? <span>{notes.join(" · ")}</span> : undefined}
+        footer={notes.length > 0 ? <span>{notes.join(", ")}</span> : undefined}
         className="h-full"
       />
     </div>

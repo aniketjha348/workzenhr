@@ -2,6 +2,7 @@
 
 // Dashboard — recent activity + recruitment snapshot, split from DashboardPage.tsx.
 import { Briefcase, Users, Video } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { navigate } from "@/components/layout/router.client";
 import { timeAgo } from "@/shared/utils/format";
@@ -20,8 +21,8 @@ function SnapshotStat({ icon: Icon, label, value }: { icon: typeof Briefcase; la
 export function DashboardActivity({ data, canViewRecruitment }: { data: OverviewDTO; canViewRecruitment: boolean }) {
   const items = data.recentActivities.slice(0, 8);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="shadow-xs">
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
           <CardTitle className="text-sm font-semibold">Recent activity</CardTitle>
           {items.length > 0 && (
@@ -54,13 +55,13 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
         </CardContent>
       </Card>
 
-      <Card className="shadow-xs">
+      <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
           <CardTitle className="text-sm font-semibold">Recruitment snapshot</CardTitle>
           {canViewRecruitment && (
-            <button onClick={() => navigate("/app/recruitment")} className="text-xs font-medium text-primary hover:underline">
+            <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/recruitment")}>
               Open recruitment
-            </button>
+            </Button>
           )}
         </CardHeader>
         <CardContent>
@@ -71,7 +72,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
               <SnapshotStat icon={Video} label="Interviews this week" value={data.recruitmentSnapshot.interviewsThisWeek} />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Recruitment data requires recruitment:read permission.</p>
+            <p className="text-sm text-muted-foreground">Available to roles with hiring access (<code className="text-xs">recruitment:read</code>).</p>
           )}
         </CardContent>
       </Card>

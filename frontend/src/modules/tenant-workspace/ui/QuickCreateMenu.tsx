@@ -46,7 +46,7 @@ export function QuickCreateMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
           Quick create
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

@@ -16,6 +16,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { Link } from "@/components/layout/router.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useNotificationStream, type EventSourceFactory } from "@/hooks/use-notification-stream";
@@ -29,6 +30,7 @@ import {
   hasWidgetState,
   type WidgetStateProps,
 } from "./widget-shell";
+import { safeWidgetHref } from "./widget-utils";
 
 export interface ActivityFeedItem {
   id?: string;
@@ -213,19 +215,35 @@ export function ActivityFeedWidget({
               </>
             );
             const key = item.id ?? `${index}-${item.title}`;
+            const href = safeWidgetHref(item.href);
             return (
               <li key={key}>
-                {item.href ? (
-                  <a
-                    href={item.href}
-                    aria-label={item.title}
-                    className={cn(
-                      "hover:bg-muted/60 flex items-center gap-2 rounded-md px-2 py-2",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    )}
-                  >
-                    {row}
-                  </a>
+                {href ? (
+                  href.startsWith("/") ? (
+                    <Link
+                      to={href}
+                      aria-label={item.title}
+                      className={cn(
+                        "hover:bg-muted/60 flex items-center gap-2 rounded-md px-2 py-2",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      )}
+                    >
+                      {row}
+                    </Link>
+                  ) : (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={item.title}
+                      className={cn(
+                        "hover:bg-muted/60 flex items-center gap-2 rounded-md px-2 py-2",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      )}
+                    >
+                      {row}
+                    </a>
+                  )
                 ) : (
                   <div className="flex items-center gap-2 px-2 py-2">{row}</div>
                 )}

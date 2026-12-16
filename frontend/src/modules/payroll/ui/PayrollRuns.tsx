@@ -9,6 +9,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
+import { navigate, useRoute } from "@/components/layout/router.client";
+import { buildQueryString } from "@/shared/utils/use-url-state.client";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -73,8 +75,20 @@ export function RunsTab() {
   const qc = useQueryClient();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const route = useRoute();
   const [newOpen, setNewOpen] = useState(false);
   const [cancelling, setCancelling] = useState<PayrollRunDTO | null>(null);
+  const actionParam = route.query.action;
+  const effectiveNewOpen = newOpen || (canProcess && actionParam === "new");
+  const handleNewOpenChange = useCallback(
+    (next: boolean) => {
+      setNewOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query],
+  );
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["payroll", "runs"],
@@ -101,7 +115,7 @@ export function RunsTab() {
       }),
     onSuccess: (res: PayrollRunDTO) => {
       toast.success(`Draft run created for ${periodLabel(res.periodMonth, res.periodYear)}.`);
-      setNewOpen(false);
+      handleNewOpenChange(false);
       invalidate();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -193,7 +207,7 @@ export function RunsTab() {
         emptyDescription={canProcess ? "Create the first run to generate payslips for a period." : "Runs appear once payroll processing starts."}
       />
 
-      <NewRunDialog open={newOpen} onOpenChange={setNewOpen} loading={create.isPending} onCreate={(m, y, lop, payGroupId, runType, manualSettlementLines) => create.mutate({ month: m, year: y, employeeLopDays: lop, payGroupId, runType, manualSettlementLines })} />
+      <NewRunDialog open={effectiveNewOpen} onOpenChange={handleNewOpenChange} loading={create.isPending} onCreate={(m, y, lop, payGroupId, runType, manualSettlementLines) => create.mutate({ month: m, year: y, employeeLopDays: lop, payGroupId, runType, manualSettlementLines })} />
     </div>
   );
 }

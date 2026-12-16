@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OrganizationForm } from "./settings-types";
 
-// Dark surface the app's `.dark` card sits on (tokens.css --card dark).
-const NEAR_BLACK = "#0b0b0b";
+// Dark surface the app's `.dark` card sits on (tokens.css --card dark ≈ #121519).
+const DARK_CARD_SURFACE = "#121519";
 
 function AaCheck({ label, ratio }: { label: string; ratio: number | null }) {
   if (ratio === null) {
@@ -60,7 +60,7 @@ export function BrandingSection({
   const darkVariant = brandOnDark(effectiveColor || "#059669");
   const derived = lightVariant ? deriveThemeColors(effectiveColor || "#059669") : null;
   const lightRatio = lightVariant ? contrastRatio(lightVariant, "#ffffff") : null;
-  const darkRatio = darkVariant ? contrastRatio(darkVariant, NEAR_BLACK) : null;
+  const darkRatio = darkVariant ? contrastRatio(darkVariant, DARK_CARD_SURFACE) : null;
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
@@ -133,7 +133,7 @@ export function BrandingSection({
         <p className="mb-2 text-xs font-semibold">What will be applied</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 rounded-md border bg-card p-3">
-            <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Light theme</p>
+            <p className="text-xs font-medium text-muted-foreground">Light theme</p>
             <div className="flex items-center gap-2">
               <span
                 aria-hidden
@@ -147,7 +147,7 @@ export function BrandingSection({
             <AaCheck label="On white" ratio={lightRatio} />
           </div>
           <div className="space-y-1.5 rounded-md border bg-neutral-900 p-3">
-            <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-neutral-400">Dark theme</p>
+            <p className="text-xs font-medium text-neutral-400">Dark theme</p>
             <div className="flex items-center gap-2">
               <span
                 aria-hidden
@@ -158,7 +158,7 @@ export function BrandingSection({
               </span>
               <code className="font-mono text-xs text-neutral-400">{darkVariant ?? effectiveColor}</code>
             </div>
-            <AaCheck label="On near-black" ratio={darkRatio} />
+            <AaCheck label="On dark card" ratio={darkRatio} />
           </div>
         </div>
         {derived && (

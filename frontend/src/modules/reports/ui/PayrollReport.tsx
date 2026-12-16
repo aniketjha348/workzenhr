@@ -13,9 +13,10 @@ import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
+import { Segmented } from "@/components/shared/SegmentedTabs";
 import { StatCard } from "@/components/shared/StatCard";
 import { Label } from "@/components/ui/label";
-import { ChartFallback, ExportButton, SimpleLineChart, shortMonth } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, ExportButton, SimpleLineChart, shortMonth } from "./ReportsShared";
 
 const PAYROLL_BY_MONTH_COLUMNS: Column<PayrollReport["byMonth"][number]>[] = [
   { key: "month", header: "Month", render: (m) => <span className="font-medium">{shortMonth(m.month)}</span> },
@@ -43,19 +44,12 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1.5">
           <Label id="payroll-report-year-label" className="text-xs text-muted-foreground">Year</Label>
-          <div role="group" aria-labelledby="payroll-report-year-label" className="flex min-h-9 h-auto items-center gap-1 rounded-lg bg-muted p-[3px]">
-            {[currentYear, currentYear - 1].map((y) => (
-              <button
-                key={y}
-                aria-pressed={year === String(y)} onClick={() => onYearChange(String(y))}
-                className={`h-full rounded-md px-3 text-sm font-medium transition-colors ${
-                  year === String(y) ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {y}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            aria-labelledby="payroll-report-year-label"
+            value={year}
+            onChange={onYearChange}
+            options={[currentYear, currentYear - 1, currentYear - 2].map((y) => ({ value: String(y), label: String(y) }))}
+          />
         </div>
         <ExportButton url={`/api/v1/tenant/reports/payroll?format=csv&year=${year}`} filename="payroll-report.csv" />
       </div>
@@ -63,7 +57,10 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
       {q.error ? (
         <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <KpiSkeleton count={4} />
+        <div className="space-y-6">
+          <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
+          <BarsSkeleton />
+        </div>
       ) : q.data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -72,16 +69,20 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
             <StatCard label="Payroll runs" value={q.data.summary.runs} icon={CalendarCheck} iconClassName="text-primary" />
             <StatCard
               label="Gross vs net"
-              value={`${inr(q.data.byMonth.reduce((s, m) => s + m.gross, 0), { compact: true })} / ${inr(
-                q.data.byMonth.reduce((s, m) => s + m.net, 0),
-                { compact: true }
-              )}`}
+              value={inr(q.data.byMonth.reduce((s, m) => s + m.gross, 0), { compact: true })}
+              hint={`Net ${inr(q.data.byMonth.reduce((s, m) => s + m.net, 0), { compact: true })}`}
               icon={TrendingUp}
               iconClassName="text-warning"
             />
           </div>
 
-          <ChartCard title="Net payout trend" subtitle={`Net disbursed per processed month · ${year}`} height={240}>
+          <ChartCard
+            title="Net payout trend"
+            headingLevel="h2"
+            subtitle={`Net disbursed per processed month · ${year}`}
+            height={240}
+            aria-label={`Line chart showing net payout trend across processed months in ${year}`}
+          >
             {chartData.length === 0 ? (
               <EmptyState title="No payroll data" description="Net payouts will appear once payroll runs are processed." className="border-0 bg-transparent h-full" />
             ) : (
