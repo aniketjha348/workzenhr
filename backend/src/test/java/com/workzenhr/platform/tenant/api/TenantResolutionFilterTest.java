@@ -1,5 +1,6 @@
 package com.workzenhr.platform.tenant.api;
 
+import com.workzenhr.platform.tenant.HttpRequestScope;
 import com.workzenhr.platform.tenant.TenantContext;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import com.workzenhr.platform.tenant.TenantNotResolvedException;
@@ -59,6 +60,7 @@ class TenantResolutionFilterTest {
         assertTrue(chainCalled.get());
         assertEquals(Optional.of(ACME), seenDuringChain.get());
         assertTrue(TenantContextHolder.get().isEmpty(), "holder must be cleared after the request");
+        assertTrue(!HttpRequestScope.isActive(), "request scope must be cleared after the request");
     }
 
     @Test
@@ -89,5 +91,6 @@ class TenantResolutionFilterTest {
                         new MockHttpServletResponse(), failingChain));
 
         assertTrue(TenantContextHolder.get().isEmpty(), "holder must be cleared even on chain exception");
+        assertTrue(!HttpRequestScope.isActive(), "request scope must be cleared even on chain exception");
     }
 }

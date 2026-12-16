@@ -1,5 +1,6 @@
 package com.workzenhr.platform.tenant.api;
 
+import com.workzenhr.platform.tenant.HttpRequestScope;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import com.workzenhr.platform.tenant.TenantNotResolvedException;
 import com.workzenhr.platform.tenant.TenantResolver;
@@ -52,6 +53,7 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         boolean trustedUnscoped = isDeferredResolutionPath(request);
+        HttpRequestScope.enter();
         try {
             try {
                 TenantContextHolder.set(resolver.resolve(request.getServerName()));
@@ -68,6 +70,7 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
                 TrustedUnscopedRequest.exit();
             }
             TenantContextHolder.clear();
+            HttpRequestScope.exit();
         }
     }
 

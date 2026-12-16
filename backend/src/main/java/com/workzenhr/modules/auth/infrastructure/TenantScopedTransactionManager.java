@@ -4,6 +4,7 @@ import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.SessionContextHolder;
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.platform.tenant.MachineTenantContextHolder;
+import com.workzenhr.platform.tenant.HttpRequestScope;
 import com.workzenhr.platform.tenant.TenantContext;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import com.workzenhr.platform.tenant.TrustedUnscopedRequest;
@@ -14,7 +15,6 @@ import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * Transaction manager that binds the server-derived tenant scope into the
@@ -124,7 +124,7 @@ public class TenantScopedTransactionManager extends JpaTransactionManager {
         // RLS inside the request (after resolving a credential) are exempt.
         // Non-request work (schedulers, workers, tests) keeps the platform
         // binding by design.
-        if (RequestContextHolder.getRequestAttributes() != null && !TrustedUnscopedRequest.isActive()) {
+        if (HttpRequestScope.isActive() && !TrustedUnscopedRequest.isActive()) {
             throw new IllegalStateException(
                     "Unscoped HTTP transaction: no session, host tenant or machine tenant is bound");
         }
