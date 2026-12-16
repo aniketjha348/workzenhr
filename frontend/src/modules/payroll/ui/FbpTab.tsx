@@ -309,7 +309,7 @@ export function FbpTab() {
           isFbpPlanActive(p) ? (
             <Badge variant="outline" className="bg-success-subtle text-success dark:bg-success-subtle dark:text-success">Active</Badge>
           ) : (
-            <Badge variant="outline" className="bg-neutral-subtle text-muted-foreground dark:bg-neutral-subtle dark:text-neutral-foreground">Inactive</Badge>
+            <Badge variant="outline" className="bg-neutral-subtle text-muted-foreground dark:bg-neutral-subtle dark:text-muted-foreground">Inactive</Badge>
           ),
       },
       {

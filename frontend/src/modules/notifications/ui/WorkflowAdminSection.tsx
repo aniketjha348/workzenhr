@@ -186,7 +186,7 @@ const EXECUTION_STYLES: Record<string, string> = {
   ACTIONS_DONE: "bg-success-subtle text-success border-success/25",
   PARTIAL_FAILURE: "bg-danger-subtle text-danger border-danger/25",
   SKIPPED_NO_MATCH: "bg-warning-subtle text-warning border-warning/30",
-  EVALUATED: "bg-neutral-subtle text-neutral-foreground border-border dark:bg-neutral-subtle dark:text-neutral-foreground dark:border-border",
+  EVALUATED: "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-muted-foreground dark:border-border",
 };
 
 const EXECUTION_STATUS_OPTIONS = ["EVALUATED", "SKIPPED_NO_MATCH", "ACTIONS_DONE", "PARTIAL_FAILURE"] as const;
@@ -199,7 +199,7 @@ function ExecutionStatusBadge({ status }: { status: string }) {
       variant="outline"
       className={cn(
         "font-medium",
-        EXECUTION_STYLES[status] ?? "bg-neutral-subtle text-neutral-foreground border-border dark:bg-neutral-subtle dark:text-neutral-foreground dark:border-border"
+        EXECUTION_STYLES[status] ?? "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-muted-foreground dark:border-border"
       )}
     >
       {statusLabel(status)}

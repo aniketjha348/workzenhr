@@ -180,7 +180,7 @@ function ActiveBadge({ active }: { active: boolean }) {
       className={
         active
           ? "bg-success-subtle text-success border-success/25"
-          : "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-neutral-foreground dark:border-border"
+          : "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-muted-foreground dark:border-border"
       }
     >
       {active ? "Active" : "Inactive"}

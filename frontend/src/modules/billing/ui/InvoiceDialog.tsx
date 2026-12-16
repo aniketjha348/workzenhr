@@ -73,7 +73,7 @@ export function InvoiceDialog({
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="print-root rounded-lg border bg-white p-6 text-neutral-foreground">
+          <div className="print-root rounded-lg border bg-white p-6 text-foreground">
             {/* Letterhead */}
             <div className="flex items-start justify-between border-b pb-4">
               <div className="flex items-center gap-2.5">

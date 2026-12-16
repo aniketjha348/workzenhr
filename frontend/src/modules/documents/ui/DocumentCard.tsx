@@ -138,7 +138,7 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
 function visibilityClass(visibility: string): string {
   switch (visibility) {
     case "ALL":
-      return "border-border bg-neutral-subtle text-neutral-foreground dark:border-border dark:bg-neutral-subtle dark:text-neutral-foreground";
+      return "border-border bg-neutral-subtle text-muted-foreground dark:border-border dark:bg-neutral-subtle dark:text-muted-foreground";
     case "HR":
       return "border-success/25 bg-success-subtle text-success dark:border-success/25 dark:bg-success-subtle dark:text-success";
     case "PAYROLL":
