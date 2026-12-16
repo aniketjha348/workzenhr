@@ -6,6 +6,7 @@ import { SITE_URL } from "@/config/app";
 // indexable documents, so keep them out of crawler discovery.
 const PRIVATE_AND_SPA_PATHS = [
   "/api/",
+  "/spa",
   "/admin",
   "/app",
   "/login",
