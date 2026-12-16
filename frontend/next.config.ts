@@ -124,9 +124,11 @@ const nextConfig: NextConfig = {
             },
           ]
         : [],
-      // SPA entry parity with path-based hosts: any non-API, non-asset path
-      // serves the single app route, so acme.example.com/login or
-      // platform.example.com/tenants work without a hash.
+      // SPA entry parity with path-based hosts: any known client-app path
+      // serves the internal /spa route while the browser URL remains the
+      // original path, so acme.example.com/login or
+      // platform.example.com/tenants work without a hash. The marketing
+      // homepage remains a separate server-rendered filesystem route.
       //
       // afterFiles (not the plain-array beforeFiles form): filesystem
       // routes and public files must resolve FIRST — sitemap.xml,
