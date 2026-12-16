@@ -19,7 +19,7 @@ import {
 export const metadata: Metadata = {
   title: "WorkZen HR — HRMS Software in India | Payroll, Attendance & Leave",
   description:
-    "Manage employee records, attendance, leave, Indian payroll, recruitment and performance in one HRMS. Start with WorkZen HR's free plan for up to 10 employees.",
+    "Manage employee records, attendance, leave, Indian payroll, recruitment and performance in one cloud-based HRMS for Indian teams.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "WorkZen HR — HRMS Software in India",
@@ -94,6 +94,7 @@ async function getPlans(): Promise<MarketingPlan[]> {
 
 export default async function Home() {
   const plans = await getPlans();
+  const starterPlan = plans.find((plan) => plan.key === "starter");
 
   return (
     <LandingShell>
@@ -129,7 +130,10 @@ export default async function Home() {
               </a>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Free Starter plan for up to 10 employees. See the <a className="underline underline-offset-4" href="/pricing">plans and pricing</a>.
+              {starterPlan && starterPlan.pricing.perSeatMonthlyPaise === 0
+                ? "Free Starter plan for up to " + starterPlan.pricing.maxSeats + " employees. "
+                : "Compare the available Starter and paid plans. "}
+              See the <a className="underline underline-offset-4" href="/pricing">plans and pricing</a>.
             </p>
           </div>
         </section>
