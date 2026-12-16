@@ -19,7 +19,7 @@ import {
   PageWrap,
 } from "@/modules/marketing/ui/landing/LandingSections";
 
-export const metadata: Metadata = {
+const marketingMetadata: Metadata = {
   title: "WorkZen HR — HRMS Software in India | Payroll, Attendance & Leave",
   description:
     "Manage employee records, attendance, leave, Indian payroll, recruitment and performance in one HRMS. Start with WorkZen HR's free plan for up to 10 employees.",
@@ -34,6 +34,27 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const requestHeaders = await headers();
+  const host =
+    requestHeaders.get("x-forwarded-host") ??
+    requestHeaders.get("host") ??
+    "";
+  const topology = parseHostTopology(host, process.env.NEXT_PUBLIC_BASE_DOMAIN);
+
+  // Workspace and operator hosts are application surfaces, not public
+  // marketing documents. Prevent a canonical marketing URL from leaking
+  // onto tenant/platform workspaces.
+  if (topology.surface !== "marketing") {
+    return {
+      title: "WorkZen HR Workspace",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  return marketingMetadata;
+}
 
 const MODULES = [
   {
