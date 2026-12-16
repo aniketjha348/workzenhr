@@ -120,7 +120,7 @@ export default async function Home() {
                 href="/signup"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
-                Start free
+                {starterPlan && starterPlan.pricing.perSeatMonthlyPaise === 0 ? "Start free" : "Get started"}
               </a>
               <a
                 href="/demo"
@@ -210,7 +210,7 @@ export default async function Home() {
         <LandingSection
           id="pricing"
           title="Straightforward HRMS pricing"
-          intro="Start with the free Starter plan and compare paid plans as your organisation's needs grow. Prices are shown in INR per employee per month, before applicable taxes."
+          intro="Compare the Starter and paid plans as your organisation's needs grow. Prices are shown in INR per employee per month, before applicable taxes."
         >
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {plans.map((plan) => {
