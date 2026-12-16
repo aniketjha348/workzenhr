@@ -262,7 +262,7 @@ function StatutoryCard({ title, enabled, children }: { title: string; enabled: b
     <div className="rounded-lg border bg-card p-4">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-semibold">{title}</p>
-        <Badge variant="outline" className={enabled ? "bg-success-subtle text-success dark:bg-success-subtle dark:text-success" : "bg-neutral-subtle text-muted-foreground dark:bg-neutral-subtle dark:text-neutral-foreground"}>
+        <Badge variant="outline" className={enabled ? "bg-success-subtle text-success dark:bg-success-subtle dark:text-success" : "bg-neutral-subtle text-muted-foreground dark:bg-neutral-subtle dark:text-muted-foreground"}>
           {enabled ? "Enabled" : "Disabled"}
         </Badge>
       </div>

@@ -35,7 +35,7 @@ export const KIND_META: Record<string, { label: string; className: string }> = {
   },
   CUSTOM: {
     label: "Custom",
-    className: "bg-neutral-subtle text-neutral-foreground border-border",
+    className: "bg-neutral-subtle text-muted-foreground border-border",
   },
 };
 

@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/shared/utils/cn";
 
-const CLOSED_STYLE = "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-neutral-foreground dark:border-border";
+const CLOSED_STYLE = "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-muted-foreground dark:border-border";
 
 /** "Closes in 2d" / "Closes in 5h" / "Closes in 20m" style countdown label. */
 function closesInLabel(closesAt: string, nowMs: number): string {

@@ -84,7 +84,7 @@ export const STATUS_TONES = {
   warning: "bg-warning-subtle text-warning border-warning/30",
   info: "bg-info-subtle text-info border-info/25",
   danger: "bg-danger-subtle text-danger border-danger/25",
-  neutral: "bg-neutral-subtle text-neutral-foreground border-border",
+  neutral: "bg-neutral-subtle text-muted-foreground border-border",
 } as const;
 
 export type StatusTone = keyof typeof STATUS_TONES;

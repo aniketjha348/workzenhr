@@ -13,7 +13,7 @@ export function LetterKindBadge({ kind }: { kind: string }) {
       className={cn(
         "font-medium",
         KIND_META[kind]?.className ??
-          "bg-neutral-subtle text-neutral-foreground border-border dark:bg-neutral-subtle dark:text-neutral-foreground dark:border-border"
+          "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-muted-foreground dark:border-border"
       )}
     >
       {kindLabel(kind)}

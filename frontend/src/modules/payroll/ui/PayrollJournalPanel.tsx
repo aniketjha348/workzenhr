@@ -424,7 +424,7 @@ export function PayrollJournalPanel({
                   </Badge>
                 )}
                 {journalIsReversal && (
-                  <Badge variant="outline" className="bg-neutral-subtle text-neutral-foreground dark:bg-neutral-subtle dark:text-neutral-foreground">
+                  <Badge variant="outline" className="bg-neutral-subtle text-muted-foreground dark:bg-neutral-subtle dark:text-muted-foreground">
                     Reversal
                   </Badge>
                 )}

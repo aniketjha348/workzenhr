@@ -5,7 +5,7 @@ import { statusLabel } from "@/shared/utils/format";
 import { Badge } from "@/components/ui/badge";
 
 const PRIORITY_CLASSES: Record<string, string> = {
-  LOW: "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-neutral-foreground dark:border-border",
+  LOW: "bg-neutral-subtle text-muted-foreground border-border dark:bg-neutral-subtle dark:text-muted-foreground dark:border-border",
   NORMAL: "bg-info-subtle text-info border-info/25",
   HIGH: "bg-danger-subtle text-danger border-danger/25",
 };
