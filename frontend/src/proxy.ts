@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 
 // The apex marketing homepage is a server-rendered document. Tenant,
