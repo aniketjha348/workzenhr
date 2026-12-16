@@ -41,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     requestHeaders.get("x-forwarded-host") ??
     requestHeaders.get("host") ??
     "";
-  const topology = parseHostTopology(host, process.env.NEXT_PUBLIC_BASE_DOMAIN);
+  const topology = parseHostTopology(host, (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.in"));
 
   // Workspace and operator hosts are application surfaces, not public
   // marketing documents. Prevent a canonical marketing URL from leaking
@@ -125,7 +125,7 @@ export default async function Home() {
     requestHeaders.get("x-forwarded-host") ??
     requestHeaders.get("host") ??
     "";
-  const topology = parseHostTopology(host, process.env.NEXT_PUBLIC_BASE_DOMAIN);
+  const topology = parseHostTopology(host, (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.in"));
 
   if (topology.surface !== "marketing") {
     return <AppRoot />;
