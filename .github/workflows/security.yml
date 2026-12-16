@@ -77,7 +77,7 @@ jobs:
             -DnvdApiKey="$NVD_API_KEY"
       - name: Upload report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dependency-check-report
           path: backend/target/dependency-check-report.*
@@ -102,7 +102,7 @@ jobs:
         run: bun audit --json --audit-level=high > audit.json; rc=$?; cat audit.json; exit $rc
       - name: Upload audit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bun-audit
           path: frontend/audit.json
@@ -141,7 +141,7 @@ jobs:
           output: ${{ matrix.image }}-sbom.cdx.json
       - name: Upload SBOM
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.image }}-sbom
           path: ${{ matrix.image }}-sbom.cdx.json
