@@ -12,6 +12,8 @@ import com.workzenhr.modules.payroll.domain.Payslip;
 public interface PayslipRepository extends JpaRepository<Payslip, String> {
 
     List<Payslip> findByTenantIdAndPayrollRunId(String tenantId, String payrollRunId);
+    /** Batch YTD preload: all payslips of the given (earlier PAID) runs for one tenant. */
+    List<Payslip> findByTenantIdAndPayrollRunIdIn(String tenantId, java.util.Collection<String> payrollRunIds);
     Page<Payslip> findByTenantIdAndPayrollRunId(String tenantId, String payrollRunId, Pageable pageable);
     Page<Payslip> findByTenantIdAndPayrollRunIdAndEmployeeId(String tenantId, String payrollRunId, String employeeId, Pageable pageable);
     Page<Payslip> findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(String tenantId, String employeeId, Pageable pageable);

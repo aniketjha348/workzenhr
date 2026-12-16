@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 import { SPA_REWRITE_SOURCE } from "./src/shared/constants/spa-routes";
 
-// Content-Security-Policy (mirrored in deploy/Caddyfile for defense in depth).
+// Content-Security-Policy (deploy/Caddyfile intentionally leaves CSP to the
+// Next.js response headers so this stays the single policy source).
 // 'unsafe-inline' is required for the inline Next.js scripts/styles this SPA
 // emits without nonces; fonts are self-hosted by next/font at build time.
 // 'unsafe-eval' is added in development only: React/Turbopack use eval for
@@ -10,7 +11,7 @@ const SCRIPT_SRC =
   process.env.NODE_ENV === "production"
     ? "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com";
-const CSP = `default-src 'self'; ${SCRIPT_SRC}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const CSP = `default-src 'self'; ${SCRIPT_SRC}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 
 const nextConfig: NextConfig = {
   output: "standalone",

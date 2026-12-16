@@ -90,9 +90,17 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
   useEffect(() => {
     // The token lives in the URL, which only exists in the browser. Reading it
     // in an effect (rather than a state initializer) keeps SSR/hydration safe.
+    // Scrub it from the address bar/history once captured in memory.
+    const fromUrl = tokenFromUrl();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setToken(tokenFromUrl());
+    setToken(fromUrl);
     setTokenReady(true);
+    if (fromUrl) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("t");
+      url.searchParams.delete("token");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    }
   }, []);
 
   const applyView = (next: PublicPreboardingView) => {

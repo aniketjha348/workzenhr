@@ -54,7 +54,9 @@ export function useClaimsTab(scope: "mine" | "all") {
     queryKey: ["expenses", "claim", claimParam],
     queryFn: async () => {
       // The single-claim route wraps the DTO as { claim }; tolerate a bare DTO.
-      const res = await api.get<ExpenseClaimDTO | { claim: ExpenseClaimDTO }>(`${EXPENSES_URL}/${claimParam}`);
+      const res = await api.get<ExpenseClaimDTO | { claim: ExpenseClaimDTO }>(
+        `${EXPENSES_URL}/${encodeURIComponent(claimParam ?? "")}`
+      );
       return (res && "claim" in (res as object) ? (res as { claim: ExpenseClaimDTO }).claim : res) as ExpenseClaimDTO;
     },
     enabled: Boolean(claimParam),

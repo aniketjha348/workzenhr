@@ -88,6 +88,25 @@ class LoginRateLimiterRedisTest {
     }
 
     @Test
+    void counterWithoutTtlIsRepairedInsteadOfThrottlingForever() {
+        StringRedisTemplate template = mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        when(template.opsForValue()).thenReturn(ops);
+        // Simulate a counter left behind by a crash between INCR and EXPIRE:
+        // count is already past 1 and the key has no TTL (-1 means no expiry).
+        when(ops.increment(anyString())).thenReturn(5L);
+        when(template.getExpire(anyString())).thenReturn(-1L);
+        when(template.expire(anyString(), eq(WINDOW))).thenReturn(true);
+
+        LoginRateLimiter limiter = new LoginRateLimiter(10, WINDOW,
+                Clock.fixed(START, ZoneOffset.UTC), template);
+
+        assertThat(limiter.tryAcquire("k")).isTrue();
+        org.mockito.Mockito.verify(template).expire("workzenhr:login-rate:k", WINDOW);
+    }
+
+    @Test
     void redisFailureFallsBackToInMemoryInsteadOfFailingOpen() {
         StringRedisTemplate broken = mock(StringRedisTemplate.class);
         @SuppressWarnings("unchecked")

@@ -1,6 +1,5 @@
 package com.workzenhr.modules.platformadmin.application;
 
-import com.workzenhr.modules.auth.domain.TenantUser;
 import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
 import com.workzenhr.modules.platformadmin.domain.Tenant;
 import com.workzenhr.modules.platformadmin.infrastructure.DemoRequestRepository;
@@ -106,21 +105,14 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     private long liveTenantUserCount() {
-        List<TenantUser> users = tenantUserRepository.findAll();
-        if (users == null) {
-            return 0;
-        }
-        return users.stream().filter(user -> user.getDeletedAt() == null).count();
+        // COUNT(*) over live users instead of loading the whole user table.
+        return tenantUserRepository.countByDeletedAtIsNull();
     }
 
     /** Cumulative live-tenant counts for the last 12 calendar months (current included). */
     private List<DashboardDto.GrowthPointDto> growthSeries() {
-        List<Tenant> all = tenantRepository.findAll();
-        List<Instant> createdAts = (all == null ? List.<Tenant>of() : all).stream()
-                .filter(tenant -> !STATUS_DELETED.equals(tenant.getStatus()))
-                .filter(tenant -> tenant.getCreatedAt() != null)
-                .map(Tenant::getCreatedAt)
-                .toList();
+        List<Instant> rows = tenantRepository.findCreatedAtByStatusNot(STATUS_DELETED);
+        List<Instant> createdAts = rows == null ? List.of() : rows;
         YearMonth current = YearMonth.now();
         java.util.List<DashboardDto.GrowthPointDto> points = new java.util.ArrayList<>();
         for (int i = 11; i >= 0; i--) {

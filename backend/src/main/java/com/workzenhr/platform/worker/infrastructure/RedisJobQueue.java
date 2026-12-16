@@ -28,6 +28,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class RedisJobQueue implements JobQueuePort {
 
+    private static final String CLAIMED_AT_FIELD = "claimedAt";
+
     private final StringRedisTemplate redis;
     private final Duration stallTimeout;
 
@@ -76,6 +78,10 @@ public class RedisJobQueue implements JobQueuePort {
             redis.opsForList().remove(processingKey, 1, token);
             return reserve(workerId);
         }
+        // Stamp claim time for abandoned-job recovery and refresh the payload
+        // TTL so a long-running job keeps its payload while it is being worked.
+        redis.opsForHash().put(payloadKey(token), CLAIMED_AT_FIELD, Instant.now().toString());
+        redis.expire(payloadKey(token), stallTimeout.multipliedBy(4));
         return job;
     }
 
@@ -156,6 +162,79 @@ public class RedisJobQueue implements JobQueuePort {
             recovered++;
         }
         return recovered;
+    }
+
+    @Override
+    public int recoverAbandoned() {
+        Instant cutoff = Instant.now().minus(stallTimeout);
+        Long recovered = redis.execute((RedisConnection connection) -> {
+            long total = 0;
+            byte[] pendingKey = PENDING_KEY.getBytes(StandardCharsets.UTF_8);
+            byte[] claimedField = CLAIMED_AT_FIELD.getBytes(StandardCharsets.UTF_8);
+            try (Cursor<byte[]> cursor = connection.keyCommands().scan(
+                    ScanOptions.scanOptions().match(PROCESSING_KEY + ":*").count(100).build())) {
+                while (cursor.hasNext()) {
+                    byte[] processingKeyBytes = cursor.next();
+                    List<byte[]> tokens = connection.listCommands().lRange(processingKeyBytes, 0, -1);
+                    if (tokens == null) {
+                        continue;
+                    }
+                    for (byte[] tokenBytes : tokens) {
+                        if (tokenBytes == null) {
+                            continue;
+                        }
+                        String token = new String(tokenBytes, StandardCharsets.UTF_8);
+                        byte[] payloadKey = payloadKey(token).getBytes(StandardCharsets.UTF_8);
+                        Map<byte[], byte[]> raw = connection.hashCommands().hGetAll(payloadKey);
+                        String claimedRaw = null;
+                        String enqueuedRaw = null;
+                        if (raw != null) {
+                            for (Map.Entry<byte[], byte[]> entry : raw.entrySet()) {
+                                String field = new String(entry.getKey(), StandardCharsets.UTF_8);
+                                if (CLAIMED_AT_FIELD.equals(field)) {
+                                    claimedRaw = entry.getValue() == null ? null
+                                            : new String(entry.getValue(), StandardCharsets.UTF_8);
+                                } else if ("enqueuedAt".equals(field)) {
+                                    enqueuedRaw = entry.getValue() == null ? null
+                                            : new String(entry.getValue(), StandardCharsets.UTF_8);
+                                }
+                            }
+                        }
+                        if (!isClaimExpired(raw == null || raw.isEmpty(), claimedRaw, enqueuedRaw, cutoff)) {
+                            continue;
+                        }
+                        Long removed = connection.listCommands().lRem(processingKeyBytes, 1, tokenBytes);
+                        if (removed != null && removed > 0) {
+                            connection.listCommands().lPush(pendingKey, tokenBytes);
+                            connection.hashCommands().hDel(payloadKey, claimedField);
+                            total++;
+                        }
+                    }
+                }
+            }
+            return total;
+        });
+        return recovered == null ? 0 : (int) (long) recovered;
+    }
+
+    private static boolean isClaimExpired(boolean payloadMissing, String claimedRaw, String enqueuedRaw,
+                                          Instant cutoff) {
+        if (payloadMissing) {
+            return true; // orphaned token: return it to pending so reserve can drop it
+        }
+        Instant claimed = parseInstant(claimedRaw != null ? claimedRaw : enqueuedRaw);
+        return claimed == null || !claimed.isAfter(cutoff);
+    }
+
+    private static Instant parseInstant(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(raw.trim());
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     @Override

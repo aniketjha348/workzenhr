@@ -76,23 +76,13 @@ class PlatformAdminReadServicesTest {
         when(tenantRepository.countByStatusNot("DELETED")).thenReturn(2L);
         when(tenantRepository.findAllByStatusNotOrderByCreatedAtAsc("DELETED"))
                 .thenReturn(List.of(tenant("t1", "ACTIVE"), tenant("t2", "SUSPENDED")));
-        TenantUser u1 = new TenantUser();
-        u1.setId("u1");
-        u1.setTenantId("t1");
-        TenantUser u2 = new TenantUser();
-        u2.setId("u2");
-        u2.setTenantId("t1");
-        when(tenantUserRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtAsc("t1"))
-                .thenReturn(List.of(u1, u2));
-        when(tenantUserRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtAsc("t2"))
-                .thenReturn(List.of());
+        // Per-tenant user counts come from a COUNT(*) query, not a full user list.
+        when(tenantUserRepository.countByTenantIdAndDeletedAtIsNull("t1")).thenReturn(2L);
+        when(tenantUserRepository.countByTenantIdAndDeletedAtIsNull("t2")).thenReturn(0L);
 
-        LocalDateTime now = LocalDateTime.now();
-        when(sessionRepository.findAll()).thenReturn(List.of(
-                session(now.plusDays(1), null),
-                session(now.plusDays(1), null),
-                session(now.plusDays(1), now.minusMinutes(5)),
-                session(now.minusDays(1), null)));
+        // Active session count is a COUNT(*) query (unrevoked + unexpired).
+        when(sessionRepository.countByRevokedAtIsNullAndExpiresAtAfter(any(LocalDateTime.class)))
+                .thenReturn(2L);
         when(demoRepository.findTop50ByOrderByCreatedAtDesc()).thenReturn(List.of(demo("d1", "NEW")));
 
         MonitoringServiceImpl service = new MonitoringServiceImpl(

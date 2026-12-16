@@ -157,6 +157,11 @@ export function ContractorPortalClient() {
       const fromUrl = tokenFromUrl();
       if (fromUrl) {
         setToken(fromUrl);
+        // Scrub the one-time token from the address bar/history.
+        const url = new URL(window.location.href);
+        url.searchParams.delete("t");
+        url.searchParams.delete("token");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
         setLoading(true);
         try {
           const view = await publicFetch<SessionView>("/api/v1/public/contractors/session", {

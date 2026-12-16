@@ -65,6 +65,16 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/workzenhr}
     username: ${DB_USERNAME:workzenhr}
     password: ${DB_PASSWORD:}
+    hikari:
+      # Explicit, env-tunable pool. Defaults match HikariCP defaults except
+      # connection-timeout (5s: fail fast when the DB is unreachable instead
+      # of parking request threads for 30s) and max-lifetime (20m: stay below
+      # typical managed-Postgres idle/proxy limits).
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:5000}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:300000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
   jpa:
     # No lazy loading after the service transaction ends: every DTO is mapped
     # inside the service, so keeping the EntityManager open for view rendering
@@ -82,6 +92,10 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # Command/connect timeouts bound the fallback path of the Redis-backed
+      # login limiter and the job queue when Redis is slow or down.
+      timeout: ${REDIS_TIMEOUT:2s}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
   servlet:
     multipart:
       # Without these, Boot defaults (1MB file / 10MB request) silently

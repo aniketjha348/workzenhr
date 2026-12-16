@@ -8,10 +8,14 @@ import com.workzenhr.modules.auth.application.SessionContextHolder;
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.platform.tenant.TenantContext;
 import com.workzenhr.platform.tenant.TenantContextHolder;
+import com.workzenhr.platform.tenant.TrustedUnscopedRequest;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Pins the binding resolution of {@link TenantScopedTransactionManager}:
@@ -24,6 +28,8 @@ class TenantScopedTransactionManagerTest {
     void clearHolders() {
         SessionContextHolder.clear();
         TenantContextHolder.clear();
+        TrustedUnscopedRequest.exit();
+        RequestContextHolder.resetRequestAttributes();
     }
 
     private static CurrentUser tenantUser(String tenantId) {
@@ -78,6 +84,28 @@ class TenantScopedTransactionManagerTest {
 
     @Test
     void nothingBoundDefaultsToPlatformScope() {
+        TenantScopedTransactionManager.Binding binding = TenantScopedTransactionManager.resolveBinding();
+
+        assertThat(binding.scope()).isEqualTo("platform");
+        assertThat(binding.roleName()).isNull();
+    }
+
+    @Test
+    void httpRequestWithoutContextFailsClosedInsteadOfPlatformBypass() {
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(new MockHttpServletRequest("GET", "/api/v1/tenant/employees")));
+
+        assertThatThrownBy(TenantScopedTransactionManager::resolveBinding)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Unscoped HTTP transaction");
+    }
+
+    @Test
+    void trustedDeferredResolutionRequestKeepsPlatformScopeUntilBinderRuns() {
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(new MockHttpServletRequest("POST", "/api/v1/public/offers/o1")));
+        TrustedUnscopedRequest.enter();
+
         TenantScopedTransactionManager.Binding binding = TenantScopedTransactionManager.resolveBinding();
 
         assertThat(binding.scope()).isEqualTo("platform");

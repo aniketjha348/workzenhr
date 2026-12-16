@@ -25,6 +25,12 @@ public interface SessionRepository extends JpaRepository<Session, String> {
     /** All live sessions of one user in one domain (password-change revocation sweep). */
     List<Session> findByUserTypeAndUserIdAndRevokedAtIsNull(String userType, String userId);
 
+    /** All live sessions of one tenant in one domain (tenant suspend/delete revocation sweep). */
+    List<Session> findByUserTypeAndTenantIdAndRevokedAtIsNull(String userType, String tenantId);
+
+    /** Live session count for the platform monitoring dashboard (index-friendly count, no full scan). */
+    long countByRevokedAtIsNullAndExpiresAtAfter(LocalDateTime now);
+
     /** Live session by stored token hash (opaque-token lookup for the auth filter). */
     Optional<Session> findByTokenHashAndRevokedAtIsNull(String tokenHash);
 

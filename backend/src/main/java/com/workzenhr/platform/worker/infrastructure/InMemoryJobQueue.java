@@ -1,6 +1,7 @@
 package com.workzenhr.platform.worker.infrastructure;
 
 import com.workzenhr.platform.worker.application.JobQueuePort;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -28,14 +29,21 @@ public class InMemoryJobQueue implements JobQueuePort {
     private final Deque<String> pending = new ArrayDeque<>();
     private final Map<String, Deque<String>> processing = new HashMap<>();
     private final Deque<String> dead = new ArrayDeque<>();
+    private final Map<String, Instant> claimedAt = new HashMap<>();
     private final Duration stallTimeout;
+    private final Clock clock;
 
     public InMemoryJobQueue() {
         this(Duration.ofMinutes(15));
     }
 
     public InMemoryJobQueue(Duration stallTimeout) {
+        this(stallTimeout, Clock.systemUTC());
+    }
+
+    public InMemoryJobQueue(Duration stallTimeout, Clock clock) {
         this.stallTimeout = stallTimeout == null ? Duration.ofMinutes(15) : stallTimeout;
+        this.clock = clock == null ? Clock.systemUTC() : clock;
     }
 
     @Override
@@ -63,6 +71,7 @@ public class InMemoryJobQueue implements JobQueuePort {
                     continue; // orphaned id
                 }
                 processing.computeIfAbsent(workerId, k -> new ArrayDeque<>()).addLast(id);
+                claimedAt.put(id, clock.instant());
                 return job;
             }
             return null;
@@ -73,6 +82,7 @@ public class InMemoryJobQueue implements JobQueuePort {
     public void ack(String workerId, JobEnvelope job) {
         synchronized (lock) {
             removeFromProcessing(workerId, job.id());
+            claimedAt.remove(job.id());
             payloads.remove(job.id());
         }
     }
@@ -82,6 +92,7 @@ public class InMemoryJobQueue implements JobQueuePort {
         synchronized (lock) {
             int attempts = job.attempts() + 1;
             removeFromProcessing(workerId, job.id());
+            claimedAt.remove(job.id());
             if (attempts >= Math.max(maxAttempts, 1)) {
                 dead.addLast(job.id());
                 payloads.put(job.id(), new JobEnvelope(job.id(), job.jobName(), job.trigger(),
@@ -138,6 +149,35 @@ public class InMemoryJobQueue implements JobQueuePort {
                 String id = stranded.pollLast();
                 pending.addFirst(id);
                 recovered++;
+            }
+            return recovered;
+        }
+    }
+
+    @Override
+    public int recoverAbandoned() {
+        synchronized (lock) {
+            Instant cutoff = clock.instant().minus(stallTimeout);
+            int recovered = 0;
+            for (Map.Entry<String, Deque<String>> entry : processing.entrySet()) {
+                Deque<String> list = entry.getValue();
+                if (list == null || list.isEmpty()) {
+                    continue;
+                }
+                var iterator = list.iterator();
+                while (iterator.hasNext()) {
+                    String id = iterator.next();
+                    Instant claimed = claimedAt.get(id);
+                    boolean expired = claimed == null || !claimed.isAfter(cutoff);
+                    if (expired) {
+                        iterator.remove();
+                        claimedAt.remove(id);
+                        if (payloads.containsKey(id)) {
+                            pending.addFirst(id);
+                            recovered++;
+                        }
+                    }
+                }
             }
             return recovered;
         }

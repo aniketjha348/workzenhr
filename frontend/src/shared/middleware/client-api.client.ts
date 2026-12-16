@@ -14,7 +14,12 @@ function readCookie(name: string): string | null {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`));
   if (!match) return null;
-  return decodeURIComponent(match.slice(name.length + 1)) || null;
+  try {
+    return decodeURIComponent(match.slice(name.length + 1)) || null;
+  } catch {
+    // A malformed cookie value must not break the error taxonomy of every request.
+    return null;
+  }
 }
 
 const UNSAFE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);

@@ -23,20 +23,19 @@ final class TenantSessionRevoker {
 
     /** Revokes every live tenant session of the workspace (TS {@code revokeTenantSessions}). */
     long revokeTenantSessions(String tenantId) {
-        List<Session> sessions = sessionRepository.findAll();
-        if (sessions == null || sessions.isEmpty()) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return 0;
+        }
+        // Tenant-scoped query: never load the whole session table (all tenants)
+        // into memory just to revoke one workspace.
+        List<Session> live = sessionRepository
+                .findByUserTypeAndTenantIdAndRevokedAtIsNull("TENANT", tenantId);
+        if (live == null || live.isEmpty()) {
             return 0;
         }
         LocalDateTime now = LocalDateTime.now();
-        List<Session> live = sessions.stream()
-                .filter(session -> "TENANT".equals(session.getUserType()))
-                .filter(session -> tenantId.equals(session.getTenantId()))
-                .filter(session -> session.getRevokedAt() == null)
-                .toList();
         live.forEach(session -> session.setRevokedAt(now));
-        if (!live.isEmpty()) {
-            sessionRepository.saveAll(live);
-        }
+        sessionRepository.saveAll(live);
         return live.size();
     }
 

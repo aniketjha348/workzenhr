@@ -319,7 +319,27 @@ public class PayrollRunComputeAssembler {
             Map<String, TemplateResolution> templatesById,
             Map<String, FbpPlan> fbpPlansById,
             Map<String, SalaryComponent> fbpComponentsById,
-            Map<String, List<FbpCalculator.PlanComponent>> fbpHeadsByPlanId) {
+            Map<String, List<FbpCalculator.PlanComponent>> fbpHeadsByPlanId,
+            /** Per-employee YTD computed from one batched payslip query; empty when not preloaded. */
+            Map<String, YtdContext> ytdByEmployee,
+            /** True when the batch query returned data and per-employee YTD can be trusted. */
+            boolean ytdPreloaded) {
+
+        /** Legacy 17-arg construction (tests): no preloaded YTD, fallback path stays active. */
+        ComputeContext(PayrollRuleConfig config, int workingDays, LocalDate periodStart,
+                       List<SalaryStructure> structures, Map<String, BigDecimal> employeeLopDays,
+                       Map<String, BigDecimal> attendanceLop,
+                       Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> payrollProfiles,
+                       Map<String, EmployeeTaxProfile> profilesByEmployee,
+                       Map<String, List<InvestmentProofLike>> proofsByEmployee, Set<String> paidRunIds,
+                       Map<String, EmployeeLoan> loansById, List<LoanInstallment> dueInstallments,
+                       Optional<SalaryTemplate> defaultTemplate, Map<String, TemplateResolution> templatesById,
+                       Map<String, FbpPlan> fbpPlansById, Map<String, SalaryComponent> fbpComponentsById,
+                       Map<String, List<FbpCalculator.PlanComponent>> fbpHeadsByPlanId) {
+            this(config, workingDays, periodStart, structures, employeeLopDays, attendanceLop, payrollProfiles,
+                    profilesByEmployee, proofsByEmployee, paidRunIds, loansById, dueInstallments, defaultTemplate,
+                    templatesById, fbpPlansById, fbpComponentsById, fbpHeadsByPlanId, Map.of(), false);
+        }
     }
 
     /**
@@ -457,9 +477,77 @@ public class PayrollRunComputeAssembler {
         // compute, only when the FBP repositories are wired).
         Map<String, FbpPlan> fbpPlansById = fbpPlansById(tenant);
         Map<String, SalaryComponent> fbpComponentsById = fbpComponentsById(tenant);
+        // One payslip query for all employees of this run instead of one per
+        // employee (old ytdFor N+1). Empty batch result keeps the per-employee
+        // fallback so legacy/mocked wirings behave exactly as before.
+        Map<String, YtdContext> ytdByEmployee = new HashMap<>();
+        boolean ytdPreloaded = preloadYtd(tenant, run, paidRunIds, structures, payrollProfiles,
+                ytdByEmployee);
         return new ComputeContext(config, workingDays, periodStart, structures, employeeLopDays, attendanceLop,
                 payrollProfiles, profilesByEmployee, proofsByEmployee, paidRunIds, loansById, dueInstallments,
-                defaultTpl, templatesById, fbpPlansById, fbpComponentsById, new HashMap<>());
+                defaultTpl, templatesById, fbpPlansById, fbpComponentsById, new HashMap<>(),
+                ytdByEmployee, ytdPreloaded);
+    }
+
+    /**
+     * Preloads YTD for every employee with a structure from one query over the
+     * earlier PAID runs of the financial year. Returns false when no prior
+     * payslip row was loaded, leaving {@link #ytdFor} as the fallback.
+     */
+    boolean preloadYtd(String tenant, PayrollRun current, Set<String> paidRunIds,
+                               List<SalaryStructure> structures,
+                               Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles,
+                               Map<String, YtdContext> out) {
+        if (paidRunIds == null || paidRunIds.isEmpty() || payslipRepository == null) {
+            return false;
+        }
+        List<Payslip> prior = payslipRepository.findByTenantIdAndPayrollRunIdIn(tenant, paidRunIds);
+        if (prior == null || prior.isEmpty()) {
+            return false;
+        }
+        Map<String, List<Payslip>> byEmployee = new HashMap<>();
+        for (Payslip p : prior) {
+            if (p == null || p.getEmployeeId() == null || !paidRunIds.contains(p.getPayrollRunId())) {
+                continue;
+            }
+            byEmployee.computeIfAbsent(p.getEmployeeId(), k -> new ArrayList<>()).add(p);
+        }
+        if (byEmployee.isEmpty()) {
+            return false;
+        }
+        Set<String> seen = new HashSet<>();
+        for (SalaryStructure structure : structures) {
+            String employeeId = structure == null ? null : structure.getEmployeeId();
+            if (employeeId == null || !seen.add(employeeId)) {
+                continue;
+            }
+            EmployeePayrollProfilePort.EmployeePayrollProfile profile = profiles == null ? null : profiles.get(employeeId);
+            String joiningDate = profile == null ? null : profile.joiningDate();
+            List<Payslip> rows = byEmployee.get(employeeId);
+            if (rows == null || rows.isEmpty()) {
+                out.put(employeeId, firstPayslipYtd(current, joiningDate));
+                continue;
+            }
+            rows.sort(Comparator.comparing(Payslip::getCreatedAt,
+                    Comparator.nullsLast(Comparator.reverseOrder())));
+            BigDecimal gross = BigDecimal.ZERO;
+            BigDecimal tds = BigDecimal.ZERO;
+            BigDecimal pt = BigDecimal.ZERO;
+            BigDecimal basic = BigDecimal.ZERO;
+            BigDecimal hra = BigDecimal.ZERO;
+            int limit = Math.min(rows.size(), 200);
+            for (int i = 0; i < limit; i++) {
+                Payslip slip = rows.get(i);
+                gross = gross.add(PayrollMapper.zeroIfNull(slip.getGross()));
+                tds = tds.add(PayrollMapper.zeroIfNull(slip.getTds()));
+                pt = pt.add(PayrollMapper.zeroIfNull(slip.getProfessionalTax()));
+                basic = basic.add(PayrollMapper.zeroIfNull(slip.getBasic()));
+                hra = hra.add(PayrollMapper.zeroIfNull(slip.getHra()));
+            }
+            out.put(employeeId, new YtdContext(gross, tds, remainingMonthsInFinancialYear(current),
+                    pt, basic, hra));
+        }
+        return true;
     }
 
     /**
@@ -498,12 +586,21 @@ public class PayrollRunComputeAssembler {
         SalaryInput salaryInput = new SalaryInput(structure.getBasicMonthly(), structure.getHraMonthly(),
                 structure.getOtherAllowancesMonthly(), structure.getVariablePayMonthly());
         EmployeePayrollProfilePort.EmployeePayrollProfile profile = context.payrollProfiles().get(employeeId);
+        String joiningDate = profile == null ? null : profile.joiningDate();
+        YtdContext ytd;
+        if (context.ytdPreloaded()) {
+            ytd = context.ytdByEmployee().get(employeeId);
+            if (ytd == null) {
+                ytd = firstPayslipYtd(run, joiningDate);
+            }
+        } else {
+            ytd = ytdFor(tenant, employeeId, context.paidRunIds(), run, joiningDate);
+        }
         ComputePayslipInput input = ComputePayslipInput.of(salaryInput, context.config(), employeeWorkingDays, paidDays)
                 .withPfExempt(profile == null ? null : profile.pfExempt())
                 .withPeriodMonth(run.getPeriodMonth())
                 .withTaxProfile(taxProfileFor(employeeId, context.profilesByEmployee(), context.proofsByEmployee()))
-                .withYtd(ytdFor(tenant, employeeId, context.paidRunIds(), run,
-                        profile == null ? null : profile.joiningDate()));
+                .withYtd(ytd);
         TemplateResolution resolution = resolveTemplate(tenant, structure,
                 context.defaultTemplate().orElse(null), context.periodStart(), context.templatesById());
         List<PayrollComponentLine> componentLines = null;
