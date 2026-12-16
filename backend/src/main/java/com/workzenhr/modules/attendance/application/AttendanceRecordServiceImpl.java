@@ -38,11 +38,11 @@ import org.springframework.transaction.annotation.Transactional;
  * 92 days, zero-fills every calendar day in {@code perDay}, groups
  * {@code perEmployee} with overtime sums, and sorts per-employee rows by name.
  *
- * <p>Deferred (employees module, module-boundary rule): employee name/code
- * joins — DTO name/code fields and summary {@code perEmployee.name} stay null
- * and per-employee rows sort by employeeId instead of name until the
- * integrator wires the read model. "Today" for default windows uses the
- * injected Clock's zone; the TS tenant-row timezone lookup is deferred.
+ * <p>Employee name/code enrichment comes from the foundation
+ * {@code EmployeeProfilePort} (batched; null when no port/unknown employee) and
+ * per-employee summary rows sort by display name. "Today" for default windows
+ * uses {@link AttendanceShiftCalculator#businessToday} (bound tenant timezone,
+ * else the injected Clock's zone).
  */
 @Service
 @Transactional(readOnly = true)
@@ -54,6 +54,45 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
 
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final Clock clock;
+    /** Optional employees-module profile facts: enriches employeeName on rows. */
+    private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    private com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profilesById(
+            String tenantId, java.util.List<String> employeeIds) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeIds == null || employeeIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, employeeIds);
+            return found == null ? java.util.Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return java.util.Map.of();
+        }
+    }
+
+    private static String profileName(com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile) {
+        return profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                ? null : profile.displayName();
+    }
 
     @Autowired
     public AttendanceRecordServiceImpl(AttendanceRecordRepository attendanceRecordRepository, Clock clock) {
@@ -107,8 +146,19 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
 
         Page<AttendanceRecord> result = attendanceRecordRepository.findAll(
                 specification, PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "date")));
+        java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profiles =
+                profilesById(tenantId, result.getContent().stream()
+                        .map(AttendanceRecord::getEmployeeId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList());
         List<AttendanceRecordDTO> rows = result.getContent().stream()
-                .map(AttendanceShiftCalculator::toRecordDTO)
+                .map(record -> {
+                    com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile =
+                            record.getEmployeeId() == null ? null : profiles.get(record.getEmployeeId());
+                    return AttendanceShiftCalculator.toRecordDTO(record, profileName(profile),
+                            profile == null ? null : profile.employeeCode());
+                })
                 .toList();
         return new AttendanceRecordListResponse(rows, result.getTotalElements(), page, pageSize);
     }
@@ -145,8 +195,11 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
                 counts.holiday,
                 totalMinutes,
                 overtimeMinutes);
+        com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile own = profile(tenantId, employeeId);
+        String ownName = profileName(own);
+        String ownCode = own == null ? null : own.employeeCode();
         List<AttendanceRecordDTO> rows = records.stream()
-                .map(AttendanceShiftCalculator::toRecordDTO)
+                .map(record -> AttendanceShiftCalculator.toRecordDTO(record, ownName, ownCode))
                 .toList();
         return new MyAttendanceResponse(yearMonth.toString(), rows, summary);
     }
@@ -195,13 +248,18 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
         perDay.forEach((date, counts) -> perDayRows.add(new AttendanceDaySummary(
                 date, counts.present, counts.late, counts.absent, counts.onLeave, counts.halfDay, counts.holiday)));
 
-        // TS sorts by employee name; the name join is deferred (employees
-        // module), so rows sort by employeeId until the read model lands.
+        // TS sorts by employee name; names come from the employees-module
+        // profile lookup (one batched query), id is the fallback sort key.
+        java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> summaryProfiles =
+                profilesById(tenantId, new java.util.ArrayList<>(perEmployee.keySet()));
         List<AttendanceEmployeeSummary> perEmployeeRows = perEmployee.values().stream()
-                .sorted(Comparator.comparing(employee -> employee.employeeId))
+                .sorted(Comparator.comparing((EmployeeCounts employee) -> {
+                    String name = profileName(summaryProfiles.get(employee.employeeId));
+                    return name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+                }).thenComparing(employee -> employee.employeeId))
                 .map(employee -> new AttendanceEmployeeSummary(
                         employee.employeeId,
-                        null,
+                        profileName(summaryProfiles.get(employee.employeeId)),
                         employee.counts.present,
                         employee.counts.late,
                         employee.counts.absent,

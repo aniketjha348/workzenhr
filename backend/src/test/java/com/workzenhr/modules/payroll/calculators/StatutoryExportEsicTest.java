@@ -46,6 +46,14 @@ class StatutoryExportEsicTest {
     }
 
     @Test
+    void formulaLikeNameAndCodeAreNeutralized() {
+        EsicRow row = new EsicRow("=1+1", "+E-105", "@SUM(A1)", bd(10000), bd(75), bd(325));
+        assertEquals(HEADER
+                        + "'=1+1,'+E-105,'@SUM(A1),10000.00,75.00,325.00,400.00\r\n",
+                StatutoryExportEsic.build(List.of(row)));
+    }
+
+    @Test
     void nullAmountsRenderZeroAndPaiseRoundingApplies() {
         EsicRow row = new EsicRow("31001234560004", "E-104", "Meena Iyer",
                 bd("10000.005"), null, bd("325.004"));

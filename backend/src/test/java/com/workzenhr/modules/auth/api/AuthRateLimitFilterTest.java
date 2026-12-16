@@ -80,6 +80,23 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
+    void razorpayOrderCreationIsThrottled() throws Exception {
+        LoginRateLimiter limiter = allowingLimiter();
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(limiter);
+        MockHttpServletRequest request = new MockHttpServletRequest(
+                "POST", "/api/v1/auth/razorpay-order");
+        request.setRemoteAddr("203.0.113.7");
+        request.setServerName("demo.example.com");
+
+        filter.doFilter(request, new MockHttpServletResponse(), countingChain);
+
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        verify(limiter, times(1)).tryAcquire(captor.capture());
+        assertThat(captor.getValue())
+                .isEqualTo("203.0.113.7|demo.example.com|/api/v1/auth/razorpay-order");
+    }
+
+    @Test
     void blankRemoteAddrFallsBackToUnknownInsteadOfForwardedFor() throws Exception {
         LoginRateLimiter limiter = allowingLimiter();
         AuthRateLimitFilter filter = new AuthRateLimitFilter(limiter);

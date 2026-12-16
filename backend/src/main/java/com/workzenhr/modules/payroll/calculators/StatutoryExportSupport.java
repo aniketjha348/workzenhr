@@ -28,19 +28,14 @@ final class StatutoryExportSupport {
         return rounded.signum() == 0 ? "0" : rounded.stripTrailingZeros().toPlainString();
     }
 
-    /** RFC-4180 cell quoting, mirroring {@code PayrollCsv} in the api package: quote only when needed. */
+    /**
+     * RFC-4180 cell quoting, mirroring {@code PayrollCsv} in the api package: quote only when needed.
+     * Text cells that a spreadsheet would evaluate as a formula ({@code = + - @ |} leading, or a
+     * leading tab/CR) are prefixed with {@code '} first — names and codes in these exports are
+     * user-supplied (employee name, ESI number, employee code). Numeric strings are left as-is.
+     */
     static String csvCell(String value) {
-        if (value == null) {
-            return "";
-        }
-        boolean needsQuotes = value.indexOf(',') >= 0
-                || value.indexOf('"') >= 0
-                || value.indexOf('\n') >= 0
-                || value.indexOf('\r') >= 0;
-        if (!needsQuotes) {
-            return value;
-        }
-        return '"' + value.replace("\"", "\"\"") + '"';
+        return com.workzenhr.common.csv.Csv.escape(value);
     }
 
     /** Appends one CRLF-terminated CSV row (spreadsheet-export convention, as in {@code PayrollCsv}). */

@@ -6,6 +6,7 @@ import com.workzenhr.modules.expenses.domain.ExpenseClaim;
 import com.workzenhr.modules.expenses.infrastructure.ExpenseClaimRepository;
 import com.workzenhr.platform.tenant.ApprovalChainPort;
 import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
 import com.workzenhr.platform.tenant.EmployeeNotificationPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
 import org.springframework.beans.factory.ObjectProvider;
@@ -88,6 +89,42 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
     private final ExpenseClaimSideEffects sideEffects;
     private final ObjectProvider<ApprovalChainPort> approvalChainPortProvider; // null/empty = no chains
     private final ObjectProvider<EmployeeDirectoryPort> employeeDirectory; // null = no department criteria
+    /** Optional employees-module profile facts: enriches employeeName/employeeCode on DTOs. */
+    private EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    /** One employee's profile facts for DTO enrichment; null when unknown/port absent. */
+    private EmployeeProfilePort.EmployeeProfile profileById(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Batched profile facts for a page; empty map when unknown/port absent. */
+    private java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profilesById(
+            String tenantId, java.util.List<String> employeeIds) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeIds == null || employeeIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, employeeIds);
+            return found == null ? java.util.Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return java.util.Map.of();
+        }
+    }
 
     /** Legacy/unit-test constructor: no notification or audit sinks. */
     public ExpenseClaimServiceImpl(ExpenseClaimRepository expenseClaimRepository) {
@@ -172,9 +209,18 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
 
         List<ExpenseClaimDTO> rows = new ArrayList<>();
         if (result != null && result.getContent() != null) {
+            java.util.List<String> pageEmployeeIds = new ArrayList<>();
+            for (ExpenseClaim claim : result.getContent()) {
+                if (claim != null && claim.getEmployeeId() != null) {
+                    pageEmployeeIds.add(claim.getEmployeeId());
+                }
+            }
+            java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profiles =
+                    profilesById(tenantId, pageEmployeeIds);
             for (ExpenseClaim claim : result.getContent()) {
                 if (claim != null) {
-                    rows.add(ExpenseClaimMapper.toDTO(claim));
+                    rows.add(ExpenseClaimMapper.toDTO(claim,
+                            claim.getEmployeeId() == null ? null : profiles.get(claim.getEmployeeId())));
                 }
             }
         }
@@ -232,7 +278,7 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         String tenantId = ExpenseClaimGuards.requireTenant(ctx);
         ExpenseClaim claim = findClaim(id, tenantId);
         ExpenseClaimGuards.assertCanReadClaim(ctx, claim, PERM_READ_ALL, PERM_APPROVE);
-        return ExpenseClaimMapper.toDTO(claim);
+        return ExpenseClaimMapper.toDTO(claim, profileById(tenantId, claim.getEmployeeId()));
     }
 
     // ------------------------------------------------------------------
@@ -247,7 +293,8 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         if (body == null) {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400, "Expense claim details are required.");
         }
-        ExpenseClaimGuards.ValidatedCreate validated = ExpenseClaimGuards.validateCreateRequest(body);
+        ExpenseClaimGuards.ValidatedCreate validated = ExpenseClaimGuards.validateCreateRequest(body,
+                com.workzenhr.platform.tenant.TenantDates.today(tenantId));
 
         ExpenseClaim claim = ExpenseClaimMapper.newClaim(
                 tenantId, ctx.employeeId(), body, validated.title(), validated.category());
@@ -259,7 +306,7 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         if (ExpenseClaim.STATUS_SUBMITTED.equals(persisted.getStatus())) {
             startApprovalChainIfConfigured(ctx, tenantId, persisted);
         }
-        return ExpenseClaimMapper.toDTO(persisted);
+        return ExpenseClaimMapper.toDTO(persisted, profileById(tenantId, persisted.getEmployeeId()));
     }
 
     // ------------------------------------------------------------------
@@ -289,7 +336,8 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
                                 ctx.actorUserId(), ctx.actorEmail(), ctx.actorRole(), action,
                                 body == null ? null : body.reviewNote()));
                 if (chain.outcome() == ApprovalChainPort.Outcome.CONTINUE) {
-                    return ExpenseClaimMapper.toDTO(claim, true, chain.nextLevel());
+                    return ExpenseClaimMapper.toDTO(claim, true, chain.nextLevel(),
+                            profileById(tenantId, claim.getEmployeeId()));
                 }
             }
         }
@@ -318,7 +366,7 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
             startApprovalChainIfConfigured(ctx, tenantId, claim);
         }
         sideEffects.audit(ctx, "expense.claim." + action, claim);
-        return ExpenseClaimMapper.toDTO(claim);
+        return ExpenseClaimMapper.toDTO(claim, profileById(tenantId, claim.getEmployeeId()));
     }
 
     // ------------------------------------------------------------------

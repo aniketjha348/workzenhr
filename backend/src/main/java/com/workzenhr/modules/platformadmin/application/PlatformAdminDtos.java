@@ -28,6 +28,13 @@ final class PlatformAdminDtos {
     }
 
     static TenantDto toTenantDto(Tenant tenant) {
+        return toTenantDto(tenant, null, null, null, null, null);
+    }
+
+    /** Tenant DTO enriched with employee count and subscription/plan projection (null = not loaded). */
+    static TenantDto toTenantDto(Tenant tenant, Long employeeCount,
+                                 String planName, String planKey,
+                                 String subscriptionStatus, Instant currentPeriodEnd) {
         return new TenantDto(
                 tenant.getId(),
                 tenant.getName(),
@@ -43,11 +50,21 @@ final class PlatformAdminDtos {
                 tenant.getCreatedAt(),
                 tenant.getSuspendedAt(),
                 tenant.getDeletedAt(),
-                null,
-                null,
-                null,
-                null,
-                null);
+                employeeCount,
+                planName,
+                planKey,
+                subscriptionStatus,
+                currentPeriodEnd);
+    }
+
+    /** Tenant DTO enriched from a platform insights subscription projection. */
+    static TenantDto toTenantDto(Tenant tenant, Long employeeCount,
+                                 PlatformInsightsReader.SubscriptionInfo subscription) {
+        return toTenantDto(tenant, employeeCount,
+                subscription == null ? null : subscription.planName(),
+                subscription == null ? null : subscription.planKey(),
+                subscription == null ? null : subscription.status(),
+                subscription == null ? null : subscription.currentPeriodEnd());
     }
 
     static AuditLogDto toAuditLogDto(PlatformAuditLog log) {

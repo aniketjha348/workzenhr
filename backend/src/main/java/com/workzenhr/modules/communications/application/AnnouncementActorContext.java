@@ -4,9 +4,9 @@ import java.util.List;
 
 /**
  * Mirrors TS {@code AnnouncementActorContext}
- * (services/announcement.service.server.ts). Populated from the tenant/auth
- * session by the future auth integration; controllers currently build it
- * from placeholder headers (see docs/modules/communications.md TODOs).
+ * (services/announcement.service.server.ts). Populated from the authenticated
+ * tenant session ({@code CurrentUserProvider}) by the controllers — never from
+ * client-supplied headers.
  */
 public record AnnouncementActorContext(
         String tenantId,

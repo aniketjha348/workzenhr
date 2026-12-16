@@ -23,11 +23,10 @@ class FailClosedServicesTest {
     }
 
     @Test
-    void razorpayServiceAllMethodsThrowNotConfigured() {
+    void unconfiguredRazorpayStaysFailClosed() {
         RazorpayServiceImpl service = new RazorpayServiceImpl();
 
-        assertThatThrownBy(service::razorpayConfigured)
-                .isInstanceOf(BusinessException.class).satisfies(FailClosedServicesTest::assertNotConfigured);
+        assertThat(service.razorpayConfigured()).isFalse();
         assertThatThrownBy(service::publicKeyId)
                 .isInstanceOf(BusinessException.class).satisfies(FailClosedServicesTest::assertNotConfigured);
         assertThatThrownBy(() -> service.createOrder(
@@ -37,8 +36,8 @@ class FailClosedServicesTest {
                 .isInstanceOf(BusinessException.class).satisfies(FailClosedServicesTest::assertNotConfigured);
         assertThatThrownBy(() -> service.verifyPaymentSignature("order_x", "pay_x", "sig"))
                 .isInstanceOf(BusinessException.class).satisfies(FailClosedServicesTest::assertNotConfigured);
-        assertThatThrownBy(() -> service.verifyWebhookSignature("{}", "sig"))
-                .isInstanceOf(BusinessException.class).satisfies(FailClosedServicesTest::assertNotConfigured);
+        // Without a webhook secret no signature can match (TS returns false).
+        assertThat(service.verifyWebhookSignature("{}", "sig")).isFalse();
     }
 
     @Test

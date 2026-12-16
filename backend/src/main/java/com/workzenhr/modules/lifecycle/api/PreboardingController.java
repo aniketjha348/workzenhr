@@ -85,7 +85,7 @@ public class PreboardingController {
     @PostMapping("/reviews/{reviewId}/resolve")
     public ApiResponse<FieldReviewResponseDto> resolveReview(
             @PathVariable String reviewId,
-            @RequestBody(required = false) PreboardingResolveReviewRequestDto body) {
+            @Valid @RequestBody(required = false) PreboardingResolveReviewRequestDto body) {
         return ApiResponse.ok(preboardingService.resolveReview(ctx(), reviewId, body));
     }
 

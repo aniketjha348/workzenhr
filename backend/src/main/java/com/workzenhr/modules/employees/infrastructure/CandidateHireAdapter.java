@@ -94,7 +94,7 @@ public class CandidateHireAdapter implements CandidateHirePort {
         employee.setCountry("India");
         employee.setEmploymentStatus("ACTIVE");
         employee.setEmploymentType("FULL_TIME");
-        employee.setJoiningDate(LocalDate.now().toString());
+        employee.setJoiningDate(com.workzenhr.platform.tenant.TenantDates.today(tenantId).toString());
         employee.setCreatedAt(now);
         employee.setUpdatedAt(now);
 

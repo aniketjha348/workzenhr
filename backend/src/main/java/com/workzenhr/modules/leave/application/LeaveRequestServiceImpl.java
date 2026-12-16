@@ -14,6 +14,7 @@ import com.workzenhr.modules.leave.infrastructure.LeaveRequestSegmentRepository;
 import com.workzenhr.modules.leave.infrastructure.LeaveTypeRepository;
 import com.workzenhr.platform.tenant.ApprovalChainPort;
 import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
 import com.workzenhr.platform.tenant.LeaveAttendanceMarkingPort;
 import com.workzenhr.platform.tenant.LeaveDecisionNotificationPort;
 import com.workzenhr.platform.tenant.WebhookOutboxPort;
@@ -70,6 +71,13 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     private final ObjectProvider<WebhookOutboxPort> webhookOutboxPortProvider; // null provider (legacy ctors) = no enqueue
     private final ObjectProvider<WorkflowTriggerPort> workflowTriggerPortProvider; // null provider (legacy ctors) = no fire
     private final ObjectProvider<ApprovalChainPort> approvalChainPortProvider; // null/empty = approvals engine unused (pre-chain behaviour)
+    /** Optional employees-module profile facts: enriches employeeName/employeeCode on DTOs. */
+    private EmployeeProfilePort employeeProfilePort;
+
+    @Autowired(required = false)
+    public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
 
     @Autowired
     public LeaveRequestServiceImpl(LeaveRequestRepository leaveRequestRepository,
@@ -211,7 +219,13 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
                     : leaveRequestRepository.findByTenantIdOrderByCreatedAtDesc(tenantId, pageable);
         }
 
-        List<LeaveRequestDTO> rows = LeaveRequestDtoMapper.toDTOs(result == null ? null : result.getContent());
+        List<LeaveRequest> content = result == null ? null : result.getContent();
+        List<LeaveRequestDTO> rows = LeaveRequestDtoMapper.toDTOs(content,
+                profilesById(tenantId, content == null ? null : content.stream()
+                        .filter(java.util.Objects::nonNull)
+                        .map(LeaveRequest::getEmployeeId)
+                        .filter(java.util.Objects::nonNull)
+                        .toList()));
         long total = result == null ? 0 : result.getTotalElements();
         return new LeaveRequestListResponse(rows, total, plan.page(), plan.pageSize());
     }
@@ -343,7 +357,8 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         // no rows and unchanged pre-engine behaviour.
         startApprovalChainIfConfigured(tenantId, request, leaveType, facts, totalDays);
 
-        return new CreateLeaveRequestResponse(LeaveRequestDtoMapper.toDTO(request));
+        return new CreateLeaveRequestResponse(LeaveRequestDtoMapper.toDTO(request,
+                profileById(tenantId, request.getEmployeeId())));
     }
 
     // ------------------------------------------------------------------
@@ -366,7 +381,8 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
             leaveRequestRepository.save(request);
             releasePendingDays(ctx, tenantId, request, "CANCELLED");
             cancelApprovalChain(tenantId, request.getId());
-            return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(request), null, null);
+            return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(request,
+                    profileById(tenantId, request.getEmployeeId())), null, null);
         }
 
         // approve / reject authority (see class docs for the deferred manager branch).
@@ -384,7 +400,8 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
             if (chain.outcome() == ApprovalChainPort.Outcome.CONTINUE) {
                 LeaveRequest current = leaveRequestRepository
                         .findByIdAndTenantId(request.getId(), tenantId).orElse(request);
-                return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(current), true, chain.nextLevel());
+                return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(current,
+                        profileById(tenantId, current.getEmployeeId())), true, chain.nextLevel());
             }
             // APPROVED / REJECTED: fall through and finalise. NONE (chain rows
             // removed underneath us): fall back to direct approval, as before.
@@ -418,7 +435,37 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
                 + (request.getDays() == null ? "null" : request.getDays().toPlainString()) + "}";
         enqueueWebhook(tenantId, "leave.decided", decidedPayload);
         fireWorkflow(tenantId, "leave.decided", decidedPayload);
-        return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(request), null, null);
+        return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(request,
+                profileById(tenantId, request.getEmployeeId())), null, null);
+    }
+
+    /** One employee's profile facts for DTO enrichment; null when unknown/port absent. */
+    private EmployeeProfilePort.EmployeeProfile profileById(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Batched profile facts for a page; empty map when unknown/port absent. */
+    private java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profilesById(
+            String tenantId, java.util.List<String> employeeIds) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeIds == null || employeeIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, employeeIds);
+            return found == null ? java.util.Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return java.util.Map.of();
+        }
     }
 
     /** Webhook producer (transactional outbox): absent provider/port = no-op; port validation propagates per its contract. */

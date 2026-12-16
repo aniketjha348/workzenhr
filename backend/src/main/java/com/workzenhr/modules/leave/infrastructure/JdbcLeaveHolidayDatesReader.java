@@ -38,4 +38,27 @@ public class JdbcLeaveHolidayDatesReader implements LeaveHolidayDatesReader {
                 },
                 tenantId, fromDate, toDate);
     }
+
+    @Override
+    public java.util.Map<String, String> holidayNames(String tenantId, String fromDate, String toDate) {
+        java.util.Map<String, String> names = new java.util.LinkedHashMap<>();
+        if (jdbc == null || tenantId == null || tenantId.isBlank()
+                || fromDate == null || toDate == null) {
+            return names;
+        }
+        jdbc.query("""
+                select date, name from holiday
+                 where tenant_id = ? and deleted_at is null and date >= ? and date <= ?
+                 order by date
+                """,
+                rs -> {
+                    Date date = rs.getDate(1);
+                    String name = rs.getString(2);
+                    if (date != null && name != null && !name.isBlank()) {
+                        names.putIfAbsent(date.toLocalDate().toString(), name);
+                    }
+                },
+                tenantId, fromDate, toDate);
+        return names;
+    }
 }

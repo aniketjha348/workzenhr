@@ -6,6 +6,14 @@ import java.util.List;
  * Minimal RFC-4180 CSV writer for the payroll export endpoints (bank advice,
  * tax declarations, TDS Annexure I). Values are quoted only when they contain a
  * comma, quote or newline; {@code null} renders as an empty cell.
+ *
+ * <p>String cells get the same spreadsheet formula-injection neutralization
+ * as the employee export ({@code EmployeeImportExportServiceImpl.csvEscape}):
+ * a text cell starting with {@code = + - @ |} (after leading whitespace) or
+ * with a tab/CR is prefixed with {@code '} so Excel/Sheets never evaluate
+ * user-supplied text (names, GL account names, reviewer emails) as a formula.
+ * Plain numeric strings are never rewritten, so negative amounts stay
+ * machine-readable.
  */
 final class PayrollCsv {
 
@@ -41,13 +49,7 @@ final class PayrollCsv {
             return "";
         }
         String text = value.toString();
-        boolean needsQuotes = text.indexOf(',') >= 0
-                || text.indexOf('"') >= 0
-                || text.indexOf('\n') >= 0
-                || text.indexOf('\r') >= 0;
-        if (!needsQuotes) {
-            return text;
-        }
-        return '"' + text.replace("\"", "\"\"") + '"';
+        return com.workzenhr.common.csv.Csv.escape(text, value instanceof CharSequence);
     }
+
 }

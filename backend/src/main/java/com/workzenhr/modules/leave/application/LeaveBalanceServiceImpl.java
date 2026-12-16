@@ -4,6 +4,7 @@ import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.leave.domain.LeaveBalance;
 import com.workzenhr.modules.leave.domain.LeaveType;
 import com.workzenhr.modules.leave.infrastructure.LeaveBalanceRepository;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,13 @@ public class LeaveBalanceServiceImpl implements LeaveBalanceService {
      * which case no row is ever hidden for eligibility (pre-V16 visibility).
      */
     private final LeaveEmployeeFactsReader employeeFactsReader;
+    /** Optional employees-module profile facts: enriches employeeName/employeeCode on rows. */
+    private EmployeeProfilePort employeeProfilePort;
+
+    @Autowired(required = false)
+    public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
 
     @Autowired
     public LeaveBalanceServiceImpl(LeaveBalanceRepository leaveBalanceRepository,
@@ -109,6 +117,28 @@ public class LeaveBalanceServiceImpl implements LeaveBalanceService {
         }
         LocalDate today = todayInZone(ctx == null ? null : ctx.timezone());
 
+        // Batched employees-module profiles (names/codes) for the page.
+        java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profiles = java.util.Map.of();
+        if (employeeProfilePort != null) {
+            Set<String> ids = new HashSet<>();
+            for (LeaveBalance b : balances) {
+                if (b != null && b.getEmployeeId() != null) {
+                    ids.add(b.getEmployeeId());
+                }
+            }
+            if (!ids.isEmpty()) {
+                try {
+                    java.util.Map<String, EmployeeProfilePort.EmployeeProfile> found =
+                            employeeProfilePort.profilesById(tenantId, ids);
+                    if (found != null) {
+                        profiles = found;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Enrichment only: a failed lookup leaves the name fields null.
+                }
+            }
+        }
+
         List<LeaveBalanceDTO> rows = new ArrayList<>();
         for (LeaveBalance balance : balances) {
             if (balance == null) {
@@ -132,10 +162,12 @@ public class LeaveBalanceServiceImpl implements LeaveBalanceService {
                     ? availableRaw
                     : availableRaw.max(BigDecimal.ZERO);
             BigDecimal encashDays = encashmentEligibleDays(type, availableRaw);
+            EmployeeProfilePort.EmployeeProfile profile = profiles.get(balance.getEmployeeId());
             rows.add(new LeaveBalanceDTO(
                     balance.getEmployeeId(),
-                    null, // employeeName: employees-module join deferred (see class docs)
-                    null, // employeeCode: employees-module join deferred
+                    profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                            ? null : profile.displayName(),
+                    profile == null ? null : profile.employeeCode(),
                     typeId,
                     type == null ? null : type.getName(),
                     type == null ? null : type.getColorKey(),

@@ -44,16 +44,11 @@ import java.util.Optional;
  *       belongs to the previous calendar date's shift.</li>
  * </ul>
  *
- * <p>Deferred (documented, not faked): the employee's <em>assigned</em> shift
- * lives on {@code Employee.shiftId} in the employees module and cannot be read
- * from here (module-boundary rule) — {@link #resolveShift} therefore stays the
- * tenant-default → static-fallback step, and the effective-dated/group
- * resolution above it lives in {@link ShiftAssignmentResolver} (which folds in
- * the legacy shiftId only when a caller supplies it; the punch path cannot
- * read it without an employees port, so there it resolves EMPLOYEE
- * assignments → default → fallback). Employee name/code joins in the DTO
- * mappers likewise stay null until the employees read model is wired by the
- * integrator.
+ * <p>The helper {@link #resolveShift} stays the tenant-default → static-fallback
+ * step; effective-dated/group resolution (EMPLOYEE assignment → default →
+ * fallback) lives in {@link ShiftAssignmentResolver}. Employee name enrichment
+ * for attendance DTOs happens in the service implementations through the
+ * optional employees profile port, not here.
  */
 public final class AttendanceShiftCalculator {
 
@@ -367,13 +362,18 @@ public final class AttendanceShiftCalculator {
         return employeeId;
     }
 
-    /** Employee name/code are employees-module joins (deferred): null, never fabricated. */
+    /** Record mapping without employee enrichment (names null). */
     static AttendanceRecordDTO toRecordDTO(AttendanceRecord record) {
+        return toRecordDTO(record, null, null);
+    }
+
+    /** Record mapping with employees-module display facts (nulls when unknown). */
+    static AttendanceRecordDTO toRecordDTO(AttendanceRecord record, String employeeName, String employeeCode) {
         return new AttendanceRecordDTO(
                 record.getId(),
                 record.getEmployeeId(),
-                null,
-                null,
+                employeeName,
+                employeeCode,
                 record.getDate(),
                 record.getCheckIn(),
                 record.getCheckOut(),
@@ -385,19 +385,26 @@ public final class AttendanceShiftCalculator {
                 record.getSource());
     }
 
-    /** Employee name is an employees-module join (deferred): null, never fabricated. */
+    /** Correction mapping without employee enrichment (name null). */
     static AttendanceCorrectionDTO toCorrectionDTO(AttendanceCorrection correction, LocalDate attendanceDate) {
-        return toCorrectionDTO(correction, attendanceDate, null, null);
+        return toCorrectionDTO(correction, attendanceDate, null, null, null);
     }
 
     /** Same mapping plus approval-chain progress (intermediate decision response). */
     static AttendanceCorrectionDTO toCorrectionDTO(AttendanceCorrection correction, LocalDate attendanceDate,
                                                    Boolean pendingApproval, Integer nextLevel) {
+        return toCorrectionDTO(correction, attendanceDate, pendingApproval, nextLevel, null);
+    }
+
+    /** Full mapping with the employees-module display name (null when unknown). */
+    static AttendanceCorrectionDTO toCorrectionDTO(AttendanceCorrection correction, LocalDate attendanceDate,
+                                                   Boolean pendingApproval, Integer nextLevel,
+                                                   String employeeName) {
         return new AttendanceCorrectionDTO(
                 correction.getId(),
                 correction.getAttendanceId(),
                 correction.getEmployeeId(),
-                null,
+                employeeName,
                 attendanceDate,
                 correction.getRequestedCheckIn(),
                 correction.getRequestedCheckOut(),

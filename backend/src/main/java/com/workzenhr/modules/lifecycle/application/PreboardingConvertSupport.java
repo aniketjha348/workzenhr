@@ -94,7 +94,7 @@ final class PreboardingConvertSupport {
             this.record = record;
             this.templates = templates.iterator();
             this.anchor = !isBlank(record.getJoiningDate()) ? record.getJoiningDate()
-                    : LocalDate.now().toString();
+                    : com.workzenhr.platform.tenant.TenantDates.today(tenantId).toString();
         }
 
         /** Next applicable ONBOARDING task, or {@code null} when the walk is done. */

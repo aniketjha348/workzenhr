@@ -12,6 +12,8 @@ import com.workzenhr.modules.employees.infrastructure.EmployeeHistoryRepository;
 import com.workzenhr.modules.employees.infrastructure.EmployeeRepository;
 import com.workzenhr.modules.employees.infrastructure.OfficeLocationRepository;
 import com.workzenhr.platform.tenant.EssLeavePort;
+import com.workzenhr.platform.tenant.EmployeeDocumentHistoryPort;
+import com.workzenhr.platform.tenant.EmployeeSalaryHistoryPort;
 import com.workzenhr.platform.tenant.TenantSeatUsagePort;
 import com.workzenhr.platform.tenant.WebhookOutboxPort;
 import com.workzenhr.platform.tenant.WorkflowTriggerPort;
@@ -40,8 +42,8 @@ import java.util.Objects;
  * until presence tracking exists. Auth-owned side effects (login creation,
  * session revocation, rank hierarchy) are TODO(auth) and never faked.
  * Detail cross-module sections (salary structures/payroll, documents,
- * leave balances) are other modules' data: returned as empty lists until
- * shared contracts exist (TODO(payroll/documents/leave)).
+ * leave balances) come from optional foundation ports wired in this service;
+ * an absent port or failed lookup yields an empty list (never fabricated).
  *
  * <p>Thin facade: transactional orchestration, guards and saves (seat
  * assertion, login side effects, events, history persistence) stay here;
@@ -66,6 +68,20 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final ObjectProvider<WebhookOutboxPort> webhookOutboxPortProvider;
     /** Workflow producer (Wave R5 hook): null provider in legacy constructions = no fire. */
     private final ObjectProvider<WorkflowTriggerPort> workflowTriggerPortProvider;
+    /** Optional payroll-owned salary history for the detail response (null = none). */
+    private EmployeeSalaryHistoryPort salaryHistoryPort;
+    /** Optional documents-owned document list for the detail response (null = none). */
+    private EmployeeDocumentHistoryPort documentHistoryPort;
+
+    @Autowired(required = false)
+    public void setSalaryHistoryPort(EmployeeSalaryHistoryPort salaryHistoryPort) {
+        this.salaryHistoryPort = salaryHistoryPort;
+    }
+
+    @Autowired(required = false)
+    public void setDocumentHistoryPort(EmployeeDocumentHistoryPort documentHistoryPort) {
+        this.documentHistoryPort = documentHistoryPort;
+    }
 
     public EmployeeServiceImpl(EmployeeRepository employeeRepository,
                                DepartmentRepository departmentRepository,
@@ -173,7 +189,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         Employee employee = referenceSupport.requireEmployee(tenantId, id);
         boolean withSalary = EmployeeMappingSupport.hasSalaryPermission(ctx);
         boolean canSeeSalaryEvents = withSalary || Objects.equals(ctx.employeeId(), id);
-        return detailSupport.detail(tenantId, withSalary, employee, id, canSeeSalaryEvents);
+        return detailSupport.detail(tenantId, withSalary, employee, id, canSeeSalaryEvents,
+                ctx, salaryHistoryPort, documentHistoryPort);
     }
 
     @Override

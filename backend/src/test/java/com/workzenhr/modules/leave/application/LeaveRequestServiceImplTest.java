@@ -614,6 +614,33 @@ class LeaveRequestServiceImplTest {
     }
 
     @Test
+    void listLeaveRequestsEnrichesEmployeeNameAndCodeFromProfilePort() {
+        LeaveRequest pending = new LeaveRequest();
+        pending.setId("lr-1");
+        pending.setTenantId("tenant-1");
+        pending.setEmployeeId("emp-1");
+        pending.setLeaveType(paidType(12));
+        pending.setStartDate("2026-02-02");
+        pending.setEndDate("2026-02-02");
+        pending.setDays(new java.math.BigDecimal("1"));
+        pending.setStatus("PENDING");
+        when(requestRepository.findByTenantIdOrderByCreatedAtDesc(eq("tenant-1"), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(pending)));
+        com.workzenhr.platform.tenant.EmployeeProfilePort profiles =
+                mock(com.workzenhr.platform.tenant.EmployeeProfilePort.class);
+        when(profiles.profilesById(eq("tenant-1"), any())).thenReturn(java.util.Map.of("emp-1",
+                new com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile(
+                        "emp-1", "Asha Rao", "E-101", null, null, null, null, null, null, null, "ACTIVE")));
+        service.setEmployeeProfilePort(profiles);
+
+        LeaveRequestDTO row = service.listLeaveRequests(approverCtx(), null,
+                new LeaveRequestListQuery("all", null, 1, 15)).rows().get(0);
+
+        assertEquals("Asha Rao", row.employeeName());
+        assertEquals("E-101", row.employeeCode());
+    }
+
+    @Test
     void teamScopeStillRequiresReadAllPermission() {
         LeaveActorContext plain = employeeCtx();
         assertThrows(BusinessException.class,

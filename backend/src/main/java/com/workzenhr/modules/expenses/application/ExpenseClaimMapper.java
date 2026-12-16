@@ -1,6 +1,7 @@
 package com.workzenhr.modules.expenses.application;
 
 import com.workzenhr.modules.expenses.domain.ExpenseClaim;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
 
 /**
  * Pure mapping between expense claim entities and DTOs / new claims.
@@ -14,18 +15,29 @@ final class ExpenseClaimMapper {
     private ExpenseClaimMapper() {
     }
 
-    /** employeeName/employeeCode: employees-module join deferred (null, never fabricated). */
+    /** employeeName/employeeCode come from the caller's employees-module profile lookup (null when unknown). */
     static ExpenseClaimDTO toDTO(ExpenseClaim c) {
-        return toDTO(c, null, null);
+        return toDTO(c, null, null, null);
+    }
+
+    static ExpenseClaimDTO toDTO(ExpenseClaim c, EmployeeProfilePort.EmployeeProfile profile) {
+        return toDTO(c, null, null, profile);
     }
 
     /** Same mapping plus approval-chain progress (intermediate decision response). */
     static ExpenseClaimDTO toDTO(ExpenseClaim c, Boolean pendingApproval, Integer nextLevel) {
+        return toDTO(c, pendingApproval, nextLevel, null);
+    }
+
+    static ExpenseClaimDTO toDTO(ExpenseClaim c, Boolean pendingApproval, Integer nextLevel,
+                                 EmployeeProfilePort.EmployeeProfile profile) {
+        String employeeName = profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                ? null : profile.displayName();
         return new ExpenseClaimDTO(
                 c.getId(),
                 c.getEmployeeId(),
-                null,
-                null,
+                employeeName,
+                profile == null ? null : profile.employeeCode(),
                 c.getTitle(),
                 c.getCategory(),
                 c.getExpenseDate(),

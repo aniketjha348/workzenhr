@@ -9,7 +9,9 @@ import com.workzenhr.platform.tenant.EmployeeExitPort;
 import com.workzenhr.platform.tenant.ExitEmployeeFacts;
 import com.workzenhr.platform.tenant.ExitPayrollPort;
 import com.workzenhr.platform.tenant.ExitSettlementFactPort;
+import com.workzenhr.platform.tenant.ExpenseSettlementPort;
 import com.workzenhr.platform.tenant.LeaveEncashmentPort;
+import com.workzenhr.platform.tenant.LoanAdvancePort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -78,6 +80,9 @@ public class ExitSettlementFactPortAdapter implements ExitSettlementFactPort {
     private final LeaveEncashmentPort leaveEncashmentPort;
     private final AssetCustodyPort assetCustodyPort;
     private final AttendanceLopPort lopPort;
+    // Optional F&F auto-line sources (absent = named unavailable reason, as before).
+    private ExpenseSettlementPort expenseSettlementPort;
+    private LoanAdvancePort loanAdvancePort;
 
     @Autowired
     public ExitSettlementFactPortAdapter(ExitRecordRepository exitRecordRepository,
@@ -104,6 +109,16 @@ public class ExitSettlementFactPortAdapter implements ExitSettlementFactPort {
         this.leaveEncashmentPort = leaveEncashmentPort;
         this.assetCustodyPort = assetCustodyPort;
         this.lopPort = lopPort;
+    }
+
+    @Autowired(required = false)
+    public void setExpenseSettlementPort(ExpenseSettlementPort expenseSettlementPort) {
+        this.expenseSettlementPort = expenseSettlementPort;
+    }
+
+    @Autowired(required = false)
+    public void setLoanAdvancePort(LoanAdvancePort loanAdvancePort) {
+        this.loanAdvancePort = loanAdvancePort;
     }
 
     @Override
@@ -165,8 +180,12 @@ public class ExitSettlementFactPortAdapter implements ExitSettlementFactPort {
             }
             unavailable.add(SettlementCalculator.REASON_NOTICE_PAY);
             unavailable.add(SettlementCalculator.REASON_GRATUITY);
-            unavailable.add(SettlementCalculator.REASON_REIMBURSEMENT);
-            unavailable.add(SettlementCalculator.REASON_ADVANCES);
+            if (expenseSettlementPort == null) {
+                unavailable.add(SettlementCalculator.REASON_REIMBURSEMENT);
+            }
+            if (loanAdvancePort == null) {
+                unavailable.add(SettlementCalculator.REASON_ADVANCES);
+            }
             return new ExitSettlementFact(employeeId,
                     facts == null ? null : facts.employeeCode(), lastWorkingDate,
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
@@ -183,23 +202,29 @@ public class ExitSettlementFactPortAdapter implements ExitSettlementFactPort {
                 : assetCustodyPort.unreturnedAssignmentCount(tenantId, employeeId);
         SettlementCalculator.ExitNumbers numbers = SettlementCalculator.compute(
                 salaryBase, lwd, encashedDays, lopDays, unreturned);
-        ExitPreviewDto preview = SettlementCalculator.previewFromNumbers(numbers);
+        // Auto-resolved F&F lines: reimbursement folds into otherCredits (gross),
+        // recoverable advances fold into recoveries (deduction). Null = source
+        // absent/failing → preview keeps the line ZERO with its named reason.
+        BigDecimal autoReimbursement = autoReimbursement(tenantId, employeeId);
+        BigDecimal autoAdvances = autoAdvances(tenantId, employeeId);
+        ExitPreviewDto preview = SettlementCalculator.previewFromNumbers(
+                numbers, autoReimbursement, autoAdvances);
         BigDecimal earned = zeroIfNull(preview.earnedTillLwd());
         BigDecimal encashment = zeroIfNull(preview.leaveEncashment());
         BigDecimal noticePay = zeroIfNull(preview.noticePayAmount());
         BigDecimal gratuity = zeroIfNull(preview.gratuityAmount());
-        BigDecimal otherCredits = zeroIfNull(preview.otherCredits());
+        BigDecimal reimbursement = zeroIfNull(preview.reimbursementTotal());
+        BigDecimal otherCredits = zeroIfNull(preview.otherCredits()).add(reimbursement);
         BigDecimal statutory = zeroIfNull(preview.statutoryDeductions());
         BigDecimal net = zeroIfNull(preview.netPayable()).setScale(0, RoundingMode.HALF_UP);
-        // Fold the LOP deduction already inside the preview net into
+        // Fold the LOP + advance deductions already inside the preview net into
         // recoveries so gross - deductions == net holds on the fact fields.
-        BigDecimal lopAmount = earned.add(encashment).add(otherCredits).add(noticePay)
-                .add(gratuity).subtract(net);
-        if (lopAmount.signum() < 0) {
-            lopAmount = BigDecimal.ZERO;
+        BigDecimal recoveries = earned.add(encashment).add(otherCredits).add(noticePay)
+                .add(gratuity).subtract(statutory).subtract(net);
+        if (recoveries.signum() < 0) {
+            recoveries = BigDecimal.ZERO;
         }
-        BigDecimal recoveries = zeroIfNull(preview.recoveries()).add(lopAmount)
-                .setScale(0, RoundingMode.HALF_UP);
+        recoveries = recoveries.setScale(0, RoundingMode.HALF_UP);
         return new ExitSettlementFact(employeeId,
                 facts == null ? null : facts.employeeCode(), lastWorkingDate,
                 earned, encashment, noticePay, gratuity,
@@ -215,6 +240,28 @@ public class ExitSettlementFactPortAdapter implements ExitSettlementFactPort {
         try {
             return SettlementCalculator.lopDays(
                     lopPort.lopDaysByEmployee(tenantId, lwd.withDayOfMonth(1), lwd), employeeId);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private BigDecimal autoReimbursement(String tenantId, String employeeId) {
+        if (expenseSettlementPort == null) {
+            return null;
+        }
+        try {
+            return expenseSettlementPort.outstandingReimbursement(tenantId, employeeId);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private BigDecimal autoAdvances(String tenantId, String employeeId) {
+        if (loanAdvancePort == null) {
+            return null;
+        }
+        try {
+            return loanAdvancePort.outstandingAdvances(tenantId, employeeId);
         } catch (RuntimeException ignored) {
             return null;
         }

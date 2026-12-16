@@ -32,4 +32,30 @@ class PayrollCsvTest {
     void headerOnlyWhenNoRows() {
         assertEquals("a,b\r\n", PayrollCsv.toCsv(List.of("a", "b"), null));
     }
+
+    @Test
+    void stringCellsThatLookLikeFormulasAreNeutralized() {
+        String csv = PayrollCsv.toCsv(List.of("name"),
+                List.of(
+                        List.of("=HYPERLINK(\"http://evil\",\"x\")"),
+                        List.of("+1+1"),
+                        List.of("-cmd|' /C calc'!A0"),
+                        List.of("@SUM(A1)"),
+                        List.of("  =1+1")));
+        assertEquals("name\r\n"
+                        + "\"'=HYPERLINK(\"\"http://evil\"\",\"\"x\"\")\"\r\n"
+                        + "'+1+1\r\n"
+                        + "'-cmd|' /C calc'!A0\r\n"
+                        + "'@SUM(A1)\r\n"
+                        + "'  =1+1\r\n",
+                csv);
+    }
+
+    @Test
+    void numericCellsAreNeverRewritten() {
+        // Negative numbers and BigDecimal values stay machine-readable.
+        String csv = PayrollCsv.toCsv(List.of("amount"),
+                List.of(List.of("-1250.50"), List.of(new java.math.BigDecimal("-42.00")), List.of("0")));
+        assertEquals("amount\r\n-1250.50\r\n-42.00\r\n0\r\n", csv);
+    }
 }

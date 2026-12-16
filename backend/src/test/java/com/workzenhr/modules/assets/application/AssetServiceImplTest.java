@@ -373,4 +373,42 @@ class AssetServiceImplTest {
 
         assertEquals("Dock", dto.name());
     }
+
+    @Test
+    void allocateValidatesEmployeeAndFillsHolderNameWhenProfilePortWired() {
+        Asset available = asset("asset-1", AssetStatus.AVAILABLE);
+        Asset assigned = asset("asset-1", AssetStatus.ASSIGNED);
+        when(assets.findByIdAndTenantIdAndDeletedAtIsNull("asset-1", "tenant-1"))
+                .thenReturn(Optional.of(available), Optional.of(available), Optional.of(assigned));
+        when(assignments.save(any(AssetAssignment.class))).thenAnswer(inv -> inv.getArgument(0));
+        com.workzenhr.platform.tenant.EmployeeProfilePort profiles =
+                mock(com.workzenhr.platform.tenant.EmployeeProfilePort.class);
+        service.setEmployeeProfilePort(profiles);
+
+        // Unknown / soft-deleted employee -> 404 before any status transition.
+        when(profiles.profileById("tenant-1", "emp-missing")).thenReturn(Optional.empty());
+        BusinessException missing = assertThrows(BusinessException.class, () -> service.allocateAsset(
+                CTX, "asset-1", new AssetAllocateRequest("emp-missing", null)));
+        assertEquals(ErrorCodes.NOT_FOUND, missing.errorCode());
+
+        // EXITED employee -> 409 before any status transition.
+        when(profiles.profileById("tenant-1", "emp-exit")).thenReturn(Optional.of(
+                new com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile(
+                        "emp-exit", "Old Timer", "E-9", null, null, null, null, "2026-01-31",
+                        null, null, "EXITED")));
+        BusinessException exited = assertThrows(BusinessException.class, () -> service.allocateAsset(
+                CTX, "asset-1", new AssetAllocateRequest("emp-exit", null)));
+        assertEquals(ErrorCodes.CONFLICT, exited.errorCode());
+
+        // Live employee -> allocated with the holder name on the DTO.
+        when(assignments.countByTenantIdAndAssetId("tenant-1", "asset-1")).thenReturn(1L);
+        when(profiles.profileById("tenant-1", "emp-1")).thenReturn(Optional.of(
+                new com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile(
+                        "emp-1", "Asha Rao", "E-101", null, null, null, null, null,
+                        null, null, "ACTIVE")));
+        when(assets.transitionStatus("asset-1", "tenant-1", AssetStatus.AVAILABLE, AssetStatus.ASSIGNED))
+                .thenReturn(1);
+        AssetDTO dto = service.allocateAsset(CTX, "asset-1", new AssetAllocateRequest("emp-1", null));
+        assertEquals("Asha Rao", dto.assignedToName());
+    }
 }

@@ -53,15 +53,12 @@ import java.util.Map;
  * the TS schema's limits, applied here because the Java query record leaves them
  * nullable.
  *
- * <p>Deferred (cross-module, documented — not faked): the employees-module
- * lookup in {@code allocateAsset} (TS returns 404 for an unknown employee and 409
- * for an {@code EXITED} one) and the holder name in {@code assignedToName} stay
- * unimplemented until an employees contract exists, so those checks do not run
- * and the name field stays {@code null} — never fabricated. Employee-scoped
- * notification writes and tenant audit entries
- * ({@code assets.created/updated/retired/deleted/allocated/returned}) are
- * likewise deferred, as is the RLS transaction wrapper (the V1 baseline has no
- * policies yet).
+ * <p>Cross-module facts come from optional foundation ports (never fabricated):
+ * {@code EmployeeProfilePort} validates {@code allocateAsset} (unknown employee
+ * → 404, {@code EXITED} → 409) and fills {@code assignedToName} (null when the
+ * port is absent or the employee is unknown); {@code TenantAuditPort} records the
+ * asset lifecycle audits. Tenant RLS is enforced by the transaction manager.
+ * Still deferred: employee-scoped notification writes.
  */
 @Service
 @Transactional(readOnly = true)
@@ -78,6 +75,30 @@ public class AssetServiceImpl implements AssetService {
     private final AssetRepository assetRepository;
     private final AssetAssignmentRepository assetAssignmentRepository;
     private final TenantAuditPort tenantAuditPort;
+    /** Optional employees-module profile facts: holder name + allocate-time employee validation. */
+    private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    private com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static String holderName(com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile) {
+        return profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                ? null : profile.displayName();
+    }
 
     /** Legacy/unit-test constructor: no audit sink wired. */
     public AssetServiceImpl(AssetRepository assetRepository,
@@ -113,8 +134,35 @@ public class AssetServiceImpl implements AssetService {
         Map<String, Long> counts = assignmentCounts(
                 tenantId, found.getContent().stream().map(Asset::getId).toList());
 
+        java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profiles =
+                java.util.Map.of();
+        if (employeeProfilePort != null) {
+            java.util.List<String> holderIds = openByAsset.values().stream()
+                    .map(AssetAssignment::getEmployeeId)
+                    .filter(id -> id != null && !id.isBlank())
+                    .distinct()
+                    .toList();
+            if (!holderIds.isEmpty()) {
+                try {
+                    java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> got =
+                            employeeProfilePort.profilesById(tenantId, holderIds);
+                    if (got != null) {
+                        profiles = got;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Enrichment only.
+                }
+            }
+        }
+        final java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profileMap =
+                profiles;
         List<AssetDTO> rows = found.getContent().stream()
-                .map(asset -> toDto(asset, openByAsset.get(asset.getId()), counts.getOrDefault(asset.getId(), 0L)))
+                .map(asset -> {
+                    AssetAssignment open = openByAsset.get(asset.getId());
+                    String name = open == null || open.getEmployeeId() == null
+                            ? null : holderName(profileMap.get(open.getEmployeeId()));
+                    return toDto(asset, open, counts.getOrDefault(asset.getId(), 0L), name);
+                })
                 .toList();
         return new AssetListResponse(rows, found.getTotalElements(), page, pageSize);
     }
@@ -249,6 +297,20 @@ public class AssetServiceImpl implements AssetService {
         if (employeeId == null) {
             throw validation("Employee is required.");
         }
+        // Employees-module validation (TS parity): unknown employee is 404,
+        // an EXITED employee cannot receive assets (409). Skipped only when no
+        // employees adapter is wired (plain unit-test construction).
+        if (employeeProfilePort != null) {
+            com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile holder =
+                    profile(tenantId, employeeId);
+            if (holder == null) {
+                throw new BusinessException(ErrorCodes.NOT_FOUND, 404, "Employee not found.");
+            }
+            if ("EXITED".equalsIgnoreCase(holder.employmentStatus())) {
+                throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                        "Cannot allocate an asset to an exited employee.");
+            }
+        }
         if (assetRepository.transitionStatus(
                 asset.getId(), tenantId, AssetStatus.AVAILABLE, AssetStatus.ASSIGNED) == 0) {
             throw new BusinessException(ErrorCodes.CONFLICT, 409,
@@ -269,7 +331,8 @@ public class AssetServiceImpl implements AssetService {
         Asset reloaded = findLive(tenantId, id);
         audit(ctx, "asset.allocated", reloaded, "Allocated asset " + reloaded.getName() + " to " + employeeId);
         return toDto(reloaded, assignment,
-                assetAssignmentRepository.countByTenantIdAndAssetId(tenantId, id));
+                assetAssignmentRepository.countByTenantIdAndAssetId(tenantId, id),
+                holderName(profile(tenantId, employeeId)));
     }
 
     @Override
@@ -360,6 +423,11 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private static AssetDTO toDto(Asset asset, AssetAssignment open, long assignmentCount) {
+        return toDto(asset, open, assignmentCount, null);
+    }
+
+    private static AssetDTO toDto(Asset asset, AssetAssignment open, long assignmentCount,
+                                  String assignedToName) {
         return new AssetDTO(
                 asset.getId(),
                 asset.getName(),
@@ -372,7 +440,7 @@ public class AssetServiceImpl implements AssetService {
                 asset.getStatus(),
                 asset.getNotes(),
                 open == null ? null : open.getEmployeeId(),
-                null,
+                open == null ? null : assignedToName,
                 open == null || open.getAssignedAt() == null
                         ? null
                         : open.getAssignedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),

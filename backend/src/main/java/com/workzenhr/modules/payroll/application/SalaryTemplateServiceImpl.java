@@ -63,7 +63,7 @@ public class SalaryTemplateServiceImpl implements SalaryTemplateService {
         template.setName(name);
         template.setDescription(PayrollMapper.trimToNull(request.description()));
         template.setIsDefault(isDefault);
-        template.setEffectiveFrom(request.effectiveFrom() == null ? LocalDate.now() : request.effectiveFrom());
+        template.setEffectiveFrom(request.effectiveFrom() == null ? com.workzenhr.platform.tenant.TenantDates.today(tenant) : request.effectiveFrom());
         SalaryTemplate saved = templateRepository.save(template);
         replaceLines(tenant, saved.getId(), request.components());
         return toResponse(saved);

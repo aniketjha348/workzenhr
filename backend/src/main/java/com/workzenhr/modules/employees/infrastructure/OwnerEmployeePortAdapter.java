@@ -56,7 +56,7 @@ public class OwnerEmployeePortAdapter implements OwnerEmployeePort {
         String firstName = name.isEmpty() ? "Owner" : firstToken(name);
         String lastName = name.isEmpty() ? "" : restOfName(name);
 
-        String joiningDate = normalizedDate(joiningDateIso);
+        String joiningDate = normalizedDate(joiningDateIso, tenantId);
         String employeeCode = EmployeeMappingSupport.nextEmployeeCode(
                 employeeRepository.findAllEmployeeCodesByTenantId(tenantId));
 
@@ -88,14 +88,15 @@ public class OwnerEmployeePortAdapter implements OwnerEmployeePort {
         return value == null || value.isBlank() ? null : value;
     }
 
-    private static String normalizedDate(String value) {
+    private static String normalizedDate(String value, String tenantId) {
+        String fallback = com.workzenhr.platform.tenant.TenantDates.today(tenantId).toString();
         if (value == null || value.isBlank()) {
-            return LocalDate.now().toString();
+            return fallback;
         }
         try {
             return LocalDate.parse(value.trim()).toString();
         } catch (DateTimeParseException ex) {
-            return LocalDate.now().toString();
+            return fallback;
         }
     }
 

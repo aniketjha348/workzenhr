@@ -27,10 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code /api/v1/tenant/recruitment/candidates} — port of {@code api/recruitment/candidates/route.ts}
  * and {@code api/recruitment/candidates/[id]/route.ts}.
  *
- * <p>TODO(auth integration): placeholder {@code X-Tenant-Id}/{@code X-Actor-*} headers stand in for
- * {@code requireTenantContext(recruitment:read|write)}, the feature/maintenance gates, and — on
- * PATCH with {@code createEmployee=true} — the additional {@code employees:write} permission check
- * (TS {@code SEC-04} rule in the [id] route). Enforce that check in the auth layer before delegating.</p>
+ * <p>Actor and tenant identity come from the authenticated session
+ * ({@code CurrentUserProvider}); every endpoint enforces {@code recruitment:read|write}, and PATCH
+ * with {@code createEmployee=true} additionally requires {@code employees:write}
+ * (TS {@code SEC-04} rule in the [id] route).</p>
  */
 @RestController
 @RequestMapping("/api/v1/tenant/recruitment/candidates")
@@ -76,6 +76,11 @@ public class CandidateController {
             @PathVariable String id,
             @Valid @RequestBody CandidatePatchRequest body) {
         currentUserProvider.requireTenantUser("recruitment:write");
+        if (Boolean.TRUE.equals(body.createEmployee())) {
+            // TS SEC-04: hiring a candidate into an employee profile is also an
+            // employees:write action, not just recruitment:write.
+            currentUserProvider.requireTenantUser("employees:write");
+        }
         CurrentUser actor = currentUserProvider.requireTenantUser();
 
         CandidateActorContext ctx = new CandidateActorContext(actor.tenantId(), actor.email(), actor.role());

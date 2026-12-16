@@ -42,14 +42,10 @@ import org.springframework.transaction.annotation.Transactional;
  * .shiftId} through the {@link EmployeeShiftAssignmentPort} hook (employees-owned
  * adapter); when no adapter is deployed the assignment is refused honestly.
  * Effective-dated/group assignments are {@link ShiftAssignmentService} rows.
- * Still deferred (never faked):
- * <ul>
- *   <li>{@link #listShifts} roster rows/headcounts and {@code assignedCount}
- *       need live-employee reads from the employees module; shifts are listed
- *       with {@code assignedCount = null} and an empty roster with
- *       {@code total = null} (unknown, not zero) until that read model lands.</li>
- *   <li>Tenant audits from TS are deferred to the common audit writer.</li>
- * </ul>
+ * <p>{@link #listShifts} roster rows, headcounts, {@code assignedCount} and
+ * assignment names are filled from the optional {@code EmployeeRosterPort}
+ * (batched; unknown/absent port leaves counts null and the roster empty rather
+ * than inventing zeros). Still deferred: tenant audits from TS.
  */
 @Service
 @Transactional(readOnly = true)
@@ -63,6 +59,13 @@ public class ShiftServiceImpl implements ShiftService {
      * module — assignment then fails honestly instead of faking success.
      */
     private final ObjectProvider<EmployeeShiftAssignmentPort> shiftAssignment;
+    /** Optional employees-module roster facts: roster rows + per-shift assigned counts + assignment names. */
+    private com.workzenhr.platform.tenant.EmployeeRosterPort rosterPort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRosterPort(com.workzenhr.platform.tenant.EmployeeRosterPort rosterPort) {
+        this.rosterPort = rosterPort;
+    }
 
     @Autowired
     public ShiftServiceImpl(ShiftRepository shiftRepository, Clock clock,
@@ -81,11 +84,60 @@ public class ShiftServiceImpl implements ShiftService {
     public ShiftListResponse listShifts(ShiftActorContext context) {
         String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
         List<Shift> shifts = shiftRepository.findByTenantIdAndDeletedAtIsNullOrderByIsDefaultDescNameAsc(tenantId);
-        // assignedCount and the employee roster are employees-module reads (deferred, see class doc).
+        List<com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember> members = List.of();
+        boolean rosterKnown = rosterPort != null;
+        if (rosterPort != null) {
+            try {
+                List<com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember> found = rosterPort.roster(tenantId);
+                members = found == null ? List.of() : found;
+            } catch (RuntimeException ignored) {
+                // Roster enrichment only: shifts still list without counts.
+                rosterKnown = false;
+            }
+        }
+        java.util.Map<String, String> shiftNames = new java.util.HashMap<>();
+        Shift defaultShift = null;
+        for (Shift shift : shifts) {
+            if (shift.getId() != null) {
+                shiftNames.put(shift.getId(), shift.getName());
+            }
+            if (Boolean.TRUE.equals(shift.getIsDefault())) {
+                defaultShift = shift;
+            }
+        }
+        java.util.Map<String, Integer> assignedCounts = new java.util.HashMap<>();
+        for (com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember member : members) {
+            if (member == null) {
+                continue;
+            }
+            String targetId = member.shiftId() != null && shiftNames.containsKey(member.shiftId())
+                    ? member.shiftId()
+                    : (member.shiftId() == null && defaultShift != null ? defaultShift.getId() : null);
+            if (targetId != null) {
+                assignedCounts.merge(targetId, 1, Integer::sum);
+            }
+        }
         List<ShiftDTO> rows = shifts.stream()
-                .map(shift -> AttendanceShiftCalculator.toShiftDTO(shift, null))
+                .map(shift -> AttendanceShiftCalculator.toShiftDTO(shift, assignedCounts.get(shift.getId())))
                 .toList();
-        return new ShiftListResponse(rows, new ShiftRoster(List.of(), null));
+        List<RosterEmployeeDTO> rosterRows = new java.util.ArrayList<>(members.size());
+        for (com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember member : members) {
+            if (member == null) {
+                continue;
+            }
+            String explicitShiftId = member.shiftId() != null && shiftNames.containsKey(member.shiftId())
+                    ? member.shiftId() : null;
+            rosterRows.add(new RosterEmployeeDTO(
+                    member.employeeId(),
+                    member.name(),
+                    member.employeeCode(),
+                    member.departmentName(),
+                    explicitShiftId,
+                    explicitShiftId == null ? null : shiftNames.get(explicitShiftId)));
+        }
+        return new ShiftListResponse(rows, rosterKnown
+                ? new ShiftRoster(rosterRows, (long) rosterRows.size())
+                : new ShiftRoster(List.of(), null));
     }
 
     @Override
@@ -285,8 +337,23 @@ public class ShiftServiceImpl implements ShiftService {
             throw new BusinessException("Shift assignment unavailable in this deployment.");
         }
         port.assignShift(new EmployeeShiftAssignment(tenantId, request.employeeId(), request.shiftId()));
+        String employeeName = null;
+        String employeeCode = null;
+        if (rosterPort != null) {
+            try {
+                for (com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember member : rosterPort.roster(tenantId)) {
+                    if (member != null && request.employeeId().equals(member.employeeId())) {
+                        employeeName = member.name();
+                        employeeCode = member.employeeCode();
+                        break;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Name enrichment only.
+            }
+        }
         return new ShiftAssignmentDTO(
-                request.employeeId(), null, null,
+                request.employeeId(), employeeName, employeeCode,
                 target == null ? null : target.getId(),
                 target == null ? null : target.getName());
     }

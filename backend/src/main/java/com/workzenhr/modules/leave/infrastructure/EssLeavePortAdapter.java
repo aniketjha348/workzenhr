@@ -29,8 +29,12 @@ public class EssLeavePortAdapter implements EssLeavePort {
         if (tenantId == null || tenantId.isBlank() || employeeId == null || employeeId.isBlank()) {
             return List.of();
         }
+        String timezone = com.workzenhr.platform.tenant.TenantContextHolder.get()
+                .map(com.workzenhr.platform.tenant.TenantContext::timezone)
+                .map(java.time.ZoneId::toString)
+                .orElse("Asia/Kolkata");
         LeaveActorContext ctx = new LeaveActorContext(tenantId, "ess@internal", "SYSTEM", "ess", employeeId,
-                List.of(), List.of(0), "Asia/Kolkata", "CALENDAR", 1, Boolean.TRUE);
+                List.of(), List.of(0), timezone, "CALENDAR", 1, Boolean.TRUE);
         var response = leaveBalanceService.getLeaveBalances(ctx, new LeaveBalanceQuery(year, null));
         if (response == null || response.rows() == null) {
             return List.of();

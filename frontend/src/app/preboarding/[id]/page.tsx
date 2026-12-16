@@ -1,15 +1,17 @@
 "use client";
 
-// Public candidate preboarding page (/preboarding/{id}?t={token}) — B10.
+// Public candidate preboarding page (/preboarding/{id}#t={token}) — B10.
 // Real App Router segment (filesystem routes resolve before the SPA
 // catch-all rewrite in next.config.ts): the candidate arrives from the HR
-// invite link, the token is read from ?t= into state (sent only as the
+// invite link, the token is read from the URL fragment (#t=) — never sent to
+// the server in the HTTP request or Referer — into state (sent only as the
 // X-Preboarding-Token header) and the minimal masked view pre-fills the
-// form via a direct fetch — no auth client/session involved. Bank/PAN are
-// shown last-4 only (same masking as the backend DTO); leaving them blank
-// keeps the stored value, entering a full value replaces it.
+// form via a direct fetch. Legacy ?t= links still work and are scrubbed.
+// Bank/PAN are shown last-4 only (same masking as the backend DTO); leaving
+// them blank keeps the stored value, entering a full value replaces it.
 
 import { use, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { readPublicToken, scrubPublicToken } from "@/shared/utils/public-token";
 
 interface PublicPreboardingView {
   firstName: string | null;
@@ -53,11 +55,6 @@ async function publicFetch<T>(path: string, init: RequestInit): Promise<T> {
   return json.data as T;
 }
 
-function tokenFromUrl(): string {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("t") ?? params.get("token") ?? "";
-}
-
 // Only editable fields are submitted; blanks are omitted so the backend
 // keeps the stored value (important for the masked bank/PAN fields).
 type FormValues = Record<string, string>;
@@ -91,15 +88,12 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
     // The token lives in the URL, which only exists in the browser. Reading it
     // in an effect (rather than a state initializer) keeps SSR/hydration safe.
     // Scrub it from the address bar/history once captured in memory.
-    const fromUrl = tokenFromUrl();
+    const fromUrl = readPublicToken();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setToken(fromUrl);
     setTokenReady(true);
     if (fromUrl) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("t");
-      url.searchParams.delete("token");
-      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      scrubPublicToken();
     }
   }, []);
 

@@ -26,9 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code /api/v1/tenant/recruitment/interviews} — port of {@code api/recruitment/interviews/route.ts}
  * and {@code api/recruitment/interviews/[id]/route.ts}.
  *
- * <p>TODO(auth integration): placeholder {@code X-Tenant-Id}/{@code X-Actor-*} headers (including
- * {@code X-Actor-User-Id}, used to exclude the scheduler from the notification) stand in for
- * {@code requireTenantContext(recruitment:read|write)} plus the feature/maintenance gates.</p>
+ * <p>Actor and tenant identity come from the authenticated session
+ * ({@code CurrentUserProvider}); every endpoint enforces {@code recruitment:read|write}.</p>
  */
 @RestController
 @RequestMapping("/api/v1/tenant/recruitment/interviews")

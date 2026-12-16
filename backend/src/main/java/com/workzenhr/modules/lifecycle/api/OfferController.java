@@ -62,7 +62,7 @@ public class OfferController {
 
     @PostMapping("/{id}/send")
     public ApiResponse<OfferResponseDto> sendOffer(@PathVariable String id,
-                                                    @RequestBody(required = false) OfferSendRequestDto body) {
+                                                    @Valid @RequestBody(required = false) OfferSendRequestDto body) {
         return ApiResponse.ok(offerService.sendOffer(ctx(), id, body));
     }
 
@@ -81,7 +81,7 @@ public class OfferController {
     @PostMapping("/{id}/regenerate")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<OfferResponseDto> regenerateOffer(@PathVariable String id,
-                                                           @RequestBody(required = false) OfferRegenerateRequestDto body) {
+                                                           @Valid @RequestBody(required = false) OfferRegenerateRequestDto body) {
         return ApiResponse.ok(offerService.regenerateOffer(ctx(), id, body));
     }
 }

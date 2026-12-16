@@ -10,6 +10,12 @@ server:
     mime-types: application/json,application/xml,text/html,text/plain
     min-response-size: 1024
 
+# Every log line carries the request correlation id (RequestCorrelationFilter:
+# inbound X-Request-Id when safe, else a generated UUID; echoed on the response).
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
 # Operational surface — deliberately NOT on the application port. Caddy
 # proxies :8080 (and the frontend rewrites /api/* to it), so anything served
 # there is publicly reachable. Probes live on a second port that compose
@@ -105,6 +111,14 @@ spring:
       max-request-size: 10MB
 
 workzenhr:
+  auth:
+    # Encryption at rest for TOTP (MFA) shared secrets (AES-256-GCM, stored as
+    # enc:v1:<base64> in tenant_user.totp_secret / platform_user.totp_secret).
+    # Base64-encoded 32-byte key; empty (default) keeps legacy plain storage.
+    # Legacy plaintext rows stay readable when a key is enabled; values
+    # encrypted under a removed/wrong key fail closed (MFA login refused).
+    # Secrets come ONLY from the environment; never commit a real key.
+    totp-encryption-key: "${WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY:}"
   tenant:
     # Local dev defaults. In prod these are required (application-prod.yml).
     suffix: ${WORKZENHR_TENANT_SUFFIX:example.com}
@@ -120,6 +134,16 @@ workzenhr:
   payroll:
     attendance-feed:
       fail-closed: "${WORKZENHR_PAYROLL_ATTENDANCE_FAIL_CLOSED:false}"
+  billing:
+    razorpay:
+      # Razorpay gateway (signup checkout orders + signature verification).
+      # Empty defaults keep the gateway fail-closed: order creation and public
+      # key answer 503 PAYMENTS_NOT_CONFIGURED, webhook verification returns
+      # false. Secrets come ONLY from the environment; never commit real keys.
+      key-id: "${RAZORPAY_KEY_ID:}"
+      key-secret: "${RAZORPAY_KEY_SECRET:}"
+      webhook-secret: "${RAZORPAY_WEBHOOK_SECRET:}"
+      base-url: "${RAZORPAY_API_BASE_URL:https://api.razorpay.com/v1}"
   attendance:
     biometric:
       # Root-mode direct push (/iclock/** + Matrix root paths) authenticates

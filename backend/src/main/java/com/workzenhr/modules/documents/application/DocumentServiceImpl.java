@@ -5,6 +5,8 @@ import com.workzenhr.modules.documents.domain.Document;
 import com.workzenhr.modules.documents.domain.DocumentAccessLog;
 import com.workzenhr.modules.documents.infrastructure.DocumentAccessLogRepository;
 import com.workzenhr.modules.documents.infrastructure.DocumentRepository;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
@@ -88,6 +90,13 @@ public class DocumentServiceImpl implements DocumentService {
     private final DocumentRepository documentRepository;
     private final DocumentAccessLogRepository documentAccessLogRepository;
     private final DocumentStorageService documentStorageService;
+    /** Optional employees-module profile facts: enriches DocumentDTO.employeeName. */
+    private EmployeeProfilePort employeeProfilePort;
+
+    @Autowired(required = false)
+    public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
 
     public DocumentServiceImpl(DocumentRepository documentRepository,
                                DocumentAccessLogRepository documentAccessLogRepository,
@@ -129,7 +138,29 @@ public class DocumentServiceImpl implements DocumentService {
         String search = query == null ? null : trimToNull(query.search());
         String searchLower = search == null ? null : search.toLowerCase(Locale.ROOT);
         boolean expiringOnly = query != null && "1".equals(query.expiring());
-        String expiringThrough = LocalDate.now().plusDays(EXPIRING_WINDOW_DAYS).toString();
+        String expiringThrough = com.workzenhr.platform.tenant.TenantDates.today(tenantId)
+                .plusDays(EXPIRING_WINDOW_DAYS).toString();
+
+        java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profiles = java.util.Map.of();
+        if (employeeProfilePort != null && result != null && result.getContent() != null) {
+            java.util.List<String> employeeIds = new ArrayList<>();
+            for (Document document : result.getContent()) {
+                if (document != null && document.getEmployeeId() != null) {
+                    employeeIds.add(document.getEmployeeId());
+                }
+            }
+            if (!employeeIds.isEmpty()) {
+                try {
+                    java.util.Map<String, EmployeeProfilePort.EmployeeProfile> found =
+                            employeeProfilePort.profilesById(tenantId, employeeIds);
+                    if (found != null) {
+                        profiles = found;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Enrichment only: a failed lookup leaves employeeName null.
+                }
+            }
+        }
 
         List<DocumentDTO> rows = new ArrayList<>();
         if (result != null && result.getContent() != null) {
@@ -154,7 +185,7 @@ public class DocumentServiceImpl implements DocumentService {
                                 || document.getExpiresAt().compareTo(expiringThrough) > 0)) {
                     continue;
                 }
-                rows.add(toDTO(document));
+                rows.add(toDTO(document, profiles));
             }
         }
         long total = result == null ? 0 : result.getTotalElements();
@@ -242,10 +273,10 @@ public class DocumentServiceImpl implements DocumentService {
             document = saved;
         }
 
-        DocumentDTO dto = toDTO(document);
-        return new DocumentDTO(dto.id(), dto.name(), dto.category(), dto.employeeId(), null,
-                dto.sizeBytes(), dto.mimeType(), dto.visibility(), dto.expiresAt(), dto.uploadedBy(),
-                dto.createdAt());
+        EmployeeProfilePort.EmployeeProfile profile = employeeProfilePort == null
+                || document.getEmployeeId() == null ? null
+                : employeeProfilePort.profileById(tenantId, document.getEmployeeId()).orElse(null);
+        return toDTO(document, profile);
     }
 
     // ------------------------------------------------------------------
@@ -521,12 +552,24 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     static DocumentDTO toDTO(Document document) {
+        return toDTO(document, (EmployeeProfilePort.EmployeeProfile) null);
+    }
+
+    private static DocumentDTO toDTO(Document document,
+                                     java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profiles) {
+        EmployeeProfilePort.EmployeeProfile profile = document == null || document.getEmployeeId() == null
+                || profiles == null ? null : profiles.get(document.getEmployeeId());
+        return toDTO(document, profile);
+    }
+
+    private static DocumentDTO toDTO(Document document, EmployeeProfilePort.EmployeeProfile profile) {
         return new DocumentDTO(
                 document.getId(),
                 document.getName(),
                 document.getCategory(),
                 document.getEmployeeId(),
-                null, // employeeName: employees-module join deferred (see class docs)
+                profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                        ? null : profile.displayName(),
                 document.getSizeBytes() == null ? null : document.getSizeBytes().longValue(),
                 document.getMimeType(),
                 document.getVisibility(),

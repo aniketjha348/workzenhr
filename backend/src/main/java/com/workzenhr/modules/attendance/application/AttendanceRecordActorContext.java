@@ -4,8 +4,8 @@ import java.util.List;
 
 /**
  * Mirrors TS {@code AttendanceRecordActorContext} (attendance-record.service).
- * TODO: populate from the authenticated tenant context (auth module) instead
- * of headers once that contract lands.
+ * Populated from the authenticated tenant session ({@code CurrentUserProvider})
+ * by the controller — never from client headers.
  */
 public record AttendanceRecordActorContext(
         String tenantId, String employeeId, List<String> permissions) {

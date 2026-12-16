@@ -48,6 +48,41 @@ class OnboardingServiceImplTest {
     }
 
     @Test
+    void countsReaderTurnsChecklistItemsIntoRealDoneFlags() {
+        OnboardingServiceImpl withCounts = new OnboardingServiceImpl();
+        withCounts.setCountsReader(tenantId -> {
+            assertEquals("tenant-1", tenantId);
+            return new OnboardingCountsReader.SetupCounts(2, 10, 3, 0, 1);
+        });
+
+        OnboardingChecklistDto dto = withCounts.getOnboardingChecklist(
+                new OnboardingContext("tenant-1", "IT", "About", "OWNER"));
+
+        assertEquals(Boolean.TRUE, item(dto, "profile").done());
+        assertEquals(Boolean.TRUE, item(dto, "departments").done());
+        assertEquals(Boolean.TRUE, item(dto, "employees").done());
+        assertEquals(Boolean.TRUE, item(dto, "leaveTypes").done());
+        assertEquals(Boolean.FALSE, item(dto, "payrollRule").done());
+        assertEquals(Boolean.TRUE, item(dto, "locations").done());
+        assertEquals(5, dto.done());
+        assertEquals(6, dto.total());
+    }
+
+    @Test
+    void failingCountsReaderKeepsItemsUnknownInsteadOfFabricating() {
+        OnboardingServiceImpl withCounts = new OnboardingServiceImpl();
+        withCounts.setCountsReader(tenantId -> {
+            throw new IllegalStateException("db hiccup");
+        });
+
+        OnboardingChecklistDto dto = withCounts.getOnboardingChecklist(
+                new OnboardingContext("tenant-1", "IT", "About", "OWNER"));
+
+        assertNull(item(dto, "departments").done());
+        assertEquals(1, dto.done());
+    }
+
+    @Test
     void nonOwnerRoleRejected() {
         BusinessException ex = assertThrows(BusinessException.class, () -> service.getOnboardingChecklist(
                 new OnboardingContext("tenant-1", "IT", "About", "HR_ADMIN")));

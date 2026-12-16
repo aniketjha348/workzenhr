@@ -3,10 +3,13 @@ package com.workzenhr.common.api;
 import com.workzenhr.common.ApiResponse;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
+import com.workzenhr.platform.tenant.ApiErrorRecorder;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +24,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -59,6 +65,14 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Optional monitoring sink (platformadmin ring buffer); null in unit-test wiring. */
+    private ApiErrorRecorder apiErrorRecorder;
+
+    @Autowired(required = false)
+    public void setApiErrorRecorder(ApiErrorRecorder apiErrorRecorder) {
+        this.apiErrorRecorder = apiErrorRecorder;
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Object>> handleBusiness(BusinessException ex) {
@@ -195,8 +209,36 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleUnexpected(Exception ex) {
         log.error("Unhandled exception while handling request", ex);
+        recordUnexpected(ex);
         return ResponseEntity.internalServerError()
                 .body(ApiResponse.fail(ErrorCodes.INTERNAL_ERROR, "Internal server error"));
+    }
+
+    /**
+     * Feeds the platform monitoring screen's recent-errors list (method, path,
+     * short message). Best-effort: a recorder failure never changes the
+     * response and the raw exception detail stays server-side.
+     */
+    private void recordUnexpected(Exception ex) {
+        if (apiErrorRecorder == null) {
+            return;
+        }
+        try {
+            String method = "";
+            String path = "";
+            RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+            if (attributes instanceof ServletRequestAttributes servletAttributes) {
+                HttpServletRequest request = servletAttributes.getRequest();
+                method = request.getMethod();
+                path = request.getRequestURI();
+            }
+            String message = ex == null || ex.getMessage() == null || ex.getMessage().isBlank()
+                    ? ex == null ? "Unknown error" : ex.getClass().getSimpleName()
+                    : ex.getMessage();
+            apiErrorRecorder.record(method, path, "INTERNAL", message);
+        } catch (RuntimeException ignored) {
+            // Recording is observability only — never break the error response.
+        }
     }
 
     private static ResponseEntity<ApiResponse<Object>> badRequest(String message) {

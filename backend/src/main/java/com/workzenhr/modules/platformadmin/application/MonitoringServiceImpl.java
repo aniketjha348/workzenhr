@@ -4,10 +4,13 @@ import com.workzenhr.modules.auth.infrastructure.SessionRepository;
 import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
 import com.workzenhr.modules.platformadmin.domain.Tenant;
 import com.workzenhr.modules.platformadmin.infrastructure.DemoRequestRepository;
+import com.workzenhr.modules.platformadmin.infrastructure.InMemoryApiErrorRecorder;
 import com.workzenhr.modules.platformadmin.infrastructure.TenantRepository;
 import java.lang.management.ManagementFactory;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,19 +24,17 @@ import org.springframework.transaction.annotation.Transactional;
  *       excluding DELETED; {@code activeSessions} counts live auth sessions
  *       (unrevoked and unexpired) from the auth repository.</li>
  *   <li>Per-tenant {@code tenantUsage.users} comes from the auth tenant-user
- *       repository; employees/attendance/storage stay 0 (employees /
- *       attendance / documents read contracts deferred  -  never fabricated).</li>
+ *       repository; employees/attendance/storage come from the
+ *       {@link PlatformInsightsReader} SQL projection when wired (else 0).</li>
+ *   <li>{@code health.dbSizeBytes} is {@code pg_database_size(current_database())}
+ *       through the reader (0 when unavailable/non-Postgres) and
+ *       {@code health.employeeCount} sums the live-employee counts.</li>
+ *   <li>{@code recentErrors} is the {@link InMemoryApiErrorRecorder} ring buffer
+ *       fed by the shared exception handler on unhandled 500s (newest first,
+ *       max 60; empty without a recorder).</li>
  *   <li>{@code demoRequests} is the latest-50 triage list from the demo
  *       repository (TS cap).</li>
  * </ul>
- *
- * <p><b>Deferred (0/empty, never invented):</b> {@code dbSizeBytes} needs
- * {@code pg_database_size} via a native query in the infrastructure layer  - 
- * heap usage from {@code MemoryMXBean} is a real JVM number but does NOT
- * fit this field's meaning (database size), so it is deliberately not
- * mislabeled into it; likewise processor count has no DTO field to land in.
- * {@code employeeCount} is employees-owned (0) and {@code recentErrors} has
- * no HTTP-layer source in this wave (empty).
  */
 @Service
 @Transactional(readOnly = true)
@@ -45,6 +46,9 @@ public class MonitoringServiceImpl implements MonitoringService {
     private final TenantUserRepository tenantUserRepository;
     private final DemoRequestRepository demoRequestRepository;
     private final SessionRepository sessionRepository;
+    // Optional cross-module read projection + recent-errors ring buffer.
+    private PlatformInsightsReader insightsReader;
+    private InMemoryApiErrorRecorder apiErrorRecorder;
 
     public MonitoringServiceImpl(TenantRepository tenantRepository,
                                  TenantUserRepository tenantUserRepository,
@@ -56,23 +60,38 @@ public class MonitoringServiceImpl implements MonitoringService {
         this.sessionRepository = sessionRepository;
     }
 
+    @Autowired(required = false)
+    public void setInsightsReader(PlatformInsightsReader insightsReader) {
+        this.insightsReader = insightsReader;
+    }
+
+    @Autowired(required = false)
+    public void setApiErrorRecorder(InMemoryApiErrorRecorder apiErrorRecorder) {
+        this.apiErrorRecorder = apiErrorRecorder;
+    }
+
     @Override
     public MonitoringDto getMonitoring() {
         long uptimeSeconds = Math.max(ManagementFactory.getRuntimeMXBean().getUptime() / 1000L, 0);
         long tenantCount = tenantRepository.countByStatusNot(STATUS_DELETED);
         long activeSessions = activeSessionCount();
+        Map<String, PlatformInsightsReader.ContentCounts> countsByTenant = contentCountsByTenant();
+        long employeeCount = countsByTenant.values().stream()
+                .mapToLong(PlatformInsightsReader.ContentCounts::employees).sum();
+        long dbSizeBytes = insightsReader == null ? 0L : safeDbSize();
 
         MonitoringDto.HealthDto health = new MonitoringDto.HealthDto(
                 uptimeSeconds,
-                0, // dbSizeBytes: pg_database_size deferred (see class javadoc); heap is not DB size.
+                dbSizeBytes,
                 activeSessions,
                 tenantCount,
-                0); // employeeCount: employees-owned, deferred.
+                employeeCount);
 
         List<Tenant> tenants = tenantRepository.findAllByStatusNotOrderByCreatedAtAsc(STATUS_DELETED);
         List<MonitoringDto.TenantUsageDto> tenantUsage =
                 (tenants == null ? List.<Tenant>of() : tenants).stream()
-                        .map(this::toTenantUsage).toList();
+                        .map(tenant -> toTenantUsage(tenant, countsByTenant.get(tenant.getId())))
+                        .toList();
 
         List<DemoRequestSummaryDto> demoRequests = demoRequestRepository.findTop50ByOrderByCreatedAtDesc()
                 .stream().map(PlatformAdminDtos::toDemoRequestSummaryDto).toList();
@@ -80,21 +99,54 @@ public class MonitoringServiceImpl implements MonitoringService {
         return new MonitoringDto(
                 health,
                 tenantUsage,
-                List.of(), // recentErrors: HTTP-layer source deferred.
+                recentErrors(),
                 demoRequests);
     }
 
-    private MonitoringDto.TenantUsageDto toTenantUsage(Tenant tenant) {
+    private MonitoringDto.TenantUsageDto toTenantUsage(Tenant tenant,
+                                                       PlatformInsightsReader.ContentCounts counts) {
         long userCount = tenantUserRepository.countByTenantIdAndDeletedAtIsNull(tenant.getId());
+        PlatformInsightsReader.ContentCounts resolved = counts == null
+                ? PlatformInsightsReader.ContentCounts.ZERO : counts;
         return new MonitoringDto.TenantUsageDto(
                 tenant.getId(),
                 tenant.getName(),
                 tenant.getSlug(),
                 tenant.getStatus(),
-                0, // employees: deferred.
+                resolved.employees(),
                 userCount,
-                0, // attendanceRecords: deferred.
-                0); // storageBytes: deferred.
+                resolved.attendanceRecords(),
+                resolved.storageBytes());
+    }
+
+    private Map<String, PlatformInsightsReader.ContentCounts> contentCountsByTenant() {
+        if (insightsReader == null) {
+            return Map.of();
+        }
+        try {
+            Map<String, PlatformInsightsReader.ContentCounts> rows = insightsReader.contentCountsByTenant();
+            return rows == null ? Map.of() : rows;
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
+    }
+
+    private long safeDbSize() {
+        try {
+            return insightsReader.databaseSizeBytes();
+        } catch (RuntimeException ex) {
+            return 0L;
+        }
+    }
+
+    private List<MonitoringDto.RecentApiErrorDto> recentErrors() {
+        if (apiErrorRecorder == null) {
+            return List.of();
+        }
+        return apiErrorRecorder.recent().stream()
+                .map(error -> new MonitoringDto.RecentApiErrorDto(
+                        error.method(), error.path(), error.code(), error.message(), error.at()))
+                .toList();
     }
 
     private long activeSessionCount() {

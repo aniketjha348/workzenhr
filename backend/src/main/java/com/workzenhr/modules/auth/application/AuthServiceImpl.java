@@ -10,6 +10,7 @@ import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.platform.tenant.MailPort;
+import com.workzenhr.platform.tenant.SignupPaymentPort;
 import com.workzenhr.platform.tenant.TenantContext;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import com.workzenhr.platform.tenant.TenantProvisioningPort;
@@ -68,6 +69,10 @@ public class AuthServiceImpl implements AuthService {
     private final MfaEnrollmentService mfaEnrollmentService;
     private final PasswordChangeService passwordChangeService;
     private final TenantProvisioningPort tenantProvisioningPort;
+    /** Encrypts TOTP shared secrets at rest when a key is configured (plain otherwise). */
+    private final TotpSecretCipher totpSecretCipher;
+    // Optional billing-side signup checkout port (null in legacy/test wiring).
+    private SignupPaymentPort signupPaymentPort;
 
     /** Wave AE lockout policy (shared tenant+platform): 5 consecutive failures lock 15 min; reset on success. */
     static final int LOCKOUT_THRESHOLD = AccountLockoutService.LOCKOUT_THRESHOLD;
@@ -83,7 +88,7 @@ public class AuthServiceImpl implements AuthService {
                            CurrentUserProvider currentUserProvider,
                            SessionService sessionService) {
         this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
-                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, new TotpService(), null, null, "", null);
+                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, new TotpService(), null, null, "", null, "");
     }
 
     /** Test/back-compat constructor: no workspace projection, payload keeps the stub block. */
@@ -98,7 +103,7 @@ public class AuthServiceImpl implements AuthService {
                     SessionService sessionService,
                     TotpService totpService) {
         this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
-                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, totpService, null, null, "", null);
+                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, totpService, null, null, "", null, "");
     }
 
     /** Test constructor: adds the self-serve provisioning port (no workspace projection). */
@@ -114,7 +119,26 @@ public class AuthServiceImpl implements AuthService {
                     TenantProvisioningPort tenantProvisioningPort) {
         this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
                 passwordHasher, sessionTokenFactory, currentUserProvider, sessionService,
-                new TotpService(), null, null, "", tenantProvisioningPort);
+                new TotpService(), null, null, "", tenantProvisioningPort, "");
+    }
+
+    /** Back-compat wiring (tests): no TOTP encryption key. */
+    AuthServiceImpl(TenantUserRepository tenantUserRepository,
+                    PlatformUserRepository platformUserRepository,
+                    TenantRoleRepository tenantRoleRepository,
+                    SessionRepository sessionRepository,
+                    PasswordHasher passwordHasher,
+                    SessionTokenFactory sessionTokenFactory,
+                    CurrentUserProvider currentUserProvider,
+                    SessionService sessionService,
+                    TotpService totpService,
+                    TenantSessionInfoService tenantSessionInfoService,
+                    MailPort mailPort,
+                    String emailVerificationBaseUrl,
+                    TenantProvisioningPort tenantProvisioningPort) {
+        this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
+                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, totpService,
+                tenantSessionInfoService, mailPort, emailVerificationBaseUrl, tenantProvisioningPort, "");
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -130,7 +154,8 @@ public class AuthServiceImpl implements AuthService {
                            TenantSessionInfoService tenantSessionInfoService,
                            MailPort mailPort,
                            @org.springframework.beans.factory.annotation.Value("${workzenhr.mail.verification.base-url:}") String emailVerificationBaseUrl,
-                           @org.springframework.lang.Nullable TenantProvisioningPort tenantProvisioningPort) {
+                           @org.springframework.lang.Nullable TenantProvisioningPort tenantProvisioningPort,
+                           @org.springframework.beans.factory.annotation.Value("${workzenhr.auth.totp-encryption-key:}") String totpEncryptionKey) {
         this.tenantUserRepository = tenantUserRepository;
         this.platformUserRepository = platformUserRepository;
         this.passwordHasher = passwordHasher;
@@ -141,9 +166,17 @@ public class AuthServiceImpl implements AuthService {
         this.accountLockoutService = new AccountLockoutService(tenantUserRepository, platformUserRepository);
         this.authSessionIssuer = new AuthSessionIssuer(sessionRepository, sessionTokenFactory, sessionService);
         this.tenantLoginResolver = new TenantLoginResolver(passwordHasher, tenantRoleRepository);
-        this.mfaEnrollmentService = new MfaEnrollmentService(tenantUserRepository, platformUserRepository, currentUserProvider, passwordHasher, this.totpService);
+        this.totpSecretCipher = new TotpSecretCipher(totpEncryptionKey);
+        this.mfaEnrollmentService = new MfaEnrollmentService(tenantUserRepository, platformUserRepository,
+                currentUserProvider, passwordHasher, this.totpService, this.totpSecretCipher);
         this.passwordChangeService = new PasswordChangeService(passwordHasher);
         this.tenantProvisioningPort = tenantProvisioningPort;
+    }
+
+    /** Optional billing-side signup checkout port (absent = order creation unavailable). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSignupPaymentPort(SignupPaymentPort signupPaymentPort) {
+        this.signupPaymentPort = signupPaymentPort;
     }
 
     @Override
@@ -209,9 +242,17 @@ public class AuthServiceImpl implements AuthService {
         // RFC 6238 §5.2 replay guard: a code is single-use. The accepted time
         // step is persisted, so replaying the same code inside its ±1 step
         // window (or an older one) is rejected instead of minting a session.
-        if (Boolean.TRUE.equals(user.getTotpEnabled()) && user.getTotpSecret() != null) {
+        if (Boolean.TRUE.equals(user.getTotpEnabled())) {
+            String totpSecret = totpSecretCipher.decrypt(user.getTotpSecret());
+            if (totpSecret == null || totpSecret.isBlank()) {
+                // Fail closed: an enrolled account whose secret is missing or
+                // cannot be decrypted must never skip MFA and log in.
+                throw new BusinessException("MFA_UNAVAILABLE", 503,
+                        "Two-factor authentication is unavailable for this account. "
+                                + "Contact your workspace administrator.");
+            }
             long step = totpService.verifyStep(
-                    user.getTotpSecret(), request == null ? null : request.totpCode(), Instant.now());
+                    totpSecret, request == null ? null : request.totpCode(), Instant.now());
             if (step < 0) {
                 accountLockoutService.registerTenantLoginFailure(user);
                 throw invalidCredentials("Incorrect workspace, email or password.");
@@ -268,13 +309,20 @@ public class AuthServiceImpl implements AuthService {
         // TOTP code. Wrong/replayed codes count toward the shared lockout; a
         // missing code returns a distinct MFA_REQUIRED code so the console can
         // reveal the code field without failing the whole attempt.
-        if (Boolean.TRUE.equals(user.getTotpEnabled()) && user.getTotpSecret() != null) {
+        if (Boolean.TRUE.equals(user.getTotpEnabled())) {
             String code = request.totpCode();
             if (code == null || code.isBlank()) {
                 throw new BusinessException("MFA_REQUIRED", 401,
                         "Enter the 6-digit code from your authenticator app.");
             }
-            long step = totpService.verifyStep(user.getTotpSecret(), code, Instant.now());
+            String totpSecret = totpSecretCipher.decrypt(user.getTotpSecret());
+            if (totpSecret == null || totpSecret.isBlank()) {
+                // Fail closed: never skip MFA because the stored secret is unreadable.
+                throw new BusinessException("MFA_UNAVAILABLE", 503,
+                        "Two-factor authentication is unavailable for this account. "
+                                + "Contact your platform administrator.");
+            }
+            long step = totpService.verifyStep(totpSecret, code, Instant.now());
             if (step < 0) {
                 accountLockoutService.registerPlatformLoginFailure(user);
                 throw invalidCredentials("Incorrect email or password.");
@@ -407,7 +455,23 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public RazorpayOrderResponse createRazorpayOrder(RazorpayOrderRequest request) {
-        throw unavailable("Razorpay order creation is not yet available in the Java backend.");
+        if (signupPaymentPort == null) {
+            throw unavailable("Razorpay order creation is not yet available in the Java backend.");
+        }
+        if (request == null || request.planKey() == null || request.planKey().isBlank()
+                || request.seats() == null || request.seats() < 1) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "A plan key and at least one seat are required.");
+        }
+        SignupPaymentPort.SignupOrder order =
+                signupPaymentPort.createSignupOrder(request.planKey(), request.seats());
+        return new RazorpayOrderResponse(
+                order.orderId(),
+                order.amountPaise(),
+                order.currency(),
+                order.keyId(),
+                new RazorpayPlanInfo(order.planKey(), order.planName()),
+                order.seats());
     }
 
     @Override

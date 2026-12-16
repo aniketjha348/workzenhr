@@ -65,6 +65,32 @@ class LeaveCalendarServiceImplTest {
     }
 
     @Test
+    void holidaysReaderFillsPerDayHolidayNames() {
+        when(requestRepository.findApprovedInRange("tenant-1", "APPROVED", "2026-01-01", "2026-01-31"))
+                .thenReturn(List.of());
+        service.setHolidayDatesReader(new LeaveHolidayDatesReader() {
+            @Override
+            public List<String> holidayDates(String tenantId, String fromDate, String toDate) {
+                return List.of("2026-01-26");
+            }
+
+            @Override
+            public java.util.Map<String, String> holidayNames(String tenantId, String fromDate, String toDate) {
+                assertEquals("tenant-1", tenantId);
+                assertEquals("2026-01-01", fromDate);
+                assertEquals("2026-01-31", toDate);
+                return java.util.Map.of("2026-01-26", "Republic Day");
+            }
+        });
+
+        LeaveCalendarResponse response = service.getLeaveCalendar(ctx(), new LeaveCalendarQuery("2026-01"));
+
+        assertEquals(1, response.days().get(25).holidays().size());
+        assertEquals("Republic Day", response.days().get(25).holidays().get(0).name());
+        assertEquals(0, response.days().get(0).holidays().size());
+    }
+
+    @Test
     void invalidMonthRejected() {
         assertThrows(BusinessException.class,
                 () -> service.getLeaveCalendar(ctx(), new LeaveCalendarQuery("2026-13")));

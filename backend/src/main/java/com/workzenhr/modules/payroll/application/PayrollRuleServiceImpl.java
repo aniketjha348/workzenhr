@@ -75,7 +75,7 @@ public class PayrollRuleServiceImpl implements PayrollRuleService {
         rule.setVersion(version);
         rule.setName(name);
         rule.setConfig(config);
-        rule.setEffectiveFrom(request.effectiveFrom() == null ? LocalDate.now() : request.effectiveFrom());
+        rule.setEffectiveFrom(request.effectiveFrom() == null ? com.workzenhr.platform.tenant.TenantDates.today(tenant) : request.effectiveFrom());
         rule.setIsActive(Boolean.TRUE);
         return PayrollMapper.rule(repository.save(rule));
     }

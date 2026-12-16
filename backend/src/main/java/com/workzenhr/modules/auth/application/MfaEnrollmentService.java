@@ -32,17 +32,29 @@ final class MfaEnrollmentService {
     private final CurrentUserProvider currentUserProvider;
     private final PasswordHasher passwordHasher;
     private final TotpService totpService;
+    private final TotpSecretCipher secretCipher;
 
     MfaEnrollmentService(TenantUserRepository tenantUserRepository,
                          PlatformUserRepository platformUserRepository,
                          CurrentUserProvider currentUserProvider,
                          PasswordHasher passwordHasher,
                          TotpService totpService) {
+        this(tenantUserRepository, platformUserRepository, currentUserProvider, passwordHasher,
+                totpService, TotpSecretCipher.plain());
+    }
+
+    MfaEnrollmentService(TenantUserRepository tenantUserRepository,
+                         PlatformUserRepository platformUserRepository,
+                         CurrentUserProvider currentUserProvider,
+                         PasswordHasher passwordHasher,
+                         TotpService totpService,
+                         TotpSecretCipher secretCipher) {
         this.tenantUserRepository = tenantUserRepository;
         this.platformUserRepository = platformUserRepository;
         this.currentUserProvider = currentUserProvider;
         this.passwordHasher = passwordHasher;
         this.totpService = totpService;
+        this.secretCipher = secretCipher == null ? TotpSecretCipher.plain() : secretCipher;
     }
 
     MfaSetupResponse mfaSetup() {
@@ -114,7 +126,7 @@ final class MfaEnrollmentService {
             TenantUser user = tenantUserRepository
                     .findByIdAndTenantIdAndDeletedAtIsNull(current.userId(), current.tenantId())
                     .orElseThrow(MfaEnrollmentService::unauthenticated);
-            return new TenantSubject(user, tenantUserRepository);
+            return new TenantSubject(user, tenantUserRepository, secretCipher);
         }
         var platform = currentUserProvider.currentPlatformUser();
         if (platform.isPresent()) {
@@ -122,7 +134,7 @@ final class MfaEnrollmentService {
             PlatformUser user = platformUserRepository.findById(current.userId())
                     .filter(candidate -> candidate.getDeletedAt() == null)
                     .orElseThrow(MfaEnrollmentService::unauthenticated);
-            return new PlatformSubject(user, platformUserRepository);
+            return new PlatformSubject(user, platformUserRepository, secretCipher);
         }
         throw unauthenticated();
     }
@@ -160,10 +172,12 @@ final class MfaEnrollmentService {
     private static final class TenantSubject implements MfaSubject {
         private final TenantUser user;
         private final TenantUserRepository repository;
+        private final TotpSecretCipher secretCipher;
 
-        TenantSubject(TenantUser user, TenantUserRepository repository) {
+        TenantSubject(TenantUser user, TenantUserRepository repository, TotpSecretCipher secretCipher) {
             this.user = user;
             this.repository = repository;
+            this.secretCipher = secretCipher;
         }
 
         @Override
@@ -178,7 +192,7 @@ final class MfaEnrollmentService {
 
         @Override
         public String secret() {
-            return user.getTotpSecret();
+            return secretCipher.decrypt(user.getTotpSecret());
         }
 
         @Override
@@ -193,7 +207,7 @@ final class MfaEnrollmentService {
 
         @Override
         public void setSecret(String secret) {
-            user.setTotpSecret(secret);
+            user.setTotpSecret(secretCipher.encrypt(secret));
         }
 
         @Override
@@ -216,10 +230,12 @@ final class MfaEnrollmentService {
     private static final class PlatformSubject implements MfaSubject {
         private final PlatformUser user;
         private final PlatformUserRepository repository;
+        private final TotpSecretCipher secretCipher;
 
-        PlatformSubject(PlatformUser user, PlatformUserRepository repository) {
+        PlatformSubject(PlatformUser user, PlatformUserRepository repository, TotpSecretCipher secretCipher) {
             this.user = user;
             this.repository = repository;
+            this.secretCipher = secretCipher;
         }
 
         @Override
@@ -234,7 +250,7 @@ final class MfaEnrollmentService {
 
         @Override
         public String secret() {
-            return user.getTotpSecret();
+            return secretCipher.decrypt(user.getTotpSecret());
         }
 
         @Override
@@ -249,7 +265,7 @@ final class MfaEnrollmentService {
 
         @Override
         public void setSecret(String secret) {
-            user.setTotpSecret(secret);
+            user.setTotpSecret(secretCipher.encrypt(secret));
         }
 
         @Override

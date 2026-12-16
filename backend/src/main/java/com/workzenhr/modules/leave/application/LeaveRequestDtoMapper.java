@@ -2,6 +2,8 @@ package com.workzenhr.modules.leave.application;
 
 import com.workzenhr.modules.leave.domain.LeaveRequest;
 import com.workzenhr.modules.leave.domain.LeaveType;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
+import java.util.Map;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,15 +21,39 @@ final class LeaveRequestDtoMapper {
 
     /** Map a page's rows, skipping null entries (null page content = no rows), as the facade loop did. */
     static List<LeaveRequestDTO> toDTOs(List<LeaveRequest> requests) {
+        return toDTOs(requests, Map.of());
+    }
+
+    /**
+     * Map a page's rows with employees-module profile enrichment: the page
+     * gets real employee names/codes from one batched directory lookup.
+     */
+    static List<LeaveRequestDTO> toDTOs(List<LeaveRequest> requests,
+                                        Map<String, EmployeeProfilePort.EmployeeProfile> profiles) {
         List<LeaveRequestDTO> rows = new ArrayList<>();
         if (requests != null) {
             for (LeaveRequest request : requests) {
                 if (request != null) {
-                    rows.add(toDTO(request));
+                    EmployeeProfilePort.EmployeeProfile profile = profiles == null
+                            || request.getEmployeeId() == null ? null : profiles.get(request.getEmployeeId());
+                    rows.add(toDTO(request, profile));
                 }
             }
         }
         return rows;
+    }
+
+    static LeaveRequestDTO toDTO(LeaveRequest request, EmployeeProfilePort.EmployeeProfile profile) {
+        if (profile == null) {
+            return toDTO(request);
+        }
+        LeaveRequestDTO b = toDTO(request);
+        String name = profile.displayName() == null || profile.displayName().isBlank()
+                ? null : profile.displayName();
+        return new LeaveRequestDTO(b.id(), b.employeeId(), name, profile.employeeCode(),
+                b.leaveTypeId(), b.leaveTypeName(), b.colorKey(), b.startDate(), b.endDate(),
+                b.days(), b.reason(), b.status(), b.reviewerEmail(), b.reviewNote(),
+                b.reviewedAt(), b.createdAt(), b.halfDay());
     }
 
     static LeaveRequestDTO toDTO(LeaveRequest r) {

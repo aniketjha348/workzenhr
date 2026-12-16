@@ -55,6 +55,25 @@ public class PollServiceImpl implements PollService {
     private final PollRepository pollRepository;
     private final PollOptionRepository optionRepository;
     private final PollVoteRepository voteRepository;
+    /** Optional employees-module directory: resolves DEPARTMENT polls' departmentName. */
+    private com.workzenhr.platform.tenant.EmployeeDirectoryPort employeeDirectory;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeDirectory(com.workzenhr.platform.tenant.EmployeeDirectoryPort employeeDirectory) {
+        this.employeeDirectory = employeeDirectory;
+    }
+
+    private String departmentName(Poll poll) {
+        if (employeeDirectory == null || poll == null || poll.getDepartmentId() == null
+                || poll.getDepartmentId().isBlank() || poll.getTenantId() == null) {
+            return null;
+        }
+        try {
+            return employeeDirectory.departmentName(poll.getTenantId(), poll.getDepartmentId()).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
 
     public PollServiceImpl(
             PollRepository pollRepository, PollOptionRepository optionRepository, PollVoteRepository voteRepository) {
@@ -288,8 +307,7 @@ public class PollServiceImpl implements PollService {
                 poll.getStatus(),
                 poll.getAudience(),
                 poll.getDepartmentId(),
-                // DEFERRED: department-name join is employees-module data.
-                null,
+                departmentName(poll),
                 poll.isAnonymous(),
                 poll.getCreatedByEmail(),
                 poll.getClosesAt(),
