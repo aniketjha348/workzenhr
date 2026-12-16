@@ -1,0 +1,74 @@
+"use client";
+
+// Employees directory — search input and department/status/type filters.
+// Split from EmployeesPage.tsx (behavior-preserving).
+import { FilterSelect } from "@/components/shared/FilterSelect";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { DepartmentDTO } from "@/modules/employees/types";
+
+const STATUS_OPTIONS = [
+  { value: "PROBATION", label: "Probation" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "NOTICE_PERIOD", label: "Notice period" },
+  { value: "EXITED", label: "Exited" },
+];
+
+const TYPE_OPTIONS = [
+  { value: "FULL_TIME", label: "Full time" },
+  { value: "PART_TIME", label: "Part time" },
+  { value: "CONTRACT", label: "Contract" },
+  { value: "INTERN", label: "Intern" },
+];
+
+export function EmployeesToolbar({
+  searchInput, onSearchChange, canReadOrg, departmentId, status,
+  employmentType, departments, onFilterChange,
+}: {
+  searchInput: string;
+  onSearchChange: (value: string) => void;
+  canReadOrg: boolean;
+  departmentId: string;
+  status: string;
+  employmentType: string;
+  departments: DepartmentDTO[];
+  onFilterChange: (patch: Record<string, string | undefined>, opts?: { replace?: boolean }) => void;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="emp-search">Search employees</Label>
+        <Input
+          id="emp-search"
+          value={searchInput}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search name, email or code…"
+          className="h-9 bg-card"
+        />
+      </div>
+      {canReadOrg && (
+        <FilterSelect
+          label="Department"
+          value={departmentId}
+          onChange={(v) => onFilterChange({ departmentId: v === "ALL" ? undefined : v, page: undefined })}
+          options={departments.map((d) => ({ value: d.id, label: d.name }))}
+          placeholder="All departments"
+        />
+      )}
+      <FilterSelect
+        label="Status"
+        value={status}
+        onChange={(v) => onFilterChange({ status: v === "ALL" ? undefined : v, page: undefined })}
+        options={STATUS_OPTIONS}
+        placeholder="All statuses"
+      />
+      <FilterSelect
+        label="Type"
+        value={employmentType}
+        onChange={(v) => onFilterChange({ employmentType: v === "ALL" ? undefined : v, page: undefined })}
+        options={TYPE_OPTIONS}
+        placeholder="All types"
+      />
+    </div>
+  );
+}

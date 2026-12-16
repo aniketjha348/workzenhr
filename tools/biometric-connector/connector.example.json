@@ -1,0 +1,15 @@
+{
+  "base_url": "https://hr.example.com",
+  "connector_id": "00000000-0000-0000-0000-000000000000",
+  "token": "bzk_conn_REPLACE_WITH_MINTED_TOKEN",
+  "poll_seconds": 60,
+  "batch_size": 100,
+  "outbox_path": "outbox.sqlite3",
+  "devices": [
+    {
+      "device_id": "00000000-0000-0000-0000-000000000000",
+      "fetcher": "generic-push",
+      "simulator_employee_code": "EMP001"
+    }
+  ]
+}

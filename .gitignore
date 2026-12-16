@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+target/
+.env
+.env.*
+!.env.example
+*.log
+
+# Audit-fix safety (2026-12-11): local tooling junk tree (143MB binaries/logs/PII), never commit
+.audit/
+__pycache__/
+*.tsbuildinfo
+.zoho/
+artifacts/
+.superpowers/
+
+# Local engine/test run logs (47MB+ artifacts, never commit)
+test-run-output.log
+*-output.log
+
+inspect_db.py

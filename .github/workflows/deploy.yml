@@ -1,0 +1,87 @@
+name: Deploy (ECS)
+
+# Production deploy: build + push both images to ECR, register new task
+# definitions from the live ones (image swapped, everything else preserved),
+# roll the ECS services and wait for stability. Credentials come from repo
+# secrets (IAM user workzenhr-github-deploy — see infra/iam/).
+
+on:
+  # Runs only after CI succeeds on main (push -> CI -> Deploy), or manually.
+  workflow_run:
+    workflows: ["CI"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  REGISTRY: 040356032709.dkr.ecr.ap-south-1.amazonaws.com
+
+jobs:
+  deploy:
+    name: Build, push and roll ECS services
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Image tag
+        run: echo "TAG=java-$(date +%Y-%m-%d)-${{ github.run_id }}" >> "$GITHUB_ENV"
+
+      - name: Log in to ECR
+        run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+
+      - name: Build and push backend (core)
+        run: |
+          docker build -t "$REGISTRY/workzenhr/core:$TAG" backend
+          docker push "$REGISTRY/workzenhr/core:$TAG"
+
+      - name: Build and push frontend (web)
+        run: |
+          docker build --build-arg NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in -t "$REGISTRY/workzenhr/web:$TAG" frontend
+          docker push "$REGISTRY/workzenhr/web:$TAG"
+
+      - name: Roll backend service (workzenhr-core-java)
+        run: |
+          IMG="$REGISTRY/workzenhr/core:$TAG"
+          aws ecs describe-task-definition --task-definition workzenhr-core --query taskDefinition --output json > /tmp/core.json
+          jq --arg img "$IMG" 'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt) | .containerDefinitions[0].image = $img' /tmp/core.json > /tmp/core-new.json
+          ARN=$(aws ecs register-task-definition --cli-input-json file:///tmp/core-new.json --query 'taskDefinition.taskDefinitionArn' --output text)
+          aws ecs update-service --cluster workzenhr --service workzenhr-core-java --task-definition "$ARN" --force-new-deployment > /dev/null
+          echo "workzenhr-core-java rolled to $ARN"
+
+      - name: Roll frontend service (workzenhr-web)
+        run: |
+          IMG="$REGISTRY/workzenhr/web:$TAG"
+          aws ecs describe-task-definition --task-definition workzenhr-web --query taskDefinition --output json > /tmp/web.json
+          jq --arg img "$IMG" 'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt) | .containerDefinitions[0].image = $img' /tmp/web.json > /tmp/web-new.json
+          ARN=$(aws ecs register-task-definition --cli-input-json file:///tmp/web-new.json --query 'taskDefinition.taskDefinitionArn' --output text)
+          aws ecs update-service --cluster workzenhr --service workzenhr-web --task-definition "$ARN" --force-new-deployment > /dev/null
+          echo "workzenhr-web rolled to $ARN"
+
+      - name: Wait for services stable
+        run: aws ecs wait services-stable --cluster workzenhr --services workzenhr-core-java workzenhr-web
+
+      - name: Verify rollout state
+        run: |
+          aws ecs describe-services --cluster workzenhr --services workzenhr-core-java workzenhr-web \
+            --query 'services[].{name:serviceName,taskDef:taskDefinition,rollout:deployments[0].rolloutState}' \
+            --output table

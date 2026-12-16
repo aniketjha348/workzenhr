@@ -1,0 +1,97 @@
+package com.workzenhr.modules.auth.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+
+import com.workzenhr.modules.auth.domain.TenantUser;
+import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
+import com.workzenhr.platform.tenant.MailPort;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Direct MailPort-semantics checks for the extracted
+ * {@link EmailVerificationService}: the raw token is withheld iff the mail
+ * result is {@code SENT}; every other outcome (FAILED / INVALID / null
+ * result, and a throwing port) keeps the out-of-band token return. The
+ * SENT / NOT_CONFIGURED / throwing cases through the facade are covered by
+ * {@link AuthServiceImplTest}.
+ */
+class EmailVerificationServiceTest {
+
+    private static TenantUser tenantUser() {
+        TenantUser user = new TenantUser();
+        user.setId("u1");
+        user.setTenantId("t1");
+        user.setEmail("a@corp.test");
+        user.setPasswordHash("stored-hash-1");
+        user.setRole("EMPLOYEE");
+        user.setStatus("ACTIVE");
+        user.setMustChangePassword(false);
+        user.setEmailVerified(false);
+        return user;
+    }
+
+    private static EmailVerificationService service(TenantUserRepository repo, MailPort mailPort) {
+        return new EmailVerificationService(repo, mailPort, "");
+    }
+
+    @Test
+    void resendFailedMailKeepsOutOfBandToken() {
+        TenantUser user = tenantUser();
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        EmailVerificationService svc = service(repo, req -> MailPort.MailResult.failed("transport rejected"));
+
+        EmailVerificationResponse response = svc.resendVerification(user);
+
+        assertNotNull(response.token(), "FAILED delivery must keep the out-of-band token");
+        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNotNull(user.getEmailVerificationExpiresAt());
+    }
+
+    @Test
+    void resendInvalidMailKeepsOutOfBandToken() {
+        TenantUser user = tenantUser();
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        EmailVerificationService svc = service(repo, req -> MailPort.MailResult.invalid("missing recipient"));
+
+        EmailVerificationResponse response = svc.resendVerification(user);
+
+        assertNotNull(response.token(), "INVALID delivery must keep the out-of-band token");
+        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+    }
+
+    @Test
+    void resendNullMailResultKeepsOutOfBandToken() {
+        TenantUser user = tenantUser();
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        EmailVerificationService svc = service(repo, req -> null);
+
+        EmailVerificationResponse response = svc.resendVerification(user);
+
+        assertNotNull(response.token(), "a null mail result is not SENT and must keep the out-of-band token");
+        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+    }
+
+    @Test
+    void resendSentMailWithholdsRawToken() {
+        TenantUser user = tenantUser();
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        java.util.concurrent.atomic.AtomicReference<MailPort.MailRequest> captured =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        EmailVerificationService svc = service(repo, req -> {
+            captured.set(req);
+            return MailPort.MailResult.sent();
+        });
+
+        EmailVerificationResponse response = svc.resendVerification(user);
+
+        assertNull(response.token(), "raw token must be null iff mail result is SENT");
+        assertNotNull(captured.get());
+        assertEquals(MailPort.EMAIL_VERIFICATION, captured.get().category());
+        String mailedToken = captured.get().textBody().split("verification token:\n")[1].split("\\s")[0];
+        assertEquals(EmailVerificationTokens.hash(mailedToken), user.getEmailVerificationTokenHash(),
+                "mailed token must be the token whose hash is stored");
+    }
+}

@@ -1,0 +1,79 @@
+// WorkZen HR — shared quick-create destinations.
+//
+// One definition feeds both the dashboard quick-action tiles and the topbar
+// Create menu, so the two entry points can never drift apart. Items are
+// filtered the same way as the sidebar: permission first, then module feature
+// + plan entitlement.
+import {
+  CalendarPlus,
+  Megaphone,
+  UserPlus,
+  UserRoundPlus,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { hasPerm } from "@/shared/permissions/permissions";
+
+export interface QuickAction {
+  label: string;
+  description: string;
+  to: string;
+  icon: LucideIcon;
+  perm?: string;
+  /** Plan module key; filtered against features + planModules. */
+  feature?: string;
+}
+
+const QUICK_ACTIONS: QuickAction[] = [
+  {
+    label: "Add employee",
+    description: "Create an employee record",
+    to: "/app/employees",
+    icon: UserPlus,
+    perm: "employees:write",
+  },
+  {
+    label: "Run payroll",
+    description: "Start a payroll run",
+    to: "/app/payroll",
+    icon: Wallet,
+    perm: "payroll:process",
+    feature: "payroll",
+  },
+  {
+    label: "New announcement",
+    description: "Post a company update",
+    to: "/app/announcements",
+    icon: Megaphone,
+    perm: "announcements:write",
+  },
+  {
+    label: "Add candidate",
+    description: "Create a recruitment pipeline entry",
+    to: "/app/recruitment",
+    icon: UserRoundPlus,
+    perm: "recruitment:write",
+    feature: "recruitment",
+  },
+  {
+    label: "Request leave",
+    description: "Apply for time off",
+    to: "/app/leave",
+    icon: CalendarPlus,
+  },
+];
+
+export function quickActionsFor(
+  permissions: string[],
+  features: Record<string, boolean> = {},
+  planModules: string[] = [],
+): QuickAction[] {
+  return QUICK_ACTIONS.filter((action) => {
+    if (action.perm && !hasPerm(permissions, action.perm)) return false;
+    if (action.feature) {
+      if (features[action.feature] === false) return false;
+      if (!planModules.includes(action.feature)) return false;
+    }
+    return true;
+  });
+}

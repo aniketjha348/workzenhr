@@ -1,0 +1,64 @@
+-- =============================================================================
+-- WorkZenHR -- V35: contractor portal password login (Wave W3)
+-- =============================================================================
+-- Additive ALTER only; V1__baseline.sql stays frozen, V22/V25/V30/V32
+-- contractor conventions reused. The two new columns inherit
+-- payroll_contractor's V22 RLS policy (ENABLE+FORCE deny-by-default) and
+-- CRUD grants (workzenhr_app / workzenhr_platform) unchanged — no new
+-- table, index or policy in this migration.
+--
+-- ----------------------------------------------------------------------------
+-- 1. PORTAL PASSWORD (payroll_contractor.portal_password_hash / _set_at)
+-- ----------------------------------------------------------------------------
+-- Wave S2/V25 gave contractors a long-lived portal TOKEN (90-day expiry
+-- since V30) and Wave U3/V32 layered 12h portal SESSIONS on top of it
+-- (payroll_contractor_session). V35 adds a second, independent credential
+-- for minting those same sessions: a contractor PORTAL PASSWORD set by HR
+-- (POST /api/v1/tenant/payroll/contractors/{id}/portal-password):
+--   * `portal_password_hash` varchar(255) NULL — BCrypt hash produced by
+--     the foundation auth PasswordHasher (BcryptPasswordHasher, strength
+--     12; 60 chars, comfortably inside 255). Plaintext is never stored.
+--     NULL = no portal password set: password login answers the same
+--     generic 403 as every other credential failure (service-level dummy
+--     verification keeps timing uniform); token login is unaffected.
+--   * `portal_password_set_at` timestamptz NULL — instant HR last set
+--     the password (audit/display only; never a credential). NULL iff
+--     `portal_password_hash` is NULL.
+--   * The password is INDEPENDENT of the portal token: minting/rotating
+--     the token (ContractorServiceImpl.mintPortalTokenForActor) does not
+--     clear or change either column, and setting a password does not
+--     burn the token. Both credentials mint the same V32 session rows
+--     (12h fixed expiry); token rotation still revokes outstanding
+--     sessions of either origin (V32 bulk revoke), after which the
+--     contractor simply logs in again with whichever credential was not
+--     rotated.
+--   * No status-based exclusion: an ENDED contractor may still log in
+--     with a correct password to view historical payslips — parity with
+--     the token self-view, whose resolution never checked status.
+--   * Login identifier is (host-resolved tenant_id, contractor_code);
+--     contractor_code is already UNIQUE per tenant
+--     (uq_payroll_contractor_tenant_code, V22), so no new index is needed.
+--
+-- Deliberately NO uniqueness on portal_email: none exists today
+-- (V22 portal_email is a display/delivery address only, duplicates may
+-- already exist in live rows), and password login does not identify by
+-- email — adding a partial unique index on
+-- (tenant_id, lower(portal_email)) could fail this deploy on existing
+-- data and would break rows HR legitimately maintains. Email-based
+-- login is deferred (see service javadoc); if it ever lands it needs
+-- its own data-cleanup migration first.
+--
+-- The public password exchange
+-- (POST /api/v1/public/contractors/session/password) is throttled by
+-- the existing PublicEndpointRateLimitFilter (/api/v1/public/** prefix,
+-- per IP|host|path POST budget) exactly like the token exchange.
+ALTER TABLE payroll_contractor
+    ADD COLUMN portal_password_hash varchar(255);
+ALTER TABLE payroll_contractor
+    ADD COLUMN portal_password_set_at timestamptz;
+
+-- Deploy contract: Hibernate `validate` runs together with the updated
+-- PayrollContractor entity (portal_password_hash varchar(255) ->
+-- String; portal_password_set_at timestamptz -> OffsetDateTime, the V30
+-- portal_token_expires_at precedent). ALTER-only: SchemaBaselineTest's
+-- entity scan needs no new-table shapes.
