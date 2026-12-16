@@ -74,7 +74,7 @@ jobs:
             -DfailOnError=false \
             -DsuppressionFile=dependency-check-suppressions.xml \
             -Dformats=HTML,JSON,SARIF \
-            -DnvdApiKey="$NVD_API_KEY"
+            -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

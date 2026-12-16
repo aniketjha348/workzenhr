@@ -68,4 +68,11 @@ public interface TenantRepository extends JpaRepository<Tenant, String> {
 
     /** Monitoring per-tenant usage rows: live tenants, oldest first (TS order). */
     List<Tenant> findAllByStatusNotOrderByCreatedAtAsc(String status);
+
+    /**
+     * Created-at projection for the dashboard growth series: one column over
+     * the tenant table instead of loading every Tenant entity into memory.
+     */
+    @Query("select t.createdAt from Tenant t where t.status <> :status and t.createdAt is not null")
+    List<Instant> findCreatedAtByStatusNot(@Param("status") String status);
 }

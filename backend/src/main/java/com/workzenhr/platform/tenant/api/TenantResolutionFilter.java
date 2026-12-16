@@ -3,6 +3,7 @@ package com.workzenhr.platform.tenant.api;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import com.workzenhr.platform.tenant.TenantNotResolvedException;
 import com.workzenhr.platform.tenant.TenantResolver;
+import com.workzenhr.platform.tenant.TrustedUnscopedRequest;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +51,7 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        boolean trustedUnscoped = isDeferredResolutionPath(request);
         try {
             try {
                 TenantContextHolder.set(resolver.resolve(request.getServerName()));
@@ -57,9 +59,32 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
                 // No tenant bound: public/platform/apex hosts continue
                 // without tenant context. Never block in this wave.
             }
+            if (trustedUnscoped) {
+                TrustedUnscopedRequest.enter();
+            }
             filterChain.doFilter(request, response);
         } finally {
+            if (trustedUnscoped) {
+                TrustedUnscopedRequest.exit();
+            }
             TenantContextHolder.clear();
         }
+    }
+
+    /**
+     * Routes whose tenant is resolved inside the request (credential lookup)
+     * and bound later with {@code TenantRlsBinder}. Everything else without a
+     * session/host/machine tenant fails closed at transaction start.
+     */
+    static boolean isDeferredResolutionPath(HttpServletRequest request) {
+        String path = request.getServletPath();
+        if (path == null || path.isBlank()) {
+            path = request.getRequestURI();
+        }
+        if (path == null) {
+            return false;
+        }
+        return path.equals("/api/v1/auth") || path.startsWith("/api/v1/auth/")
+                || path.equals("/api/v1/public") || path.startsWith("/api/v1/public/");
     }
 }

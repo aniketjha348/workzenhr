@@ -6,6 +6,10 @@ services:
       context: ../frontend
       args:
         BACKEND_URL: http://backend:8080
+        # Host topology is inlined into the client bundle at build time; it
+        # must match the backend WORKZENHR_TENANT_SUFFIX. Required so the two
+        # cannot silently diverge (the Dockerfile default is a placeholder).
+        NEXT_PUBLIC_BASE_DOMAIN: ${NEXT_PUBLIC_BASE_DOMAIN:?NEXT_PUBLIC_BASE_DOMAIN must be set (see .env.example)}
     ports:
       # Loopback only: external traffic arrives via Caddy (published :80),
       # which reaches this service over the compose network by name.
@@ -21,7 +25,7 @@ services:
       start_period: 20s
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
 
   backend:
     build:
@@ -48,6 +52,18 @@ services:
       # Base64-encoded 32-byte AES-256 key for custom-field encryption at
       # rest. `:?` also rejects an empty value at compose resolution time.
       WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY: ${WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY:?WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY must be set (see .env.example)}
+      # Mail delivery is fail-closed while disabled/unconfigured. Forward the
+      # documented WORKZENHR_MAIL_* variables so compose deployments can opt in.
+      WORKZENHR_MAIL_ENABLED: ${WORKZENHR_MAIL_ENABLED:-false}
+      WORKZENHR_MAIL_FROM: ${WORKZENHR_MAIL_FROM:-}
+      WORKZENHR_MAIL_FROM_NAME: ${WORKZENHR_MAIL_FROM_NAME:-}
+      WORKZENHR_MAIL_VERIFICATION_BASE_URL: ${WORKZENHR_MAIL_VERIFICATION_BASE_URL:-}
+      WORKZENHR_MAIL_SMTP_HOST: ${WORKZENHR_MAIL_SMTP_HOST:-}
+      WORKZENHR_MAIL_SMTP_PORT: ${WORKZENHR_MAIL_SMTP_PORT:-587}
+      WORKZENHR_MAIL_SMTP_USERNAME: ${WORKZENHR_MAIL_SMTP_USERNAME:-}
+      WORKZENHR_MAIL_SMTP_PASSWORD: ${WORKZENHR_MAIL_SMTP_PASSWORD:-}
+      WORKZENHR_MAIL_SMTP_AUTH: ${WORKZENHR_MAIL_SMTP_AUTH:-true}
+      WORKZENHR_MAIL_SMTP_STARTTLS: ${WORKZENHR_MAIL_SMTP_STARTTLS:-true}
     restart: unless-stopped
     # Uploaded documents survive container replacement (local storage driver).
     volumes:
@@ -86,6 +102,17 @@ services:
 
   redis:
     image: redis:7-alpine
+    # AOF persistence + bounded memory. noeviction is deliberate: the job
+    # queue must fail writes loudly instead of silently evicting queued jobs
+    # or lockout counters.
+    command:
+      - redis-server
+      - --appendonly
+      - yes
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-256mb}
+      - --maxmemory-policy
+      - noeviction
     ports:
       - "127.0.0.1:6379:6379"
     restart: unless-stopped

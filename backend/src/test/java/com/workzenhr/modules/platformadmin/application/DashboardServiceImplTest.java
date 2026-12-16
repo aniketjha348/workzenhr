@@ -69,15 +69,15 @@ class DashboardServiceImplTest {
         when(tenantRepository.count()).thenReturn(6L);
         when(tenantRepository.countByStatusNotAndCreatedAtGreaterThanEqual(
                 org.mockito.ArgumentMatchers.eq("DELETED"), any(Instant.class))).thenReturn(2L);
-        when(tenantUserRepository.findAll()).thenReturn(List.of(
-                tenantUser("u1", false), tenantUser("u2", false), tenantUser("u3", true)));
+        // COUNT(*) over live users (soft-deleted rows excluded by the query).
+        when(tenantUserRepository.countByDeletedAtIsNull()).thenReturn(2L);
 
         Tenant recent = tenant("t9", "ACTIVE", "2026-12-01T00:00:00Z");
         when(tenantRepository.findTop6ByStatusNotOrderByCreatedAtDesc("DELETED")).thenReturn(List.of(recent));
-        when(tenantRepository.findAll()).thenReturn(List.of(
-                tenant("t1", "ACTIVE", "2020-01-01T00:00:00Z"),
-                tenant("t2", "ACTIVE", Instant.now().minusSeconds(3600).toString()),
-                tenant("t3", "DELETED", "2020-06-01T00:00:00Z")));
+        // Created-at projection over live tenants only (DELETED excluded in SQL).
+        when(tenantRepository.findCreatedAtByStatusNot("DELETED")).thenReturn(List.of(
+                Instant.parse("2020-01-01T00:00:00Z"),
+                Instant.now().minusSeconds(3600)));
 
         PlatformAuditLog log = new PlatformAuditLog();
         log.setId("a1");

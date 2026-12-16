@@ -32,8 +32,10 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/api/v1/auth/login",
             "/api/v1/auth/platform-login",
             "/api/v1/auth/signup",
+            "/api/v1/auth/mfa/setup",
             "/api/v1/auth/mfa/confirm",
             "/api/v1/auth/mfa/disable",
+            "/api/v1/auth/resend-verification",
             "/api/v1/auth/change-password");
 
     private final LoginRateLimiter limiter;

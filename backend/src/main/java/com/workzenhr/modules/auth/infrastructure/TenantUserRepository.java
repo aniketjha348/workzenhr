@@ -45,6 +45,9 @@ public interface TenantUserRepository extends JpaRepository<TenantUser, String> 
     /** Seat usage for entitlement checks: live users of one tenant (Wave AE). */
     long countByTenantIdAndDeletedAtIsNull(String tenantId);
 
+    /** Platform dashboard: live (non-soft-deleted) tenant users across all tenants. */
+    long countByDeletedAtIsNull();
+
     /** Last-owner guard: other owners whose status is not DISABLED (excludes soft-deleted). */
     long countByTenantIdAndRoleAndStatusNotAndIdNotAndDeletedAtIsNull(
             String tenantId, String role, String status, String userId);

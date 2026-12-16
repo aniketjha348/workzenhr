@@ -1,7 +1,5 @@
 package com.workzenhr.modules.platformadmin.application;
 
-import com.workzenhr.modules.auth.domain.Session;
-import com.workzenhr.modules.auth.domain.TenantUser;
 import com.workzenhr.modules.auth.infrastructure.SessionRepository;
 import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
 import com.workzenhr.modules.platformadmin.domain.Tenant;
@@ -87,9 +85,7 @@ public class MonitoringServiceImpl implements MonitoringService {
     }
 
     private MonitoringDto.TenantUsageDto toTenantUsage(Tenant tenant) {
-        List<TenantUser> users = tenantUserRepository
-                .findByTenantIdAndDeletedAtIsNullOrderByCreatedAtAsc(tenant.getId());
-        long userCount = users == null ? 0 : users.size();
+        long userCount = tenantUserRepository.countByTenantIdAndDeletedAtIsNull(tenant.getId());
         return new MonitoringDto.TenantUsageDto(
                 tenant.getId(),
                 tenant.getName(),
@@ -102,14 +98,8 @@ public class MonitoringServiceImpl implements MonitoringService {
     }
 
     private long activeSessionCount() {
-        List<Session> sessions = sessionRepository.findAll();
-        if (sessions == null) {
-            return 0;
-        }
-        LocalDateTime now = LocalDateTime.now();
-        return sessions.stream()
-                .filter(session -> session.getRevokedAt() == null)
-                .filter(session -> session.getExpiresAt() != null && session.getExpiresAt().isAfter(now))
-                .count();
+        // Index-friendly COUNT(*) on the session table; loading every session
+        // row into memory per poll does not scale with the session history.
+        return sessionRepository.countByRevokedAtIsNullAndExpiresAtAfter(LocalDateTime.now());
     }
 }

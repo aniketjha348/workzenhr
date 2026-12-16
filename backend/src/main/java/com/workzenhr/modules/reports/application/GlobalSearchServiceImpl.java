@@ -54,6 +54,8 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
         List<String> permissions = currentPermissions();
         boolean canReadEmployees = hasPermission(permissions, "employees:read");
         boolean canReadJobs = hasPermission(permissions, "recruitment:read");
+        boolean canReadAnnouncements = hasPermission(permissions, "announcements:read");
+        boolean canReadDocuments = hasPermission(permissions, "documents:read_all");
 
         List<SearchEmployeeDto> employees = canReadEmployees ? jdbc.query("""
                 select e.id, e.first_name, e.last_name, e.employee_code, d.title
@@ -71,21 +73,21 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
                         rs.getString(4), rs.getString(5)),
                 tenantId, like, like, like) : List.of();
 
-        List<SearchAnnouncementDto> announcements = jdbc.query("""
+        List<SearchAnnouncementDto> announcements = canReadAnnouncements ? jdbc.query("""
                 select id, title, priority from announcements
                  where tenant_id = ? and lower(title) like ?
                  order by created_at desc
                  limit 5""",
                 (rs, i) -> new SearchAnnouncementDto(rs.getString(1), rs.getString(2), rs.getString(3)),
-                tenantId, like);
+                tenantId, like) : List.of();
 
-        List<SearchDocumentDto> documents = jdbc.query("""
+        List<SearchDocumentDto> documents = canReadDocuments ? jdbc.query("""
                 select id, name, category from document_file
                  where tenant_id = ? and deleted_at is null and lower(name) like ?
                  order by created_at desc
                  limit 4""",
                 (rs, i) -> new SearchDocumentDto(rs.getString(1), rs.getString(2), rs.getString(3)),
-                tenantId, like);
+                tenantId, like) : List.of();
 
         List<SearchJobDto> jobs = canReadJobs ? jdbc.query("""
                 select id, title, status from job_opening

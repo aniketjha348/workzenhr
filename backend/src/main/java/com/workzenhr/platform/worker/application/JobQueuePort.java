@@ -98,6 +98,17 @@ public interface JobQueuePort {
      */
     int recoverStalled(String workerId);
 
+    /**
+     * Scans every worker's processing list and returns jobs whose claim is
+     * older than {@link #stallTimeout()} (or whose payload is gone) to the
+     * pending list. Unlike {@link #recoverStalled(String)}, this finds jobs
+     * stranded by a dead process whose random worker id is no longer known.
+     * Implementations that cannot tell claim age return 0.
+     */
+    default int recoverAbandoned() {
+        return 0;
+    }
+
     /** How long a worker may hold a job before {@code recoverStalled} is expected to run. */
     Duration stallTimeout();
 }

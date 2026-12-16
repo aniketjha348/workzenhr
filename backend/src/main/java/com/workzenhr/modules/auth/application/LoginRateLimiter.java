@@ -117,6 +117,15 @@ public class LoginRateLimiter {
         if (count == 1L) {
             // First attempt in this window starts the TTL (fixed window).
             redisTemplate.expire(redisKey, window);
+        } else {
+            // Self-heal a counter left without a TTL (a crash between INCR
+            // and EXPIRE, or a key written by an older build): without this
+            // the key would throttle that client forever. A healthy key has a
+            // positive TTL, so the window is never extended.
+            Long ttlSeconds = redisTemplate.getExpire(redisKey);
+            if (ttlSeconds != null && ttlSeconds < 0) {
+                redisTemplate.expire(redisKey, window);
+            }
         }
         return count <= maxAttempts;
     }

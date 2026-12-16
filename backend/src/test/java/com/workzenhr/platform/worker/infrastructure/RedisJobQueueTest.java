@@ -80,6 +80,13 @@ class RedisJobQueueTest {
         assertNotNull(job);
         assertEquals("job-1", job.id());
         assertEquals("leave-accrual", job.jobName());
+        verify(hashes).put(eq(JobQueuePortKeys.payload("job-1")), eq("claimedAt"), anyString());
+    }
+
+    @Test
+    void recoverAbandonedReturnsZeroWhenScanIsUnavailable() {
+        when(redis.execute(any(org.springframework.data.redis.core.RedisCallback.class))).thenReturn(null);
+        assertEquals(0, queue.recoverAbandoned());
     }
 
     @Test

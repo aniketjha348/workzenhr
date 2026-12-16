@@ -68,6 +68,9 @@ public class JobQueueExecution {
     });
     private final AtomicBoolean draining = new AtomicBoolean(false);
     private final AtomicReference<LastQueuedRun> lastRun = new AtomicReference<>();
+    private final long recoveryIntervalNanos;
+    private final java.util.concurrent.atomic.AtomicLong lastRecoveryScan =
+            new java.util.concurrent.atomic.AtomicLong(0L);
 
     @org.springframework.beans.factory.annotation.Autowired
     public JobQueueExecution(List<WorkerJobPort> handlers,
@@ -91,12 +94,20 @@ public class JobQueueExecution {
                 .collect(Collectors.toUnmodifiableMap(WorkerJobPort::jobName, h -> h, (a, b) -> a));
         this.maxAttempts = Math.max(maxAttempts, 1);
         this.workerId = newWorkerId();
-        // Recover jobs stranded by a crash of this previous instance.
+        this.recoveryIntervalNanos = Math.max(java.time.Duration.ofSeconds(30).toNanos(),
+                this.queue.stallTimeout() == null ? java.time.Duration.ofMinutes(15).toNanos() / 2
+                        : this.queue.stallTimeout().toNanos() / 2);
+        // Recover jobs stranded by a crash of this previous instance (same
+        // worker id) and by any other dead process (claim older than the
+        // stall timeout). The second call is what makes deploys/restarts safe:
+        // worker ids are random per JVM, so the old process's id is unknown.
         try {
             int recovered = this.queue.recoverStalled(workerId);
+            recovered += this.queue.recoverAbandoned();
             if (recovered > 0) {
                 log.warn("job-queue recovered {} stalled job(s) for worker {}", recovered, workerId);
             }
+            lastRecoveryScan.set(System.nanoTime());
         } catch (RuntimeException e) {
             log.warn("job-queue startup recovery skipped: {}", e.getMessage());
         }
@@ -110,6 +121,7 @@ public class JobQueueExecution {
         }
         singleRun.execute(() -> {
             try {
+                recoverAbandonedPeriodically();
                 drain();
             } finally {
                 draining.set(false);
@@ -157,6 +169,22 @@ public class JobQueueExecution {
      */
     public JobQueuePort.JobEnvelope enqueue(String jobName, String trigger, String tenantId) {
         return queue.enqueue(jobName, trigger, tenantId);
+    }
+
+    /** Periodically returns jobs abandoned by dead workers to the pending list. */
+    private void recoverAbandonedPeriodically() {
+        long now = System.nanoTime();
+        long last = lastRecoveryScan.get();
+        if (now - last >= recoveryIntervalNanos && lastRecoveryScan.compareAndSet(last, now)) {
+            try {
+                int recovered = queue.recoverAbandoned();
+                if (recovered > 0) {
+                    log.warn("job-queue recovered {} abandoned job(s)", recovered);
+                }
+            } catch (RuntimeException e) {
+                log.warn("job-queue abandoned-job recovery failed: {}", e.getMessage());
+            }
+        }
     }
 
     public JobQueuePort queue() {

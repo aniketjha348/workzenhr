@@ -44,6 +44,8 @@ async function getLivePlans(): Promise<MarketingPlan[]> {
   try {
     const res = await fetch(`${origin}/api/v1/public/plans`, {
       next: { revalidate: 300 },
+      // Bound the server fetch: a hung backend must not block ISR for minutes.
+      signal: AbortSignal.timeout(5_000),
     });
     if (!res.ok) return FALLBACK_PLANS;
     const body = (await res.json()) as { data?: { rows?: unknown[] } };

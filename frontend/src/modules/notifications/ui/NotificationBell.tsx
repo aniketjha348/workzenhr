@@ -102,11 +102,15 @@ export function NotificationBell() {
               type="button"
               key={n.id}
               onClick={() => {
-                markRead(n.id);
+                void markRead(n.id).catch(() => undefined);
                 if (n.link) {
                   const target = n.link.startsWith("#") ? n.link.slice(1) : n.link;
-                  navigate(target);
-                  setOpen(false);
+                  // Only same-origin absolute paths: reject protocol-relative
+                  // (//evil.com) and external URLs from server data.
+                  if (target.startsWith("/") && !target.startsWith("//")) {
+                    navigate(target);
+                    setOpen(false);
+                  }
                 }
               }}
               className={cn("block w-full border-b px-3 py-2.5 text-left last:border-0 hover:bg-muted/60", !n.readAt && "bg-primary/5")}

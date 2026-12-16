@@ -18,7 +18,8 @@ export interface SearchableSelectOption {
 export interface SearchableSelectProps {
   options: SearchableSelectOption[];
   value?: string | number | (string | number)[];
-  onChange: (value: any) => void;
+  /** Single mode emits the option value (or "" on clear); multiple mode emits the array. */
+  onChange: (value: string | number | (string | number)[]) => void;
   placeholder?: string;
   label?: string;
   error?: string;

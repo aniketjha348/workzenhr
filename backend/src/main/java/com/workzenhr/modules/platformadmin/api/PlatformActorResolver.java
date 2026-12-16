@@ -44,6 +44,12 @@ final class PlatformActorResolver {
         if (user == null) {
             throw new BusinessException(ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue.");
         }
+        // Same gate as CurrentUserProviderImpl: a temporary-password session
+        // must change its password before it can use console APIs.
+        if (user.mustChangePassword()) {
+            throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                    "Change your temporary password before continuing.");
+        }
         if (!roleSatisfies(user.role(), minRole)) {
             throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
                     "This action requires the " + minRole + " platform role or higher.");
