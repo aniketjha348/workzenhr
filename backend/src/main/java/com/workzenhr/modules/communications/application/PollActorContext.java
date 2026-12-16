@@ -2,9 +2,8 @@ package com.workzenhr.modules.communications.application;
 
 /**
  * Mirrors TS {@code PollActorContext} (services/poll-dto.server.ts).
- * Populated from the tenant/auth session by the future auth integration;
- * controllers currently build it from placeholder headers (see
- * docs/modules/communications.md TODOs).
+ * Populated from the authenticated tenant session by the controllers — never
+ * from client-supplied headers.
  */
 public record PollActorContext(
         String tenantId,

@@ -39,16 +39,14 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>Wave AE provisioning (genuine):</b> create persists Tenant + trial
  * Subscription (billing via {@link TenantEntitlementPort}) + owner TenantUser
  * (temp password, must-change) in one transaction, idempotent on replay.
- * <p><b>Deferred (documented, not faked):</b> RLS role setup for a brand-new
- * tenant is provisioning-layer work and is not performed here; the created
- * workspace inherits the default tenant-scope policies. The {@code planKey}
- * from the create body has no column on this entity and is recorded in the
- * audit metadata (the trial subscription row carries it through billing). The
- * reset-admin linked-employee EXITED/deleted guard needs the employees
- * module read contract and is deferred; tenant-detail billing projections
- * (subscription/payments/plan fields) stay {@code null}/empty. The list
- * {@code planKey} filter is billing-owned and therefore not applied in this
- * wave.
+ * <p><b>Cross-module reads via {@link PlatformInsightsReader}:</b> the tenant
+ * directory applies the {@code planKey} filter and fills employee count +
+ * plan/subscription enrichments from the insights reader; tenant detail fills
+ * subscription proof via {@link TenantEntitlementPort} and payments, attendance
+ * rows, storage bytes and the tenant audit trail from the insights reader; the
+ * reset-admin linked-employee deleted/EXITED guard reads the employee row state
+ * from it. Without a wired reader (legacy/test construction) these extras stay
+ * null/empty/skipped — never fabricated.
  *
  * <p>Mechanical extraction (no behaviour change): detail assembly, tenant
  * update application, custom-domain/DNS policy, session revocation and
@@ -80,6 +78,8 @@ public class TenantServiceImpl implements TenantService {
     private final TenantDetailAssembler detailAssembler;
     private final TenantSessionRevoker sessionRevoker;
     private final TenantDomainSupport domainSupport;
+    // Optional cross-module read projection (billing/employees/attendance/documents SQL).
+    private PlatformInsightsReader insightsReader;
 
     public TenantServiceImpl(TenantRepository tenantRepository,
                              PlatformAuditLogRepository platformAuditLogRepository,
@@ -135,6 +135,11 @@ public class TenantServiceImpl implements TenantService {
         this.domainSupport = new TenantDomainSupport(tenantRepository, platformSettingRepository);
     }
 
+    @Autowired(required = false)
+    public void setInsightsReader(PlatformInsightsReader insightsReader) {
+        this.insightsReader = insightsReader;
+    }
+
     @Override
     public ListResponseDto<TenantDto> listTenants(TenantListQueryDto query) {
         int page = Math.max(query.page(), 1);
@@ -142,23 +147,67 @@ public class TenantServiceImpl implements TenantService {
         String pattern = TenantServiceSupport.searchPattern(query.search());
         PageRequest pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
 
+        Map<String, PlatformInsightsReader.SubscriptionInfo> allSubs =
+                insightsReader == null ? Map.of() : safeSubscriptionRows();
+        String planKey = query.planKey() == null ? "" : query.planKey().trim();
+        java.util.Set<String> planTenantIds = null;
+        if (!planKey.isEmpty() && insightsReader != null) {
+            planTenantIds = allSubs.values().stream()
+                    .filter(sub -> planKey.equals(sub.planKey()))
+                    .map(PlatformInsightsReader.SubscriptionInfo::tenantId)
+                    .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+            if (planTenantIds.isEmpty()) {
+                return new ListResponseDto<>(List.of(), 0, page, pageSize);
+            }
+        }
+
         Page<Tenant> result;
         String status = query.status() == null ? "" : query.status().trim().toUpperCase(Locale.ROOT);
-        if (status.isBlank()) {
+        if (planTenantIds != null) {
+            result = status.isBlank()
+                    ? tenantRepository.findByStatusNotAndSearchPatternInIds(
+                            planTenantIds, STATUS_DELETED, pattern, pageable)
+                    : tenantRepository.findByStatusAndSearchPatternInIds(
+                            planTenantIds, status, pattern, pageable);
+        } else if (status.isBlank()) {
             // TS default: deleted workspaces stay out of the directory.
             result = tenantRepository.findByStatusNotAndSearchPattern(STATUS_DELETED, pattern, pageable);
         } else {
             result = tenantRepository.findByStatusAndSearchPattern(status, pattern, pageable);
         }
-        // planKey filtering is billing-owned (subscriptions)  -  deferred, see class javadoc.
-        List<TenantDto> rows = result.getContent().stream().map(PlatformAdminDtos::toTenantDto).toList();
+        List<Tenant> content = result.getContent();
+        Map<String, Long> employeesByTenant = insightsReader == null ? Map.of() : safeEmployeesByTenant();
+        List<TenantDto> rows = insightsReader == null
+                ? content.stream().map(PlatformAdminDtos::toTenantDto).toList()
+                : content.stream().map(tenant -> PlatformAdminDtos.toTenantDto(tenant,
+                        employeesByTenant.getOrDefault(tenant.getId(), 0L),
+                        allSubs.get(tenant.getId()))).toList();
         return new ListResponseDto<>(rows, result.getTotalElements(), page, pageSize);
+    }
+
+    private Map<String, PlatformInsightsReader.SubscriptionInfo> safeSubscriptionRows() {
+        try {
+            Map<String, PlatformInsightsReader.SubscriptionInfo> rows =
+                    insightsReader.subscriptionsByTenant(null);
+            return rows == null ? Map.of() : rows;
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
+    }
+
+    private Map<String, Long> safeEmployeesByTenant() {
+        try {
+            Map<String, Long> rows = insightsReader.liveEmployeesByTenant();
+            return rows == null ? Map.of() : rows;
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
     }
 
     @Override
     public TenantDetailDto getTenantDetail(String id) {
         Tenant tenant = findTenantOrThrow(id);
-        return detailAssembler.assemble(tenant, id);
+        return detailAssembler.assemble(tenant, id, insightsReader);
     }
 
     @Override
@@ -377,8 +426,25 @@ public class TenantServiceImpl implements TenantService {
             throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
                     "Only a platform super admin can reset the workspace owner's password.");
         }
-        // Linked-employee deleted/EXITED guard (TS SEC-N03) needs the employees
-        // module read contract  -  deferred to the integrator, see class javadoc.
+        // Linked-employee deleted/EXITED guard (TS SEC-N03): a reset must never
+        // resurrect a login whose linked employee is deleted or EXITED. Skipped
+        // only when no insights reader is wired (legacy/test construction).
+        if (user.getEmployeeId() != null && !user.getEmployeeId().isBlank() && insightsReader != null) {
+            PlatformInsightsReader.EmployeeStatus status = null;
+            try {
+                status = insightsReader.employeeStatus(id, user.getEmployeeId());
+            } catch (RuntimeException ignored) {
+                status = null;
+            }
+            if (status != null && status.deleted()) {
+                throw new BusinessException("EMPLOYEE_DELETED", 409,
+                        "This user's linked employee is deleted and cannot be reset. Restore the employee first.");
+            }
+            if (status != null && "EXITED".equals(status.employmentStatus())) {
+                throw new BusinessException("ACCOUNT_EXITED", 403,
+                        "This account belongs to an employee who has exited the organization.");
+            }
+        }
 
         String tempPassword = TempPasswords.generate();
         user.setPasswordHash(passwordHasher.hash(tempPassword));

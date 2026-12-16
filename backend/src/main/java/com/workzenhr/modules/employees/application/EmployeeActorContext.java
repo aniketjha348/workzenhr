@@ -5,10 +5,9 @@ import java.util.List;
 /**
  * Mirror of TS {@code EmployeeActorContext} (employee-dto.server.ts), plus the
  * 3-field OrganizationActorContext subset (tenantId/actorEmail/actorRole)
- * which is contained in this record. Auth/tenant foundations must supply it:
- * controllers currently populate it from {@code X-Tenant-Id}/{@code X-Actor-*}
- * headers until the auth module exposes a principal adapter (no auth import
- * is allowed here — ids/strings only).
+ * which is contained in this record. Controllers populate it from the
+ * authenticated session via {@code CurrentUserProvider} (no auth import is
+ * allowed here — ids/strings only).
  *
  * @param employeeId nullable caller's own employee id (self guards)
  * @param permissions permission strings, e.g. {@code employees:read_salary}

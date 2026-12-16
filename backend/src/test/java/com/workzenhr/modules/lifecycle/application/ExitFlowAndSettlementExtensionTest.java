@@ -28,7 +28,9 @@ import com.workzenhr.platform.tenant.AttendanceLopPort;
 import com.workzenhr.platform.tenant.EmployeeExitPort;
 import com.workzenhr.platform.tenant.ExitEmployeeFacts;
 import com.workzenhr.platform.tenant.ExitPayrollPort;
+import com.workzenhr.platform.tenant.ExpenseSettlementPort;
 import com.workzenhr.platform.tenant.LeaveEncashmentPort;
+import com.workzenhr.platform.tenant.LoanAdvancePort;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -307,6 +309,60 @@ class ExitFlowAndSettlementExtensionTest {
         assertEquals(new BigDecimal("13000"), preview.netPayable());
         assertTrue(!preview.unavailableReasons().contains("lopDays"));
         assertTrue(preview.unavailableReasons().contains("noticePayAmount"));
+    }
+
+    @Test
+    void previewUsesWiredExpenseAndLoanPortsAndClearsTheirReasons() {
+        ExpenseSettlementPort expensePort = mock(ExpenseSettlementPort.class);
+        LoanAdvancePort loanPort = mock(LoanAdvancePort.class);
+        when(expensePort.outstandingReimbursement("tenant-1", "emp-1"))
+                .thenReturn(new BigDecimal("1500"));
+        when(loanPort.outstandingAdvances("tenant-1", "emp-1"))
+                .thenReturn(new BigDecimal("500"));
+        service.setExpenseSettlementPort(expensePort);
+        service.setLoanAdvancePort(loanPort);
+        record("INITIATED", "2026-07-15");
+        when(payrollPort.salaryBase(anyString(), anyString(), anyString()))
+                .thenReturn(Optional.of(new BigDecimal("31000")));
+        when(leavePort.encashableDays(anyString(), anyString(), anyString())).thenReturn(BigDecimal.ZERO);
+
+        ExitPreviewDto preview = service.previewSettlement(CTX, "exit-1");
+
+        // earned 31000*15/31 = 15000; +1500 reimbursement; -500 advance recovered
+        assertEquals(new BigDecimal("1500"), preview.reimbursementTotal());
+        assertEquals(new BigDecimal("500"), preview.advancesRecovered());
+        assertEquals(new BigDecimal("16000"), preview.netPayable());
+        assertTrue(!preview.unavailableReasons().contains("reimbursementTotal"));
+        assertTrue(!preview.unavailableReasons().contains("advancesRecovered"));
+        assertTrue(preview.unavailableReasons().contains("noticePayAmount"));
+    }
+
+    @Test
+    void settleFallsBackToPortsWhenBodyLineMissingButExplicitBodyLineWins() {
+        ExpenseSettlementPort expensePort = mock(ExpenseSettlementPort.class);
+        LoanAdvancePort loanPort = mock(LoanAdvancePort.class);
+        when(expensePort.outstandingReimbursement("tenant-1", "emp-1"))
+                .thenReturn(new BigDecimal("1500"));
+        when(loanPort.outstandingAdvances("tenant-1", "emp-1"))
+                .thenReturn(new BigDecimal("500"));
+        service.setExpenseSettlementPort(expensePort);
+        service.setLoanAdvancePort(loanPort);
+        record("INITIATED", "2026-07-15");
+        when(payrollPort.salaryBase(anyString(), anyString(), anyString()))
+                .thenReturn(Optional.of(new BigDecimal("31000")));
+        when(leavePort.encashableDays(anyString(), anyString(), anyString())).thenReturn(BigDecimal.ZERO);
+
+        ExitResponseDto response = service.settleExit(CTX, "exit-1", new ExitSettleRequestDto(
+                null, null, null, null, null, null, new BigDecimal("100"), null));
+
+        ExitSettlementDto s = response.exit().settlement();
+        // explicit HR reimbursement 100 wins over the port's 1500; advances 500 from port
+        assertEquals(new BigDecimal("100"), s.reimbursementTotal());
+        assertEquals(new BigDecimal("500"), s.advancesRecovered());
+        assertEquals(new BigDecimal("14600"), s.netPayable());
+        assertTrue(!s.unavailableReasons().contains("reimbursementTotal"));
+        assertTrue(!s.unavailableReasons().contains("advancesRecovered"));
+        assertTrue(s.unavailableReasons().contains("noticePayAmount"));
     }
 
     @Test

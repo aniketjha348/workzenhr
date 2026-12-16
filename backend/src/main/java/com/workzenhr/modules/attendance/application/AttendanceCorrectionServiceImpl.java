@@ -46,15 +46,14 @@ import org.springframework.transaction.annotation.Transactional;
  * before applying both writes atomically; reject changes only the correction
  * and record correctionStatus.
  *
- * <p>Deferred (never faked): employee-name joins (employees module) — DTO
- * {@code employeeName} stays null; notifications to approvers and tenant
- * audits (notifications/common writers); the TS payroll-period lock on
- * approve (payroll module owns payroll runs — an APPROVE here does not check
- * for an existing run for the record's period until that contract lands);
- * the employees-owned assigned shift in resolution (tenant default → static
- * fallback, as in {@link AttendanceShiftCalculator}). Correction punch times
- * are wall-clock {@link LocalDateTime} values (skeleton mapping); "now" for
- * future-punch checks uses the injected Clock zone.
+ * <p>DTO {@code employeeName} is enriched through the optional
+ * {@code EmployeeProfilePort} (batched; null when the port is absent or the
+ * employee is unknown — never fabricated). Still deferred: notifications to
+ * approvers, the TS payroll-period lock on approve (payroll module owns
+ * payroll runs) and the employees-owned assigned shift in resolution (tenant
+ * default → static fallback, as in {@link AttendanceShiftCalculator}).
+ * Correction punch times are wall-clock {@link LocalDateTime} values; "now"
+ * for future-punch checks uses the injected Clock zone.
  */
 @Service
 @Transactional(readOnly = true)
@@ -73,6 +72,45 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
     private final ObjectProvider<ApprovalChainPort> approvalChainPortProvider;
     /** Employee directory for department-scoped approval criteria; null = no criteria context. */
     private final ObjectProvider<EmployeeDirectoryPort> employeeDirectory;
+    /** Optional employees-module profile facts: enriches employeeName on rows. */
+    private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    private com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profilesById(
+            String tenantId, java.util.List<String> employeeIds) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeIds == null || employeeIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, employeeIds);
+            return found == null ? java.util.Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return java.util.Map.of();
+        }
+    }
+
+    private static String profileName(com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile) {
+        return profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                ? null : profile.displayName();
+    }
 
     @Autowired
     public AttendanceCorrectionServiceImpl(
@@ -148,9 +186,20 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
         Map<String, LocalDate> dateByAttendanceId = attendanceDateById(
                 tenantId,
                 result.getContent().stream().map(AttendanceCorrection::getAttendanceId).distinct().toList());
+        java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profiles =
+                profilesById(tenantId, result.getContent().stream()
+                        .map(AttendanceCorrection::getEmployeeId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList());
         List<AttendanceCorrectionDTO> rows = result.getContent().stream()
-                .map(correction -> AttendanceShiftCalculator.toCorrectionDTO(
-                        correction, dateByAttendanceId.get(correction.getAttendanceId())))
+                .map(correction -> {
+                    com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile =
+                            correction.getEmployeeId() == null ? null : profiles.get(correction.getEmployeeId());
+                    return AttendanceShiftCalculator.toCorrectionDTO(
+                            correction, dateByAttendanceId.get(correction.getAttendanceId()), null, null,
+                            profileName(profile));
+                })
                 .toList();
         return new CorrectionListResponse(rows, result.getTotalElements(), page, pageSize);
     }
@@ -236,7 +285,8 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
         // ATTENDANCE_CORRECTION): the request is PENDING and the inbox owes a
         // decision. No workflow = no rows and unchanged behaviour.
         startApprovalChainIfConfigured(tenantId, correction);
-        AttendanceCorrectionDTO created = AttendanceShiftCalculator.toCorrectionDTO(correction, record.getDate());
+        AttendanceCorrectionDTO created = AttendanceShiftCalculator.toCorrectionDTO(correction, record.getDate(),
+                null, null, profileName(profile(tenantId, correction.getEmployeeId())));
         return created;
     }
 

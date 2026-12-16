@@ -30,8 +30,8 @@ public interface ReportQueryService {
 
     /**
      * CSV export for one report (TS builders return filename/headers/rows per
-     * report; the route audits {@code reports.exported} and frames
-     * {@code text/csv}). TODO: audit write + CSV attachment framing in the impl.
+     * report; the controller audits {@code reports.exported} and frames the
+     * response as a {@code text/csv} attachment).
      */
     String exportReport(ReportKey report, ReportQuery query);
 }

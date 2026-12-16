@@ -71,6 +71,71 @@ public class HelpdeskTicketServiceImpl implements HelpdeskTicketService {
     private final HelpdeskTicketRepository ticketRepository;
     private final TenantUserRepository tenantUserRepository;
     private final PermissionNotificationPort permissionNotificationPort; // null = no notification (unit tests)
+    /** Optional employees-module profile facts: enriches requesterName/requesterCode on tickets. */
+    private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    private com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile requesterProfile(HelpdeskTicket ticket) {
+        if (employeeProfilePort == null || ticket == null || ticket.getRequesterEmployeeId() == null
+                || ticket.getRequesterEmployeeId().isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(ticket.getTenantId(), ticket.getRequesterEmployeeId()).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Batched requester profiles for a ticket page (one lookup, no per-row N+1). */
+    private java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> requesterProfiles(
+            String tenantId, java.util.List<HelpdeskTicket> tickets) {
+        if (employeeProfilePort == null || tickets == null || tickets.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.List<String> ids = tickets.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(HelpdeskTicket::getRequesterEmployeeId)
+                .filter(id -> id != null && !id.isBlank())
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, ids);
+            return found == null ? java.util.Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return java.util.Map.of();
+        }
+    }
+
+    private TicketDTO toDTO(HelpdeskTicket ticket,
+                            com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile requester) {
+        return new TicketDTO(
+                ticket.getId(),
+                ticket.getCode(),
+                ticket.getSubject(),
+                ticket.getBody(),
+                ticket.getCategory(),
+                ticket.getPriority(),
+                ticket.getStatus(),
+                ticket.getRequesterEmployeeId(),
+                requester == null || requester.displayName() == null || requester.displayName().isBlank()
+                        ? null : requester.displayName(),
+                requester == null ? null : requester.employeeCode(),
+                ticket.getAssigneeEmail(),
+                ticket.getResolution(),
+                ticket.getResolvedAt(),
+                ticket.getClosedAt(),
+                ticket.getCreatedAt(),
+                ticket.getUpdatedAt());
+    }
 
     @Autowired
     public HelpdeskTicketServiceImpl(
@@ -133,9 +198,10 @@ public class HelpdeskTicketServiceImpl implements HelpdeskTicketService {
 
         // "Resolved this month": since the 1st of the current calendar month
         // (server-local time), exactly as TS computes it.
-        Instant monthStart = LocalDate.now(ZoneId.systemDefault())
+        ZoneId zone = com.workzenhr.platform.tenant.TenantDates.zoneFor(tenantId, null);
+        Instant monthStart = LocalDate.now(zone)
                 .withDayOfMonth(1)
-                .atStartOfDay(ZoneId.systemDefault())
+                .atStartOfDay(zone)
                 .toInstant();
         TicketStats stats = all
                 ? new TicketStats(
@@ -154,9 +220,14 @@ public class HelpdeskTicketServiceImpl implements HelpdeskTicketService {
                         ticketRepository.countByTenantIdAndRequesterEmployeeIdAndStatusAndAssigneeUserIdIsNull(
                                 tenantId, ctx.actorEmployeeId(), "OPEN"));
 
-        List<TicketDTO> rows = result.getContent().stream()
+        java.util.List<HelpdeskTicket> visible = result.getContent().stream()
                 .filter(ticket -> canSeeConfidential || !isConfidential(ticket))
-                .map(this::toDTO)
+                .toList();
+        java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profiles =
+                requesterProfiles(tenantId, visible);
+        List<TicketDTO> rows = visible.stream()
+                .map(ticket -> toDTO(ticket, ticket.getRequesterEmployeeId() == null
+                        ? null : profiles.get(ticket.getRequesterEmployeeId())))
                 .toList();
         return new TicketListResponse(rows, all && !canSeeConfidential
                 ? result.getTotalElements() - confidentialCount(ticketRepository, tenantId)
@@ -369,24 +440,7 @@ public class HelpdeskTicketServiceImpl implements HelpdeskTicketService {
     }
 
     private TicketDTO toDTO(HelpdeskTicket ticket) {
-        return new TicketDTO(
-                ticket.getId(),
-                ticket.getCode(),
-                ticket.getSubject(),
-                ticket.getBody(),
-                ticket.getCategory(),
-                ticket.getPriority(),
-                ticket.getStatus(),
-                ticket.getRequesterEmployeeId(),
-                // DEFERRED: requester name/code are employees-module joins.
-                null,
-                null,
-                ticket.getAssigneeEmail(),
-                ticket.getResolution(),
-                ticket.getResolvedAt(),
-                ticket.getClosedAt(),
-                ticket.getCreatedAt(),
-                ticket.getUpdatedAt());
+        return toDTO(ticket, requesterProfile(ticket));
     }
 
     private static boolean hasPermission(HelpdeskActorContext ctx, String permission) {

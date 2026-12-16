@@ -330,14 +330,7 @@ public class EmployeeImportExportServiceImpl implements EmployeeImportExportServ
 
     /** TS csvEscape: formula-injection neutralization for string cells, then RFC-4180 quoting. */
     static String csvEscape(String value, boolean isStringCell) {
-        String s = value == null ? "" : value;
-        if (isStringCell && (s.matches("^\\s*[=+\\-@|].*") || s.startsWith("\t") || s.startsWith("\r"))) {
-            s = "'" + s;
-        }
-        if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
-            return "\"" + s.replace("\"", "\"\"") + "\"";
-        }
-        return s;
+        return com.workzenhr.common.csv.Csv.escape(value, isStringCell);
     }
 
     /** TS parseCSV: quoted fields with embedded commas/newlines and "" escapes; empty rows skipped. */

@@ -13,4 +13,13 @@ public interface LeaveHolidayDatesReader {
 
     /** Holiday dates (YYYY-MM-DD) inside [fromDate, toDate] inclusive, ascending. */
     List<String> holidayDates(String tenantId, String fromDate, String toDate);
+
+    /**
+     * Holiday names keyed by date (YYYY-MM-DD) inside [fromDate, toDate]
+     * inclusive. Default empty for readers that only carry dates; the JDBC
+     * reader resolves the tenant's holiday names for the leave calendar.
+     */
+    default java.util.Map<String, String> holidayNames(String tenantId, String fromDate, String toDate) {
+        return java.util.Map.of();
+    }
 }

@@ -166,6 +166,22 @@ public final class SettlementCalculator {
                                         BigDecimal statutoryDeductions, BigDecimal noticePay,
                                         BigDecimal gratuity, BigDecimal reimbursement,
                                         BigDecimal advances) {
+        return settlement(numbers, body, otherCredits, recoveries, statutoryDeductions,
+                noticePay, gratuity, reimbursement, advances, false, false);
+    }
+
+    /**
+     * Port-aware settlement: when HR did not supply a line and the
+     * expense/loan source resolved it ({@code reimbursementKnown} /
+     * {@code advancesKnown}), the resolved amount is used and its
+     * unavailable reason is omitted. Explicit HR input still wins.
+     */
+    static ExitSettlementDto settlement(ExitNumbers numbers, ExitSettleRequestDto body,
+                                        BigDecimal otherCredits, BigDecimal recoveries,
+                                        BigDecimal statutoryDeductions, BigDecimal noticePay,
+                                        BigDecimal gratuity, BigDecimal reimbursement,
+                                        BigDecimal advances, boolean reimbursementKnown,
+                                        boolean advancesKnown) {
         List<String> unavailable = new ArrayList<>();
         if (numbers == null || numbers.lopDays() == null) {
             unavailable.add(REASON_LOP);
@@ -176,10 +192,10 @@ public final class SettlementCalculator {
         if (body == null || body.gratuityAmount() == null) {
             unavailable.add(REASON_GRATUITY);
         }
-        if (body == null || body.reimbursementTotal() == null) {
+        if (!reimbursementKnown && (body == null || body.reimbursementTotal() == null)) {
             unavailable.add(REASON_REIMBURSEMENT);
         }
-        if (body == null || body.advancesRecovered() == null) {
+        if (!advancesKnown && (body == null || body.advancesRecovered() == null)) {
             unavailable.add(REASON_ADVANCES);
         }
         return new ExitSettlementDto(
@@ -203,14 +219,32 @@ public final class SettlementCalculator {
 
     /** Live-record preview: computed numbers, manual lines ZERO + named reasons. */
     public static ExitPreviewDto previewFromNumbers(ExitNumbers numbers) {
+        return previewFromNumbers(numbers, null, null);
+    }
+
+    /**
+     * Live-record preview with the auto-resolved expense reimbursement and
+     * loan advance balances. A null argument means the source was not wired
+     * (or failed): the line stays ZERO with its unavailable reason. A
+     * non-null value (including ZERO for "nothing owed") is folded into the
+     * net payable and drops the reason.
+     */
+    public static ExitPreviewDto previewFromNumbers(ExitNumbers numbers, BigDecimal reimbursement,
+                                                    BigDecimal advances) {
         List<String> unavailable = new ArrayList<>();
         if (numbers.lopDays() == null) {
             unavailable.add(REASON_LOP);
         }
         unavailable.add(REASON_NOTICE_PAY);
         unavailable.add(REASON_GRATUITY);
-        unavailable.add(REASON_REIMBURSEMENT);
-        unavailable.add(REASON_ADVANCES);
+        if (reimbursement == null) {
+            unavailable.add(REASON_REIMBURSEMENT);
+        }
+        if (advances == null) {
+            unavailable.add(REASON_ADVANCES);
+        }
+        BigDecimal reimb = reimbursement == null ? BigDecimal.ZERO : reimbursement;
+        BigDecimal adv = advances == null ? BigDecimal.ZERO : advances;
         return new ExitPreviewDto(
                 numbers.salaryBase(),
                 numbers.earnedTillLwd(),
@@ -221,12 +255,12 @@ public final class SettlementCalculator {
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 numbers.netPayable(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                        BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO),
+                        BigDecimal.ZERO, BigDecimal.ZERO, reimb, adv),
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 numbers.lopDays() == null ? BigDecimal.ZERO : numbers.lopDays(),
-                BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                reimb,
+                adv,
                 joinReasons(unavailable));
     }
 

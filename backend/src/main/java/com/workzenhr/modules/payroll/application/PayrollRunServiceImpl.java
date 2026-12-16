@@ -412,8 +412,9 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             return;
         }
         PayrollRule ruleForPeriod = run.getPeriodMonth() == null || run.getPeriodYear() == null
-                ? assembler.resolveRule(run.getTenantId(), java.time.LocalDate.now().getMonthValue(),
-                        java.time.LocalDate.now().getYear())
+                ? assembler.resolveRule(run.getTenantId(),
+                        com.workzenhr.platform.tenant.TenantDates.today(run.getTenantId()).getMonthValue(),
+                        com.workzenhr.platform.tenant.TenantDates.today(run.getTenantId()).getYear())
                 : assembler.resolveRule(run.getTenantId(), run.getPeriodMonth(), run.getPeriodYear());
         if (!assembler.isStatutorilyAcknowledged(run.getTenantId(), ruleForPeriod)) {
             throw PayrollMapper.conflict(
@@ -641,7 +642,8 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         String tenant = PayrollMapper.tenant(tenantId);
         PayrollRun run = findForUpdate(tenant, runId);
         requireStatus(run, APPROVED, "Payments can only be recorded for an approved run.");
-        LocalDate date = request.date() == null ? LocalDate.now() : request.date();
+        LocalDate date = request.date() == null
+                ? com.workzenhr.platform.tenant.TenantDates.today(tenant) : request.date();
         String reference = PayrollMapper.trimToNull(request.reference());
 
         List<PaymentFailureRequest> failures = request.failures() == null ? List.of() : request.failures();

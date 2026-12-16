@@ -44,6 +44,41 @@ public class TaskServiceImpl implements TaskService {
     private final HrTaskRepository taskRepository;
     private final ExitRecordRepository exitRecordRepository;
 
+    /** Optional employees-module profile facts: enriches employeeName/employeeCode on task rows. */
+    private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    private com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profilesById(
+            String tenantId, java.util.List<String> employeeIds) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeIds == null || employeeIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, employeeIds);
+            return found == null ? java.util.Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return java.util.Map.of();
+        }
+    }
+
     public TaskServiceImpl(HrTaskRepository taskRepository, ExitRecordRepository exitRecordRepository) {
         this.taskRepository = taskRepository;
         this.exitRecordRepository = exitRecordRepository;
@@ -75,9 +110,17 @@ public class TaskServiceImpl implements TaskService {
         if (result != null) {
             total = result.getTotalElements();
             if (result.getContent() != null) {
+                java.util.List<String> employeeIds = new ArrayList<>();
+                for (HrTask row : result.getContent()) {
+                    if (row != null && row.getEmployeeId() != null) {
+                        employeeIds.add(row.getEmployeeId());
+                    }
+                }
+                java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profiles =
+                        profilesById(tenantId, employeeIds);
                 for (HrTask row : result.getContent()) {
                     if (row != null) {
-                        rows.add(toDTO(row));
+                        rows.add(toDTO(row, row.getEmployeeId() == null ? null : profiles.get(row.getEmployeeId())));
                     }
                 }
             }
@@ -116,7 +159,8 @@ public class TaskServiceImpl implements TaskService {
         }
 
         HrTask saved = taskRepository.save(entity);
-        return new TaskResponseDto(toDTO(saved != null ? saved : entity));
+        HrTask persisted = saved != null ? saved : entity;
+        return new TaskResponseDto(toDTO(persisted, profile(tenantId, persisted.getEmployeeId())));
     }
 
     @Override
@@ -239,9 +283,15 @@ public class TaskServiceImpl implements TaskService {
     }
 
     static HrTaskDto toDTO(HrTask t) {
-        // employeeName/employeeCode: employees-module join deferred — stay null.
+        return toDTO(t, null);
+    }
+
+    static HrTaskDto toDTO(HrTask t, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile) {
         return new HrTaskDto(
-                t.getId(), t.getEmployeeId(), null, null, t.getExitRecordId(), t.getKind(),
+                t.getId(), t.getEmployeeId(),
+                profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                        ? null : profile.displayName(),
+                profile == null ? null : profile.employeeCode(), t.getExitRecordId(), t.getKind(),
                 t.getTemplateId(), t.getTitle(), t.getDescription(), t.getCategory(), t.getStatus(),
                 t.getDueDate(), t.getAssigneeEmail(), t.getNote(), t.getCompletedAt(),
                 t.getCompletedBy(), t.getCreatedAt(), t.getDependsOnTaskId(), t.getMandatory(),

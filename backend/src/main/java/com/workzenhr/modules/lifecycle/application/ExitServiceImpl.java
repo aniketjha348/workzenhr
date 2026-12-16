@@ -16,7 +16,9 @@ import com.workzenhr.platform.tenant.EmployeeNotification;
 import com.workzenhr.platform.tenant.EmployeeNotificationPort;
 import com.workzenhr.platform.tenant.ExitEmployeeFacts;
 import com.workzenhr.platform.tenant.ExitPayrollPort;
+import com.workzenhr.platform.tenant.ExpenseSettlementPort;
 import com.workzenhr.platform.tenant.LeaveEncashmentPort;
+import com.workzenhr.platform.tenant.LoanAdvancePort;
 import com.workzenhr.platform.tenant.SettlementPayslipExistencePort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
 import org.springframework.beans.factory.ObjectProvider;
@@ -79,6 +81,10 @@ public class ExitServiceImpl implements ExitService {
     private final AttendanceLopPort lopPort;
     // Converse PAY-N04 guard (Wave T2): null in legacy wiring = skip (legacy behaviour).
     private final SettlementPayslipExistencePort settlementPayslipExistencePort;
+    // F&F auto-lines (optional setters): when wired, preview and settle fall
+    // back to the employee's real approved-expense / active-loan balances.
+    private ExpenseSettlementPort expenseSettlementPort;
+    private LoanAdvancePort loanAdvancePort;
     // Extracted non-transactional helpers (instantiated here so legacy
     // constructors keep working; no cross-proxy transaction semantics).
     private final ExitFlowSeeder flowSeeder;
@@ -133,6 +139,17 @@ public class ExitServiceImpl implements ExitService {
                 lopPortProvider == null ? null : lopPortProvider.getIfAvailable(),
                 settlementPayslipExistencePortProvider == null ? null
                         : settlementPayslipExistencePortProvider.getIfAvailable());
+    }
+
+    /** Optional F&F auto-line sources (absent = line stays manual/unavailable). */
+    @Autowired(required = false)
+    public void setExpenseSettlementPort(ExpenseSettlementPort expenseSettlementPort) {
+        this.expenseSettlementPort = expenseSettlementPort;
+    }
+
+    @Autowired(required = false)
+    public void setLoanAdvancePort(LoanAdvancePort loanAdvancePort) {
+        this.loanAdvancePort = loanAdvancePort;
     }
 
     /** Pre-V14 wiring (tests): no exit flows, no LOP port — behaviour unchanged. */
@@ -342,15 +359,23 @@ public class ExitServiceImpl implements ExitService {
         // explicit ZERO plus an unavailableReasons entry (never fabricated).
         BigDecimal noticePay = body != null && body.noticePayAmount() != null ? body.noticePayAmount() : BigDecimal.ZERO;
         BigDecimal gratuity = body != null && body.gratuityAmount() != null ? body.gratuityAmount() : BigDecimal.ZERO;
+        BigDecimal autoReimbursement = autoReimbursement(tenantId, record.getEmployeeId());
+        BigDecimal autoAdvances = autoAdvances(tenantId, record.getEmployeeId());
         BigDecimal reimbursement = body != null && body.reimbursementTotal() != null
-                ? body.reimbursementTotal() : BigDecimal.ZERO;
-        BigDecimal advances = body != null && body.advancesRecovered() != null ? body.advancesRecovered() : BigDecimal.ZERO;
+                ? body.reimbursementTotal() : zeroIfNull(autoReimbursement);
+        BigDecimal advances = body != null && body.advancesRecovered() != null
+                ? body.advancesRecovered() : zeroIfNull(autoAdvances);
+        boolean reimbursementKnown = (body != null && body.reimbursementTotal() != null)
+                || autoReimbursement != null;
+        boolean advancesKnown = (body != null && body.advancesRecovered() != null)
+                || autoAdvances != null;
 
         ExitEmployeeFacts facts = facts(tenantId, record.getEmployeeId());
         SettlementCalculator.ExitNumbers numbers = computeNumbers(tenantId, record, facts);
         ExitSettlementDto settlement = SettlementCalculator.settlement(numbers, body,
                 otherCredits, recoveries, statutoryDeductions,
-                noticePay, gratuity, reimbursement, advances);
+                noticePay, gratuity, reimbursement, advances,
+                reimbursementKnown, advancesKnown);
 
         record.setStatus("SETTLED");
         record.setSettlement(toSettlementJson(settlement));
@@ -405,7 +430,40 @@ public class ExitServiceImpl implements ExitService {
             }
         }
         SettlementCalculator.ExitNumbers numbers = computeNumbers(tenantId, record, facts);
-        return numbers == null ? null : SettlementCalculator.previewFromNumbers(numbers);
+        if (numbers == null) {
+            return null;
+        }
+        return SettlementCalculator.previewFromNumbers(numbers,
+                autoReimbursement(tenantId, record.getEmployeeId()),
+                autoAdvances(tenantId, record.getEmployeeId()));
+    }
+
+    /** Approved-but-unpaid expense claims (null = port absent/failing → unavailable line). */
+    private BigDecimal autoReimbursement(String tenantId, String employeeId) {
+        if (expenseSettlementPort == null) {
+            return null;
+        }
+        try {
+            return expenseSettlementPort.outstandingReimbursement(tenantId, employeeId);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Outstanding principal on active loans (null = port absent/failing → unavailable line). */
+    private BigDecimal autoAdvances(String tenantId, String employeeId) {
+        if (loanAdvancePort == null) {
+            return null;
+        }
+        try {
+            return loanAdvancePort.outstandingAdvances(tenantId, employeeId);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     /** Gathers port results in the original call order; math in {@link SettlementCalculator}. */

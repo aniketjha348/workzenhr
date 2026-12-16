@@ -131,7 +131,8 @@ public class PreboardingHireAdapter implements PreboardingHirePort {
         // hire, never a rehire episode.
         employee.setEmploymentType(employmentType != null ? employmentType : "FULL_TIME");
         employee.setEmploymentStatus("ACTIVE");
-        employee.setJoiningDate(joiningDate != null ? joiningDate : LocalDate.now().toString());
+        employee.setJoiningDate(joiningDate != null ? joiningDate
+                : com.workzenhr.platform.tenant.TenantDates.today(tenantId).toString());
         employee.setSalaryMonthly(notice.salaryMonthly());
         employee.setEmergencyContactName(blankToNull(notice.emergencyContactName()));
         employee.setEmergencyContactPhone(blankToNull(notice.emergencyContactPhone()));

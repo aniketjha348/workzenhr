@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { ContractorPortalTokenDTO } from "@/modules/payroll/types";
+import { publicTokenLink } from "@/shared/utils/public-token";
 
 export interface IssuedPortalToken extends ContractorPortalTokenDTO {
   /** Display-only context from the contractor row (not part of the wire DTO). */
@@ -43,10 +44,12 @@ export function ContractorPortalTokenDialog({
   const token = issued?.portalToken ?? null;
   const expiresAt = issued?.portalTokenExpiresAt ?? null;
   // The portal page (/contractor) is what actually consumes the token; the
-  // raw token alone leaves HR with nothing to send.
+  // raw token alone leaves HR with nothing to send. The token rides in the
+  // URL fragment (#t=), which browsers never send to servers — so proxy/CDN
+  // access logs and the Referer header cannot capture it on the first hit.
   const portalLink =
     token && typeof window !== "undefined"
-      ? `${window.location.origin}/contractor?t=${encodeURIComponent(token)}`
+      ? `${window.location.origin}${publicTokenLink("/contractor", token)}`
       : null;
 
   async function copyToken() {

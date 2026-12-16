@@ -73,7 +73,7 @@ public class AttendanceDefaultsPortAdapter implements AttendanceDefaultsPort {
      * HR edits/extends the calendar per workspace.
      */
     private void seedNationalHolidays(String tenantId) {
-        int year = LocalDate.now().getYear();
+        int year = com.workzenhr.platform.tenant.TenantDates.today(tenantId).getYear();
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
         if (!holidayRepository

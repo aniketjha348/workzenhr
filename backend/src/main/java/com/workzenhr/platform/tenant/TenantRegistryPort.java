@@ -19,12 +19,10 @@ import java.util.Optional;
  *       must not throw for a simple miss.</li>
  * </ul>
  *
- * <p><b>Implementation note / TODO:</b> the DB-backed implementation lands
- * when the tenant-domain registry entity is introduced. That implementation
- * will map the tenant row plus its domain rows to {@link TenantContext}
- * (including verified-custom-domain selection) and must NOT duplicate or
- * import another module's tenant entity here — the mapping lives behind
- * this port in the infrastructure layer of a later wave.
+ * <p><b>Implementation:</b> the DB-backed adapter ({@code TenantRegistryAdapter})
+ * maps the tenant row plus its domain rows to {@link TenantContext} (including
+ * verified-custom-domain selection); the mapping lives behind this port in the
+ * platform-admin infrastructure layer.
  *
  * <p>TODO (later wave): a {@code TenantDomainRegistry}-style mapping —
  * hostname (unique, normalized), tenant id, kind (subdomain/custom),

@@ -1,4 +1,5 @@
 import { monthlyPrice, paiseToRupees, yearlyPrice, type PlanPricing } from "@/modules/billing/calculators/pricing-core";
+import { PLAN_CATALOG_FALLBACK } from "@/modules/billing/calculators/plan-catalog-fallback";
 
 export interface MarketingPlan {
   key: string;
@@ -13,77 +14,20 @@ export interface MarketingPlan {
   pricing: PlanPricing;
 }
 
-/** Legacy ₹/employee fields → canonical paise pricing (fallback rows). */
-function legacyPricing(priceMonthly: number, priceYearly: number, maxEmployees: number): PlanPricing {
-  return {
-    pricingModel: "FIXED_PER_SEAT",
-    perSeatMonthlyPaise: priceMonthly * 100,
-    perSeatYearlyPaise: priceYearly * 100,
-    includedSeats: 0,
-    maxSeats: maxEmployees,
-    annualPolicy: priceMonthly > 0 && priceYearly === priceMonthly * 10 ? "TWO_MONTHS_FREE" : "TWELVE_MONTHS",
-    tiers: [],
-  };
-}
-
-/** Shown whenever the plans API does not return a usable list. */
-export const FALLBACK_PLANS: MarketingPlan[] = [
-  {
-    key: "starter",
-    name: "Starter",
-    description: "For small teams getting started",
-    priceMonthly: 0,
-    priceYearly: 0,
-    maxEmployees: 10,
-    pricing: legacyPricing(0, 0, 10),
-    features: ["Employee management", "Attendance & leave", "Announcements", "Employee self-service"],
-    isPopular: false,
-  },
-  {
-    key: "professional",
-    name: "Professional",
-    description: "For growing companies",
-    priceMonthly: 149,
-    priceYearly: 1490,
-    maxEmployees: 100,
-    pricing: legacyPricing(149, 1490, 100),
-    features: [
-      "Everything in Starter",
-      "Payroll & payslips",
-      "Recruitment pipeline",
-      "Performance reviews",
-      "Documents & reports",
-    ],
-    isPopular: true,
-  },
-  {
-    key: "business",
-    name: "Business",
-    description: "For scaling organizations",
-    priceMonthly: 249,
-    priceYearly: 2490,
-    maxEmployees: 500,
-    pricing: legacyPricing(249, 2490, 500),
-    features: ["Everything in Professional", "Custom roles", "Advanced analytics", "Priority support"],
-    isPopular: false,
-  },
-  {
-    key: "enterprise",
-    name: "Enterprise",
-    description: "For large enterprises",
-    priceMonthly: 499,
-    priceYearly: 4990,
-    maxEmployees: 100000,
-    pricing: legacyPricing(499, 4990, 100000),
-    features: [
-      "Everything in Business",
-      "Role-based access & audit exports",
-      "Custom domain",
-      "Dedicated success manager",
-    ],
-    isPopular: false,
-  },
-];
+/** Shown whenever the plans API does not return a usable list. Derived from the
+ * canonical fallback catalog (mirrors V39 seed / V44 backfill) so the offline
+ * pricing view never drifts from what signup provisions. */
+export const FALLBACK_PLANS: MarketingPlan[] = PLAN_CATALOG_FALLBACK.map((plan) => ({
+  key: plan.key,
+  name: plan.name,
+  description: plan.description,
+  priceMonthly: plan.priceMonthly,
+  priceYearly: plan.priceYearly,
+  maxEmployees: plan.maxEmployees,
+  pricing: plan.pricing,
+  features: [...plan.features],
+  isPopular: plan.isPopular,
+}));
 
 export const PLAN_ORDER: Record<string, number> = {
   starter: 0,

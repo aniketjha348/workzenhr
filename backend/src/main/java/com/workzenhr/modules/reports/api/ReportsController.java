@@ -58,7 +58,7 @@ public class ReportsController {
         this(reportQueryService, currentUserProvider, jdbc, Clock.systemUTC());
     }
 
-    /** Legacy/test constructor without an audit writer (export audit deferred). */
+    /** Legacy/test constructor without an audit writer (export audit row is skipped). */
     public ReportsController(ReportQueryService reportQueryService,
                              CurrentUserProvider currentUserProvider) {
         this(reportQueryService, currentUserProvider, null, Clock.systemUTC());

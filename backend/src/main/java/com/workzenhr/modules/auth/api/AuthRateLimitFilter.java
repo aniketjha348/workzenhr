@@ -32,6 +32,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/api/v1/auth/login",
             "/api/v1/auth/platform-login",
             "/api/v1/auth/signup",
+            "/api/v1/auth/razorpay-order",
             "/api/v1/auth/mfa/setup",
             "/api/v1/auth/mfa/confirm",
             "/api/v1/auth/mfa/disable",

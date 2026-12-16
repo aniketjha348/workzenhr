@@ -58,7 +58,8 @@ public class ReportQueryServiceImpl implements ReportQueryService {
         List<EmployeeRow> employees = employees(tenantId);
         Map<String, String> departments = departments(tenantId);
 
-        YearMonth now = YearMonth.now();
+        java.time.LocalDate today = com.workzenhr.platform.tenant.TenantDates.today(tenantId);
+        YearMonth now = YearMonth.now(com.workzenhr.platform.tenant.TenantDates.zoneFor(tenantId, null));
         List<HeadcountChartPointDto> chart = new ArrayList<>();
         for (int i = 11; i >= 0; i--) {
             YearMonth month = now.minusMonths(i);
@@ -74,7 +75,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
         Map<String, Long> byDept = new LinkedHashMap<>();
         departments.values().forEach(name -> byDept.put(name, 0L));
         for (EmployeeRow employee : employees) {
-            if (employee.exit() != null && employee.exit().isBefore(LocalDate.now())) {
+            if (employee.exit() != null && employee.exit().isBefore(today)) {
                 continue;
             }
             String name = employee.departmentId() == null
@@ -86,14 +87,14 @@ public class ReportQueryServiceImpl implements ReportQueryService {
                 .map(entry -> new DepartmentCountDto(entry.getKey(), entry.getValue()))
                 .toList();
 
-        int year = LocalDate.now().getYear();
+        int year = today.getYear();
         long current = employees.stream().filter(e -> e.exit() == null).count();
         long joinsThisYear = employees.stream()
                 .filter(e -> e.joining() != null && e.joining().getYear() == year).count();
         long exitsThisYear = employees.stream()
                 .filter(e -> e.exit() != null && e.exit().getYear() == year).count();
         long exits12m = employees.stream()
-                .filter(e -> e.exit() != null && e.exit().isAfter(LocalDate.now().minusMonths(12))).count();
+                .filter(e -> e.exit() != null && e.exit().isAfter(today.minusMonths(12))).count();
         double attrition = current == 0 ? 0d : round1(exits12m * 100d / current);
         return new HeadcountReportDto(chart, byDepartment,
                 new HeadcountSummaryDto(current, joinsThisYear, exitsThisYear, attrition));
@@ -107,7 +108,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
         List<EmployeeRow> employees = employees(tenantId);
         Map<String, String> departments = departments(tenantId);
 
-        YearMonth now = YearMonth.now();
+        YearMonth now = YearMonth.now(com.workzenhr.platform.tenant.TenantDates.zoneFor(tenantId, null));
         List<AttritionChartPointDto> chart = new ArrayList<>();
         for (int i = 11; i >= 0; i--) {
             YearMonth month = now.minusMonths(i);
@@ -130,7 +131,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
                 .map(entry -> new AttritionByDepartmentDto(entry.getKey(), entry.getValue()))
                 .toList();
 
-        LocalDate from = LocalDate.now().minusMonths(12);
+        LocalDate from = com.workzenhr.platform.tenant.TenantDates.today(tenantId).minusMonths(12);
         List<EmployeeRow> exited = employees.stream()
                 .filter(e -> e.exit() != null && e.exit().isAfter(from)).toList();
         double avgTenure = exited.isEmpty() ? 0d : round1(exited.stream()
@@ -146,7 +147,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
     @Override
     public AttendanceReportDto getAttendanceReport(ReportQuery query) {
         String tenantId = ReportTenant.tenantId();
-        LocalDate[] window = window(query);
+        LocalDate[] window = window(query, tenantId);
         List<AttendanceRow> rows = jdbc.query("""
                 select a.date, a.status, a.employee_id, a.overtime_minutes, e.first_name, e.last_name
                   from attendance_record a
@@ -223,7 +224,8 @@ public class ReportQueryServiceImpl implements ReportQueryService {
     @Override
     public LeaveReportDto getLeaveReport(ReportQuery query) {
         String tenantId = ReportTenant.tenantId();
-        int year = query == null || query.year() == null ? LocalDate.now().getYear() : query.year();
+        int year = query == null || query.year() == null
+                ? com.workzenhr.platform.tenant.TenantDates.today(tenantId).getYear() : query.year();
         Map<String, String> types = new LinkedHashMap<>();
         jdbc.query("select id, name from leave_type where tenant_id = ? and deleted_at is null order by name",
                 rs -> {
@@ -272,7 +274,8 @@ public class ReportQueryServiceImpl implements ReportQueryService {
     @Override
     public PayrollReportDto getPayrollReport(ReportQuery query) {
         String tenantId = ReportTenant.tenantId();
-        int year = query == null || query.year() == null ? LocalDate.now().getYear() : query.year();
+        int year = query == null || query.year() == null
+                ? com.workzenhr.platform.tenant.TenantDates.today(tenantId).getYear() : query.year();
         List<RunRow> runs = jdbc.query("""
                 select period_month, total_gross, total_deductions, total_net, employee_count
                   from payroll_runs
@@ -422,10 +425,10 @@ public class ReportQueryServiceImpl implements ReportQueryService {
         return joined && notExited;
     }
 
-    private LocalDate[] window(ReportQuery query) {
+    private LocalDate[] window(ReportQuery query, String tenantId) {
         LocalDate from = query == null ? null : parseDate(query.from());
         LocalDate to = query == null ? null : parseDate(query.to());
-        LocalDate today = LocalDate.now();
+        LocalDate today = com.workzenhr.platform.tenant.TenantDates.today(tenantId);
         if (from == null) {
             from = today.withDayOfMonth(1);
         }

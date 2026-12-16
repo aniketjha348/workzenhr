@@ -42,6 +42,22 @@ public class LeaveCalendarServiceImpl implements LeaveCalendarService {
 
     private final LeaveRequestRepository leaveRequestRepository;
 
+    /** Optional employees-module profile facts: enriches CalendarLeaveDTO.employeeName. */
+    private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
+    }
+
+    /** Optional attendance-owned holiday names (SQL projection reader): fills CalendarDayDTO.holidays. */
+    private LeaveHolidayDatesReader holidayDatesReader;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHolidayDatesReader(LeaveHolidayDatesReader holidayDatesReader) {
+        this.holidayDatesReader = holidayDatesReader;
+    }
+
     public LeaveCalendarServiceImpl(LeaveRequestRepository leaveRequestRepository) {
         this.leaveRequestRepository = leaveRequestRepository;
     }
@@ -78,6 +94,27 @@ public class LeaveCalendarServiceImpl implements LeaveCalendarService {
 
         List<LeaveRequest> approved = leaveRequestRepository.findApprovedInRange(
                 tenantId, "APPROVED", first.toString(), last.toString());
+        java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> profiles =
+                java.util.Map.of();
+        if (employeeProfilePort != null && approved != null && !approved.isEmpty()) {
+            java.util.List<String> ids = new java.util.ArrayList<>();
+            for (LeaveRequest r : approved) {
+                if (r != null && r.getEmployeeId() != null) {
+                    ids.add(r.getEmployeeId());
+                }
+            }
+            if (!ids.isEmpty()) {
+                try {
+                    java.util.Map<String, com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile> found =
+                            employeeProfilePort.profilesById(tenantId, ids);
+                    if (found != null) {
+                        profiles = found;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Enrichment only: a failed lookup leaves employeeName null.
+                }
+            }
+        }
         if (approved != null) {
             for (LeaveRequest request : approved) {
                 if (request == null) {
@@ -91,8 +128,11 @@ public class LeaveCalendarServiceImpl implements LeaveCalendarService {
                 LocalDate clippedStart = reqStart.isBefore(first) ? first : reqStart;
                 LocalDate clippedEnd = reqEnd.isAfter(last) ? last : reqEnd;
                 LeaveType type = request.getLeaveType();
+                com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile =
+                        request.getEmployeeId() == null ? null : profiles.get(request.getEmployeeId());
                 CalendarLeaveDTO entry = new CalendarLeaveDTO(
-                        null, // employeeName: employees-module join deferred (see class docs)
+                        profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                                ? null : profile.displayName(),
                         type == null ? null : type.getName(),
                         type == null ? null : type.getColorKey());
                 for (LocalDate d = clippedStart; !d.isAfter(clippedEnd); d = d.plusDays(1)) {
@@ -104,10 +144,26 @@ public class LeaveCalendarServiceImpl implements LeaveCalendarService {
             }
         }
 
+        // Holidays from the attendance-owned holiday table (tenant-scoped SQL
+        // projection reader); empty when the reader is not wired.
+        Map<String, String> holidayNames = Map.of();
+        if (holidayDatesReader != null) {
+            try {
+                Map<String, String> found =
+                        holidayDatesReader.holidayNames(tenantId, first.toString(), last.toString());
+                if (found != null) {
+                    holidayNames = found;
+                }
+            } catch (RuntimeException ignored) {
+                // Holiday enrichment only: a failing read must not break the calendar.
+            }
+        }
         List<CalendarDayDTO> days = new ArrayList<>();
         for (String date : dates) {
-            // Holidays: attendance-module data, deferred — empty until that port lands.
-            days.add(new CalendarDayDTO(date, List.of(), leavesByDate.getOrDefault(date, List.of())));
+            String holidayName = holidayNames.get(date);
+            List<CalendarHolidayDTO> holidays = holidayName == null || holidayName.isBlank()
+                    ? List.of() : List.of(new CalendarHolidayDTO(holidayName));
+            days.add(new CalendarDayDTO(date, holidays, leavesByDate.getOrDefault(date, List.of())));
         }
         return new LeaveCalendarResponse(month, days);
     }

@@ -19,6 +19,8 @@ import com.workzenhr.modules.employees.infrastructure.CustomFieldValueRepository
 import com.workzenhr.modules.employees.infrastructure.EmployeeHistoryRepository;
 import com.workzenhr.modules.employees.infrastructure.EmployeeRepository;
 import com.workzenhr.modules.employees.infrastructure.OfficeLocationRepository;
+import com.workzenhr.platform.tenant.EmployeeDocumentHistoryPort;
+import com.workzenhr.platform.tenant.EmployeeSalaryHistoryPort;
 import com.workzenhr.platform.tenant.EssLeaveBalanceData;
 import com.workzenhr.platform.tenant.EssLeavePort;
 import com.workzenhr.platform.tenant.TenantSeatUsagePort;
@@ -1019,5 +1021,45 @@ class EmployeeServiceImplTest {
                 List.of(entry));
         assertEquals(1, canonical.customFields().size());
         assertEquals("hi", canonical.customFields().get(0).value());
+    }
+
+    @Test
+    void getEmployeeDetailWiresSalaryAndDocumentHistoryPorts() {
+        Employee employee = new Employee();
+        employee.setId("emp-1");
+        employee.setTenantId("tenant-1");
+        employee.setEmployeeCode("EMP-0001");
+        employee.setFirstName("Asha");
+        employee.setLastName("Rao");
+        employee.setEmail("asha@example.com");
+        when(employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(eq("emp-1"), eq("tenant-1")))
+                .thenReturn(Optional.of(employee));
+        when(eventRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(eq("tenant-1"), eq("emp-1")))
+                .thenReturn(List.of());
+
+        EmployeeSalaryHistoryPort salaryPort = mock(EmployeeSalaryHistoryPort.class);
+        when(salaryPort.salaryStructures("tenant-1", "emp-1")).thenReturn(List.of(
+                new EmployeeSalaryHistoryPort.SalaryStructureFact("ss-1", "emp-1",
+                        new BigDecimal("40000.00"), new BigDecimal("16000.00"), new BigDecimal("4000.00"),
+                        new BigDecimal("2000.00"), "2026-04-01", "revision", "2026-03-25T10:15")));
+        EmployeeDocumentHistoryPort documentPort = mock(EmployeeDocumentHistoryPort.class);
+        when(documentPort.documentsForEmployee(eq("tenant-1"), eq("emp-1"), any(), any()))
+                .thenReturn(List.of(new EmployeeDocumentHistoryPort.DocumentFact("d-1", "Offer letter",
+                        "LETTER", "emp-1", "Asha Rao", 2048L, "application/pdf", "HR", null,
+                        "hr@acme.test", "2026-05-01T09:00:00Z")));
+        service.setSalaryHistoryPort(salaryPort);
+        service.setDocumentHistoryPort(documentPort);
+
+        EmployeeActorContext noSalary = new EmployeeActorContext(
+                "tenant-1", "hr@example.com", "HR_ADMIN", "user-1", null, List.of());
+        EmployeeDetailResponse masked = service.getEmployeeDetail(noSalary, "emp-1");
+        assertTrue(masked.salaryStructures().isEmpty(), "salary history stays gated by salary permission");
+        assertEquals(1, masked.documents().size());
+        assertEquals("Offer letter", masked.documents().get(0).name());
+
+        EmployeeDetailResponse withSalary = service.getEmployeeDetail(CTX, "emp-1");
+        assertEquals(1, withSalary.salaryStructures().size());
+        assertEquals("Asha Rao", withSalary.salaryStructures().get(0).employeeName());
+        assertEquals("2026-04-01", withSalary.salaryStructures().get(0).effectiveFrom());
     }
 }

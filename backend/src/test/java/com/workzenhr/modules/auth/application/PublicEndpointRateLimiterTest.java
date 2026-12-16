@@ -2,9 +2,17 @@ package com.workzenhr.modules.auth.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 class PublicEndpointRateLimiterTest {
 
@@ -117,6 +125,45 @@ class PublicEndpointRateLimiterTest {
         }
         assertThat(limiter.tryAcquire(KEY, "POST")).isFalse();
         assertThat(limiter.tryAcquire(other, "POST")).isTrue();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static StringRedisTemplate redis(AtomicLong counter, long ttl) {
+        StringRedisTemplate template = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        when(template.opsForValue()).thenReturn(ops);
+        when(ops.increment(anyString())).thenAnswer(inv -> counter.incrementAndGet());
+        when(ops.get(anyString())).thenAnswer(inv -> Long.toString(counter.get()));
+        when(template.getExpire(anyString())).thenReturn(ttl);
+        return template;
+    }
+
+    @Test
+    void redisStoreEnforcesPostBudgetAcrossAttemptsAndSetsTtl() {
+        AtomicLong counter = new AtomicLong();
+        StringRedisTemplate template = redis(counter, 3600L);
+        PublicEndpointRateLimiter limiter = new PublicEndpointRateLimiter(() -> START, true, template);
+
+        for (int i = 1; i <= 30; i++) {
+            assertThat(limiter.tryAcquire(KEY, "POST"))
+                    .as("POST attempt %d must be allowed", i)
+                    .isTrue();
+        }
+        assertThat(limiter.tryAcquire(KEY, "POST")).isFalse();
+        verify(template).expire(anyString(), any(Duration.class));
+        assertThat(limiter.retryAfterSeconds(KEY)).isEqualTo(3600);
+    }
+
+    @Test
+    void redisFailureFallsBackToInMemoryLimiter() {
+        StringRedisTemplate template = mock(StringRedisTemplate.class);
+        when(template.opsForValue()).thenThrow(new IllegalStateException("redis down"));
+        PublicEndpointRateLimiter limiter = new PublicEndpointRateLimiter(() -> START, true, template);
+
+        for (int i = 1; i <= 30; i++) {
+            assertThat(limiter.tryAcquire(KEY, "POST")).isTrue();
+        }
+        assertThat(limiter.tryAcquire(KEY, "POST")).isFalse();
     }
 
     @Test

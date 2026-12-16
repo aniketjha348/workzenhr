@@ -51,6 +51,14 @@ public class OnboardingServiceImpl implements OnboardingService {
             "Locations power attendance and org profiles."},
     };
 
+    /** Optional cross-module setup counts: turns the five checklist items into real done flags. */
+    private OnboardingCountsReader countsReader;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCountsReader(OnboardingCountsReader countsReader) {
+        this.countsReader = countsReader;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public OnboardingChecklistDto getOnboardingChecklist(OnboardingContext ctx) {
@@ -69,9 +77,12 @@ public class OnboardingServiceImpl implements OnboardingService {
                 "Complete your organization profile",
                 profileDone,
                 "Add your industry and a short description under Settings -> Organization."));
+        OnboardingCountsReader.SetupCounts counts = setupCounts(ctx.tenantId());
         for (String[] deferred : DEFERRED_ITEMS) {
-            // done=null (unknown): needs the owning module's count contract.
-            items.add(new OnboardingChecklistItemDto(deferred[0], deferred[1], null, deferred[2]));
+            // done is the real cross-module count > 0 when the count reader is
+            // wired; null (unknown) only in wiring without the reader.
+            Boolean done = counts == null ? null : isDone(deferred[0], counts);
+            items.add(new OnboardingChecklistItemDto(deferred[0], deferred[1], done, deferred[2]));
         }
 
         int done = 0;
@@ -81,6 +92,29 @@ public class OnboardingServiceImpl implements OnboardingService {
             }
         }
         return new OnboardingChecklistDto(items, done, items.size());
+    }
+
+    private OnboardingCountsReader.SetupCounts setupCounts(String tenantId) {
+        if (countsReader == null) {
+            return null;
+        }
+        try {
+            return countsReader.counts(tenantId);
+        } catch (RuntimeException ignored) {
+            // Counts are enrichment: a failing read keeps done=null (unknown), never fabricated.
+            return null;
+        }
+    }
+
+    private static boolean isDone(String key, OnboardingCountsReader.SetupCounts counts) {
+        return switch (key) {
+            case "departments" -> counts.departments() > 0;
+            case "employees" -> counts.employees() > 0;
+            case "leaveTypes" -> counts.leaveTypes() > 0;
+            case "payrollRule" -> counts.payrollRules() > 0;
+            case "locations" -> counts.officeLocations() > 0;
+            default -> false;
+        };
     }
 
     private static boolean isNotBlank(String value) {

@@ -13,6 +13,7 @@
 // session store.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { readPublicToken, scrubPublicToken } from "@/shared/utils/public-token";
 
 interface ContractorPayslip {
   id: string;
@@ -101,11 +102,6 @@ function clearStoredSession() {
   }
 }
 
-function tokenFromUrl(): string {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("t") ?? params.get("token") ?? "";
-}
-
 export function ContractorPortalClient() {
   const [session, setSession] = useState<SessionView | null>(null);
   const [payslips, setPayslips] = useState<ContractorPayslip[] | null>(null);
@@ -135,8 +131,9 @@ export function ContractorPortalClient() {
     [loadPayslips],
   );
 
-  // Restore an existing 12h session, or consume a ?t= link from HR. The boot
-  // body is async so nothing is set synchronously during the effect.
+  // Restore an existing 12h session, or consume a #t= (or legacy ?t=) link
+  // from HR. The boot body is async so nothing is set synchronously during
+  // the effect.
   useEffect(() => {
     let cancelled = false;
     async function boot() {
@@ -154,14 +151,11 @@ export function ContractorPortalClient() {
         }
         return;
       }
-      const fromUrl = tokenFromUrl();
+      const fromUrl = readPublicToken();
       if (fromUrl) {
         setToken(fromUrl);
         // Scrub the one-time token from the address bar/history.
-        const url = new URL(window.location.href);
-        url.searchParams.delete("t");
-        url.searchParams.delete("token");
-        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+        scrubPublicToken();
         setLoading(true);
         try {
           const view = await publicFetch<SessionView>("/api/v1/public/contractors/session", {

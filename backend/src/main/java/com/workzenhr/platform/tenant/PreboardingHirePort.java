@@ -7,9 +7,9 @@ import java.util.Optional;
  * Foundation hook: create the {@code Employee} record from a VERIFIED
  * preboarding submission (lifecycle-owned). Mirrors {@link CandidateHirePort}:
  * the port is dependency-free (plain primitives) and its adapter belongs to
- * the employees module (integration point — not implemented in this slice;
- * {@code PreboardingServiceImpl.convert} reports an honest 503 until an
- * employees-side adapter registers, exactly like the candidate hire path).
+ * the employees module ({@code PreboardingHireAdapter}); when no adapter is
+ * deployed, {@code PreboardingServiceImpl.convert} reports an honest 503,
+ * exactly like the candidate hire path).
  *
  * <p>The adapter runs in the caller's transaction. It must honour the seat
  * check and duplicate-email rules the same way {@code CandidateHireAdapter}

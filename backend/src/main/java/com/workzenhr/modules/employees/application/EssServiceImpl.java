@@ -37,6 +37,13 @@ public class EssServiceImpl implements EssService {
     private final DepartmentRepository departmentRepository;
     private final DesignationRepository designationRepository;
     private final EssLeavePort essLeavePort;
+    /** Optional cross-module ESS reader (SQL projections): attendance, leave requests, payslips, announcements, holidays. */
+    private EssWorkspaceReader workspaceReader;
+
+    @Autowired(required = false)
+    public void setWorkspaceReader(EssWorkspaceReader workspaceReader) {
+        this.workspaceReader = workspaceReader;
+    }
 
     public EssServiceImpl(EmployeeRepository employeeRepository,
                           DepartmentRepository departmentRepository,
@@ -82,8 +89,6 @@ public class EssServiceImpl implements EssService {
                 employee.getJoiningDate());
 
         // Leave balances via foundation port (Wave BI cross-module wiring).
-        // Attendance today, payslips, announcements, holidays stay null/empty
-        // until their modules expose shared read contracts (see interface Javadoc).
         List<LeaveBalanceDTO> balances = List.of();
         if (essLeavePort != null && employee != null) {
             balances = essLeavePort.getLeaveBalances(tenantId, ctx.employeeId(), null).stream()
@@ -95,6 +100,89 @@ public class EssServiceImpl implements EssService {
                             b.carriedForward(), b.available()))
                     .toList();
         }
-        return new EssResponse(null, balances, List.of(), List.of(), List.of(), List.of(), profile);
+
+        // Cross-module workspace sections (attendance today, my requests,
+        // payslips, announcements, holidays): tenant + employee scoped reads
+        // through the workspace reader; empty only when the reader is absent
+        // or the tenant has no rows.
+        String today = java.time.LocalDate.now(businessZone(tenantId)).toString();
+        String employeeName = profile == null ? null : profile.name();
+        String employeeCode = profile == null ? null : profile.employeeCode();
+        EssAttendanceDTO todayAttendance = null;
+        List<EssLeaveRequestDTO> myRequests = List.of();
+        List<EssPayslipDTO> payslips = List.of();
+        List<EssAnnouncementDTO> announcements = List.of();
+        List<EssHolidayDTO> holidays = List.of();
+        if (workspaceReader != null) {
+            String departmentId = employee.getDepartmentId();
+            try {
+                todayAttendance = workspaceReader
+                        .attendanceOn(tenantId, ctx.employeeId(), today)
+                        .map(a -> new EssAttendanceDTO(a.id(), a.employeeId(), employeeName, employeeCode,
+                                a.date(), a.checkIn(), a.checkOut(), a.workedMinutes(), a.status(),
+                                a.lateMinutes(), a.overtimeMinutes(), a.correctionStatus(), a.source()))
+                        .orElse(null);
+            } catch (RuntimeException ignored) {
+                // Section degrades to empty; the workspace still loads.
+            }
+            try {
+                myRequests = workspaceReader.recentLeaveRequests(tenantId, ctx.employeeId(), 5).stream()
+                        .map(r -> new EssLeaveRequestDTO(r.id(), r.employeeId(), employeeName, employeeCode,
+                                r.leaveTypeId(), r.leaveTypeName(), r.colorKey(), r.startDate(), r.endDate(),
+                                r.days(), r.reason(), r.status(), r.reviewerEmail(), r.reviewNote(),
+                                r.reviewedAt(), r.createdAt()))
+                        .toList();
+            } catch (RuntimeException ignored) {
+                // Section degrades to empty.
+            }
+            try {
+                payslips = workspaceReader.recentPayslips(tenantId, ctx.employeeId(), 6).stream()
+                        .map(p -> new EssPayslipDTO(p.id(), p.payrollRunId(), p.runStatus(),
+                                p.periodMonth(), p.periodYear(), p.employeeId(), employeeName, employeeCode,
+                                p.workingDays(), p.paidDays(), p.lopDays(), p.basic(), p.hra(),
+                                p.allowances(), p.variablePay(), p.gross(), p.pfEmployee(), p.pfWages(),
+                                p.epsWages(), p.employerPf(), p.esiEmployee(), p.esiWages(),
+                                p.employerEsi(), p.edli(), p.tds(), p.professionalTax(),
+                                p.otherDeductions(), p.totalDeductions(), p.net(),
+                                p.gratuityProvision(), p.statutoryBonus(), p.ruleVersion()))
+                        .toList();
+            } catch (RuntimeException ignored) {
+                // Section degrades to empty.
+            }
+            try {
+                announcements = workspaceReader
+                        .activeAnnouncements(tenantId, departmentId, today,
+                                java.time.Instant.now().toString(), 5)
+                        .stream()
+                        .map(a -> new EssAnnouncementDTO(a.id(), a.title(), a.body(), a.audience(),
+                                a.departmentId(), a.priority(), a.publishedBy(), a.publishedAt(),
+                                a.expiresAt()))
+                        .toList();
+            } catch (RuntimeException ignored) {
+                // Section degrades to empty.
+            }
+            try {
+                holidays = workspaceReader.upcomingHolidays(tenantId, today, 5).stream()
+                        .map(h -> new EssHolidayDTO(h.id(), h.name(), h.date(), h.type()))
+                        .toList();
+            } catch (RuntimeException ignored) {
+                // Section degrades to empty.
+            }
+        }
+        return new EssResponse(todayAttendance, balances, myRequests, payslips, announcements, holidays, profile);
+    }
+
+    /** Tenant business zone from the request tenant context; Asia/Kolkata fallback. */
+    private static java.time.ZoneId businessZone(String tenantId) {
+        try {
+            java.util.Optional<com.workzenhr.platform.tenant.TenantContext> bound =
+                    com.workzenhr.platform.tenant.TenantContextHolder.get();
+            if (bound.isPresent() && bound.get().timezone() != null) {
+                return bound.get().timezone();
+            }
+        } catch (RuntimeException ignored) {
+            // fall through to the tenant default
+        }
+        return java.time.ZoneId.of("Asia/Kolkata");
     }
 }

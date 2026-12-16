@@ -17,7 +17,9 @@ import com.workzenhr.platform.tenant.EmployeeExitPort;
 import com.workzenhr.platform.tenant.ExitEmployeeFacts;
 import com.workzenhr.platform.tenant.ExitPayrollPort;
 import com.workzenhr.platform.tenant.ExitSettlementFactPort;
+import com.workzenhr.platform.tenant.ExpenseSettlementPort;
 import com.workzenhr.platform.tenant.LeaveEncashmentPort;
+import com.workzenhr.platform.tenant.LoanAdvancePort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -122,6 +124,73 @@ class ExitSettlementFactPortAdapterTest {
                 .contains(SettlementCalculator.REASON_REIMBURSEMENT)
                 .contains(SettlementCalculator.REASON_ADVANCES)
                 .doesNotContain(SettlementCalculator.REASON_LOP);
+    }
+
+    @Test
+    void wiredExpenseAndLoanPortsFoldIntoOtherCreditsAndRecoveries() {
+        ExpenseSettlementPort expensePort = mock(ExpenseSettlementPort.class);
+        LoanAdvancePort loanPort = mock(LoanAdvancePort.class);
+        when(expensePort.outstandingReimbursement(TENANT, "emp-1"))
+                .thenReturn(new BigDecimal("2500"));
+        when(loanPort.outstandingAdvances(TENANT, "emp-1"))
+                .thenReturn(new BigDecimal("1000"));
+        stubRecords(record("exit-1", "emp-1", "INITIATED", "2026-12-15"));
+        when(employeeExitPort.findEmployee(TENANT, "emp-1"))
+                .thenReturn(Optional.of(facts("emp-1", "E100", null)));
+        when(exitPayrollPort.salaryBase(TENANT, "emp-1", "2026-12-15"))
+                .thenReturn(Optional.of(new BigDecimal("60000")));
+        when(leavePort.encashableDays(TENANT, "emp-1", "2026-12-15"))
+                .thenReturn(new BigDecimal("3"));
+        when(assetPort.unreturnedAssignmentCount(TENANT, "emp-1")).thenReturn(1L);
+        when(lopPort.lopDaysByEmployee(TENANT, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15)))
+                .thenReturn(java.util.Map.of("emp-1", new BigDecimal("2")));
+
+        ExitSettlementFactPortAdapter wired = adapter();
+        wired.setExpenseSettlementPort(expensePort);
+        wired.setLoanAdvancePort(loanPort);
+        var fact = wired.listFacts(TENANT, 2026, 12).get(0);
+
+        // earned 29032 + encashment 6000 + reimbursement 2500 - advance 1000 - LOP 3871 = 32661
+        assertThat(fact.otherCredits()).isEqualByComparingTo("2500");
+        assertThat(fact.recoveries()).isEqualByComparingTo("4871");
+        assertThat(fact.netPayable()).isEqualByComparingTo("32661");
+        assertIdentity(fact);
+        assertThat(fact.unavailableReasons())
+                .doesNotContain(SettlementCalculator.REASON_REIMBURSEMENT)
+                .doesNotContain(SettlementCalculator.REASON_ADVANCES)
+                .contains(SettlementCalculator.REASON_NOTICE_PAY)
+                .contains(SettlementCalculator.REASON_GRATUITY);
+    }
+
+    @Test
+    void failingPortsDegradeToNamedUnavailableReasons() {
+        ExpenseSettlementPort expensePort = mock(ExpenseSettlementPort.class);
+        LoanAdvancePort loanPort = mock(LoanAdvancePort.class);
+        when(expensePort.outstandingReimbursement(anyString(), anyString()))
+                .thenThrow(new IllegalStateException("db down"));
+        when(loanPort.outstandingAdvances(anyString(), anyString()))
+                .thenThrow(new IllegalStateException("db down"));
+        stubRecords(record("exit-1", "emp-1", "INITIATED", "2026-12-15"));
+        when(employeeExitPort.findEmployee(TENANT, "emp-1"))
+                .thenReturn(Optional.of(facts("emp-1", "E100", "60000")));
+        when(exitPayrollPort.salaryBase(anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(leavePort.encashableDays(anyString(), anyString(), anyString())).thenReturn(BigDecimal.ZERO);
+        when(assetPort.unreturnedAssignmentCount(anyString(), anyString())).thenReturn(0L);
+        when(lopPort.lopDaysByEmployee(anyString(), any(), any()))
+                .thenReturn(java.util.Map.of());
+
+        ExitSettlementFactPortAdapter wired = adapter();
+        wired.setExpenseSettlementPort(expensePort);
+        wired.setLoanAdvancePort(loanPort);
+        var fact = wired.listFacts(TENANT, 2026, 12).get(0);
+
+        assertThat(fact.otherCredits()).isEqualByComparingTo("0");
+        assertThat(fact.recoveries()).isEqualByComparingTo("0");
+        assertIdentity(fact);
+        assertThat(fact.unavailableReasons())
+                .contains(SettlementCalculator.REASON_REIMBURSEMENT)
+                .contains(SettlementCalculator.REASON_ADVANCES);
     }
 
     @Test

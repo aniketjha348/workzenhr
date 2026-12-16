@@ -26,11 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code /api/v1/tenant/recruitment/jobs} — port of {@code api/recruitment/jobs/route.ts} and
  * {@code api/recruitment/jobs/[id]/route.ts}.
  *
- * <p>TODO(auth integration): the {@code X-Tenant-Id}/{@code X-Actor-*} headers are placeholders for
- * the TS {@code requireTenantContext({permission:"recruitment:read"|"recruitment:write"})}, the
- * platform recruitment-feature gate and the maintenance gate — all owned by auth/platform modules
- * and not importable from {@code com.workzenhr.common}. Replace header extraction with the session
- * context when the auth module lands; the service signatures already take the actor context.</p>
+ * <p>Actor and tenant identity come from the authenticated session
+ * ({@code CurrentUserProvider}); endpoints enforce {@code recruitment:read|write}.</p>
  */
 @RestController
 @RequestMapping("/api/v1/tenant/recruitment/jobs")

@@ -244,6 +244,56 @@ class LetterRequestServiceImplTest {
     // ------------------------------------------------------------------
 
     @Test
+    void issueRendersEmployeeProfilePlaceholdersAndFillsDtoNames() {
+        when(requestRepository.findByIdAndTenantId("req-1", "tenant-1"))
+                .thenReturn(Optional.of(request("PENDING")));
+        when(templateRepository.findByIdAndTenantIdAndDeletedAtIsNull("tpl-1", "tenant-1"))
+                .thenReturn(Optional.of(template(false, true)));
+        when(requestRepository.countByTenantIdAndStatusAndIssuedAtBetween(
+                eq("tenant-1"), eq("ISSUED"), any(Instant.class), any(Instant.class))).thenReturn(0L);
+        when(requestRepository.issuePendingOrApproved(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(1);
+        com.workzenhr.platform.tenant.EmployeeProfilePort profiles =
+                mock(com.workzenhr.platform.tenant.EmployeeProfilePort.class);
+        com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile profile =
+                new com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile(
+                        "emp-1", "Asha Rao", "E-101", "asha@example.com", "Senior Engineer",
+                        "Engineering", "2024-04-01", null, "Vikram Shah",
+                        new java.math.BigDecimal("85000.00"), "ACTIVE");
+        when(profiles.profileById("tenant-1", "emp-1")).thenReturn(Optional.of(profile));
+        when(profiles.profilesById(eq("tenant-1"), any())).thenReturn(java.util.Map.of("emp-1", profile));
+        service.setEmployeeProfilePort(profiles);
+
+        LetterRequestDTO dto = service.actOnLetterRequest(managerCtx(), "req-1",
+                new LetterRequestActionInput("issue", null));
+
+        assertTrue(dto.letterBody().contains("Dear Asha Rao"), dto.letterBody());
+        assertEquals("Asha Rao", dto.employeeName());
+        assertEquals("E-101", dto.employeeCode());
+    }
+
+    @Test
+    void listLetterRequestsEnrichesEmployeeNamesFromPort() {
+        LetterRequest stored = request("PENDING");
+        when(requestRepository.findByTenantIdOrderByCreatedAtDesc(eq("tenant-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(stored)));
+        when(templateRepository.findByIdAndTenantIdAndDeletedAtIsNull("tpl-1", "tenant-1"))
+                .thenReturn(Optional.of(template(false, true)));
+        com.workzenhr.platform.tenant.EmployeeProfilePort profiles =
+                mock(com.workzenhr.platform.tenant.EmployeeProfilePort.class);
+        when(profiles.profilesById(eq("tenant-1"), any())).thenReturn(java.util.Map.of("emp-1",
+                new com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile(
+                        "emp-1", "Asha Rao", "E-101", null, null, null, null, null, null, null, "ACTIVE")));
+        service.setEmployeeProfilePort(profiles);
+
+        LetterRequestDTO row = service.listLetterRequests(managerCtx(),
+                new LetterRequestListQuery("all", null, 1, 20)).rows().get(0);
+
+        assertEquals("Asha Rao", row.employeeName());
+        assertEquals("E-101", row.employeeCode());
+    }
+
+    @Test
     void issueFromPendingDirectTemplateAssignsPerYearSerial() {
         when(requestRepository.findByIdAndTenantId("req-1", "tenant-1"))
                 .thenReturn(Optional.of(request("PENDING")));

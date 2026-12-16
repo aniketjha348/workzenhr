@@ -2,8 +2,7 @@ package com.workzenhr.modules.reports.application;
 
 import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
-import com.workzenhr.platform.tenant.TenantContext;
-import com.workzenhr.platform.tenant.TenantContextHolder;
+import com.workzenhr.platform.tenant.TenantDates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -33,7 +32,7 @@ import java.util.Map;
  * and {@code recentActivities} needs {@code audit:read} — both resolved from
  * the authenticated session (fail-closed to "no permission" when no session
  * is bound, e.g. legacy service-level callers). "Today" follows the tenant
- * timezone from the server-resolved {@link TenantContextHolder} context
+ * timezone from the server-resolved tenant context via {@link TenantDates}
  * (falling back to the server zone only when no holder context is bound).
  * The route-level {@code employees:read} gate lives in the controller.
  *
@@ -63,7 +62,7 @@ public class OverviewServiceImpl implements OverviewService {
     @Override
     public OverviewDto getOverview() {
         String tenantId = ReportTenant.tenantId();
-        LocalDate today = tenantToday();
+        LocalDate today = TenantDates.today(tenantId);
         List<String> permissions = currentPermissions();
         boolean canReadPendingLeave = hasPermission(permissions, "leave:read_all");
         boolean canReadActivities = hasPermission(permissions, "audit:read");
@@ -344,17 +343,6 @@ public class OverviewServiceImpl implements OverviewService {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
-    }
-
-    /**
-     * "Today" in the tenant timezone (server-resolved holder context);
-     * server zone only when no holder context is bound (legacy callers/tests).
-     */
-    private static LocalDate tenantToday() {
-        return TenantContextHolder.get()
-                .map(TenantContext::timezone)
-                .map(zone -> LocalDate.now(zone))
-                .orElseGet(LocalDate::now);
     }
 
     private List<String> currentPermissions() {

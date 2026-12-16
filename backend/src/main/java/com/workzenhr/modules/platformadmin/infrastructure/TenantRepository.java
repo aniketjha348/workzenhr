@@ -40,6 +40,22 @@ public interface TenantRepository extends JpaRepository<Tenant, String> {
     Page<Tenant> findByStatusNotAndSearchPattern(
             @Param("status") String status, @Param("pattern") String pattern, Pageable pageable);
 
+    /** Directory list restricted to a tenant-id set (planKey filter) — exact status. */
+    @Query("select t from Tenant t where t.id in :ids and t.status = :status and "
+            + "(lower(t.name) like :pattern or lower(t.slug) like :pattern "
+            + "or lower(t.ownerEmail) like :pattern)")
+    Page<Tenant> findByStatusAndSearchPatternInIds(
+            @Param("ids") java.util.Collection<String> ids,
+            @Param("status") String status, @Param("pattern") String pattern, Pageable pageable);
+
+    /** Directory list restricted to a tenant-id set (planKey filter) — all statuses except one. */
+    @Query("select t from Tenant t where t.id in :ids and t.status <> :status and "
+            + "(lower(t.name) like :pattern or lower(t.slug) like :pattern "
+            + "or lower(t.ownerEmail) like :pattern)")
+    Page<Tenant> findByStatusNotAndSearchPatternInIds(
+            @Param("ids") java.util.Collection<String> ids,
+            @Param("status") String status, @Param("pattern") String pattern, Pageable pageable);
+
     /** Exact custom-domain lookup for the normalized host (tenant registry adapter). */
     Optional<Tenant> findByCustomDomain(String customDomain);
 

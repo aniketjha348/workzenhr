@@ -1,13 +1,16 @@
 "use client";
 
-// Public candidate offer page (/offers/{id}?t={token}) — B10.
+// Public candidate offer page (/offers/{id}#t={token}) — B10.
 // Real App Router segment (filesystem routes resolve before the SPA
 // catch-all rewrite in next.config.ts): the candidate arrives from the
-// HR-sent link, the token is read from ?t= into state (never sent anywhere
-// except the X-Offer-Token header) and the minimal token-verified offer
-// view is loaded with a direct fetch — no auth client/session involved.
+// HR-sent link, the token is read from the URL fragment (#t=) — never sent
+// to the server in the HTTP request or Referer — into state (sent only as
+// the X-Offer-Token header) and the minimal token-verified offer view is
+// loaded with a direct fetch. Legacy ?t= links still work and are scrubbed
+// from the address bar/history.
 
 import { use, useEffect, useState, type FormEvent } from "react";
+import { readPublicToken, scrubPublicToken } from "@/shared/utils/public-token";
 
 interface PublicOfferView {
   candidateName: string | null;
@@ -38,11 +41,6 @@ async function publicFetch<T>(path: string, init: RequestInit): Promise<T> {
   return json.data as T;
 }
 
-function tokenFromUrl(): string {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("t") ?? params.get("token") ?? "";
-}
-
 export default function PublicOfferPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [token, setToken] = useState("");
@@ -59,15 +57,12 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
     // The token lives in the URL, which only exists in the browser. Reading it
     // in an effect (rather than a state initializer) keeps SSR/hydration safe.
     // Scrub it from the address bar/history once captured in memory.
-    const fromUrl = tokenFromUrl();
+    const fromUrl = readPublicToken();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setToken(fromUrl);
     setTokenReady(true);
     if (fromUrl) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("t");
-      url.searchParams.delete("token");
-      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      scrubPublicToken();
     }
   }, []);
 

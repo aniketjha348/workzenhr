@@ -6,6 +6,7 @@ import com.workzenhr.modules.documents.domain.LetterTemplate;
 import com.workzenhr.modules.documents.infrastructure.LetterRequestRepository;
 import com.workzenhr.modules.documents.infrastructure.LetterTemplateRepository;
 import com.workzenhr.platform.tenant.EmployeeNotification;
+import com.workzenhr.platform.tenant.EmployeeProfilePort;
 import com.workzenhr.platform.tenant.EmployeeNotificationPort;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -71,6 +72,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
     private final LetterRequestRepository letterRequestRepository;
     private final LetterTemplateRepository letterTemplateRepository;
     private final EmployeeNotificationPort employeeNotificationPort;
+    /** Optional employees-module profile facts (names, designation, dates) for letter rendering. */
+    private EmployeeProfilePort employeeProfilePort;
 
     /** Legacy/unit-test constructor: no notification sink. */
     public LetterRequestServiceImpl(LetterRequestRepository letterRequestRepository,
@@ -85,6 +88,11 @@ public class LetterRequestServiceImpl implements LetterRequestService {
         this.letterRequestRepository = letterRequestRepository;
         this.letterTemplateRepository = letterTemplateRepository;
         this.employeeNotificationPort = employeeNotificationPort;
+    }
+
+    @Autowired(required = false)
+    public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
+        this.employeeProfilePort = employeeProfilePort;
     }
 
     /**
@@ -146,9 +154,18 @@ public class LetterRequestServiceImpl implements LetterRequestService {
 
         List<LetterRequestDTO> rows = new ArrayList<>();
         if (result != null && result.getContent() != null) {
+            List<String> employeeIds = new ArrayList<>();
+            for (LetterRequest request : result.getContent()) {
+                if (request != null && request.getEmployeeId() != null) {
+                    employeeIds.add(request.getEmployeeId());
+                }
+            }
+            Map<String, EmployeeProfilePort.EmployeeProfile> profiles =
+                    profilesById(tenantId, employeeIds);
             for (LetterRequest request : result.getContent()) {
                 if (request != null) {
-                    rows.add(toDTO(request, findTemplateQuietly(request.getTemplateId(), tenantId)));
+                    rows.add(toDTO(tenantId, request,
+                            findTemplateQuietly(request.getTemplateId(), tenantId), profiles));
                 }
             }
         }
@@ -196,7 +213,7 @@ public class LetterRequestServiceImpl implements LetterRequestService {
         if (saved != null) {
             request = saved;
         }
-        return toDTO(request, template);
+        return toDTO(tenantId, request, template, profilesById(tenantId, List.of(employeeId)));
     }
 
     // ------------------------------------------------------------------
@@ -213,7 +230,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
             // Null-safe TS !== comparison (a null ctx employeeId matches nothing).
             throw new BusinessException("FORBIDDEN", 403, "You can only view your own letter requests.");
         }
-        return toDTO(request, findTemplateQuietly(request.getTemplateId(), tenantId));
+        return toDTO(tenantId, request, findTemplateQuietly(request.getTemplateId(), tenantId),
+                profilesById(tenantId, List.of(request.getEmployeeId() == null ? "" : request.getEmployeeId())));
     }
 
     // ------------------------------------------------------------------
@@ -264,7 +282,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
         reflectDecisionIfUnchanged(updated, approved ? "APPROVED" : "REJECTED",
                 ctx.actorEmail(), now, reviewNote);
         notifyRequester(ctx, updated, approved ? "APPROVED" : "REJECTED");
-        return toDTO(updated, findTemplateQuietly(updated.getTemplateId(), tenantId));
+        return toDTO(tenantId, updated, findTemplateQuietly(updated.getTemplateId(), tenantId),
+                profilesById(tenantId, List.of(updated.getEmployeeId() == null ? "" : updated.getEmployeeId())));
     }
 
     /** Issue from PENDING (direct-issue templates) or APPROVED, with per-year serial (TS). */
@@ -318,7 +337,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
         reflectIssueIfUnchanged(updated, letterBody, serialNumber, now,
                 ctx.actorEmail(), effectiveReviewNote);
         notifyRequester(ctx, updated, "ISSUED");
-        return toDTO(updated, template);
+        return toDTO(tenantId, updated, template,
+                profilesById(tenantId, List.of(updated.getEmployeeId() == null ? "" : updated.getEmployeeId())));
     }
 
     // ------------------------------------------------------------------
@@ -397,20 +417,58 @@ public class LetterRequestServiceImpl implements LetterRequestService {
      */
     private Map<String, String> placeholderValues(LetterActorContext ctx, LetterRequest request,
                                                   String serialNumber, Instant now) {
+        EmployeeProfilePort.EmployeeProfile profile = profileById(ctx.tenantId(), request.getEmployeeId());
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("employeeName", MISSING);
-        values.put("employeeCode", MISSING);
-        values.put("designation", MISSING);
-        values.put("department", MISSING);
-        values.put("joiningDate", MISSING);
-        values.put("exitDate", "Present");
-        values.put("managerName", MISSING);
+        values.put("employeeName", profileText(profile == null ? null : profile.displayName()));
+        values.put("employeeCode", profileText(profile == null ? null : profile.employeeCode()));
+        values.put("designation", profileText(profile == null ? null : profile.designation()));
+        values.put("department", profileText(profile == null ? null : profile.departmentName()));
+        values.put("joiningDate", profileText(profile == null ? null : profile.joiningDate()));
+        values.put("exitDate", profile != null && notBlank(profile.exitDate())
+                ? profile.exitDate() : "Present");
+        values.put("managerName", profileText(profile == null ? null : profile.managerName()));
         values.put("companyName", ctx.tenantName() == null || ctx.tenantName().isBlank()
                 ? MISSING : ctx.tenantName());
         values.put("date", LocalDate.ofInstant(now, ZoneOffset.UTC).format(DATE_FORMAT));
-        values.put("salaryMonthly", MISSING);
+        values.put("salaryMonthly", profile == null || profile.salaryMonthly() == null
+                ? MISSING : profile.salaryMonthly().stripTrailingZeros().toPlainString());
         values.put("serialNumber", serialNumber);
         return values;
+    }
+
+    private EmployeeProfilePort.EmployeeProfile profileById(String tenantId, String employeeId) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank()
+                || employeeId == null || employeeId.isBlank()) {
+            return null;
+        }
+        try {
+            return employeeProfilePort.profileById(tenantId, employeeId).orElse(null);
+        } catch (RuntimeException ignored) {
+            // Profile lookup is enrichment: a failing lookup degrades to the missing-value dash.
+            return null;
+        }
+    }
+
+    private Map<String, EmployeeProfilePort.EmployeeProfile> profilesById(String tenantId,
+                                                                         Iterable<String> employeeIds) {
+        if (employeeProfilePort == null || tenantId == null || tenantId.isBlank() || employeeIds == null) {
+            return Map.of();
+        }
+        try {
+            Map<String, EmployeeProfilePort.EmployeeProfile> found =
+                    employeeProfilePort.profilesById(tenantId, employeeIds);
+            return found == null ? Map.of() : found;
+        } catch (RuntimeException ignored) {
+            return Map.of();
+        }
+    }
+
+    private static String profileText(String value) {
+        return notBlank(value) ? value : MISSING;
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
     }
 
     /** TS {@code body.replace(/\{\{(\w+)\}\}/g, ...)}: unknown placeholders are left untouched. */
@@ -430,11 +488,24 @@ public class LetterRequestServiceImpl implements LetterRequestService {
     }
 
     static LetterRequestDTO toDTO(LetterRequest request, LetterTemplate template) {
+        return toDTO(request, template, null);
+    }
+
+    private LetterRequestDTO toDTO(String tenantId, LetterRequest request, LetterTemplate template,
+                                   Map<String, EmployeeProfilePort.EmployeeProfile> profiles) {
+        EmployeeProfilePort.EmployeeProfile profile = request == null || request.getEmployeeId() == null
+                ? null : profiles.get(request.getEmployeeId());
+        return toDTO(request, template, profile);
+    }
+
+    private static LetterRequestDTO toDTO(LetterRequest request, LetterTemplate template,
+                                          EmployeeProfilePort.EmployeeProfile profile) {
         return new LetterRequestDTO(
                 request.getId(),
                 request.getEmployeeId(),
-                null, // employeeName: employees-module join deferred (see class docs)
-                null, // employeeCode: employees-module join deferred
+                profile == null || profile.displayName() == null || profile.displayName().isBlank()
+                        ? null : profile.displayName(),
+                profile == null ? null : profile.employeeCode(),
                 request.getTemplateId(),
                 template == null ? null : template.getName(),
                 template == null ? null : template.getKind(),

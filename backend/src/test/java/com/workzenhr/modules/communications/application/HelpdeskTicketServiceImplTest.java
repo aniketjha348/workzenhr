@@ -370,4 +370,32 @@ class HelpdeskTicketServiceImplTest {
         assertThat(response.rows()).extracting(TicketDTO::id).containsExactly("ticket-1");
         assertThat(response.total()).isEqualTo(1L);
     }
+
+    @Test
+    void listEnrichesRequesterNameAndCodeFromProfilePort() {
+        HelpdeskTicket mine = ticket("ticket-1", "OPEN", EMPLOYEE);
+        when(ticketRepository.findByTenantIdAndRequesterEmployeeIdOrderByCreatedAtDesc(
+                        eq(TENANT), eq(EMPLOYEE), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(mine), Pageable.ofSize(20), 1));
+        when(ticketRepository.countByTenantIdAndRequesterEmployeeIdAndStatus(eq(TENANT), eq(EMPLOYEE), anyString()))
+                .thenReturn(0L);
+        when(ticketRepository.countByTenantIdAndRequesterEmployeeIdAndStatusAndResolvedAtGreaterThanEqual(
+                        eq(TENANT), eq(EMPLOYEE), eq("RESOLVED"), any(Instant.class)))
+                .thenReturn(0L);
+        when(ticketRepository.countByTenantIdAndRequesterEmployeeIdAndStatusAndAssigneeUserIdIsNull(
+                        eq(TENANT), eq(EMPLOYEE), anyString()))
+                .thenReturn(0L);
+        com.workzenhr.platform.tenant.EmployeeProfilePort profiles =
+                org.mockito.Mockito.mock(com.workzenhr.platform.tenant.EmployeeProfilePort.class);
+        when(profiles.profilesById(eq(TENANT), any())).thenReturn(java.util.Map.of(EMPLOYEE,
+                new com.workzenhr.platform.tenant.EmployeeProfilePort.EmployeeProfile(
+                        EMPLOYEE, "Asha Rao", "E-101", null, null, null, null, null, null, null, "ACTIVE")));
+        service.setEmployeeProfilePort(profiles);
+
+        TicketListResponse response = service.listHelpdeskTickets(requesterCtx(), "mine", null, 1, 20);
+
+        assertThat(response.rows()).hasSize(1);
+        assertThat(response.rows().get(0).requesterName()).isEqualTo("Asha Rao");
+        assertThat(response.rows().get(0).requesterCode()).isEqualTo("E-101");
+    }
 }

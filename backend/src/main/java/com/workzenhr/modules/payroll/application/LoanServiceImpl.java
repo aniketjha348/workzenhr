@@ -144,7 +144,7 @@ public class LoanServiceImpl implements LoanService {
         loan.setInterestRate(request.interestRate());
         loan.setEmiAmount(emi);
         loan.setTenureMonths(tenure);
-        loan.setStartDate(request.startDate() == null ? LocalDate.now() : request.startDate());
+        loan.setStartDate(request.startDate() == null ? com.workzenhr.platform.tenant.TenantDates.today(tenant) : request.startDate());
         loan.setOutstandingPrincipal(request.principal());
         loan.setStatus(PENDING);
         loan.setReason(PayrollMapper.trimToNull(request.reason()));
@@ -161,7 +161,7 @@ public class LoanServiceImpl implements LoanService {
         if (!PENDING.equals(loan.getStatus())) {
             throw PayrollMapper.conflict("Only a pending loan can be approved.");
         }
-        LocalDate start = loan.getStartDate() == null ? LocalDate.now() : loan.getStartDate();
+        LocalDate start = loan.getStartDate() == null ? com.workzenhr.platform.tenant.TenantDates.today(tenant) : loan.getStartDate();
         List<LoanScheduleRow> schedule = LoanCalculator.buildLoanSchedule(new LoanScheduleInput(
                 loan.getPrincipal(), loan.getInterestRate(),
                 loan.getTenureMonths() == null ? 1 : loan.getTenureMonths(),

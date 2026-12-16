@@ -9,6 +9,8 @@ import com.workzenhr.modules.employees.infrastructure.DepartmentRepository;
 import com.workzenhr.modules.employees.infrastructure.DesignationRepository;
 import com.workzenhr.modules.employees.infrastructure.EmployeeEventRepository;
 import com.workzenhr.modules.employees.infrastructure.EmployeeRepository;
+import com.workzenhr.platform.tenant.EmployeeDocumentHistoryPort;
+import com.workzenhr.platform.tenant.EmployeeSalaryHistoryPort;
 import com.workzenhr.platform.tenant.EssLeaveBalanceData;
 import com.workzenhr.platform.tenant.EssLeavePort;
 import org.springframework.data.domain.Page;
@@ -125,7 +127,9 @@ final class EmployeeDetailSupport {
      * {@code withSalary} boolean drives custom-field masking.
      */
     EmployeeDetailResponse detail(String tenantId, boolean withSalary, Employee employee,
-                                  String id, boolean canSeeSalaryEvents) {
+                                  String id, boolean canSeeSalaryEvents, EmployeeActorContext ctx,
+                                  EmployeeSalaryHistoryPort salaryHistoryPort,
+                                  EmployeeDocumentHistoryPort documentHistoryPort) {
         Department department = employee.getDepartmentId() == null ? null
                 : departmentRepository.findByIdAndTenantIdAndDeletedAtIsNull(employee.getDepartmentId(), tenantId).orElse(null);
         Designation designation = employee.getDesignationId() == null ? null
@@ -141,11 +145,95 @@ final class EmployeeDetailSupport {
                 department == null ? null : new EmployeeDepartmentRefDTO(department.getId(), department.getName()),
                 designation == null ? null : new EmployeeDesignationRefDTO(designation.getId(), designation.getTitle()),
                 manager == null ? null : new EmployeeManagerRefDTO(manager.getId(), EmployeeMappingSupport.fullName(manager), manager.getEmployeeCode()),
-                List.of(), // TODO(payroll): SalaryStructure history is payroll-owned.
+                salaryStructures(tenantId, employee, withSalary, salaryHistoryPort),
                 events,
-                List.of(), // TODO(documents): DocumentFile rows + visibility are documents-owned.
+                documents(tenantId, employee, id, ctx, documentHistoryPort),
                 leaveBalances(tenantId, id),
                 customFields(tenantId, id, withSalary));
+    }
+
+    /**
+     * Payroll-owned salary history (salary-permitted callers only). Uses the
+     * optional foundation port; absent port/failure yields an empty list —
+     * never fabricated rows.
+     */
+    private static List<EmployeeSalaryStructureDTO> salaryStructures(
+            String tenantId, Employee employee, boolean withSalary,
+            EmployeeSalaryHistoryPort salaryHistoryPort) {
+        if (!withSalary || salaryHistoryPort == null || employee == null) {
+            return List.of();
+        }
+        String employeeName = EmployeeMappingSupport.fullName(employee);
+        try {
+            List<EmployeeSalaryHistoryPort.SalaryStructureFact> facts =
+                    salaryHistoryPort.salaryStructures(tenantId, employee.getId());
+            if (facts == null || facts.isEmpty()) {
+                return List.of();
+            }
+            List<EmployeeSalaryStructureDTO> rows = new ArrayList<>(facts.size());
+            for (EmployeeSalaryHistoryPort.SalaryStructureFact fact : facts) {
+                if (fact == null) {
+                    continue;
+                }
+                rows.add(new EmployeeSalaryStructureDTO(
+                        fact.id(),
+                        fact.employeeId(),
+                        employeeName,
+                        fact.basicMonthly(),
+                        fact.hraMonthly(),
+                        fact.otherAllowancesMonthly(),
+                        fact.variablePayMonthly(),
+                        fact.effectiveFrom(),
+                        fact.note(),
+                        fact.createdAt()));
+            }
+            return rows;
+        } catch (RuntimeException ex) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Documents-owned employee documents after the documents module's own
+     * visibility filtering. Uses the optional foundation port; absent port or
+     * failure yields an empty list — never fabricated rows.
+     */
+    private static List<EmployeeDocumentDTO> documents(
+            String tenantId, Employee employee, String employeeId, EmployeeActorContext ctx,
+            EmployeeDocumentHistoryPort documentHistoryPort) {
+        if (documentHistoryPort == null || ctx == null) {
+            return List.of();
+        }
+        try {
+            List<EmployeeDocumentHistoryPort.DocumentFact> facts = documentHistoryPort
+                    .documentsForEmployee(tenantId, employeeId, ctx.employeeId(), ctx.permissions());
+            if (facts == null || facts.isEmpty()) {
+                return List.of();
+            }
+            String fallbackName = EmployeeMappingSupport.fullName(employee);
+            List<EmployeeDocumentDTO> rows = new ArrayList<>(facts.size());
+            for (EmployeeDocumentHistoryPort.DocumentFact fact : facts) {
+                if (fact == null) {
+                    continue;
+                }
+                rows.add(new EmployeeDocumentDTO(
+                        fact.id(),
+                        fact.name(),
+                        fact.category(),
+                        fact.employeeId(),
+                        fact.employeeName() == null || fact.employeeName().isBlank()
+                                ? fallbackName : fact.employeeName(),
+                        fact.sizeBytes(),
+                        fact.mimeType(),
+                        fact.visibility(),
+                        fact.expiresAt(),
+                        fact.uploadedBy(),
+                        fact.createdAt()));
+            }
+            return rows;
+        } catch (RuntimeException ex) {
+            return List.of();
+        }
     }
 
     /**

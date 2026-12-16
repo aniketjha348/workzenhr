@@ -88,6 +88,11 @@ final class ExpenseClaimGuards {
 
     /** Validates create fields in the original order; {@code body} must be non-null. */
     static ValidatedCreate validateCreateRequest(CreateExpenseClaimRequest body) {
+        return validateCreateRequest(body, LocalDate.now());
+    }
+
+    /** Same validation with the workspace's business date supplied (tenant timezone). */
+    static ValidatedCreate validateCreateRequest(CreateExpenseClaimRequest body, LocalDate today) {
         String title = body.title() == null ? "" : body.title().trim();
         if (title.length() < 3 || title.length() > 120) {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
@@ -111,7 +116,7 @@ final class ExpenseClaimGuards {
                     "Receipt name must be at most 200 characters.");
         }
         // TS window: expenseDate within [today - 90d, today] (future dates rejected).
-        validateExpenseDateInWindow(expenseDate);
+        validateExpenseDateInWindow(expenseDate, today);
         return new ValidatedCreate(title, category, expenseDate);
     }
 
@@ -155,8 +160,10 @@ final class ExpenseClaimGuards {
                 throw new BusinessException(ErrorCodes.CONFLICT, 409,
                         "Only draft claims can be submitted.");
             }
-            // Re-validate the 90-day window at submit time (TS).
-            validateExpenseDateInWindow(parseStoredDate(claim.getExpenseDate()));
+            // Re-validate the 90-day window at submit time (TS), against the
+            // workspace's own business date.
+            java.time.LocalDate today = com.workzenhr.platform.tenant.TenantDates.today(ctx.tenantId());
+            validateExpenseDateInWindow(parseStoredDate(claim.getExpenseDate(), today), today);
             String expectedStatus = claim.getStatus();
             if (ExpenseClaim.STATUS_REJECTED.equals(expectedStatus)) {
                 // Resubmission (master §3.8C): clear the prior decision.
@@ -236,21 +243,25 @@ final class ExpenseClaimGuards {
 
     /** Stored dates are already validated; an unparsable one fails the window check. */
     static LocalDate parseStoredDate(String value) {
+        return parseStoredDate(value, LocalDate.now());
+    }
+
+    static LocalDate parseStoredDate(String value, LocalDate today) {
         try {
             return LocalDate.parse(value, DATE_FORMAT);
         } catch (RuntimeException ex) {
             throw new BusinessException("INVALID_EXPENSE_DATE", 422,
-                    "Expense date must be between " + windowStart() + " and " + LocalDate.now() + ".");
+                    "Expense date must be between " + today.minusDays(90) + " and " + today + ".");
         }
-    }
-
-    private static LocalDate windowStart() {
-        return LocalDate.now().minusDays(90);
     }
 
     /** TS service rule: expenseDate within [today-90d, today] (422 otherwise). */
     static void validateExpenseDateInWindow(LocalDate expenseDate) {
-        LocalDate today = LocalDate.now();
+        validateExpenseDateInWindow(expenseDate, LocalDate.now());
+    }
+
+    /** Same rule with the workspace's business date (tenant timezone) supplied. */
+    static void validateExpenseDateInWindow(LocalDate expenseDate, LocalDate today) {
         LocalDate earliest = today.minusDays(90);
         if (expenseDate.isAfter(today) || expenseDate.isBefore(earliest)) {
             throw new BusinessException("INVALID_EXPENSE_DATE", 422,

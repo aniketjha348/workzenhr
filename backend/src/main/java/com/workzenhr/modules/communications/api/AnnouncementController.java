@@ -30,10 +30,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Real paths from TS {@code src/app/api/v1/tenant/announcements/**} (thin
  * stubs re-exporting {@code modules/communications/api/announcements/**}).
- * Delegates only; tenant-context/permission/maintenance gates from the TS
- * routes are TODOs for the auth integration. Actor identity is currently
- * read from placeholder X-* headers and must be replaced by the session
- * context when the auth module lands - do not trust these headers in prod.
+ * Actor and tenant identity are resolved server-side from the authenticated
+ * session ({@link CurrentUserProvider}); client headers are never trusted.
+ * Permission gates are enforced per endpoint.
  */
 @RestController
 @RequestMapping("/api/v1/tenant/announcements")

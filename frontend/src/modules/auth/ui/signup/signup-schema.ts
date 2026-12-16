@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { SLUG_REGEX } from "@/shared/constants/app-constants";
 import type { PlanDTO } from "@/modules/billing/types";
+import { PLAN_CATALOG_FALLBACK } from "@/modules/billing/calculators/plan-catalog-fallback";
 
 export const STEP_LABELS = ["Plan", "Workspace", "Your account", "Done"];
 
@@ -27,37 +28,15 @@ export const COMPANY_SIZES = [
 
 export type SignupPlan = Pick<PlanDTO, "key" | "name" | "priceMonthly" | "isPopular" | "features">;
 
-// Used while the live plan list loads (or if it is unreachable).
-export const FALLBACK_PLANS: SignupPlan[] = [
-  {
-    key: "starter",
-    name: "Starter",
-    priceMonthly: 0,
-    isPopular: false,
-    features: ["Up to 10 employees", "Employee management", "Attendance & leave", "Announcements", "Employee self-service"],
-  },
-  {
-    key: "professional",
-    name: "Professional",
-    priceMonthly: 149,
-    isPopular: true,
-    features: ["Everything in Starter", "Payroll & payslips", "Recruitment pipeline", "Performance reviews", "Documents & reports"],
-  },
-  {
-    key: "business",
-    name: "Business",
-    priceMonthly: 249,
-    isPopular: false,
-    features: ["Everything in Professional", "Custom roles", "Advanced analytics", "Up to 500 employees", "Priority support"],
-  },
-  {
-    key: "enterprise",
-    name: "Enterprise",
-    priceMonthly: 499,
-    isPopular: false,
-    features: ["Everything in Business", "Role-based access & audit exports", "Custom domain", "Dedicated success manager", "Unlimited employees"],
-  },
-];
+// Used while the live plan list loads (or if it is unreachable) — derived from
+// the canonical fallback catalog so it matches the seeded plans API rows.
+export const FALLBACK_PLANS: SignupPlan[] = PLAN_CATALOG_FALLBACK.map((plan) => ({
+  key: plan.key,
+  name: plan.name,
+  priceMonthly: plan.priceMonthly,
+  isPopular: plan.isPopular,
+  features: [...plan.features],
+}));
 
 export const signupSchema = z
   .object({

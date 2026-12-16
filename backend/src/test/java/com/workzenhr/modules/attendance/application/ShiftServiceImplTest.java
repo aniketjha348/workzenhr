@@ -315,4 +315,32 @@ class ShiftServiceImplTest {
         assertThat(response.roster().total()).isNull();
         verify(shiftRepository).findByTenantIdAndDeletedAtIsNullOrderByIsDefaultDescNameAsc(TENANT);
     }
+
+    @Test
+    void listShiftsFillsRosterCountsAndShiftNamesFromRosterPort() {
+        Shift general = shift("shift-1", "General", true, LocalDateTime.of(2026, 1, 1, 9, 0));
+        Shift night = shift("shift-2", "Night", false, LocalDateTime.of(2026, 2, 1, 9, 0));
+        when(shiftRepository.findByTenantIdAndDeletedAtIsNullOrderByIsDefaultDescNameAsc(TENANT))
+                .thenReturn(List.of(general, night));
+        service.setRosterPort(tenantId -> List.of(
+                new com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember(
+                        "emp-1", "Asha Rao", "E-101", "Engineering", "shift-2"),
+                new com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember(
+                        "emp-2", "Vikram Shah", "E-102", null, null)));
+
+        ShiftListResponse response = service.listShifts(ctx());
+
+        assertThat(response.rows()).hasSize(2);
+        ShiftDTO generalRow = response.rows().stream().filter(r -> r.id().equals("shift-1")).findFirst().orElseThrow();
+        ShiftDTO nightRow = response.rows().stream().filter(r -> r.id().equals("shift-2")).findFirst().orElseThrow();
+        // Default shift counts members with no explicit shift; explicit members count on their shift.
+        assertThat(generalRow.assignedCount()).isEqualTo(1);
+        assertThat(nightRow.assignedCount()).isEqualTo(1);
+        assertThat(response.roster().total()).isEqualTo(2L);
+        assertThat(response.roster().rows()).hasSize(2);
+        assertThat(response.roster().rows().get(0).name()).isEqualTo("Asha Rao");
+        assertThat(response.roster().rows().get(0).shiftName()).isEqualTo("Night");
+        assertThat(response.roster().rows().get(1).shiftId()).isNull();
+        assertThat(response.roster().rows().get(1).shiftName()).isNull();
+    }
 }

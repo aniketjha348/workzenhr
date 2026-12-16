@@ -51,7 +51,7 @@ public class SalaryStructureServiceImpl implements SalaryStructureService {
         if (employeeId == null) {
             throw PayrollMapper.invalid("Employee is required.");
         }
-        LocalDate effectiveFrom = request.effectiveFrom() == null ? LocalDate.now() : request.effectiveFrom();
+        LocalDate effectiveFrom = request.effectiveFrom() == null ? com.workzenhr.platform.tenant.TenantDates.today(tenant) : request.effectiveFrom();
         requireNonNegative(request.basicMonthly(), "Basic");
         requireNonNegative(request.hraMonthly(), "HRA");
         requireNonNegative(request.otherAllowancesMonthly(), "Other allowances");
