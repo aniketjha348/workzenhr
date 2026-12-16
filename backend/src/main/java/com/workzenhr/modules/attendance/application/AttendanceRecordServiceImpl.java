@@ -1,0 +1,268 @@
+package com.workzenhr.modules.attendance.application;
+
+import com.workzenhr.modules.attendance.domain.AttendanceRecord;
+import com.workzenhr.modules.attendance.domain.AttendanceStatus;
+import com.workzenhr.modules.attendance.infrastructure.AttendanceRecordRepository;
+import com.workzenhr.common.BusinessException;
+import jakarta.persistence.criteria.Predicate;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Attendance records read operations — port of TS
+ * {@code attendance-record.service.server.ts} (list / me / summary).
+ *
+ * <p>Mirrored TS rules: self-scoping for callers without
+ * {@code attendance:read_all} (their employeeId filter is ignored, never
+ * honoured cross-user); reversed from/to rejected; list defaults page 1 /
+ * pageSize 15; {@code /me} month window is leap-safe and its summary counts
+ * PRESENT/LATE/ABSENT/ON_LEAVE/HALF_DAY/HOLIDAY rows and sums worked/overtime
+ * minutes; {@code /summary} defaults to the 14 days ending at {@code to}
+ * (today when absent — TS {@code resolveSummaryWindow}), caps the range at
+ * 92 days, zero-fills every calendar day in {@code perDay}, groups
+ * {@code perEmployee} with overtime sums, and sorts per-employee rows by name.
+ *
+ * <p>Deferred (employees module, module-boundary rule): employee name/code
+ * joins — DTO name/code fields and summary {@code perEmployee.name} stay null
+ * and per-employee rows sort by employeeId instead of name until the
+ * integrator wires the read model. "Today" for default windows uses the
+ * injected Clock's zone; the TS tenant-row timezone lookup is deferred.
+ */
+@Service
+@Transactional(readOnly = true)
+public class AttendanceRecordServiceImpl implements AttendanceRecordService {
+
+    private static final String READ_ALL_PERMISSION = "attendance:read_all";
+    private static final int MAX_SUMMARY_RANGE_DAYS = 92;
+    private static final Pattern MONTH_PATTERN = Pattern.compile("^\\d{4}-(0[1-9]|1[0-2])$");
+
+    private final AttendanceRecordRepository attendanceRecordRepository;
+    private final Clock clock;
+
+    @Autowired
+    public AttendanceRecordServiceImpl(AttendanceRecordRepository attendanceRecordRepository, Clock clock) {
+        this.attendanceRecordRepository = attendanceRecordRepository;
+        this.clock = clock;
+    }
+
+    @Override
+    public AttendanceRecordListResponse listAttendanceRecords(
+            AttendanceRecordActorContext context, AttendanceRecordListQuery query) {
+        String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
+
+        if (query.from() != null && query.to() != null && query.from().isAfter(query.to())) {
+            throw new BusinessException("'from' must not be after 'to'.");
+        }
+        int page = query.page() != null ? query.page() : 1;
+        int pageSize = query.pageSize() != null ? query.pageSize() : 15;
+        if (page < 1) {
+            throw new BusinessException("page must be at least 1.");
+        }
+        if (pageSize < 1 || pageSize > 100) {
+            throw new BusinessException("pageSize must be between 1 and 100.");
+        }
+
+        boolean readAll = context.permissions() != null && context.permissions().contains(READ_ALL_PERMISSION);
+        // Self-scope: without read_all the caller only ever sees own records.
+        String employeeFilter = readAll ? query.employeeId() : employeeOrNoMatch(context.employeeId());
+
+        Specification<AttendanceRecord> specification = (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.equal(root.get("tenantId"), tenantId));
+            if (employeeFilter != null) {
+                predicates.add(criteriaBuilder.equal(root.get("employeeId"), employeeFilter));
+            }
+            // Date window: single day wins over from..to (TS order); bounds inclusive.
+            if (query.date() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("date"), query.date()));
+            } else {
+                if (query.from() != null) {
+                    predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("date"), query.from()));
+                }
+                if (query.to() != null) {
+                    predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("date"), query.to()));
+                }
+            }
+            if (query.status() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("status"), query.status()));
+            }
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<AttendanceRecord> result = attendanceRecordRepository.findAll(
+                specification, PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "date")));
+        List<AttendanceRecordDTO> rows = result.getContent().stream()
+                .map(AttendanceShiftCalculator::toRecordDTO)
+                .toList();
+        return new AttendanceRecordListResponse(rows, result.getTotalElements(), page, pageSize);
+    }
+
+    @Override
+    public MyAttendanceResponse getMyAttendance(AttendanceRecordActorContext context, AttendanceMeQuery query) {
+        String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
+        String employeeId = AttendanceShiftCalculator.requireEmployeeId(context.employeeId());
+
+        LocalDate today = AttendanceShiftCalculator.businessToday(tenantId, clock);
+        String month = query.month() != null ? query.month() : YearMonth.from(today).toString();
+        YearMonth yearMonth = parseMonth(month);
+        LocalDate monthStart = yearMonth.atDay(1);
+        LocalDate monthEnd = yearMonth.atEndOfMonth();
+
+        List<AttendanceRecord> records =
+                attendanceRecordRepository.findByTenantIdAndEmployeeIdAndDateBetweenOrderByDateAsc(
+                        tenantId, employeeId, monthStart, monthEnd);
+
+        Counts counts = new Counts();
+        int totalMinutes = 0;
+        int overtimeMinutes = 0;
+        for (AttendanceRecord record : records) {
+            counts.add(record.getStatus());
+            totalMinutes += record.getWorkedMinutes() != null ? record.getWorkedMinutes() : 0;
+            overtimeMinutes += record.getOvertimeMinutes() != null ? record.getOvertimeMinutes() : 0;
+        }
+        MyAttendanceSummary summary = new MyAttendanceSummary(
+                counts.present,
+                counts.late,
+                counts.absent,
+                counts.onLeave,
+                counts.halfDay,
+                counts.holiday,
+                totalMinutes,
+                overtimeMinutes);
+        List<AttendanceRecordDTO> rows = records.stream()
+                .map(AttendanceShiftCalculator::toRecordDTO)
+                .toList();
+        return new MyAttendanceResponse(yearMonth.toString(), rows, summary);
+    }
+
+    @Override
+    public AttendanceSummaryResponse getAttendanceSummary(
+            AttendanceRecordActorContext context, AttendanceSummaryQuery query) {
+        String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
+
+        // TS resolveSummaryWindow: explicit bounds win; otherwise the 14 days
+        // ending at `to` (tenant today when `to` is absent).
+        LocalDate to = query.to() != null ? query.to() : AttendanceShiftCalculator.businessToday(tenantId, clock);
+        LocalDate from = query.from() != null ? query.from() : to.minusDays(13);
+        if (from.isAfter(to)) {
+            throw new BusinessException("'from' must not be after 'to'.");
+        }
+        long spanDays = ChronoUnit.DAYS.between(from, to) + 1;
+        if (spanDays > MAX_SUMMARY_RANGE_DAYS) {
+            throw new BusinessException(
+                    "The date range is limited to " + MAX_SUMMARY_RANGE_DAYS + " days.");
+        }
+
+        List<AttendanceRecord> records =
+                attendanceRecordRepository.findByTenantIdAndDateBetweenOrderByDateAsc(tenantId, from, to);
+
+        Map<LocalDate, Counts> perDay = new LinkedHashMap<>();
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            perDay.put(date, new Counts());
+        }
+        Map<String, EmployeeCounts> perEmployee = new LinkedHashMap<>();
+        Counts totals = new Counts();
+
+        for (AttendanceRecord record : records) {
+            Counts day = perDay.get(record.getDate());
+            if (day != null) {
+                day.add(record.getStatus());
+            }
+            totals.add(record.getStatus());
+            EmployeeCounts employee =
+                    perEmployee.computeIfAbsent(record.getEmployeeId(), id -> new EmployeeCounts(id));
+            employee.counts.add(record.getStatus());
+            employee.overtimeMinutes += record.getOvertimeMinutes() != null ? record.getOvertimeMinutes() : 0;
+        }
+
+        List<AttendanceDaySummary> perDayRows = new ArrayList<>();
+        perDay.forEach((date, counts) -> perDayRows.add(new AttendanceDaySummary(
+                date, counts.present, counts.late, counts.absent, counts.onLeave, counts.halfDay, counts.holiday)));
+
+        // TS sorts by employee name; the name join is deferred (employees
+        // module), so rows sort by employeeId until the read model lands.
+        List<AttendanceEmployeeSummary> perEmployeeRows = perEmployee.values().stream()
+                .sorted(Comparator.comparing(employee -> employee.employeeId))
+                .map(employee -> new AttendanceEmployeeSummary(
+                        employee.employeeId,
+                        null,
+                        employee.counts.present,
+                        employee.counts.late,
+                        employee.counts.absent,
+                        employee.counts.onLeave,
+                        employee.counts.halfDay,
+                        employee.counts.holiday,
+                        employee.overtimeMinutes))
+                .toList();
+
+        AttendanceTotals totalsRow = new AttendanceTotals(
+                totals.present, totals.late, totals.absent, totals.onLeave, totals.halfDay, totals.holiday);
+        return new AttendanceSummaryResponse(from, to, perDayRows, perEmployeeRows, totalsRow);
+    }
+
+    /** TS self-scope sentinel: a caller with no employee profile sees nothing ("none"). */
+    private static String employeeOrNoMatch(String employeeId) {
+        return employeeId != null ? employeeId : "none";
+    }
+
+    private static YearMonth parseMonth(String month) {
+        if (!MONTH_PATTERN.matcher(month).matches()) {
+            throw new BusinessException("month must be YYYY-MM.");
+        }
+        try {
+            return YearMonth.parse(month);
+        } catch (DateTimeParseException ex) {
+            throw new BusinessException("month must be YYYY-MM.");
+        }
+    }
+
+    /** Status buckets; an unknown/null status simply adds nothing (TS bucket null). */
+    private static final class Counts {
+        int present;
+        int late;
+        int absent;
+        int onLeave;
+        int halfDay;
+        int holiday;
+
+        void add(AttendanceStatus status) {
+            if (status == null) {
+                return;
+            }
+            switch (status) {
+                case PRESENT -> present++;
+                case LATE -> late++;
+                case ABSENT -> absent++;
+                case ON_LEAVE -> onLeave++;
+                case HALF_DAY -> halfDay++;
+                case HOLIDAY -> holiday++;
+            }
+        }
+    }
+
+    private static final class EmployeeCounts {
+        final String employeeId;
+        final Counts counts = new Counts();
+        int overtimeMinutes;
+
+        EmployeeCounts(String employeeId) {
+            this.employeeId = employeeId;
+        }
+    }
+}

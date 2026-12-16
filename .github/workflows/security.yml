@@ -1,0 +1,148 @@
+name: Security
+
+# Supply-chain gates for PRs and main. Scope and rationale:
+#
+#  - Dependency CVEs (Maven): OWASP Dependency-Check against the *effective*
+#    graph after `dependency:go-offline`, so transitive Spring BOM versions
+#    are covered, not just the pom's direct entries. CVSS >= 7 fails the job;
+#    the NVD cache is keyed and reused so PRs do not re-download it.
+#  - Dependency CVEs (frontend): `bun audit` (bun's native advisory check,
+#    which reads bun.lock — npm audit would need a different lockfile).
+#    High/critical fail; the job prints the full report either way.
+#  - Container images: Trivy on both images (OS + library packages), failing
+#    on HIGH/CRITICAL that have a fix available. Unfixable findings would
+#    otherwise block every build with no action available.
+#  - SBOM: CycloneDX per image, uploaded as a build artifact so downstream
+#    consumers (and VEX/deprecation review) have something to diff.
+#
+# Deliberate non-goals: no licence-policy gate (the OSS/commercial mix has not
+# been decided yet), no secrets scanning beyond GitHub's own push protection,
+# and no fix auto-application — findings are reported, humans merge the
+# Dependabot PRs (see .github/dependabot.yml).
+
+on:
+  schedule:
+    # Weekly Monday 03:17 UTC: catches advisories published against code we
+    # have not touched since the last push. Deliberately NOT on every push —
+    # dependency scans are slow/expensive and their inputs change rarely;
+    # run manually (workflow_dispatch) after touching deps/Dockerfiles.
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-dependency-check:
+    name: Backend — dependency CVEs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: 'maven'
+      - name: Resolve dependency graph
+        run: ./mvnw -B -q dependency:go-offline
+      - name: Cache NVD database
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository/org/owasp
+          key: nvd-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: nvd-${{ runner.os }}-
+      - name: OWASP Dependency-Check
+        # The NVD key reaches Maven through the environment, never argv:
+        # command-line arguments are readable by every process on the runner.
+        # failOnError=false: without an NVD API key the anonymous NVD API
+        # rate-limits (429) shared runner IPs and the update throws; the scan
+        # then proceeds on the cached DB and still fails on CVSS>=7 findings.
+        # Add the NVD_API_KEY repo secret for fresh data and faster updates.
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          ./mvnw -B org.owasp:dependency-check-maven:check \
+            -DfailBuildOnCVSS=7 \
+            -DfailOnError=false \
+            -DsuppressionFile=dependency-check-suppressions.xml \
+            -Dformats=HTML,JSON,SARIF \
+            -DnvdApiKey="$NVD_API_KEY"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-check-report
+          path: backend/target/dependency-check-report.*
+          retention-days: 14
+
+  frontend-audit:
+    name: Frontend — dependency CVEs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Install (lockfile-frozen)
+        run: bun install --frozen-lockfile
+      - name: Advisory check
+        # Gate is high/critical only (explicit --audit-level: bun's default
+        # also fails on moderate). The full report is printed either way, so
+        # moderate advisories stay visible without blocking every run.
+        run: bun audit --json --audit-level=high > audit.json; rc=$?; cat audit.json; exit $rc
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bun-audit
+          path: frontend/audit.json
+          retention-days: 14
+
+  container-scan:
+    name: Container scan + SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: workzenhr-backend
+            context: backend
+          - image: workzenhr-frontend
+            context: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build image
+        run: docker build -t "${{ matrix.image }}:${{ github.sha }}" "${{ matrix.context }}"
+      - name: Trivy — fail on fixable HIGH/CRITICAL
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+      - name: SBOM (CycloneDX)
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}:${{ github.sha }}
+          format: cyclonedx
+          output: ${{ matrix.image }}-sbom.cdx.json
+      - name: Upload SBOM
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.image }}-sbom
+          path: ${{ matrix.image }}-sbom.cdx.json
+          retention-days: 30

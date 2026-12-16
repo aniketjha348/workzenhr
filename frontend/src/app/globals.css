@@ -1,0 +1,224 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../styles/tokens.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-canvas: var(--canvas);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  /* Semantic status layer — the single source for state colours. Anything that
+     renders lifecycle/approval/attendance state uses these instead of raw
+     Tailwind palette classes so dark mode and tenant branding stay coherent. */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-subtle: var(--info-subtle);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-neutral: var(--neutral);
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-panel-foreground: var(--brand-panel-foreground);
+  /* Surfaces + elevation */
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --shadow-card: var(--shadow-card-raw);
+  --shadow-pop: var(--shadow-pop-raw);
+  --shadow-modal: var(--shadow-modal-raw);
+  /* Alias the stock Tailwind shadow ladder onto our two elevations so the
+     ~110 legacy `shadow-xs`/`shadow-sm` call sites inherit the token shadow
+     instead of drifting toward heavier stock values. */
+  --shadow-xs: var(--shadow-card-raw);
+  --shadow-2xs: var(--shadow-card-raw);
+  --shadow-sm: var(--shadow-card-raw);
+  --shadow-md: var(--shadow-pop-raw);
+  --shadow-lg: var(--shadow-pop-raw);
+  --shadow-xl: var(--shadow-modal-raw);
+  --shadow-2xl: var(--shadow-modal-raw);
+  /* Type scale: keep one ladder (xs/sm/base/lg and up), plus display sizes
+     used only by auth/marketing. Modules should never invent text-[13px]. */
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.125rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--letter-spacing: -0.015em;
+  /* 11px micro-label — replaces the ~565 text-[11px] one-offs across modules. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.9375rem;
+  --text-2xs--letter-spacing: 0.01em;
+  /* 13px compact label (sidebar/menu rows) and 9px micro text inside the
+     scaled-down product previews on marketing pages. Both were arbitrary
+     text-[13px]/text-[9px] one-offs; keeping the exact sizes as tokens makes
+     them a deliberate part of the ladder instead of drift. */
+  --text-compact: 0.8125rem;
+  --text-compact--line-height: 1.125rem;
+  --text-3xs: 0.5625rem;
+  --text-3xs--line-height: 0.75rem;
+  /* Body + mono sizes (Task A1): body mirrors the base step; sm/xs restate
+     the stock Tailwind ladder values verbatim so existing text-sm/text-xs
+     utilities render identically; mono is the numeric/code size to pair
+     with the font-mono utility. */
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-mono: 1rem;
+  --text-mono--line-height: 1.5rem;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    @apply bg-primary/15 text-foreground;
+  }
+}
+
+/* ---------- Custom scrollbars ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.871 0.006 255.5) transparent;
+}
+.dark * {
+  scrollbar-color: oklch(0.371 0.01 255.5) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: oklch(0.871 0.006 255.5);
+  border-radius: 8px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.371 0.01 255.5);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.741 0.01 255.5);
+}
+
+/* ---------- Print (payslips & invoices) ----------
+   Pages wrap printable content in .print-root; everything else in .no-print. */
+@media print {
+  body {
+    background: white !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-root {
+    position: absolute !important;
+    inset: 0 !important;
+    margin: 0 !important;
+    padding: 24px !important;
+    background: white !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
+/* Honour the user's reduced-motion preference (a11y): collapse animation and
+   smooth scrolling rather than removing state changes entirely. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Focus + press: one interaction system ----------
+   Every control shows the same ring on keyboard focus. Raw <button>s across
+   the modules carried hover states only, so keyboard users lost their place.
+   Unlayered on purpose: it has to beat the `outline-none` utilities. */
+a[href]:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Buttons step on hover (styles) and press on click (this nudge). */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active {
+    transform: translateY(1px);
+  }
+}
+
+/* Touch targets: on a phone every control clears 44px, including the dense
+   row actions and inline buttons that are 28-36px on a pointer device. */
+@media (max-width: 40rem) {
+  button,
+  [role="button"],
+  [role="menuitem"],
+  [role="option"],
+  a[role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

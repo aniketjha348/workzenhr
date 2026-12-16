@@ -1,0 +1,236 @@
+"use client";
+
+// Careers page sections (hero, company lookup, open roles) — moved verbatim
+// from CareersPage.tsx (behaviour-preserving UI refactor).
+import { Briefcase, CalendarDays, Loader2, MapPin, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { fmtDate, statusLabel } from "@/shared/utils/format";
+import type { CareersJob, LookupState } from "../careers-types";
+
+export function CareersHero({ company, state }: { company: string | null; state: LookupState }) {
+  return (
+    <section className="relative overflow-hidden pb-2 pt-6 sm:pt-10">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-[-220px] h-[440px] w-[840px] max-w-full -translate-x-1/2 rounded-full bg-emerald-200/30 blur-[110px] dark:bg-emerald-900/20" />
+      </div>
+      <div className="mx-auto max-w-2xl text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
+          Careers
+        </p>
+        <h1 className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+          {company ? `Careers at ${company}` : "Find your company"}
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
+          {company && state.kind === "found"
+            ? state.jobs.length > 0
+              ? `${state.jobs.length} open ${state.jobs.length === 1 ? "role" : "roles"} — apply online, no account needed.`
+              : "New openings will appear here as soon as they are posted."
+            : "Browse open roles at companies running on WorkZen HR. Start with the company's careers address."}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+export function CareersCompanyLookup({
+  state,
+  input,
+  onInputChange,
+  lookup,
+  switchCompany,
+}: {
+  state: LookupState;
+  input: string;
+  onInputChange: (value: string) => void;
+  lookup: (slug: string) => void;
+  switchCompany: () => void;
+}) {
+  return (
+    <>
+      {/* Company lookup */}
+      {state.kind === "found" ? (
+      <div className="mt-6 text-center">
+        <button
+          type="button"
+          onClick={switchCompany}
+          className="rounded-md text-sm text-muted-foreground underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Looking for a different company?
+        </button>
+      </div>
+    ) : (
+      <Card className="mx-auto mt-8 w-full max-w-xl shadow-lg shadow-emerald-950/5 dark:shadow-black/40">
+        <CardContent className="p-5 sm:p-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void lookup(input);
+            }}
+            className="space-y-3"
+            noValidate
+          >
+            <div className="space-y-2">
+              <Label htmlFor="careers-slug">Company address</Label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="careers-slug"
+                  placeholder="e.g. acme"
+                  value={input}
+                  onChange={(e) => onInputChange(e.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-invalid={state.kind === "notfound"}
+                  aria-describedby="careers-slug-status"
+                  className="flex-1"
+                />
+                <Button
+                  type="submit"
+                  disabled={state.kind === "searching" || input.trim().length < 3}
+                >
+                  {state.kind === "searching" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Search className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  View openings
+                </Button>
+              </div>
+            </div>
+          </form>
+          <div id="careers-slug-status" aria-live="polite" className="mt-2">
+            {state.kind === "idle" && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Enter the address from the company&apos;s careers link — for example{" "}
+                <span className="font-medium text-foreground">acme</span>.
+              </p>
+            )}
+            {state.kind === "searching" && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Looking up company…
+              </p>
+            )}
+            {state.kind === "notfound" && (
+              <p role="alert" className="text-xs font-medium leading-relaxed text-destructive">
+                No openings found for this company. Double-check the address and try again.
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+      )}
+    </>
+  );
+}
+
+export function CareersOpenRoles({
+  state,
+  onApplyJob,
+}: {
+  state: LookupState;
+  onApplyJob: (job: CareersJob) => void;
+}) {
+  return (
+    <>
+      {/* Open roles */}
+      <section aria-labelledby="open-roles-heading" className="mt-10 sm:mt-14">
+      {state.kind === "searching" && (
+        <div className="space-y-4" aria-label="Loading open roles">
+          {[0, 1].map((i) => (
+            <div key={i} className="rounded-xl border bg-card p-6 shadow-sm">
+              <Skeleton className="h-5 w-1/3" />
+              <Skeleton className="mt-3 h-4 w-1/2" />
+              <Skeleton className="mt-5 h-4 w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {state.kind === "found" && state.jobs.length === 0 && (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
+              <Briefcase className="h-5 w-5 text-muted-foreground" />
+            </span>
+            <h2 id="open-roles-heading" className="text-base font-semibold tracking-tight">
+              No open positions right now
+            </h2>
+            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+              {state.company} doesn&apos;t have any open roles at the moment. Check back soon
+              — new openings appear here as soon as they are posted.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {state.kind === "found" && state.jobs.length > 0 && (
+        <>
+          <div className="flex items-baseline justify-between">
+            <h2 id="open-roles-heading" className="text-lg font-semibold tracking-tight">
+              Open roles
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {state.jobs.length} {state.jobs.length === 1 ? "role" : "roles"}
+            </p>
+          </div>
+          <div className="mt-5 space-y-4">
+            {state.jobs.map((job) => (
+              <JobCard key={job.id} job={job} onApply={() => onApplyJob(job)} />
+            ))}
+          </div>
+        </>
+      )}
+      </section>
+    </>
+  );
+}
+
+// ---- Role card -----------------------------------------------------------
+
+function JobCard({ job, onApply }: { job: CareersJob; onApply: () => void }) {
+  return (
+    <article className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold tracking-tight sm:text-lg">{job.title}</h3>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+            {job.department && (
+              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300">
+                {job.department}
+              </span>
+            )}
+            <span className="inline-flex items-center rounded-full border bg-muted/60 px-2.5 py-0.5 text-xs font-medium">
+              {statusLabel(job.workMode)}
+            </span>
+            {job.location && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5" />
+                {job.location}
+              </span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>{statusLabel(job.employmentType)}</span>
+          </div>
+        </div>
+        <Button onClick={onApply} className="w-full sm:w-auto sm:shrink-0">
+          Apply
+        </Button>
+      </div>
+      {job.description && (
+        <p className="mt-4 line-clamp-4 text-sm leading-relaxed text-muted-foreground">
+          {job.description}
+        </p>
+      )}
+      <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <CalendarDays className="h-3.5 w-3.5" />
+        Posted {fmtDate(job.postedAt)}
+      </p>
+    </article>
+  );
+}

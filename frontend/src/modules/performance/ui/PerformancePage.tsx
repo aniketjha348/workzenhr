@@ -1,0 +1,56 @@
+"use client";
+
+// WorkZen HR — Performance module: review cycles with category ratings,
+// quarterly goals with progress tracking, and cycle overview.
+// Tabs and dialogs live in sibling files (ReviewsTab, GoalsTab,
+// CyclesTab, ReviewDialog, CreateReviewDialog, CreateGoalDialog,
+// UpdateGoalDialog).
+import { useTenantSession } from "@/modules/auth/services/session-store.client";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { RestrictedState } from "@/components/shared/RestrictedState";
+import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { useUrlString } from "@/shared/utils/use-url-state.client";
+import { ReviewsTab } from "./ReviewsTab";
+import { GoalsTab } from "./GoalsTab";
+import { CyclesTab } from "./CyclesTab";
+
+type TabKey = "reviews" | "goals" | "cycles";
+
+export default function PerformancePage() {
+  const session = useTenantSession();
+  // URL Batch 3: page tab only (tab param; "reviews" stripped). ReviewsTab
+  // filters are URL-backed inside that tab (Batch 4); Goals/Cycles stay local.
+  const [tabParam, setTabParam] = useUrlString("tab", "reviews");
+  const tab: TabKey =
+    tabParam === "goals" || tabParam === "cycles" ? tabParam : "reviews";
+
+  if (session?.tenant.features?.performance === false) {
+    return (
+      <>
+        <PageHeader title="Performance" description="Run review cycles and track quarterly goals." />
+        <RestrictedState what="use performance reviews — it is not enabled on your plan" />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Performance"
+        description="Run structured review cycles, track quarterly goals and keep feedback flowing."
+      />
+      <SegmentedTabs
+        tabs={[
+          { key: "reviews", label: "Reviews" },
+          { key: "goals", label: "Goals" },
+          { key: "cycles", label: "Cycles" },
+        ]}
+        active={tab}
+        onChange={(k) => setTabParam(k)}
+      />
+      {tab === "reviews" && <ReviewsTab />}
+      {tab === "goals" && <GoalsTab />}
+      {tab === "cycles" && <CyclesTab />}
+    </>
+  );
+}

@@ -1,0 +1,18 @@
+package com.workzenhr.modules.expenses.application;
+
+/**
+ * Port of {@code ExpenseListQuerySchema} in
+ * {@code validators/expense-claim.schema.ts} ({@code GET /expenses} query).
+ *
+ * <p>{@code scope} is {@code mine | all} (absent falls back to {@code mine};
+ * {@code all} additionally requires {@code expenses:read_all} or
+ * {@code expenses:approve} in the service). {@code status} is one of
+ * {@code DRAFT | SUBMITTED | APPROVED | REJECTED | REIMBURSED}. {@code page}
+ * defaults to 1 and {@code pageSize} to 20 (max 100) in the service.
+ */
+public record ExpenseListQuery(
+        String scope,
+        String status,
+        Integer page,
+        Integer pageSize) {
+}
