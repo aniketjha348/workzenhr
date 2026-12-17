@@ -10,9 +10,10 @@
 	# Compression for HTML/JSON/JS/CSS responses.
 	encode zstd gzip
 
-	# Baseline browser hardening. CSP is intentionally not set here: the
-	# Next.js app uses inline bootstrap scripts, so a cluster CSP must be
-	# designed and tested with the frontend (tracked in docs/engineering).
+	# Baseline browser hardening. CSP is intentionally not set at the edge:
+	# the Next.js app owns it (next.config.ts headers() emits the single
+	# policy source on every response), so duplicating it here would drift.
+	# See the CSP note in the header of frontend/next.config.ts.
 	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"

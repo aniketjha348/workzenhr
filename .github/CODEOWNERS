@@ -1,0 +1,14 @@
+# Review routing for main. CODEOWNERS only requests reviewers - it does not
+# block pushes on its own (branch protection / rulesets enforce), so this file
+# is the routing half of the #17 hardening.
+
+# Default owner for everything.
+* @aniketjha348
+
+# Production-affecting trees get explicit owners so a change here always
+# routes to whoever owns the deploy path.
+/.github/ @aniketjha348
+/infra/ @aniketjha348
+/deploy/ @aniketjha348
+/backend/ @aniketjha348
+/frontend/ @aniketjha348

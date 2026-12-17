@@ -53,6 +53,12 @@ workzenhr:
     # context refuses to boot instead of silently storing sensitive
     # custom-field values as plaintext. Base64-encoded 32-byte AES-256 key.
     encryption-key: "${WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY}"
+  auth:
+    # Required in prod (#20): MFA shared secrets are the same sensitivity
+    # class as custom fields. No fallback here plus TotpEncryptionKeyGuard's
+    # empty-value check means a deploy without the key fails to boot instead
+    # of silently storing TOTP seeds as plaintext. Base64 32-byte AES key.
+    totp-encryption-key: "${WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY}"
   tenant:
     # Apex domain tenants live under (e.g. example.com). No fallback: a
     # missing value would silently mis-resolve every tenant host.

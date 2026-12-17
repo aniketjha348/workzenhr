@@ -3,7 +3,10 @@ name: Deploy (ECS)
 # Production deploy: build + push both images to ECR, register new task
 # definitions from the live ones (image swapped, everything else preserved),
 # roll the ECS services and wait for stability. Credentials come from repo
-# secrets (IAM user workzenhr-github-deploy — see infra/iam/).
+# secrets (IAM user workzenhr-github-deploy - see infra/iam/).
+#
+# The actual deploy logic lives in deploy/deploy-ecs.sh - the same script an
+# operator runs manually - so the CI and manual paths cannot drift (#27).
 
 on:
   # Runs only after CI succeeds on main (push -> CI -> Deploy), or manually.
@@ -14,15 +17,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # release/tag the deployed commit (#28)
 
+# One production deploy at a time; a newer deploy cancels an older pending one
+# so two overlapping rolls can never leave the services on an older revision.
 concurrency:
   group: deploy-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   AWS_REGION: ${{ secrets.AWS_REGION }}
   REGISTRY: 040356032709.dkr.ecr.ap-south-1.amazonaws.com
+  NEXT_PUBLIC_BASE_DOMAIN: workzenhr.in
 
 jobs:
   deploy:
@@ -46,42 +52,33 @@ jobs:
       - name: Image tag
         run: echo "TAG=java-$(date +%Y-%m-%d)-${{ github.run_id }}" >> "$GITHUB_ENV"
 
-      - name: Log in to ECR
-        run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
-
-      - name: Build and push backend (core)
+      # MFA secret encryption key (#20). Fails the deploy BEFORE touching ECS
+      # if the secret is missing, so the prod startup guard can never roll a
+      # task that refuses to boot.
+      - name: Require TOTP encryption key
+        env:
+          TOTP_KEY: ${{ secrets.WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY }}
         run: |
-          docker build -t "$REGISTRY/workzenhr/core:$TAG" backend
-          docker push "$REGISTRY/workzenhr/core:$TAG"
+          if [ -z "$TOTP_KEY" ]; then
+            echo "error: WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY repo secret is not set" >&2
+            exit 1
+          fi
 
-      - name: Build and push frontend (web)
+      - name: Deploy (deploy/deploy-ecs.sh)
+        env:
+          WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY: ${{ secrets.WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY }}
+        run: bash deploy/deploy-ecs.sh "$TAG"
+
+      # Release anchor (#28): the deployed commit gets a tag + GitHub Release
+      # with the deploy run link, so "what is running in prod?" is answerable
+      # from the repo alone.
+      - name: Tag and release the deployed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
-          docker build --build-arg NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in -t "$REGISTRY/workzenhr/web:$TAG" frontend
-          docker push "$REGISTRY/workzenhr/web:$TAG"
-
-      - name: Roll backend service (workzenhr-core-java)
-        run: |
-          IMG="$REGISTRY/workzenhr/core:$TAG"
-          aws ecs describe-task-definition --task-definition workzenhr-core --query taskDefinition --output json > /tmp/core.json
-          jq --arg img "$IMG" 'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt) | .containerDefinitions[0].image = $img' /tmp/core.json > /tmp/core-new.json
-          ARN=$(aws ecs register-task-definition --cli-input-json file:///tmp/core-new.json --query 'taskDefinition.taskDefinitionArn' --output text)
-          aws ecs update-service --cluster workzenhr --service workzenhr-core-java --task-definition "$ARN" --force-new-deployment > /dev/null
-          echo "workzenhr-core-java rolled to $ARN"
-
-      - name: Roll frontend service (workzenhr-web)
-        run: |
-          IMG="$REGISTRY/workzenhr/web:$TAG"
-          aws ecs describe-task-definition --task-definition workzenhr-web --query taskDefinition --output json > /tmp/web.json
-          jq --arg img "$IMG" 'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt) | .containerDefinitions[0].image = $img' /tmp/web.json > /tmp/web-new.json
-          ARN=$(aws ecs register-task-definition --cli-input-json file:///tmp/web-new.json --query 'taskDefinition.taskDefinitionArn' --output text)
-          aws ecs update-service --cluster workzenhr --service workzenhr-web --task-definition "$ARN" --force-new-deployment > /dev/null
-          echo "workzenhr-web rolled to $ARN"
-
-      - name: Wait for services stable
-        run: aws ecs wait services-stable --cluster workzenhr --services workzenhr-core-java workzenhr-web
-
-      - name: Verify rollout state
-        run: |
-          aws ecs describe-services --cluster workzenhr --services workzenhr-core-java workzenhr-web \
-            --query 'services[].{name:serviceName,taskDef:taskDefinition,rollout:deployments[0].rolloutState}' \
-            --output table
+          gh release create "deploy-$TAG" \
+            --target "$DEPLOYED_SHA" \
+            --title "Deploy $TAG" \
+            --notes "Deployed to ECS (workzenhr-core-java + workzenhr-web) by workflow run ${{ github.run_id }} on commit $DEPLOYED_SHA." \
+            || echo "warning: release creation failed (non-fatal)"
