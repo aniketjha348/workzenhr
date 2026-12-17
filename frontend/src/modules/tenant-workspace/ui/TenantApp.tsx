@@ -153,7 +153,7 @@ export default function TenantApp() {
           collapsed ? "w-[72px]" : "w-[256px]"
         )}
       >
-        <SidebarContent nav={nav} collapsed={collapsed} onToggle={toggleSidebar} path={effectivePath} />
+        <SidebarContent nav={nav} collapsed={collapsed} path={effectivePath} />
       </aside>
 
       {/* Mobile sidebar */}
@@ -206,6 +206,19 @@ export default function TenantApp() {
               </button>
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <ProfileMenu onLogout={() => logout("tenant")} onOpenHelp={() => setHelpOpen(true)} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:inline-flex"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
           </header>
           {session?.tenant.maintenance?.enabled && (
@@ -235,7 +248,7 @@ export default function TenantApp() {
         </div>
         <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
+          <SidebarContent nav={nav} collapsed={false} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
       <MobileTabBar
@@ -367,17 +380,13 @@ function TenantRoutes({ path }: { path: string }) {
 function SidebarContent({
   nav,
   collapsed,
-  onToggle,
   path,
   onNavigate,
-  isMobileDrawer,
 }: {
   nav: NavGroup[];
   collapsed: boolean;
-  onToggle: () => void;
   path: string;
   onNavigate?: () => void;
-  isMobileDrawer?: boolean;
 }) {
   const session = useTenantSession();
   const tenant = session?.tenant;
@@ -452,20 +461,6 @@ function SidebarContent({
         ))}
       </nav>
 
-      <div className="border-t p-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          className={cn(
-            "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-compact font-medium text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 lg:flex",
-            collapsed && "justify-center px-0"
-          )}
-          aria-label={isMobileDrawer ? "Close navigation" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
-          {!collapsed && (isMobileDrawer ? "Close menu" : "Collapse")}
-        </button>
-      </div>
     </div>
   );
 }

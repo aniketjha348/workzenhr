@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddTaskDialog, type TaskForm } from "./AddTaskDialog";
-import { TaskGroupCard, type TaskGroup } from "./TaskGroupCard";
+import { TaskGroupCard, type TaskGroup, type TaskStatus } from "./TaskGroupCard";
 import { useEmployeeOptions } from "./use-employee-options";
 
 const TASKS_URL = "/api/v1/tenant/lifecycle/tasks";
@@ -98,11 +98,42 @@ export function OnboardingTab() {
   });
 
   // Marking DONE stamps completedAt/completedBy; moving away from DONE clears them.
+  const STATUS_TOAST: Record<TaskStatus, string> = {
+    DONE: "Task marked done.",
+    IN_PROGRESS: "Task marked in progress.",
+    BLOCKED: "Task marked blocked.",
+    PENDING: "Task reopened.",
+  };
   const setTaskStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "DONE" | "PENDING" }) =>
+    mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
       api.patch(`${TASKS_URL}/${id}`, { status }),
     onSuccess: (_d, vars) => {
-      toast.success(vars.status === "DONE" ? "Task marked done." : "Task reopened.");
+      toast.success(STATUS_TOAST[vars.status]);
+      void qc.invalidateQueries({ queryKey: ["lifecycle"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const setTaskDueDate = useMutation({
+    mutationFn: ({ id, dueDate }: { id: string; dueDate: string | null }) =>
+      api.patch(`${TASKS_URL}/${id}`, { dueDate }),
+    onSuccess: () => {
+      toast.success("Due date updated.");
+      void qc.invalidateQueries({ queryKey: ["lifecycle"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const addInlineTask = useMutation({
+    mutationFn: ({ employeeId, title }: { employeeId: string; title: string }) =>
+      api.post(TASKS_URL, {
+        employeeId,
+        kind: "ONBOARDING",
+        title: title.trim(),
+        category: "HR",
+      }),
+    onSuccess: () => {
+      toast.success("Task added.");
       void qc.invalidateQueries({ queryKey: ["lifecycle"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -245,6 +276,10 @@ export function OnboardingTab() {
               key={g.employeeId}
               group={g}
               onToggle={(t) => setTaskStatus.mutate({ id: t.id, status: t.status === "DONE" ? "PENDING" : "DONE" })}
+              onStatusChange={(t, status) => setTaskStatus.mutate({ id: t.id, status })}
+              onDueDateChange={(t, dueDate) => setTaskDueDate.mutate({ id: t.id, dueDate })}
+              onAdd={(title) => addInlineTask.mutateAsync({ employeeId: g.employeeId, title })}
+              adding={addInlineTask.isPending && addInlineTask.variables?.employeeId === g.employeeId}
               onDelete={setDeleting}
             />
           ))}

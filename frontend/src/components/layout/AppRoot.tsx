@@ -19,6 +19,7 @@ import { Splash } from "@/components/layout/Splash";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { AppErrorBoundary } from "@/components/shared/ErrorPages";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { InstallPrompt } from "@/components/layout/InstallPrompt";
 import { ServiceWorkerManager } from "@/components/layout/ServiceWorkerManager";
 import { useNonce } from "@/shared/security/nonce-context.client";
 import {
@@ -61,6 +62,7 @@ export default function AppRoot() {
             <Router />
           </AppErrorBoundary>
           <OfflineBanner />
+          <InstallPrompt />
           <ServiceWorkerManager />
           <Toaster richColors position="top-right" closeButton />
         </TooltipProvider>
