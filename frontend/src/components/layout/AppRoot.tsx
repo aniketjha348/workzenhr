@@ -32,6 +32,7 @@ import {
   loadSignup,
   loadTenantApp,
   loadTenantLogin,
+  loadVerifyEmail,
 } from "@/components/layout/lazy-pages";
 
 // Code-split per surface: a marketing visitor (or tenant login) must not
@@ -44,6 +45,7 @@ const MarketingApp = lazy(loadMarketingApp);
 const LoginPage = lazy(loadTenantLogin);
 const ForgotPasswordPage = lazy(loadForgotPassword);
 const ResetPasswordPage = lazy(loadResetPassword);
+const VerifyEmailPage = lazy(loadVerifyEmail);
 const SignupPage = lazy(loadSignup);
 const PlatformLoginPage = lazy(loadPlatformLogin);
 const PlatformApp = lazy(loadPlatformApp);
@@ -163,6 +165,7 @@ function Router() {
     root !== "login" &&
     root !== "forgot-password" &&
     root !== "reset-password" &&
+    root !== "verify-email" &&
     root !== "app"
   ) {
     return <Redirect to={me?.tenant ? "/app" : "/login"} />;
@@ -249,6 +252,13 @@ function Router() {
     return (
       <Suspense fallback={<Splash />}>
         <ResetPasswordPage surface="tenant" token={route.query.token ?? ""} />
+      </Suspense>
+    );
+  }
+  if (root === "verify-email") {
+    return (
+      <Suspense fallback={<Splash />}>
+        <VerifyEmailPage token={route.query.token ?? ""} />
       </Suspense>
     );
   }

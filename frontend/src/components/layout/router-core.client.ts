@@ -33,7 +33,8 @@ export function toInternalPath(path: string): string {
     if (
       path.startsWith("/login") ||
       path.startsWith("/forgot-password") ||
-      path.startsWith("/reset-password")
+      path.startsWith("/reset-password") ||
+      path.startsWith("/verify-email")
     ) {
       return path;
     }

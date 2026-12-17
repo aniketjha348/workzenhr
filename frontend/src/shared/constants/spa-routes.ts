@@ -29,6 +29,7 @@ export const SPA_CORE_SEGMENTS = [
   "login",
   "forgot-password",
   "reset-password",
+  "verify-email",
   "signup",
   "demo",
   "careers",
