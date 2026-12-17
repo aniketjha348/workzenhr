@@ -2,12 +2,17 @@
 # Deps/build use Bun with the committed lockfile (same as CI:
 # `bun install --frozen-lockfile`), so the shipped image matches the
 # tested tree. Runtime is Node 22 (matches .nvmrc; Node 20 is EOL).
-FROM oven/bun:1 AS deps
+#
+# deps/builder run on $BUILDPLATFORM and the runner stage on the target
+# platform. The standalone server is plain JavaScript (no next/image, so no
+# sharp at runtime), which lets an ARM64 image build natively on x86 CI
+# instead of emulating Bun and the Next.js compiler under QEMU.
+FROM --platform=$BUILDPLATFORM oven/bun:1 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
-FROM oven/bun:1 AS builder
+FROM --platform=$BUILDPLATFORM oven/bun:1 AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

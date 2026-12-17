@@ -1,5 +1,9 @@
 # WorkZenHR backend (Spring Boot)
-FROM maven:3.9-eclipse-temurin-25 AS builder
+# The builder stage runs on the BUILD platform (native x86 under CI) because a
+# JAR is architecture-independent; only the runtime stage is the target
+# platform. This keeps ARM64 image builds as fast as x86 instead of emulating
+# Maven under QEMU.
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /app
 COPY pom.xml ./
 RUN mvn -q dependency:go-offline

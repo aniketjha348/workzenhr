@@ -1,115 +1,109 @@
 {
-    "containerDefinitions":  [
-                                 {
-                                     "name":  "core-server",
-                                     "image":  "040356032709.dkr.ecr.ap-south-1.amazonaws.com/workzenhr/core:java-2026-12-15-7",
-                                     "cpu":  0,
-                                     "portMappings":  [
-                                                          {
-                                                              "containerPort":  3001,
-                                                              "hostPort":  3001,
-                                                              "protocol":  "tcp"
-                                                          }
-                                                      ],
-                                     "essential":  true,
-                                     "environment":  [
-                                                         {
-                                                             "name":  "S3_BUCKET",
-                                                             "value":  "workzenhr-storage-040356032709"
-                                                         },
-                                                         {
-                                                             "name":  "PORT",
-                                                             "value":  "3001"
-                                                         },
-                                                         {
-                                                             "name":  "S3_REGION",
-                                                             "value":  "ap-south-1"
-                                                         },
-                                                         {
-                                                             "name":  "STORAGE_DRIVER",
-                                                             "value":  "s3"
-                                                         },
-                                                         {
-                                                             "name":  "SPRING_PROFILES_ACTIVE",
-                                                             "value":  "prod"
-                                                         },
-                                                         {
-                                                             "name":  "WORKZENHR_TENANT_ADMIN_HOST",
-                                                             "value":  "platform.workzenhr.in"
-                                                         },
-                                                         {
-                                                             "name":  "WORKZENHR_TENANT_SUFFIX",
-                                                             "value":  "workzenhr.in"
-                                                         },
-                                                         {
-                                                             "name":  "MANAGEMENT_PORT",
-                                                             "value":  "8081"
-                                                         }
-                                                     ],
-                                     "mountPoints":  [
-
-                                                     ],
-                                     "volumesFrom":  [
-
-                                                     ],
-                                     "secrets":  [
-                                                     {
-                                                         "name":  "DB_URL",
-                                                         "valueFrom":  "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-db-url-TooMyG"
-                                                     },
-                                                     {
-                                                         "name":  "DB_USERNAME",
-                                                         "valueFrom":  "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-db-username-IRhsww"
-                                                     },
-                                                     {
-                                                         "name":  "DB_PASSWORD",
-                                                         "valueFrom":  "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-db-password-vBgR4a"
-                                                     },
-                                                     {
-                                                         "name":  "SPRING_DATA_REDIS_URL",
-                                                         "valueFrom":  "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-redis-url-M0Rymk"
-                                                     },
-                                                     {
-                                                         "name":  "WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY",
-                                                         "valueFrom":  "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/custom-fields-encryption-key-mG7GbY"
-                                                     }
-                                                 ],
-                                     "logConfiguration":  {
-                                                              "logDriver":  "awslogs",
-                                                              "options":  {
-                                                                              "awslogs-group":  "/ecs/workzenhr-core",
-                                                                              "awslogs-region":  "ap-south-1",
-                                                                              "awslogs-stream-prefix":  "core"
-                                                                          }
-                                                          },
-                                     "healthCheck":  {
-                                                         "command":  [
-                                                                         "CMD-SHELL",
-                                                                         "wget -qO- http://127.0.0.1:8081/actuator/health/readiness \u003e/dev/null 2\u003e\u00261 || exit 1"
-                                                                     ],
-                                                         "interval":  30,
-                                                         "timeout":  5,
-                                                         "retries":  3,
-                                                         "startPeriod":  90
-                                                     },
-                                     "systemControls":  [
-
-                                                        ]
-                                 }
-                             ],
-    "family":  "workzenhr-core",
-    "taskRoleArn":  "arn:aws:iam::040356032709:role/workzenhr-ecs-task",
-    "executionRoleArn":  "arn:aws:iam::040356032709:role/workzenhr-ecs-execution",
-    "networkMode":  "awsvpc",
-    "volumes":  [
-
-                ],
-    "placementConstraints":  [
-
-                             ],
-    "requiresCompatibilities":  [
-                                    "FARGATE"
-                                ],
-    "cpu":  "1024",
-    "memory":  "2048"
+  "containerDefinitions": [
+    {
+      "name": "core-server",
+      "image": "040356032709.dkr.ecr.ap-south-1.amazonaws.com/workzenhr/core:java-2026-12-17-50055897543",
+      "cpu": 0,
+      "portMappings": [
+        {
+          "containerPort": 3001,
+          "hostPort": 3001,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        {
+          "name": "S3_BUCKET",
+          "value": "workzenhr-storage-040356032709"
+        },
+        {
+          "name": "WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY",
+          "value": "<redacted - injected by deploy>"
+        },
+        {
+          "name": "PORT",
+          "value": "3001"
+        },
+        {
+          "name": "S3_REGION",
+          "value": "ap-south-1"
+        },
+        {
+          "name": "STORAGE_DRIVER",
+          "value": "s3"
+        },
+        {
+          "name": "SPRING_PROFILES_ACTIVE",
+          "value": "prod"
+        },
+        {
+          "name": "WORKZENHR_TENANT_ADMIN_HOST",
+          "value": "platform.workzenhr.in"
+        },
+        {
+          "name": "WORKZENHR_TENANT_SUFFIX",
+          "value": "workzenhr.in"
+        },
+        {
+          "name": "MANAGEMENT_PORT",
+          "value": "8081"
+        }
+      ],
+      "mountPoints": [],
+      "volumesFrom": [],
+      "secrets": [
+        {
+          "name": "DB_URL",
+          "valueFrom": "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-db-url-TooMyG"
+        },
+        {
+          "name": "DB_USERNAME",
+          "valueFrom": "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-db-username-IRhsww"
+        },
+        {
+          "name": "DB_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-db-password-vBgR4a"
+        },
+        {
+          "name": "SPRING_DATA_REDIS_URL",
+          "valueFrom": "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/java-redis-url-M0Rymk"
+        },
+        {
+          "name": "WORKZENHR_CUSTOM_FIELDS_ENCRYPTION_KEY",
+          "valueFrom": "arn:aws:secretsmanager:ap-south-1:040356032709:secret:workzenhr/custom-fields-encryption-key-mG7GbY"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/workzenhr-core",
+          "awslogs-region": "ap-south-1",
+          "awslogs-stream-prefix": "core"
+        }
+      },
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:8081/actuator/health/readiness >/dev/null 2>&1 || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 90
+      },
+      "systemControls": []
+    }
+  ],
+  "family": "workzenhr-core",
+  "taskRoleArn": "arn:aws:iam::040356032709:role/workzenhr-ecs-task",
+  "executionRoleArn": "arn:aws:iam::040356032709:role/workzenhr-ecs-execution",
+  "networkMode": "awsvpc",
+  "volumes": [],
+  "placementConstraints": [],
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "512",
+  "memory": "1024"
 }
