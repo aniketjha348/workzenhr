@@ -350,6 +350,9 @@ class DocumentServiceImplTest {
 
     @Test
     void listPushesCombinedFiltersAndPermissionTiersIntoDatabaseQuery() {
+        DocumentActorContext filteredActor = new DocumentActorContext(
+                "tenant-1", "hr@example.com", "HR_ADMIN", "user-hr",
+                List.of("documents:write", "performance:read_all"), "emp-1");
         when(documentRepository.findVisibleByFilters(
                 eq("tenant-1"), eq("CONTRACT"), eq("emp-2"), eq("offer"),
                 eq("emp-1"), eq(true), eq(true), eq(false), eq(true),
@@ -357,7 +360,7 @@ class DocumentServiceImplTest {
                 .thenReturn(new PageImpl<>(List.of(),
                         org.springframework.data.domain.PageRequest.of(1, 10), 0));
 
-        DocumentListResponse response = service.listDocuments(hrCtx(),
+        DocumentListResponse response = service.listDocuments(filteredActor,
                 new DocumentListQuery(" CONTRACT ", " emp-2 ", "1", " Offer ", 2, 10));
 
         assertTrue(response.rows().isEmpty());
