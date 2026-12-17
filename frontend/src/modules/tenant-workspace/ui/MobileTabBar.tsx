@@ -1,0 +1,218 @@
+"use client";
+
+// Issue #60: persistent mobile navigation for the tenant workspace.
+//
+// Below lg the desktop sidebar is hidden and navigation was a drawer-only
+// affair. This bar keeps at most five permission/feature/plan-aware
+// destinations one tap away; "More" opens the existing drawer with every
+// remaining module. Desktop (lg+) is unchanged — the bar never renders there.
+
+import { useQuery } from "@tanstack/react-query";
+import {
+  Bell,
+  CalendarDays,
+  Clock,
+  Home,
+  LayoutDashboard,
+  ListChecks,
+  MoreHorizontal,
+  type LucideIcon,
+} from "lucide-react";
+import { Link } from "@/components/layout/router.client";
+import { api } from "@/shared/middleware/client-api.client";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { cn } from "@/shared/utils/cn";
+
+interface TabDef {
+  key: string;
+  label: string;
+  to: string;
+  icon: LucideIcon;
+  /** Matches nested routes (/app/leave/new counts as Leave). */
+  match: (path: string) => boolean;
+  perm?: string;
+  feature?: string;
+  badge?: "notifications" | "approvals";
+}
+
+const TABS: TabDef[] = [
+  {
+    key: "dashboard",
+    label: "Dashboard",
+    to: "/app/dashboard",
+    icon: LayoutDashboard,
+    match: (p) => p.startsWith("/app/dashboard"),
+    perm: "employees:read",
+  },
+  {
+    key: "home",
+    label: "Home",
+    to: "/app/ess",
+    icon: Home,
+    match: (p) => p.startsWith("/app/ess"),
+  },
+  {
+    key: "attendance",
+    label: "Attendance",
+    to: "/app/attendance",
+    icon: Clock,
+    match: (p) => p.startsWith("/app/attendance"),
+    feature: "attendance",
+  },
+  {
+    key: "leave",
+    label: "Leave",
+    to: "/app/leave",
+    icon: CalendarDays,
+    match: (p) => p.startsWith("/app/leave"),
+    feature: "leave",
+  },
+  {
+    key: "approvals",
+    label: "Approvals",
+    to: "/app/approvals",
+    icon: ListChecks,
+    match: (p) => p.startsWith("/app/approvals"),
+    badge: "approvals",
+  },
+  {
+    key: "notifications",
+    label: "Inbox",
+    to: "/app/notifications",
+    icon: Bell,
+    match: (p) => p.startsWith("/app/notifications"),
+    badge: "notifications",
+  },
+];
+
+/** Max row/waiting destinations between the two endpoints. */
+const MAX_MIDDLE = 3;
+
+export function mobileTabsFor(
+  permissions: string[],
+  features: Record<string, boolean>,
+  planModules: string[],
+): TabDef[] {
+  const allowed = TABS.filter(
+    (t) =>
+      (!t.perm || hasPerm(permissions, t.perm)) &&
+      (!t.feature || (features[t.feature] !== false && planModules.includes(t.feature))),
+  );
+  // Keep the first allowed destination (the user's home) and the most relevant
+  // trailing one (Inbox), and fill the middle with the next priority entries.
+  const first = allowed[0];
+  const last = allowed.length > 1 ? allowed[allowed.length - 1] : undefined;
+  if (!first) return [];
+  if (!last) return [first];
+  // Approvals (a badge destination) outranks a plain module when the row is
+  // full — an approver must reach their queue in one tap (#60).
+  const middle = allowed
+    .slice(1, -1)
+    .sort((a, b) => Number(Boolean(b.badge)) - Number(Boolean(a.badge)))
+    .slice(0, MAX_MIDDLE);
+  return [first, ...middle, last];
+}
+
+function badgeCount(
+  tab: TabDef,
+  unread: number,
+  waiting: number,
+): number {
+  if (tab.badge === "notifications") return unread;
+  if (tab.badge === "approvals") return waiting;
+  return 0;
+}
+
+function tabLabel(tab: TabDef, count: number): string {
+  return count > 0 ? `${tab.label}, ${count} ${tab.badge === "approvals" ? "waiting" : "unread"}` : tab.label;
+}
+
+export function MobileTabBar({
+  path,
+  permissions,
+  features,
+  planModules,
+  onOpenMore,
+  moreOpen,
+}: {
+  path: string;
+  permissions: string[];
+  features: Record<string, boolean>;
+  planModules: string[];
+  onOpenMore: () => void;
+  moreOpen: boolean;
+}) {
+  const tabs = mobileTabsFor(permissions, features, planModules);
+
+  // Reuses the bell's query key, so no extra request when the bell is mounted.
+  const unread = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => api.get<{ unread: number }>("/api/v1/tenant/notifications?limit=12"),
+    select: (d) => d.unread,
+    staleTime: 60_000,
+  });
+  const waiting = useQuery({
+    queryKey: ["approvals-inbox"],
+    queryFn: () => api.get<{ rows: unknown[] }>("/api/v1/tenant/approvals/inbox"),
+    select: (d) => (Array.isArray(d?.rows) ? d.rows.length : 0),
+    staleTime: 60_000,
+  });
+
+  if (tabs.length === 0) return null;
+
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
+        {tabs.map((tab) => {
+          const active = tab.match(path);
+          const count = badgeCount(tab, unread.data ?? 0, waiting.data ?? 0);
+          const Icon = tab.icon;
+          return (
+            <li key={tab.key}>
+              <Link
+                to={tab.to}
+                aria-current={active ? "page" : undefined}
+                aria-label={tabLabel(tab, count)}
+                className={cn(
+                  "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+                  active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span className="relative">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-danger-foreground"
+                    >
+                      {count > 99 ? "99+" : count}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate">{tab.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <button
+            type="button"
+            onClick={onOpenMore}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            className={cn(
+              "flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+              moreOpen ? "text-primary" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            <span>More</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}

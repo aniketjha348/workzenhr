@@ -41,13 +41,13 @@ const runRowKey = (r: PayrollRunDTO) => r.id;
 
 function buildRunColumns(payGroupNameById: ReadonlyMap<string, string>, payGroupsUnavailable = false): Column<PayrollRunDTO>[] {
   return [
-  { key: "period", header: "Period", render: (r) => <span className="font-medium">{periodLabel(r.periodMonth, r.periodYear)}</span> },
-  { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} /> },
+  { key: "period", header: "Period", mobile: "primary", render: (r) => <span className="font-medium">{periodLabel(r.periodMonth, r.periodYear)}</span> },
+  { key: "status", header: "Status", mobile: "primary", render: (r) => <StatusBadge value={r.status} /> },
   // Slice F10/R1: group + type columns are filtered in by RunsTab only when
   // at least one row carries the DTO fields, so pre-R1 payloads render
   // exactly as before (graceful fallback, no empty columns). The run DTO
   // carries payGroupId only — the name is resolved from the pay-groups list.
-  { key: "runTypeBadge", header: "Type", render: (r) => r.runType ? <Badge variant="outline">{PAYROLL_RUN_TYPE_LABELS[r.runType] ?? r.runType}</Badge> : <span className="text-muted-foreground">—</span> },
+  { key: "runTypeBadge", header: "Type", mobile: "primary", render: (r) => r.runType ? <Badge variant="outline">{PAYROLL_RUN_TYPE_LABELS[r.runType] ?? r.runType}</Badge> : <span className="text-muted-foreground">—</span> },
   {
     key: "payGroupBadge",
     header: "Pay group",
@@ -58,13 +58,13 @@ function buildRunColumns(payGroupNameById: ReadonlyMap<string, string>, payGroup
         <span className="text-muted-foreground">All employees</span>
       ),
   },
-  { key: "employees", header: "Employees", render: (r) => <span className="tabular-nums">{r.employeeCount}</span> },
-  { key: "gross", header: "Gross", className: "tabular-nums", render: (r) => inr(r.totalGross, { compact: true }) },
-  { key: "deductions", header: "Deductions", className: "tabular-nums", render: (r) => inr(r.totalDeductions, { compact: true }) },
-  { key: "net", header: "Net", render: (r) => <span className="font-semibold tabular-nums">{inr(r.totalNet)}</span> },
-  { key: "processedBy", header: "Processed by", render: (r) => <span className="text-muted-foreground">{r.processedBy ?? "—"}</span> },
-  { key: "approvedBy", header: "Approved by", render: (r) => <span className="text-muted-foreground">{r.approvedBy ?? "—"}</span> },
-  { key: "paidAt", header: "Paid at", render: (r) => (r.paidAt ? fmtDate(r.paidAt) : "—") },
+  { key: "employees", header: "Employees", mobile: "Employees", render: (r) => <span className="tabular-nums">{r.employeeCount}</span> },
+  { key: "gross", header: "Gross", mobile: "Gross", className: "tabular-nums", render: (r) => inr(r.totalGross, { compact: true }) },
+  { key: "deductions", header: "Deductions", mobile: "Deductions", className: "tabular-nums", render: (r) => inr(r.totalDeductions, { compact: true }) },
+  { key: "net", header: "Net", mobile: "primary", render: (r) => <span className="font-semibold tabular-nums">{inr(r.totalNet)}</span> },
+  { key: "processedBy", header: "Processed by", mobile: "Processed by", render: (r) => <span className="text-muted-foreground">{r.processedBy ?? "—"}</span> },
+  { key: "approvedBy", header: "Approved by", mobile: "Approved by", render: (r) => <span className="text-muted-foreground">{r.approvedBy ?? "—"}</span> },
+  { key: "paidAt", header: "Paid at", mobile: "Paid at", render: (r) => (r.paidAt ? fmtDate(r.paidAt) : "—") },
   ];
 }
 
