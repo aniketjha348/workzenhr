@@ -310,7 +310,8 @@ public class AuthServiceImpl implements AuthService {
         TenantSessionUser sessionUser = new TenantSessionUser(
                 user.getId(), SessionPayloads.displayName(user.getEmail()), user.getEmail(),
                 user.getRole(), user.getStatus(), user.getEmployeeId(),
-                Boolean.TRUE.equals(user.getMustChangePassword()));
+                Boolean.TRUE.equals(user.getMustChangePassword()),
+                user.getEmailVerified() == null || Boolean.TRUE.equals(user.getEmailVerified()));
         TenantSessionInfo sessionInfo = tenantSessionInfoService == null
                 ? new TenantSessionInfo(SessionPayloads.tenantInfo(user.getTenantId()), List.of())
                 : tenantSessionInfoService.forTenant(user.getTenantId());
@@ -418,13 +419,18 @@ public class AuthServiceImpl implements AuthService {
                         orgName, slug, trim(request.industry()), trim(request.companySize()),
                         ownerName, email, passwordHasher.hash(request.password()), planKey));
 
+        // Send the first verification email as part of owner onboarding. The
+        // raw token is never returned to the browser when delivery is unavailable.
+        tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull(owner.userId(), owner.tenantId())
+                .ifPresent(emailVerificationService::resendVerification);
+
         LocalDateTime now = LocalDateTime.now();
         authSessionIssuer.createSession(SessionScope.TENANT, owner.userId(), owner.tenantId(),
                 owner.ownerRole(), context, now);
 
         TenantSessionUser sessionUser = new TenantSessionUser(
                 owner.userId(), ownerName, owner.ownerEmail(), owner.ownerRole(),
-                owner.ownerStatus(), owner.ownerEmployeeId(), false);
+                owner.ownerStatus(), owner.ownerEmployeeId(), false, false);
         TenantSessionInfo sessionInfo = tenantSessionInfoService == null
                 ? new TenantSessionInfo(SessionPayloads.tenantInfo(owner.tenantId()), List.of())
                 : tenantSessionInfoService.forTenant(owner.tenantId());
