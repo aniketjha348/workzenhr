@@ -18,7 +18,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 class AuthRateLimitFilterTest {
 
     private static final String LOGIN_URI = "/api/v1/auth/login";
-    private static final String EXPECTED_KEY = "203.0.113.7|demo.example.com|" + LOGIN_URI;
+    private static final String EXPECTED_KEY = "203.0.113.7|" + LOGIN_URI;
 
     private final AtomicInteger chainCalls = new AtomicInteger();
     private final FilterChain countingChain = (request, response) -> chainCalls.incrementAndGet();
@@ -93,7 +93,7 @@ class AuthRateLimitFilterTest {
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(limiter, times(1)).tryAcquire(captor.capture());
         assertThat(captor.getValue())
-                .isEqualTo("203.0.113.7|demo.example.com|/api/v1/auth/razorpay-order");
+                .isEqualTo("203.0.113.7|/api/v1/auth/razorpay-order");
     }
 
     @Test
@@ -107,7 +107,7 @@ class AuthRateLimitFilterTest {
 
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(limiter, times(1)).tryAcquire(captor.capture());
-        assertThat(captor.getValue()).isEqualTo("unknown|demo.example.com|" + LOGIN_URI);
+        assertThat(captor.getValue()).isEqualTo("unknown|" + LOGIN_URI);
     }
 
     @Test
@@ -124,8 +124,27 @@ class AuthRateLimitFilterTest {
 
             ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
             verify(limiter, times(1)).tryAcquire(captor.capture());
-            assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|" + path);
+            assertThat(captor.getValue()).isEqualTo("203.0.113.7|" + path);
         }
+    }
+
+    @Test
+    void rotatingHostHeaderKeepsTheSameLimiterKey() throws Exception {
+        // Regression: Host is attacker-controlled. Rotating it must not mint a
+        // fresh per-IP budget on the login throttle.
+        LoginRateLimiter limiter = allowingLimiter();
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(limiter);
+
+        for (String host : new String[]{"a.example.com", "b.example.com", "workzenhr.in"}) {
+            MockHttpServletRequest request = request(null);
+            request.setServerName(host);
+            request.addHeader("Host", host);
+            filter.doFilter(request, new MockHttpServletResponse(), countingChain);
+        }
+
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        verify(limiter, times(3)).tryAcquire(captor.capture());
+        assertThat(captor.getAllValues()).containsOnly(EXPECTED_KEY);
     }
 
     @Test
@@ -144,7 +163,7 @@ class AuthRateLimitFilterTest {
 
             ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
             verify(limiter, times(1)).tryAcquire(captor.capture());
-            assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|" + path);
+            assertThat(captor.getValue()).isEqualTo("203.0.113.7|" + path);
         }
     }
 
@@ -160,7 +179,7 @@ class AuthRateLimitFilterTest {
 
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(limiter, times(1)).tryAcquire(captor.capture());
-        assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|/api/v1/auth/workspace");
+        assertThat(captor.getValue()).isEqualTo("203.0.113.7|/api/v1/auth/workspace");
 
         // Method mismatch: a GET on a POST-only limited path stays unthrottled.
         LoginRateLimiter second = allowingLimiter();

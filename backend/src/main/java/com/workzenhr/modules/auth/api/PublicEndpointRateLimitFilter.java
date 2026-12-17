@@ -56,7 +56,10 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String key = clientIp(request) + "|" + hostOf(request) + "|"
+        // Key is client IP + method + endpoint ONLY. The Host header is
+        // attacker-controlled, so including it let one client mint a fresh
+        // budget per host value and bypass the public-surface throttle.
+        String key = clientIp(request) + "|"
                 + request.getMethod().toUpperCase(Locale.ROOT) + " " + path;
         if (!limiter.tryAcquire(key, request.getMethod())) {
             long retryAfter = limiter.retryAfterSeconds(key);
@@ -81,10 +84,5 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         // it via headers.
         String remote = request.getRemoteAddr();
         return remote == null || remote.isBlank() ? "unknown" : remote;
-    }
-
-    private static String hostOf(HttpServletRequest request) {
-        String host = request.getServerName();
-        return host == null || host.isBlank() ? "unknown" : host.toLowerCase(Locale.ROOT);
     }
 }

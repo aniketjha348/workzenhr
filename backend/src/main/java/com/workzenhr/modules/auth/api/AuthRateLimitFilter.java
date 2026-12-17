@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Throttles the public sign-in surfaces by client IP + host + endpoint
+ * Throttles the public sign-in surfaces by client IP + endpoint
  * (master prompt §9). Runs before session resolution so a flood never reaches
  * the password hasher; denied attempts get 429 with a stable error code and a
  * {@code Retry-After} hint.
@@ -73,7 +73,10 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String key = clientIp(request) + "|" + hostOf(request) + "|" + path;
+        // Key is client IP + endpoint ONLY. The Host header is attacker-controlled
+        // (a caller can send any Host to the same backend), so including it let a
+        // single client mint a fresh budget per host value and bypass the throttle.
+        String key = clientIp(request) + "|" + path;
         if (!limiter.tryAcquire(key)) {
             long retryAfter = limiter.retryAfterSeconds(key);
             response.setStatus(429);
@@ -97,10 +100,5 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         // it via headers.
         String remote = request.getRemoteAddr();
         return remote == null || remote.isBlank() ? "unknown" : remote;
-    }
-
-    private static String hostOf(HttpServletRequest request) {
-        String host = request.getServerName();
-        return host == null || host.isBlank() ? "unknown" : host.toLowerCase(java.util.Locale.ROOT);
     }
 }

@@ -268,6 +268,24 @@ class PasswordResetServiceTest {
         assertEquals("RATE_LIMITED", throttled.errorCode());
     }
 
+    @Test
+    void rotatingHostHeaderDoesNotBypassPerEmailThrottle() {
+        // Regression: Host is attacker-controlled. Rotating it must not mint a
+        // fresh per-email reset budget for the same account.
+        LoginRateLimiter limiter = new LoginRateLimiter(1, Duration.ofMinutes(15), java.time.Clock.systemUTC());
+        when(platformUserRepository.findByEmailAndDeletedAtIsNull("ghost2@corp.test")).thenReturn(Optional.empty());
+        when(tenantUserRepository.findByEmailAndDeletedAtIsNull("ghost2@corp.test")).thenReturn(List.of());
+        PasswordResetService svc = service(mock(MailPort.class), "", "");
+        svc.setRateLimiter(limiter);
+
+        svc.requestReset(new ForgotPasswordRequest("ghost2@corp.test"), context("first.example.com"));
+        BusinessException throttled = assertThrows(BusinessException.class, () ->
+                svc.requestReset(new ForgotPasswordRequest("ghost2@corp.test"), context("second.example.com")));
+
+        assertEquals(429, throttled.status());
+        assertEquals("RATE_LIMITED", throttled.errorCode());
+    }
+
     // -- confirm ------------------------------------------------------------
 
     @Test
