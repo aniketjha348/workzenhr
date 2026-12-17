@@ -617,7 +617,7 @@ class AuthServiceImplTest {
                 tenantRoleRepository, sessionRepository, passwordHasher, sessionTokenFactory,
                 currentUserProvider, sessionService, totp);
 
-        String secret = svc.mfaSetup().secret();
+        String secret = svc.mfaSetup(new MfaSetupRequest("secret123")).secret();
         String code = totp.currentCode(secret, java.time.Instant.now());
         assertTrue(svc.mfaConfirm(new MfaConfirmRequest(code)).enabled());
         assertNotNull(user.getTotpLastStep());
@@ -764,6 +764,7 @@ class AuthServiceImplTest {
         when(currentUserProvider.currentTenantUser()).thenReturn(Optional.of(
                 new CurrentUser("u1", "t1", "a@corp.test", "A", "EMPLOYEE", "ACTIVE", null, false, List.of(), SessionScope.TENANT)));
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1")).thenReturn(Optional.of(user));
+        when(passwordHasher.matches("secret123", "stored-hash-1")).thenReturn(true);
         return new AuthServiceImpl(tenantUserRepository, platformUserRepository, tenantRoleRepository,
                 sessionRepository, passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, new TotpService());
     }
@@ -773,7 +774,7 @@ class AuthServiceImplTest {
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
         AuthServiceImpl svc = mfaService(user);
 
-        MfaSetupResponse setup = svc.mfaSetup();
+        MfaSetupResponse setup = svc.mfaSetup(new MfaSetupRequest("secret123"));
         assertNotNull(setup.secret());
         assertTrue(setup.otpauthUri().startsWith("otpauth://totp/WorkZenHR:a%40corp.test"));
         assertTrue(setup.otpauthUri().contains("secret=" + setup.secret()));
@@ -793,7 +794,7 @@ class AuthServiceImplTest {
         user.setTotpSecret("JBSWY3DPEHPK3PXP");
         AuthServiceImpl svc = mfaService(user);
 
-        BusinessException ex = assertThrows(BusinessException.class, svc::mfaSetup);
+        BusinessException ex = assertThrows(BusinessException.class, () -> svc.mfaSetup(new MfaSetupRequest("secret123")));
         assertEquals(409, ex.status());
     }
 
@@ -802,7 +803,7 @@ class AuthServiceImplTest {
         TotpService totp = new TotpService();
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
         AuthServiceImpl svc = mfaService(user);
-        String secret = svc.mfaSetup().secret();
+        String secret = svc.mfaSetup(new MfaSetupRequest("secret123")).secret();
 
         String wrong = totp.currentCode(secret, java.time.Instant.now().plusSeconds(300));
         BusinessException ex = assertThrows(BusinessException.class,
