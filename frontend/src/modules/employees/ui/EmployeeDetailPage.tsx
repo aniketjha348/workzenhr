@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -138,7 +139,10 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">{name}</h2>
-              <Badge variant="outline" className="font-mono text-xs tracking-wide">{employee.employeeCode}</Badge>
+              <span className="inline-flex items-center gap-1">
+                <Badge variant="outline" className="font-mono text-xs tracking-wide">{employee.employeeCode}</Badge>
+                <CopyButton text={employee.employeeCode} label="employee code" />
+              </span>
               <StatusBadge value={employee.employmentStatus} />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">

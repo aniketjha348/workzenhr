@@ -171,6 +171,24 @@ describe("OrgChartSection — deep link", () => {
   });
 });
 
+describe("OrgChartSection — directory export", () => {
+  test("Export appears in directory view only and offers CSV and Excel", async () => {
+    mockChart();
+    render(<OrgChartSection canOpenProfile={false} />, { wrapper: makeWrapper() });
+    await screen.findByText("Ada Lovelace");
+
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Directory" }));
+    const exportButton = await screen.findByRole("button", { name: "Export" });
+    fireEvent.pointerDown(exportButton);
+    fireEvent.click(exportButton);
+
+    expect(await screen.findByRole("menuitem", { name: "CSV" })).not.toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Excel" })).not.toBeNull();
+  });
+});
+
 describe("OrgChartSection — details", () => {
   test("every person has a details trigger and the popover shows manager and direct reports", async () => {
     mockChart();
@@ -185,5 +203,6 @@ describe("OrgChartSection — details", () => {
     expect(screen.getByText("Direct reports")).not.toBeNull();
     // Ada is the root: her name renders on the card and again inside the popover.
     expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(1);
+    expect(screen.getByRole("button", { name: "Copy employee code" })).not.toBeNull();
   });
 });

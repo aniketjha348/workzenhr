@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { navigate } from "@/components/layout/router.client";
@@ -27,15 +28,20 @@ function Row({
   label,
   value,
   managed,
+  copy,
 }: {
   label: string;
   value: string | null | undefined;
   managed?: "hr" | "you";
+  copy?: { text: string; label: string };
 }) {
   return (
     <div className="grid gap-0.5 py-2.5 sm:grid-cols-[10rem_1fr_auto] sm:items-center sm:gap-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium break-words">{value || "—"}</dd>
+      <dd className="flex min-w-0 items-center gap-1 text-sm font-medium">
+        <span className="break-words">{value || "—"}</span>
+        {copy && <CopyButton text={copy.text} label={copy.label} />}
+      </dd>
       {managed && (
         <dd className="justify-self-start sm:justify-self-end">
           <Badge variant={managed === "hr" ? "secondary" : "outline"} className="text-2xs">
@@ -85,7 +91,10 @@ export function AccountProfileSection({
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {profile?.employeeCode && (
-                <Badge variant="outline" className="font-mono text-2xs">{profile.employeeCode}</Badge>
+                <span className="inline-flex items-center gap-0.5">
+                  <Badge variant="outline" className="font-mono text-2xs">{profile.employeeCode}</Badge>
+                  <CopyButton text={profile.employeeCode} label="employee code" />
+                </span>
               )}
               {tenant?.name && <Badge variant="outline" className="text-2xs">{tenant.name}</Badge>}
               {user?.role && <Badge variant="outline" className="text-2xs">{statusLabel(user.role)}</Badge>}
@@ -152,7 +161,12 @@ export function AccountProfileSection({
         </CardHeader>
         <CardContent>
           <dl className="divide-y">
-            <Row label="Sign-in email" value={user?.email} managed="hr" />
+            <Row
+              label="Sign-in email"
+              value={user?.email}
+              managed="hr"
+              copy={user?.email ? { text: user.email, label: "sign-in email" } : undefined}
+            />
             <Row label="Role" value={user?.role ? statusLabel(user.role) : null} managed="hr" />
             <Row label="Workspace" value={tenant?.name} managed="hr" />
           </dl>

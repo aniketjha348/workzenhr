@@ -112,6 +112,8 @@ describe("Employee profile — privacy masking", () => {
 
     expect(await screen.findByText("••••••••10")).not.toBeNull();
     expect(screen.queryByText(/98765/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy email" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Copy employee code" })).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Reveal phone number" }));
     expect(screen.getByText("+91 98765 43210")).not.toBeNull();

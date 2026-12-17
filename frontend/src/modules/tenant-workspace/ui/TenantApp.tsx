@@ -4,7 +4,8 @@
 // Collapsible sidebar (permission + feature-flag filtered), topbar with page
 // context, search, notification center, profile menu. Content is switched by
 // route segments.
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { PanelLeftClose, PanelLeftOpen, Menu, HelpCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link, useRoute } from "@/components/layout/router.client";
@@ -12,6 +13,7 @@ import { Container } from "@/components/layout/Container";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { PageLoading, type PageLoadingVariant } from "@/components/shared/PageLoading";
+import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { APP_NAME } from "@/config/app";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -76,6 +78,10 @@ export default function TenantApp() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  const queryClient = useQueryClient();
+  const refreshActive = useCallback(async () => {
+    await queryClient.refetchQueries({ type: "active" });
+  }, [queryClient]);
 
   const permissions = session?.permissions ?? EMPTY_PERMISSIONS;
   const features = session?.tenant.features ?? EMPTY_FEATURES;
@@ -221,7 +227,9 @@ export default function TenantApp() {
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
             </div>
             {/* pb below lg leaves room for the fixed mobile tab bar (#60). */}
-            <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
+            <PullToRefresh onRefresh={refreshActive}>
+              <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
+            </PullToRefresh>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span className="truncate">

@@ -24,7 +24,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ExportButton } from "@/components/export/export-button";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Segmented } from "@/components/shared/SegmentedTabs";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -32,6 +34,7 @@ import { useOrgChart } from "@/modules/employees/services/employee-queries";
 import { navigate } from "@/components/layout/router.client";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { cn } from "@/shared/utils/cn";
+import type { ExportColumn } from "@/lib/export/export-service";
 import { CardSkeletonGrid } from "./organization-bits";
 import type { ChartNode } from "./organization-types";
 
@@ -116,6 +119,21 @@ export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean })
     for (const list of kids.values()) list.sort(byName);
     return { roots: topLevel, childrenMap: kids, byId };
   }, [nodes]);
+
+  const directoryExportColumns = useMemo<ExportColumn<ChartNode>[]>(
+    () => [
+      { key: "name", label: "Name" },
+      { key: "employeeCode", label: "Code" },
+      { key: "designationTitle", label: "Designation" },
+      { key: "departmentName", label: "Department" },
+      {
+        key: "managerId",
+        label: "Reports to",
+        format: (_value, row) => (row.managerId ? byId.get(row.managerId)?.name ?? "" : ""),
+      },
+    ],
+    [byId],
+  );
 
   // Render-phase seed guarded by the focused id (same pattern as dialog
   // re-seed): only fills an empty search so it never overwrites typing.
@@ -261,6 +279,16 @@ export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean })
                 Collapse all
               </Button>
             </>
+          )}
+          {view === "directory" && directoryRows.length > 0 && (
+            <ExportButton
+              rows={directoryRows}
+              expectedTotal={directoryRows.length}
+              columns={directoryExportColumns}
+              filename="employee-directory"
+              formats={["csv", "excel"]}
+              label="Export"
+            />
           )}
         </div>
       </div>
@@ -469,9 +497,12 @@ function NodeDetails({
       </PopoverTrigger>
       <PopoverContent align="center" className="w-64 p-3 text-left">
         <p className="text-sm font-semibold">{node.name}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {node.employeeCode}
-          {node.designationTitle ? ` · ${node.designationTitle}` : ""}
+        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            {node.employeeCode}
+            <CopyButton text={node.employeeCode} label="employee code" />
+          </span>
+          {node.designationTitle ? <span>· {node.designationTitle}</span> : null}
         </p>
         <dl className="mt-3 space-y-1.5 text-xs">
           {node.departmentName && (

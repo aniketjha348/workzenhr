@@ -14,6 +14,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { RevealValue } from "@/components/shared/RevealValue";
 import { downloadEmployeeDocument } from "@/modules/employees/services/employee-api";
 import { fmtDate, fmtDateTime, statusLabel } from "@/shared/utils/format";
@@ -80,7 +81,16 @@ export function ProfileTab({ employee, canWrite }: { employee: EmployeeDTO; canW
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Personal</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <dl>
-              <DefRow label="Email">{employee.email ?? "—"}</DefRow>
+              <DefRow label="Email">
+                {employee.email ? (
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span className="break-all">{employee.email}</span>
+                    <CopyButton text={employee.email} label="email" />
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </DefRow>
               <DefRow label="Phone">
                 <RevealValue value={employee.phone} label="phone number" />
               </DefRow>
