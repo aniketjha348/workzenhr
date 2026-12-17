@@ -223,7 +223,7 @@ function Router() {
   // ---- Tenant workspace (#/app/*) ----
   if (root === "app") {
     if (!me?.tenant) return <Redirect to="/login" />;
-    if (!me.tenant.user.emailVerified) {
+    if (me.tenant.user.emailVerified === false) {
       return (
         <Suspense fallback={<Splash />}>
           <VerifyEmailPage token="" email={me.tenant.user.email} verified={false} />
@@ -268,7 +268,7 @@ function Router() {
         <VerifyEmailPage
           token={route.query.token ?? ""}
           email={me?.tenant?.user.email}
-          verified={me?.tenant?.user.emailVerified ?? false}
+          verified={me?.tenant?.user.emailVerified !== false}
         />
       </Suspense>
     );
