@@ -51,11 +51,17 @@ them. After a manual change in AWS, run `./infra/ecs/refresh-task-defs.sh`
 (needs AWS credentials) to update them. See section "Task-definition
 snapshots" in the audit notes of the linked issues.
 
-## OIDC migration (planned, #18)
+## OIDC migration (repo side ready, #18)
 
-The deploy currently authenticates with static IAM-user keys. The target is a
-per-repo IAM role trusted via the GitHub OIDC provider
-(`token.actions.githubusercontent.com`, subject
-`repo:aniketjha348/workzenhr:ref:refs/heads/main`), removing the stored keys.
-The role and provider must exist in AWS before the workflow can switch
-(`configure-aws-credentials` accepts `role-to-assume` instead of keys).
+The deploy authenticates with static IAM-user keys unless the
+`AWS_ROLE_ARN` secret is set - then `deploy.yml` assumes that role via GitHub
+OIDC instead (no stored keys). Remaining AWS-console steps (need credentials
+with IAM write access):
+
+1. Create the OIDC provider `token.actions.githubusercontent.com`
+   (audience `sts.amazonaws.com`) if absent.
+2. Create role `workzenhr-github-deploy-oidc` with the trust policy in
+   `iam/github-oidc-role-trust.json` and the permissions in
+   `iam/github-deploy-policy.json`.
+3. Set the `AWS_ROLE_ARN` repo secret to the role ARN; delete the static
+   `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` secrets once a deploy passes.
