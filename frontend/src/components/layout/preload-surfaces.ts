@@ -18,6 +18,7 @@ export type LazySurfaceKey =
   | "tenantLogin"
   | "forgotPassword"
   | "resetPassword"
+  | "verifyEmail"
   | "signup"
   | "platformLogin"
   | "platformApp"
