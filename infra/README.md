@@ -32,12 +32,14 @@ deploy/
 2. **Manual:** run `deploy/deploy-ecs.sh <tag>` with AWS credentials configured
    locally - the exact same script, so the two paths cannot drift (#27).
 
-CI authenticates with GitHub OIDC only (#18): `deploy.yml` assumes the repo
-scoped IAM role in the `AWS_ROLE_ARN` secret (trust policy
+CI authenticates with GitHub OIDC (#18): when `AWS_ROLE_ARN` is set,
+`deploy.yml` assumes the repo-scoped IAM role (trust policy
 `iam/github-oidc-role-trust.json`, least-privilege permissions
-`iam/github-deploy-policy.json`). The static deploy-user keys were removed
-from the workflow; a missing `AWS_ROLE_ARN` fails the deploy before anything
-runs. Never commit root credentials or any secret values to this repo.
+`iam/github-deploy-policy.json`) and ignores any static keys. Until that role
+is provisioned, the existing `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`
+secrets act as a transitional fallback with a workflow warning; if neither
+credential path is configured the deploy fails before anything runs. Never
+commit root credentials or any secret values to this repo.
 
 `deploy.yml` also has a release gate (#17): automatic deploys only run when
 the deployed commit belongs to a merged pull request into `main`, and the job
@@ -59,8 +61,9 @@ snapshots" in the audit notes of the linked issues.
 
 ## OIDC deploy role (#18)
 
-`deploy.yml` assumes `AWS_ROLE_ARN` via GitHub OIDC; static IAM-user keys are
-gone. One command creates/updates the OIDC provider, the repo-scoped role
+`deploy.yml` prefers `AWS_ROLE_ARN` via GitHub OIDC and only falls back to the
+existing static keys (with a warning) while the role is not yet provisioned.
+One command creates/updates the OIDC provider, the repo-scoped role
 (`workzenhr-github-deploy-oidc`) and its inline least-privilege policy
 (ECS `UpdateService`/`DescribeServices` scoped to the two services, region
 condition on the wildcard task-definition statement, ECR/PassRole scoped):
