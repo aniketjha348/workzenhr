@@ -20,6 +20,8 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { BulkActionBar, bulkOutcomeMessage, runBulk } from "@/components/shared/BulkActionBar";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +42,7 @@ export function CorrectionsTab() {
   const [page, setPage] = useState(1);
   const [requestOpen, setRequestOpen] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const { data, error, isLoading, isError, refetch } = useQuery({
     queryKey: ["att", "corrections", status, page],
@@ -85,6 +88,40 @@ export function CorrectionsTab() {
   const rows = data?.rows ?? [];
   const pending = rows.filter((c) => c.status === "PENDING");
   const reviewed = rows.filter((c) => c.status !== "PENDING");
+  const selectedPending = pending.filter((c) => selected.has(c.id));
+  const allPendingSelected = pending.length > 0 && selectedPending.length === pending.length;
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // Bulk decisions run per request (each has its own chain), then report
+  // per-row outcomes - one failure never blocks the rest (#47).
+  const bulkReview = useMutation({
+    mutationFn: async (action: "approve" | "reject") => {
+      const outcome = await runBulk(
+        selectedPending,
+        (c) =>
+          api.patch<AttendanceCorrectionDTO>(`/api/v1/tenant/attendance/corrections/${c.id}`, {
+            action,
+            note: notes[c.id]?.trim() || undefined,
+          }),
+        (c) => c.employeeName
+      );
+      return { action, outcome };
+    },
+    onSuccess: ({ action, outcome }) => {
+      const message = bulkOutcomeMessage(action === "approve" ? "approved" : "rejected", outcome);
+      if (outcome.failed.length) toast.warning(message);
+      else toast.success(message);
+      setSelected(new Set());
+      qc.invalidateQueries({ queryKey: ["att"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
 
   return (
     <div className="space-y-4">
@@ -101,6 +138,28 @@ export function CorrectionsTab() {
         />
         <Button onClick={() => setRequestOpen(true)}>Request correction</Button>
       </div>
+
+      {canApprove && pending.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={allPendingSelected}
+              aria-label="Select all pending corrections on this page"
+              onCheckedChange={() =>
+                setSelected(
+                  allPendingSelected ? new Set() : new Set(pending.map((c) => c.id))
+                )
+              }
+            />
+            Select all pending
+          </label>
+          {selectedPending.length > 0 && (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {selectedPending.length} selected
+            </span>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">
@@ -129,6 +188,13 @@ export function CorrectionsTab() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
+                    {c.status === "PENDING" && canApprove && (
+                      <Checkbox
+                        checked={selected.has(c.id)}
+                        aria-label={`Select correction for ${c.employeeName}`}
+                        onCheckedChange={() => toggleSelected(c.id)}
+                      />
+                    )}
                     <UserAvatar name={c.employeeName} />
                     <div>
                       <p className="text-sm font-medium">{c.employeeName}</p>
@@ -210,6 +276,29 @@ export function CorrectionsTab() {
           )}
         </>
       )}
+
+      <BulkActionBar
+        count={selectedPending.length}
+        onClear={() => setSelected(new Set())}
+        label="corrections selected"
+      >
+        <MutButton
+          size="sm"
+          loading={bulkReview.isPending && bulkReview.variables === "approve"}
+          disabled={bulkReview.isPending}
+          onClick={() => bulkReview.mutate("approve")}
+        >
+          <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Approve selected
+        </MutButton>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={bulkReview.isPending}
+          onClick={() => bulkReview.mutate("reject")}
+        >
+          <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Reject selected
+        </Button>
+      </BulkActionBar>
 
       <CorrectionDialog open={requestOpen} onOpenChange={setRequestOpen} record={null} />
     </div>

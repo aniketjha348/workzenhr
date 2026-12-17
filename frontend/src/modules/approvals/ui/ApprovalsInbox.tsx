@@ -1,8 +1,9 @@
 "use client";
 
-// WorkZen HR — approval inbox list: requests waiting on the signed-in user.
+// WorkZen HR - approval inbox list: requests waiting on the signed-in user.
 // Leave requests can be decided right here (the leave route owns finalisation
 // and chain advancement); other modules deep-link to their own queue.
+// Bulk decisions (#47) run per row and report partial failures.
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, UserRound } from "lucide-react";
@@ -11,17 +12,31 @@ import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { BulkActionBar, bulkOutcomeMessage, runBulk } from "@/components/shared/BulkActionBar";
 import type { InboxRow } from "../types";
 
 export function InboxList({ rows }: { rows: InboxRow[] }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<{ row: InboxRow; action: "approve" | "reject" } | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<"approve" | "reject" | null>(null);
 
   if (!rows.length) {
     return <EmptyState title="No approvals waiting" description="Requests routed to you appear here." />;
   }
+
+  const leaveRows = rows.filter((row) => row.entityType === "LEAVE_REQUEST");
+  const selectedLeave = leaveRows.filter((row) => selected.has(row.id));
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   async function decide() {
     if (!pending) return;
@@ -30,7 +45,7 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
       const result = await api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${row.entityId}`, { action });
       toast.success(
         result?.pendingApproval
-          ? "Approval recorded — moved to the next level."
+          ? "Approval recorded - moved to the next level."
           : action === "approve"
             ? "Approved."
             : "Rejected."
@@ -41,11 +56,38 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
     }
   }
 
+  async function bulkDecide(action: "approve" | "reject") {
+    setBulkBusy(action);
+    try {
+      const outcome = await runBulk(
+        selectedLeave,
+        (row) =>
+          api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${row.entityId}`, { action }),
+        (row) => row.title
+      );
+      const message = bulkOutcomeMessage(action === "approve" ? "approved" : "rejected", outcome);
+      if (outcome.failed.length) toast.warning(message);
+      else toast.success(message);
+      setSelected(new Set());
+      await queryClient.invalidateQueries({ queryKey: ["approvals-inbox"] });
+    } finally {
+      setBulkBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-2">
       {rows.map((row) => (
         <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
           <div className="flex min-w-0 items-start gap-3">
+            {row.entityType === "LEAVE_REQUEST" && (
+              <Checkbox
+                checked={selected.has(row.id)}
+                aria-label={`Select ${row.title}`}
+                onCheckedChange={() => toggleSelected(row.id)}
+                className="mt-0.5"
+              />
+            )}
             <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{row.title}</p>
@@ -67,6 +109,22 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
           </div>
         </div>
       ))}
+
+      {leaveRows.length > 0 && (
+        <BulkActionBar
+          count={selectedLeave.length}
+          onClear={() => setSelected(new Set())}
+          label="leave requests selected"
+        >
+          <Button size="sm" disabled={bulkBusy !== null} onClick={() => void bulkDecide("approve")}>
+            Approve selected
+          </Button>
+          <Button size="sm" variant="outline" disabled={bulkBusy !== null} onClick={() => void bulkDecide("reject")}>
+            Reject selected
+          </Button>
+        </BulkActionBar>
+      )}
+
       <ConfirmDialog
         open={Boolean(pending)}
         onOpenChange={(open) => !open && setPending(null)}
