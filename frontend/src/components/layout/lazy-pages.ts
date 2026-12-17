@@ -43,6 +43,7 @@ export { loadMarketingCareers, loadMarketingDemo } from "./marketing-subpages";
 export const loadTenantLogin = memoized(() => import("@/modules/auth/ui/LoginPage"));
 export const loadForgotPassword = memoized(() => import("@/modules/auth/ui/ForgotPasswordPage"));
 export const loadResetPassword = memoized(() => import("@/modules/auth/ui/ResetPasswordPage"));
+export const loadVerifyEmail = memoized(() => import("@/modules/auth/ui/VerifyEmailPage"));
 export const loadSignup = memoized(() => import("@/modules/auth/ui/SignupPage"));
 export const loadPlatformLogin = memoized(() => import("@/modules/auth/ui/PlatformLoginPage"));
 export const loadPlatformApp = memoized(() => import("@/modules/platform-admin/ui/PlatformApp"));
@@ -55,6 +56,7 @@ const surfaceLoaders: Record<LazySurfaceKey, () => Promise<unknown>> = {
   tenantLogin: loadTenantLogin,
   forgotPassword: loadForgotPassword,
   resetPassword: loadResetPassword,
+  verifyEmail: loadVerifyEmail,
   signup: loadSignup,
   platformLogin: loadPlatformLogin,
   platformApp: loadPlatformApp,
