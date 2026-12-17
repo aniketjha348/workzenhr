@@ -30,6 +30,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { brandOnLight } from "@/shared/utils/brand-color";
 import { cn } from "@/shared/utils/cn";
 import { PAGE_LOADERS, preloadPage } from "@/modules/tenant-workspace/ui/page-loaders";
+import { MobileTabBar } from "@/modules/tenant-workspace/ui/MobileTabBar";
 
 // Per-view lazy loading (ported from WorkZenHR web): the shell stays eager
 // (sidebar/topbar/bell) but each workspace page loads on first navigation,
@@ -218,7 +219,8 @@ export default function TenantApp() {
             <div className="sr-only" aria-live="polite" aria-atomic="true">
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
             </div>
-            <Container className="space-y-5 py-4 sm:py-6 lg:py-7">{content}</Container>
+            {/* pb below lg leaves room for the fixed mobile tab bar (#60). */}
+            <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span className="truncate">
@@ -235,6 +237,14 @@ export default function TenantApp() {
           <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
+      <MobileTabBar
+        path={effectivePath}
+        permissions={permissions}
+        features={features}
+        planModules={planModules}
+        onOpenMore={() => setMobileOpen(true)}
+        moreOpen={mobileOpen}
+      />
       <CommandPalette />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-md">
