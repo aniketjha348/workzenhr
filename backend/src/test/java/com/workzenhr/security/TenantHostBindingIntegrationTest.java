@@ -84,6 +84,10 @@ class TenantHostBindingIntegrationTest {
     @BeforeEach
     void seedRegistryUsersAndSessions() {
         jdbc.update("delete from asset");
+        jdbc.update("delete from subscription_snapshots where tenant_id in (?, ?, ?)",
+                ACME_ID, BETA_ID, SUSPENDED_ID);
+        jdbc.update("delete from subscriptions where tenant_id in (?, ?, ?)",
+                ACME_ID, BETA_ID, SUSPENDED_ID);
         jdbc.update("delete from session");
         jdbc.update("delete from tenant_user");
         jdbc.update("delete from platform_user where id = 'p-admin'");
@@ -92,6 +96,8 @@ class TenantHostBindingIntegrationTest {
         tenant(ACME_ID, "Acme", "acme", "ACTIVE");
         tenant(BETA_ID, "Beta", "beta", "ACTIVE");
         tenant(SUSPENDED_ID, "Suspended Co", "suspended", "SUSPENDED");
+        seedEntitlement(ACME_ID);
+        seedEntitlement(BETA_ID);
 
         tenantUser("u-acme", ACME_ID, "owner@acme.test");
         tenantUser("u-beta", BETA_ID, "owner@beta.test");
@@ -310,6 +316,42 @@ class TenantHostBindingIntegrationTest {
             request.setServerName(host);
             return request;
         });
+    }
+
+    private static final String TEST_PLAN_ID = "it-plan-all-modules";
+
+    private void seedEntitlement(String tenantId) {
+        jdbc.update("""
+                insert into plans (
+                    id, annual_policy, created_at, description, features, included_seats,
+                    is_active, is_popular, key, max_employees, max_seats, modules, name,
+                    per_seat_monthly_paise, per_seat_yearly_paise, price_monthly, price_yearly,
+                    pricing_model, sort_order, tiers_json, updated_at, version
+                ) values (
+                    ?, 'STANDARD', now(), 'Integration test plan', '[]', 100,
+                    true, false, 'integration-all-modules', 1000, 100, ?,
+                    'Integration test plan', 0, 0, 0, 0,
+                    'FLAT', 999, '[]', now(), 1
+                )
+                on conflict (id) do nothing
+                """,
+                TEST_PLAN_ID,
+                "[\"attendance\",\"leave\",\"payroll\",\"recruitment\",\"performance\",\"documents\",\"reports\"]");
+
+        jdbc.update("""
+                insert into subscriptions (
+                    id, billing_cycle, cancelled_at, created_at, current_period_end,
+                    plan_id, seats, started_at, status, tenant_id, trial_ends_at, updated_at
+                ) values (?, 'MONTHLY', null, now(), now() + interval '365 days',
+                          ?, 100, now(), 'ACTIVE', ?, null, now())
+                on conflict (tenant_id) do update
+                    set plan_id = excluded.plan_id,
+                        status = excluded.status,
+                        current_period_end = excluded.current_period_end,
+                        cancelled_at = null,
+                        updated_at = now()
+                """,
+                "it-sub-" + tenantId, TEST_PLAN_ID, tenantId);
     }
 
     private void tenant(String id, String name, String slug, String status) {
