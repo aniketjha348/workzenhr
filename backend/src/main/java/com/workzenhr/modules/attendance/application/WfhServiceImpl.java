@@ -14,6 +14,7 @@ import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
 import com.workzenhr.platform.tenant.EmployeeLeaveOverlapPort;
 import com.workzenhr.platform.tenant.EmployeeNotification;
 import com.workzenhr.platform.tenant.EmployeeNotificationPort;
+import com.workzenhr.platform.tenant.EmployeeWfhRequestLockPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
 import com.workzenhr.platform.tenant.TenantProfile;
 import com.workzenhr.platform.tenant.TenantProfilePort;
@@ -67,6 +68,7 @@ public class WfhServiceImpl implements WfhService {
     private final WfhPolicyRepository policyRepository;
     private final HolidayRepository holidayRepository;
     private final Clock clock;
+    private final ObjectProvider<EmployeeWfhRequestLockPort> employeeWfhLockProvider;
     private final ObjectProvider<ApprovalChainPort> chainProvider;
     private final ObjectProvider<EmployeeDirectoryPort> directoryProvider;
     private final ObjectProvider<EmployeeLeaveOverlapPort> leaveOverlapProvider;
@@ -79,6 +81,7 @@ public class WfhServiceImpl implements WfhService {
                           WfhPolicyRepository policyRepository,
                           HolidayRepository holidayRepository,
                           Clock clock,
+                          ObjectProvider<EmployeeWfhRequestLockPort> employeeWfhLockProvider,
                           ObjectProvider<ApprovalChainPort> chainProvider,
                           ObjectProvider<EmployeeDirectoryPort> directoryProvider,
                           ObjectProvider<EmployeeLeaveOverlapPort> leaveOverlapProvider,
@@ -89,6 +92,7 @@ public class WfhServiceImpl implements WfhService {
         this.policyRepository = policyRepository;
         this.holidayRepository = holidayRepository;
         this.clock = clock;
+        this.employeeWfhLockProvider = employeeWfhLockProvider;
         this.chainProvider = chainProvider;
         this.directoryProvider = directoryProvider;
         this.leaveOverlapProvider = leaveOverlapProvider;
@@ -102,6 +106,7 @@ public class WfhServiceImpl implements WfhService {
                           WfhPolicyRepository policyRepository,
                           HolidayRepository holidayRepository,
                           Clock clock,
+                          EmployeeWfhRequestLockPort employeeWfhLockPort,
                           ApprovalChainPort chainPort,
                           EmployeeDirectoryPort directory,
                           EmployeeLeaveOverlapPort leaveOverlap,
@@ -109,7 +114,7 @@ public class WfhServiceImpl implements WfhService {
                           EmployeeNotificationPort notificationPort,
                           TenantProfilePort tenantProfilePort) {
         this(requestRepository, policyRepository, holidayRepository, clock,
-                provider(chainPort), provider(directory), provider(leaveOverlap),
+                provider(employeeWfhLockPort), provider(chainPort), provider(directory), provider(leaveOverlap),
                 provider(auditPort), provider(notificationPort), provider(tenantProfilePort));
     }
 
@@ -247,17 +252,23 @@ public class WfhServiceImpl implements WfhService {
             throw new BusinessException("Work from home cannot exceed "
                     + policy.getMaxDaysPerRequest() + " day(s) per request.");
         }
-        BigDecimal monthTotal = monthlyUsedDays(tenantId, employeeId, start).add(days);
-        if (monthTotal.compareTo(BigDecimal.valueOf(policy.getMaxDaysPerMonth())) > 0) {
-            throw new BusinessException("Work from home cannot exceed "
-                    + policy.getMaxDaysPerMonth() + " day(s) per month.");
+        // Serialize all WFH reservations for this employee while calculating
+        // monthly usage and saving the new request. The lock is tenant-scoped
+        // and held until this @Transactional method commits or rolls back.
+        EmployeeWfhRequestLockPort lockPort = port(employeeWfhLockProvider);
+        if (lockPort == null || !lockPort.lockEmployeeForWfhRequest(tenantId, employeeId)) {
+            throw new BusinessException(ErrorCodes.NOT_FOUND, 404,
+                    "Your employee profile could not be found.");
         }
+
         List<WfhRequest> overlapping = requestRepository
                 .findByTenantIdAndEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
                         tenantId, employeeId, List.of(WfhStatus.PENDING, WfhStatus.APPROVED), end, start);
         if (!overlapping.isEmpty()) {
             throw new BusinessException("You already have a work from home request for these dates.");
         }
+        enforceMonthlyCap(tenantId, employeeId, start, end, halfDay, days,
+                policy.getMaxDaysPerMonth(), holidays, weeklyOff);
         EmployeeLeaveOverlapPort leaveOverlap = port(leaveOverlapProvider);
         if (leaveOverlap != null && leaveOverlap.hasActiveLeave(tenantId, employeeId, start, end)) {
             throw new BusinessException("You already have leave that overlaps these dates.");
@@ -453,19 +464,94 @@ public class WfhServiceImpl implements WfhService {
                 || permissions.contains(APPROVE_PERMISSION);
     }
 
-    private BigDecimal monthlyUsedDays(String tenantId, String employeeId, LocalDate dayInMonth) {
-        YearMonth month = YearMonth.from(dayInMonth);
-        List<WfhRequest> existing = requestRepository
-                .findByTenantIdAndEmployeeIdAndStatusInAndStartDateBetween(
-                        tenantId, employeeId, List.of(WfhStatus.PENDING, WfhStatus.APPROVED),
-                        month.atDay(1), month.atEndOfMonth());
-        BigDecimal total = BigDecimal.ZERO;
-        for (WfhRequest row : existing) {
-            if (row.getDays() != null) {
-                total = total.add(row.getDays());
+    /**
+     * Apply the monthly cap to every calendar month touched by the new request.
+     * Existing pending/approved requests are selected by date-range overlap,
+     * then their stored working-day total is apportioned across the months by
+     * the working days that fall in each month.
+     */
+    private void enforceMonthlyCap(String tenantId, String employeeId,
+                                   LocalDate start, LocalDate end, boolean halfDay,
+                                   BigDecimal requestDays, int maxDaysPerMonth,
+                                   Set<LocalDate> requestHolidays, Set<Integer> weeklyOff) {
+        BigDecimal limit = BigDecimal.valueOf(maxDaysPerMonth);
+        YearMonth month = YearMonth.from(start);
+        YearMonth lastMonth = YearMonth.from(end);
+        while (!month.isAfter(lastMonth)) {
+            LocalDate monthStart = month.atDay(1);
+            LocalDate monthEnd = month.atEndOfMonth();
+            LocalDate segmentStart = start.isAfter(monthStart) ? start : monthStart;
+            LocalDate segmentEnd = end.isBefore(monthEnd) ? end : monthEnd;
+
+            BigDecimal requestedInMonth = halfDay
+                    ? requestDays
+                    : BigDecimal.valueOf(countWorkingDays(
+                            segmentStart, segmentEnd, requestHolidays, weeklyOff));
+            if (requestedInMonth.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal usedInMonth = monthlyUsedDays(tenantId, employeeId, month, weeklyOff);
+                if (usedInMonth.add(requestedInMonth).compareTo(limit) > 0) {
+                    throw new BusinessException("Work from home cannot exceed "
+                            + maxDaysPerMonth + " day(s) per month.");
+                }
             }
+            month = month.plusMonths(1);
+        }
+    }
+
+    /**
+     * Includes existing requests that overlap any day in the month, even when
+     * they started in the previous month. Cross-month requests are allocated
+     * proportionally using the stored total days and working-day distribution.
+     */
+    private BigDecimal monthlyUsedDays(String tenantId, String employeeId,
+                                       YearMonth month, Set<Integer> weeklyOff) {
+        List<WfhRequest> existing = requestRepository
+                .findByTenantIdAndEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        tenantId, employeeId, List.of(WfhStatus.PENDING, WfhStatus.APPROVED),
+                        month.atEndOfMonth(), month.atDay(1));
+        BigDecimal total = BigDecimal.ZERO;
+        if (existing == null) {
+            return total;
+        }
+        for (WfhRequest row : existing) {
+            total = total.add(allocatedDaysInMonth(tenantId, row, month, weeklyOff));
         }
         return total;
+    }
+
+    private BigDecimal allocatedDaysInMonth(String tenantId, WfhRequest request,
+                                            YearMonth month, Set<Integer> weeklyOff) {
+        if (request == null || request.getDays() == null
+                || request.getStartDate() == null || request.getEndDate() == null) {
+            return BigDecimal.ZERO;
+        }
+        if (request.isHalfDay()) {
+            return YearMonth.from(request.getStartDate()).equals(month)
+                    ? request.getDays() : BigDecimal.ZERO;
+        }
+
+        LocalDate fullStart = request.getStartDate();
+        LocalDate fullEnd = request.getEndDate();
+        LocalDate monthStart = month.atDay(1);
+        LocalDate monthEnd = month.atEndOfMonth();
+        LocalDate segmentStart = fullStart.isAfter(monthStart) ? fullStart : monthStart;
+        LocalDate segmentEnd = fullEnd.isBefore(monthEnd) ? fullEnd : monthEnd;
+        if (segmentEnd.isBefore(segmentStart)) {
+            return BigDecimal.ZERO;
+        }
+
+        Set<LocalDate> holidays = holidaysInRange(tenantId, fullStart, fullEnd);
+        long totalWorkingDays = countWorkingDays(fullStart, fullEnd, holidays, weeklyOff);
+        if (totalWorkingDays <= 0) {
+            return BigDecimal.ZERO;
+        }
+        long workingDaysInMonth = countWorkingDays(segmentStart, segmentEnd, holidays, weeklyOff);
+        if (workingDaysInMonth <= 0) {
+            return BigDecimal.ZERO;
+        }
+        return request.getDays()
+                .multiply(BigDecimal.valueOf(workingDaysInMonth))
+                .divide(BigDecimal.valueOf(totalWorkingDays), java.math.MathContext.DECIMAL128);
     }
 
     private Set<LocalDate> holidaysInRange(String tenantId, LocalDate start, LocalDate end) {

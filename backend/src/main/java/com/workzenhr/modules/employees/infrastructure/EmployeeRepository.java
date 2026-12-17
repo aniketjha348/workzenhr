@@ -1,9 +1,11 @@
 package com.workzenhr.modules.employees.infrastructure;
 
 import com.workzenhr.modules.employees.domain.Employee;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,17 @@ import java.util.Optional;
 public interface EmployeeRepository extends JpaRepository<Employee, String> {
 
     Optional<Employee> findByIdAndTenantIdAndDeletedAtIsNull(String id, String tenantId);
+
+    /**
+     * Pessimistic row lock for employee-owned allowance reservations. This
+     * serializes concurrent WFH submissions for the same tenant employee.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Employee e where e.id = :employeeId and e.tenantId = :tenantId "
+            + "and e.deletedAt is null")
+    Optional<Employee> lockForWfhRequest(
+            @Param("tenantId") String tenantId,
+            @Param("employeeId") String employeeId);
 
     /** Directory port batch lookup: live rows of one tenant only. */
     List<Employee> findByIdInAndTenantIdAndDeletedAtIsNull(Iterable<String> ids, String tenantId);
