@@ -722,6 +722,7 @@ class AuthServiceImplTest {
     @Test
     void resendVerificationNeverReturnsRawToken() {
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
+        user.setEmailVerified(false);
         when(currentUserProvider.currentTenantUser()).thenReturn(Optional.of(
                 new CurrentUser("u1", "t1", "a@corp.test", "A", "EMPLOYEE", "ACTIVE", null, false, List.of(), SessionScope.TENANT)));
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1")).thenReturn(Optional.of(user));
@@ -743,6 +744,7 @@ class AuthServiceImplTest {
 
     private TenantUser stubResendUser() {
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
+        user.setEmailVerified(false);
         when(currentUserProvider.currentTenantUser()).thenReturn(Optional.of(
                 new CurrentUser("u1", "t1", "a@corp.test", "A", "EMPLOYEE", "ACTIVE", null, false, List.of(), SessionScope.TENANT)));
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1")).thenReturn(Optional.of(user));
