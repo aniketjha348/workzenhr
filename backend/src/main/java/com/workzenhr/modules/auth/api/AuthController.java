@@ -4,24 +4,29 @@ import com.workzenhr.modules.auth.application.AuthAttemptContext;
 import com.workzenhr.modules.auth.application.AuthService;
 import com.workzenhr.modules.auth.application.ChangePasswordRequest;
 import com.workzenhr.modules.auth.application.ChangePasswordResponse;
+import com.workzenhr.modules.auth.application.EmailVerificationResponse;
+import com.workzenhr.modules.auth.application.ForgotPasswordRequest;
+import com.workzenhr.modules.auth.application.ForgotPasswordResponse;
 import com.workzenhr.modules.auth.application.IssuedTokenHolder;
 import com.workzenhr.modules.auth.application.LogoutRequest;
 import com.workzenhr.modules.auth.application.LogoutResponse;
 import com.workzenhr.modules.auth.application.MeResponse;
+import com.workzenhr.modules.auth.application.MfaConfirmRequest;
+import com.workzenhr.modules.auth.application.MfaDisableRequest;
+import com.workzenhr.modules.auth.application.MfaSetupResponse;
+import com.workzenhr.modules.auth.application.MfaStatusResponse;
 import com.workzenhr.modules.auth.application.PlatformLoginRequest;
 import com.workzenhr.modules.auth.application.PlatformSessionResponse;
+import com.workzenhr.modules.auth.application.ResetPasswordRequest;
+import com.workzenhr.modules.auth.application.ResetPasswordResponse;
 import com.workzenhr.modules.auth.application.SessionService;
 import com.workzenhr.modules.auth.application.SignupRequest;
 import com.workzenhr.modules.auth.application.SlugCheckRequest;
 import com.workzenhr.modules.auth.application.SlugCheckResponse;
 import com.workzenhr.modules.auth.application.TenantLoginRequest;
-import com.workzenhr.modules.auth.application.EmailVerificationResponse;
-import com.workzenhr.modules.auth.application.MfaConfirmRequest;
-import com.workzenhr.modules.auth.application.MfaDisableRequest;
-import com.workzenhr.modules.auth.application.MfaSetupResponse;
-import com.workzenhr.modules.auth.application.MfaStatusResponse;
 import com.workzenhr.modules.auth.application.TenantSessionResponse;
 import com.workzenhr.modules.auth.application.VerifyEmailRequest;
+import com.workzenhr.modules.auth.application.WorkspaceResponse;
 import com.workzenhr.modules.auth.application.WorkspaceResponse;
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.common.ApiResponse;
@@ -29,11 +34,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.function.Supplier;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -151,6 +158,30 @@ public class AuthController {
     @GetMapping("/me")
     public ApiResponse<MeResponse> me() {
         return ApiResponse.ok(sessionService.getMe());
+    }
+
+    /**
+     * POST /api/v1/auth/forgot-password — starts the self-service reset flow.
+     * Always 202 with the same neutral body (no account enumeration).
+     */
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ApiResponse<ForgotPasswordResponse> forgotPassword(
+            HttpServletRequest httpRequest,
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        return ApiResponse.ok(authService.forgotPassword(request, attemptContext(httpRequest)));
+    }
+
+    /**
+     * POST /api/v1/auth/reset-password — completes the flow with the emailed
+     * single-use token: sets the new password, clears lockout and revokes all
+     * sessions for the account.
+     */
+    @PostMapping("/reset-password")
+    public ApiResponse<ResetPasswordResponse> resetPassword(
+            HttpServletRequest httpRequest,
+            @Valid @RequestBody ResetPasswordRequest request) {
+        return ApiResponse.ok(authService.resetPassword(request, attemptContext(httpRequest)));
     }
 
     /** POST /api/v1/auth/slug-check — workspace slug availability probe. */

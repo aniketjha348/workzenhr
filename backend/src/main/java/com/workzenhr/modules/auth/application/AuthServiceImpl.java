@@ -11,6 +11,7 @@ import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.platform.tenant.MailPort;
 import com.workzenhr.platform.tenant.SignupPaymentPort;
+import com.workzenhr.platform.tenant.TenantAuditPort;
 import com.workzenhr.platform.tenant.TenantContext;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import com.workzenhr.platform.tenant.TenantProvisioningPort;
@@ -68,6 +69,7 @@ public class AuthServiceImpl implements AuthService {
     private final TenantLoginResolver tenantLoginResolver;
     private final MfaEnrollmentService mfaEnrollmentService;
     private final PasswordChangeService passwordChangeService;
+    private final PasswordResetService passwordResetService;
     private final TenantProvisioningPort tenantProvisioningPort;
     /** Encrypts TOTP shared secrets at rest when a key is configured (plain otherwise). */
     private final TotpSecretCipher totpSecretCipher;
@@ -141,6 +143,27 @@ public class AuthServiceImpl implements AuthService {
                 tenantSessionInfoService, mailPort, emailVerificationBaseUrl, tenantProvisioningPort, "");
     }
 
+    /** Back-compat wiring: no password-reset link base / audit port. */
+    AuthServiceImpl(TenantUserRepository tenantUserRepository,
+                    PlatformUserRepository platformUserRepository,
+                    TenantRoleRepository tenantRoleRepository,
+                    SessionRepository sessionRepository,
+                    PasswordHasher passwordHasher,
+                    SessionTokenFactory sessionTokenFactory,
+                    CurrentUserProvider currentUserProvider,
+                    SessionService sessionService,
+                    TotpService totpService,
+                    TenantSessionInfoService tenantSessionInfoService,
+                    MailPort mailPort,
+                    String emailVerificationBaseUrl,
+                    TenantProvisioningPort tenantProvisioningPort,
+                    String totpEncryptionKey) {
+        this(tenantUserRepository, platformUserRepository, tenantRoleRepository, sessionRepository,
+                passwordHasher, sessionTokenFactory, currentUserProvider, sessionService, totpService,
+                tenantSessionInfoService, mailPort, emailVerificationBaseUrl, tenantProvisioningPort,
+                totpEncryptionKey, "", "", null);
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     public AuthServiceImpl(TenantUserRepository tenantUserRepository,
                            PlatformUserRepository platformUserRepository,
@@ -155,7 +178,10 @@ public class AuthServiceImpl implements AuthService {
                            MailPort mailPort,
                            @org.springframework.beans.factory.annotation.Value("${workzenhr.mail.verification.base-url:}") String emailVerificationBaseUrl,
                            @org.springframework.lang.Nullable TenantProvisioningPort tenantProvisioningPort,
-                           @org.springframework.beans.factory.annotation.Value("${workzenhr.auth.totp-encryption-key:}") String totpEncryptionKey) {
+                           @org.springframework.beans.factory.annotation.Value("${workzenhr.auth.totp-encryption-key:}") String totpEncryptionKey,
+                           @org.springframework.beans.factory.annotation.Value("${workzenhr.mail.reset.base-url:}") String passwordResetBaseUrl,
+                           @org.springframework.beans.factory.annotation.Value("${workzenhr.tenant.admin-host:}") String tenantAdminHost,
+                           @org.springframework.lang.Nullable TenantAuditPort tenantAuditPort) {
         this.tenantUserRepository = tenantUserRepository;
         this.platformUserRepository = platformUserRepository;
         this.passwordHasher = passwordHasher;
@@ -170,7 +196,16 @@ public class AuthServiceImpl implements AuthService {
         this.mfaEnrollmentService = new MfaEnrollmentService(tenantUserRepository, platformUserRepository,
                 currentUserProvider, passwordHasher, this.totpService, this.totpSecretCipher);
         this.passwordChangeService = new PasswordChangeService(passwordHasher);
+        this.passwordResetService = new PasswordResetService(tenantUserRepository, platformUserRepository,
+                passwordHasher, mailPort, passwordResetBaseUrl, emailVerificationBaseUrl,
+                tenantAdminHost, this.authSessionIssuer, tenantAuditPort);
         this.tenantProvisioningPort = tenantProvisioningPort;
+    }
+
+    /** Optional per-email password-reset throttle (null in minimal/test wiring). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPasswordResetRateLimiter(LoginRateLimiter loginRateLimiter) {
+        this.passwordResetService.setRateLimiter(loginRateLimiter);
     }
 
     /** Optional billing-side signup checkout port (absent = order creation unavailable). */
@@ -431,6 +466,16 @@ public class AuthServiceImpl implements AuthService {
         }
 
         throw new BusinessException(ErrorCodes.UNAUTHORIZED, 401, "Please sign in to continue.");
+    }
+
+    @Override
+    public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request, AuthAttemptContext context) {
+        return passwordResetService.requestReset(request, context);
+    }
+
+    @Override
+    public ResetPasswordResponse resetPassword(ResetPasswordRequest request, AuthAttemptContext context) {
+        return passwordResetService.confirmReset(request, context);
     }
 
     @Override

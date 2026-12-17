@@ -42,6 +42,22 @@ public interface AuthService {
      */
     ChangePasswordResponse changePassword(ChangePasswordRequest request);
 
+    /**
+     * Self-service password reset request. Always answers with the same
+     * neutral acknowledgement (no account enumeration); when a live ACTIVE
+     * account matches, a single-use hashed token with a 30-minute TTL is
+     * stored and the reset link is delivered through the mail port.
+     */
+    ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request, AuthAttemptContext context);
+
+    /**
+     * Completes a self-service password reset: validates the single-use token
+     * (hash, expiry, tenant scope), enforces password strength, replaces the
+     * password hash, clears lockout state, revokes all sessions and records an
+     * audit event.
+     */
+    ResetPasswordResponse resetPassword(ResetPasswordRequest request, AuthAttemptContext context);
+
     /** Workspace slug availability probe (normalized server-side). */
     SlugCheckResponse checkSlugAvailability(SlugCheckRequest request);
 

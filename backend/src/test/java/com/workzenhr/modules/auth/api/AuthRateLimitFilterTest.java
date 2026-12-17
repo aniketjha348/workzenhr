@@ -109,4 +109,22 @@ class AuthRateLimitFilterTest {
         verify(limiter, times(1)).tryAcquire(captor.capture());
         assertThat(captor.getValue()).isEqualTo("unknown|demo.example.com|" + LOGIN_URI);
     }
+
+    @Test
+    void passwordResetEndpointsAreThrottled() throws Exception {
+        for (String path : new String[]{
+                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"}) {
+            LoginRateLimiter limiter = allowingLimiter();
+            AuthRateLimitFilter filter = new AuthRateLimitFilter(limiter);
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+            request.setRemoteAddr("203.0.113.7");
+            request.setServerName("demo.example.com");
+
+            filter.doFilter(request, new MockHttpServletResponse(), countingChain);
+
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(limiter, times(1)).tryAcquire(captor.capture());
+            assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|" + path);
+        }
+    }
 }

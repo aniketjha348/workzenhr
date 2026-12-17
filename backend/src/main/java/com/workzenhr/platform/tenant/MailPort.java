@@ -24,6 +24,9 @@ public interface MailPort {
     /** Category for email-verification token deliveries (auth consumer). */
     String EMAIL_VERIFICATION = "EMAIL_VERIFICATION";
 
+    /** Category for self-service password-reset deliveries (auth consumer). */
+    String PASSWORD_RESET = "PASSWORD_RESET";
+
     /**
      * One outgoing message. {@code tenantId} is the server-resolved tenant
      * the message belongs to (nullable for platform-wide mail); {@code

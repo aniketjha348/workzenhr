@@ -42,6 +42,13 @@ public interface TenantUserRepository extends JpaRepository<TenantUser, String> 
     /** Email-verification confirm: live rows by the stored token hash (Wave AE). */
     Optional<TenantUser> findByEmailVerificationTokenHashAndDeletedAtIsNull(String tokenHash);
 
+    /** Password-reset confirm: live rows by the stored token hash (host-unbound request). */
+    Optional<TenantUser> findByPasswordResetTokenHashAndDeletedAtIsNull(String tokenHash);
+
+    /** Password-reset confirm on a tenant host: token hash scoped to the resolved tenant. */
+    Optional<TenantUser> findByTenantIdAndPasswordResetTokenHashAndDeletedAtIsNull(
+            String tenantId, String tokenHash);
+
     /** Seat usage for entitlement checks: live users of one tenant (Wave AE). */
     long countByTenantIdAndDeletedAtIsNull(String tenantId);
 

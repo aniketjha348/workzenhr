@@ -196,6 +196,11 @@ workzenhr:
     from-name: "${WORKZENHR_MAIL_FROM_NAME:}"
     verification:
       base-url: "${WORKZENHR_MAIL_VERIFICATION_BASE_URL:}"
+    reset:
+      # Optional base URL for password-reset links when the request host is
+      # not tenant-bound. Tenant-host requests use the resolved tenant host;
+      # platform requests use workzenhr.tenant.admin-host.
+      base-url: "${WORKZENHR_MAIL_RESET_BASE_URL:}"
     smtp:
       host: "${WORKZENHR_MAIL_SMTP_HOST:}"
       port: "${WORKZENHR_MAIL_SMTP_PORT:587}"

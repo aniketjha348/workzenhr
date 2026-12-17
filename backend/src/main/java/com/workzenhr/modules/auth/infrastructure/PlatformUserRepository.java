@@ -14,6 +14,9 @@ public interface PlatformUserRepository extends JpaRepository<PlatformUser, Stri
 
     Optional<PlatformUser> findByEmailAndDeletedAtIsNull(String email);
 
+    /** Password-reset confirm: live platform rows by the stored token hash. */
+    Optional<PlatformUser> findByPasswordResetTokenHashAndDeletedAtIsNull(String tokenHash);
+
     // --- Merged from platformadmin's repository at integration (2026-12-09):
     // PlatformUser ka ek hi owner hoga — auth (identity foundation).
     // platformadmin service impls is repository ko foundation dependency ki tarah use karenge.

@@ -42,6 +42,8 @@ export function useRoute(): RouteInfo {
         reports: "Reports",
         settings: "Settings",
         login: "Sign in",
+        "forgot-password": "Reset password",
+        "reset-password": "Reset password",
         signup: "Create workspace",
         careers: "Careers",
         demo: "Book a demo",

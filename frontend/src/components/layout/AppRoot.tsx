@@ -19,9 +19,11 @@ import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { AppErrorBoundary } from "@/components/shared/ErrorPages";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import {
+  loadForgotPassword,
   loadMarketingApp,
   loadPlatformApp,
   loadPlatformLogin,
+  loadResetPassword,
   loadSignup,
   loadTenantApp,
   loadTenantLogin,
@@ -35,6 +37,8 @@ import {
 // the exact same memoized chunks these lazy() boundaries suspend on.
 const MarketingApp = lazy(loadMarketingApp);
 const LoginPage = lazy(loadTenantLogin);
+const ForgotPasswordPage = lazy(loadForgotPassword);
+const ResetPasswordPage = lazy(loadResetPassword);
 const SignupPage = lazy(loadSignup);
 const PlatformLoginPage = lazy(loadPlatformLogin);
 const PlatformApp = lazy(loadPlatformApp);
@@ -139,7 +143,13 @@ function Router() {
     root !== "login" &&
     root !== "signup";
   if (status === "loading" && !isMarketingRoute) return <Splash />;
-  if (topology.surface === "tenant" && root !== "login" && root !== "app") {
+  if (
+    topology.surface === "tenant" &&
+    root !== "login" &&
+    root !== "forgot-password" &&
+    root !== "reset-password" &&
+    root !== "app"
+  ) {
     return <Redirect to={me?.tenant ? "/app" : "/login"} />;
   }
   if (topology.surface === "platform" && root !== "admin") {
@@ -170,6 +180,20 @@ function Router() {
         </Suspense>
       );
     }
+    if (sub === "forgot-password") {
+      return (
+        <Suspense fallback={<Splash />}>
+          <ForgotPasswordPage surface="platform" />
+        </Suspense>
+      );
+    }
+    if (sub === "reset-password") {
+      return (
+        <Suspense fallback={<Splash />}>
+          <ResetPasswordPage surface="platform" token={route.query.token ?? ""} />
+        </Suspense>
+      );
+    }
     if (!me?.platform) return <Redirect to="/admin/login" />;
     return (
       <Suspense fallback={<Splash />}>
@@ -194,6 +218,20 @@ function Router() {
     return (
       <Suspense fallback={<Splash />}>
         <LoginPage />
+      </Suspense>
+    );
+  }
+  if (root === "forgot-password") {
+    return (
+      <Suspense fallback={<Splash />}>
+        <ForgotPasswordPage surface="tenant" />
+      </Suspense>
+    );
+  }
+  if (root === "reset-password") {
+    return (
+      <Suspense fallback={<Splash />}>
+        <ResetPasswordPage surface="tenant" token={route.query.token ?? ""} />
       </Suspense>
     );
   }
