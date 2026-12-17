@@ -68,6 +68,9 @@ class PayrollAuthorizationIntegrationTest {
     @BeforeEach
     void seed() {
         jdbc.update("delete from payroll_payslips");
+        jdbc.update("delete from subscription_snapshots where tenant_id = ?", TENANT_ID);
+        jdbc.update("delete from subscriptions where tenant_id = ?", TENANT_ID);
+        jdbc.update("delete from session");
         jdbc.update("delete from payroll_runs");
         jdbc.update("delete from session");
         jdbc.update("delete from tenant_user");
@@ -148,6 +151,42 @@ class PayrollAuthorizationIntegrationTest {
             request.setServerName(TENANT_HOST);
             return request;
         });
+    }
+
+    private static final String TEST_PLAN_ID = "it-plan-all-modules";
+
+    private void seedEntitlement(String tenantId) {
+        jdbc.update("""
+                insert into plans (
+                    id, annual_policy, created_at, description, features, included_seats,
+                    is_active, is_popular, key, max_employees, max_seats, modules, name,
+                    per_seat_monthly_paise, per_seat_yearly_paise, price_monthly, price_yearly,
+                    pricing_model, sort_order, tiers_json, updated_at, version
+                ) values (
+                    ?, 'STANDARD', now(), 'Integration test plan', '[]', 100,
+                    true, false, 'integration-all-modules', 1000, 100, ?,
+                    'Integration test plan', 0, 0, 0, 0,
+                    'FLAT', 999, '[]', now(), 1
+                )
+                on conflict (id) do nothing
+                """,
+                TEST_PLAN_ID,
+                "[\"attendance\",\"leave\",\"payroll\",\"recruitment\",\"performance\",\"documents\",\"reports\"]");
+
+        jdbc.update("""
+                insert into subscriptions (
+                    id, billing_cycle, cancelled_at, created_at, current_period_end,
+                    plan_id, seats, started_at, status, tenant_id, trial_ends_at, updated_at
+                ) values (?, 'MONTHLY', null, now(), now() + interval '365 days',
+                          ?, 100, now(), 'ACTIVE', ?, null, now())
+                on conflict (tenant_id) do update
+                    set plan_id = excluded.plan_id,
+                        status = excluded.status,
+                        current_period_end = excluded.current_period_end,
+                        cancelled_at = null,
+                        updated_at = now()
+                """,
+                "it-sub-" + tenantId, TEST_PLAN_ID, tenantId);
     }
 
     private void tenantUser(String id, String email, String role) {
