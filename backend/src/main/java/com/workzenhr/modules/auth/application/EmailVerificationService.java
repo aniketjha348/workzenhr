@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Email-verification token lifecycle extracted from {@link AuthServiceImpl}:
  * confirm (hash lookup + expiry + clear) and resend (issue, persist hash,
- * deliver via {@link MailPort}, and report delivery without exposing the raw token).
+ * deliver via {@link MailPort}, and report delivery without exposing the raw token.
  *
  * <p>Deliberately a plain package-private helper, not a Spring bean and not
  * {@code @Transactional}: {@code AuthServiceImpl} instantiates it from its
