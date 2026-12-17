@@ -11,6 +11,6 @@ export const APP_DESCRIPTION =
 // apex domain so metadata, JSON-LD, robots.txt and sitemap.xml cannot silently
 // inherit the local-development placeholder.
 export const SITE_URL = resolveSiteUrl(
-  process.env.NEXT_PUBLIC_BASE_DOMAIN,
+  process.env.NEXT_PUBLIC_SITE_ORIGIN ?? process.env.NEXT_PUBLIC_BASE_DOMAIN,
   process.env.NODE_ENV,
 );
