@@ -7,6 +7,7 @@ import com.workzenhr.modules.auth.application.SessionContextHolder;
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.platform.tenant.TenantContext;
 import com.workzenhr.platform.tenant.TenantContextHolder;
+import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,6 +21,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.http.MediaType;
 import com.workzenhr.platform.tenant.HostnameNormalizer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -65,10 +67,20 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String adminHost;
+    private final TenantApiEntitlementPort tenantApiEntitlementPort;
 
+    /** Production constructor: entitlement enforcement is part of the HTTP boundary. */
+    @Autowired
     public ServerIdentityBoundaryFilter(
-            @Value("${workzenhr.tenant.admin-host:admin.example.com}") String adminHost) {
+            @Value("${workzenhr.tenant.admin-host:admin.example.com}") String adminHost,
+            TenantApiEntitlementPort tenantApiEntitlementPort) {
         this.adminHost = adminHost;
+        this.tenantApiEntitlementPort = tenantApiEntitlementPort;
+    }
+
+    /** Compatibility constructor for isolated boundary tests without billing wiring. */
+    ServerIdentityBoundaryFilter(String adminHost) {
+        this(adminHost, null);
     }
 
     @Override
@@ -121,6 +133,26 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
             if (isCsrfViolation(request)) {
                 reject(response, 403, "CSRF_TOKEN_INVALID", "Missing or invalid CSRF token.");
                 return;
+            }
+            if (tenantApiEntitlementPort != null) {
+                try {
+                    Optional<TenantApiEntitlementPort.Denial> denial =
+                            tenantApiEntitlementPort.denialFor(user.tenantId(), path);
+                    if (denial.isPresent()) {
+                        TenantApiEntitlementPort.Denial decision = denial.get();
+                        reject(response, 403, decision.code(), decision.message());
+                        return;
+                    }
+                } catch (RuntimeException ex) {
+                    // Never bypass a plan check because billing/entitlement
+                    // storage is unavailable. This is a temporary dependency
+                    // failure, not evidence that the tenant is entitled.
+                    org.slf4j.LoggerFactory.getLogger(ServerIdentityBoundaryFilter.class)
+                            .warn("Tenant entitlement check unavailable tenantId={}", user.tenantId(), ex);
+                    reject(response, 503, "ENTITLEMENT_CHECK_UNAVAILABLE",
+                            "Workspace access could not be verified. Please retry.");
+                    return;
+                }
             }
             filterChain.doFilter(new ActorHeaderRequest(request, user), response);
             return;
