@@ -85,7 +85,7 @@ public interface AuthService {
     EmailVerificationResponse resendVerification();
 
     /** Starts TOTP enrolment for the signed-in tenant user: stores a fresh pending secret and returns it once (with otpauth URI). Login stays unaffected until confirmation. */
-    MfaSetupResponse mfaSetup();
+    MfaSetupResponse mfaSetup(MfaSetupRequest request);
 
     /** Confirms pending TOTP enrolment with a 6-digit code; enables MFA on success. */
     MfaStatusResponse mfaConfirm(MfaConfirmRequest request);
