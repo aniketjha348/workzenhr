@@ -22,6 +22,7 @@ import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
 import com.workzenhr.platform.tenant.EmployeeLeaveOverlapPort;
 import com.workzenhr.platform.tenant.EmployeeNotification;
 import com.workzenhr.platform.tenant.EmployeeNotificationPort;
+import com.workzenhr.platform.tenant.EmployeeWfhRequestLockPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
 import com.workzenhr.platform.tenant.TenantProfile;
 import com.workzenhr.platform.tenant.TenantProfilePort;
@@ -67,6 +68,8 @@ class WfhServiceImplTest {
     @Mock
     private EmployeeDirectoryPort directory;
     @Mock
+    private EmployeeWfhRequestLockPort employeeWfhRequestLockPort;
+    @Mock
     private EmployeeLeaveOverlapPort leaveOverlap;
     @Mock
     private TenantAuditPort auditPort;
@@ -80,8 +83,9 @@ class WfhServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new WfhServiceImpl(requestRepository, policyRepository, holidayRepository, CLOCK,
-                chainPort, directory, leaveOverlap, auditPort, notificationPort, tenantProfilePort);
+                employeeWfhRequestLockPort, chainPort, directory, leaveOverlap, auditPort, notificationPort, tenantProfilePort);
         lenient().when(policyRepository.findByTenantId(TENANT)).thenReturn(Optional.empty());
+        lenient().when(employeeWfhRequestLockPort.lockEmployeeForWfhRequest(TENANT, EMPLOYEE)).thenReturn(true);
         lenient().when(requestRepository.save(any(WfhRequest.class))).thenAnswer(inv -> {
             WfhRequest request = inv.getArgument(0);
             if (request.getId() == null) {
@@ -148,6 +152,7 @@ class WfhServiceImplTest {
         assertThat(dto.reason()).isEqualTo("Family visit");
 
         verify(requestRepository).save(any(WfhRequest.class));
+        verify(employeeWfhRequestLockPort).lockEmployeeForWfhRequest(TENANT, EMPLOYEE);
         verify(chainPort).start(any(ApprovalChainPort.StartRequest.class));
         verify(auditPort).write(eq(TENANT), eq("aarav@acme.test"), eq("EMPLOYEE"),
                 eq("wfh.request.created"), eq("WFH_REQUEST"), eq("wfh-1"), any(), any());
@@ -245,19 +250,62 @@ class WfhServiceImplTest {
 
     @Test
     void createHalfDayStoresFractionalDayAndMonthlyCapIncludesExistingRequests() {
-        LocalDate day = LocalDate.parse("2026-12-21");
-        WfhRequest existing = new WfhRequest(TENANT, EMPLOYEE, day, day);
+        LocalDate existingDay = LocalDate.parse("2026-12-21");
+        LocalDate requestedDay = LocalDate.parse("2026-12-22");
+        WfhRequest existing = new WfhRequest(TENANT, EMPLOYEE, existingDay, existingDay);
         existing.setDays(new BigDecimal("1.00"));
         existing.setStatus(WfhStatus.APPROVED);
-        when(requestRepository.findByTenantIdAndEmployeeIdAndStatusInAndStartDateBetween(
-                eq(TENANT), eq(EMPLOYEE), any(), any(), any())).thenReturn(List.of(existing));
+        when(requestRepository
+                .findByTenantIdAndEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        eq(TENANT), eq(EMPLOYEE), any(),
+                        eq(LocalDate.parse("2026-12-31")), eq(LocalDate.parse("2026-12-01"))))
+                .thenReturn(List.of(existing));
+        when(requestRepository
+                .findByTenantIdAndEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        eq(TENANT), eq(EMPLOYEE), any(), eq(requestedDay), eq(requestedDay)))
+                .thenReturn(List.of());
 
         stubPolicy(policy(true, 5, 2, 0, true, false));
-        WfhRequestResponse response = service.createRequest(employee(), request(day, day, true, null));
+        WfhRequestResponse response = service.createRequest(employee(), request(requestedDay, requestedDay, true, null));
 
         assertThat(response.request().days()).isEqualByComparingTo("0.50");
         assertThat(response.request().halfDay()).isTrue();
         assertThat(response.request().status()).isEqualTo(WfhStatus.PENDING);
+    }
+
+    @Test
+    void createRequestAppliesMonthlyCapToEveryMonthInTheRequestedRange() {
+        stubPolicy(policy(true, 10, 3, 0, true, false));
+
+        assertThatThrownBy(() -> service.createRequest(employee(), request(
+                LocalDate.parse("2026-12-30"), LocalDate.parse("2027-01-05"), false, "Cross-month work")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("per month");
+    }
+
+    @Test
+    void monthlyCapIncludesAnExistingRequestThatStartedInThePreviousMonth() {
+        LocalDate previousMonthStart = LocalDate.parse("2026-12-31");
+        LocalDate currentMonthEnd = LocalDate.parse("2027-01-02");
+        WfhRequest existing = new WfhRequest(TENANT, EMPLOYEE, previousMonthStart, currentMonthEnd);
+        existing.setDays(new BigDecimal("3.00"));
+        existing.setStatus(WfhStatus.APPROVED);
+        when(requestRepository
+                .findByTenantIdAndEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        eq(TENANT), eq(EMPLOYEE), any(),
+                        eq(LocalDate.parse("2027-01-31")), eq(LocalDate.parse("2027-01-01"))))
+                .thenReturn(List.of(existing));
+        when(requestRepository
+                .findByTenantIdAndEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        eq(TENANT), eq(EMPLOYEE), any(),
+                        eq(LocalDate.parse("2027-01-05")), eq(LocalDate.parse("2027-01-04"))))
+                .thenReturn(List.of());
+
+        stubPolicy(policy(true, 5, 3, 0, true, false));
+        assertThatThrownBy(() -> service.createRequest(employee(), request(
+                LocalDate.parse("2027-01-04"), LocalDate.parse("2027-01-05"), false, "January work")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("per month");
     }
 
     // ------------------------------------------------------------------ decide
