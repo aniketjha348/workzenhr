@@ -55,8 +55,9 @@ export function MfaCard() {
   });
 
   const setupMutation = useMutation({
-    mutationFn: () => api.post<MfaSetup>("/api/v1/auth/mfa/setup", {}),
+    mutationFn: () => api.post<MfaSetup>("/api/v1/auth/mfa/setup", { password }),
     onSuccess: (data) => {
+      setPassword("");
       setSetup(data);
       setCode("");
       invalidate();
@@ -200,18 +201,34 @@ export function MfaCard() {
 
             <div className="flex flex-wrap items-center gap-2 border-t pt-3">
               {!enabled && (
-                <Button
-                  size="sm"
-                  variant={pending ? "outline" : "default"}
-                  disabled={setupMutation.isPending}
-                  onClick={() => setupMutation.mutate()}
-                >
-                  {setupMutation.isPending
-                    ? "Starting setup…"
-                    : pending
-                      ? "Restart setup (new secret)"
-                      : "Set up authenticator app"}
-                </Button>
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="mfa-setup-password" className="text-xs text-muted-foreground">
+                      Current password to set up
+                    </Label>
+                    <Input
+                      id="mfa-setup-password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-56"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={pending ? "outline" : "default"}
+                    disabled={!password || setupMutation.isPending}
+                    onClick={() => setupMutation.mutate()}
+                  >
+                    {setupMutation.isPending
+                      ? "Starting setup…"
+                      : pending
+                        ? "Restart setup (new secret)"
+                        : "Set up authenticator app"}
+                  </Button>
+                </>
               )}
               {enabled && (
                 <>
