@@ -73,7 +73,7 @@ final class EmailVerificationService {
      * without ever returning the raw token to the caller.
      */
     EmailVerificationResponse resendVerification(TenantUser user) {
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
+        if (user.getEmailVerified() == null || Boolean.TRUE.equals(user.getEmailVerified())) {
             return new EmailVerificationResponse(true, user.getEmail(), null, false);
         }
         String raw = EmailVerificationTokens.generateRawToken();
