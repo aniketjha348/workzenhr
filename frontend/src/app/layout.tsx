@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import { SITE_URL } from "@/config/app";
-import { organizationJsonLd } from "@/modules/marketing/brand-entity";
+import { organizationJsonLd, SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import WebVitals from "@/components/shared/WebVitals";
 import { NonceProvider } from "@/shared/security/nonce-context.client";
 import "./globals.css";
@@ -57,6 +57,7 @@ export const metadata: Metadata = {
     siteName: "WorkZen HR",
     type: "website",
     url: SITE_URL,
+    images: [SOCIAL_IMAGE],
     locale: "en_IN",
   },
   twitter: {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/config/app";
+import { SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import {
   BreadcrumbJsonLd,
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
     description:
       "Payroll with PF, ESI, PT and TDS as configurable, versioned rule packs — pay runs, approvals, payslips, loans, contractors and statutory exports in one workspace.",
     url: `${SITE_URL}/payroll-software-india`,
+    images: [SOCIAL_IMAGE],
     siteName: "WorkZen HR",
     locale: "en_IN",
     type: "website",

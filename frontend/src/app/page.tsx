@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "next-themes";
 import { SITE_URL } from "@/config/app";
+import { SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import {
   FALLBACK_PLANS,
   normalizePlan,
@@ -34,6 +35,7 @@ export const metadata: Metadata = {
     description:
       "One HRMS for employee management, attendance, leave, payroll, recruitment and performance. Built for Indian teams.",
     url: SITE_URL,
+    images: [SOCIAL_IMAGE],
     siteName: "WorkZen HR",
     locale: "en_IN",
     type: "website",
