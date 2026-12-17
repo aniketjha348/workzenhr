@@ -42,6 +42,10 @@ describe("public SEO assets and source hygiene", () => {
     const offenders: string[] = [];
     for (const root of [path.join(FRONTEND_ROOT, "src"), path.join(FRONTEND_ROOT, "public")]) {
       for (const file of walkFiles(root)) {
+        // site-url.ts deliberately contains a development-only fallback;
+        // production module evaluation and the post-build scan assert it is
+        // never emitted into production output.
+        if (relative(file) === "src/config/site-url.ts") continue;
         if (readFileSync(file).includes(Buffer.from("workzenhr.example"))) {
           offenders.push(relative(file));
         }
