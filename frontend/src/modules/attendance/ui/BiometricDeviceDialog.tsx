@@ -13,6 +13,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { MethodChips } from "./biometric-methods";
 import type { ConnectorDto, DeviceModelDto } from "./biometric-types";
 
 export interface DeviceForm {
@@ -116,6 +117,7 @@ export function BiometricDeviceDialog({
               <p className="text-xs text-muted-foreground">Couldn't load device models.</p>
             )}
             {selectedModel && (
+              <div className="space-y-1.5">
               <p className="text-xs text-muted-foreground">
                 <span className={`mr-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium ${verificationBadge(selectedModel.verificationStatus).className}`}>
                   {verificationBadge(selectedModel.verificationStatus).text}
@@ -126,6 +128,11 @@ export function BiometricDeviceDialog({
                     ? `Official-protocol receiver implemented (not lab-verified). Set the device server URL to ${typeof window !== "undefined" ? window.location.origin : ""}${selectedModel.protocol === "ADMS_PUSH" ? "/iclock" : selectedModel.id === "bio-model-hikvision-isapi" ? "/api/v1/vendors/<connector-token>/hikvision/events?serial=" + (form.serialNumber.trim() || "<serial>") : "/api/v1/vendors/<connector-token>"} — better: use the prefixed token URL where the firmware allows it.`
                     : "This vendor/model has not completed lab verification. Registering is allowed; compatibility claims are not made."}
               </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span>Supported methods:</span>
+                <MethodChips methods={selectedModel.supportedMethods} emptyText="Not documented yet" />
+              </div>
+              </div>
             )}
           </div>
           <div className="grid grid-cols-2 gap-4">

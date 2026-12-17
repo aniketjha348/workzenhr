@@ -4,7 +4,8 @@
 // Collapsible sidebar (permission + feature-flag filtered), topbar with page
 // context, search, notification center, profile menu. Content is switched by
 // route segments.
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { PanelLeftClose, PanelLeftOpen, Menu, HelpCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link, useRoute } from "@/components/layout/router.client";
@@ -12,6 +13,7 @@ import { Container } from "@/components/layout/Container";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { PageLoading, type PageLoadingVariant } from "@/components/shared/PageLoading";
+import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { APP_NAME } from "@/config/app";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -76,6 +78,10 @@ export default function TenantApp() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  const queryClient = useQueryClient();
+  const refreshActive = useCallback(async () => {
+    await queryClient.refetchQueries({ type: "active" });
+  }, [queryClient]);
 
   const permissions = session?.permissions ?? EMPTY_PERMISSIONS;
   const features = session?.tenant.features ?? EMPTY_FEATURES;
@@ -153,7 +159,7 @@ export default function TenantApp() {
           collapsed ? "w-[72px]" : "w-[256px]"
         )}
       >
-        <SidebarContent nav={nav} collapsed={collapsed} path={effectivePath} />
+        <SidebarContent nav={nav} collapsed={collapsed} path={effectivePath} onToggle={toggleSidebar} />
       </aside>
 
       {/* Mobile sidebar */}
@@ -206,19 +212,6 @@ export default function TenantApp() {
               </button>
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <ProfileMenu onLogout={() => logout("tenant")} onOpenHelp={() => setHelpOpen(true)} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:inline-flex"
-              >
-                {collapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
             </div>
           </header>
           {session?.tenant.maintenance?.enabled && (
@@ -234,7 +227,9 @@ export default function TenantApp() {
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
             </div>
             {/* pb below lg leaves room for the fixed mobile tab bar (#60). */}
-            <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
+            <PullToRefresh onRefresh={refreshActive}>
+              <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
+            </PullToRefresh>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span className="truncate">
@@ -382,11 +377,14 @@ function SidebarContent({
   collapsed,
   path,
   onNavigate,
+  onToggle,
 }: {
   nav: NavGroup[];
   collapsed: boolean;
   path: string;
   onNavigate?: () => void;
+  /** Desktop collapse/expand toggle, shown at the sidebar header's top-right. */
+  onToggle?: () => void;
 }) {
   const session = useTenantSession();
   const tenant = session?.tenant;
@@ -394,10 +392,20 @@ function SidebarContent({
   const isTrial = tenant?.status === "TRIAL" || Boolean(tenant?.trialEndsAt);
   return (
     <div className="flex h-full flex-col">
-      {/* pr-8 keeps the name clear of the mobile drawer's close button. */}
-      <div className={cn("flex h-[60px] items-center gap-3 border-b pl-4 pr-10", collapsed && "justify-center px-0")}>
+      {/* pr-10 (no toggle) keeps the name clear of the mobile drawer's close
+          button; desktop renders the collapse toggle at the top-right here. */}
+      <div
+        className={cn(
+          "flex h-[60px] items-center gap-3 border-b pl-4",
+          onToggle ? "pr-2" : "pr-10",
+          collapsed && "justify-center gap-1 px-1",
+        )}
+      >
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10"
+          className={cn(
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10",
+            collapsed && "h-8 w-8 text-xs",
+          )}
           style={{ backgroundColor: brandOnLight(tenant?.brandColor ?? "") ?? "#0b6b50" }}
         >
           {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
@@ -414,6 +422,24 @@ function SidebarContent({
               {isTrial ? " · Trial" : ""}
             </p>
           </div>
+        )}
+        {onToggle && (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              collapsed ? "h-7 w-7" : "h-8 w-8",
+            )}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
         )}
       </div>
 

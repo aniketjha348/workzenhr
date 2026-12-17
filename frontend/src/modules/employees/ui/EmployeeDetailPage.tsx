@@ -2,7 +2,7 @@
 
 // Employee detail — profile, job & salary, documents and history timeline.
 import { useCallback, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, Network } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -138,7 +139,10 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">{name}</h2>
-              <Badge variant="outline" className="font-mono text-xs tracking-wide">{employee.employeeCode}</Badge>
+              <span className="inline-flex items-center gap-1">
+                <Badge variant="outline" className="font-mono text-xs tracking-wide">{employee.employeeCode}</Badge>
+                <CopyButton text={employee.employeeCode} label="employee code" />
+              </span>
               <StatusBadge value={employee.employmentStatus} />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -147,6 +151,14 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
               {employee.workLocation && (
                 <MetaChip><MapPin className="mr-1 h-3 w-3" />{employee.workLocation}</MetaChip>
               )}
+              <button
+                type="button"
+                onClick={() => navigate(`/app/organization?tab=chart&employee=${employee.id}`)}
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Network className="h-3 w-3" aria-hidden="true" />
+                View in org chart
+              </button>
             </div>
             <p className="text-sm text-muted-foreground">
               {manager ? (

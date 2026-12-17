@@ -84,10 +84,15 @@ export function useEssTaxProofs(financialYear: string, { enabled = true }: { ena
 
 // ---------- mutations ----------
 
+export interface EssPunchVariables {
+  action: "check-in" | "check-out";
+  location?: { latitude: number; longitude: number; accuracyMeters: number | null } | null;
+}
+
 export function useEssPunch({ onSuccess }: { onSuccess?: () => void } = {}) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (action: "check-in" | "check-out") => essApi.essPunch(action),
+    mutationFn: (variables: EssPunchVariables) => essApi.essPunch(variables.action, variables.location),
     onSuccess: () => {
       toast.success("Recorded");
       onSuccess?.();

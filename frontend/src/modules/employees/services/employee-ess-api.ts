@@ -140,8 +140,20 @@ export function fetchEssTaxProofs(financialYear: string, signal?: AbortSignal) {
 
 // ---------- writes ----------
 
-export function essPunch(action: "check-in" | "check-out") {
-  return api.post(`/api/v1/tenant/attendance/${action}`);
+export function essPunch(
+  action: "check-in" | "check-out",
+  location?: { latitude: number; longitude: number; accuracyMeters: number | null } | null,
+) {
+  return api.post(
+    `/api/v1/tenant/attendance/${action}`,
+    location
+      ? {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          accuracyMeters: location.accuracyMeters,
+        }
+      : {},
+  );
 }
 
 export function submitEssLeaveRequest(body: EssLeaveRequestInput) {

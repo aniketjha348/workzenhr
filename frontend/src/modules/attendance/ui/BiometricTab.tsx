@@ -39,12 +39,19 @@ import {
 } from "@/components/ui/select";
 import { StatChip } from "./StatChip";
 import { BiometricDeviceDialog, verificationBadge } from "./BiometricDeviceDialog";
+import {
+  filterEventsByMethod,
+  MethodBadge,
+  MethodChips,
+  methodLabel,
+} from "./biometric-methods";
 import { BiometricMappingDialog } from "./BiometricMappingDialog";
 import { BiometricConnectorDialog, BiometricTokenDialog } from "./BiometricConnectorDialogs";
 import type {
   AttendanceEventDto,
   ConnectorDto,
   DeviceDto,
+  DeviceModelDto,
   MappingDto,
   TokenMintedDto,
 } from "./biometric-types";
@@ -85,6 +92,9 @@ function Pill({ value }: { value: string | null }) {
 }
 
 const ALL_DEVICES = "__all__";
+const ALL_METHODS = "__all__";
+const EMPTY_EVENTS: AttendanceEventDto[] = [];
+const EMPTY_MODELS: DeviceModelDto[] = [];
 
 export function BiometricTab() {
   // G1 defence-in-depth: mirror the page gate (AttendancePage biometric tab)
@@ -102,7 +112,7 @@ export function BiometricTab() {
 
   const deviceRows = devices.data ?? [];
   const connectorRows = connectors.data ?? [];
-  const modelRows = models.data ?? [];
+  const modelRows = models.data ?? EMPTY_MODELS;
   const employeeRows = employees.data ?? [];
 
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(ALL_DEVICES);
@@ -115,6 +125,21 @@ export function BiometricTab() {
   const [mappingDialogOpen, setMappingDialogOpen] = useState(false);
   const [connectorDialogOpen, setConnectorDialogOpen] = useState(false);
   const [shownToken, setShownToken] = useState<TokenMintedDto | null>(null);
+  const [eventMethod, setEventMethod] = useState<string>(ALL_METHODS);
+
+  const failedRows = failedEvents.data ?? EMPTY_EVENTS;
+  const unmappedRows = unmappedEvents.data ?? EMPTY_EVENTS;
+  const eventMethods = useMemo(() => {
+    const methods = new Set<string>();
+    for (const event of [...failedRows, ...unmappedRows]) {
+      if (event.verificationMethod) methods.add(event.verificationMethod.trim().toUpperCase());
+    }
+    return [...methods].sort();
+  }, [failedRows, unmappedRows]);
+  const filterByMethod = useCallback(
+    (rows: AttendanceEventDto[]) => filterEventsByMethod(rows, eventMethod, ALL_METHODS),
+    [eventMethod],
+  );
 
   const createDevice = useCreateBiometricDevice({ onSuccess: () => setDeviceDialogOpen(false) });
   const testConnection = useTestBiometricConnection();
@@ -156,6 +181,14 @@ export function BiometricTab() {
         );
       },
     },
+    {
+      key: "methods",
+      header: "Methods",
+      render: (d) => {
+        const model = modelRows.find((m) => m.id === d.modelId);
+        return <MethodChips methods={model?.supportedMethods ?? d.capabilities ?? null} />;
+      },
+    },
     { key: "status", header: "Status", render: (d) => <Pill value={d.status} /> },
     {
       key: "lastSeenAt",
@@ -186,7 +219,7 @@ export function BiometricTab() {
           <span className="text-muted-foreground">—</span>
         ),
     },
-  ], [testConnection, disableDevice, canManageDevices]);
+  ], [testConnection, disableDevice, canManageDevices, modelRows]);
 
   const connectorColumns = useMemo<Column<ConnectorDto>[]>(() => [
     {
@@ -274,8 +307,9 @@ export function BiometricTab() {
       render: (e) => (
         <span>
           <span className="font-medium tabular-nums">{formatInstant(e.occurredAt)}</span>
-          <span className="block text-xs text-muted-foreground">
-            device code {e.deviceEmployeeCode} · {e.verificationMethod ?? "—"}
+          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            device code {e.deviceEmployeeCode}
+            <MethodBadge method={e.verificationMethod} />
           </span>
         </span>
       ),
@@ -414,10 +448,25 @@ export function BiometricTab() {
       </section>
 
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold">Failed / conflict events</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Failed / conflict events</h3>
+          <Select value={eventMethod} onValueChange={setEventMethod}>
+            <SelectTrigger className="w-48" aria-label="Filter events by verification method">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_METHODS}>All methods</SelectItem>
+              {eventMethods.map((method) => (
+                <SelectItem key={method} value={method}>
+                  {methodLabel(method)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <DataTable
           columns={eventColumns}
-          rows={failedEvents.data ?? []}
+          rows={filterByMethod(failedRows)}
           loading={failedEvents.isLoading}
           error={failedEvents.isError}
           onRetry={() => void failedEvents.refetch()}
@@ -435,7 +484,7 @@ export function BiometricTab() {
         </p>
         <DataTable
           columns={eventColumns}
-          rows={unmappedEvents.data ?? []}
+          rows={filterByMethod(unmappedRows)}
           loading={unmappedEvents.isLoading}
           error={unmappedEvents.isError}
           onRetry={() => void unmappedEvents.refetch()}

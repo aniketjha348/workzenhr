@@ -143,6 +143,16 @@ export function CareersPage({ route }: { route: RouteInfo }) {
   const company = state.kind === "found" ? state.company : null;
   const slug = state.kind === "found" ? state.slug : null;
 
+  // Keep filters/sort/page in the URL (replace, no history spam) so a
+  // filtered view can be shared; search stays local per the URL-state rule.
+  const onFiltersChange = useCallback(
+    (queryString: string) => {
+      if (!slug) return;
+      navigate(`/careers/${slug}${queryString ? `?${queryString}` : ""}`, { replace: true });
+    },
+    [slug],
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-muted/30">
       <header className="mx-auto flex h-16 w-full max-w-5xl items-center px-4 sm:px-6">
@@ -165,7 +175,13 @@ export function CareersPage({ route }: { route: RouteInfo }) {
             lookup={lookup}
             switchCompany={switchCompany}
           />
-          <CareersOpenRoles state={state} onApplyJob={setApplyJob} />
+          <CareersOpenRoles
+            key={state.kind === "found" ? state.slug : state.kind}
+            state={state}
+            onApplyJob={setApplyJob}
+            initialQuery={route.query}
+            onFiltersChange={onFiltersChange}
+          />
         </div>
       </main>
 
