@@ -306,9 +306,11 @@ describe("G-08 — settings tabs error states offer Retry (refetch)", () => {
 
 describe("G-03 — command palette planModules parity with sidebar + shared quick actions", () => {
   test("plan-less payroll hidden everywhere; 'Request leave' quick action present when permitted", async () => {
+    // Issue #65: Request leave is gated on the leave module too, so the plan
+    // must include it for the quick action to appear.
     setTenantSession({
       permissions: ["*"],
-      planModules: [],
+      planModules: ["leave"],
       features: { payroll: true, recruitment: true, leave: true },
     });
     mockGet(() => {
