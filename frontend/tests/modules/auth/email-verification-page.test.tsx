@@ -53,7 +53,7 @@ describe("VerifyEmailPage", () => {
     expect(await screen.findByRole("heading", {
       name: "Verification link invalid or expired",
     })).not.toBeNull();
-    expect(screen.getByText(/already been used|expired/i)).not.toBeNull();
+    expect(screen.getByText("This link may have expired, already been used, or be incomplete.")).not.toBeNull();
   });
 
   test("allows a transport failure to be retried without restoring the URL token", async () => {
