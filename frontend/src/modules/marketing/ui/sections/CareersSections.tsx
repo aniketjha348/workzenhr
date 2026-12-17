@@ -2,7 +2,7 @@
 
 // Careers page sections (hero, company lookup, open roles) — moved verbatim
 // from CareersPage.tsx (behaviour-preserving UI refactor).
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   Briefcase,
   CalendarDays,
@@ -23,8 +23,10 @@ import { fmtDate, statusLabel } from "@/shared/utils/format";
 import { cn } from "@/shared/utils/cn";
 import {
   applyCareersFilters,
+  buildCareerFilterQuery,
   careersJobFacets,
   paginationWindow,
+  parseCareerFiltersFromQuery,
   ROLES_PAGE_SIZE,
   type CareersSort,
 } from "../careers-filtering";
@@ -198,19 +200,28 @@ function FacetGroup({
 export function CareersOpenRoles({
   state,
   onApplyJob,
+  initialQuery,
+  onFiltersChange,
 }: {
   state: LookupState;
   onApplyJob: (job: CareersJob) => void;
+  /** Deep-link query (e.g. dept=Engineering&page=2) hydrated once on mount. */
+  initialQuery?: Record<string, string>;
+  /** Called with the serialized filters/sort/page query string after mount and changes. */
+  onFiltersChange?: (queryString: string) => void;
 }) {
   const jobs = state.kind === "found" ? state.jobs : EMPTY_JOBS;
+  const [initial] = useState(() => parseCareerFiltersFromQuery(initialQuery ?? {}));
   const [query, setQuery] = useState("");
-  const [departments, setDepartments] = useState<Set<string>>(new Set());
-  const [locations, setLocations] = useState<Set<string>>(new Set());
-  const [workModes, setWorkModes] = useState<Set<string>>(new Set());
-  const [employmentTypes, setEmploymentTypes] = useState<Set<string>>(new Set());
-  const [sort, setSort] = useState<CareersSort>("newest");
+  const [departments, setDepartments] = useState<Set<string>>(() => new Set(initial.departments));
+  const [locations, setLocations] = useState<Set<string>>(() => new Set(initial.locations));
+  const [workModes, setWorkModes] = useState<Set<string>>(() => new Set(initial.workModes));
+  const [employmentTypes, setEmploymentTypes] = useState<Set<string>>(
+    () => new Set(initial.employmentTypes),
+  );
+  const [sort, setSort] = useState<CareersSort>(initial.sort);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initial.page);
 
   const facets = useMemo(() => careersJobFacets(jobs), [jobs]);
   const filteredJobs = useMemo(
@@ -249,6 +260,24 @@ export function CareersOpenRoles({
   const currentPage = Math.min(page, totalPages);
   const pageStart = (currentPage - 1) * ROLES_PAGE_SIZE;
   const pagedJobs = filteredJobs.slice(pageStart, pageStart + ROLES_PAGE_SIZE);
+
+  // Persist filters/sort/page (not free-text search) so a filtered view can be
+  // shared. The ref keeps the effect keyed on the serialized string only.
+  const filtersSerialized = buildCareerFilterQuery({
+    departments: [...departments],
+    locations: [...locations],
+    workModes: [...workModes],
+    employmentTypes: [...employmentTypes],
+    sort,
+    page: currentPage,
+  });
+  const onFiltersChangeRef = useRef(onFiltersChange);
+  useEffect(() => {
+    onFiltersChangeRef.current = onFiltersChange;
+  });
+  useEffect(() => {
+    onFiltersChangeRef.current?.(filtersSerialized);
+  }, [filtersSerialized]);
 
   function clearAll() {
     setQuery("");
@@ -306,7 +335,7 @@ export function CareersOpenRoles({
             </p>
           </div>
 
-          {state.jobs.length > 1 && (
+          {(state.jobs.length > 1 || hasActive) && (
             <div className="mt-5 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-0 flex-1">

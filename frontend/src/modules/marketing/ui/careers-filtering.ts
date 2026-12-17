@@ -106,6 +106,82 @@ export function applyCareersFilters(
  * `siblings` pages on each side of the current page.
  * e.g. current 5 of 10 → [1, "gap", 4, 5, 6, "gap", 10].
  */
+export interface CareersUrlFilters {
+  departments: string[];
+  locations: string[];
+  workModes: string[];
+  employmentTypes: string[];
+  sort: CareersSort;
+  page: number;
+}
+
+export const EMPTY_CAREERS_URL_FILTERS: CareersUrlFilters = {
+  departments: [],
+  locations: [],
+  workModes: [],
+  employmentTypes: [],
+  sort: "newest",
+  page: 1,
+};
+
+const URL_PARAM = {
+  departments: "dept",
+  locations: "loc",
+  workModes: "mode",
+  employmentTypes: "type",
+} as const;
+
+function parseEncodedList(raw: string | undefined): string[] {
+  if (!raw) return [];
+  const values = raw
+    .split(",")
+    .map((part) => {
+      try {
+        return decodeURIComponent(part).trim();
+      } catch {
+        return part.trim();
+      }
+    })
+    .filter((value) => value.length > 0);
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+}
+
+function encodeEncodedList(values: readonly string[]): string {
+  return [...new Set(values)]
+    .filter((value) => value.trim().length > 0)
+    .sort((a, b) => a.localeCompare(b))
+    .map((value) => encodeURIComponent(value))
+    .join(",");
+}
+
+/** Hydrate shareable careers filters/sort/page from a URL query map. */
+export function parseCareerFiltersFromQuery(
+  query: Record<string, string | undefined>,
+): CareersUrlFilters {
+  const rawPage = Number(query.page);
+  const page = Number.isFinite(rawPage) && Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  return {
+    departments: parseEncodedList(query[URL_PARAM.departments]),
+    locations: parseEncodedList(query[URL_PARAM.locations]),
+    workModes: parseEncodedList(query[URL_PARAM.workModes]),
+    employmentTypes: parseEncodedList(query[URL_PARAM.employmentTypes]),
+    sort: query.sort === "oldest" ? "oldest" : "newest",
+    page,
+  };
+}
+
+/** Serialize filters/sort/page for the URL; defaults are omitted. */
+export function buildCareerFilterQuery(filters: CareersUrlFilters): string {
+  const parts: string[] = [];
+  for (const key of ["departments", "locations", "workModes", "employmentTypes"] as const) {
+    const encoded = encodeEncodedList(filters[key]);
+    if (encoded) parts.push(`${URL_PARAM[key]}=${encoded}`);
+  }
+  if (filters.sort === "oldest") parts.push("sort=oldest");
+  if (filters.page > 1) parts.push(`page=${filters.page}`);
+  return parts.join("&");
+}
+
 export function paginationWindow(
   current: number,
   total: number,
