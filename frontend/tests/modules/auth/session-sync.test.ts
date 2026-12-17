@@ -71,10 +71,8 @@ describe("cross-tab session synchronization", () => {
   test("publishes only a credential-free refresh signal via BroadcastChannel", () => {
     setBroadcastChannel(FakeBroadcastChannel);
 
-    const onSync = () => {};
-    const unsubscribe = subscribeToSessionSync(onSync);
+    const unsubscribe = subscribeToSessionSync(() => {});
     const listenerChannel = FakeBroadcastChannel.instances[0];
-    const handler = () => {};
     const spy = { calls: 0 };
     const stop = subscribeToSessionSync(() => { spy.calls += 1; });
 
@@ -95,7 +93,6 @@ describe("cross-tab session synchronization", () => {
     unsubscribe();
     stop();
     expect(listenerChannel.closed).toBe(true);
-    void handler;
   });
 
   test("ignores malformed BroadcastChannel messages", () => {
