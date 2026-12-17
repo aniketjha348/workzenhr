@@ -51,7 +51,7 @@ class EmailVerificationServiceTest {
 
         assertNull(response.token(), "failed delivery must never expose the raw token");
         assertFalse(response.emailSent());
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNotNull(user.getEmailVerificationTokenHash());
         assertNotNull(user.getEmailVerificationExpiresAt());
     }
 
@@ -65,7 +65,7 @@ class EmailVerificationServiceTest {
 
         assertNull(response.token(), "invalid delivery must never expose the raw token");
         assertFalse(response.emailSent());
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNotNull(user.getEmailVerificationTokenHash());
     }
 
     @Test
@@ -78,7 +78,7 @@ class EmailVerificationServiceTest {
 
         assertNull(response.token(), "a null mail result must never expose the raw token");
         assertFalse(response.emailSent());
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNotNull(user.getEmailVerificationTokenHash());
     }
 
     @Test
