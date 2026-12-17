@@ -130,6 +130,10 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
                 reject(response, 403, "TENANT_INACTIVE", "This tenant is not active.");
                 return;
             }
+            if (isCsrfViolation(request)) {
+                reject(response, 403, "CSRF_TOKEN_INVALID", "Missing or invalid CSRF token.");
+                return;
+            }
             if (entitlementPort != null) {
                 Optional<String> gatedModule = entitlementPort.gatedModuleFromPath(path);
                 if (gatedModule.isPresent()
@@ -138,10 +142,6 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
                             "Your current subscription does not include this module or its access period has ended.");
                     return;
                 }
-            }
-            if (isCsrfViolation(request)) {
-                reject(response, 403, "CSRF_TOKEN_INVALID", "Missing or invalid CSRF token.");
-                return;
             }
             filterChain.doFilter(new ActorHeaderRequest(request, user), response);
             return;
