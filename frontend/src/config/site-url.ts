@@ -5,7 +5,7 @@
  * configured. Production requires a valid public HTTPS DNS hostname so local,
  * malformed or reserved origins cannot leak into indexed output.
  */
-const LOCAL_DEVELOPMENT_ORIGIN = "https://workzenhr.example";
+const LOCAL_DEVELOPMENT_ORIGIN = "http://localhost:3000";
 const RESERVED_PRODUCTION_SUFFIXES = [
   ".example",
   ".invalid",
