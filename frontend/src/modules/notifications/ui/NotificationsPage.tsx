@@ -21,6 +21,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { WorkflowExecutionsSection, WorkflowRulesSection } from "./WorkflowAdminSection";
 import { WebhooksSection } from "./WebhooksSection";
+import { KIND_LABELS, NotificationPreferencesCard } from "./NotificationPreferencesCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,18 +31,6 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/shared/utils/cn";
 
 const PAGE_SIZE = 20;
-
-const KIND_LABELS: Record<string, string> = {
-  INFO: "General",
-  LEAVE: "Leave",
-  PAYROLL: "Payroll",
-  RECRUITMENT: "Recruitment",
-  PERFORMANCE: "Performance",
-  SYSTEM: "System",
-  ANNOUNCEMENT: "Announcements",
-  ATTENDANCE: "Attendance",
-  DOCUMENT: "Documents",
-};
 
 interface PagedNotifications {
   rows: NotificationDTO[];
@@ -203,55 +192,10 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      <PreferencesCard />
+      <NotificationPreferencesCard />
         </>
       )}
     </>
   );
 }
 
-function PreferencesCard() {
-  const qc = useQueryClient();
-  const prefsQ = useQuery({
-    queryKey: ["notifications", "preferences"],
-    queryFn: () =>
-      api.get<{ prefs: Record<string, boolean>; kinds: string[] }>("/api/v1/tenant/notifications/preferences"),
-  });
-
-  const save = useMutation({
-    mutationFn: (prefs: Record<string, boolean>) =>
-      api.put("/api/v1/tenant/notifications/preferences", { prefs }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["notifications", "preferences"] }),
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  if (prefsQ.isPending) return null;
-  if (prefsQ.isError) return null;
-  const { prefs, kinds } = prefsQ.data;
-
-  return (
-    <Card>
-      <CardContent className="space-y-4 p-5">
-        <div>
-          <h2 className="text-sm font-semibold">Notification preferences</h2>
-          <p className="text-sm text-muted-foreground">
-            Choose which kinds of in-app notifications you want to receive. Email delivery is not yet configured.
-          </p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {kinds.map((kind) => (
-            <div key={kind} className="flex items-center justify-between gap-3 rounded-md border p-3">
-              <Label htmlFor={`pref-${kind}`}>{KIND_LABELS[kind] ?? kind}</Label>
-              <Switch
-                id={`pref-${kind}`}
-                checked={prefs[kind] !== false}
-                disabled={save.isPending}
-                onCheckedChange={(checked) => save.mutate({ ...prefs, [kind]: checked })}
-              />
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}

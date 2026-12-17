@@ -18,6 +18,7 @@ import { hasPerm } from "@/shared/permissions/permissions";
 import { useSessionStore, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { RoleGate } from "@/modules/tenant-workspace/ui/RoleGate";
 import { ChangePasswordScreen } from "@/modules/auth/ui/ChangePasswordScreen";
+import { AccountPreferencesSync } from "@/modules/auth/services/account-preferences.client";
 import { CommandPalette, CommandPaletteTrigger } from "@/modules/tenant-workspace/ui/CommandPalette";
 import { NotificationBell } from "@/modules/notifications/ui/NotificationBell";
 import { ProfileMenu } from "@/modules/tenant-workspace/ui/ProfileMenu";
@@ -46,6 +47,7 @@ const AnnouncementsPage = lazy(() => import("@/modules/communications/ui/Announc
 const DocumentsPage = lazy(() => import("@/modules/documents/ui/DocumentsPage"));
 const ReportsPage = lazy(() => import("@/modules/reports/ui/ReportsPage"));
 const SettingsPage = lazy(() => import("@/modules/settings/ui/SettingsPage"));
+const AccountPage = lazy(() => import("@/modules/tenant-workspace/ui/account/AccountPage"));
 const LifecyclePage = lazy(() => import("@/modules/lifecycle/ui/LifecyclePage"));
 const AssetsPage = lazy(() => import("@/modules/assets/ui/AssetsPage"));
 const ExpensesPage = lazy(() => import("@/modules/expenses/ui/ExpensesPage"));
@@ -136,6 +138,8 @@ export default function TenantApp() {
         Skip to content
       </a>
       <BrandTheme color={session?.tenant.brandColor} />
+      {/* Applies the account's saved theme once per load (issue #49). */}
+      <AccountPreferencesSync />
       {/* Desktop sidebar */}
       <aside
         className={cn(
@@ -306,6 +310,8 @@ function TenantRoutes({ path }: { path: string }) {
       return <RoleGate perm="reports:read"><ReportsPage /></RoleGate>;
     case "settings":
       return <SettingsPage />;
+    case "account":
+      return <AccountPage />;
     default:
       return <NotFoundPage fullScreen={false} homeTo="/app/dashboard" homeLabel="Back to dashboard" />;
   }

@@ -25,6 +25,8 @@ import com.workzenhr.modules.auth.application.SlugCheckRequest;
 import com.workzenhr.modules.auth.application.SlugCheckResponse;
 import com.workzenhr.modules.auth.application.TenantLoginRequest;
 import com.workzenhr.modules.auth.application.TenantSessionResponse;
+import com.workzenhr.modules.auth.application.UpdateUserPreferencesRequest;
+import com.workzenhr.modules.auth.application.UserPreferencesResponse;
 import com.workzenhr.modules.auth.application.VerifyEmailRequest;
 import com.workzenhr.modules.auth.application.WorkspaceResponse;
 import com.workzenhr.modules.auth.application.WorkspaceResponse;
@@ -37,6 +39,7 @@ import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -182,6 +185,19 @@ public class AuthController {
             HttpServletRequest httpRequest,
             @Valid @RequestBody ResetPasswordRequest request) {
         return ApiResponse.ok(authService.resetPassword(request, attemptContext(httpRequest)));
+    }
+
+    /** GET /api/v1/auth/preferences - caller's stored account preferences. */
+    @GetMapping("/preferences")
+    public ApiResponse<UserPreferencesResponse> getPreferences() {
+        return ApiResponse.ok(authService.getPreferences());
+    }
+
+    /** PUT /api/v1/auth/preferences - merge allow-listed account preferences. */
+    @PutMapping("/preferences")
+    public ApiResponse<UserPreferencesResponse> updatePreferences(
+            @Valid @RequestBody UpdateUserPreferencesRequest request) {
+        return ApiResponse.ok(authService.updatePreferences(request));
     }
 
     /** POST /api/v1/auth/slug-check — workspace slug availability probe. */
