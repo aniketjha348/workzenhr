@@ -119,27 +119,28 @@ public class DocumentServiceImpl implements DocumentService {
         if (pageSize > 100) {
             pageSize = 100;
         }
-        PageRequest pageable = PageRequest.of(page - 1, pageSize);
-
         String category = query == null ? null : trimToNull(query.category());
         String employeeId = query == null ? null : trimToNull(query.employeeId());
-
-        Page<Document> result;
-        if (category != null) {
-            result = documentRepository.findByTenantIdAndCategoryAndDeletedAtIsNullOrderByCreatedAtDesc(
-                    tenantId, category, pageable);
-        } else if (employeeId != null) {
-            result = documentRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(
-                    tenantId, employeeId, pageable);
-        } else {
-            result = documentRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenantId, pageable);
-        }
-
         String search = query == null ? null : trimToNull(query.search());
         String searchLower = search == null ? null : search.toLowerCase(Locale.ROOT);
         boolean expiringOnly = query != null && "1".equals(query.expiring());
         String expiringThrough = com.workzenhr.platform.tenant.TenantDates.today(tenantId)
                 .plusDays(EXPIRING_WINDOW_DAYS).toString();
+
+        Page<Document> result = documentRepository.findVisibleByFilters(
+                tenantId,
+                category,
+                employeeId,
+                searchLower,
+                ctx.employeeId(),
+                expiringOnly,
+                hasPermission(ctx, "documents:write") || hasPermission(ctx, "employees:write")
+                        || hasPermission(ctx, "org:write"),
+                hasPermission(ctx, "payroll:read_all") || hasPermission(ctx, "employees:read_salary"),
+                hasPermission(ctx, "attendance:read_all") || hasPermission(ctx, "leave:approve")
+                        || hasPermission(ctx, "performance:read_all"),
+                expiringThrough,
+                PageRequest.of(page - 1, pageSize));
 
         java.util.Map<String, EmployeeProfilePort.EmployeeProfile> profiles = java.util.Map.of();
         if (employeeProfilePort != null && result != null && result.getContent() != null) {
@@ -165,27 +166,9 @@ public class DocumentServiceImpl implements DocumentService {
         List<DocumentDTO> rows = new ArrayList<>();
         if (result != null && result.getContent() != null) {
             for (Document document : result.getContent()) {
-                if (document == null) {
-                    continue;
+                if (document != null) {
+                    rows.add(toDTO(document, profiles));
                 }
-                // Combined category+employeeId has no repository query: narrow on the page.
-                if (category != null && employeeId != null && !employeeId.equals(document.getEmployeeId())) {
-                    continue;
-                }
-                if (!canAccessDocument(ctx, document.getEmployeeId(), document.getVisibility())) {
-                    continue;
-                }
-                if (searchLower != null
-                        && (document.getName() == null
-                                || !document.getName().toLowerCase(Locale.ROOT).contains(searchLower))) {
-                    continue;
-                }
-                if (expiringOnly
-                        && (document.getExpiresAt() == null
-                                || document.getExpiresAt().compareTo(expiringThrough) > 0)) {
-                    continue;
-                }
-                rows.add(toDTO(document, profiles));
             }
         }
         long total = result == null ? 0 : result.getTotalElements();

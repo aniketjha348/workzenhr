@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -325,14 +326,14 @@ class DocumentServiceImplTest {
     // ------------------------------------------------------------------
 
     @Test
-    void listAppliesVisibilityTiers() {
+    void listUsesDatabaseFilteredPageForVisibilityAndAccurateTotals() {
         Document all = document("doc-all", "emp-9", "ALL");
-        Document hrOther = document("doc-hr", "emp-9", "HR");
         Document ownHr = document("doc-own", "emp-1", "HR");
-        when(documentRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(
-                eq("tenant-1"), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(all, hrOther, ownHr),
-                        org.springframework.data.domain.PageRequest.of(0, 24), 3));
+        when(documentRepository.findVisibleByFilters(
+                eq("tenant-1"), isNull(), isNull(), isNull(), eq("emp-1"),
+                eq(false), eq(false), eq(false), eq(false), any(String.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(all, ownHr),
+                        org.springframework.data.domain.PageRequest.of(0, 24), 2));
 
         DocumentListResponse response = service.listDocuments(employeeCtx(),
                 new DocumentListQuery(null, null, null, null, null, null));
@@ -340,7 +341,40 @@ class DocumentServiceImplTest {
         assertEquals(2, response.rows().size());
         assertEquals(List.of("doc-all", "doc-own"),
                 response.rows().stream().map(DocumentDTO::id).toList());
+        assertEquals(2L, response.total());
         assertEquals(1, response.page());
         assertEquals(24, response.pageSize());
+        verify(documentRepository).findVisibleByFilters(
+                eq("tenant-1"), eq(null), eq(null), eq(null), eq("emp-1"),
+                eq(false), eq(false), eq(false), eq(false), any(String.class), any(Pageable.class));
+    }
+
+    @Test
+    void listPushesCombinedFiltersAndPermissionTiersIntoDatabaseQuery() {
+        DocumentActorContext filteredActor = new DocumentActorContext(
+                "tenant-1", "hr@example.com", "HR_ADMIN", "user-hr",
+                List.of("documents:write", "performance:read_all"), "emp-1");
+        when(documentRepository.findVisibleByFilters(
+                eq("tenant-1"), eq("CONTRACT"), eq("emp-2"), eq("offer"),
+                eq("emp-1"), eq(true), eq(true), eq(false), eq(true),
+                any(String.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(),
+                        org.springframework.data.domain.PageRequest.of(1, 10), 0));
+
+        DocumentListResponse response = service.listDocuments(filteredActor,
+                new DocumentListQuery(" CONTRACT ", " emp-2 ", "1", " Offer ", 2, 10));
+
+        assertTrue(response.rows().isEmpty());
+        assertEquals(0L, response.total());
+        assertEquals(2, response.page());
+        assertEquals(10, response.pageSize());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(documentRepository).findVisibleByFilters(
+                eq("tenant-1"), eq("CONTRACT"), eq("emp-2"), eq("offer"),
+                eq("emp-1"), eq(true), eq(true), eq(false), eq(true),
+                any(String.class), pageable.capture());
+        assertEquals(1, pageable.getValue().getPageNumber());
+        assertEquals(10, pageable.getValue().getPageSize());
     }
 }
