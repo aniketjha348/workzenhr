@@ -61,7 +61,7 @@ describe("resolveSiteOrigin — production validation", () => {
       "https://127.0.0.1",
       "https://[::1]",
       "workzenhr.example",
-      "https://workzenhr.example",
+      "http://localhost:3000",
       "https://app.workzenhr.example",
       "https://workzenhr..in",
       "https://.workzenhr.in",
@@ -75,9 +75,9 @@ describe("resolveSiteOrigin — production validation", () => {
 });
 
 describe("resolveSiteOrigin — non-production dev behavior", () => {
-  test("uses the development placeholder only when unset outside production", () => {
-    expect(resolveSiteOrigin(undefined, DEVELOPMENT)).toBe("https://workzenhr.example");
-    expect(resolveSiteOrigin("", DEVELOPMENT)).toBe("https://workzenhr.example");
+  test("falls back to localhost only when unset outside production", () => {
+    expect(resolveSiteOrigin(undefined, DEVELOPMENT)).toBe("http://localhost:3000");
+    expect(resolveSiteOrigin("", DEVELOPMENT)).toBe("http://localhost:3000");
   });
 
   test("normalizes local and public dev domains", () => {
@@ -121,7 +121,7 @@ describe("production config module (actual module evaluation)", () => {
   });
 
   test("evaluating config/app.ts in production rejects invalid origins", () => {
-    for (const bad of ["https://workzenhr.example", "http://workzenhr.in", "https://workzenhr.in/app"]) {
+    for (const bad of ["http://localhost:3000", "http://workzenhr.in", "https://workzenhr.in/app"]) {
       const result = runProductionProbe(
         'import("./src/config/app.ts").then((m) => console.log(m.SITE_URL));',
         bad,
