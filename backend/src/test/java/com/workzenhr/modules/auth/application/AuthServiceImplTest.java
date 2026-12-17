@@ -405,8 +405,8 @@ class AuthServiceImplTest {
             TenantProvisioningPort port, MailPort mailPort, String verificationBaseUrl) {
         return new AuthServiceImpl(tenantUserRepository, platformUserRepository,
                 tenantRoleRepository, sessionRepository, passwordHasher, sessionTokenFactory,
-                currentUserProvider, sessionService, new TotpService(), port, mailPort,
-                verificationBaseUrl, null);
+                currentUserProvider, sessionService, new TotpService(), null, mailPort,
+                verificationBaseUrl, port);
     }
 
     @Test
