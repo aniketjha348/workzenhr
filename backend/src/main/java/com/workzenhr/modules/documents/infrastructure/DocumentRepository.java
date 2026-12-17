@@ -16,6 +16,15 @@ public interface DocumentRepository extends JpaRepository<Document, String> {
 
     Optional<Document> findByIdAndTenantIdAndDeletedAtIsNull(String id, String tenantId);
 
+    /**
+     * Employee-owned document history lookup. Kept as a dedicated
+     * tenant-scoped query for the employees adapter; the register itself
+     * uses {@link #findVisibleByFilters} so visibility filters are applied
+     * before pagination.
+     */
+    Page<Document> findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+            String tenantId, String employeeId, Pageable pageable);
+
     @Query(
             value = """
                     select d
