@@ -392,9 +392,9 @@ describe("P6 — tenantAddress helper + rendered address from settings base doma
 
   test("pure helper: custom domain honoured, fallback only when absent", () => {
     expect(tenantAddress("acme", "custom.example")).toBe("acme.custom.example");
-    expect(tenantAddress("acme")).toBe("acme.workzenhr.example");
-    expect(tenantAddress("acme", null)).toBe("acme.workzenhr.example");
-    expect(tenantAddress("acme", "")).toBe("acme.workzenhr.example");
+    expect(tenantAddress("acme")).toBe("acme.workzenhr.in");
+    expect(tenantAddress("acme", null)).toBe("acme.workzenhr.in");
+    expect(tenantAddress("acme", "")).toBe("acme.workzenhr.in");
     expect(tenantAddress("acme", "  custom.example  ")).toBe("acme.custom.example");
   });
 
@@ -409,6 +409,6 @@ describe("P6 — tenantAddress helper + rendered address from settings base doma
     });
     render(<TenantsPage />, { wrapper: makeWrapper() });
     expect(await screen.findByText("acme.custom.example")).not.toBeNull();
-    expect(screen.queryByText("acme.workzenhr.example") === null).toBe(true);
+    expect(screen.queryByText("acme.workzenhr.in") === null).toBe(true);
   });
 });

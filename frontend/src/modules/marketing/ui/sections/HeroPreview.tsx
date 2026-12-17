@@ -106,7 +106,7 @@ export function HeroPreview() {
           <div className="mx-auto flex w-full max-w-sm items-center justify-center gap-1.5 rounded-md border bg-background px-2.5 py-1">
             <Lock className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span className="truncate font-mono text-xs text-muted-foreground">
-              acme.workzenhr.example
+              acme.workzenhr.in
             </span>
           </div>
           <div className="hidden w-10 sm:block" aria-hidden="true" />

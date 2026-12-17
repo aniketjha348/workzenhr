@@ -133,7 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build image
-        run: docker build -t "${{ matrix.image }}:${{ github.sha }}" "${{ matrix.context }}"
+        run: docker build --build-arg NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in -t "${{ matrix.image }}:${{ github.sha }}" "${{ matrix.context }}"
       - name: Trivy — fail on fixable HIGH/CRITICAL
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

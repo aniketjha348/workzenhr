@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build --webpack",
+    "build": "next build --webpack && bun scripts/verify-seo-build.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
     "test": "bun test",

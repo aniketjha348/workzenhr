@@ -20,8 +20,10 @@ COPY . .
 # so the standalone manifest proxies /api/* to the backend service.
 ARG BACKEND_URL=http://backend:8080
 ENV BACKEND_URL=$BACKEND_URL
-# Host topology is inlined at build time; must match the backend tenant suffix.
-ARG NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in
+# Host topology + canonical SEO origin are inlined at build time; must match
+# the backend tenant suffix. Required: the production build fails without a
+# valid public domain (e.g. --build-arg NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in).
+ARG NEXT_PUBLIC_BASE_DOMAIN
 ENV NEXT_PUBLIC_BASE_DOMAIN=$NEXT_PUBLIC_BASE_DOMAIN
 RUN bun run build
 

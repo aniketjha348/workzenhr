@@ -106,7 +106,11 @@ Plus hardcoded behaviour: `spring.jpa.hibernate.ddl-auto: validate`
 (schema must already match entities — see §6 migrations), app name
 `workzenhr-backend`. Frontend reads `NEXT_PUBLIC_BASE_DOMAIN` at build/
 runtime for canonical URLs (see `frontend/src/config/*`), and `NODE_ENV`
-in Docker. The env catalogue is the root `.env.example` (§1.5 below).
+in Docker. Production frontend builds require a valid
+`NEXT_PUBLIC_BASE_DOMAIN` — production value: `workzenhr.in` (bare apex; the
+canonical origin becomes `https://workzenhr.in`) — and fail with an actionable
+error when it is missing, non-HTTPS, or contains a path/query/hash. The env
+catalogue is the root `.env.example` (§1.5 below).
 
 Provider/storage/mail env names (Razorpay, S3, SMTP…) are **placeholders
 for future impls**, inventoried in `INTEGRATIONS.md` — no code reads them

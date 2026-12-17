@@ -23,6 +23,9 @@ concurrency:
 env:
   CI: "true"
   NEXT_TELEMETRY_DISABLED: "1"
+  # Production builds require a valid public origin (frontend/src/config/app.ts).
+  # CI builds and Playwright run against the production apex domain.
+  NEXT_PUBLIC_BASE_DOMAIN: workzenhr.in
 
 jobs:
   # Keep PR workflows running for branch protection, but skip unrelated suites.
