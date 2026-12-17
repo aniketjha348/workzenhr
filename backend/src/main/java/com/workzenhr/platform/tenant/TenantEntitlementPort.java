@@ -42,4 +42,18 @@ public interface TenantEntitlementPort {
     default List<String> planModules(String tenantId) {
         return List.of();
     }
+
+    /** Plan-gated module key for a tenant API path, or empty for always-on/unknown paths. */
+    default Optional<String> gatedModuleFromPath(String pathname) {
+        return Optional.empty();
+    }
+
+    /**
+     * Authoritative server-side check for a gated module. Implementations must
+     * fail closed for missing subscriptions, expired trials/periods, unknown
+     * statuses, missing plans, and modules absent from the effective snapshot.
+     */
+    default boolean isModuleEntitled(String tenantId, String moduleKey, Instant now) {
+        return false;
+    }
 }
