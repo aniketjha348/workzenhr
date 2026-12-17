@@ -45,6 +45,7 @@ public class PollController {
     /** GET /api/v1/tenant/polls - TS requires polls:vote. */
     @GetMapping
     public ApiResponse<PollListResponse> listPolls() {
+        currentUserProvider.requireTenantUser("polls:vote");
         return ApiResponse.ok(pollService.listPolls(
                 context()));
     }
