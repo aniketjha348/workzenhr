@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -329,7 +330,7 @@ class DocumentServiceImplTest {
         Document all = document("doc-all", "emp-9", "ALL");
         Document ownHr = document("doc-own", "emp-1", "HR");
         when(documentRepository.findVisibleByFilters(
-                eq("tenant-1"), eq(null), eq(null), eq(null), eq("emp-1"),
+                eq("tenant-1"), isNull(), isNull(), isNull(), eq("emp-1"),
                 eq(false), eq(false), eq(false), eq(false), any(String.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(all, ownHr),
                         org.springframework.data.domain.PageRequest.of(0, 24), 2));
