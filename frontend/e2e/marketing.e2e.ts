@@ -37,8 +37,17 @@ test.describe("marketing → pricing → signup → workspace", () => {
     await passwordInputs.nth(1).fill("AcmeLabs#2026");
     await page.getByRole("button", { name: "Create workspace" }).click();
 
-    // Canonical onboarding: the new workspace lands on its own subdomain login.
-    await page.waitForURL(/acme-labs\.localhost:\d+\/login/, { timeout: 20_000 });
+    // Canonical onboarding: the new workspace lands on its own tenant subdomain.
+    // CI may build with the production base domain, while local runs use *.localhost.
+    const configuredBaseDomain = (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "localhost")
+      .replace(/^https?:\/\//, "")
+      .split("/")[0]
+      .split(":")[0];
+    const expectedTenantHost = `acme-labs.${configuredBaseDomain || "localhost"}`;
+    await page.waitForURL(
+      (url) => url.hostname === expectedTenantHost && url.pathname === "/login",
+      { timeout: 20_000 },
+    );
     const signupCall = backend.lastCall("POST", "/api/v1/auth/signup");
     expect(signupCall?.body).toMatchObject({
       orgName: "Acme Labs",
