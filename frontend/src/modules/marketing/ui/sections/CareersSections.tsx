@@ -2,13 +2,21 @@
 
 // Careers page sections (hero, company lookup, open roles) — moved verbatim
 // from CareersPage.tsx (behaviour-preserving UI refactor).
-import { Briefcase, CalendarDays, Loader2, MapPin, Search } from "lucide-react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { Briefcase, CalendarDays, Loader2, MapPin, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtDate, statusLabel } from "@/shared/utils/format";
+import { cn } from "@/shared/utils/cn";
+import {
+  applyCareersFilters,
+  careersJobFacets,
+  type CareersSort,
+} from "../careers-filtering";
 import type { CareersJob, LookupState } from "../careers-types";
 
 export function CareersHero({ company, state }: { company: string | null; state: LookupState }) {
@@ -129,6 +137,53 @@ export function CareersCompanyLookup({
   );
 }
 
+const EMPTY_JOBS: CareersJob[] = [];
+
+function toggleInSet(setter: Dispatch<SetStateAction<Set<string>>>, value: string) {
+  setter((prev) => {
+    const next = new Set(prev);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    return next;
+  });
+}
+
+function FacetGroup({
+  legend,
+  options,
+  selected,
+  onToggle,
+  labelFor,
+}: {
+  legend: string;
+  options: string[];
+  selected: Set<string>;
+  onToggle: (value: string) => void;
+  labelFor?: (value: string) => string;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <fieldset>
+      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {legend}
+      </legend>
+      <div className="mt-2 space-y-1.5">
+        {options.map((option) => (
+          <label key={option} className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              checked={selected.has(option)}
+              onChange={() => onToggle(option)}
+            />
+            <span className="truncate">{labelFor ? labelFor(option) : option}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function CareersOpenRoles({
   state,
   onApplyJob,
@@ -136,6 +191,42 @@ export function CareersOpenRoles({
   state: LookupState;
   onApplyJob: (job: CareersJob) => void;
 }) {
+  const jobs = state.kind === "found" ? state.jobs : EMPTY_JOBS;
+  const [query, setQuery] = useState("");
+  const [departments, setDepartments] = useState<Set<string>>(new Set());
+  const [locations, setLocations] = useState<Set<string>>(new Set());
+  const [workModes, setWorkModes] = useState<Set<string>>(new Set());
+  const [employmentTypes, setEmploymentTypes] = useState<Set<string>>(new Set());
+  const [sort, setSort] = useState<CareersSort>("newest");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const facets = useMemo(() => careersJobFacets(jobs), [jobs]);
+  const filteredJobs = useMemo(
+    () =>
+      applyCareersFilters(jobs, {
+        query,
+        departments: [...departments],
+        locations: [...locations],
+        workModes: [...workModes],
+        employmentTypes: [...employmentTypes],
+        sort,
+      }),
+    [jobs, query, departments, locations, workModes, employmentTypes, sort],
+  );
+
+  const activeFacetCount =
+    departments.size + locations.size + workModes.size + employmentTypes.size;
+  const hasActive = query.trim().length > 0 || activeFacetCount > 0;
+
+  function clearAll() {
+    setQuery("");
+    setDepartments(new Set());
+    setLocations(new Set());
+    setWorkModes(new Set());
+    setEmploymentTypes(new Set());
+    setSort("newest");
+  }
+
   return (
     <>
       {/* Open roles */}
@@ -171,19 +262,124 @@ export function CareersOpenRoles({
 
       {state.kind === "found" && state.jobs.length > 0 && (
         <>
-          <div className="flex items-baseline justify-between">
+          <div className="flex items-baseline justify-between gap-3">
             <h2 id="open-roles-heading" className="text-lg font-semibold tracking-tight">
               Open roles
             </h2>
             <p className="text-sm text-muted-foreground">
-              {state.jobs.length} {state.jobs.length === 1 ? "role" : "roles"}
+              {hasActive
+                ? `${filteredJobs.length} of ${state.jobs.length} ${state.jobs.length === 1 ? "role" : "roles"}`
+                : `${state.jobs.length} ${state.jobs.length === 1 ? "role" : "roles"}`}
             </p>
           </div>
-          <div className="mt-5 space-y-4">
-            {state.jobs.map((job) => (
-              <JobCard key={job.id} job={job} onApply={() => onApplyJob(job)} />
-            ))}
-          </div>
+
+          {state.jobs.length > 1 && (
+            <div className="mt-5 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search roles by title, team or location…"
+                    aria-label="Search open roles"
+                    className="h-9 bg-card pl-8"
+                  />
+                </div>
+                <Select value={sort} onValueChange={(value) => setSort(value as CareersSort)}>
+                  <SelectTrigger aria-label="Sort roles" className="h-9 w-[150px] bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest">Newest first</SelectItem>
+                    <SelectItem value="oldest">Oldest first</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 md:hidden"
+                  aria-expanded={filtersOpen}
+                  aria-controls="careers-filters"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  Filters{activeFacetCount > 0 ? ` (${activeFacetCount})` : ""}
+                </Button>
+                {hasActive && (
+                  <Button type="button" variant="ghost" size="sm" className="h-9" onClick={clearAll}>
+                    Clear all
+                  </Button>
+                )}
+              </div>
+
+              <div
+                id="careers-filters"
+                className={cn(
+                  "rounded-xl border bg-card p-4",
+                  filtersOpen ? "block" : "hidden md:block",
+                )}
+              >
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <FacetGroup
+                    legend="Department"
+                    options={facets.departments}
+                    selected={departments}
+                    onToggle={(value) => toggleInSet(setDepartments, value)}
+                  />
+                  <FacetGroup
+                    legend="Location"
+                    options={facets.locations}
+                    selected={locations}
+                    onToggle={(value) => toggleInSet(setLocations, value)}
+                  />
+                  <FacetGroup
+                    legend="Work mode"
+                    options={facets.workModes}
+                    selected={workModes}
+                    onToggle={(value) => toggleInSet(setWorkModes, value)}
+                    labelFor={statusLabel}
+                  />
+                  <FacetGroup
+                    legend="Employment type"
+                    options={facets.employmentTypes}
+                    selected={employmentTypes}
+                    onToggle={(value) => toggleInSet(setEmploymentTypes, value)}
+                    labelFor={statusLabel}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {filteredJobs.length === 0 ? (
+            <Card className="mt-5">
+              <CardContent className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
+                  <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                </span>
+                <h3 className="text-base font-semibold tracking-tight">No roles match your search</h3>
+                <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                  Try a different keyword, or clear the filters to see all {state.jobs.length} open{" "}
+                  {state.jobs.length === 1 ? "role" : "roles"}.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={clearAll}>
+                  Clear all filters
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {filteredJobs.map((job) => (
+                <JobCard key={job.id} job={job} onApply={() => onApplyJob(job)} />
+              ))}
+            </div>
+          )}
         </>
       )}
       </section>

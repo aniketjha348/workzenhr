@@ -165,7 +165,11 @@ export function CareersPage({ route }: { route: RouteInfo }) {
             lookup={lookup}
             switchCompany={switchCompany}
           />
-          <CareersOpenRoles state={state} onApplyJob={setApplyJob} />
+          <CareersOpenRoles
+            key={state.kind === "found" ? state.slug : state.kind}
+            state={state}
+            onApplyJob={setApplyJob}
+          />
         </div>
       </main>
 
