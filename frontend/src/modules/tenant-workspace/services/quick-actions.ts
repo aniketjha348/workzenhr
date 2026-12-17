@@ -60,6 +60,10 @@ const QUICK_ACTIONS: QuickAction[] = [
     description: "Apply for time off",
     to: "/app/leave?action=new",
     icon: CalendarPlus,
+    // Must mirror LeavePage's `canRequest` gate and the sidebar's Leave
+    // module entitlement, or users without leave access get a dead action.
+    perm: "leave:request",
+    feature: "leave",
   },
 ];
 
