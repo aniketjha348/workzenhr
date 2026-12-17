@@ -16,7 +16,7 @@
 //             `industries` and `integrations` are nested inside the mounted
 //             Solutions section (id="solutions"), so paths to them still
 //             404 for real.
-//   tenant:   the 22 stripped workspace sections (acme.example.com/employees
+//   tenant:   the 23 stripped workspace sections (acme.example.com/employees
 //             reaches us with NO /app prefix — excluding these would 404
 //             every subdomain deep link).
 //   platform: 7 platform-only sections (dashboard/settings are shared with
@@ -59,6 +59,7 @@ export const TENANT_SEGMENTS = [
   "reports",
   "settings",
   "account",
+  "integrations",
 ] as const;
 
 export const PLATFORM_ONLY_SEGMENTS = [

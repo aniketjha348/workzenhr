@@ -5,7 +5,7 @@
 import {
   LayoutDashboard, Users, Network, Clock, CalendarDays, Wallet, UserPlus, Target,
   Megaphone, FolderLock, BarChart3, Settings, UserRound, ClipboardCheck, Receipt,
-  Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell,
+  Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug,
 } from "lucide-react";
 
 export interface NavItem {
@@ -64,6 +64,7 @@ export const NAV: NavGroup[] = [
       { label: "Announcements", to: "/app/announcements", icon: Megaphone },
       { label: "Polls", to: "/app/polls", icon: Vote, perm: "polls:vote" },
       { label: "Notifications", to: "/app/notifications", icon: Bell },
+      { label: "Integrations", to: "/app/integrations", icon: Plug },
       { label: "Reports", to: "/app/reports", icon: BarChart3, perm: "reports:read", feature: "reports" },
       { label: "Settings", to: "/app/settings", icon: Settings },
     ],
