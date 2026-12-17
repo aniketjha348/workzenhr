@@ -1,9 +1,13 @@
 package com.workzenhr.modules.auth.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.workzenhr.modules.auth.domain.TenantUser;
 import com.workzenhr.modules.auth.infrastructure.TenantUserRepository;
@@ -45,7 +49,8 @@ class EmailVerificationServiceTest {
 
         EmailVerificationResponse response = svc.resendVerification(user);
 
-        assertNotNull(response.token(), "FAILED delivery must keep the out-of-band token");
+        assertNull(response.token(), "failed delivery must never expose the raw token");
+        assertFalse(response.emailSent());
         assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
         assertNotNull(user.getEmailVerificationExpiresAt());
     }
@@ -58,7 +63,8 @@ class EmailVerificationServiceTest {
 
         EmailVerificationResponse response = svc.resendVerification(user);
 
-        assertNotNull(response.token(), "INVALID delivery must keep the out-of-band token");
+        assertNull(response.token(), "invalid delivery must never expose the raw token");
+        assertFalse(response.emailSent());
         assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
     }
 
@@ -70,8 +76,29 @@ class EmailVerificationServiceTest {
 
         EmailVerificationResponse response = svc.resendVerification(user);
 
-        assertNotNull(response.token(), "a null mail result is not SENT and must keep the out-of-band token");
+        assertNull(response.token(), "a null mail result must never expose the raw token");
+        assertFalse(response.emailSent());
         assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+    }
+
+    @Test
+    void alreadyVerifiedUserDoesNotReceiveAnotherVerificationToken() {
+        TenantUser user = tenantUser();
+        user.setEmailVerified(true);
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        java.util.concurrent.atomic.AtomicBoolean delivered = new java.util.concurrent.atomic.AtomicBoolean();
+        EmailVerificationService svc = service(repo, req -> {
+            delivered.set(true);
+            return MailPort.MailResult.sent();
+        });
+
+        EmailVerificationResponse response = svc.resendVerification(user);
+
+        assertTrue(response.verified());
+        assertNull(response.token());
+        assertFalse(response.emailSent());
+        assertFalse(delivered.get());
+        verify(repo, never()).save(user);
     }
 
     @Test
@@ -87,7 +114,8 @@ class EmailVerificationServiceTest {
 
         EmailVerificationResponse response = svc.resendVerification(user);
 
-        assertNull(response.token(), "raw token must be null iff mail result is SENT");
+        assertNull(response.token(), "raw token must never be returned to the caller");
+        assertTrue(response.emailSent());
         assertNotNull(captured.get());
         assertEquals(MailPort.EMAIL_VERIFICATION, captured.get().category());
         String mailedToken = captured.get().textBody().split("verification token:\n")[1].split("\\s")[0];
