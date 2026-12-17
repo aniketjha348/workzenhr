@@ -15,15 +15,15 @@ import {
 import { Link } from "@/components/layout/router.client";
 import { Reveal } from "../Reveal";
 
-const INTEGRATIONS: { name: string; note: string; icon: LucideIcon }[] = [
-  { name: "Google Workspace", note: "Calendar sync", icon: Calendar },
-  { name: "Slack", note: "Notifications", icon: MessageSquare },
-  { name: "Jira", note: "Time tracking", icon: KanbanSquare },
-  { name: "Zoom", note: "Interview calls", icon: Video },
-  { name: "Razorpay", note: "Payments", icon: CreditCard },
-  { name: "Biometric devices", note: "Punch-in sync", icon: Fingerprint },
-  { name: "WhatsApp Alerts", note: "Announcements", icon: MessageCircle },
-  { name: "REST API", note: "Build your own", icon: Terminal },
+const INTEGRATIONS: { name: string; note: string; icon: LucideIcon; available: boolean }[] = [
+  { name: "Google Workspace", note: "Calendar sync", icon: Calendar, available: false },
+  { name: "Slack", note: "Notifications", icon: MessageSquare, available: false },
+  { name: "Jira", note: "Time tracking", icon: KanbanSquare, available: false },
+  { name: "Zoom", note: "Interview calls", icon: Video, available: false },
+  { name: "Razorpay", note: "Payments", icon: CreditCard, available: false },
+  { name: "Biometric devices", note: "Punch-in sync", icon: Fingerprint, available: true },
+  { name: "WhatsApp Alerts", note: "Announcements", icon: MessageCircle, available: false },
+  { name: "REST API", note: "Build your own", icon: Terminal, available: true },
 ];
 
 export function Integrations() {
@@ -37,7 +37,8 @@ export function Integrations() {
           Plays well with your stack
         </h3>
         <p className="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Connect WorkZen to the tools your company already runs on — no middleware, no duplicate data.
+          Connect WorkZen to the tools your company runs on. Live connections are marked
+          Available - everything else is on the roadmap, not a shipped feature.
         </p>
       </div>
 
@@ -52,6 +53,15 @@ export function Integrations() {
                   <p className="truncate text-sm font-medium">{integration.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{integration.note}</p>
                 </div>
+                <span
+                  className={
+                    integration.available
+                      ? "ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                      : "ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                  }
+                >
+                  {integration.available ? "Available" : "Roadmap"}
+                </span>
               </div>
             </Reveal>
           ))}
@@ -59,7 +69,7 @@ export function Integrations() {
 
         <Reveal className="mt-8">
           <p className="text-center text-sm text-muted-foreground">
-            More on the roadmap —{" "}
+            Need something we haven&apos;t shipped?{" "}
             <Link
               to="/demo"
               className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"

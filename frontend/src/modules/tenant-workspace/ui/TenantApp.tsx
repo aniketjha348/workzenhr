@@ -48,6 +48,7 @@ const DocumentsPage = lazy(() => import("@/modules/documents/ui/DocumentsPage"))
 const ReportsPage = lazy(() => import("@/modules/reports/ui/ReportsPage"));
 const SettingsPage = lazy(() => import("@/modules/settings/ui/SettingsPage"));
 const AccountPage = lazy(() => import("@/modules/tenant-workspace/ui/account/AccountPage"));
+const IntegrationsPage = lazy(() => import("@/modules/tenant-workspace/ui/integrations/IntegrationsPage"));
 const LifecyclePage = lazy(() => import("@/modules/lifecycle/ui/LifecyclePage"));
 const AssetsPage = lazy(() => import("@/modules/assets/ui/AssetsPage"));
 const ExpensesPage = lazy(() => import("@/modules/expenses/ui/ExpensesPage"));
@@ -312,6 +313,8 @@ function TenantRoutes({ path }: { path: string }) {
       return <SettingsPage />;
     case "account":
       return <AccountPage />;
+    case "integrations":
+      return <IntegrationsPage />;
     default:
       return <NotFoundPage fullScreen={false} homeTo="/app/dashboard" homeLabel="Back to dashboard" />;
   }
