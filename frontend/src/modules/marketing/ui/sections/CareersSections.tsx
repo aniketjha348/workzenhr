@@ -3,7 +3,16 @@
 // Careers page sections (hero, company lookup, open roles) — moved verbatim
 // from CareersPage.tsx (behaviour-preserving UI refactor).
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { Briefcase, CalendarDays, Loader2, MapPin, Search, SlidersHorizontal } from "lucide-react";
+import {
+  Briefcase,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +24,8 @@ import { cn } from "@/shared/utils/cn";
 import {
   applyCareersFilters,
   careersJobFacets,
+  paginationWindow,
+  ROLES_PAGE_SIZE,
   type CareersSort,
 } from "../careers-filtering";
 import type { CareersJob, LookupState } from "../careers-types";
@@ -199,6 +210,7 @@ export function CareersOpenRoles({
   const [employmentTypes, setEmploymentTypes] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<CareersSort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   const facets = useMemo(() => careersJobFacets(jobs), [jobs]);
   const filteredJobs = useMemo(
@@ -218,6 +230,26 @@ export function CareersOpenRoles({
     departments.size + locations.size + workModes.size + employmentTypes.size;
   const hasActive = query.trim().length > 0 || activeFacetCount > 0;
 
+  // Any change to search/facets/sort returns to page 1 (render-phase reset).
+  const filterKey = [
+    query.trim().toLowerCase(),
+    [...departments].sort().join(","),
+    [...locations].sort().join(","),
+    [...workModes].sort().join(","),
+    [...employmentTypes].sort().join(","),
+    sort,
+  ].join("|");
+  const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+  if (filterKey !== lastFilterKey) {
+    setLastFilterKey(filterKey);
+    setPage(1);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ROLES_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * ROLES_PAGE_SIZE;
+  const pagedJobs = filteredJobs.slice(pageStart, pageStart + ROLES_PAGE_SIZE);
+
   function clearAll() {
     setQuery("");
     setDepartments(new Set());
@@ -225,6 +257,7 @@ export function CareersOpenRoles({
     setWorkModes(new Set());
     setEmploymentTypes(new Set());
     setSort("newest");
+    setPage(1);
   }
 
   return (
@@ -374,11 +407,72 @@ export function CareersOpenRoles({
               </CardContent>
             </Card>
           ) : (
-            <div className="mt-5 space-y-4">
-              {filteredJobs.map((job) => (
-                <JobCard key={job.id} job={job} onApply={() => onApplyJob(job)} />
-              ))}
-            </div>
+            <>
+              <div className="mt-5 space-y-4">
+                {pagedJobs.map((job) => (
+                  <JobCard key={job.id} job={job} onApply={() => onApplyJob(job)} />
+                ))}
+              </div>
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Roles pagination"
+                  className="mt-6 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <p className="text-sm text-muted-foreground">
+                    Showing {pageStart + 1}–{Math.min(pageStart + ROLES_PAGE_SIZE, filteredJobs.length)} of{" "}
+                    {filteredJobs.length}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="px-2"
+                      aria-label="Previous page"
+                      disabled={currentPage === 1}
+                      onClick={() => setPage(currentPage - 1)}
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    {paginationWindow(currentPage, totalPages).map((item, index) =>
+                      item === "gap" ? (
+                        <span
+                          key={`gap-${index}`}
+                          aria-hidden="true"
+                          className="px-1 text-sm text-muted-foreground"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <Button
+                          key={item}
+                          type="button"
+                          size="sm"
+                          variant={item === currentPage ? "default" : "outline"}
+                          className="min-w-8 justify-center px-2 tabular-nums"
+                          aria-label={`Go to page ${item}`}
+                          aria-current={item === currentPage ? "page" : undefined}
+                          onClick={() => setPage(item)}
+                        >
+                          {item}
+                        </Button>
+                      ),
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="px-2"
+                      aria-label="Next page"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setPage(currentPage + 1)}
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </nav>
+              )}
+            </>
           )}
         </>
       )}

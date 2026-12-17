@@ -19,6 +19,9 @@ export interface CareersJobFilters {
   sort: CareersSort;
 }
 
+/** Roles shown per page in the open-roles list. */
+export const ROLES_PAGE_SIZE = 5;
+
 export const EMPTY_CAREERS_FILTERS: CareersJobFilters = {
   query: "",
   departments: [],
@@ -96,4 +99,31 @@ export function applyCareersFilters(
     return a.title.localeCompare(b.title);
   });
   return filtered;
+}
+
+/**
+ * Windowed page numbers with ellipsis gaps: always first + last, plus
+ * `siblings` pages on each side of the current page.
+ * e.g. current 5 of 10 → [1, "gap", 4, 5, 6, "gap", 10].
+ */
+export function paginationWindow(
+  current: number,
+  total: number,
+  siblings = 1,
+): Array<number | "gap"> {
+  if (total <= 0) return [];
+  if (total === 1) return [1];
+  const pages = new Set<number>([1, total]);
+  for (let p = current - siblings; p <= current + siblings; p += 1) {
+    if (p >= 1 && p <= total) pages.add(p);
+  }
+  const sorted = [...pages].sort((a, b) => a - b);
+  const items: Array<number | "gap"> = [];
+  let previous = 0;
+  for (const page of sorted) {
+    if (page - previous > 1) items.push("gap");
+    items.push(page);
+    previous = page;
+  }
+  return items;
 }
