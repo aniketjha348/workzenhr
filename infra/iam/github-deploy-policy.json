@@ -21,16 +21,32 @@
       "Resource": "arn:aws:ecr:ap-south-1:040356032709:repository/workzenhr/*"
     },
     {
+      "Sid": "EcsServiceRolls",
       "Effect": "Allow",
       "Action": [
         "ecs:DescribeServices",
-        "ecs:UpdateService",
+        "ecs:UpdateService"
+      ],
+      "Resource": [
+        "arn:aws:ecs:ap-south-1:040356032709:service/workzenhr/workzenhr-core-java",
+        "arn:aws:ecs:ap-south-1:040356032709:service/workzenhr/workzenhr-web"
+      ]
+    },
+    {
+      "Sid": "EcsTaskDefinitionsAndTaskInspection",
+      "Effect": "Allow",
+      "Action": [
         "ecs:DescribeTaskDefinition",
         "ecs:RegisterTaskDefinition",
         "ecs:ListTasks",
         "ecs:DescribeTasks"
       ],
-      "Resource": "*"
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "ap-south-1"
+        }
+      }
     },
     {
       "Effect": "Allow",
