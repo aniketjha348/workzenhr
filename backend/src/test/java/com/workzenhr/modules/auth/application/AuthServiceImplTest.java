@@ -1,6 +1,7 @@
 package com.workzenhr.modules.auth.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -400,6 +401,14 @@ class AuthServiceImplTest {
                 sessionTokenFactory, currentUserProvider, sessionService, port);
     }
 
+    private AuthServiceImpl serviceWithProvisioningAndMailPort(
+            TenantProvisioningPort port, MailPort mailPort, String verificationBaseUrl) {
+        return new AuthServiceImpl(tenantUserRepository, platformUserRepository,
+                tenantRoleRepository, sessionRepository, passwordHasher, sessionTokenFactory,
+                currentUserProvider, sessionService, new TotpService(), port, mailPort,
+                verificationBaseUrl, null);
+    }
+
     @Test
     void signupProvisionsWorkspaceAndMintsOwnerSession() {
         TenantProvisioningPort port = mock(TenantProvisioningPort.class);
@@ -435,6 +444,39 @@ class AuthServiceImplTest {
         assertEquals("t-new", session.getValue().getTenantId());
         assertEquals("u-owner", session.getValue().getUserId());
         assertEquals(Optional.of("raw-token"), IssuedTokenHolder.consume());
+    }
+
+    @Test
+    void signupSendsVerificationEmailAndReturnsUnverifiedOwnerSession() {
+        TenantProvisioningPort port = mock(TenantProvisioningPort.class);
+        when(passwordHasher.hash("secret123")).thenReturn("bcrypt-hash");
+        when(port.provisionWorkspace(any())).thenReturn(
+                new TenantProvisioningPort.ProvisionedOwner(
+                        "t-new", "u-owner", "acme", "Acme Pvt Ltd",
+                        "owner@acme.test", "OWNER", "ACTIVE", "emp-owner"));
+        TenantUser owner = tenantUser("u-owner", "t-new", "owner@acme.test",
+                "bcrypt-hash", "ACTIVE", false);
+        owner.setEmailVerified(false);
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u-owner", "t-new"))
+                .thenReturn(Optional.of(owner));
+        java.util.concurrent.atomic.AtomicReference<MailPort.MailRequest> sent =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        MailPort mail = request -> {
+            sent.set(request);
+            return MailPort.MailResult.sent();
+        };
+
+        TenantSessionResponse response = serviceWithProvisioningAndMailPort(
+                port, mail, "https://workzenhr.in").signup(
+                new SignupRequest("Acme Pvt Ltd", "acme", "Asha", "owner@acme.test",
+                        "secret123", "growth", "IT", "11-50"),
+                context("acme.example.com"));
+
+        assertFalse(response.user().emailVerified());
+        assertNotNull(sent.get());
+        assertEquals(MailPort.EMAIL_VERIFICATION, sent.get().category());
+        assertTrue(sent.get().textBody().contains("https://workzenhr.in/verify-email?token="));
+        assertNotNull(owner.getEmailVerificationTokenHash());
     }
 
     @Test
@@ -678,15 +720,16 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void resendVerificationIssuesRawTokenOnce() {
+    void resendVerificationNeverReturnsRawToken() {
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
         when(currentUserProvider.currentTenantUser()).thenReturn(Optional.of(
                 new CurrentUser("u1", "t1", "a@corp.test", "A", "EMPLOYEE", "ACTIVE", null, false, List.of(), SessionScope.TENANT)));
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1")).thenReturn(Optional.of(user));
 
         EmailVerificationResponse response = service.resendVerification();
-        assertNotNull(response.token());
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNull(response.token());
+        assertFalse(response.emailSent());
+        assertNotNull(user.getEmailVerificationTokenHash());
         assertNotNull(user.getEmailVerificationExpiresAt());
     }
 
@@ -718,7 +761,8 @@ class AuthServiceImplTest {
         EmailVerificationResponse response = serviceWithMailPort(fake, "https://app.test/")
                 .resendVerification();
 
-        assertNull(response.token(), "raw token must be withheld once delivered by email");
+        assertNull(response.token(), "raw token must never be returned to the browser");
+        assertTrue(response.emailSent());
         assertNotNull(captured.get());
         assertEquals("t1", captured.get().tenantId());
         assertEquals("a@corp.test", captured.get().to());
@@ -730,7 +774,7 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void resendVerificationNotConfiguredKeepsOutOfBandToken() {
+    void resendVerificationNotConfiguredNeverExposesRawToken() {
         TenantUser user = stubResendUser();
         java.util.concurrent.atomic.AtomicReference<MailPort.MailRequest> captured = new java.util.concurrent.atomic.AtomicReference<>();
         MailPort fake = req -> {
@@ -741,12 +785,13 @@ class AuthServiceImplTest {
         EmailVerificationResponse response = serviceWithMailPort(fake, "").resendVerification();
 
         assertNotNull(captured.get(), "consumer must still attempt delivery through the port");
-        assertNotNull(response.token(), "unconfigured mail keeps today's out-of-band token return");
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNull(response.token(), "unconfigured mail must not expose the verification token");
+        assertFalse(response.emailSent());
+        assertNotNull(user.getEmailVerificationTokenHash());
     }
 
     @Test
-    void resendVerificationMailPortThrowingKeepsOutOfBandToken() {
+    void resendVerificationMailPortThrowingNeverExposesRawToken() {
         TenantUser user = stubResendUser();
         MailPort fake = req -> {
             throw new IllegalStateException("transport exploded");
@@ -754,8 +799,9 @@ class AuthServiceImplTest {
 
         EmailVerificationResponse response = serviceWithMailPort(fake, "").resendVerification();
 
-        assertNotNull(response.token(), "a throwing port must degrade to out-of-band, never fail the request");
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNull(response.token(), "a throwing port must never expose the verification token");
+        assertFalse(response.emailSent());
+        assertNotNull(user.getEmailVerificationTokenHash());
     }
 
     // -- MFA enrolment (Wave BI) -------------------------------------------

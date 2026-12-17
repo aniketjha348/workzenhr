@@ -134,6 +134,11 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
                 reject(response, 403, "CSRF_TOKEN_INVALID", "Missing or invalid CSRF token.");
                 return;
             }
+            if (!user.emailVerified()) {
+                reject(response, 403, "EMAIL_VERIFICATION_REQUIRED",
+                        "Verify your email address before accessing your workspace.");
+                return;
+            }
             if (tenantApiEntitlementPort != null) {
                 try {
                     Optional<TenantApiEntitlementPort.Denial> denial =

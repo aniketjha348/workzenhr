@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Email-verification token lifecycle extracted from {@link AuthServiceImpl}:
  * confirm (hash lookup + expiry + clear) and resend (issue, persist hash,
- * deliver via {@link MailPort}, decide whether the raw token may be returned).
+ * deliver via {@link MailPort}, and report delivery without exposing the raw token.
  *
  * <p>Deliberately a plain package-private helper, not a Spring bean and not
  * {@code @Transactional}: {@code AuthServiceImpl} instantiates it from its
@@ -21,11 +21,10 @@ import org.slf4j.LoggerFactory;
  * repository saves join the facade transaction exactly as before (no proxy /
  * self-invocation change).
  *
- * <p>Mail semantics preserved exactly: the raw token is withheld (null in the
- * response) iff the mail result is {@code SENT}; a null/absent port, a
- * non-SENT result ({@code NOT_CONFIGURED}/{@code FAILED}/{@code INVALID}, or a
- * null result) and a throwing port all degrade to returning the raw token
- * once for out-of-band delivery. Token and mail bodies are never logged.
+ * <p>The raw token is only delivered through the configured mail port and is
+ * never returned to the browser. A missing/failed mail port is reported as
+ * {@code emailSent=false}; the user remains unverified and can retry delivery
+ * after the mail configuration is repaired. Token and mail bodies are never logged.
  */
 final class EmailVerificationService {
 
@@ -65,37 +64,32 @@ final class EmailVerificationService {
         user.setEmailVerificationTokenHash(null);
         user.setEmailVerificationExpiresAt(null);
         tenantUserRepository.save(user);
-        return new EmailVerificationResponse(true, user.getEmail(), null);
+        return new EmailVerificationResponse(true, user.getEmail(), null, false);
     }
 
     /**
      * Issues a fresh token for {@code user} (hash + expiry persisted), delivers
-     * it via {@link MailPort} when configured, and builds the response: raw
-     * token null iff the delivery result is {@code SENT}.
+     * it via {@link MailPort} when configured, and reports delivery status
+     * without ever returning the raw token to the caller.
      */
     EmailVerificationResponse resendVerification(TenantUser user) {
+        if (user.getEmailVerified() == null || Boolean.TRUE.equals(user.getEmailVerified())) {
+            return new EmailVerificationResponse(true, user.getEmail(), null, false);
+        }
         String raw = EmailVerificationTokens.generateRawToken();
         user.setEmailVerificationTokenHash(EmailVerificationTokens.hash(raw));
         user.setEmailVerificationExpiresAt(Instant.now().plus(EMAIL_TOKEN_TTL));
         tenantUserRepository.save(user);
-        // Workstream 4: deliver via the foundation MailPort when mail is configured.
-        // Response SHAPE is unchanged (verified/email/token). When the port
-        // reports SENT the raw token is withheld (it travelled by email);
-        // when mail is not configured / failed / absent (legacy construction)
-        // the RAW token is still returned exactly once for out-of-band
-        // delivery — today's Wave AE behaviour — and nothing is faked as sent.
         MailPort.MailResult delivery = deliverVerificationMail(user, raw);
         boolean sent = delivery != null && delivery.isSent();
-        return new EmailVerificationResponse(Boolean.TRUE.equals(user.getEmailVerified()), user.getEmail(),
-                sent ? null : raw);
+        return new EmailVerificationResponse(false, user.getEmail(), null, sent);
     }
 
     /**
      * Sends the verification token through {@link MailPort}; returns null when
-     * no port is wired (legacy/test construction). Never logs token/body and
-     * never throws: a mail-port failure degrades to the out-of-band token
-     * return in {@link #resendVerification(TenantUser)} instead of failing
-     * the request.
+     * no port is wired. Never logs token/body and never throws: a mail-port
+     * failure is reflected as {@code emailSent=false} and does not disclose
+     * the token to the caller.
      */
     private MailPort.MailResult deliverVerificationMail(TenantUser user, String rawToken) {
         if (mailPort == null) {

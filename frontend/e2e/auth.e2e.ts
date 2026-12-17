@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installBackend } from "./fixtures";
+import { installBackend, TENANT_SESSIONS, type Backend } from "./fixtures";
 
 const TENANT_ORIGIN = (process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100").replace("127.0.0.1", "acme.localhost");
 
@@ -28,6 +28,49 @@ test.describe("tenant authentication", () => {
     const loginCalls = backend.calls.filter((c) => c.method === "POST" && c.url === "/api/v1/auth/login");
     expect(loginCalls).toHaveLength(2);
     expect(loginCalls[1].body).toMatchObject({ email: "aarav@acme.test", totpCode: "123456" });
+  });
+
+  test("unverified owner must verify email before workspace data loads", async ({ page }) => {
+    type SessionFixture = {
+      userType: "tenant";
+      tenant: { user: { email: string; emailVerified?: boolean }; [key: string]: unknown };
+      platform: null;
+    };
+    const unverified = JSON.parse(JSON.stringify(TENANT_SESSIONS.hr)) as SessionFixture;
+    unverified.tenant.user.email = "owner@acme.test";
+    unverified.tenant.user.emailVerified = false;
+    const verified = JSON.parse(JSON.stringify(unverified)) as SessionFixture;
+    verified.tenant.user.emailVerified = true;
+
+    let backend!: Backend;
+    backend = await installBackend(page, {
+      preAuthenticated: true,
+      overrides: {
+        "/api/v1/auth/resend-verification": () => ({
+          verified: false, email: "owner@acme.test", token: null, emailSent: true,
+        }),
+        "/api/v1/auth/verify-email": () => {
+          backend.setMe(verified);
+          return { verified: true, email: "owner@acme.test", token: null, emailSent: false };
+        },
+      },
+    });
+    backend.setMe(unverified);
+
+    await page.goto(`${TENANT_ORIGIN}/app/dashboard`);
+    await expect(page.getByRole("heading", { name: "Verify your email to unlock your workspace" })).toBeVisible();
+    expect(backend.calls.filter((call) => call.url === "/api/v1/tenant/overview")).toHaveLength(0);
+
+    await page.getByRole("button", { name: "Resend verification email" }).click();
+    await expect(page.getByRole("heading", { name: "Verification email sent" })).toBeVisible();
+
+    await page.goto(`${TENANT_ORIGIN}/verify-email?token=browser-test-token`);
+    await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: /Dashboard/i }).first()).toBeVisible();
+
+    expect(backend.calls.some((call) => call.url === "/api/v1/auth/resend-verification")).toBe(true);
+    expect(backend.calls.some((call) => call.url === "/api/v1/auth/verify-email")).toBe(true);
+    expect(backend.calls.some((call) => call.url === "/api/v1/tenant/overview")).toBe(true);
   });
 
   test("rejected credentials keep the user on the login form with an error", async ({ page }) => {
