@@ -6,26 +6,29 @@
 // (root not-found.tsx + noindex) instead of a soft-404 200.
 //
 // The union is deliberately the SUM of every surface's first segments:
-//   core:     app, admin, login, signup, demo, careers
-//             (legal routes /privacy, /terms, /security, /dpa are dedicated
-//             server-rendered app routes, not SPA rewrites)
+//   core:     app, admin, login, forgot-password, reset-password, signup,
+//             demo, careers (legal routes /privacy, /terms, /security, /dpa
+//             are dedicated server-rendered app routes, not SPA rewrites;
+//             the two password screens are linked from email and must
+//             survive a direct load)
 //   anchors:  marketing home section ids actually mounted by MarketingHome
 //             (features, product, pricing, faq, resources, solutions) —
 //             `industries` and `integrations` are nested inside the mounted
 //             Solutions section (id="solutions"), so paths to them still
 //             404 for real.
-//   tenant:   the 21 stripped workspace sections (acme.example.com/employees
+//   tenant:   the 22 stripped workspace sections (acme.example.com/employees
 //             reaches us with NO /app prefix — excluding these would 404
 //             every subdomain deep link).
 //   platform: 7 platform-only sections (dashboard/settings are shared with
 //             the tenant list above).
 // Keep this in sync with: tenant-app.tsx TenantRoutes cases, platform-app.tsx
-// section switch, app-root.tsx dispatch, marketing-app.tsx anchors. There is
-// a unit test (tests/unit/spa-routes.test.ts) pinning the count.
+// section switch, app-root.tsx dispatch, marketing-app.tsx anchors.
 export const SPA_CORE_SEGMENTS = [
   "app",
   "admin",
   "login",
+  "forgot-password",
+  "reset-password",
   "signup",
   "demo",
   "careers",
@@ -55,6 +58,7 @@ export const TENANT_SEGMENTS = [
   "approvals",
   "reports",
   "settings",
+  "account",
 ] as const;
 
 export const PLATFORM_ONLY_SEGMENTS = [
