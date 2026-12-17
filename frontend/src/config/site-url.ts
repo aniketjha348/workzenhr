@@ -47,9 +47,9 @@ export function resolveSiteUrl(rawValue: string | undefined, nodeEnv: string | u
     return LOCAL_DEVELOPMENT_ORIGIN;
   }
 
-  const normalized = raw.replace(/\\/+$/, "");
+  const normalized = raw.replace(/\/+$/, "");
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(normalized);
-  const bareLoopback = /^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?$/i.test(normalized);
+  const bareLoopback = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(normalized);
   const candidate = hasScheme ? normalized : `${bareLoopback ? "http" : "https"}://${normalized}`;
 
   let parsed: URL;
