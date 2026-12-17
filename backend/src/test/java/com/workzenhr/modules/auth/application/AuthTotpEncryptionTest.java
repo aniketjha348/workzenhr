@@ -107,8 +107,9 @@ class AuthTotpEncryptionTest {
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
                 .thenReturn(Optional.of(user));
 
+        when(passwordHasher.matches("secret123", "stored-hash-1")).thenReturn(true);
         AuthServiceImpl svc = auth(KEY_B64);
-        String rawSecret = svc.mfaSetup().secret();
+        String rawSecret = svc.mfaSetup(new MfaSetupRequest("secret123")).secret();
 
         assertTrue(user.getTotpSecret().startsWith(TotpSecretCipher.ENC_PREFIX),
                 "stored secret must be encrypted at rest");

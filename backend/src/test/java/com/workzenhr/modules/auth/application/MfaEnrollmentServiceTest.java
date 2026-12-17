@@ -55,7 +55,8 @@ class MfaEnrollmentServiceTest {
         when(platformUserRepository.findById("p1")).thenReturn(Optional.of(operator));
         when(totpService.generateSecret()).thenReturn("BASE32SECRET");
 
-        MfaSetupResponse response = service.mfaSetup();
+        when(passwordHasher.matches("secret123", "stored-hash")).thenReturn(true);
+        MfaSetupResponse response = service.mfaSetup("secret123");
 
         assertEquals("BASE32SECRET", response.secret());
         assertTrue(response.otpauthUri().startsWith("otpauth://totp/WorkZenHR:"));
@@ -64,6 +65,22 @@ class MfaEnrollmentServiceTest {
         assertFalse(operator.getTotpEnabled());
         verify(platformUserRepository).save(operator);
         verify(tenantUserRepository, never()).save(any());
+    }
+
+    @Test
+    void platformSetupRejectsAnIncorrectCurrentPasswordBeforeCreatingASecret() {
+        PlatformUser operator = platformUser(null, false);
+        when(currentUserProvider.currentTenantUser()).thenReturn(Optional.empty());
+        when(currentUserProvider.currentPlatformUser()).thenReturn(Optional.of(platformUser()));
+        when(platformUserRepository.findById("p1")).thenReturn(Optional.of(operator));
+        when(passwordHasher.matches("wrong", "stored-hash")).thenReturn(false);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> service.mfaSetup("wrong"));
+
+        assertEquals(401, failure.status());
+        verify(totpService, never()).generateSecret();
+        verify(platformUserRepository, never()).save(any());
     }
 
     @Test
@@ -130,7 +147,8 @@ class MfaEnrollmentServiceTest {
                 .thenReturn(Optional.of(member));
         when(totpService.generateSecret()).thenReturn("TENANTSECRET");
 
-        MfaSetupResponse response = service.mfaSetup();
+        when(passwordHasher.matches("secret123", "stored-hash")).thenReturn(true);
+        MfaSetupResponse response = service.mfaSetup("secret123");
 
         assertEquals("TENANTSECRET", response.secret());
         assertEquals("TENANTSECRET", member.getTotpSecret());
