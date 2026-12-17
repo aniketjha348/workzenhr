@@ -87,6 +87,9 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
         if (subscription.isEmpty()) {
             return List.of();
         }
+        if (!subscriptionAllowsModuleAccess(subscription.get(), Instant.now())) {
+            return moduleCatalogService.alwaysOnModules();
+        }
         String planId = subscription.get().getPlanId();
         Optional<Plan> plan = planId == null ? Optional.empty() : planRepository.findById(planId);
         if (plan.isEmpty()) {
