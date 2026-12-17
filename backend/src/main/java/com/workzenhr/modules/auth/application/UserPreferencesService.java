@@ -16,7 +16,8 @@ import java.util.Set;
  * gatekeeper: reads drop unknown/malformed entries, writes reject unknown
  * keys and values, and a null/blank value removes a key. The allow-list is
  * deliberately small - only preferences the UI can actually honour:
- * {@code theme} (light | dark | system).
+ * {@code theme} (light | dark | system) and {@code language} (en | hi, the
+ * i18n foundation from #43/#48).
  *
  * <p>Deliberately a plain package-private helper (not a Spring bean, not
  * {@code @Transactional}): {@code AuthServiceImpl} instantiates it and calls
@@ -25,10 +26,12 @@ import java.util.Set;
 final class UserPreferencesService {
 
     static final String THEME = "theme";
+    static final String LANGUAGE = "language";
 
     /** Key -> accepted values. Extend here as the UI gains real controls. */
     static final Map<String, Set<String>> ALLOWED = Map.of(
-            THEME, Set.of("light", "dark", "system"));
+            THEME, Set.of("light", "dark", "system"),
+            LANGUAGE, Set.of("en", "hi"));
 
     private final CurrentUserProvider currentUserProvider;
     private final TenantUserRepository tenantUserRepository;

@@ -15,6 +15,7 @@ import {
   useAccountPreferences,
   useUpdateAccountPreferences,
 } from "@/modules/auth/services/account-preferences.client";
+import { normalizeLocale, useI18n } from "@/shared/i18n";
 
 const THEME_OPTIONS = [
   { value: "light", label: "Light" },
@@ -24,8 +25,10 @@ const THEME_OPTIONS = [
 
 export function AccountPreferencesSection() {
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
   const prefsQ = useAccountPreferences();
   const save = useUpdateAccountPreferences();
+  const language = normalizeLocale(prefsQ.data?.preferences.language);
 
   const onChange = (value: string) => {
     // Apply immediately (this device), then persist to the account.
@@ -34,6 +37,16 @@ export function AccountPreferencesSection() {
       { theme: value },
       {
         onSuccess: () => toast.success("Preference saved to your account."),
+        onError: (err) => toast.error(err.message),
+      }
+    );
+  };
+
+  const onLanguageChange = (value: string) => {
+    save.mutate(
+      { language: value },
+      {
+        onSuccess: () => toast.success("Language preference saved."),
         onError: (err) => toast.error(err.message),
       }
     );
@@ -76,9 +89,23 @@ export function AccountPreferencesSection() {
                   onChange={onChange}
                 />
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+                <div>
+                  <p className="text-sm font-medium">{t("prefs.language.title")}</p>
+                  <p className="text-xs text-muted-foreground">{t("prefs.language.description")}</p>
+                </div>
+                <Segmented
+                  aria-label={t("prefs.language.title")}
+                  options={[
+                    { value: "en", label: t("prefs.language.english") },
+                    { value: "hi", label: t("prefs.language.hindi") },
+                  ]}
+                  value={language}
+                  onChange={onLanguageChange}
+                />
+              </div>
               <p className="border-t pt-3 text-xs text-muted-foreground">
-                Language and date-format preferences will appear here once those formats are
-                supported.
+                Date-format preferences will appear here once those formats are supported.
               </p>
             </>
           )}

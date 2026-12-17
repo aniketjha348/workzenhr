@@ -126,6 +126,17 @@ class UserPreferencesServiceTest {
     }
 
     @Test
+    void languagePreferenceIsAllowListed() {
+        UserPreferencesResponse response = service.update(
+                new UpdateUserPreferencesRequest(Map.of("language", "hi")));
+
+        assertEquals(Map.of("language", "hi"), response.preferences());
+        assertEquals("{\"language\":\"hi\"}", user.getPreferences());
+        assertThrows(BusinessException.class,
+                () -> service.update(new UpdateUserPreferencesRequest(Map.of("language", "fr"))));
+    }
+
+    @Test
     void parseStoredSkipsMalformedFragments() {
         Map<String, String> parsed = UserPreferencesService.parseStored(
                 "not json {\"theme\":\"dark\", broken, \"language\":\"en\"}");

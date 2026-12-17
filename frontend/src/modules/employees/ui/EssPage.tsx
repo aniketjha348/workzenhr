@@ -31,6 +31,7 @@ import { FbpCard } from "./ess/EssFbpCard";
 import { AnnouncementsCard } from "./ess/EssAnnouncementsCard";
 import { HolidaysCard } from "./ess/EssHolidaysCard";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
+import { useI18n } from "@/shared/i18n";
 
 interface EssDTO {
   todayAttendance: AttendanceRecordDTO | null;
@@ -51,21 +52,21 @@ interface EssDTO {
 
 type EssTab = "overview" | "tax-benefits" | "security";
 
-const ESS_TABS: { key: EssTab; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "tax-benefits", label: "Tax & benefits" },
-  { key: "security", label: "Security" },
-];
-
 export default function EssPage() {
   const session = useTenantSession();
+  const { t, formatDate } = useI18n();
+  const essTabs: { key: EssTab; label: string }[] = [
+    { key: "overview", label: t("ess.tabs.overview") },
+    { key: "tax-benefits", label: t("ess.tabs.taxBenefits") },
+    { key: "security", label: t("ess.tabs.security") },
+  ];
   const permissions = usePermissions();
   const features = session?.tenant.features ?? {};
   const attendanceOn = features.attendance !== false;
   const leaveOn = features.leave !== false;
 
   const [sectionParam, setSectionParam] = useUrlString("section", "overview");
-  const section: EssTab = ESS_TABS.some((t) => t.key === sectionParam) ? (sectionParam as EssTab) : "overview";
+  const section: EssTab = essTabs.some((tab) => tab.key === sectionParam) ? (sectionParam as EssTab) : "overview";
 
   const canAccessEss = hasPerm(permissions, "ess:access");
   const ess = useQuery({
@@ -81,15 +82,15 @@ export default function EssPage() {
   const profile = ess.data?.profile ?? null;
   const firstName = (profile?.name ?? session?.user.name ?? "there").split(" ")[0];
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const todayLabel = new Date().toLocaleDateString("en-IN", {
+  const greeting = hour < 12 ? t("ess.greeting.morning") : hour < 17 ? t("ess.greeting.afternoon") : t("ess.greeting.evening");
+  const todayLabel = formatDate(new Date(), {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
   });
 
   if (!canAccessEss) {
     return (
       <>
-        <PageHeader title="My workspace" description="Employee self-service portal." />
+        <PageHeader title={t("ess.title")} description="Employee self-service portal." />
         <RestrictedState what="use employee self-service" />
       </>
     );
@@ -137,7 +138,7 @@ export default function EssPage() {
         </div>
       </div>
 
-      <SegmentedTabs tabs={ESS_TABS} active={section} onChange={(k) => setSectionParam(k)} />
+      <SegmentedTabs tabs={essTabs} active={section} onChange={(k) => setSectionParam(k)} />
 
       {section === "overview" && (
         <div className="space-y-5">
