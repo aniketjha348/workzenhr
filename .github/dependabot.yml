@@ -13,6 +13,14 @@ updates:
     groups:
       backend-dependencies:
         patterns: ["*"]
+    # Major upgrades need their own migration (Spring Boot 4 breaks the
+    # jackson-bom pin and the whole test stack). Ignore the majors until a
+    # dedicated upgrade branch exists - dependabot PRs #52 was closed for this.
+    ignore:
+      - dependency-name: "org.springframework.boot:spring-boot-starter-parent"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springdoc:springdoc-openapi-starter-webmvc-ui"
+        update-types: ["version-update:semver-major"]
 
   # Text bun.lock (bun >= 1.1.39). Version updates are supported; GitHub's
   # dependency graph still does not read bun.lock, so `bun audit` in
@@ -28,6 +36,12 @@ updates:
     groups:
       frontend-dependencies:
         patterns: ["*"]
+    # TypeScript 7 is not supported by typescript-eslint yet (lint dies at
+    # startup) - dependabot PR #53 was closed for this. Revisit when
+    # typescript-eslint announces TS 7 support.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "docker"
     directory: "/backend"
