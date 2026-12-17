@@ -117,6 +117,21 @@ class AuthSessionFilterTest {
     }
 
     @Test
+    void unverifiedFlagIsPreservedFromTheTenantUserRow() throws Exception {
+        liveSession("tok-unverified", "TENANT", "u1", "t1");
+        TenantUser unverified = activeTenantUser();
+        unverified.setEmailVerified(false);
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
+                .thenReturn(Optional.of(unverified));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-unverified");
+        filter.doFilter(request, new MockHttpServletResponse(), recordingChain);
+
+        assertFalse(seenDuringChain.get().orElseThrow().emailVerified());
+    }
+
+    @Test
     void xSessionTokenHeaderTakesPrecedenceOverBearer() throws Exception {
         liveSession("tok-header", "TENANT", "u1", "t1");
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
