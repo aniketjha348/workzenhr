@@ -52,7 +52,7 @@ public class CandidateController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
-        CurrentUser actor = currentUserProvider.requireTenantUser();
+        CurrentUser actor = currentUserProvider.requireTenantUser("recruitment:read");
 
         CandidateActorContext ctx = new CandidateActorContext(actor.tenantId(), actor.email(), actor.role());
         return ApiResponse.ok(candidateService.listCandidates(ctx, jobId, stage, search, page, pageSize));

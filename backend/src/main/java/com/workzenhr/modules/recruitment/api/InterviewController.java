@@ -51,7 +51,7 @@ public class InterviewController {
             @RequestParam(required = false) String upcoming,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) {
-        CurrentUser actor = currentUserProvider.requireTenantUser();
+        CurrentUser actor = currentUserProvider.requireTenantUser("recruitment:read");
 
         InterviewActorContext ctx = new InterviewActorContext(actor.tenantId(), actor.email(), actor.role(), actor.userId());
         boolean upcomingOnly = "1".equals(upcoming) || "true".equalsIgnoreCase(upcoming);
