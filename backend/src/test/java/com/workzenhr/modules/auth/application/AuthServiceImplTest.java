@@ -730,7 +730,7 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void resendVerificationNotConfiguredKeepsOutOfBandToken() {
+    void resendVerificationNotConfiguredNeverExposesRawToken() {
         TenantUser user = stubResendUser();
         java.util.concurrent.atomic.AtomicReference<MailPort.MailRequest> captured = new java.util.concurrent.atomic.AtomicReference<>();
         MailPort fake = req -> {
@@ -741,12 +741,13 @@ class AuthServiceImplTest {
         EmailVerificationResponse response = serviceWithMailPort(fake, "").resendVerification();
 
         assertNotNull(captured.get(), "consumer must still attempt delivery through the port");
-        assertNotNull(response.token(), "unconfigured mail keeps today's out-of-band token return");
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNull(response.token(), "unconfigured mail must not expose the verification token");
+        assertFalse(response.emailSent());
+        assertNotNull(user.getEmailVerificationTokenHash());
     }
 
     @Test
-    void resendVerificationMailPortThrowingKeepsOutOfBandToken() {
+    void resendVerificationMailPortThrowingNeverExposesRawToken() {
         TenantUser user = stubResendUser();
         MailPort fake = req -> {
             throw new IllegalStateException("transport exploded");
@@ -754,8 +755,9 @@ class AuthServiceImplTest {
 
         EmailVerificationResponse response = serviceWithMailPort(fake, "").resendVerification();
 
-        assertNotNull(response.token(), "a throwing port must degrade to out-of-band, never fail the request");
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNull(response.token(), "a throwing port must never expose the verification token");
+        assertFalse(response.emailSent());
+        assertNotNull(user.getEmailVerificationTokenHash());
     }
 
     // -- MFA enrolment (Wave BI) -------------------------------------------
