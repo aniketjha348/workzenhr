@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useRoute, navigate } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import { TenantLocaleProvider } from "@/modules/auth/services/account-preferences.client";
 import { Splash } from "@/components/layout/Splash";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { AppErrorBoundary } from "@/components/shared/ErrorPages";
@@ -207,7 +208,9 @@ function Router() {
     if (!me?.tenant) return <Redirect to="/login" />;
     return (
       <Suspense fallback={<Splash />}>
-        <TenantApp />
+        <TenantLocaleProvider>
+          <TenantApp />
+        </TenantLocaleProvider>
       </Suspense>
     );
   }
