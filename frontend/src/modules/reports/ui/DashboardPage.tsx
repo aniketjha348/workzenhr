@@ -1,23 +1,47 @@
 "use client";
 
-// Tenant dashboard — people overview for roles with employees:read.
-// Owner additionally sees the setup checklist while onboarding is incomplete.
-import { useCallback, useState, type ReactNode } from "react";
+// Tenant dashboard - now mounted through the widget framework (issue #41).
+//
+// The page keeps its data ownership (overview polling, onboarding query) and
+// the existing section components; the widget framework (registry, 12-column
+// grid, placement moves, per-user persistence) only decides WHAT is shown and
+// in which order. Persona defaults come from the signed-in role
+// (roleKeyForUserRole), the layout persists per user in localStorage, and
+// every widget is re-filtered by permission on load. The setup checklist and
+// the empty-workspace state stay page-level, outside the grid.
+
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Bell, CalendarDays, LayoutGrid, RefreshCw, UserRound } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import {
+  DashboardGrid,
+  clearLayout,
+  loadLayout,
+  packPlacedWidgets,
+  saveLayout,
+} from "@/components/dashboard/dashboard-grid";
 import { SetupChecklist, type OnboardingItem } from "@/modules/lifecycle/ui/SetupChecklist";
 import { api } from "@/shared/middleware/client-api.client";
-import { navigate } from "@/components/layout/router.client";
+import { Link } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useTenantSession, usePermissions } from "@/modules/auth/services/session-store.client";
+import type { DashboardLayout, PlacedWidget } from "@/lib/widgets/types";
 import { CelebrationsCard } from "./CelebrationsCard";
 import { DashboardActivity } from "./DashboardActivity";
 import { DashboardCharts } from "./DashboardCharts";
@@ -26,6 +50,13 @@ import { PendingLeavesCard } from "./PendingLeavesCard";
 import { WhosOutCard } from "./WhosOutCard";
 import { ChartFallback } from "./DashboardShared";
 import { EmptyWorkspaceCard } from "./EmptyWorkspaceCard";
+import {
+  DASHBOARD_WIDGET_DEFINITIONS,
+  dashboardPersona,
+  defaultDashboardLayoutFor,
+  storageRoleFor,
+  visibleDashboardWidgets,
+} from "./dashboard-widgets";
 import { useOverviewPolling } from "@/hooks/use-overview-polling";
 
 const ONBOARDING_DISMISS_KEY = "mhr-onboarding-dismissed";
@@ -66,6 +97,175 @@ function CardListSkeleton({ rows = 3 }: { rows?: number }) {
         ))}
       </CardContent>
     </Card>
+  );
+}
+
+function DashboardQuickActions() {
+  const actions = [
+    { label: "My workspace", to: "/app/ess", icon: UserRound },
+    { label: "Apply for leave", to: "/app/leave", icon: CalendarDays },
+    { label: "Notifications", to: "/app/notifications", icon: Bell },
+  ];
+  return (
+    <Card className="h-full">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm">Quick actions</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        {actions.map(({ label, to, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            {label}
+          </Link>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The widget grid + customize dialog. Keyed by the storage role from the
+ * caller so a different signed-in user never inherits the previous state.
+ */
+function DashboardWidgetGrid({
+  persona,
+  storageRole,
+  permissions,
+  renderWidget,
+}: {
+  persona: ReturnType<typeof dashboardPersona>;
+  storageRole: string;
+  permissions: string[];
+  renderWidget: (widgetId: string) => ReactNode;
+}) {
+  const [layout, setLayout] = useState<DashboardLayout>(() =>
+    loadLayout(storageRole, defaultDashboardLayoutFor(persona, storageRole)),
+  );
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+
+  const visible = useMemo(
+    () => visibleDashboardWidgets(layout.widgets, permissions),
+    [layout.widgets, permissions],
+  );
+
+  // Persist exactly what the user sees: permission-hidden placements are
+  // filtered in memory and only written when the user actually changes the
+  // layout (so a temporary permission loss never destroys the stored entry).
+  const applyLayout = useCallback(
+    (widgets: PlacedWidget[]) => {
+      const next: DashboardLayout = { ...layout, widgets };
+      setLayout(next);
+      saveLayout(next);
+    },
+    [layout],
+  );
+
+  const allowedDefinitions = DASHBOARD_WIDGET_DEFINITIONS.filter((definition) =>
+    definition.permissions.every((permission) => hasPerm(permissions, permission)),
+  );
+
+  const toggleWidget = (widgetId: string, on: boolean) => {
+    const definition = DASHBOARD_WIDGET_DEFINITIONS.find((d) => d.id === widgetId);
+    if (!definition) return;
+    if (on) {
+      const { w, h } = definition.gridConfig;
+      applyLayout(
+        // Explicit normaliser: adding a widget re-flows the shelf layout.
+        packPlacedWidgets([...visible, { widgetId, x: 0, y: 0, w, h }]),
+      );
+    } else {
+      applyLayout(visible.filter((placed) => placed.widgetId !== widgetId));
+    }
+  };
+
+  const resetToDefaults = () => {
+    clearLayout(storageRole);
+    setLayout(defaultDashboardLayoutFor(persona, storageRole));
+  };
+
+  const visibleIds = new Set(visible.map((placed) => placed.widgetId));
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          Your dashboard
+        </h2>
+        <Button type="button" variant="outline" size="sm" onClick={() => setCustomizeOpen(true)}>
+          <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Customize
+        </Button>
+      </div>
+
+      {visible.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-sm font-medium">Your dashboard is empty</p>
+            <p className="text-sm text-muted-foreground">
+              Add widgets you care about - or reset to the layout for your role.
+            </p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" onClick={() => setCustomizeOpen(true)}>
+                Add widgets
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={resetToDefaults}>
+                Reset to default
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <DashboardGrid
+          layout={{ ...layout, widgets: visible }}
+          widgets={DASHBOARD_WIDGET_DEFINITIONS}
+          onLayoutChange={(next) => applyLayout(next.widgets)}
+          aria-label="Dashboard widgets"
+          renderWidget={({ placed }) => renderWidget(placed.widgetId)}
+        />
+      )}
+
+      <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Customize dashboard</DialogTitle>
+            <DialogDescription>
+              Add or remove widgets you can access. Reorder with each widget&apos;s move
+              buttons or by dragging its handle.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {allowedDefinitions.map((definition) => (
+              <div
+                key={definition.id}
+                className="flex items-center justify-between gap-3 rounded-md border p-3"
+              >
+                <label htmlFor={`widget-toggle-${definition.id}`} className="text-sm font-medium">
+                  {definition.title}
+                </label>
+                <Switch
+                  id={`widget-toggle-${definition.id}`}
+                  checked={visibleIds.has(definition.id)}
+                  onCheckedChange={(checked) => toggleWidget(definition.id, checked)}
+                />
+              </div>
+            ))}
+            {allowedDefinitions.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No widgets are available for your permissions.
+              </p>
+            )}
+          </div>
+          <div className="flex justify-end pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={resetToDefaults}>
+              Reset to default
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -159,6 +359,58 @@ export default function DashboardPage() {
       ) : null
     ) : null;
 
+  const renderWidget = (widgetId: string): ReactNode => {
+    if (loading || !data) {
+      switch (widgetId) {
+        case "kpi":
+          return <KpiSkeleton variant="strip" count={6} />;
+        case "chart":
+          return (
+            <ChartCard title="Workforce insights">
+              <ChartFallback />
+            </ChartCard>
+          );
+        case "quick-actions":
+          return <DashboardQuickActions />;
+        default:
+          return <CardListSkeleton />;
+      }
+    }
+    switch (widgetId) {
+      case "kpi":
+        return <DashboardKpis data={data} canViewRecruitment={canViewRecruitment} canViewLeave={canViewLeave} />;
+      case "chart":
+        return <DashboardCharts data={data} />;
+      case "table":
+        return (
+          <PendingLeavesCard
+            requests={data.pendingLeaveRequests}
+            canApprove={canApproveLeave}
+            canViewLeave={canViewLeave}
+          />
+        );
+      case "list":
+        return (
+          <WhosOutCard
+            whosOut={data.whosOut}
+            whosOutTotal={data.whosOutTotal}
+            upcomingHolidays={data.upcomingHolidays}
+          />
+        );
+      case "activity-feed":
+        return <DashboardActivity data={data} canViewRecruitment={canViewRecruitment} />;
+      case "calendar":
+        return <CelebrationsCard data={data} />;
+      case "quick-actions":
+        return <DashboardQuickActions />;
+      default:
+        return null;
+    }
+  };
+
+  const persona = dashboardPersona(session?.user.role);
+  const storageRole = storageRoleFor(persona, session?.user.id);
+
   return (
     <div className="flex flex-col gap-6">
       {/* Masthead: concise greeting + freshness status & refresh trigger. */}
@@ -206,80 +458,16 @@ export default function DashboardPage() {
         </>
       ) : (
         <>
-          <section className="space-y-3">
-            <SectionHeading
-              title="Today at a glance"
-              action={
-                hasPerm(permissions, "reports:read") ? (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    data-compact=""
-                    onClick={() => navigate("/app/reports")}
-                    className="h-auto p-0 text-xs"
-                  >
-                    View reports
-                  </Button>
-                ) : null
-              }
-            />
-            {loading ? <KpiSkeleton variant="strip" count={6} /> : <DashboardKpis data={data} canViewRecruitment={canViewRecruitment} canViewLeave={canViewLeave} />}
-          </section>
-
-          <section className="space-y-3">
-            <SectionHeading title="Workforce insights" />
-            {loading ? (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <ChartCard title="Attendance trend" className="md:col-span-2"><ChartFallback /></ChartCard>
-                <ChartCard title="People by department" className="md:col-span-2 lg:col-span-1"><ChartFallback /></ChartCard>
-              </div>
-            ) : (
-              <DashboardCharts data={data} />
-            )}
-          </section>
-
           {onboardingSection}
-
-          <section className="space-y-3">
-            <SectionHeading title="Time off & people" />
-            {loading ? (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {[0, 1, 2].map((i) => (
-                  <CardListSkeleton key={i} />
-                ))}
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <PendingLeavesCard canApprove={canApproveLeave} canViewLeave={canViewLeave} requests={data.pendingLeaveRequests} />
-                <WhosOutCard whosOut={data.whosOut} whosOutTotal={data.whosOutTotal} upcomingHolidays={data.upcomingHolidays} />
-                <CelebrationsCard data={data} />
-              </div>
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <SectionHeading title="Activity & hiring" />
-            {loading ? (
-              <div className="grid gap-4 md:grid-cols-2">
-                <CardListSkeleton rows={4} />
-                <CardListSkeleton rows={3} />
-              </div>
-            ) : (
-              <DashboardActivity data={data} canViewRecruitment={canViewRecruitment} />
-            )}
-          </section>
+          <DashboardWidgetGrid
+            key={storageRole}
+            persona={persona}
+            storageRole={storageRole}
+            permissions={permissions}
+            renderWidget={renderWidget}
+          />
         </>
       )}
-    </div>
-  );
-}
-
-function SectionHeading({ title, action }: { title: string; action?: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{title}</h2>
-      {action}
     </div>
   );
 }
