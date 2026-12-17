@@ -6,6 +6,7 @@ import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.SessionContextHolder;
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.platform.tenant.TenantContext;
+import com.workzenhr.platform.tenant.TenantEntitlementPort;
 import com.workzenhr.platform.tenant.TenantContextHolder;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -13,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -21,6 +23,7 @@ import java.util.Optional;
 import org.springframework.http.MediaType;
 import com.workzenhr.platform.tenant.HostnameNormalizer;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -65,10 +68,19 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String adminHost;
+    private final TenantEntitlementPort entitlementPort;
 
+    @Autowired
     public ServerIdentityBoundaryFilter(
-            @Value("${workzenhr.tenant.admin-host:admin.example.com}") String adminHost) {
+            @Value("${workzenhr.tenant.admin-host:admin.example.com}") String adminHost,
+            TenantEntitlementPort entitlementPort) {
         this.adminHost = adminHost;
+        this.entitlementPort = entitlementPort;
+    }
+
+    /** Direct construction for focused filter tests that do not exercise billing entitlements. */
+    ServerIdentityBoundaryFilter(String adminHost) {
+        this(adminHost, null);
     }
 
     @Override
@@ -117,6 +129,15 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
             if (!"ACTIVE".equals(tenant.get().status())) {
                 reject(response, 403, "TENANT_INACTIVE", "This tenant is not active.");
                 return;
+            }
+            if (entitlementPort != null) {
+                Optional<String> gatedModule = entitlementPort.gatedModuleFromPath(path);
+                if (gatedModule.isPresent()
+                        && !entitlementPort.isModuleEntitled(user.tenantId(), gatedModule.get(), Instant.now())) {
+                    reject(response, 403, "MODULE_NOT_ENTITLED",
+                            "Your current subscription does not include this module or its access period has ended.");
+                    return;
+                }
             }
             if (isCsrfViolation(request)) {
                 reject(response, 403, "CSRF_TOKEN_INVALID", "Missing or invalid CSRF token.");
