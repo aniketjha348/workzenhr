@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
 import { resolveSiteUrl } from "@/config/site-url";
+import { buildSitemapEntries, SITEMAP_ENTRY_DEFINITIONS } from "@/modules/marketing/sitemap-entries";
 
 function resolveSiteOrigin(raw: string | null | undefined, options: { production?: boolean } = {}): string {
   return resolveSiteUrl(raw ?? undefined, options.production ? "production" : "development");
 }
-import { buildSitemapEntries, SITEMAP_ENTRY_DEFINITIONS } from "@/modules/marketing/sitemap-entries";
 
 const PRODUCTION = { production: true } as const;
 const DEVELOPMENT = { production: false } as const;
@@ -75,7 +75,7 @@ describe("resolveSiteOrigin — production validation", () => {
 });
 
 describe("resolveSiteOrigin — non-production dev behavior", () => {
-  test("falls back to localhost only when unset outside production", () => {
+  test("uses the development placeholder only when unset outside production", () => {
     expect(resolveSiteOrigin(undefined, DEVELOPMENT)).toBe("https://workzenhr.example");
     expect(resolveSiteOrigin("", DEVELOPMENT)).toBe("https://workzenhr.example");
   });
