@@ -70,6 +70,7 @@ public class AuthServiceImpl implements AuthService {
     private final MfaEnrollmentService mfaEnrollmentService;
     private final PasswordChangeService passwordChangeService;
     private final PasswordResetService passwordResetService;
+    private final UserPreferencesService userPreferencesService;
     private final TenantProvisioningPort tenantProvisioningPort;
     /** Encrypts TOTP shared secrets at rest when a key is configured (plain otherwise). */
     private final TotpSecretCipher totpSecretCipher;
@@ -199,6 +200,7 @@ public class AuthServiceImpl implements AuthService {
         this.passwordResetService = new PasswordResetService(tenantUserRepository, platformUserRepository,
                 passwordHasher, mailPort, passwordResetBaseUrl, emailVerificationBaseUrl,
                 tenantAdminHost, this.authSessionIssuer, tenantAuditPort);
+        this.userPreferencesService = new UserPreferencesService(currentUserProvider, tenantUserRepository);
         this.tenantProvisioningPort = tenantProvisioningPort;
     }
 
@@ -476,6 +478,16 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public ResetPasswordResponse resetPassword(ResetPasswordRequest request, AuthAttemptContext context) {
         return passwordResetService.confirmReset(request, context);
+    }
+
+    @Override
+    public UserPreferencesResponse getPreferences() {
+        return userPreferencesService.get();
+    }
+
+    @Override
+    public UserPreferencesResponse updatePreferences(UpdateUserPreferencesRequest request) {
+        return userPreferencesService.update(request);
     }
 
     @Override

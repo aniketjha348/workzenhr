@@ -1,7 +1,7 @@
 "use client";
 
 // Extracted from tenant-app.tsx in Wave 20 (plan section 6).
-import { ChevronDown, HelpCircle, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { ChevronDown, HelpCircle, LogOut, Moon, Settings, Sun, UserCog, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
 import { navigate } from "@/components/layout/router.client";
 import {
@@ -51,6 +51,9 @@ export function ProfileMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate("/app/ess")}>
           <UserRound className="mr-2 h-4 w-4" aria-hidden="true" /> My workspace
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => navigate("/app/account")}>
+          <UserCog className="mr-2 h-4 w-4" aria-hidden="true" /> My account
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate("/app/settings")}>
           <Settings className="mr-2 h-4 w-4" aria-hidden="true" /> Settings

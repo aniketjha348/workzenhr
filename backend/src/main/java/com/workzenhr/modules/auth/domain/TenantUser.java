@@ -97,6 +97,14 @@ public class TenantUser {
     @Column(name = "employee_id", unique = true)
     private String employeeId;
 
+    /**
+     * Account preferences as opaque JSON text (issue #49), e.g.
+     * {@code {"theme":"dark"}}. Keys/values are allow-listed by
+     * {@code UserPreferencesService}; null = never saved.
+     */
+    @Column(name = "preferences")
+    private String preferences;
+
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
@@ -196,6 +204,8 @@ public class TenantUser {
     public void setPasswordResetTokenHash(String v) { this.passwordResetTokenHash = v; }
     public java.time.Instant getPasswordResetExpiresAt() { return passwordResetExpiresAt; }
     public void setPasswordResetExpiresAt(java.time.Instant v) { this.passwordResetExpiresAt = v; }
+    public String getPreferences() { return preferences; }
+    public void setPreferences(String preferences) { this.preferences = preferences; }
     public String getTotpSecret() { return totpSecret; }
     public void setTotpSecret(String totpSecret) { this.totpSecret = totpSecret; }
     public Boolean getTotpEnabled() { return totpEnabled; }

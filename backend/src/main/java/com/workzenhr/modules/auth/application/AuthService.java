@@ -58,6 +58,12 @@ public interface AuthService {
      */
     ResetPasswordResponse resetPassword(ResetPasswordRequest request, AuthAttemptContext context);
 
+    /** Signed-in tenant user's stored account preferences (allow-listed keys only). */
+    UserPreferencesResponse getPreferences();
+
+    /** Merges allow-listed account preferences for the signed-in tenant user. */
+    UserPreferencesResponse updatePreferences(UpdateUserPreferencesRequest request);
+
     /** Workspace slug availability probe (normalized server-side). */
     SlugCheckResponse checkSlugAvailability(SlugCheckRequest request);
 
