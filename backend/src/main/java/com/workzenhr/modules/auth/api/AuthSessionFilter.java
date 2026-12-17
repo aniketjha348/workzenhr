@@ -116,16 +116,26 @@ public class AuthSessionFilter extends OncePerRequestFilter {
         }
 
         Session session = found.get();
+        Optional<CurrentUser> currentUser = buildCurrentUser(session);
         if (isIdleExpired(session)) {
             // Idle bound (#21): the credential is still unexpired but unused
             // for too long - revoke it now so a stolen cookie cannot ride a
-            // forgotten session, and continue unauthenticated.
-            revokeQuietly(session);
+            // forgotten session, and continue unauthenticated. The session
+            // holder must be bound first: the write transaction resolves its
+            // RLS binding from it (platform sessions have no host tenant).
+            if (currentUser.isPresent()) {
+                SessionContextHolder.set(currentUser.get(), session.getId());
+                try {
+                    revokeQuietly(session);
+                } finally {
+                    SessionContextHolder.clear();
+                }
+            } else {
+                revokeQuietly(session);
+            }
             filterChain.doFilter(request, response);
             return;
         }
-        touchQuietly(session);
-        Optional<CurrentUser> currentUser = buildCurrentUser(session);
         if (currentUser.isEmpty()) {
             filterChain.doFilter(request, response);
             return;
@@ -133,6 +143,11 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 
         SessionContextHolder.set(currentUser.get(), session.getId());
         try {
+            // Bind the session holder before the touch write so the RLS
+            // transaction resolves from the session (a platform session on
+            // the admin host has no host-derived tenant; an unbound touch
+            // would fail transaction begin).
+            touchQuietly(session);
             filterChain.doFilter(request, response);
         } finally {
             SessionContextHolder.clear();

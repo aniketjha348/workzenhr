@@ -141,8 +141,11 @@ public class TenantScopedTransactionManager extends JpaTransactionManager {
 
     @Override
     protected void doBegin(Object transaction, TransactionDefinition definition) {
-        super.doBegin(transaction, definition);
+        // Resolve the binding BEFORE opening the transaction/borrowing the
+        // connection: a fail-closed resolution error must not leave an opened
+        // transaction (and its locks) behind on a pooled connection.
         Binding binding = resolveBinding();
+        super.doBegin(transaction, definition);
         EntityManager entityManager = currentEntityManager();
         try {
             if (binding.roleName() != null) {
