@@ -3,8 +3,8 @@ import { cacheLife } from "next/cache";
 import { SITE_URL } from "@/config/app";
 
 // List only dedicated, server-rendered public documents. The legacy client
-// router handles /demo, /careers and legal paths via the root shell; listing
-// those URLs would advertise duplicate SPA responses as independent pages.
+// router handles /demo and /careers via the root shell; listing those URLs
+// would advertise duplicate SPA responses as independent pages.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
   cacheLife("max");
@@ -33,6 +33,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified,
       changeFrequency: "monthly",
       priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/terms`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/security`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/dpa`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.3,
     },
   ];
 }

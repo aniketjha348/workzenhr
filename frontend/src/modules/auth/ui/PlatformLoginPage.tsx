@@ -2,7 +2,7 @@
 
 // WorkZen HR — platform administration login (#/admin/login).
 // Deliberately distinct from the tenant experience: a dark, internal console.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import { MutButton } from "@/components/shared/MutButton";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
 import { APP_NAME } from "@/config/app";
 import type { PlatformSessionPayload } from "@/modules/auth/types";
 
@@ -26,12 +27,22 @@ const inputClassName =
 
 export default function PlatformLoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
+  const [expiredNotice] = useState(() => readSessionExpired());
   const [submitting, setSubmitting] = useState(false);
   // MFA (V40): revealed after the backend answers MFA_REQUIRED, i.e. once the
   // password has been verified. The code is then required to finish sign-in.
   const [mfaRequired, setMfaRequired] = useState(false);
   const [totpCode, setTotpCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const totpInputRef = useRef<HTMLInputElement>(null);
+  const [focusTick, setFocusTick] = useState(0);
+
+  // Move focus into the revealed code field once it has painted.
+  useEffect(() => {
+    if (!mfaRequired) return;
+    const frame = requestAnimationFrame(() => totpInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [mfaRequired, focusTick]);
 
   const form = useForm<PlatformLoginValues>({
     resolver: zodResolver(platformSchema),
@@ -54,13 +65,14 @@ export default function PlatformLoginPage() {
       // Navigate straight to the dashboard: on the platform host "/admin"
       // externalises to "/login" (the current URL), so the router would no-op
       // and the post-login redirect could stall on the login splash.
-      navigate("/admin/dashboard");
+      navigate(readLoginNext() ?? "/admin/dashboard");
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
         setMfaRequired(true);
         setServerError(err.message);
       } else {
         setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+        if (mfaRequired) setFocusTick((n) => n + 1);
       }
     } finally {
       setSubmitting(false);
@@ -80,6 +92,17 @@ export default function PlatformLoginPage() {
               <p className="text-xs text-muted-foreground">Internal administration console</p>
             </div>
           </div>
+
+          {expiredNotice && !serverError && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-6 flex items-start gap-2.5 rounded-md border border-info/25 bg-info-subtle px-3 py-2.5 text-sm text-info"
+            >
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>Your session expired. Sign in again to continue.</p>
+            </div>
+          )}
 
           {serverError && (
             <div
@@ -152,6 +175,7 @@ export default function PlatformLoginPage() {
                 </label>
                 <input
                   id="platform-totp"
+                  ref={totpInputRef}
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"

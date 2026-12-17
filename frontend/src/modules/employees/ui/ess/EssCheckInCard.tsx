@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogIn, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/shared/middleware/client-api.client";
@@ -19,6 +20,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
   // spans 3/5 of the row when the leave balances card sits beside it
   const qc = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
+  const [confirmCheckoutOpen, setConfirmCheckoutOpen] = useState(false);
   const live = Boolean(record?.checkIn && !record?.checkOut);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               <p className="text-xs text-muted-foreground">Checked in at {fmtTime(record.checkIn)} · working</p>
               <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">{fmtMinutes(elapsedMinutes)}</p>
             </div>
-            <MutButton size="lg" variant="outline" className="h-11 px-6 text-sm" loading={mutation.isPending} onClick={() => mutation.mutate("check-out")}>
+            <MutButton size="lg" variant="outline" className="h-11 px-6 text-sm" loading={mutation.isPending} onClick={() => setConfirmCheckoutOpen(true)}>
               <LogOut className="mr-2 h-4 w-4" aria-hidden="true" /> Check out
             </MutButton>
           </div>
@@ -86,6 +88,24 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
           </div>
         )}
       </CardContent>
+      <ConfirmDialog
+        open={confirmCheckoutOpen}
+        onOpenChange={setConfirmCheckoutOpen}
+        title="Check out now?"
+        description={
+          record?.checkIn
+            ? `You've worked ${fmtMinutes(elapsedMinutes)} since checking in at ${fmtTime(record.checkIn)}. Check out only when you're done for the day.`
+            : "Record your check-out for today?"
+        }
+        confirmLabel="Check out"
+        onConfirm={async () => {
+          try {
+            await mutation.mutateAsync("check-out");
+          } catch {
+            // mutation.onError surfaces the server message via toast.
+          }
+        }}
+      />
     </Card>
   );
 }

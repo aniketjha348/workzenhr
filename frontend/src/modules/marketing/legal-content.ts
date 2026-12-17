@@ -6,7 +6,7 @@
 // and the placeholders ([…]) must be completed before go-live.
 // The contact address and governing details are centralised here so every
 // page updates together.
-export const LEGAL_CONTACT_EMAIL = "support@workzenhr.example";
+export const LEGAL_CONTACT_EMAIL = "support@workzenhr.in";
 export const LEGAL_LAST_UPDATED = "9 December 2026";
 
 export type LegalDocKey = "privacy" | "terms" | "security" | "dpa";
@@ -123,7 +123,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, LegalDocument> = {
       },
       {
         heading: "Governing law",
-        paragraphs: ["These terms are governed by the laws of India, with courts at [CITY] having exclusive jurisdiction."],
+        paragraphs: ["These terms are governed by the laws of India, with the courts of competent jurisdiction in India having exclusive jurisdiction."],
       },
     ],
   },

@@ -5,7 +5,7 @@
 // The enrolment secret + otpauth URI are shown exactly once after setup;
 // status/settings never expose the secret again.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Copy, ShieldCheck, ShieldOff } from "lucide-react";
@@ -35,6 +35,15 @@ export function MfaCard() {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+
+  // After setup mints a secret, put the caret in the confirm-code field so
+  // keyboard users can complete enrolment without tabbing past the secret.
+  useEffect(() => {
+    if (!setup) return;
+    const frame = requestAnimationFrame(() => codeInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [setup]);
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["auth", "mfa-status"] });
@@ -168,6 +177,7 @@ export function MfaCard() {
                     </Label>
                     <Input
                       id="mfa-code"
+                      ref={codeInputRef}
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       maxLength={6}
