@@ -14,6 +14,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -60,6 +61,21 @@ export interface Column<T> {
   ariaSort?: "ascending" | "descending" | "none";
 }
 
+/**
+ * Opt-in row selection (#47). Controlled: the consumer owns the key set, so
+ * bulk actions can clear it after partial failures. The leading checkbox
+ * column renders in BOTH branches - the desktop table and the mobile card
+ * list - which is why the feature stayed off until a real consumer existed.
+ */
+export interface DataTableSelection<T> {
+  selected: ReadonlySet<string>;
+  onChange: (next: Set<string>) => void;
+  /** Accessible name for a row checkbox. Default: "Row N". */
+  rowLabel?: (row: T, index: number) => string;
+  /** Rows that cannot be selected (rendered as a disabled checkbox). */
+  isRowSelectable?: (row: T) => boolean;
+}
+
 export interface DataTableProps<T> {
   columns: Column<T>[];
   rows: T[];
@@ -94,6 +110,8 @@ export interface DataTableProps<T> {
   pagination?: boolean;
   /** A3: toolbar slot above the table, right-aligned (e.g. E3's export button). */
   exportSlot?: ReactNode;
+  /** Opt-in row selection, rendered on desktop and mobile alike (#47). */
+  selection?: DataTableSelection<T>;
 }
 
 // Memoized rows (Phase 1 Batch 0): a skipped row skips all its cells. The
@@ -104,6 +122,10 @@ function DesktopRowInner<T>({
   onRowClick,
   compact,
   index,
+  selectable,
+  selected,
+  onToggleSelected,
+  selectionLabel,
 }: {
   row: T;
   columns: Column<T>[];
@@ -111,11 +133,16 @@ function DesktopRowInner<T>({
   compact?: boolean;
   /** Position within the rendered page (A3: asserted by sorting tests/consumers). */
   index: number;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelected?: () => void;
+  selectionLabel?: string;
 }) {
   return (
     <TableRow
       data-row-index={index}
-      className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+      data-selected={selected ? "" : undefined}
+      className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-muted/30")}
       onClick={onRowClick ? () => onRowClick(row) : undefined}
       tabIndex={onRowClick ? 0 : undefined}
       onKeyDown={
@@ -130,6 +157,19 @@ function DesktopRowInner<T>({
           : undefined
       }
     >
+      {onToggleSelected && (
+        <TableCell className="w-10 pr-0">
+          {/* stopPropagation: ticking the box must never open the row. */}
+          <span onClick={(e) => e.stopPropagation()}>
+            <Checkbox
+              checked={!!selected}
+              disabled={!selectable}
+              aria-label={selectionLabel}
+              onCheckedChange={() => onToggleSelected()}
+            />
+          </span>
+        </TableCell>
+      )}
       {columns.map((col) => (
         <TableCell key={col.key} className={cn(compact ? "py-2.5" : undefined, col.className, "tabular-nums")}>
           {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
@@ -146,17 +186,26 @@ function MobileRowInner<T>({
   actionColumns,
   onRowClick,
   index,
+  selectable,
+  selected,
+  onToggleSelected,
+  selectionLabel,
 }: {
   row: T;
   infoColumns: Column<T>[];
   actionColumns: Column<T>[];
   onRowClick?: (row: T) => void;
   index: number;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelected?: () => void;
+  selectionLabel?: string;
 }) {
   return (
     <li
       data-row-index={index}
-      className={cn("p-3", onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+      data-selected={selected ? "" : undefined}
+      className={cn("p-3", onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-muted/30")}
       onClick={onRowClick ? () => onRowClick(row) : undefined}
       tabIndex={onRowClick ? 0 : undefined}
       onKeyDown={
@@ -171,6 +220,19 @@ function MobileRowInner<T>({
           : undefined
       }
     >
+      {onToggleSelected && (
+        <div className="mb-2 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <Checkbox
+            id={`mobile-select-${index}`}
+            checked={!!selected}
+            disabled={!selectable}
+            onCheckedChange={() => onToggleSelected()}
+          />
+          <label htmlFor={`mobile-select-${index}`} className="text-xs font-medium text-muted-foreground">
+            {selectionLabel}
+          </label>
+        </div>
+      )}
       <div className="space-y-1.5">
         {infoColumns.map((col) => (
           <div key={col.key} className="flex items-start justify-between gap-3">
@@ -214,6 +276,7 @@ function DataTableInner<T>({
   compact,
   pagination,
   exportSlot,
+  selection,
 }: DataTableProps<T>) {
   const isDesktop = useIsDesktop();
   const errorCopy = error
@@ -237,9 +300,9 @@ function DataTableInner<T>({
   // unsorted/unfiltered) keep byte-identical behaviour: no sparse row models
   // are registered for them and the core row model returns `rows` untouched.
   // Sorting/filtering use the raw `row[key]` value; `render` stays purely
-  // presentational (as it was before A3). Row selection and virtualization
-  // are deliberate follow-ups (no current consumer; mobile cards have no
-  // checkbox column) — see the A3 report.
+  // presentational (as it was before A3). Row selection (#47) is opt-in via
+  // the `selection` prop and renders on BOTH branches; virtualization is
+  // still a deliberate follow-up.
   const sortingEnabled = columns.some((c) => c.sortable);
   const filteringEnabled = columns.some((c) => c.filterable);
   const serverPaginated = total !== undefined || onPageChange !== undefined;
@@ -297,6 +360,33 @@ function DataTableInner<T>({
   const processedRows = table.getRowModel().rows.map((r) => r.original);
   const filteredCount = filteringEnabled ? table.getFilteredRowModel().rows.length : rows.length;
   const hasActiveFilter = filteringEnabled && columnFilters.some((f) => f.value !== "" && f.value != null);
+
+  // ----- #47: opt-in selection on the current page -----------------------
+  // Select-all is page-scoped (the header box never reaches rows the user
+  // cannot see), and the consumer owns the set so a bulk action can clear it.
+  const selectableOnPage = selection
+    ? processedRows
+        .map((row, index) => ({ key: rowKey(row, index), row }))
+        .filter(({ row }) => !selection.isRowSelectable || selection.isRowSelectable(row))
+        .map(({ key }) => key)
+    : [];
+  const allPageSelected =
+    selectableOnPage.length > 0 && selectableOnPage.every((key) => selection!.selected.has(key));
+  const togglePageSelection = () => {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    if (allPageSelected) selectableOnPage.forEach((key) => next.delete(key));
+    else selectableOnPage.forEach((key) => next.add(key));
+    selection.onChange(next);
+  };
+  const toggleRowSelection = (key: string) => {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    selection.onChange(next);
+  };
+
   const effectiveEmptyTitle = hasActiveFilter ? "No results match your filters" : emptyTitle;
   const resolvedEmptyAction =
     emptyAction ??
@@ -353,6 +443,16 @@ function DataTableInner<T>({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
+                {selection && (
+                  <TableHead className="w-10 pr-0">
+                    <Checkbox
+                      checked={allPageSelected}
+                      disabled={selectableOnPage.length === 0}
+                      aria-label="Select all rows on this page"
+                      onCheckedChange={togglePageSelection}
+                    />
+                  </TableHead>
+                )}
                 {columns.map((col) => {
                   const tanstackCol = col.sortable ? table.getColumn(col.key) : undefined;
                   const direction = tanstackCol?.getIsSorted();
@@ -392,6 +492,11 @@ function DataTableInner<T>({
               {loading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <TableRow key={i}>
+                    {selection && (
+                      <TableCell>
+                        <Skeleton className="h-4 w-4" />
+                      </TableCell>
+                    )}
                     {columns.map((col) => (
                       <TableCell key={col.key}>
                         <Skeleton className="h-4 w-full max-w-24" />
@@ -401,7 +506,7 @@ function DataTableInner<T>({
                 ))
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length} className="p-0">
+                  <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="p-0">
                     <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
                       <CircleAlert className="h-8 w-8 text-destructive" />
                       <div>
@@ -418,14 +523,28 @@ function DataTableInner<T>({
                 </TableRow>
               ) : processedRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length} className="p-0">
+                  <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="p-0">
                     {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
                   </TableCell>
                 </TableRow>
               ) : (
-                processedRows.map((row, i) => (
-                  <DesktopRow key={rowKey(row, i)} row={row} columns={columns} onRowClick={onRowClick} compact={compact} index={i} />
-                ))
+                processedRows.map((row, i) => {
+                  const key = rowKey(row, i);
+                  return (
+                    <DesktopRow
+                      key={key}
+                      row={row}
+                      columns={columns}
+                      onRowClick={onRowClick}
+                      compact={compact}
+                      index={i}
+                      selectable={!selection?.isRowSelectable || selection.isRowSelectable(row)}
+                      selected={selection?.selected.has(key)}
+                      onToggleSelected={selection ? () => toggleRowSelection(key) : undefined}
+                      selectionLabel={selection?.rowLabel ? selection.rowLabel(row, i) : `Row ${i + 1}`}
+                    />
+                  );
+                })
               )}
             </TableBody>
           </Table>
@@ -457,16 +576,23 @@ function DataTableInner<T>({
             </div>
           ) : (
             <ul className="divide-y">
-              {processedRows.map((row, i) => (
-                <MobileRow
-                  key={rowKey(row, i)}
-                  row={row}
-                  infoColumns={mobileInfoColumns}
-                  actionColumns={mobileActionColumns}
-                  onRowClick={onRowClick}
-                  index={i}
-                />
-              ))}
+              {processedRows.map((row, i) => {
+                const key = rowKey(row, i);
+                return (
+                  <MobileRow
+                    key={key}
+                    row={row}
+                    infoColumns={mobileInfoColumns}
+                    actionColumns={mobileActionColumns}
+                    onRowClick={onRowClick}
+                    index={i}
+                    selectable={!selection?.isRowSelectable || selection.isRowSelectable(row)}
+                    selected={selection?.selected.has(key)}
+                    onToggleSelected={selection ? () => toggleRowSelection(key) : undefined}
+                    selectionLabel={selection?.rowLabel ? selection.rowLabel(row, i) : `Row ${i + 1}`}
+                  />
+                );
+              })}
             </ul>
           )}
         </div>

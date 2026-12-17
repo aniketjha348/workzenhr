@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 
 import { DataGrid, DataTable, type Column } from "@/components/shared/DataTable";
 import { StatCard } from "@/components/shared/StatCard";
@@ -214,6 +215,74 @@ describe("DataTable slots and empty state (A3)", () => {
     render(<DataGrid columns={columns} rows={people} rowKey={rowKey} />);
     expect(screen.getByText("Alice")).not.toBeNull();
     expect(screen.getByText("Bob")).not.toBeNull();
+  });
+});
+
+describe("DataTable selection (#47)", () => {
+  const columns: Column<Person>[] = [{ key: "name", header: "Name" }];
+
+  function Harness({ initial = [] as string[], disabledId }: { initial?: string[]; disabledId?: number }) {
+    const [selected, setSelected] = useState<Set<string>>(new Set(initial));
+    return (
+      <DataTable
+        columns={columns}
+        rows={people}
+        rowKey={rowKey}
+        selection={{
+          selected,
+          onChange: setSelected,
+          rowLabel: (row) => `Select ${row.name}`,
+          isRowSelectable: (row) => row.id !== disabledId,
+        }}
+        exportSlot={<output aria-label="Selected ids">{[...selected].sort().join(",")}</output>}
+      />
+    );
+  }
+
+  test("row and select-all checkboxes drive the controlled set on the desktop table", () => {
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alice" }));
+    expect(screen.getByLabelText("Selected ids").textContent).toBe("1");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Bob" }));
+    expect(screen.getByLabelText("Selected ids").textContent).toBe("1,2");
+
+    // Select-all toggles the page: everything selected -> clears.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }));
+    expect(screen.getByLabelText("Selected ids").textContent).toBe("");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }));
+    expect(screen.getByLabelText("Selected ids").textContent).toBe("1,2");
+  });
+
+  test("unselectable rows keep a disabled checkbox and are skipped by select-all", () => {
+    render(<Harness disabledId={2} />);
+
+    const bob = screen.getByRole("checkbox", { name: "Select Bob" }) as HTMLInputElement;
+    expect(bob.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }));
+    expect(screen.getByLabelText("Selected ids").textContent).toBe("1");
+  });
+
+  test("mobile card list renders per-card checkboxes too", () => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    render(<Harness />);
+
+    // Two cards, each with an accessible checkbox + visible label.
+    expect(screen.getAllByRole("checkbox").length).toBe(2);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alice" }));
+    expect(screen.getByLabelText("Selected ids").textContent).toBe("1");
   });
 });
 

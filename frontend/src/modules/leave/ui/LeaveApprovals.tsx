@@ -23,6 +23,7 @@ import { LeaveTypeChip } from "./LeaveTypeChip";
 import { formatLeaveDays, leaveDaysLabel } from "./leave-format";
 import { ReviewDialog } from "./LeaveReviewDialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 // Tier A: captures nothing from the component — renders reference only
 // module imports (UserAvatar, LeaveTypeChip, fmtDate, StatusBadge, timeAgo).
@@ -70,6 +71,7 @@ export function LeaveApprovalsTab() {
   const [review, setReview] = useState<{ action: "approve" | "reject"; request: LeaveRequestDTO } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
+  const [bulkNote, setBulkNote] = useState("");
   const [historyStatus, setHistoryStatus] = useState("ALL");
 
   const { data: pending, isLoading: pendingLoading, isError: pendingIsError, error: pendingError, refetch: refetchPending } = useQuery({
@@ -119,8 +121,9 @@ export function LeaveApprovalsTab() {
   const bulkAct = useMutation({
     mutationFn: async (action: "approve" | "reject") => {
       const ids = selectedPending.map((r) => r.id);
+      const note = bulkNote.trim() || undefined;
       const results = await Promise.allSettled(
-        ids.map((id) => api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${id}`, { action }))
+        ids.map((id) => api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${id}`, { action, note }))
       );
       const failed = results.filter((r) => r.status === "rejected").length;
       const moved = results.filter((r) => r.status === "fulfilled" && r.value?.pendingApproval).length;
@@ -135,6 +138,7 @@ export function LeaveApprovalsTab() {
       );
       setSelected(new Set());
       setBulkAction(null);
+      setBulkNote("");
       qc.invalidateQueries({ queryKey: ["leave"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -165,11 +169,21 @@ export function LeaveApprovalsTab() {
               </label>
               {selectedPending.length > 0 && (
                 <>
+                  <Input
+                    value={bulkNote}
+                    onChange={(e) => setBulkNote(e.target.value)}
+                    placeholder="Shared note (optional)"
+                    aria-label="Bulk review note"
+                    className="h-8 w-40 bg-card text-xs"
+                  />
                   <Button size="sm" onClick={() => setBulkAction("approve")}>
                     <Check className="mr-1 h-3.5 w-3.5" /> Approve {selectedPending.length}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setBulkAction("reject")}>
                     <X className="mr-1 h-3.5 w-3.5" /> Reject {selectedPending.length}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                    Clear
                   </Button>
                 </>
               )}
