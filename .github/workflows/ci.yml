@@ -167,6 +167,11 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    # Keep tenant subdomains on the local Playwright fixture while still
+    # generating SEO metadata against the real public website origin.
+    env:
+      NEXT_PUBLIC_BASE_DOMAIN: localhost
+      NEXT_PUBLIC_SITE_ORIGIN: https://workzenhr.in
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
