@@ -25,9 +25,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Implementation of {@link DocumentService} �?" port of TS
+ * Implementation of {@link DocumentService} — port of TS
  * {@code document-query/-manage/-access/-dto} services, per master prompt
- * �'3.14 (private storage, signed URLs only after checks, access logs).
+ * §3.14 (private storage, signed URLs only after checks, access logs).
  *
  * <p>Behaviour mirrored from TS:
  * <ul>
@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       1..160 trimmed; category/visibility enums, visibility default HR;
  *       calendar-valid {@code YYYY-MM-DD} expiry), 5 MB cap (controller also
  *       enforces it), and real media-type verification from the bytes via the
- *       TS {@code media-sniff} rules �?" the claimed type is never trusted
+ *       TS {@code media-sniff} rules — the claimed type is never trusted
  *       alone. The object is stored first and the row inserted second; a
  *       failed insert removes the orphaned object. Employee existence/name
  *       resolution is employees-module data (DTO {@code employeeName} stays
@@ -45,13 +45,13 @@ import org.springframework.transaction.annotation.Transactional;
  *       queries, narrowed in memory by the TS visibility tiers, document-name
  *       search and the {@code expiring=1} (45 days) filter. The skeleton
  *       repository has no combined category+employee/search/visibility
- *       queries, so narrowing happens on the fetched page �?" pages can be
+ *       queries, so narrowing happens on the fetched page — pages can be
  *       short and {@code total} is the repository total for the base query
  *       (documented limitation, not hidden). Employee-name search tokens
  *       (TS joins the employees module) are deferred with that module.</li>
  *   <li><b>Download:</b> tenant + visibility check first, then the stored
  *       bytes are fetched through the storage service (proving the object
- *       exists), then a presigned URL is requested �?" with the local driver
+ *       exists), then a presigned URL is requested — with the local driver
  *       that honestly surfaces {@code STORAGE_NOT_CONFIGURED} (501) rather
  *       than a fake URL, and only after the checks pass is a best-effort
  *       {@code DOWNLOAD} access-log row written (a log failure never blocks
@@ -66,7 +66,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  *
  * <p>Route-level permission/maintenance gates from TS ({@code documents:write}
- * on upload/delete) are enforced by the auth integration, not here �?" mirroring
+ * on upload/delete) are enforced by the auth integration, not here — mirroring
  * the TS split where those gates live in routes while visibility/access-log
  * rules live in the service. Tenant audits ({@code document.uploaded/deleted})
  * are deferred to the audit module.

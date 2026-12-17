@@ -127,4 +127,48 @@ class AuthRateLimitFilterTest {
             assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|" + path);
         }
     }
+
+    @Test
+    void tokenAndSlugOracleEndpointsAreThrottled() throws Exception {
+        // Issue #22: verify-email token guessing and the slug/workspace
+        // existence oracles get the same IP+host throttle as login.
+        for (String path : new String[]{
+                "/api/v1/auth/verify-email", "/api/v1/auth/slug-check"}) {
+            LoginRateLimiter limiter = allowingLimiter();
+            AuthRateLimitFilter filter = new AuthRateLimitFilter(limiter);
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+            request.setRemoteAddr("203.0.113.7");
+            request.setServerName("demo.example.com");
+
+            filter.doFilter(request, new MockHttpServletResponse(), countingChain);
+
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(limiter, times(1)).tryAcquire(captor.capture());
+            assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|" + path);
+        }
+    }
+
+    @Test
+    void workspaceLookupIsThrottledOnGetOnly() throws Exception {
+        LoginRateLimiter limiter = allowingLimiter();
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(limiter);
+        MockHttpServletRequest get = new MockHttpServletRequest("GET", "/api/v1/auth/workspace");
+        get.setRemoteAddr("203.0.113.7");
+        get.setServerName("demo.example.com");
+
+        filter.doFilter(get, new MockHttpServletResponse(), countingChain);
+
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        verify(limiter, times(1)).tryAcquire(captor.capture());
+        assertThat(captor.getValue()).isEqualTo("203.0.113.7|demo.example.com|/api/v1/auth/workspace");
+
+        // Method mismatch: a GET on a POST-only limited path stays unthrottled.
+        LoginRateLimiter second = allowingLimiter();
+        AuthRateLimitFilter filter2 = new AuthRateLimitFilter(second);
+        MockHttpServletRequest loginGet = new MockHttpServletRequest("GET", LOGIN_URI);
+        loginGet.setRemoteAddr("203.0.113.7");
+        loginGet.setServerName("demo.example.com");
+        filter2.doFilter(loginGet, new MockHttpServletResponse(), countingChain);
+        verify(second, times(0)).tryAcquire(anyString());
+    }
 }
