@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import VerifyEmailPage from "@/modules/auth/ui/VerifyEmailPage";
+import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+
+const restores: Array<() => void> = [];
+
+afterEach(() => {
+  while (restores.length) restores.pop()!();
+  window.history.pushState(null, "", "/");
+});
+
+function mockPost(impl: (...args: unknown[]) => Promise<unknown>) {
+  const spy = spyOn(api, "post").mockImplementation(impl as never);
+  restores.push(() => spy.mockRestore());
+  return spy;
+}
+
+describe("VerifyEmailPage", () => {
+  test("redeems the token once, removes it from the address bar and confirms the email", async () => {
+    const spy = mockPost(async () => ({
+      verified: true,
+      email: "owner@acme.test",
+      token: null,
+    }));
+    window.history.pushState(null, "", "/verify-email?token=raw-verification-token");
+
+    render(<VerifyEmailPage token="raw-verification-token" />);
+
+    expect(await screen.findByRole("heading", { name: "Email verified" })).not.toBeNull();
+    expect(screen.getByText("owner@acme.test")).not.toBeNull();
+    expect(spy).toHaveBeenCalledWith("/api/v1/auth/verify-email", {
+      token: "raw-verification-token",
+    });
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/verify-email");
+      expect(window.location.search).toBe("");
+    });
+  });
+
+  test("shows a safe recovery message for an expired or used token", async () => {
+    mockPost(async () => {
+      throw new ApiClientError(
+        400,
+        "VALIDATION_FAILED",
+        "This verification link is invalid or has expired.",
+      );
+    });
+
+    render(<VerifyEmailPage token="expired-token" />);
+
+    expect(await screen.findByRole("heading", {
+      name: "Verification link invalid or expired",
+    })).not.toBeNull();
+    expect(screen.getByText(/already been used|expired/i)).not.toBeNull();
+  });
+
+  test("allows a transport failure to be retried without restoring the URL token", async () => {
+    let calls = 0;
+    const spy = mockPost(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("network unavailable");
+      return { verified: true, email: "owner@acme.test", token: null };
+    });
+    window.history.pushState(null, "", "/verify-email?token=retry-token");
+
+    render(<VerifyEmailPage token="retry-token" />);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    fireEvent.click(retry);
+
+    expect(await screen.findByRole("heading", { name: "Email verified" })).not.toBeNull();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(window.location.search).toBe("");
+  });
+
+  test("does not call the API when no token is supplied", async () => {
+    const spy = mockPost(async () => ({ verified: true, email: "owner@acme.test" }));
+    render(<VerifyEmailPage token="" />);
+
+    expect(screen.getByRole("heading", {
+      name: "Verification link invalid or expired",
+    })).not.toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
