@@ -5,7 +5,9 @@ import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.billing.application.ModuleCatalogService;
 import com.workzenhr.modules.billing.domain.Plan;
 import com.workzenhr.modules.billing.domain.Subscription;
+import com.workzenhr.modules.billing.domain.SubscriptionSnapshot;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -27,14 +29,25 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
 
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
+    private final SubscriptionSnapshotRepository snapshotRepository;
     private final ModuleCatalogService moduleCatalogService;
 
+    @Autowired
     public TenantEntitlementPortAdapter(SubscriptionRepository subscriptionRepository,
                                         PlanRepository planRepository,
+                                        SubscriptionSnapshotRepository snapshotRepository,
                                         ModuleCatalogService moduleCatalogService) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
+        this.snapshotRepository = snapshotRepository;
         this.moduleCatalogService = moduleCatalogService;
+    }
+
+    /** Compatibility constructor for focused unit tests without snapshot storage. */
+    TenantEntitlementPortAdapter(SubscriptionRepository subscriptionRepository,
+                                 PlanRepository planRepository,
+                                 ModuleCatalogService moduleCatalogService) {
+        this(subscriptionRepository, planRepository, null, moduleCatalogService);
     }
 
     @Override
@@ -88,10 +101,16 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
         if (plan.isEmpty()) {
             return List.of();
         }
-        // Plan row carries the module list (JSON/CSV); the catalog resolves it to
-        // keys and unions the always-on modules exactly as billing does elsewhere.
+        // The latest immutable subscription snapshot wins over current plan
+        // edits. This preserves grandfathered entitlements after repricing or
+        // a platform plan change.
+        String snapshotModules = snapshotRepository == null
+                ? null
+                : snapshotRepository.findTopByTenantIdOrderByCreatedAtDesc(tenantId)
+                        .map(SubscriptionSnapshot::getModules)
+                        .orElse(null);
         return moduleCatalogService.resolveEntitledModules(
-                null, plan.get().getModules(), plan.get().getKey());
+                snapshotModules, plan.get().getModules(), plan.get().getKey());
     }
 
     @Override
