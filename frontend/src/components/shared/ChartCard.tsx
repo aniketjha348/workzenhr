@@ -41,10 +41,13 @@ export function ChartCard({
   const inPlacement = useEmbeddedSurface();
   const isEmbedded = embedded ?? inPlacement;
   const Heading = headingLevel;
+  // Every chart card is a named region; callers can supply a richer sentence,
+  // but a missing aria-label can never leave the card unnamed (#37).
+  const resolvedLabel = ariaLabel ?? (subtitle ? `${title} — ${subtitle}` : title);
   return (
     <Card
-      role={ariaLabel ? "region" : undefined}
-      aria-label={ariaLabel}
+      role="region"
+      aria-label={resolvedLabel}
       className={cn(isEmbedded && "border-0 bg-transparent shadow-none", className)}
     >
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">

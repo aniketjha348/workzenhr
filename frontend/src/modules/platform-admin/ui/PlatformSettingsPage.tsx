@@ -54,7 +54,7 @@ export default function PlatformSettingsPage() {
     return (
       <>
         <PageHeader title="Platform settings" />
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       </>
     );
   }

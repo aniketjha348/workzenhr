@@ -68,7 +68,7 @@ export function AssetStatsSection({
   return (
     <>
       {stats.isError ? (
-        <InlineErrorMessage message={stats.error.message} onRetry={onRetry} />
+        <InlineErrorMessage message={stats.error.message} error={stats.error} onRetry={onRetry} />
       ) : !s ? (
         <KpiSkeleton count={4} />
       ) : (

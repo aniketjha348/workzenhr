@@ -176,7 +176,7 @@ export function LoansTab() {
       </div>
 
       {loansQ.error ? (
-        <InlineErrorMessage message={loansQ.error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={loansQ.error.message} error={loansQ.error} onRetry={handleRetry} />
       ) : (
         <DataTable
           columns={columns}

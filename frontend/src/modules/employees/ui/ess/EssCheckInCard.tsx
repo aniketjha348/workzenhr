@@ -11,7 +11,9 @@ import { MutButton } from "@/components/shared/MutButton";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { api } from "@/shared/middleware/client-api.client";
+import { isNetworkError } from "@/shared/utils/error-copy";
 import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
 
@@ -37,7 +39,12 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
       toast.success("Recorded");
       void qc.invalidateQueries({ queryKey: ["tenant", "ess"] });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) =>
+      toast.error(
+        isNetworkError(err)
+          ? "Couldn't reach the server — check your connection and try again."
+          : err.message,
+      ),
   });
 
   const elapsedMinutes = record?.checkIn
@@ -85,6 +92,30 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning-foreground dark:text-warning">Late by {record.lateMinutes}m</span>}
               {record.overtimeMinutes > 0 && <span className="rounded-full bg-success-subtle px-2 py-0.5 font-medium text-success">Overtime {record.overtimeMinutes}m</span>}
             </div>
+          </div>
+        )}
+        {mutation.isError && (
+          <div
+            role="alert"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-foreground"
+          >
+            <span>
+              {isNetworkError(mutation.error)
+                ? "Couldn't reach the server — check your connection and tap retry."
+                : mutation.error instanceof Error
+                  ? mutation.error.message
+                  : "Couldn't record attendance."}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate(mutation.variables ?? "check-in")}
+            >
+              Try again
+            </Button>
           </div>
         )}
       </CardContent>

@@ -67,7 +67,7 @@ export function AddTaskDialog({
           <div className="space-y-1.5">
             <Label htmlFor="task-employee">Employee</Label>
             {employees.isError ? (
-              <InlineErrorMessage message={employees.error.message} onRetry={() => void employees.refetch()} />
+              <InlineErrorMessage message={employees.error.message} error={employees.error} onRetry={() => void employees.refetch()} />
             ) : (
               <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
                 <SelectTrigger id="task-employee" className="w-full">

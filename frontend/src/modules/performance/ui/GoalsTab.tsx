@@ -79,7 +79,7 @@ export function GoalsTab() {
       </div>
 
       {goalsQ.error ? (
-        <InlineErrorMessage message={goalsQ.error.message} />
+        <InlineErrorMessage message={goalsQ.error.message} error={goalsQ.error} />
       ) : goalsQ.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (

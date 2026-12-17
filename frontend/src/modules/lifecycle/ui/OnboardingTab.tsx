@@ -155,7 +155,7 @@ export function OnboardingTab() {
   return (
     <div className="space-y-6">
       {stats.isError ? (
-        <InlineErrorMessage message={stats.error.message} onRetry={handleStatsRetry} />
+        <InlineErrorMessage message={stats.error.message} error={stats.error} onRetry={handleStatsRetry} />
       ) : !s ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -210,11 +210,11 @@ export function OnboardingTab() {
       </div>
 
       {employees.isError && (
-        <InlineErrorMessage message={employees.error.message} onRetry={handleEmployeesRetry} />
+        <InlineErrorMessage message={employees.error.message} error={employees.error} onRetry={handleEmployeesRetry} />
       )}
 
       {board.isError ? (
-        <InlineErrorMessage message={board.error.message} onRetry={handleBoardRetry} />
+        <InlineErrorMessage message={board.error.message} error={board.error} onRetry={handleBoardRetry} />
       ) : board.isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 2 }).map((_, i) => (

@@ -154,7 +154,7 @@ export default function NotificationsPage() {
       {feed.isError ? (
         <InlineErrorMessage
           message={(feed.error as Error).message || "Could not load notifications."}
-          onRetry={handleRetry}
+          error={feed.error} onRetry={handleRetry}
         />
       ) : feed.isPending ? (
         <div className="space-y-2" role="status" aria-label="Loading notifications">

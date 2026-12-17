@@ -81,7 +81,7 @@ export function RunValidationPanel({
 }) {
   const [open, setOpen] = useState(false);
 
-  const { data, isLoading, isError, refetch, isFetching } = useQuery({
+  const { data, error, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["payroll", "run", runId, "validation-report"],
     queryFn: () => api.get<PayrollValidationReportDTO>(`/api/v1/tenant/payroll/runs/${runId}/validation-report`),
     enabled: open,
@@ -134,7 +134,7 @@ export function RunValidationPanel({
           {isLoading ? (
             <div className="h-24 animate-pulse rounded-lg border bg-muted/30" />
           ) : isError ? (
-            <InlineErrorMessage message="Couldn't load the validation report for this run." onRetry={handleRetry} />
+            <InlineErrorMessage message="Couldn't load the validation report for this run." error={error} onRetry={handleRetry} />
           ) : issues.length === 0 ? (
             <div className="flex items-center gap-2.5 rounded-lg border border-success/25 bg-success-subtle p-4 text-sm text-success dark:border-success/25 dark:bg-success-subtle dark:text-success">
               <CheckCircle2 className="h-4 w-4 shrink-0" />

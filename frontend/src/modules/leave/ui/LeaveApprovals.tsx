@@ -183,7 +183,7 @@ export function LeaveApprovalsTab() {
             ))}
           </div>
         ) : pendingIsError ? (
-          <InlineErrorMessage message={pendingError?.message ?? "Couldn't load pending leave requests."} onRetry={handleRetryPending} />
+          <InlineErrorMessage message={pendingError?.message ?? "Couldn't load pending leave requests."} error={pendingError} onRetry={handleRetryPending} />
         ) : pendingRows.length === 0 ? (
           <EmptyState title="Queue is clear" description="Pending leave requests from across the workspace appear here." />
         ) : (

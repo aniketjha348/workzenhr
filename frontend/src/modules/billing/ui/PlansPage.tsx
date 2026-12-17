@@ -59,7 +59,7 @@ export default function PlansPage() {
       />
 
       {error ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (

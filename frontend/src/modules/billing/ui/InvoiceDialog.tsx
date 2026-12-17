@@ -65,7 +65,7 @@ export function InvoiceDialog({
             <Skeleton className="h-40 w-full" />
           </div>
         ) : error ? (
-          <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={error.message} error={error} onRetry={handleRetry} />
         ) : !payment ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-40" />

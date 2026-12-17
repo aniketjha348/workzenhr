@@ -145,7 +145,7 @@ function DocumentsModule() {
       </div>
 
       {documentsQ.error ? (
-        <InlineErrorMessage message={documentsQ.error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={documentsQ.error.message} error={documentsQ.error} onRetry={handleRetry} />
       ) : documentsQ.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (

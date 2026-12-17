@@ -17,6 +17,7 @@ import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { Splash } from "@/components/layout/Splash";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { AppErrorBoundary } from "@/components/shared/ErrorPages";
+import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import {
   loadMarketingApp,
   loadPlatformApp,
@@ -49,6 +50,7 @@ export default function AppRoot() {
           <AppErrorBoundary>
             <Router />
           </AppErrorBoundary>
+          <OfflineBanner />
           <Toaster richColors position="top-right" closeButton />
         </TooltipProvider>
       </QueryClientProvider>

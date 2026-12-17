@@ -120,7 +120,7 @@ export default function OrganizationPage() {
       )}
 
       {org.isError ? (
-        <InlineErrorMessage message={org.error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={org.error.message} error={org.error} onRetry={handleRetry} />
       ) : (
         <OrganizationTabs
           departments={departments}

@@ -100,7 +100,7 @@ export default function AuditLogsPage() {
       </div>
 
       {error ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : (
         <DataTable<AuditLogDTO>
           columns={AUDIT_COLUMNS}

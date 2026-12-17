@@ -44,7 +44,7 @@ export function RolesTab() {
     },
   });
 
-  if (rolesQ.error) return <InlineErrorMessage message={rolesQ.error.message} onRetry={() => void rolesQ.refetch()} />;
+  if (rolesQ.error) return <InlineErrorMessage message={rolesQ.error.message} error={rolesQ.error} onRetry={() => void rolesQ.refetch()} />;
   if (rolesQ.isLoading) {
     return (
       <div className="space-y-4">

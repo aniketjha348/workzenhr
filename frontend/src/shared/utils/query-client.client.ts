@@ -4,18 +4,38 @@
 // by both the React tree (app-root) and the zustand session store. Keeping a
 // single module-level instance lets the store clear the cache on logout /
 // identity change — see clearClientCache() below.
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, onlineManager } from "@tanstack/react-query";
+import { getConnectivityState, subscribeConnectivity } from "@/shared/utils/connectivity";
+
+// Wire TanStack Query's onlineManager to the same connectivity store that
+// drives the OfflineBanner (#34): offline pauses queries and mutations; the
+// online event resumes them automatically with no manual reload.
+if (typeof window !== "undefined") {
+  onlineManager.setEventListener((setOnline) => {
+    setOnline(getConnectivityState() !== "offline");
+    return subscribeConnectivity(() => {
+      setOnline(getConnectivityState() !== "offline");
+    });
+  });
+}
+
+/** Retries for transient network/5xx failures before surfacing an error. */
+const MAX_TRANSIENT_RETRIES = 2;
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Retry once on network/5xx, never on 4xx (auth, validation, 404 will
-      // not fix themselves and retrying only delays the error UI).
+      // Retry transient network/5xx failures with exponential backoff, never
+      // 4xx (auth, validation, 404 will not fix themselves and retrying only
+      // delays the error UI). Queries also pause while offline (networkMode
+      // "online") and resume on reconnect via onlineManager above.
+      networkMode: "online",
       retry: (failureCount, error) => {
         const status = (error as { status?: number } | null)?.status;
         if (typeof status === "number" && status >= 400 && status < 500) return false;
-        return failureCount < 1;
+        return failureCount < MAX_TRANSIENT_RETRIES;
       },
+      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 8000),
       refetchOnWindowFocus: false,
       staleTime: 15_000,
     },

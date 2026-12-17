@@ -331,7 +331,7 @@ export function PreboardingDetailDialog({
               ))}
             </div>
           ) : detail.isError ? (
-            <InlineErrorMessage message={detail.error.message} onRetry={handleRetry} />
+            <InlineErrorMessage message={detail.error.message} error={detail.error} onRetry={handleRetry} />
           ) : record ? (
             <div className="max-h-[62vh] space-y-5 overflow-y-auto pr-1">
               <StatusTimeline record={record} />

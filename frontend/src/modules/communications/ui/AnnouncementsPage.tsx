@@ -71,7 +71,7 @@ function AnnouncementsModule() {
       {canWrite && <Composer />}
       <section className="space-y-4">
         {feed.error && rows.length === 0 ? (
-          <InlineErrorMessage message={feed.error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={feed.error.message} error={feed.error} onRetry={handleRetry} />
         ) : feed.isLoading && rows.length === 0 ? (
           <>
             <Skeleton className="h-28 w-full rounded-lg" />
@@ -97,7 +97,7 @@ function AnnouncementsModule() {
               </div>
             )}
             {feed.isFetchNextPageError && (
-              <InlineErrorMessage message={feed.error?.message ?? "Failed to load more"} onRetry={() => feed.fetchNextPage()} />
+              <InlineErrorMessage message={feed.error?.message ?? "Failed to load more"} error={feed.error} onRetry={() => feed.fetchNextPage()} />
             )}
             <p className="text-center text-xs text-muted-foreground">
               Showing {rows.length} of {feed.data?.pages[feed.data.pages.length - 1]?.total ?? rows.length} announcements

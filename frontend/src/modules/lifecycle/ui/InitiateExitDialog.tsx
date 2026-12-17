@@ -69,7 +69,7 @@ export function InitiateExitDialog({
           <div className="space-y-1.5">
             <Label htmlFor="exit-employee">Employee</Label>
             {employees.isError ? (
-              <InlineErrorMessage message={employees.error.message} onRetry={() => void employees.refetch()} />
+              <InlineErrorMessage message={employees.error.message} error={employees.error} onRetry={() => void employees.refetch()} />
             ) : (
               <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
                 <SelectTrigger id="exit-employee" className="w-full">

@@ -42,7 +42,7 @@ export function HolidaysTab() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState<HolidayRow | null>(null);
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, error, isLoading, isError, refetch } = useQuery({
     queryKey: ["att", "holidays", year],
     queryFn: () => api.get<ListResponse<HolidayRow>>(`/api/v1/tenant/attendance/holidays?year=${year}`),
   });
@@ -116,7 +116,7 @@ export function HolidaysTab() {
           ))}
         </div>
       ) : isError ? (
-        <InlineErrorMessage message="Couldn't load holidays." onRetry={handleRetry} />
+        <InlineErrorMessage message="Couldn't load holidays." error={error} onRetry={handleRetry} />
       ) : rows.length === 0 ? (
         <EmptyState
           title={`No holidays in ${year}`}

@@ -58,7 +58,7 @@ export function LoanCreateDialog({
         onChange={(e) => setEmployeeSearchInput(e.target.value)}
       />
       {employeesIsError && (
-        <InlineErrorMessage message={employeesError?.message ?? "Couldn't load employees."} onRetry={handleRetryEmployees} />
+        <InlineErrorMessage message={employeesError?.message ?? "Couldn't load employees."} error={employeesError} onRetry={handleRetryEmployees} />
       )}
       <Field labelMode="labelledBy" label="Employee" labelId="loan-employee" required>
         {({ labelId }) => (

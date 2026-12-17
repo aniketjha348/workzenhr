@@ -38,6 +38,9 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
           <>
             <Suspense fallback={<ChartFallback />}>
               <StackedAreaChart
+                label="Attendance trend, last 14 days"
+                description="Stacked area chart of present, on leave and absent employees per day."
+                xLabel="Date"
                 data={data.attendanceTrend}
                 xKey="date"
                 xTickFormatter={shortDay}
@@ -49,29 +52,6 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
                 ]}
               />
             </Suspense>
-            <div className="sr-only" aria-live="polite">
-              <table>
-                <caption>Attendance trend data</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Present</th>
-                    <th scope="col">On leave</th>
-                    <th scope="col">Absent</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.attendanceTrend.map((d) => (
-                    <tr key={d.date}>
-                      <td>{shortDay(d.date)}</td>
-                      <td>{d.present}</td>
-                      <td>{d.onLeave}</td>
-                      <td>{d.absent}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </>
         )}
       </ChartCard>
@@ -90,6 +70,10 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
           <>
             <Suspense fallback={<ChartFallback />}>
               <SeriesPieChart
+                label="People by department"
+                description="Share of active employees per department."
+                xLabel="Department"
+                valueLabel="Employees"
                 data={data.deptDistribution}
                 dataKey="count"
                 nameKey="name"
@@ -98,25 +82,6 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
                 tooltipFormatter={(value, name) => [`${value} people`, name]}
               />
             </Suspense>
-            <div className="sr-only">
-              <table>
-                <caption>People by department</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Department</th>
-                    <th scope="col">Employees</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.deptDistribution.map((d) => (
-                    <tr key={d.name}>
-                      <td>{d.name}</td>
-                      <td>{d.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </>
         )}
       </ChartCard>

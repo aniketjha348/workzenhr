@@ -192,7 +192,7 @@ export default function SubscriptionsPage() {
       </div>
 
       {error ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : (
         <DataTable<SubscriptionDTO>
           columns={columns}

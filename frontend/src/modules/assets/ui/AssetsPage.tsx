@@ -215,7 +215,7 @@ export default function AssetsPage() {
       />
 
       {list.isError ? (
-        <InlineErrorMessage message={list.error.message} onRetry={handleListRetry} />
+        <InlineErrorMessage message={list.error.message} error={list.error} onRetry={handleListRetry} />
       ) : (
         <DataTable
           columns={columns}

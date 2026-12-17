@@ -75,6 +75,11 @@ export interface ChartWidgetProps extends WidgetStateProps {
   className?: string;
 }
 
+function subtitledDescription(subtitle: string | undefined, dropped: number): string {
+  const parts = [subtitle, dropped > 0 ? `${dropped} missing values omitted.` : undefined].filter(Boolean);
+  return parts.length ? parts.join(" ") : "Chart of the provided data.";
+}
+
 function resolveSeries(
   series: readonly ChartWidgetSeries[] | undefined,
   seriesKeys: readonly string[] | undefined,
@@ -230,10 +235,24 @@ export function ChartWidget({
           <span className="sr-only">{dropped} missing values omitted from chart.</span>
         )}
         {chartType === "line" && (
-          <SimpleLineChart data={sanitized} xKey={xKey} series={chartSeries} />
+          <SimpleLineChart
+            data={sanitized}
+            xKey={xKey}
+            series={chartSeries}
+            label={`${title} chart`}
+            description={subtitledDescription(subtitle, dropped)}
+            xLabel={xKey}
+          />
         )}
         {chartType === "bar" && (
-          <SimpleBarChart data={sanitized} xKey={xKey} series={chartSeries} />
+          <SimpleBarChart
+            data={sanitized}
+            xKey={xKey}
+            series={chartSeries}
+            label={`${title} chart`}
+            description={subtitledDescription(subtitle, dropped)}
+            xLabel={xKey}
+          />
         )}
         {chartType === "area" && (
           <GradientAreaChart
@@ -241,6 +260,9 @@ export function ChartWidget({
             xKey={xKey}
             series={chartSeries}
             gradientId={`chart-${reactId}`}
+            label={`${title} chart`}
+            description={subtitledDescription(subtitle, dropped)}
+            xLabel={xKey}
           />
         )}
         {chartType === "pie" && pieSeries && (
@@ -250,6 +272,10 @@ export function ChartWidget({
             nameKey={xKey}
             innerRadius="0%"
             outerRadius="80%"
+            label={`${title} chart`}
+            description={subtitledDescription(subtitle, dropped)}
+            xLabel={xKey}
+            valueLabel={pieSeries.label ?? pieSeries.key}
           />
         )}
       </div>

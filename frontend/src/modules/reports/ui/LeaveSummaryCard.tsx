@@ -33,7 +33,10 @@ export function LeaveSummaryCard({ requests, canViewLeave }: { requests: LeaveRe
         <div className="flex items-center gap-4">
           <div className="relative h-28 w-28 shrink-0">
             <Suspense fallback={<ChartFallback />}>
-              <DonutChart data={data} />
+              <DonutChart
+                data={data}
+                label={`Pending leave breakdown: ${requests.reduce((sum, r) => sum + r.days, 0)} days pending across ${entries.length} leave ${entries.length === 1 ? "type" : "types"}.`}
+              />
             </Suspense>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xl font-semibold tabular-nums">{requests.reduce((sum, r) => sum + r.days, 0)}</span>

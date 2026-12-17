@@ -25,7 +25,10 @@ export function AttendanceTodayCard({ kpis }: { kpis: OverviewDTO["kpis"] }) {
         <div className="flex items-center gap-4">
           <div className="relative h-28 w-28 shrink-0">
             <Suspense fallback={<ChartFallback />}>
-              <DonutChart data={data} />
+              <DonutChart
+                data={data}
+                label={`Attendance overview: ${pct}% present today, ${kpis.totalEmployees} employees total.`}
+              />
             </Suspense>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xl font-semibold tabular-nums">{pct}%</span>

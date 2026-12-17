@@ -22,7 +22,7 @@ export function AttritionReport() {
     queryFn: () => api.get<AttritionReport>("/api/v1/tenant/reports/attrition"),
   });
 
-  if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
+  if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
       <div className="space-y-6">
@@ -70,29 +70,13 @@ export function AttritionReport() {
             <>
               <Suspense fallback={<ChartFallback />}>
                 <SimpleBarChart
+                  label="Exits per month"
+                  description="Number of employee exits per month over the trailing 12 months."
+                  xLabel="Month"
                   data={chartData}
                   series={[{ key: "exits", name: "Exits", color: CHART.quaternary }]}
                 />
               </Suspense>
-              <div className="sr-only">
-                <table>
-                  <caption>Exits per month</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Month</th>
-                      <th scope="col">Exits</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {chartData.map((d) => (
-                      <tr key={d.label}>
-                        <td>{d.label}</td>
-                        <td>{d.exits}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </>
           )}
         </ChartCard>

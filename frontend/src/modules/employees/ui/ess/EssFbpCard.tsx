@@ -281,7 +281,7 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
         {employeeId && proofsQ.isError && (
           <InlineErrorMessage
             message={proofsQ.error instanceof Error ? proofsQ.error.message : "Could not load your proofs."}
-            onRetry={() => void proofsQ.refetch()}
+            error={proofsQ.error} onRetry={() => void proofsQ.refetch()}
           />
         )}
         {!employeeId ? (

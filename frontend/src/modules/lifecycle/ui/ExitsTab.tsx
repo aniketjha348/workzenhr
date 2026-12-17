@@ -154,7 +154,7 @@ export function ExitsTab() {
           </Button>
         </div>
         {isError ? (
-          <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={error.message} error={error} onRetry={handleRetry} />
         ) : isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 2 }).map((_, i) => (

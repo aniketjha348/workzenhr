@@ -105,7 +105,7 @@ function PollsModule() {
 
       <section className="space-y-4">
         {pollsQ.error ? (
-          <InlineErrorMessage message={pollsQ.error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={pollsQ.error.message} error={pollsQ.error} onRetry={handleRetry} />
         ) : pollsQ.isLoading ? (
           <>
             <Skeleton className="h-44 w-full rounded-lg" />

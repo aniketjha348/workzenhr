@@ -129,7 +129,7 @@ export function LeaveCalendarTab() {
       </div>
 
       {isError ? (
-        <InlineErrorMessage message={error?.message ?? "Couldn't load the calendar."} onRetry={() => void refetch()} />
+        <InlineErrorMessage message={error?.message ?? "Couldn't load the calendar."} error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
         <>
           <p className="sr-only" role="status">Loading calendar…</p>

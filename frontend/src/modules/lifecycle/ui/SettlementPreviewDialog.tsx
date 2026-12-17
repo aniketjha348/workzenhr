@@ -79,7 +79,7 @@ export function SettlementPreviewDialog({
             ))}
           </div>
         ) : detail.isError ? (
-          <InlineErrorMessage message={detail.error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={detail.error.message} error={detail.error} onRetry={handleRetry} />
         ) : d ? (
           <div className="space-y-4">
             {d.tasks.length === 0 ? (

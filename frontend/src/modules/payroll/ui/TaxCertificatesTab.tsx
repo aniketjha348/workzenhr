@@ -176,7 +176,7 @@ export function TaxCertificatesTab() {
       {listQ.isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : listQ.isError ? (
-        <InlineErrorMessage message={errText(listQ.error)} onRetry={() => void listQ.refetch()} />
+        <InlineErrorMessage message={errText(listQ.error)} error={listQ.error} onRetry={() => void listQ.refetch()} />
       ) : rows.length === 0 ? (
         <EmptyState
           title="No certificates imported yet"

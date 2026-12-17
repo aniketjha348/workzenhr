@@ -83,7 +83,7 @@ export function AttendanceReport({
       </div>
 
       {q.error ? (
-        <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
+        <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
         <div className="space-y-6">
           <KpiSkeleton count={5} className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" />
@@ -106,6 +106,9 @@ export function AttendanceReport({
               <>
                 <Suspense fallback={<ChartFallback />}>
                   <SimpleLineChart
+                    label="Attendance rate"
+                    description="Percentage of employees present per day over the selected date range."
+                    xLabel="Date"
                     data={chartData}
                     series={[{ key: "presentPct", name: "Present", color: CHART.primary }]}
                     yDomain={[0, 100]}
@@ -113,25 +116,6 @@ export function AttendanceReport({
                     tooltipFormatter={(v) => [`${v}%`, "Present"]}
                   />
                 </Suspense>
-                <div className="sr-only" aria-live="polite">
-                  <table>
-                    <caption>Attendance rate data</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Present %</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {chartData.map((d) => (
-                        <tr key={d.date}>
-                          <td>{d.label}</td>
-                          <td>{d.presentPct}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </>
             )}
           </ChartCard>
