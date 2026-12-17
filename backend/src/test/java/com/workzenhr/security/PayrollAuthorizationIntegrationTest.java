@@ -83,6 +83,7 @@ class PayrollAuthorizationIntegrationTest {
                         + " 'owner@payroll.test', '#059669', true, 'Asia/Kolkata', 'CALENDAR', 1,"
                         + " true, now(), now())",
                 TENANT_ID);
+        seedEntitlement(TENANT_ID);
         tenantUser("u-pay-admin", "payroll.admin@payroll.test", "PAYROLL_ADMIN");
         tenantUser("u-pay-employee", "employee@payroll.test", "EMPLOYEE");
         session("s-pay-admin", ADMIN_TOKEN, "u-pay-admin", "PAYROLL_ADMIN");
