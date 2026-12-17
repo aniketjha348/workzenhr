@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, type ReactNode, type MouseEvent, type FocusEvent } from "react";
-import { preloadSurface, type LazySurfaceKey } from "@/components/layout/lazy-pages";
+// Import from the leaf registry, never from lazy-pages: lazy-pages imports
+// every surface, and surfaces render <Link>, so that edge is a cycle.
+import { preloadSurface, type LazySurfaceKey } from "@/components/layout/preload-surfaces";
 import { hostSurface, navigate, parsePath, toExternalPath, toInternalPath } from "./router-core.client";
 
 /**

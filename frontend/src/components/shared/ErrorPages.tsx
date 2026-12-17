@@ -5,7 +5,10 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
-import { navigate } from "@/components/layout/router.client";
+// router-core, not the router.client barrel: the barrel pulls in <Link> ->
+// preload registry, and every lazy surface imports this module (ErrorBoundary
+// wraps them), which closed error-surface cycles.
+import { navigate } from "@/components/layout/router-core.client";
 
 interface NotFoundPageProps {
   title?: string;
