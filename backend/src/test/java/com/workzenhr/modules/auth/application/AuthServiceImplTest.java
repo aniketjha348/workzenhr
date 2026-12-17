@@ -679,15 +679,16 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void resendVerificationIssuesRawTokenOnce() {
+    void resendVerificationNeverReturnsRawToken() {
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
         when(currentUserProvider.currentTenantUser()).thenReturn(Optional.of(
                 new CurrentUser("u1", "t1", "a@corp.test", "A", "EMPLOYEE", "ACTIVE", null, false, List.of(), SessionScope.TENANT)));
         when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1")).thenReturn(Optional.of(user));
 
         EmailVerificationResponse response = service.resendVerification();
-        assertNotNull(response.token());
-        assertEquals(EmailVerificationTokens.hash(response.token()), user.getEmailVerificationTokenHash());
+        assertNull(response.token());
+        assertFalse(response.emailSent());
+        assertNotNull(user.getEmailVerificationTokenHash());
         assertNotNull(user.getEmailVerificationExpiresAt());
     }
 
@@ -719,7 +720,8 @@ class AuthServiceImplTest {
         EmailVerificationResponse response = serviceWithMailPort(fake, "https://app.test/")
                 .resendVerification();
 
-        assertNull(response.token(), "raw token must be withheld once delivered by email");
+        assertNull(response.token(), "raw token must never be returned to the browser");
+        assertTrue(response.emailSent());
         assertNotNull(captured.get());
         assertEquals("t1", captured.get().tenantId());
         assertEquals("a@corp.test", captured.get().to());
