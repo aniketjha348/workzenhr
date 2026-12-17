@@ -53,7 +53,11 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   // Enterprise token guardrail: app modules use shadow-xs + rounded-lg (8px).
   // shadow-sm / rounded-xl are reserved for marketing pages only.
   files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/modules/**/*.{ts,tsx}"],
-  ignores: ["src/modules/marketing/**"],
+  // src/app/page.tsx is the server-rendered marketing homepage (the client app
+  // shell moved to src/app/spa/page.tsx), so it is a marketing surface like
+  // src/modules/marketing/** and may use the marketing rounded-xl / shadow-sm
+  // tokens to stay visually consistent with the landing components it renders.
+  ignores: ["src/modules/marketing/**", "src/app/page.tsx"],
   rules: {
     "no-restricted-syntax": [
       "error",
