@@ -57,8 +57,13 @@ final class MfaEnrollmentService {
         this.secretCipher = secretCipher == null ? TotpSecretCipher.plain() : secretCipher;
     }
 
-    MfaSetupResponse mfaSetup() {
+    MfaSetupResponse mfaSetup(MfaSetupRequest request) {
         MfaSubject subject = requireSignedInSubject();
+        String password = request == null ? null : request.password();
+        if (!passwordHasher.matches(password, subject.passwordHash())) {
+            throw new BusinessException(ErrorCodes.UNAUTHORIZED, 401,
+                    "Password is incorrect. Re-enter your password to set up an authenticator.");
+        }
         if (Boolean.TRUE.equals(subject.enabled())) {
             throw new BusinessException(ErrorCodes.CONFLICT, 409,
                     "Two-factor authentication is already enabled. Disable it before re-enrolling.");
