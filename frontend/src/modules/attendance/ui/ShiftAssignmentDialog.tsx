@@ -7,14 +7,12 @@
 // still create the row (the server validates the target).
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { api } from "@/shared/middleware/client-api.client";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
-import type {
-  DepartmentDTO, DesignationDTO, EmployeeOptionDTO, LocationDTO, TeamDTO,
-} from "@/modules/employees/types";
 import type { ShiftAssignmentSourceType, ShiftRow } from "@/modules/attendance/types";
+import {
+  useAssignmentOrganizationOptions,
+  useCreateShiftAssignment,
+} from "@/modules/attendance/services/att-queries";
 import { todayStr } from "@/shared/utils/format";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Input } from "@/components/ui/input";
@@ -40,13 +38,6 @@ const EMPTY_FORM: AssignmentForm = {
   effectiveTo: "",
 };
 
-interface OrgOptions {
-  departments: DepartmentDTO[];
-  designations: DesignationDTO[];
-  teams: TeamDTO[];
-  locations: LocationDTO[];
-}
-
 export function ShiftAssignmentDialog({
   open,
   onOpenChange,
@@ -56,7 +47,6 @@ export function ShiftAssignmentDialog({
   onOpenChange: (open: boolean) => void;
   shifts: ShiftRow[];
 }) {
-  const qc = useQueryClient();
   const [form, setForm] = useState<AssignmentForm>(EMPTY_FORM);
 
   // Re-seed on every open (guarded render-phase reset, as in ShiftDialog).
@@ -76,12 +66,7 @@ export function ShiftAssignmentDialog({
 
   const { data: employeeOptions } = useEmployeeOptions({ status: "ACTIVE", enabled: open });
 
-  const { data: orgOptions } = useQuery({
-    queryKey: ["att", "assignment-dialog", "organization"],
-    queryFn: () => api.get<OrgOptions>("/api/v1/tenant/organization"),
-    enabled: open,
-    staleTime: 5 * 60_000,
-  });
+  const { data: orgOptions } = useAssignmentOrganizationOptions({ enabled: open });
 
   const sourceSelectOptions: { value: string; label: string }[] =
     form.sourceType === "EMPLOYEE"
@@ -100,22 +85,7 @@ export function ShiftAssignmentDialog({
   const sourceLabel =
     ASSIGNMENT_SOURCE_TYPE_OPTIONS.find((o) => o.value === form.sourceType)?.label ?? "Source";
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/attendance/shifts/assignments", {
-        sourceType: form.sourceType,
-        sourceId: form.sourceId.trim(),
-        shiftId: form.shiftId,
-        effectiveFrom: form.effectiveFrom,
-        effectiveTo: form.effectiveTo || null,
-      }),
-    onSuccess: () => {
-      toast.success("Shift assignment created.");
-      onOpenChange(false);
-      qc.invalidateQueries({ queryKey: ["att", "shift-assignments"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useCreateShiftAssignment({ onSuccess: () => onOpenChange(false) });
 
   const valid =
     form.sourceId.trim().length > 0 &&
@@ -133,7 +103,14 @@ export function ShiftAssignmentDialog({
       dirty={dirty}
       submitting={mutation.isPending}
       onSubmit={() => {
-        if (valid && !mutation.isPending) mutation.mutate();
+        if (valid && !mutation.isPending)
+          mutation.mutate({
+            sourceType: form.sourceType,
+            sourceId: form.sourceId.trim(),
+            shiftId: form.shiftId,
+            effectiveFrom: form.effectiveFrom,
+            effectiveTo: form.effectiveTo || null,
+          });
       }}
     >
         <div className="space-y-4">

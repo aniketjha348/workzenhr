@@ -28,9 +28,9 @@ export interface ChainResponse {
 }
 
 const STATUS_META: Record<ChainStep["status"], { label: string; icon: typeof Check; className: string }> = {
-  APPROVED: { label: "Approved", icon: Check, className: "text-emerald-600" },
+  APPROVED: { label: "Approved", icon: Check, className: "text-success" },
   REJECTED: { label: "Rejected", icon: X, className: "text-destructive" },
-  PENDING: { label: "Waiting", icon: Clock, className: "text-amber-600" },
+  PENDING: { label: "Waiting", icon: Clock, className: "text-warning" },
   SKIPPED: { label: "Skipped", icon: Minus, className: "text-muted-foreground" },
 };
 

@@ -22,11 +22,9 @@
 // default keeps a failure to a single quiet request per mount.
 
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/shared/middleware/client-api.client";
+import { employeeKeys } from "@/modules/employees/services/employee-keys";
+import { fetchEssFbpCatalog } from "@/modules/employees/services/employee-ess-api";
 import type { FbpCatalogHeadDTO, FbpCatalogPlanDTO } from "@/modules/payroll/types";
-
-export const FBP_CATALOG_PATH = "/api/v1/tenant/payroll/fbp-allocations/me/catalog";
-export const ESS_FBP_CATALOG_QUERY_KEY = ["ess", "fbp-catalog"] as const;
 
 // ------------------------------------------------------------------
 // Normalizer. Canonical wire shape is the landed U1
@@ -129,9 +127,8 @@ export function normalizeFbpCatalog(payload: unknown): FbpCatalogPlanDTO[] {
  */
 export function useEssFbpCatalog(enabled: boolean) {
   return useQuery({
-    queryKey: ESS_FBP_CATALOG_QUERY_KEY,
-    queryFn: async () =>
-      normalizeFbpCatalog(await api.get<unknown>(FBP_CATALOG_PATH)),
+    queryKey: employeeKeys.essFbpCatalog(),
+    queryFn: async () => normalizeFbpCatalog(await fetchEssFbpCatalog()),
     enabled,
     staleTime: 5 * 60_000,
   });

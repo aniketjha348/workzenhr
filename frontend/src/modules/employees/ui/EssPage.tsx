@@ -1,26 +1,31 @@
 "use client";
 
-// ESS "My Workspace" — personal landing page for every employee.
-// Deliberately warmer/more personal than the admin dashboard.
-import { useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Clock, FolderLock, UserRound } from "lucide-react";
+// ESS "My Workspace" — mobile-first employee command centre (#61).
+//
+// Layout (mobile first): greeting header with workspace context + inbox
+// badge + account avatar, primary workday card (today's shift + punch),
+// permission/feature/plan-aware quick actions, leave summary, payslips,
+// announcements/holidays, and manager-only widgets (team attendance snapshot
+// + approvals waiting on me) that never render for plain employees.
+
+import { useCallback, useMemo } from "react";
+import { Link } from "@/components/layout/router.client";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
-import { ApiClientError, api } from "@/shared/middleware/client-api.client";
-import { navigate } from "@/components/layout/router.client";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { ApiClientError } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useTenantSession, usePermissions } from "@/modules/auth/services/session-store.client";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { cn } from "@/shared/utils/cn";
-import type { AnnouncementDTO } from "@/modules/communications/types";
-import type { AttendanceRecordDTO, HolidayDTO } from "@/modules/attendance/types";
-import type { LeaveBalanceDTO, LeaveRequestDTO } from "@/modules/leave/types";
-import type { PayslipDTO } from "@/modules/payroll/types";
-import { CardSkeleton, Chip, EssGreeting, QuickLink } from "./ess/EssBits";
+import { useEssSummary } from "@/modules/employees/services/employee-ess-queries";
+import { essQuickActionsFor } from "@/modules/employees/services/ess-quick-actions";
+import { canApproveAny } from "@/modules/approvals/services/approval-queries";
+import { NotificationBadgeLink } from "@/modules/notifications/ui/NotificationBadgeLink";
+import { CardSkeleton, Chip, EssGreeting } from "./ess/EssBits";
 import { CheckInCard } from "./ess/EssCheckInCard";
 import { BalancesCard } from "./ess/EssBalancesCard";
 import { MyRequestsCard } from "./ess/EssMyRequestsCard";
@@ -30,27 +35,14 @@ import { TaxDeclarationsCard } from "./ess/EssTaxDeclarationsCard";
 import { FbpCard } from "./ess/EssFbpCard";
 import { AnnouncementsCard } from "./ess/EssAnnouncementsCard";
 import { HolidaysCard } from "./ess/EssHolidaysCard";
+import { ApprovalsSnapshotCard, TeamAttendanceCard } from "./ess/EssManagerCards";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
 import { useI18n } from "@/shared/i18n";
 
-interface EssDTO {
-  todayAttendance: AttendanceRecordDTO | null;
-  balances: LeaveBalanceDTO[];
-  myRequests: LeaveRequestDTO[];
-  payslips: PayslipDTO[];
-  announcements: AnnouncementDTO[];
-  holidays: HolidayDTO[];
-  profile: {
-    employeeId: string;
-    name: string;
-    employeeCode: string;
-    designation: string | null;
-    department: string | null;
-    joiningDate: string;
-  } | null;
-}
-
 type EssTab = "overview" | "tax-benefits" | "security";
+
+const EMPTY_FEATURES: Record<string, boolean> = {};
+const EMPTY_MODULES: string[] = [];
 
 export default function EssPage() {
   const session = useTenantSession();
@@ -61,7 +53,8 @@ export default function EssPage() {
     { key: "security", label: t("ess.tabs.security") },
   ];
   const permissions = usePermissions();
-  const features = session?.tenant.features ?? {};
+  const features = session?.tenant.features ?? EMPTY_FEATURES;
+  const planModules = session?.planModules ?? EMPTY_MODULES;
   const attendanceOn = features.attendance !== false;
   const leaveOn = features.leave !== false;
 
@@ -69,23 +62,42 @@ export default function EssPage() {
   const section: EssTab = essTabs.some((tab) => tab.key === sectionParam) ? (sectionParam as EssTab) : "overview";
 
   const canAccessEss = hasPerm(permissions, "ess:access");
-  const ess = useQuery({
-    queryKey: ["tenant", "ess"],
-    queryFn: () => api.get<EssDTO>("/api/v1/tenant/ess"),
-    enabled: canAccessEss,
-  });
+  const ess = useEssSummary({ enabled: canAccessEss });
   const refetchEss = ess.refetch;
   const handleRetry = useCallback(() => {
     void refetchEss();
   }, [refetchEss]);
 
+  const quickActions = useMemo(
+    () => essQuickActionsFor(permissions, features, planModules),
+    [permissions, features, planModules]
+  );
+  const showTeamAttendance = attendanceOn && hasPerm(permissions, "attendance:read_all");
+  const showApprovalsWidget = canApproveAny(permissions);
+  const hasManagerWidgets = showTeamAttendance || showApprovalsWidget;
+
   const profile = ess.data?.profile ?? null;
-  const firstName = (profile?.name ?? session?.user.name ?? "there").split(" ")[0];
+  const displayName = profile?.name ?? session?.user.name ?? "there";
+  const firstName = displayName.split(" ")[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("ess.greeting.morning") : hour < 17 ? t("ess.greeting.afternoon") : t("ess.greeting.evening");
   const todayLabel = formatDate(new Date(), {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
   });
+
+  // Header controls shared by every state: inbox badge + account avatar.
+  const headerActions = (
+    <>
+      <NotificationBadgeLink />
+      <Link
+        to="/app/account"
+        aria-label="My account"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <UserAvatar name={displayName} className="h-8 w-8" />
+      </Link>
+    </>
+  );
 
   if (!canAccessEss) {
     return (
@@ -100,7 +112,7 @@ export default function EssPage() {
     const noProfile = ess.error instanceof ApiClientError && ess.error.code === "NO_EMPLOYEE_PROFILE";
     return (
       <>
-        <EssGreeting greeting={greeting} firstName={firstName} todayLabel={todayLabel} />
+        <EssGreeting greeting={greeting} firstName={firstName} todayLabel={todayLabel} actions={headerActions} />
         {noProfile ? (
           <EmptyState
             title="No employee profile linked"
@@ -114,54 +126,71 @@ export default function EssPage() {
   }
 
   const data = ess.data;
-  const bothRow1 = attendanceOn && leaveOn;
 
   return (
     <>
-      <EssGreeting greeting={greeting} firstName={firstName} todayLabel={todayLabel}>
-        {profile && (
-          <div className="flex flex-wrap gap-1.5">
-            {profile.designation && <Chip>{profile.designation}</Chip>}
-            {profile.department && <Chip>{profile.department}</Chip>}
-            <Chip mono>{profile.employeeCode}</Chip>
-          </div>
-        )}
-      </EssGreeting>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {hasPerm(permissions, "employees:read") && profile && (
-            <QuickLink icon={UserRound} label="My profile" onClick={() => navigate(`/app/employees/${profile.employeeId}`)} />
-          )}
-          <QuickLink icon={FolderLock} label="Documents" onClick={() => navigate("/app/documents")} />
-          {attendanceOn && <QuickLink icon={Clock} label="Attendance" onClick={() => navigate("/app/attendance")} />}
+      <EssGreeting greeting={greeting} firstName={firstName} todayLabel={todayLabel} actions={headerActions}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {session?.tenant.name && <Chip>{session.tenant.name}</Chip>}
+          {profile?.designation && <Chip>{profile.designation}</Chip>}
+          {profile?.department && <Chip>{profile.department}</Chip>}
+          {profile?.employeeCode && <Chip mono>{profile.employeeCode}</Chip>}
         </div>
-      </div>
+      </EssGreeting>
 
       <SegmentedTabs tabs={essTabs} active={section} onChange={(k) => setSectionParam(k)} />
 
       {section === "overview" && (
         <div className="space-y-5">
-          {(attendanceOn || leaveOn) && (
-            <div className={cn("grid gap-4", bothRow1 ? "md:grid-cols-2 lg:grid-cols-5" : "grid-cols-1")}>
-              {attendanceOn && (
-                <div className={cn(bothRow1 && "lg:col-span-3")}>
-                  {data ? <CheckInCard record={data.todayAttendance} /> : <CardSkeleton />}
-                </div>
-              )}
-              {leaveOn && (
-                <div className={cn(bothRow1 && "lg:col-span-2")}>
-                  {data ? <BalancesCard balances={data.balances} /> : <CardSkeleton />}
-                </div>
-              )}
-            </div>
+          {/* 1. Primary workday card: today's shift + punch state/action. */}
+          {attendanceOn && (
+            <div>{data ? <CheckInCard record={data.todayAttendance} /> : <CardSkeleton />}</div>
           )}
 
+          {/* 2. Quick actions grid — permission, feature and plan-module aware. */}
+          {quickActions.length > 0 && (
+            <section aria-labelledby="ess-quick-actions-title">
+              <h2 id="ess-quick-actions-title" className="mb-2 text-sm font-semibold">Quick actions</h2>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                {quickActions.map((action) => (
+                  <Link
+                    key={action.id}
+                    to={action.to}
+                    className="flex min-h-20 flex-col items-start justify-between gap-2 rounded-lg border bg-card p-3 text-left shadow-xs outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-22"
+                  >
+                    <span className="rounded-md bg-primary/10 p-1.5 text-primary">
+                      <action.icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm font-medium leading-tight">{action.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 3. Leave balances + payslips; my requests below lists the next pending request. */}
           <div className={cn("grid gap-4", leaveOn ? "md:grid-cols-2" : "grid-cols-1")}>
-            {leaveOn && (data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} /> : <CardSkeleton />)}
+            {leaveOn && (
+              <div>{data ? <BalancesCard balances={data.balances} /> : <CardSkeleton />}</div>
+            )}
             {data ? <PayslipsCard payslips={data.payslips} /> : <CardSkeleton />}
           </div>
+          {leaveOn && (
+            <div>{data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} /> : <CardSkeleton />}</div>
+          )}
 
+          {/* 4. Manager-only widgets: never shown to employees without the permission. */}
+          {hasManagerWidgets && (
+            <section aria-labelledby="ess-manager-title" className="space-y-2">
+              <h2 id="ess-manager-title" className="text-sm font-semibold">For managers</h2>
+              <div className={cn("grid gap-4", showTeamAttendance && showApprovalsWidget && "md:grid-cols-2")}>
+                {showTeamAttendance && <TeamAttendanceCard />}
+                {showApprovalsWidget && <ApprovalsSnapshotCard />}
+              </div>
+            </section>
+          )}
+
+          {/* 5. Upcoming holidays and announcements, lowest priority. */}
           <div className="grid gap-4 md:grid-cols-2">
             {data ? <AnnouncementsCard announcements={data.announcements} /> : <CardSkeleton />}
             {data ? <HolidaysCard holidays={data.holidays} /> : <CardSkeleton />}

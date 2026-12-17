@@ -4,10 +4,9 @@
 // /attendance/me summary + a calendar-style month grid plus the raw records.
 
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock, TrendingUp } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
+import { useMyAttendance, useTenantWeeklySettings } from "@/modules/attendance/services/att-queries";
 import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -20,12 +19,6 @@ import { monthGridCells, monthStr as toMonthStr, WEEKDAYS_MON } from "@/shared/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/shared/utils/cn";
-
-interface MeResponse {
-  month: string;
-  records: AttendanceRecordDTO[];
-  summary: { present: number; late: number; absent: number; onLeave: number; halfDay: number; holiday: number; totalMinutes: number; overtimeMinutes: number };
-}
 
 // getDay() index → full weekday name (0=Sunday..6=Saturday), matching
 // Tenant.weeklyOffDays numbering.
@@ -41,10 +34,6 @@ const STATUS_LABELS: Record<string, string> = {
   HALF_DAY: "Half day",
   HOLIDAY: "Holiday",
 };
-
-interface TenantSettingsResponse {
-  organization: { weeklyOffDays?: number[] };
-}
 
 // Audit: these columns capture only module imports (fmtDate/fmtTime/
 // fmtMinutes/OtBadge/StatusBadge) — no state, props, or query data — so the
@@ -63,16 +52,10 @@ const ROW_KEY = (r: AttendanceRecordDTO) => r.id;
 
 export function MyAttendanceTab() {
   const [month, setMonth] = useState(toMonthStr());
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["att", "me", month],
-    queryFn: () => api.get<MeResponse>(`/api/v1/tenant/attendance/me?month=${month}`),
-  });
+  const { data, isLoading, isError, refetch } = useMyAttendance(month);
   // Shared cache key with the settings page; falls back to Sunday-only
   // (the historical default) until the settings payload resolves.
-  const { data: settingsData } = useQuery({
-    queryKey: ["tenant-settings"],
-    queryFn: () => api.get<TenantSettingsResponse>("/api/v1/tenant/settings"),
-  });
+  const { data: settingsData } = useTenantWeeklySettings();
   const weeklyOffDays = new Set(settingsData?.organization?.weeklyOffDays ?? [0]);
 
   const records = data?.records ?? EMPTY_RECORDS;

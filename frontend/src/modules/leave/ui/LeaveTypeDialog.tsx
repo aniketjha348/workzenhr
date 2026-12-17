@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/shared/middleware/client-api.client";
 import { EMPLOYMENT_TYPES } from "@/shared/constants/app-constants";
+import { useOrganizationOptions } from "@/modules/leave/services/leave-queries";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Input } from "@/components/ui/input";
@@ -14,8 +13,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ColorDot } from "@/components/shared/ColorDot";
 import { LEAVE_COLOR_KEYS, leaveColor } from "./leave-colors";
-import type { LeaveEligibilityPolicy, LeaveTypeRow } from "@/modules/leave/types";
-import type { DepartmentDTO, DesignationDTO, LocationDTO } from "@/modules/employees/types";
+import type { LeaveEligibilityPolicy } from "@/modules/leave/types";
 import {
   ACCRUAL_MODEL_OPTIONS, EMPTY_TYPE_FORM, SANDWICH_POLICY_OPTIONS, accrualModelOf,
   isBlankOrIntInRange, isBlankOrNonNegative, parseEligibilityJson, sandwichPolicyOf,
@@ -45,14 +43,7 @@ export function TypeDialog({
   // organisation page). The endpoint is gated on org:read; when it is
   // unavailable (no permission / empty), the builder falls back to
   // comma-separated ID text inputs so restrictions can still be entered.
-  const orgQuery = useQuery({
-    queryKey: ["tenant", "organization"],
-    queryFn: () =>
-      api.get<{ departments: DepartmentDTO[]; designations: DesignationDTO[]; locations: LocationDTO[] }>(
-        "/api/v1/tenant/organization"
-      ),
-    enabled: open,
-  });
+  const orgQuery = useOrganizationOptions({ enabled: open });
   const orgDepartments = orgQuery.data?.departments ?? [];
   const orgDesignations = orgQuery.data?.designations ?? [];
   const orgLocations = orgQuery.data?.locations ?? [];

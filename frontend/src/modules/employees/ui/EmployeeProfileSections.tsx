@@ -6,24 +6,19 @@
 // from /employees/{id}/{section} and opens the matching create/edit dialog;
 // deletes go through the shared ConfirmDialog.
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
-import { api } from "@/shared/middleware/client-api.client";
+import { useDeleteProfileSectionEntry, useProfileSection } from "@/modules/employees/services/employee-queries";
 import { fmtDate, statusLabel } from "@/shared/utils/format";
 import { IconAction } from "./organization/organization-bits";
 import {
   CertificationDialog, DependantDialog, EducationDialog, ExperienceDialog, SkillDialog,
 } from "./EmployeeProfileSectionDialogs";
 import {
-  profileSectionKey,
-  profileSectionUrl,
-  unwrapList,
   type CertificationDTO,
   type DependantDTO,
   type EducationDTO,
@@ -31,13 +26,6 @@ import {
   type ProfileSectionSegment,
   type SkillDTO,
 } from "./employee-profile-types";
-
-function useProfileSection<T>(employeeId: string, segment: ProfileSectionSegment) {
-  return useQuery<T[]>({
-    queryKey: profileSectionKey(employeeId, segment),
-    queryFn: async () => unwrapList<T>(await api.get<unknown>(profileSectionUrl(employeeId, segment))),
-  });
-}
 
 function fmtRange(start: string | null, end: string | null): string {
   if (!start && !end) return "—";
@@ -79,16 +67,7 @@ function ProfileDeleteDialog({
   target: DeleteTarget;
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: () => api.del(`${profileSectionUrl(employeeId, segment)}/${target!.id}`),
-    onSuccess: () => {
-      toast.success(`Deleted "${target!.label}"`);
-      void qc.invalidateQueries({ queryKey: profileSectionKey(employeeId, segment) });
-      onClose();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useDeleteProfileSectionEntry(employeeId, segment, { onSuccess: onClose });
   return (
     <ConfirmDialog
       open={Boolean(target)}
@@ -97,7 +76,7 @@ function ProfileDeleteDialog({
       description="This removes the entry from the employee profile. You can not undo this action."
       confirmLabel="Delete"
       destructive
-      onConfirm={async () => { await mutation.mutateAsync(); }}
+      onConfirm={async () => { if (target) await mutation.mutateAsync(target); }}
     />
   );
 }

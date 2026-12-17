@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { BulkActionBar, bulkOutcomeMessage, runBulk } from "@/components/shared/BulkActionBar";
 import type { InboxRow } from "../types";
+import { attendanceKeys } from "@/modules/attendance/services/att-keys";
 
 export function InboxList({ rows }: { rows: InboxRow[] }) {
   const queryClient = useQueryClient();
@@ -28,8 +29,16 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
     return <EmptyState title="No approvals waiting" description="Requests routed to you appear here." />;
   }
 
-  const leaveRows = rows.filter((row) => row.entityType === "LEAVE_REQUEST");
-  const selectedLeave = leaveRows.filter((row) => selected.has(row.id));
+  // Leave and Work From Home rows can be decided inline; both endpoints accept
+  // the same { action: "approve" | "reject" } body.
+  const isDecidable = (row: InboxRow) =>
+    row.entityType === "LEAVE_REQUEST" || row.entityType === "WFH_REQUEST";
+  const decisionPath = (row: InboxRow) =>
+    row.entityType === "WFH_REQUEST"
+      ? `/api/v1/tenant/attendance/wfh/requests/${row.entityId}`
+      : `/api/v1/tenant/leave/requests/${row.entityId}`;
+  const decidableRows = rows.filter(isDecidable);
+  const selectedLeave = decidableRows.filter((row) => selected.has(row.id));
   const toggleSelected = (id: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -42,7 +51,7 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
     if (!pending) return;
     const { row, action } = pending;
     try {
-      const result = await api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${row.entityId}`, { action });
+      const result = await api.patch<{ pendingApproval?: boolean }>(decisionPath(row), { action });
       toast.success(
         result?.pendingApproval
           ? "Approval recorded - moved to the next level."
@@ -51,6 +60,9 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
             : "Rejected."
       );
       await queryClient.invalidateQueries({ queryKey: ["approvals-inbox"] });
+      if (row.entityType === "WFH_REQUEST") {
+        await queryClient.invalidateQueries({ queryKey: attendanceKeys.wfhRoot() });
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not record the decision.");
     }
@@ -62,7 +74,7 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
       const outcome = await runBulk(
         selectedLeave,
         (row) =>
-          api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${row.entityId}`, { action }),
+          api.patch<{ pendingApproval?: boolean }>(decisionPath(row), { action }),
         (row) => row.title
       );
       const message = bulkOutcomeMessage(action === "approve" ? "approved" : "rejected", outcome);
@@ -70,6 +82,9 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
       else toast.success(message);
       setSelected(new Set());
       await queryClient.invalidateQueries({ queryKey: ["approvals-inbox"] });
+      if (selectedLeave.some((row) => row.entityType === "WFH_REQUEST")) {
+        await queryClient.invalidateQueries({ queryKey: attendanceKeys.wfhRoot() });
+      }
     } finally {
       setBulkBusy(null);
     }
@@ -80,7 +95,7 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
       {rows.map((row) => (
         <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
           <div className="flex min-w-0 items-start gap-3">
-            {row.entityType === "LEAVE_REQUEST" && (
+            {isDecidable(row) && (
               <Checkbox
                 checked={selected.has(row.id)}
                 aria-label={`Select ${row.title}`}
@@ -96,7 +111,7 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline">Level {row.level}</Badge>
-            {row.entityType === "LEAVE_REQUEST" ? (
+            {isDecidable(row) ? (
               <>
                 <Button size="sm" onClick={() => setPending({ row, action: "approve" })}>Approve</Button>
                 <Button size="sm" variant="outline" onClick={() => setPending({ row, action: "reject" })}>Reject</Button>
@@ -110,11 +125,11 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
         </div>
       ))}
 
-      {leaveRows.length > 0 && (
+      {decidableRows.length > 0 && (
         <BulkActionBar
           count={selectedLeave.length}
           onClear={() => setSelected(new Set())}
-          label="leave requests selected"
+          label="requests selected"
         >
           <Button size="sm" disabled={bulkBusy !== null} onClick={() => void bulkDecide("approve")}>
             Approve selected

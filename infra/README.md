@@ -32,10 +32,16 @@ deploy/
 2. **Manual:** run `deploy/deploy-ecs.sh <tag>` with AWS credentials configured
    locally - the exact same script, so the two paths cannot drift (#27).
 
-Credentials in CI come from repo secrets (`AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY`, `AWS_REGION`) belonging to the least-privilege IAM
-user `workzenhr-github-deploy` (policy in `iam/`). Never commit root
-credentials or any secret values to this repo.
+CI authenticates with GitHub OIDC only (#18): `deploy.yml` assumes the repo
+scoped IAM role in the `AWS_ROLE_ARN` secret (trust policy
+`iam/github-oidc-role-trust.json`, least-privilege permissions
+`iam/github-deploy-policy.json`). The static deploy-user keys were removed
+from the workflow; a missing `AWS_ROLE_ARN` fails the deploy before anything
+runs. Never commit root credentials or any secret values to this repo.
+
+`deploy.yml` also has a release gate (#17): automatic deploys only run when
+the deployed commit belongs to a merged pull request into `main`, and the job
+targets the `production` GitHub environment.
 
 `WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY` is a required repo secret (#20): the
 deploy injects it into the core task definition and the backend refuses to
@@ -51,17 +57,35 @@ them. After a manual change in AWS, run `./infra/ecs/refresh-task-defs.sh`
 (needs AWS credentials) to update them. See section "Task-definition
 snapshots" in the audit notes of the linked issues.
 
-## OIDC migration (repo side ready, #18)
+## OIDC deploy role (#18)
 
-The deploy authenticates with static IAM-user keys unless the
-`AWS_ROLE_ARN` secret is set - then `deploy.yml` assumes that role via GitHub
-OIDC instead (no stored keys). Remaining AWS-console steps (need credentials
-with IAM write access):
+`deploy.yml` assumes `AWS_ROLE_ARN` via GitHub OIDC; static IAM-user keys are
+gone. One command creates/updates the OIDC provider, the repo-scoped role
+(`workzenhr-github-deploy-oidc`) and its inline least-privilege policy
+(ECS `UpdateService`/`DescribeServices` scoped to the two services, region
+condition on the wildcard task-definition statement, ECR/PassRole scoped):
 
-1. Create the OIDC provider `token.actions.githubusercontent.com`
-   (audience `sts.amazonaws.com`) if absent.
-2. Create role `workzenhr-github-deploy-oidc` with the trust policy in
-   `iam/github-oidc-role-trust.json` and the permissions in
-   `iam/github-deploy-policy.json`.
-3. Set the `AWS_ROLE_ARN` repo secret to the role ARN; delete the static
-   `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` secrets once a deploy passes.
+```bash
+./infra/iam/setup-github-oidc.sh
+gh secret set AWS_ROLE_ARN -b "arn:aws:iam::040356032709:role/workzenhr-github-deploy-oidc"
+gh secret delete AWS_ACCESS_KEY_ID
+gh secret delete AWS_SECRET_ACCESS_KEY
+```
+
+After a successful deploy, delete the old IAM user `workzenhr-github-deploy`.
+
+## Release protection (#17)
+
+- `.github/CODEOWNERS` routes review for `frontend/`, `backend/`, `infra/`,
+  `deploy/` and `.github/`.
+- `deploy.yml` refuses automatic deploys whose commit is not part of a merged
+  pull request into `main` (a direct push cannot roll production); manual
+  `workflow_dispatch` is the operator override.
+- `ci.yml` exposes one stable `CI gate` check (all path-filtered jobs rolled
+  up) so branch protection can require it.
+- `infra/github/protect-main.sh` applies branch protection (PR + 1 review +
+  CODEOWNERS + `CI gate`, no force-push/delete). GitHub only offers branch
+  protection on private repos with a paid plan (or public repos), so on the
+  current free private repo the API returns 403 - the repo-side gate above and
+  the `production` environment are what enforce review today. Run the script
+  when the repo moves to a plan that supports protection rules.

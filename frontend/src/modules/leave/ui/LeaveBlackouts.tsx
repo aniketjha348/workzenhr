@@ -7,12 +7,14 @@
 // authoritative; this section only manages the rows.
 
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import { fmtDate } from "@/shared/utils/format";
+import {
+  useCreateLeaveBlackout,
+  useDeleteLeaveBlackout,
+  useLeaveBlackouts,
+  useLeaveTypes,
+} from "@/modules/leave/services/leave-queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +25,7 @@ import {
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
-import type { LeaveBlackoutDTO, LeaveTypeRow } from "@/modules/leave/types";
+import type { LeaveBlackoutDTO } from "@/modules/leave/types";
 
 const EMPTY_BLACKOUT_ROWS: LeaveBlackoutDTO[] = [];
 const blackoutRowKey = (b: LeaveBlackoutDTO) => b.id;
@@ -31,32 +33,16 @@ const blackoutRowKey = (b: LeaveBlackoutDTO) => b.id;
 const ALL_TYPES = "all";
 
 export function LeaveBlackoutsSection() {
-  const qc = useQueryClient();
   const [leaveTypeId, setLeaveTypeId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [reason, setReason] = useState("");
   const [deleting, setDeleting] = useState<LeaveBlackoutDTO | null>(null);
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["leave", "blackouts"],
-    // Bare-array payload (unlike the {rows} list responses elsewhere).
-    // Normalise both shapes: the assumed unwrapped `data` array, and the raw
-    // backend ApiResponse envelope ({success, data: [...]}) if it reaches
-    // the client unmodified.
-    queryFn: async () => {
-      const res = await api.get<LeaveBlackoutDTO[] | { data: LeaveBlackoutDTO[] }>(
-        "/api/v1/tenant/leave/blackouts"
-      );
-      return Array.isArray(res) ? res : (res?.data ?? []);
-    },
-  });
+  const { data, isLoading, isError, refetch } = useLeaveBlackouts();
   const rows = data ?? EMPTY_BLACKOUT_ROWS;
 
-  const { data: typesData, isLoading: typesLoading, isError: typesIsError } = useQuery({
-    queryKey: ["leave", "types"],
-    queryFn: () => api.get<ListResponse<LeaveTypeRow>>("/api/v1/tenant/leave/types"),
-  });
+  const { data: typesData, isLoading: typesLoading, isError: typesIsError } = useLeaveTypes();
   const typeRows = useMemo(() => typesData?.rows ?? [], [typesData]);
   const typeNameById = useMemo(
     () => new Map(typeRows.map((t) => [t.id, t.name])),
@@ -65,34 +51,16 @@ export function LeaveBlackoutsSection() {
 
   const valid = !!dateFrom && !!dateTo && dateFrom <= dateTo && reason.trim().length > 0;
 
-  const create = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/leave/blackouts", {
-        leaveTypeId: leaveTypeId || null,
-        dateFrom,
-        dateTo,
-        reason: reason.trim(),
-      }),
+  const create = useCreateLeaveBlackout({
     onSuccess: () => {
-      toast.success("Blackout added — overlapping leave requests will be rejected.");
       setLeaveTypeId("");
       setDateFrom("");
       setDateTo("");
       setReason("");
-      qc.invalidateQueries({ queryKey: ["leave"] });
     },
-    onError: (err: Error) => toast.error(err.message),
   });
 
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/api/v1/tenant/leave/blackouts/${id}`),
-    onSuccess: () => {
-      toast.success("Blackout deleted.");
-      setDeleting(null);
-      qc.invalidateQueries({ queryKey: ["leave"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const remove = useDeleteLeaveBlackout({ onSuccess: () => setDeleting(null) });
 
   const handleRetry = useCallback(() => {
     void refetch();
@@ -201,7 +169,14 @@ export function LeaveBlackoutsSection() {
           <Button
             className="w-full xl:w-auto"
             disabled={!valid || create.isPending}
-            onClick={() => create.mutate()}
+            onClick={() =>
+              create.mutate({
+                leaveTypeId: leaveTypeId || null,
+                dateFrom,
+                dateTo,
+                reason: reason.trim(),
+              })
+            }
           >
             <Plus className="mr-1.5 h-4 w-4" /> Add blackout
           </Button>

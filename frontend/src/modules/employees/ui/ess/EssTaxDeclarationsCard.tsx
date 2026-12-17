@@ -4,8 +4,6 @@
 // Extracted verbatim from `EssPage.tsx` (behavior-preserving split).
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
@@ -17,7 +15,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { currentFinancialYear } from "@/modules/payroll/calculators/financial-year";
-import { ApiClientError, api } from "@/shared/middleware/client-api.client";
+import { ApiClientError } from "@/shared/middleware/client-api.client";
+import {
+  useAddEssTaxProof,
+  useEssTaxDeclarations,
+  useEssTaxProofs,
+  useSubmitEssTaxDeclarations,
+} from "@/modules/employees/services/employee-ess-queries";
 import { inr } from "@/shared/utils/format";
 
 
@@ -31,78 +35,20 @@ const ESS_DECLARATION_SECTIONS = [
   { key: "80TTA", label: "80TTA savings interest" },
 ];
 
-interface EssTaxProfileRow {
-  hasProfile: boolean;
-  declarationStatus?: string;
-  reviewedByEmail?: string | null;
-  reviewNote?: string | null;
-  declarations: Record<string, number>;
-}
-
-interface EssProofRow {
-  id: string;
-  section: string;
-  label: string;
-  amount: number;
-  status: string;
-}
-
 export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId: string | null; enabled?: boolean }) {
-  const qc = useQueryClient();
   const financialYear = currentFinancialYear();
   const [section, setSection] = useState("80C");
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
 
-  const invalidate = () => {
-    void qc.invalidateQueries({ queryKey: ["ess", "tax-declarations"] });
-    void qc.invalidateQueries({ queryKey: ["ess", "tax-proofs"] });
-  };
-
-  const profileQ = useQuery({
-    queryKey: ["ess", "tax-declarations", financialYear],
-    queryFn: ({ signal }) =>
-      api.get<{ rows: EssTaxProfileRow[] }>(
-        `/api/v1/tenant/payroll/tax-profiles?financialYear=${encodeURIComponent(financialYear)}&scope=mine`,
-        signal
-      ),
-    enabled,
-  });
-  const proofsQ = useQuery({
-    queryKey: ["ess", "tax-proofs", financialYear],
-    queryFn: ({ signal }) =>
-      api.get<{ rows: EssProofRow[] }>(
-        `/api/v1/tenant/payroll/tax-profiles/proofs?financialYear=${encodeURIComponent(financialYear)}`,
-        signal
-      ),
-    enabled,
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: () => api.post("/api/v1/tenant/payroll/tax-profiles/submit", { employeeId, financialYear }),
+  const profileQ = useEssTaxDeclarations(financialYear, { enabled });
+  const proofsQ = useEssTaxProofs(financialYear, { enabled });
+  const submitMutation = useSubmitEssTaxDeclarations();
+  const addProofMutation = useAddEssTaxProof({
     onSuccess: () => {
-      toast.success("Declaration submitted for payroll review");
-      invalidate();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const addProofMutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/payroll/tax-profiles/proofs", {
-        employeeId,
-        financialYear,
-        section,
-        label: label.trim(),
-        amount: Number(amount),
-      }),
-    onSuccess: () => {
-      toast.success("Proof added");
       setLabel("");
       setAmount("");
-      invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
   });
 
   const row = profileQ.data?.rows?.[0] ?? null;
@@ -146,7 +92,7 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
               </span>
             )}
             {canSubmit && (
-              <Button size="sm" disabled={submitMutation.isPending} onClick={() => submitMutation.mutate()}>
+              <Button size="sm" disabled={submitMutation.isPending} onClick={() => submitMutation.mutate({ employeeId, financialYear })}>
                 {submitMutation.isPending ? "Submitting…" : "Submit declaration"}
               </Button>
             )}
@@ -184,7 +130,7 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
             onSubmit={(e) => {
               e.preventDefault();
               if (!canAddProof || addProofMutation.isPending) return;
-              addProofMutation.mutate();
+              addProofMutation.mutate({ employeeId, financialYear, section, label: label.trim(), amount: Number(amount) });
             }}
             className="grid gap-2 pt-1 sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end"
           >

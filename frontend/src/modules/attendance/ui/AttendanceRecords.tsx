@@ -5,16 +5,13 @@
 // callers without attendance:read_all, so the same tab serves plain employees.
 
 import { useCallback, useMemo, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { MoreHorizontal } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
+import { useAttendanceRecords, useAutoCheckoutRecord } from "@/modules/attendance/services/att-queries";
 import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -56,7 +53,6 @@ function isDateParam(value: string): boolean {
 
 export function RecordsTab() {
   const permissions = usePermissions();
-  const qc = useQueryClient();
   const myEmployeeId = useTenantSession()?.user.employeeId ?? null;
   const readAll = hasPerm(permissions, "attendance:read_all");
   const canManageShifts = hasPerm(permissions, "attendance:manage_shifts");
@@ -79,14 +75,13 @@ export function RecordsTab() {
 
   const { data: employees, isError: employeesIsError } = useEmployeeOptions({ enabled: readAll && canSeeEmployees });
 
-  const params = new URLSearchParams({ from, to, page: String(page), pageSize: "15" });
-  if (status !== "ALL") params.set("status", status);
-  if (readAll && employeeId !== "ALL") params.set("employeeId", employeeId);
-
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: ["att", "records", from, to, status, readAll ? employeeId : "self", page],
-    queryFn: () => api.get<ListResponse<AttendanceRecordDTO>>(`/api/v1/tenant/attendance?${params.toString()}`),
-    placeholderData: keepPreviousData,
+  const { data, isLoading, isFetching, isError, refetch } = useAttendanceRecords({
+    from,
+    to,
+    status,
+    employeeId,
+    readAll,
+    page,
   });
 
   const showEmployeeCol = readAll;
@@ -98,15 +93,7 @@ export function RecordsTab() {
     mutate: applyAutoCheckout,
     isPending: autoPending,
     variables: autoVars,
-  } = useMutation({
-    mutationFn: (v: { id: string; date: string }) =>
-      api.post(`/api/v1/tenant/attendance/records/${v.id}/auto-checkout`, {}),
-    onSuccess: (_data, vars) => {
-      toast.success(`Auto check-out applied for ${fmtDate(vars.date)}.`);
-      qc.invalidateQueries({ queryKey: ["att", "records"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  } = useAutoCheckoutRecord();
 
   // Tier C: conditional employee columns gated on the `readAll` permission
   // primitive, and the actions column compares against the reactive

@@ -12,9 +12,7 @@
 // value is trimmed and stored — the edit dialog therefore always sends
 // section (trimmed, possibly "").
 import { useMemo, useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -29,15 +27,18 @@ import type { Column } from "@/components/shared/DataTable";
 import { Field } from "@/components/shared/Field";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { api } from "@/shared/middleware/client-api.client";
+import {
+  useCustomFieldDefs,
+  useDeleteCustomFieldDef,
+  useSaveCustomFieldDef,
+  useToggleCustomFieldDef,
+} from "@/modules/employees/services/employee-queries";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { statusLabel } from "@/shared/utils/format";
 import { cn } from "@/shared/utils/cn";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { CustomFieldDefDTO } from "@/modules/employees/types";
 
-export const CUSTOM_FIELD_DEFS_KEY = ["tenant", "employees", "custom-fields", "defs"] as const;
-const DEFS_URL = "/api/v1/tenant/employees/custom-fields/defs";
 const FIELD_KEY_RE = /^[a-z][a-z0-9_]*$/;
 
 const FIELD_TYPE_OPTIONS = ["TEXT", "TEXTAREA", "NUMBER", "DATE", "BOOLEAN", "SELECT"] as const;
@@ -72,40 +73,18 @@ export function CustomFieldsDefsAdmin() {
   const canRead = hasPerm(permissions, "employees:read");
   const canWrite = hasPerm(permissions, "employees:write");
 
-  const qc = useQueryClient();
   const [dialog, setDialog] = useState<{ open: boolean; initial: CustomFieldDefDTO | null }>({ open: false, initial: null });
   const [deleteTarget, setDeleteTarget] = useState<CustomFieldDefDTO | null>(null);
 
-  const query = useQuery<CustomFieldDefDTO[]>({
-    queryKey: CUSTOM_FIELD_DEFS_KEY,
-    queryFn: () => api.get<CustomFieldDefDTO[]>(DEFS_URL),
-    enabled: canRead,
-  });
+  const query = useCustomFieldDefs({ enabled: canRead });
   const rows = query.data ?? [];
   // Quota indicator: the defs response (List<CustomFieldDefDTO>) exposes no
   // active-definition limit (backend tier limit is internal, surfaced only
   // in the 409 message), so show the active count only — no limit claim.
   const activeCount = rows.filter((d) => d.active).length;
 
-  const setActive = useMutation({
-    mutationFn: (vars: { id: string; active: boolean }) =>
-      api.patch<CustomFieldDefDTO>(`${DEFS_URL}/${vars.id}`, { active: vars.active }),
-    onSuccess: (_data, vars) => {
-      toast.success(vars.active ? "Custom field activated" : "Custom field deactivated");
-      void qc.invalidateQueries({ queryKey: CUSTOM_FIELD_DEFS_KEY });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del<boolean>(`${DEFS_URL}/${id}`),
-    onSuccess: () => {
-      toast.success("Custom field deleted");
-      void qc.invalidateQueries({ queryKey: CUSTOM_FIELD_DEFS_KEY });
-      setDeleteTarget(null);
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const setActive = useToggleCustomFieldDef();
+  const remove = useDeleteCustomFieldDef({ onSuccess: () => setDeleteTarget(null) });
 
   const setActivePending = setActive.isPending;
   const setActiveId = setActive.variables?.id;
@@ -244,7 +223,6 @@ function CustomFieldDefDialog({
   onOpenChange: (open: boolean) => void;
   initial: CustomFieldDefDTO | null;
 }) {
-  const qc = useQueryClient();
   const [fieldKey, setFieldKey] = useState("");
   const [label, setLabel] = useState("");
   const [fieldType, setFieldType] = useState<string>("TEXT");
@@ -285,18 +263,7 @@ function CustomFieldDefDialog({
     }
   }
 
-  const mutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      initial
-        ? api.patch<CustomFieldDefDTO>(`${DEFS_URL}/${initial.id}`, payload)
-        : api.post<CustomFieldDefDTO>(DEFS_URL, payload),
-    onSuccess: () => {
-      toast.success(initial ? "Custom field updated" : "Custom field created");
-      void qc.invalidateQueries({ queryKey: CUSTOM_FIELD_DEFS_KEY });
-      onOpenChange(false);
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useSaveCustomFieldDef({ onSuccess: () => onOpenChange(false) });
 
   function submit() {
     const trimmedLabel = label.trim();
@@ -337,13 +304,16 @@ function CustomFieldDefDialog({
       // Section is the exception: always send the trimmed value — "" clears
       // the section server-side (null would leave it unchanged).
       mutation.mutate({
-        label: trimmedLabel,
-        section: trimmedSection,
-        ...(cleanedOptions !== null ? { options: cleanedOptions } : {}),
-        required,
-        sensitive,
-        sortOrder: sortValue,
-        active,
+        id: initial.id,
+        payload: {
+          label: trimmedLabel,
+          section: trimmedSection,
+          ...(cleanedOptions !== null ? { options: cleanedOptions } : {}),
+          required,
+          sensitive,
+          sortOrder: sortValue,
+          active,
+        },
       });
       return;
     }
@@ -354,16 +324,19 @@ function CustomFieldDefDialog({
       return;
     }
     mutation.mutate({
-      fieldKey: key,
-      label: trimmedLabel,
-      fieldType,
-      // Create: blank stores null server-side (no explicit section).
-      section: trimmedSection === "" ? null : trimmedSection,
-      options: cleanedOptions,
-      required,
-      sensitive,
-      sortOrder: sortValue,
-      active: true,
+      id: null,
+      payload: {
+        fieldKey: key,
+        label: trimmedLabel,
+        fieldType,
+        // Create: blank stores null server-side (no explicit section).
+        section: trimmedSection === "" ? null : trimmedSection,
+        options: cleanedOptions,
+        required,
+        sensitive,
+        sortOrder: sortValue,
+        active: true,
+      },
     });
   }
 

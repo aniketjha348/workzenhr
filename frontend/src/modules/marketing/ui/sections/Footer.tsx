@@ -19,14 +19,16 @@ const PRODUCT_LINKS: FooterLinkItem[] = [
 ];
 
 const COMPANY_LINKS: FooterLinkItem[] = [
+  { kind: "route", label: "About", to: "/about" },
+  { kind: "route", label: "Contact", to: "/contact" },
   { kind: "route", label: "Book a demo", to: "/demo" },
   { kind: "route", label: "Careers", to: "/careers" },
-  { kind: "external", label: "Contact", href: "mailto:support@workzenhr.in" },
 ];
 
 const RESOURCE_LINKS: FooterLinkItem[] = [
   { kind: "route", label: "HRMS software", to: "/hrms-software" },
   { kind: "route", label: "Payroll software in India", to: "/payroll-software-india" },
+  { kind: "route", label: "Product evidence", to: "/evidence" },
   { kind: "route", label: "Pricing", to: "/pricing" },
 ];
 

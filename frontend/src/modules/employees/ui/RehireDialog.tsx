@@ -7,8 +7,6 @@
 // optional overrides (empty keeps the exited record's value), and an
 // optional new login can be created with a different email.
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -17,13 +15,12 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Field } from "@/components/shared/Field";
 import { FormDialog } from "@/components/shared/FormDialog";
-import { api } from "@/shared/middleware/client-api.client";
+import { useOrganization, useRehireEmployee } from "@/modules/employees/services/employee-queries";
 import { todayStr } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
 import { EMPLOYMENT_TYPES, LOGIN_ROLES, NONE, isStrong } from "./employee-form-utils";
 import { isRealDateString } from "./EmployeeProfileSectionDialogs";
-import type { OrgData } from "./organization/organization-types";
-import type { EmployeeDTO, EmployeeOptionDTO } from "@/modules/employees/types";
+import type { EmployeeDTO } from "@/modules/employees/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
 
 export function RehireDialog({
@@ -33,7 +30,6 @@ export function RehireDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const qc = useQueryClient();
   const [joiningDate, setJoiningDate] = useState(todayStr());
   const [email, setEmail] = useState("");
   const [departmentId, setDepartmentId] = useState(NONE);
@@ -78,31 +74,15 @@ export function RehireDialog({
     }
   }
 
-  const org = useQuery({
-    queryKey: ["tenant", "organization"],
-    queryFn: () => api.get<OrgData>("/api/v1/tenant/organization"),
-    enabled: open,
-  });
+  const org = useOrganization({ enabled: open });
   const managers = useEmployeeOptions({ status: "ACTIVE", enabled: open });
   const managerOptions = (managers.data ?? []).filter((m) => m.id !== employee.id);
 
-  const mutation = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await api.post<unknown>(`/api/v1/tenant/employees/${employee.id}/rehire`, payload);
-      const envelope = res as { employee?: EmployeeDTO; data?: { employee?: EmployeeDTO } };
-      return envelope.employee ?? envelope.data?.employee ?? null;
-    },
+  const mutation = useRehireEmployee({
     onSuccess: (created) => {
-      toast.success(created ? `Rehired as ${created.employeeCode}` : "Employee rehired");
-      void qc.invalidateQueries({ queryKey: ["tenant", "employees"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "employee"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "organization"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "org-chart"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "overview"] });
       onOpenChange(false);
       if (created?.id) navigate(`/app/employees/${created.id}`);
     },
-    onError: (err: Error) => toast.error(err.message),
   });
 
   function submit() {
@@ -128,15 +108,18 @@ export function RehireDialog({
       }
     }
     mutation.mutate({
-      joiningDate,
-      email: trimmedEmail || undefined,
-      departmentId: departmentId === NONE ? undefined : departmentId,
-      designationId: designationId === NONE ? undefined : designationId,
-      managerId: managerId === NONE ? undefined : managerId,
-      locationId: locationId === NONE ? undefined : locationId,
-      employmentType: employmentType === NONE ? undefined : employmentType,
-      probationMonths: probation,
-      ...(createLogin ? { createLogin: true, loginPassword, loginRole } : {}),
+      id: employee.id,
+      payload: {
+        joiningDate,
+        email: trimmedEmail || undefined,
+        departmentId: departmentId === NONE ? undefined : departmentId,
+        designationId: designationId === NONE ? undefined : designationId,
+        managerId: managerId === NONE ? undefined : managerId,
+        locationId: locationId === NONE ? undefined : locationId,
+        employmentType: employmentType === NONE ? undefined : employmentType,
+        probationMonths: probation,
+        ...(createLogin ? { createLogin: true, loginPassword, loginRole } : {}),
+      },
     });
   }
 

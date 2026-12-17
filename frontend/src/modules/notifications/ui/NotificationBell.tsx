@@ -3,10 +3,14 @@
 // Extracted verbatim from tenant-app.tsx in Wave 20 (W7 deferred item).
 // The SSE subscription moved to useNotificationStream in B2 (behavior kept).
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
+import {
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useNotificationBell,
+} from "@/modules/notifications/services/notification-queries";
+import { notificationKeys } from "@/modules/notifications/services/notification-keys";
 import { Link, navigate } from "@/components/layout/router.client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -19,15 +23,9 @@ import type { NotificationDTO } from "@/modules/notifications/types";
 export function NotificationBell() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => api.get<{ rows: NotificationDTO[]; unread: number }>("/api/v1/tenant/notifications?limit=12"),
-    // 30s polling from every logged-in user is ~3.3k req/s at 100k users —
-    // pure amplifier. 5 min interval + refetch on window focus instead;
-    // action-driven invalidations keep the bell fresh in active use.
-    refetchInterval: 300_000,
-    refetchOnWindowFocus: true,
-  });
+  const { data, isLoading, error, refetch } = useNotificationBell(12);
+  const markReadMutation = useMarkNotificationRead();
+  const markAllMutation = useMarkAllNotificationsRead({ successMessage: false });
 
   // Realtime push (SSE hook, B2): the server pushes after persisting; we
   // invalidate the bell query so badge + rows reconcile from the DB (source
@@ -35,26 +33,16 @@ export function NotificationBell() {
   // missed while disconnected. Parse + dedupe live in the hook.
   useNotificationStream({
     onNotification: () => {
-      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      void qc.invalidateQueries({ queryKey: notificationKeys.root });
     },
   });
   const unread = data?.unread ?? 0;
 
-  async function markRead(id: string) {
-    try {
-      await api.post(`/api/v1/tenant/notifications/${id}/read`);
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not mark notification as read.");
-    }
+  function markRead(id: string) {
+    markReadMutation.mutate(id);
   }
-  async function markAll() {
-    try {
-      await api.post("/api/v1/tenant/notifications/read-all");
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not mark all notifications as read.");
-    }
+  function markAll() {
+    markAllMutation.mutate();
   }
 
   return (

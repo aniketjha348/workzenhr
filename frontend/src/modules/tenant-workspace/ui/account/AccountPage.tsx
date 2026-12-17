@@ -1,14 +1,15 @@
 "use client";
 
-// WorkZen HR - My account (issue #49).
+// WorkZen HR - My account (issue #49, mobile Me/Profile hub #62).
 //
 // A personal destination separate from My workspace (ESS: your employment
 // record) and Workspace Settings (organization configuration):
-//   profile       identity + which details HR manages
+//   profile       identity, editable links, HR-managed employment details
 //   security      MFA, change password, honest session copy
 //   preferences   per-user preferences persisted server-side
 //   notifications per-kind in-app notification preferences
-// Reachable from the account menu; state lives in ?tab= like every other page.
+// Reachable from the mobile "Me" bottom-nav destination, the account menu
+// and the ESS header avatar; state lives in ?tab= like every other page.
 
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
@@ -25,11 +26,11 @@ const TABS = [
   { key: "notifications", label: "Notifications" },
 ] as const;
 
-type TabKey = (typeof TABS)[number]["key"];
+export type AccountTabKey = (typeof TABS)[number]["key"];
 
 export default function AccountPage() {
   const [tabParam, setTabParam] = useUrlString("tab", "profile");
-  const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : "profile";
+  const tab: AccountTabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as AccountTabKey) : "profile";
 
   return (
     <>
@@ -38,8 +39,8 @@ export default function AccountPage() {
         description="Your personal profile, sign-in security and preferences. Workspace configuration lives in Settings."
       />
       <SegmentedTabs tabs={[...TABS]} active={tab} onChange={(key) => setTabParam(key)} />
-      <div className="mt-4">
-        {tab === "profile" && <AccountProfileSection />}
+      <div className="mt-4" role="tabpanel">
+        {tab === "profile" && <AccountProfileSection onOpenTab={(next) => setTabParam(next)} />}
         {tab === "security" && <AccountSecuritySection />}
         {tab === "preferences" && <AccountPreferencesSection />}
         {tab === "notifications" && <AccountNotificationsSection />}

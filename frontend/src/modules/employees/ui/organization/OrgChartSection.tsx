@@ -4,22 +4,18 @@
 // `OrganizationPage.tsx` (behavior-preserving split).
 
 import { useCallback, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { UserAvatar } from "@/components/shared/UserAvatar";
-import { api } from "@/shared/middleware/client-api.client";
+import { useOrgChart } from "@/modules/employees/services/employee-queries";
 import { navigate } from "@/components/layout/router.client";
 import { cn } from "@/shared/utils/cn";
 import { CardSkeletonGrid } from "./organization-bits";
-import type { ChartNode, OrgChartDTO } from "./organization-types";
+import type { ChartNode } from "./organization-types";
 
 export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean }) {
-  const chart = useQuery({
-    queryKey: ["tenant", "org-chart"],
-    queryFn: () => api.get<OrgChartDTO>("/api/v1/tenant/org-chart"),
-  });
+  const chart = useOrgChart();
   const refetchChart = chart.refetch;
   const handleRetry = useCallback(() => {
     void refetchChart();

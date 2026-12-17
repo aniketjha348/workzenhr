@@ -11,9 +11,9 @@
 	encode zstd gzip
 
 	# Baseline browser hardening. CSP is intentionally not set at the edge:
-	# the Next.js app owns it (next.config.ts headers() emits the single
-	# policy source on every response), so duplicating it here would drift.
-	# See the CSP note in the header of frontend/next.config.ts.
+	# the Next.js app owns it per request (frontend/src/proxy.ts emits the
+	# single nonce-based policy built by frontend/src/shared/security/csp.ts),
+	# so duplicating it here would drift.
 	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"

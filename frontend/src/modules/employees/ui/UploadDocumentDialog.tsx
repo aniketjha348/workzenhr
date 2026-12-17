@@ -3,8 +3,6 @@
 // Employee detail — upload-document dialog.
 // Split from EmployeeDetailPage.tsx (behavior-preserving).
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -15,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { MutButton } from "@/components/shared/MutButton";
 import { Field } from "@/components/shared/Field";
-import { api } from "@/shared/middleware/client-api.client";
+import { useUploadEmployeeDocument } from "@/modules/employees/services/employee-queries";
 import { statusLabel } from "@/shared/utils/format";
 
 const DOC_CATEGORIES = ["OFFER_LETTER", "CONTRACT", "CERTIFICATE", "POLICY", "ID_PROOF", "OTHER"];
@@ -33,7 +31,6 @@ export function UploadDocumentDialog({
   onOpenChange: (open: boolean) => void;
   employeeId: string;
 }) {
-  const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("OTHER");
@@ -66,25 +63,18 @@ export function UploadDocumentDialog({
     setWasOpen(false);
   }
 
-  const mutation = useMutation({
-    mutationFn: () => {
-      const form = new FormData();
-      if (file) form.append("file", file);
-      form.append("name", name.trim());
-      form.append("category", category);
-      form.append("employeeId", employeeId);
-      form.append("visibility", visibility);
-      if (expiresAt) form.append("expiresAt", expiresAt);
-      return api.postForm("/api/v1/tenant/documents", form);
-    },
-    onSuccess: () => {
-      toast.success("Document uploaded");
-      void qc.invalidateQueries({ queryKey: ["tenant", "employee", employeeId] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "documents"] });
-      onOpenChange(false);
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useUploadEmployeeDocument({ onSuccess: () => onOpenChange(false) });
+
+  function upload() {
+    const form = new FormData();
+    if (file) form.append("file", file);
+    form.append("name", name.trim());
+    form.append("category", category);
+    form.append("employeeId", employeeId);
+    form.append("visibility", visibility);
+    if (expiresAt) form.append("expiresAt", expiresAt);
+    mutation.mutate({ employeeId, form });
+  }
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!mutation.isPending) onOpenChange(o); }}>
@@ -151,7 +141,7 @@ export function UploadDocumentDialog({
                 fail("name", "Give the document a name.", "doc-display-name");
                 return;
               }
-              mutation.mutate();
+              upload();
             }}
           >
             Upload

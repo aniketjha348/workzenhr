@@ -4,15 +4,14 @@
 // Extracted verbatim from `EssPage.tsx` (behavior-preserving split).
 
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogIn, LogOut } from "lucide-react";
-import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { api } from "@/shared/middleware/client-api.client";
+import { useEssPunch } from "@/modules/employees/services/employee-ess-queries";
+import { TodayShiftBlock } from "@/modules/attendance/ui/MySchedule";
 import { isNetworkError } from "@/shared/utils/error-copy";
 import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
@@ -20,7 +19,6 @@ import type { AttendanceRecordDTO } from "@/modules/attendance/types";
 
 export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) {
   // spans 3/5 of the row when the leave balances card sits beside it
-  const qc = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
   const [confirmCheckoutOpen, setConfirmCheckoutOpen] = useState(false);
   const live = Boolean(record?.checkIn && !record?.checkOut);
@@ -33,19 +31,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
     return () => window.clearInterval(timer);
   }, [live]);
 
-  const mutation = useMutation({
-    mutationFn: (action: "check-in" | "check-out") => api.post(`/api/v1/tenant/attendance/${action}`),
-    onSuccess: () => {
-      toast.success("Recorded");
-      void qc.invalidateQueries({ queryKey: ["tenant", "ess"] });
-    },
-    onError: (err: Error) =>
-      toast.error(
-        isNetworkError(err)
-          ? "Couldn't reach the server — check your connection and try again."
-          : err.message,
-      ),
-  });
+  const mutation = useEssPunch();
 
   const elapsedMinutes = record?.checkIn
     ? Math.max(0, Math.floor((now - new Date(record.checkIn).getTime()) / 60000))
@@ -61,6 +47,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
         {record && <StatusBadge value={record.status} />}
       </CardHeader>
       <CardContent>
+        <TodayShiftBlock />
         {!record ? (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">No check-in recorded today.</p>

@@ -2,7 +2,6 @@
 
 // Employee detail — profile, job & salary, documents and history timeline.
 import { useCallback, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,13 +23,13 @@ import { JobTab } from "./EmployeeDetailJobTab";
 import { RehireDialog } from "./RehireDialog";
 import { SalaryRevisionDialog } from "./SalaryRevisionDialog";
 import { UploadDocumentDialog } from "./UploadDocumentDialog";
-import { ApiClientError, api } from "@/shared/middleware/client-api.client";
+import { ApiClientError } from "@/shared/middleware/client-api.client";
+import { useEmployeeDetail } from "@/modules/employees/services/employee-queries";
 import { fmtDate } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import type { EmployeeDetailDTO } from "./employee-detail-types";
 
 export default function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
   const permissions = usePermissions();
@@ -54,11 +53,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
   const detailTab =
     tabParam === "job" || tabParam === "documents" || tabParam === "history" ? tabParam : "profile";
 
-  const query = useQuery({
-    queryKey: ["tenant", "employee", employeeId],
-    queryFn: () => api.get<EmployeeDetailDTO>(`/api/v1/tenant/employees/${employeeId}`),
-    enabled: canRead,
-  });
+  const query = useEmployeeDetail(employeeId, { enabled: canRead });
   const refetchQuery = query.refetch;
   const handleRetry = useCallback(() => {
     void refetchQuery();

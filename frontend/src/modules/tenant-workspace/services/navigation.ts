@@ -5,7 +5,7 @@
 import {
   LayoutDashboard, Users, Network, Clock, CalendarDays, Wallet, UserPlus, Target,
   Megaphone, FolderLock, BarChart3, Settings, UserRound, ClipboardCheck, Receipt,
-  Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug,
+  Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug, Inbox,
 } from "lucide-react";
 
 export interface NavItem {
@@ -27,6 +27,8 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Dashboard", to: "/app/dashboard", icon: LayoutDashboard, perm: "employees:read" },
       { label: "My Workspace", to: "/app/ess", icon: UserRound },
+      // Unified Inbox (#63): notifications + approvals routed to me.
+      { label: "Inbox", to: "/app/inbox", icon: Inbox },
     ],
   },
   {

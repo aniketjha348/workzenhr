@@ -22,6 +22,7 @@ import { AccountPreferencesSync } from "@/modules/auth/services/account-preferen
 import { CommandPalette, CommandPaletteTrigger } from "@/modules/tenant-workspace/ui/CommandPalette";
 import { NotificationBell } from "@/modules/notifications/ui/NotificationBell";
 import { ProfileMenu } from "@/modules/tenant-workspace/ui/ProfileMenu";
+import { MobileBottomNav } from "@/modules/tenant-workspace/ui/MobileBottomNav";
 import { QuickCreateMenu } from "@/modules/tenant-workspace/ui/QuickCreateMenu";
 import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
 import { NAV } from "@/modules/tenant-workspace/services/navigation";
@@ -56,6 +57,7 @@ const LettersPage = lazy(() => import("@/modules/documents/ui/letters/LettersPag
 const HelpdeskPage = lazy(() => import("@/modules/communications/ui/HelpdeskPage"));
 const PollsPage = lazy(() => import("@/modules/communications/ui/PollsPage"));
 const NotificationsPage = lazy(() => import("@/modules/notifications/ui/NotificationsPage"));
+const InboxPage = lazy(() => import("@/modules/notifications/ui/InboxPage"));
 const ApprovalsPage = lazy(() => import("@/modules/approvals/ui/ApprovalsPage"));
 
 const EMPTY_PERMISSIONS: string[] = [];
@@ -204,7 +206,7 @@ export default function TenantApp() {
             <div className="sr-only" aria-live="polite" aria-atomic="true">
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
             </div>
-            <Container className="space-y-5 py-4 sm:py-6 lg:py-7">{content}</Container>
+            <Container className="space-y-5 py-4 pb-24 sm:py-6 md:pb-7 lg:py-7">{content}</Container>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span className="truncate">
@@ -221,6 +223,7 @@ export default function TenantApp() {
           <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
+      <MobileBottomNav path={effectivePath} />
       <CommandPalette />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-md">
@@ -305,6 +308,8 @@ function TenantRoutes({ path }: { path: string }) {
       return <PollsPage />;
     case "notifications":
       return <NotificationsPage />;
+    case "inbox":
+      return <InboxPage />;
     case "approvals":
       return <ApprovalsPage />;
     case "reports":

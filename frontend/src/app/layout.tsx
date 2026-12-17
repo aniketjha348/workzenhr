@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Plus_Jakarta_Sans } from "next/font/google";
+import { headers } from "next/headers";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import { SITE_URL } from "@/config/app";
+import { organizationJsonLd } from "@/modules/marketing/brand-entity";
 import WebVitals from "@/components/shared/WebVitals";
+import { NonceProvider } from "@/shared/security/nonce-context.client";
 import "./globals.css";
 
 // Cache Components checkpoint: root layout opts out of instant-navigation
@@ -25,6 +28,16 @@ const ibmPlexMono = IBM_Plex_Mono({
   variable: "--font-ibm-plex-mono",
   weight: ["400", "500", "600"],
   subsets: ["latin"],
+});
+
+// Devanagari fallback for the Hindi locale (#48): Plus Jakarta Sans and IBM
+// Plex Sans only carry latin subsets, so without this Hindi text would fall
+// back to whatever system font happens to exist (often missing/tujhe tofu).
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-noto-devanagari",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -60,34 +73,29 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Per-request CSP nonce from proxy.ts (#23), reused on the inline JSON-LD.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en-IN" suppressHydrationWarning>
       <body
-        className={`${plusJakartaSans.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} antialiased bg-background text-foreground`}
+        className={`${plusJakartaSans.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} ${notoSansDevanagari.variable} antialiased bg-background text-foreground`}
       >
         <WebVitals />
-        {children}
+        <NonceProvider nonce={nonce}>{children}</NonceProvider>
         {/* Structured data for search engines (static, no user data). */}
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@graph": [
-                {
-                  "@type": "Organization",
-                  "@id": `${SITE_URL}/#org`,
-                  name: "WorkZen HR",
-                  url: SITE_URL,
-                  logo: `${SITE_URL}/icon-512.png`,
-                  description:
-                    "HRMS software in India — employee records, attendance, leave, payroll, recruitment and performance for Indian companies.",
-                },
+                organizationJsonLd(),
                 {
                   "@type": "WebSite",
                   "@id": `${SITE_URL}/#website`,

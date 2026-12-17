@@ -5,12 +5,11 @@
 // State lives inside DialogContent (unmounted while closed), so each open
 // starts fresh without reset effects.
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MutButton } from "@/components/shared/MutButton";
-import { api } from "@/shared/middleware/client-api.client";
+import { useResetEmployeePassword } from "@/modules/employees/services/employee-queries";
 
 export function ResetPasswordDialog({
   employee,
@@ -32,17 +31,9 @@ export function ResetPasswordDialog({
 }
 
 function ResetPasswordForm({ employee, onClose }: { employee: { id: string; name: string }; onClose: () => void }) {
-  const qc = useQueryClient();
   const [tempPassword, setTempPassword] = useState<string | null>(null);
 
-  const mutation = useMutation({
-    mutationFn: () => api.post<{ tempPassword: string }>(`/api/v1/tenant/employees/${employee.id}/reset-password`),
-    onSuccess: (res) => {
-      setTempPassword(res.tempPassword);
-      void qc.invalidateQueries({ queryKey: ["tenant", "employees"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useResetEmployeePassword({ onSuccess: setTempPassword });
 
   return (
     <>
@@ -77,7 +68,7 @@ function ResetPasswordForm({ employee, onClose }: { employee: { id: string; name
       ) : (
         <DialogFooter>
           <MutButton variant="outline" onClick={onClose}>Cancel</MutButton>
-          <MutButton loading={mutation.isPending} onClick={() => mutation.mutate()}>Reset password</MutButton>
+          <MutButton loading={mutation.isPending} onClick={() => mutation.mutate(employee.id)}>Reset password</MutButton>
         </DialogFooter>
       )}
     </>

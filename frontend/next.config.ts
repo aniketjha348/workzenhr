@@ -2,17 +2,11 @@ import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
 import { SPA_REWRITE_SOURCE } from "./src/shared/constants/spa-routes";
 
-// Content-Security-Policy (deploy/Caddyfile intentionally leaves CSP to the
-// Next.js response headers so this stays the single policy source).
-// 'unsafe-inline' is required for the inline Next.js scripts/styles this SPA
-// emits without nonces; fonts are self-hosted by next/font at build time.
-// 'unsafe-eval' is added in development only: React/Turbopack use eval for
-// debugging features (callstack reconstruction). Production never needs it.
-const SCRIPT_SRC =
-  process.env.NODE_ENV === "production"
-    ? "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com";
-const CSP = `default-src 'self'; ${SCRIPT_SRC}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+// Content-Security-Policy is per-request and nonce-based (#23): src/proxy.ts
+// generates a fresh nonce for every document response and emits the single
+// policy source (see src/shared/security/csp.ts). It cannot live in the static
+// headers() list below because the nonce changes per request. The edge
+// (infra/docker/Caddyfile) intentionally leaves CSP to the Next.js app.
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -73,10 +67,10 @@ const nextConfig: NextConfig = {
     return config;
   },
   async headers() {
-    // Mirrored in deploy/Caddyfile. These must hold even when the app is
-    // exposed directly (no Caddy) — HSTS only in production over HTTPS.
+    // Mirrored in infra/docker/Caddyfile. These must hold even when the app is
+    // exposed directly (no Caddy) — HSTS only in production over HTTPS. CSP is
+    // not here: proxy.ts emits it with a per-request nonce (#23).
     const headers = [
-      { key: "Content-Security-Policy", value: CSP },
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

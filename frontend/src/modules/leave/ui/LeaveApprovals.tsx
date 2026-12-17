@@ -4,13 +4,15 @@
 // Approve / Reject (note optional) plus a reviewed history table.
 
 import { useCallback, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Check, X } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 import { fmtDate, timeAgo } from "@/shared/utils/format";
+import {
+  useBulkReviewLeaveRequests,
+  useLeaveHistory,
+  usePendingLeaveApprovals,
+  useReviewLeaveRequest,
+} from "@/modules/leave/services/leave-queries";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -67,43 +69,16 @@ const EMPTY_LEAVE_ROWS: LeaveRequestDTO[] = [];
 const leaveRowKey = (r: LeaveRequestDTO) => r.id;
 
 export function LeaveApprovalsTab() {
-  const qc = useQueryClient();
   const [review, setReview] = useState<{ action: "approve" | "reject"; request: LeaveRequestDTO } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
   const [bulkNote, setBulkNote] = useState("");
   const [historyStatus, setHistoryStatus] = useState("ALL");
 
-  const { data: pending, isLoading: pendingLoading, isError: pendingIsError, error: pendingError, refetch: refetchPending } = useQuery({
-    queryKey: ["leave", "requests", "all", "PENDING"],
-    queryFn: () =>
-      api.get<ListResponse<LeaveRequestDTO>>("/api/v1/tenant/leave/requests?scope=all&status=PENDING&pageSize=50"),
-  });
+  const { data: pending, isLoading: pendingLoading, isError: pendingIsError, error: pendingError, refetch: refetchPending } = usePendingLeaveApprovals();
+  const { data: history, isLoading: historyLoading, isError: historyError, refetch: refetchHistory } = useLeaveHistory(historyStatus);
 
-  const historyQuery = new URLSearchParams({ scope: "all", page: "1", pageSize: "50" });
-  if (historyStatus !== "ALL") historyQuery.set("status", historyStatus);
-  const { data: history, isLoading: historyLoading, isError: historyError, refetch: refetchHistory } = useQuery({
-    queryKey: ["leave", "requests", "all", historyStatus],
-    queryFn: () => api.get<ListResponse<LeaveRequestDTO>>(`/api/v1/tenant/leave/requests?${historyQuery.toString()}`),
-    placeholderData: keepPreviousData,
-  });
-
-  const act = useMutation({
-    mutationFn: ({ id, action, note }: { id: string; action: string; note?: string }) =>
-      api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${id}`, { action, note }),
-    onSuccess: (data, vars) => {
-      toast.success(
-        data?.pendingApproval
-          ? "Approval recorded — moved to the next level."
-          : vars.action === "approve"
-            ? "Leave approved — balance updated."
-            : "Leave rejected."
-      );
-      setReview(null);
-      qc.invalidateQueries({ queryKey: ["leave"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const act = useReviewLeaveRequest({ onSuccess: () => setReview(null) });
 
   const pendingRows = pending?.rows ?? EMPTY_LEAVE_ROWS;
   const selectedPending = pendingRows.filter((r) => selected.has(r.id));
@@ -118,30 +93,12 @@ export function LeaveApprovalsTab() {
 
   // Bulk decisions run per request (each has its own chain/balance), then the
   // outcomes are summarised. One failure never blocks the rest.
-  const bulkAct = useMutation({
-    mutationFn: async (action: "approve" | "reject") => {
-      const ids = selectedPending.map((r) => r.id);
-      const note = bulkNote.trim() || undefined;
-      const results = await Promise.allSettled(
-        ids.map((id) => api.patch<{ pendingApproval?: boolean }>(`/api/v1/tenant/leave/requests/${id}`, { action, note }))
-      );
-      const failed = results.filter((r) => r.status === "rejected").length;
-      const moved = results.filter((r) => r.status === "fulfilled" && r.value?.pendingApproval).length;
-      return { action, total: ids.length, failed, moved, done: ids.length - failed - moved };
-    },
-    onSuccess: ({ action, done, moved, failed }) => {
-      toast.success(
-        `${done} ${action === "approve" ? "approved" : "rejected"}` +
-          (moved ? `, ${moved} moved to the next approval level` : "") +
-          (failed ? `, ${failed} failed` : "") +
-          "."
-      );
+  const bulkAct = useBulkReviewLeaveRequests({
+    onSuccess: () => {
       setSelected(new Set());
       setBulkAction(null);
       setBulkNote("");
-      qc.invalidateQueries({ queryKey: ["leave"] });
     },
-    onError: (err: Error) => toast.error(err.message),
   });
 
   const handleRetry = useCallback(() => {
@@ -294,7 +251,13 @@ export function LeaveApprovalsTab() {
         confirmLabel={bulkAction === "approve" ? "Approve all" : "Reject all"}
         destructive={bulkAction === "reject"}
         onConfirm={async () => {
-          if (bulkAction) await bulkAct.mutateAsync(bulkAction);
+          if (bulkAction) {
+            await bulkAct.mutateAsync({
+              ids: selectedPending.map((r) => r.id),
+              action: bulkAction,
+              note: bulkNote.trim() || undefined,
+            });
+          }
         }}
       />
     </div>

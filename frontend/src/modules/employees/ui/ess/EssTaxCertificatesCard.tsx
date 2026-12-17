@@ -3,31 +3,24 @@
 // ESS — my tax certificates card (official TRACES documents).
 // Extracted verbatim from `EssPage.tsx` (behavior-preserving split).
 
-import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiClientError, api } from "@/shared/middleware/client-api.client";
+import { ApiClientError } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
-import type { TaxCertificateDTO } from "@/modules/payroll/types";
 import { certificateForFinancialYear } from "@/modules/payroll/calculators/tax-certificate";
-import { normalizeFbpList } from "@/modules/payroll/ui/fbp-helpers";
+import {
+  useDownloadEssTaxCertificate,
+  useEssTaxCertificates,
+} from "@/modules/employees/services/employee-ess-queries";
 
 
 export function TaxCertificatesCard({ enabled = true }: { enabled?: boolean }) {
-  const certsQ = useQuery({
-    queryKey: ["ess", "tax-certificates"],
-    // Backend returns ApiResponse<List<...>> — unwrapped to a bare array.
-    queryFn: async () =>
-      normalizeFbpList<TaxCertificateDTO>(
-        await api.get<unknown>("/api/v1/tenant/payroll/tax-certificates/mine"),
-      ),
-    enabled,
-  });
+  const certsQ = useEssTaxCertificates({ enabled });
+  const download = useDownloadEssTaxCertificate();
   const rows = certsQ.data ?? [];
 
   return (
@@ -62,11 +55,7 @@ export function TaxCertificatesCard({ enabled = true }: { enabled?: boolean }) {
                   size="sm"
                   variant="outline"
                   aria-label={`Download ${c.formLabel} FY ${c.financialYear} PDF`}
-                  onClick={() =>
-                    void api
-                      .download(`/api/v1/tenant/payroll/tax-certificates/${c.id}/download`, c.fileName)
-                      .catch((e) => toast.error(e instanceof ApiClientError ? e.message : "Download failed."))
-                  }
+                  onClick={() => download.mutate({ id: c.id, fileName: c.fileName })}
                 >
                   <Download className="mr-1.5 h-3.5 w-3.5" /> PDF
                 </Button>

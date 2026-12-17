@@ -5,14 +5,17 @@
 // input plus Approve / Reject; everyone sees their own requests' status.
 
 import { useCallback, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Clock, X } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { AttendanceCorrectionDTO } from "@/modules/attendance/types";
+import { attendanceKeys } from "@/modules/attendance/services/att-keys";
+import { reviewCorrection } from "@/modules/attendance/services/att-api";
+import { useCorrections, useReviewCorrection } from "@/modules/attendance/services/att-queries";
+import { buildQueryString } from "@/shared/utils/use-url-state.client";
+import { navigate, useRoute } from "@/components/layout/router.client";
 import { fmtDate, fmtTime, timeAgo } from "@/shared/utils/format";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterSelect } from "@/components/shared/FilterSelect";
@@ -41,48 +44,35 @@ export function CorrectionsTab() {
   const [status, setStatus] = useState("ALL");
   const [page, setPage] = useState(1);
   const [requestOpen, setRequestOpen] = useState(false);
+  // Deep link from the ESS quick action: ?action=new opens the correction dialog.
+  const route = useRoute();
+  const actionParam = route.query.action;
+  const effectiveRequestOpen = requestOpen || actionParam === "new";
+  const handleRequestOpenChange = useCallback(
+    (next: boolean) => {
+      setRequestOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query]
+  );
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const { data, error, isLoading, isError, refetch } = useQuery({
-    queryKey: ["att", "corrections", status, page],
-    queryFn: () => {
-      const params = new URLSearchParams({ page: String(page), pageSize: "15" });
-      if (status !== "ALL") params.set("status", status);
-      return api.get<ListResponse<AttendanceCorrectionDTO>>(
-        `/api/v1/tenant/attendance/corrections?${params.toString()}`
-      );
-    },
-    placeholderData: keepPreviousData,
-  });
+  const { data, error, isLoading, isError, refetch } = useCorrections(status, page);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
 
-  const review = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "approve" | "reject" }) =>
-      api.patch<AttendanceCorrectionDTO>(`/api/v1/tenant/attendance/corrections/${id}`, {
-        action,
-        note: notes[id]?.trim() || undefined,
-      }),
-    onSuccess: (data, vars) => {
-      // An intermediate approval-chain decision leaves the request PENDING and
-      // must not claim the attendance record was already corrected.
-      if (data?.pendingApproval) {
-        toast.success(
-          data.nextLevel ? `Approval recorded — level ${data.nextLevel} is next.` : "Approval recorded — moved to the next level."
-        );
-      } else {
-        toast.success(vars.action === "approve" ? "Correction approved — record updated." : "Correction rejected.");
-      }
+  const review = useReviewCorrection({
+    onSuccess: (vars) => {
       setNotes((n) => {
         const next = { ...n };
         delete next[vars.id];
         return next;
       });
-      qc.invalidateQueries({ queryKey: ["att"] });
     },
-    onError: (err: Error) => toast.error(err.message),
   });
 
   const rows = data?.rows ?? [];
@@ -104,11 +94,7 @@ export function CorrectionsTab() {
     mutationFn: async (action: "approve" | "reject") => {
       const outcome = await runBulk(
         selectedPending,
-        (c) =>
-          api.patch<AttendanceCorrectionDTO>(`/api/v1/tenant/attendance/corrections/${c.id}`, {
-            action,
-            note: notes[c.id]?.trim() || undefined,
-          }),
+        (c) => reviewCorrection(c.id, action, notes[c.id]?.trim() || undefined),
         (c) => c.employeeName
       );
       return { action, outcome };
@@ -118,7 +104,7 @@ export function CorrectionsTab() {
       if (outcome.failed.length) toast.warning(message);
       else toast.success(message);
       setSelected(new Set());
-      qc.invalidateQueries({ queryKey: ["att"] });
+      qc.invalidateQueries({ queryKey: attendanceKeys.all });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -136,7 +122,7 @@ export function CorrectionsTab() {
           options={STATUS_OPTIONS}
           placeholder="All statuses"
         />
-        <Button onClick={() => setRequestOpen(true)}>Request correction</Button>
+        <Button onClick={() => handleRequestOpenChange(true)}>Request correction</Button>
       </div>
 
       {canApprove && pending.length > 0 && (
@@ -300,7 +286,7 @@ export function CorrectionsTab() {
         </Button>
       </BulkActionBar>
 
-      <CorrectionDialog open={requestOpen} onOpenChange={setRequestOpen} record={null} />
+      <CorrectionDialog open={effectiveRequestOpen} onOpenChange={handleRequestOpenChange} record={null} />
     </div>
   );
 }

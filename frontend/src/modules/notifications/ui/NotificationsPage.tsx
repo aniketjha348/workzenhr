@@ -5,10 +5,13 @@
 // and per-kind in-app preferences. Realtime pushes arrive over SSE and
 // invalidate the ["notifications"] query prefix shared with the bell.
 import { useCallback, useMemo } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Bell, CheckCheck, MailOpen } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
+import {
+  NOTIFICATIONS_PAGE_SIZE,
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useNotificationsFeed,
+} from "@/modules/notifications/services/notification-queries";
 import { navigate } from "@/components/layout/router.client";
 import { useUrlBool, useUrlString } from "@/shared/utils/use-url-state.client";
 import { fmtDateTime } from "@/shared/utils/format";
@@ -30,18 +33,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/shared/utils/cn";
 
-const PAGE_SIZE = 20;
-
-interface PagedNotifications {
-  rows: NotificationDTO[];
-  unread: number;
-  total: number;
-  page: number;
-  pageSize: number;
-}
+const PAGE_SIZE = NOTIFICATIONS_PAGE_SIZE;
 
 export default function NotificationsPage() {
-  const qc = useQueryClient();
   // URL-backed (Phase 1 Batch 0 proof): ?unreadOnly=1 deep-links straight
   // to the filtered inbox; toggling pushes history so Back untoggles.
   const [unreadOnly, setUnreadOnly] = useUrlBool("unreadOnly", false);
@@ -66,15 +60,7 @@ export default function NotificationsPage() {
   const [tabParam, setTabParam] = useUrlString("tab", "inbox");
   const effectiveTab = tabs.some((t) => t.key === tabParam) ? tabParam : "inbox";
 
-  const feed = useInfiniteQuery<PagedNotifications>({
-    queryKey: ["notifications", "inbox", unreadOnly],
-    queryFn: ({ pageParam }) =>
-      api.get<PagedNotifications>(
-        `/api/v1/tenant/notifications?page=${pageParam}&pageSize=${PAGE_SIZE}${unreadOnly ? "&unreadOnly=true" : ""}`
-      ),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
-  });
+  const feed = useNotificationsFeed(unreadOnly, { pageSize: PAGE_SIZE });
   const refetchFeed = feed.refetch;
   const handleRetry = useCallback(() => {
     void refetchFeed();
@@ -83,19 +69,8 @@ export default function NotificationsPage() {
   const rows = feed.data?.pages.flatMap((p) => p.rows) ?? [];
   const unread = feed.data?.pages[0]?.unread ?? 0;
 
-  const markRead = useMutation({
-    mutationFn: (id: string) => api.post(`/api/v1/tenant/notifications/${id}/read`),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["notifications"] }),
-    onError: (err: Error) => toast.error(err.message),
-  });
-  const markAllRead = useMutation({
-    mutationFn: () => api.post("/api/v1/tenant/notifications/read-all"),
-    onSuccess: () => {
-      toast.success("All notifications marked as read");
-      void qc.invalidateQueries({ queryKey: ["notifications"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
 
   function openNotification(n: NotificationDTO) {
     if (!n.readAt) markRead.mutate(n.id);

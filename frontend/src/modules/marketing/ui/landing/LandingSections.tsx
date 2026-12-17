@@ -12,6 +12,7 @@ import { LogoMark } from "@/components/shared/Logo";
 const NAV = [
   { label: "HRMS software", href: "/hrms-software" },
   { label: "Payroll software", href: "/payroll-software-india" },
+  { label: "Product evidence", href: "/evidence" },
   { label: "Pricing", href: "/pricing" },
 ];
 
@@ -28,6 +29,9 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string }[] }[]
   {
     title: "Company",
     links: [
+      { label: "About WorkZen HR", href: "/about" },
+      { label: "Contact", href: "/contact" },
+      { label: "Product evidence", href: "/evidence" },
       { label: "Book a demo", href: "/demo" },
       { label: "Careers", href: "/careers" },
       { label: "Start free", href: "/signup" },

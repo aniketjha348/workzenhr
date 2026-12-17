@@ -1,12 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { api, ApiClientError } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
-import type { HolidayRow } from "@/modules/attendance/types";
-import type { LeaveTypeRow } from "@/modules/leave/types";
 import { ColorDot } from "@/components/shared/ColorDot";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { FormDialog } from "@/components/shared/FormDialog";
@@ -19,6 +13,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { countWorkingDays } from "@/modules/leave/ui/leave-working-days";
 import { formatLeaveDays, leaveDaysLabel } from "./leave-format";
 import { leaveColor } from "./leave-colors";
+import {
+  useLeaveHolidays,
+  useLeaveTypes,
+  useSubmitLeaveRequest,
+  useTenantSettings,
+} from "@/modules/leave/services/leave-queries";
 
 export function ApplyLeaveDialog({
   open,
@@ -37,11 +37,7 @@ export function ApplyLeaveDialog({
   // backend DTO) — a single working day debited 0.5.
   const [halfDay, setHalfDay] = useState(false);
 
-  const { data: types, isLoading: typesLoading, isError: typesIsError, error: typesError, refetch: refetchTypes } = useQuery({
-    queryKey: ["leave", "types"],
-    queryFn: () => api.get<{ rows: LeaveTypeRow[] }>("/api/v1/tenant/leave/types"),
-    enabled: open,
-  });
+  const { data: types, isLoading: typesLoading, isError: typesIsError, error: typesError, refetch: refetchTypes } = useLeaveTypes({ enabled: open });
 
   // Reset on open (guarded render-phase re-seed).
   const seedKey = open ? "open" : null;
@@ -64,16 +60,8 @@ export function ApplyLeaveDialog({
   // Holidays for the years touched by the selected range (day-count mirror).
   const year1 = start ? start.slice(0, 4) : "";
   const year2 = effectiveEnd ? effectiveEnd.slice(0, 4) : "";
-  const { data: holidays1 } = useQuery({
-    queryKey: ["att", "holidays", year1],
-    queryFn: () => api.get<ListResponse<HolidayRow>>(`/api/v1/tenant/attendance/holidays?year=${year1}`),
-    enabled: open && !!year1,
-  });
-  const { data: holidays2 } = useQuery({
-    queryKey: ["att", "holidays", year2],
-    queryFn: () => api.get<ListResponse<HolidayRow>>(`/api/v1/tenant/attendance/holidays?year=${year2}`),
-    enabled: open && !!year2 && year2 !== year1,
-  });
+  const { data: holidays1 } = useLeaveHolidays(year1, open && !!year1);
+  const { data: holidays2 } = useLeaveHolidays(year2, open && !!year2 && year2 !== year1);
 
   const holidayDates = useMemo(() => {
     const dates = [...(holidays1?.rows ?? []), ...(holidays2?.rows ?? [])].map((h) => h.date);
@@ -83,47 +71,30 @@ export function ApplyLeaveDialog({
   // Tenant weekly-off days (shared cache key with the settings page);
   // defaults to Sunday-only until settings resolve — the server recount
   // on submit is authoritative either way.
-  const { data: settingsData } = useQuery({
-    queryKey: ["tenant-settings"],
-    queryFn: () => api.get<{ organization: { weeklyOffDays?: number[] } }>("/api/v1/tenant/settings"),
-    enabled: open,
-  });
+  const { data: settingsData } = useTenantSettings({ enabled: open });
   const weeklyOffDays = settingsData?.organization?.weeklyOffDays ?? [0];
 
   const workingDays = start && effectiveEnd && start <= effectiveEnd ? countWorkingDays(start, effectiveEnd, holidayDates, weeklyOffDays) : 0;
   // Debited days mirror the server: a half-day on a working day debits 0.5.
   const effectiveDays = halfDay ? (workingDays > 0 ? 0.5 : 0) : workingDays;
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/leave/requests", {
-        leaveTypeId: typeId,
-        startDate: start,
-        endDate: effectiveEnd,
-        reason: reason.trim(),
-        ...(halfDay ? { halfDay: true } : {}),
-      }),
-    onSuccess: () => {
-      toast.success(`Leave request submitted — ${leaveDaysLabel(effectiveDays)}.`);
-      onApplied();
-    },
-    onError: (err: Error) => {
-      if (err instanceof ApiClientError && err.code === "INSUFFICIENT_BALANCE") {
-        toast.error(`Not enough leave balance — ${err.message}`);
-      } else if (err instanceof ApiClientError && err.code === "OVERLAP") {
-        toast.error(`Overlapping request — ${err.message}`);
-      } else {
-        toast.error(err.message);
-      }
-    },
-  });
+  const mutation = useSubmitLeaveRequest({ onSuccess: onApplied });
 
   const typeRows = types?.rows ?? [];
   const valid = !!typeId && !!start && !!effectiveEnd && start <= effectiveEnd && reason.trim().length >= 3 && effectiveDays > 0;
 
   function submit() {
     if (!valid || mutation.isPending) return;
-    mutation.mutate();
+    mutation.mutate({
+      body: {
+        leaveTypeId: typeId,
+        startDate: start,
+        endDate: effectiveEnd,
+        reason: reason.trim(),
+        ...(halfDay ? { halfDay: true } : {}),
+      },
+      daysLabel: leaveDaysLabel(effectiveDays),
+    });
   }
 
   return (

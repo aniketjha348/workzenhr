@@ -3,22 +3,21 @@
 // Organization — departments, designations, teams, locations (CRUD, perm
 // org:write) and a read-only reporting-line org chart.
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { api } from "@/shared/middleware/client-api.client";
+import { useOrganization, useOrganizationTree } from "@/modules/employees/services/employee-queries";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type {
-  DepartmentDTO, DepartmentTreeNodeDTO, DesignationDTO, EmployeeOptionDTO, GradeDTO, LocationDTO, TeamDTO,
+  DepartmentDTO, DesignationDTO, EmployeeOptionDTO, GradeDTO, LocationDTO, TeamDTO,
 } from "@/modules/employees/types";
 import { IconAction } from "./organization/organization-bits";
 import { buildDepartmentTree } from "./organization/department-tree";
-import type { OrgData, OrgKind } from "./organization/organization-types";
+import type { OrgKind } from "./organization/organization-types";
 import { OrganizationTabs } from "./organization/OrganizationTabs";
 import { DepartmentDialog } from "./organization/DepartmentDialog";
 import { DesignationDialog } from "./organization/DesignationDialog";
@@ -26,7 +25,6 @@ import { GradeDialog } from "./organization/GradeDialog";
 import { TeamDialog } from "./organization/TeamDialog";
 import { LocationDialog } from "./organization/LocationDialog";
 import { DeleteEntityDialog } from "./organization/DeleteEntityDialog";
-import { unwrapList } from "./employee-profile-types";
 
 const EMPTY_DESIGNATION_ROWS: DesignationDTO[] = [];
 
@@ -35,10 +33,7 @@ export default function OrganizationPage() {
   const canWrite = hasPerm(permissions, "org:write");
   const canListEmployees = hasPerm(permissions, "employees:read");
 
-  const org = useQuery({
-    queryKey: ["tenant", "organization"],
-    queryFn: () => api.get<OrgData>("/api/v1/tenant/organization"),
-  });
+  const org = useOrganization();
   const refetchOrg = org.refetch;
   const handleRetry = useCallback(() => {
     void refetchOrg();
@@ -46,11 +41,7 @@ export default function OrganizationPage() {
 
   // Nested department hierarchy (V15). Falls back to a client-side build
   // from the flat list when the tree endpoint is unavailable.
-  const deptTree = useQuery({
-    queryKey: ["tenant", "organization", "departments", "tree"],
-    queryFn: async () =>
-      unwrapList<DepartmentTreeNodeDTO>(await api.get<unknown>("/api/v1/tenant/organization/departments/tree")),
-  });
+  const deptTree = useOrganizationTree();
 
   // Employee picker options for department heads / team leads (cached, shared
   // with the employee form dialog).

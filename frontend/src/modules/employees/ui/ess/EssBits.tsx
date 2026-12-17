@@ -11,18 +11,23 @@ import { cn } from "@/shared/utils/cn";
 
 
 export function EssGreeting({
-  greeting, firstName, todayLabel, children,
+  greeting, firstName, todayLabel, children, actions,
 }: {
   greeting: string;
   firstName: string;
   todayLabel: string;
   children?: React.ReactNode;
+  /** Top-right controls on the greeting header (inbox badge, account avatar). */
+  actions?: React.ReactNode;
 }) {
   return (
-    <header className="space-y-1.5 border-b pb-4">
-      <h1 className="text-title font-semibold leading-7 tracking-tight">{greeting}, {firstName}</h1>
-      <p className="text-sm text-muted-foreground">{todayLabel}</p>
-      {children}
+    <header className="flex items-start justify-between gap-3 border-b pb-4">
+      <div className="min-w-0 space-y-1.5">
+        <h1 className="text-title font-semibold leading-7 tracking-tight">{greeting}, {firstName}</h1>
+        <p className="text-sm text-muted-foreground">{todayLabel}</p>
+        {children}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
     </header>
   );
 }

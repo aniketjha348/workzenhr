@@ -13,6 +13,8 @@ import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { TodayTab } from "./AttendanceToday";
 import { RecordsTab } from "./AttendanceRecords";
 import { MyAttendanceTab } from "./AttendanceMe";
+import { MyScheduleTab } from "./MySchedule";
+import { WfhTab } from "./AttendanceWfh";
 import { CorrectionsTab } from "./AttendanceCorrections";
 import { ShiftSwapsTab } from "./ShiftSwaps";
 import { ShiftsTab } from "./AttendanceShifts";
@@ -27,6 +29,12 @@ export default function AttendancePage() {
   const manageShifts = hasPerm(permissions, "attendance:manage_shifts");
   const manageDevices = hasPerm(permissions, "attendance:manage_devices");
   const manageHolidays = hasPerm(permissions, "attendance:manage_holidays");
+  const canRequestWfh = hasPerm(permissions, "attendance:request_wfh");
+  const canApproveWfh = hasPerm(permissions, "attendance:approve_wfh");
+  const showWfh = canRequestWfh || canApproveWfh;
+  // Employee schedule view needs only a linked employee profile (no permission):
+  // managers keep their administration surface in the Shifts tab.
+  const hasEmployeeProfile = Boolean(session?.user.employeeId);
 
   // URL Batch 3: main Radix tabs controlled via ?tab= (stripped to the
   // perm-aware default — "today" for read_all, else "me", as before). A
@@ -37,6 +45,8 @@ export default function AttendancePage() {
   const tabAllowed =
     tabParam === "records" ||
     tabParam === "me" ||
+    (tabParam === "my-schedule" && hasEmployeeProfile) ||
+    (tabParam === "wfh" && showWfh) ||
     tabParam === "corrections" ||
     tabParam === "shift-swaps" ||
     (tabParam === "today" && readAll) ||
@@ -58,6 +68,8 @@ export default function AttendancePage() {
     ...(readAll ? [{ key: "today", label: "Today" }] : []),
     { key: "records", label: "Records" },
     { key: "me", label: "My attendance" },
+    ...(hasEmployeeProfile ? [{ key: "my-schedule", label: "My schedule" }] : []),
+    ...(showWfh ? [{ key: "wfh", label: "Work from home" }] : []),
     { key: "corrections", label: "Corrections" },
     { key: "shift-swaps", label: "Shift swaps" },
     ...(manageShifts ? [{ key: "shifts", label: "Shifts" }] : []),
@@ -76,6 +88,8 @@ export default function AttendancePage() {
         {tab === "today" && readAll && <TodayTab />}
         {tab === "records" && <RecordsTab />}
         {tab === "me" && <MyAttendanceTab />}
+        {tab === "my-schedule" && hasEmployeeProfile && <MyScheduleTab />}
+        {tab === "wfh" && showWfh && <WfhTab />}
         {tab === "corrections" && <CorrectionsTab />}
         {tab === "shift-swaps" && <ShiftSwapsTab />}
         {tab === "shifts" && manageShifts && <ShiftsTab />}

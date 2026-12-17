@@ -3,7 +3,6 @@
 // Employees directory — CSV import dialog.
 // Split from EmployeesPage.tsx (behavior-preserving).
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/shared/middleware/client-api.client";
+import { useImportEmployees } from "@/modules/employees/services/employee-queries";
+import type { ImportEmployeesResult } from "@/modules/employees/services/employee-api";
 import {
   checkEmployeeCsv,
   formatFileSize,
@@ -21,20 +21,15 @@ import {
   type EmployeeCsvCheck,
 } from "./employee-import-validation";
 
-interface ImportResult {
-  created: number;
-  failed: { row: number; error: string }[];
-}
-
 export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileCheck, setFileCheck] = useState<EmployeeCsvCheck | null>(null);
   const [checking, setChecking] = useState(false);
   const checkVersion = useRef(0);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [result, setResult] = useState<ImportEmployeesResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const importMutation = useImportEmployees({ onSuccess: setResult });
 
   // Reset transient state each time the dialog (re)opens — adjust-state-
   // during-render pattern (an effect doing this trips the set-state-in-
@@ -132,17 +127,9 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
     }
     setBusy(true);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await api.postForm<ImportResult>("/api/v1/tenant/employees/import", form);
-      setResult(res);
-      if (res.failed.length === 0) toast.success(`Imported ${res.created} employee${res.created === 1 ? "" : "s"}`);
-      else toast.warning(`${res.created} created, ${res.failed.length} row(s) failed`);
-      void qc.invalidateQueries({ queryKey: ["tenant", "employees"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "organization"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "overview"] });
-    } catch (err) {
-      toast.error((err as Error).message);
+      await importMutation.mutateAsync(file);
+    } catch {
+      // useImportEmployees' onError surfaces the failure message.
     } finally {
       setBusy(false);
     }

@@ -7,11 +7,27 @@
 // docs/biometric/BIOMETRIC_VENDOR_COMPATIBILITY.md).
 
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { KeyRound, Plus, RefreshCw } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
+import {
+  useBiometricConnectors,
+  useBiometricDashboard,
+  useBiometricDevices,
+  useBiometricFailedEvents,
+  useBiometricMappings,
+  useBiometricModels,
+  useBiometricUnmappedEvents,
+  useCreateBiometricConnector,
+  useCreateBiometricDevice,
+  useDeleteBiometricMapping,
+  useDisableBiometricDevice,
+  useImportBiometricMappings,
+  useMintConnectorToken,
+  useReprocessAttendanceEvent,
+  useRevokeBiometricConnector,
+  useSaveBiometricMapping,
+  useTestBiometricConnection,
+} from "@/modules/attendance/services/att-biometric-queries";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { Column } from "@/components/shared/DataTable";
@@ -22,20 +38,15 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { StatChip } from "./StatChip";
-import { BiometricDeviceDialog, verificationBadge, type DeviceForm } from "./BiometricDeviceDialog";
-import { BiometricMappingDialog, type CsvRow, type MappingForm } from "./BiometricMappingDialog";
+import { BiometricDeviceDialog, verificationBadge } from "./BiometricDeviceDialog";
+import { BiometricMappingDialog } from "./BiometricMappingDialog";
 import { BiometricConnectorDialog, BiometricTokenDialog } from "./BiometricConnectorDialogs";
-import {
-  BIOMETRIC_BASE,
-  type AttendanceEventDto,
-  type ConnectorDto,
-  type DashboardDto,
-  type DeviceDto,
-  type DeviceModelDto,
-  type EmployeeOption,
-  type MappingCsvResult,
-  type MappingDto,
-  type TokenMintedDto,
+import type {
+  AttendanceEventDto,
+  ConnectorDto,
+  DeviceDto,
+  MappingDto,
+  TokenMintedDto,
 } from "./biometric-types";
 
 function formatInstant(value: string | null): string {
@@ -76,40 +87,18 @@ function Pill({ value }: { value: string | null }) {
 const ALL_DEVICES = "__all__";
 
 export function BiometricTab() {
-  const qc = useQueryClient();
   // G1 defence-in-depth: mirror the page gate (AttendancePage biometric tab)
   // inside the tab so admin actions never render without the perm. The
   // server remains authoritative.
   const canManageDevices = hasPerm(usePermissions(), "attendance:manage_devices");
-  const invalidateBiometric = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ["att", "biometric"] });
-  }, [qc]);
 
-  const dashboard = useQuery({
-    queryKey: ["att", "biometric", "dashboard"],
-    queryFn: () => api.get<DashboardDto>(`${BIOMETRIC_BASE}/dashboard`),
-  });
-  const models = useQuery({
-    queryKey: ["att", "biometric", "models"],
-    queryFn: () => api.get<DeviceModelDto[]>(`${BIOMETRIC_BASE}/models`),
-  });
-  const devices = useQuery({
-    queryKey: ["att", "biometric", "devices"],
-    queryFn: () => api.get<DeviceDto[]>(`${BIOMETRIC_BASE}/devices`),
-  });
-  const connectors = useQuery({
-    queryKey: ["att", "biometric", "connectors"],
-    queryFn: () => api.get<ConnectorDto[]>(`${BIOMETRIC_BASE}/connectors`),
-  });
+  const dashboard = useBiometricDashboard();
+  const models = useBiometricModels();
+  const devices = useBiometricDevices();
+  const connectors = useBiometricConnectors();
   const employees = useEmployeeOptions();
-  const failedEvents = useQuery({
-    queryKey: ["att", "biometric", "events-failed"],
-    queryFn: () => api.get<AttendanceEventDto[]>(`${BIOMETRIC_BASE}/events/failed?limit=50`),
-  });
-  const unmappedEvents = useQuery({
-    queryKey: ["att", "biometric", "events-unmapped"],
-    queryFn: () => api.get<AttendanceEventDto[]>(`${BIOMETRIC_BASE}/events/unmapped?limit=50`),
-  });
+  const failedEvents = useBiometricFailedEvents();
+  const unmappedEvents = useBiometricUnmappedEvents();
 
   const deviceRows = devices.data ?? [];
   const connectorRows = connectors.data ?? [];
@@ -120,132 +109,23 @@ export function BiometricTab() {
   const firstDeviceId = deviceRows[0]?.id;
   const effectiveDeviceId = selectedDeviceId !== ALL_DEVICES ? selectedDeviceId : firstDeviceId;
 
-  const mappings = useQuery({
-    queryKey: ["att", "biometric", "mappings", effectiveDeviceId ?? "none"],
-    queryFn: () =>
-      api.get<MappingDto[]>(`${BIOMETRIC_BASE}/mappings?deviceId=${encodeURIComponent(effectiveDeviceId ?? "")}`),
-    enabled: !!effectiveDeviceId,
-  });
+  const mappings = useBiometricMappings(effectiveDeviceId);
 
   const [deviceDialogOpen, setDeviceDialogOpen] = useState(false);
   const [mappingDialogOpen, setMappingDialogOpen] = useState(false);
   const [connectorDialogOpen, setConnectorDialogOpen] = useState(false);
   const [shownToken, setShownToken] = useState<TokenMintedDto | null>(null);
 
-  const createDevice = useMutation({
-    mutationFn: (form: DeviceForm) =>
-      api.post(`${BIOMETRIC_BASE}/devices`, {
-        modelId: form.modelId,
-        serialNumber: form.serialNumber.trim(),
-        label: form.label.trim() || null,
-        locationLabel: form.locationLabel.trim() || null,
-        ipAddress: form.ipAddress.trim() || null,
-        port: form.port ? Number(form.port) : null,
-        connectorId: form.connectorId || null,
-        punchPolicy: form.punchPolicy,
-        autoMapByEmployeeCode: form.autoMapByEmployeeCode,
-      }),
-    onSuccess: () => {
-      toast.success("Device registered.");
-      setDeviceDialogOpen(false);
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const testConnection = useMutation({
-    mutationFn: (device: DeviceDto) =>
-      api.post<{ status: string; message: string }>(`${BIOMETRIC_BASE}/devices/${device.id}/test-connection`, {}),
-    onSuccess: (res) => toast(res.message),
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const disableDevice = useMutation({
-    mutationFn: (device: DeviceDto) => api.post(`${BIOMETRIC_BASE}/devices/${device.id}/disable`, {}),
-    onSuccess: () => {
-      toast.success("Device disabled. Its events will be rejected at ingestion.");
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const createConnector = useMutation({
-    mutationFn: (name: string) => api.post(`${BIOMETRIC_BASE}/connectors`, { name: name.trim() }),
-    onSuccess: () => {
-      toast.success("Connector created. Mint a token to connect it.");
-      setConnectorDialogOpen(false);
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const mintToken = useMutation({
-    mutationFn: (args: { connector: ConnectorDto; rotate: boolean }) =>
-      api.post<TokenMintedDto>(`${BIOMETRIC_BASE}/connectors/${args.connector.id}/${args.rotate ? "rotate-token" : "mint-token"}`, {}),
-    onSuccess: (res) => {
-      setShownToken(res);
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const revokeConnector = useMutation({
-    mutationFn: (connector: ConnectorDto) => api.post(`${BIOMETRIC_BASE}/connectors/${connector.id}/revoke`, {}),
-    onSuccess: () => {
-      toast.success("Connector revoked. Its token no longer authenticates.");
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const saveMapping = useMutation({
-    mutationFn: (form: MappingForm) =>
-      api.post(`${BIOMETRIC_BASE}/mappings`, {
-        deviceId: form.deviceId,
-        deviceEmployeeCode: form.deviceEmployeeCode.trim(),
-        employeeId: form.employeeId,
-        note: form.note.trim() || null,
-      }),
-    onSuccess: () => {
-      toast.success("Mapping saved.");
-      setMappingDialogOpen(false);
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const importCsv = useMutation({
-    mutationFn: (args: { deviceId: string; rows: CsvRow[] }) =>
-      api.post<MappingCsvResult>(`${BIOMETRIC_BASE}/mappings/import`, { deviceId: args.deviceId, rows: args.rows }),
-    onSuccess: (res) => {
-      toast.success(`Imported ${res.imported} mapping(s).`);
-      if (res.errors.length > 0) {
-        toast.error(`${res.errors.length} row(s) skipped: ${res.errors[0]}`);
-      }
-      setMappingDialogOpen(false);
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const removeMapping = useMutation({
-    mutationFn: (mapping: MappingDto) =>
-      api.del(`${BIOMETRIC_BASE}/mappings?deviceId=${encodeURIComponent(mapping.deviceId)}&deviceEmployeeCode=${encodeURIComponent(mapping.deviceEmployeeCode)}`),
-    onSuccess: () => {
-      toast.success("Mapping removed. Future punches from that code will be UNMAPPED.");
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const reprocess = useMutation({
-    mutationFn: (event: AttendanceEventDto) => api.post(`${BIOMETRIC_BASE}/events/${event.id}/reprocess`, {}),
-    onSuccess: () => {
-      toast.success("Event reprocessed.");
-      invalidateBiometric();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const createDevice = useCreateBiometricDevice({ onSuccess: () => setDeviceDialogOpen(false) });
+  const testConnection = useTestBiometricConnection();
+  const disableDevice = useDisableBiometricDevice();
+  const createConnector = useCreateBiometricConnector({ onSuccess: () => setConnectorDialogOpen(false) });
+  const mintToken = useMintConnectorToken({ onSuccess: (res) => setShownToken(res) });
+  const revokeConnector = useRevokeBiometricConnector();
+  const saveMapping = useSaveBiometricMapping({ onSuccess: () => setMappingDialogOpen(false) });
+  const importCsv = useImportBiometricMappings({ onSuccess: () => setMappingDialogOpen(false) });
+  const removeMapping = useDeleteBiometricMapping();
+  const reprocess = useReprocessAttendanceEvent();
 
   const dash = dashboard.data;
   const dashUnavailable = dashboard.isLoading || dashboard.isError;
@@ -293,11 +173,11 @@ export function BiometricTab() {
       render: (d) =>
         canManageDevices ? (
           <span className="flex flex-wrap gap-1.5">
-            <Button variant="outline" size="sm" disabled={testConnection.isPending} onClick={() => testConnection.mutate(d)}>
+            <Button variant="outline" size="sm" disabled={testConnection.isPending} onClick={() => testConnection.mutate(d.id)}>
               Test connection
             </Button>
             {d.status !== "DISABLED" && (
-              <Button variant="outline" size="sm" disabled={disableDevice.isPending} onClick={() => disableDevice.mutate(d)}>
+              <Button variant="outline" size="sm" disabled={disableDevice.isPending} onClick={() => disableDevice.mutate(d.id)}>
                 Disable
               </Button>
             )}
@@ -337,12 +217,12 @@ export function BiometricTab() {
       render: (c) =>
         canManageDevices ? (
           <span className="flex flex-wrap gap-1.5">
-            <Button variant="outline" size="sm" disabled={mintToken.isPending || c.status === "REVOKED"} onClick={() => mintToken.mutate({ connector: c, rotate: c.hasToken })}>
+            <Button variant="outline" size="sm" disabled={mintToken.isPending || c.status === "REVOKED"} onClick={() => mintToken.mutate({ connectorId: c.id, rotate: c.hasToken })}>
               <KeyRound className="mr-1 h-3.5 w-3.5" />
               {c.hasToken ? "Rotate token" : "Mint token"}
             </Button>
             {c.status !== "REVOKED" && (
-              <Button variant="outline" size="sm" disabled={revokeConnector.isPending} onClick={() => revokeConnector.mutate(c)}>
+              <Button variant="outline" size="sm" disabled={revokeConnector.isPending} onClick={() => revokeConnector.mutate(c.id)}>
                 Revoke
               </Button>
             )}
@@ -378,7 +258,7 @@ export function BiometricTab() {
         m.validTo ? (
           <span className="text-xs text-muted-foreground">Closed {formatInstant(m.validTo)}</span>
         ) : canManageDevices ? (
-          <Button variant="outline" size="sm" disabled={removeMapping.isPending} onClick={() => removeMapping.mutate(m)}>
+          <Button variant="outline" size="sm" disabled={removeMapping.isPending} onClick={() => removeMapping.mutate({ deviceId: m.deviceId, deviceEmployeeCode: m.deviceEmployeeCode })}>
             Remove
           </Button>
         ) : (
@@ -412,7 +292,7 @@ export function BiometricTab() {
       header: "Actions",
       render: (e) =>
         canManageDevices ? (
-          <Button variant="outline" size="sm" disabled={reprocess.isPending} onClick={() => reprocess.mutate(e)}>
+          <Button variant="outline" size="sm" disabled={reprocess.isPending} onClick={() => reprocess.mutate(e.id)}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" /> Reprocess
           </Button>
         ) : (
@@ -573,7 +453,19 @@ export function BiometricTab() {
         connectors={connectorRows}
         modelsUnavailable={models.isError}
         loading={createDevice.isPending}
-        onSave={(form) => createDevice.mutate(form)}
+        onSave={(form) =>
+          createDevice.mutate({
+            modelId: form.modelId,
+            serialNumber: form.serialNumber.trim(),
+            label: form.label.trim() || null,
+            locationLabel: form.locationLabel.trim() || null,
+            ipAddress: form.ipAddress.trim() || null,
+            port: form.port ? Number(form.port) : null,
+            connectorId: form.connectorId || null,
+            punchPolicy: form.punchPolicy,
+            autoMapByEmployeeCode: form.autoMapByEmployeeCode,
+          })
+        }
       />
 
       <BiometricMappingDialog
@@ -583,7 +475,14 @@ export function BiometricTab() {
         employees={employeeRows.map((e) => ({ id: e.id, name: e.name, code: e.employeeCode }))}
         employeesUnavailable={employees.isError}
         loading={actionBusy}
-        onSave={(form) => saveMapping.mutate(form)}
+        onSave={(form) =>
+          saveMapping.mutate({
+            deviceId: form.deviceId,
+            deviceEmployeeCode: form.deviceEmployeeCode.trim(),
+            employeeId: form.employeeId,
+            note: form.note.trim() || null,
+          })
+        }
         onImportCsv={(deviceId, rows) => importCsv.mutate({ deviceId, rows })}
       />
 

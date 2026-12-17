@@ -6,6 +6,7 @@
 // + plan entitlement.
 import {
   CalendarPlus,
+  House,
   Megaphone,
   UserPlus,
   UserRoundPlus,
@@ -64,6 +65,14 @@ const QUICK_ACTIONS: QuickAction[] = [
     // module entitlement, or users without leave access get a dead action.
     perm: "leave:request",
     feature: "leave",
+  },
+  {
+    label: "Request WFH",
+    description: "Ask to work from home",
+    to: "/app/attendance?tab=wfh&action=new",
+    icon: House,
+    perm: "attendance:request_wfh",
+    feature: "attendance",
   },
 ];
 

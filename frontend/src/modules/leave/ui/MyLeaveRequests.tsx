@@ -5,16 +5,18 @@
 // caller's own requests with cancel-while-pending.
 
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, X } from "lucide-react";
 import { navigate, useRoute } from "@/components/layout/router.client";
 import { buildQueryString } from "@/shared/utils/use-url-state.client";
-import { api } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 import { fmtDate } from "@/shared/utils/format";
-import type { LeaveBalanceRow } from "@/modules/leave/types";
+import { leaveKeys } from "@/modules/leave/services/leave-keys";
+import {
+  useCancelLeaveRequest,
+  useLeaveBalances,
+  useMyLeaveRequests,
+} from "@/modules/leave/services/leave-queries";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -31,11 +33,6 @@ import { LeaveTypeChip } from "./LeaveTypeChip";
 import { leaveColor } from "./leave-colors";
 import { formatLeaveDays, leaveDaysLabel } from "./leave-format";
 import { ApplyLeaveDialog } from "./ApplyLeaveDialog";
-
-interface BalancesResponse {
-  rows: LeaveBalanceRow[];
-  year: number;
-}
 
 const EMPTY_LEAVE_ROWS: LeaveRequestDTO[] = [];
 const leaveRowKey = (r: LeaveRequestDTO) => r.id;
@@ -63,25 +60,10 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
     [actionParam, route.path, route.query],
   );
 
-  const { data: balances, isLoading: balancesLoading, isError: balancesIsError, error: balancesError, refetch: refetchBalances } = useQuery({
-    queryKey: ["leave", "balances"],
-    queryFn: () => api.get<BalancesResponse>("/api/v1/tenant/leave/balances"),
-  });
+  const { data: balances, isLoading: balancesLoading, isError: balancesIsError, error: balancesError, refetch: refetchBalances } = useLeaveBalances();
+  const { data: requests, isLoading: requestsLoading, isError: requestsError, refetch: refetchRequests } = useMyLeaveRequests();
 
-  const { data: requests, isLoading: requestsLoading, isError: requestsError, refetch: refetchRequests } = useQuery({
-    queryKey: ["leave", "requests", "mine"],
-    queryFn: () => api.get<ListResponse<LeaveRequestDTO>>("/api/v1/tenant/leave/requests?scope=mine&pageSize=50"),
-  });
-
-  const cancel = useMutation({
-    mutationFn: (id: string) => api.patch(`/api/v1/tenant/leave/requests/${id}`, { action: "cancel" }),
-    onSuccess: () => {
-      toast.success("Leave request cancelled — pending days released.");
-      setCancelling(null);
-      qc.invalidateQueries({ queryKey: ["leave"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const cancel = useCancelLeaveRequest({ onSuccess: () => setCancelling(null) });
 
   const balanceRows = (balances?.rows ?? []).filter((b, i, arr) => arr.findIndex((x) => x.leaveTypeId === b.leaveTypeId) === i);
 
@@ -230,7 +212,7 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
         onOpenChange={handleApplyOpenChange}
         onApplied={() => {
           handleApplyOpenChange(false);
-          qc.invalidateQueries({ queryKey: ["leave"] });
+          qc.invalidateQueries({ queryKey: leaveKeys.all });
         }}
       />
 

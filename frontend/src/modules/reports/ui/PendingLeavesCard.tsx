@@ -2,15 +2,14 @@
 
 // Dashboard — pending leave requests card, split from DashboardPage.tsx.
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
-import { api } from "@/shared/middleware/client-api.client";
+import { useReviewLeaveRequest } from "@/modules/leave/services/leave-queries";
 import { fmtDate } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
@@ -20,15 +19,13 @@ const MAX_VISIBLE = 6;
 export function PendingLeavesCard({ requests, canApprove, canViewLeave }: { requests: LeaveRequestDTO[]; canApprove: boolean; canViewLeave: boolean }) {
   const qc = useQueryClient();
   const [rejectTarget, setRejectTarget] = useState<LeaveRequestDTO | null>(null);
-  const mutation = useMutation({
-    mutationFn: (vars: { id: string; action: "approve" | "reject" }) =>
-      api.patch(`/api/v1/tenant/leave/requests/${vars.id}`, { action: vars.action }),
-    onSuccess: (_res, vars) => {
-      toast.success(vars.action === "approve" ? "Leave request approved" : "Leave request rejected");
+  // Shared leave mutation: same endpoint, toast copy and `leaveKeys.all`
+  // invalidation as the Leave approvals tab, so this card and the queue
+  // never show divergent state after a decision.
+  const mutation = useReviewLeaveRequest({
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["tenant", "overview"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "leave"] });
     },
-    onError: (err: Error) => toast.error(err.message),
   });
 
   const range = (r: LeaveRequestDTO) =>

@@ -28,8 +28,6 @@
 // `GET /fbp-proofs/me` (see FbpProofs.tsx header).
 
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
@@ -42,16 +40,20 @@ import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { currentFinancialYear } from "@/modules/payroll/calculators/financial-year";
 import type { EmployeeFbpAllocationDTO, FbpPlanComponentDTO } from "@/modules/payroll/types";
+import { fbpAmountWarning } from "@/modules/payroll/ui/fbp-helpers";
 import {
-  FBP_PLANS_QUERY_KEY, fbpAmountWarning, loadFbpPlans, normalizeFbpList,
-} from "@/modules/payroll/ui/fbp-helpers";
-import {
-  ESS_FBP_PROOFS_QUERY_KEY, FBP_PROOF_ME_LIST_PATH, FBP_PROOF_SUBMIT_PATH, FBP_PROOFS_LIVE,
-  FbpProofStatusBadge, isReimbursementHead, normalizeFbpProofList, readAllocationProof,
+  FBP_PROOFS_LIVE, FbpProofStatusBadge, isReimbursementHead, readAllocationProof,
 } from "@/modules/payroll/ui/fbp-proofs-shared";
 import type { FbpProofDTO } from "@/modules/payroll/types";
+import {
+  useEssFbpAllocations,
+  useEssFbpPlans,
+  useEssFbpProofs,
+  useSaveEssFbpAllocation,
+  useSubmitEssFbpProof,
+} from "@/modules/employees/services/employee-ess-queries";
 import { useEssFbpCatalog } from "./useFbpCatalog";
-import { ApiClientError, api } from "@/shared/middleware/client-api.client";
+import { ApiClientError } from "@/shared/middleware/client-api.client";
 import { inr } from "@/shared/utils/format";
 
 interface EssFbpHead {
@@ -86,7 +88,6 @@ function headFromCatalog(
 }
 
 export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: string | null; employeeIdKnown?: boolean }) {
-  const qc = useQueryClient();
   const permissions = usePermissions();
   const canReadPlans = hasPerm(permissions, "payroll:read_all");
   const financialYear = currentFinancialYear();
@@ -94,31 +95,13 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
   const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
   const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
 
-  const allocationsQ = useQuery({
-    queryKey: ["ess", "fbp-allocations", financialYear],
-    queryFn: async () =>
-      normalizeFbpList<EmployeeFbpAllocationDTO>(
-        await api.get<unknown>(
-          `/api/v1/tenant/payroll/fbp-allocations/me?financialYear=${encodeURIComponent(financialYear)}`,
-        ),
-      ),
-    enabled: !!employeeId,
-  });
+  const allocationsQ = useEssFbpAllocations(financialYear, { enabled: !!employeeId });
   const allocations = useMemo(() => allocationsQ.data ?? [], [allocationsQ.data]);
 
   // F11: own proof rows (status source per head) from the landed T1
   // `GET /fbp-proofs/me?financialYear=`; allocation-carried proof
   // fields / reimbursement category remain as fallbacks.
-  const proofsQ = useQuery({
-    queryKey: [...ESS_FBP_PROOFS_QUERY_KEY, financialYear],
-    queryFn: async () =>
-      normalizeFbpProofList(
-        await api.get<unknown>(
-          `${FBP_PROOF_ME_LIST_PATH}?financialYear=${encodeURIComponent(financialYear)}`,
-        ),
-      ),
-    enabled: FBP_PROOFS_LIVE && !!employeeId,
-  });
+  const proofsQ = useEssFbpProofs(financialYear, { enabled: FBP_PROOFS_LIVE && !!employeeId });
   const listedProofByComponent = useMemo(() => {
     const map = new Map<string, FbpProofDTO>();
     for (const p of proofsQ.data ?? []) {
@@ -144,11 +127,7 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
   // Optional catalog: only fetched for users who already hold
   // payroll:read_all (the endpoint 403s otherwise). Its failure never blocks
   // the card — plan options then come from the employee's own rows alone.
-  const plansQ = useQuery({
-    queryKey: FBP_PLANS_QUERY_KEY,
-    queryFn: loadFbpPlans,
-    enabled: canReadPlans && !!employeeId,
-  });
+  const plansQ = useEssFbpPlans({ enabled: canReadPlans && !!employeeId });
 
   // F14: session-scoped catalog (U1) — fetched for every ESS user, not
   // gated on payroll:read_all. Optional enrichment ONLY: a failed fetch
@@ -357,9 +336,6 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
                 listedProofByComponent={listedProofByComponent}
                 proofsUnavailable={proofsQ.isError}
                 onDirtyChange={setHasUnsavedEdits}
-                onSaved={() => {
-                  void qc.invalidateQueries({ queryKey: ["ess", "fbp-allocations"] });
-                }}
               />
             )}
           </>
@@ -392,7 +368,6 @@ function FbpHeadsEditor({
   listedProofByComponent,
   proofsUnavailable = false,
   onDirtyChange,
-  onSaved,
 }: {
   planId: string;
   financialYear: string;
@@ -401,7 +376,6 @@ function FbpHeadsEditor({
   listedProofByComponent: Map<string, FbpProofDTO>;
   proofsUnavailable?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
-  onSaved: () => void;
 }) {
   // Seeded from the saved rows; the parent remounts this editor (key change)
   // after a save so the inputs re-seed from the server truth.
@@ -429,21 +403,8 @@ function FbpHeadsEditor({
     onDirtyChange?.(computeDirty(next));
   }
 
-  const saveMutation = useMutation({
-    mutationFn: ({ componentId, monthlyAmount }: { componentId: string; monthlyAmount: number }) =>
-      api.post("/api/v1/tenant/payroll/fbp-allocations/me", {
-        planId,
-        componentId,
-        monthlyAmount,
-        financialYear,
-      }),
-    onSuccess: (_data, vars) => {
-      toast.success("FBP choice saved.");
-      onDirtyChange?.(computeDirty(amounts, vars.componentId));
-      onSaved();
-    },
-    // Server 400s (over limit, restrict-override, inactive plan) verbatim.
-    onError: (e: Error) => toast.error(e.message),
+  const saveMutation = useSaveEssFbpAllocation({
+    onSuccess: (vars) => onDirtyChange?.(computeDirty(amounts, vars.componentId)),
   });
 
   const totalEffective = heads.reduce((sum, h) => {
@@ -534,7 +495,7 @@ function FbpHeadsEditor({
               size="sm"
               aria-label={`Save ${head.label}`}
               disabled={!canSave}
-              onClick={() => saveMutation.mutate({ componentId: head.componentId, monthlyAmount: num })}
+              onClick={() => saveMutation.mutate({ planId, componentId: head.componentId, monthlyAmount: num, financialYear })}
             >
               {savingThis ? "Saving…" : "Save"}
             </Button>
@@ -594,7 +555,6 @@ function EssFbpProofRow({
   financialYear: string;
   enteredAmount: number | null;
 }) {
-  const qc = useQueryClient();
   const allocInfo = allocation ? readAllocationProof(allocation) : null;
   // Own-proofs list (when live) wins over allocation-carried fields.
   const info = listedProof
@@ -619,21 +579,7 @@ function EssFbpProofRow({
       ? `Exceeds your allocated ${inr(allocated)}/month for ${headLabel} — payroll may cap approval at the allocation.`
       : null;
 
-  const submitMutation = useMutation({
-    mutationFn: (claimedAmount: number) =>
-      api.post(FBP_PROOF_SUBMIT_PATH, {
-        planId,
-        componentId,
-        financialYear,
-        claimedAmount,
-      }),
-    onSuccess: () => {
-      toast.success(status === "REJECTED" ? "Proof resubmitted." : "Proof submitted for review.");
-      void qc.invalidateQueries({ queryKey: ESS_FBP_PROOFS_QUERY_KEY });
-      void qc.invalidateQueries({ queryKey: ["ess", "fbp-allocations"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  const submitMutation = useSubmitEssFbpProof();
 
   const submitting = submitMutation.isPending;
   const canSubmit = FBP_PROOFS_LIVE && claimedValid && !submitting;
@@ -699,7 +645,15 @@ function EssFbpProofRow({
           <Button
             size="sm"
             disabled={!canSubmit}
-            onClick={() => submitMutation.mutate(claimed)}
+            onClick={() =>
+              submitMutation.mutate({
+                planId,
+                componentId,
+                financialYear,
+                claimedAmount: claimed,
+                resubmit: status === "REJECTED",
+              })
+            }
           >
             {submitting ? "Submitting…" : rejected ? "Resubmit proof" : "Submit proof"}
           </Button>
