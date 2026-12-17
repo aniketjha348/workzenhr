@@ -30,6 +30,7 @@ import { Segmented } from "@/components/shared/SegmentedTabs";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { useOrgChart } from "@/modules/employees/services/employee-queries";
 import { navigate } from "@/components/layout/router.client";
+import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { cn } from "@/shared/utils/cn";
 import { CardSkeletonGrid } from "./organization-bits";
 import type { ChartNode } from "./organization-types";
@@ -70,6 +71,11 @@ function matchesQuery(node: ChartNode, query: string): boolean {
 
 export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean }) {
   const chart = useOrgChart();
+  // Deep link from an employee record: /app/organization?tab=chart&employee=<id>
+  // seeds the search with that person's code so the chart opens on their
+  // reporting line. Seeded once; the visitor can search or clear freely after.
+  const [focusParam] = useUrlString("employee", "");
+  const [seededFocusId, setSeededFocusId] = useState<string | null>(null);
   const refetchChart = chart.refetch;
   const handleRetry = useCallback(() => {
     void refetchChart();
@@ -110,6 +116,14 @@ export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean })
     for (const list of kids.values()) list.sort(byName);
     return { roots: topLevel, childrenMap: kids, byId };
   }, [nodes]);
+
+  // Render-phase seed guarded by the focused id (same pattern as dialog
+  // re-seed): only fills an empty search so it never overwrites typing.
+  const focusNode = focusParam ? byId.get(focusParam) ?? null : null;
+  if (focusNode && seededFocusId !== focusNode.id) {
+    setSeededFocusId(focusNode.id);
+    setQuery((current) => (current.trim() ? current : focusNode.employeeCode || focusNode.name));
+  }
 
   const trimmedQuery = query.trim();
   const searchActive = trimmedQuery.length > 0;

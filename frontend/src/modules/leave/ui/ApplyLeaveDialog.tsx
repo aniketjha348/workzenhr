@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CircleAlert } from "lucide-react";
 import { ColorDot } from "@/components/shared/ColorDot";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { FormDialog } from "@/components/shared/FormDialog";
@@ -14,6 +15,7 @@ import { countWorkingDays } from "@/modules/leave/ui/leave-working-days";
 import { formatLeaveDays, leaveDaysLabel } from "./leave-format";
 import { leaveColor } from "./leave-colors";
 import {
+  useLeaveBalances,
   useLeaveHolidays,
   useLeaveTypes,
   useSubmitLeaveRequest,
@@ -38,6 +40,9 @@ export function ApplyLeaveDialog({
   const [halfDay, setHalfDay] = useState(false);
 
   const { data: types, isLoading: typesLoading, isError: typesIsError, error: typesError, refetch: refetchTypes } = useLeaveTypes({ enabled: open });
+  // Cached alongside My Leave's balance cards; the server stays authoritative
+  // on submit — this is context so a request is not written blind.
+  const { data: balances } = useLeaveBalances();
 
   // Reset on open (guarded render-phase re-seed).
   const seedKey = open ? "open" : null;
@@ -81,6 +86,11 @@ export function ApplyLeaveDialog({
   const mutation = useSubmitLeaveRequest({ onSuccess: onApplied });
 
   const typeRows = types?.rows ?? [];
+  const balanceRows = balances?.rows ?? [];
+  const selectedType = typeRows.find((t) => t.id === typeId) ?? null;
+  const selectedBalance = balanceRows.find((b) => b.leaveTypeId === typeId) ?? null;
+  const overBalance =
+    !!selectedBalance && effectiveDays > 0 && effectiveDays > Number(selectedBalance.available);
   const valid = !!typeId && !!start && !!effectiveEnd && start <= effectiveEnd && reason.trim().length >= 3 && effectiveDays > 0;
 
   function submit() {
@@ -122,15 +132,21 @@ export function ApplyLeaveDialog({
                 <SelectValue placeholder="Pick a type" />
               </SelectTrigger>
               <SelectContent>
-                {typeRows.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <span className="inline-flex items-center gap-2">
-                      <ColorDot color={leaveColor(t.colorKey)} />
-                      {t.name}
-                      <span className="text-xs text-muted-foreground">{t.annualQuota}d/yr</span>
-                    </span>
-                  </SelectItem>
-                ))}
+                {typeRows.map((t) => {
+                  const row = balanceRows.find((b) => b.leaveTypeId === t.id);
+                  return (
+                    <SelectItem key={t.id} value={t.id}>
+                      <span className="inline-flex items-center gap-2">
+                        <ColorDot color={leaveColor(t.colorKey)} />
+                        {t.name}
+                        <span className="text-xs text-muted-foreground">
+                          {t.annualQuota}d/yr
+                          {row ? ` · ${formatLeaveDays(row.available)} available` : ""}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
             {typesLoading ? (
@@ -140,6 +156,21 @@ export function ApplyLeaveDialog({
             ) : typeRows.length === 0 ? (
               <p className="text-xs text-muted-foreground">No leave types are available yet — ask your admin to configure one.</p>
             ) : null}
+            {selectedType && balances && selectedBalance && (
+              <p className="text-xs text-muted-foreground">
+                Available balance:{" "}
+                <span className="font-medium tabular-nums text-foreground">
+                  {formatLeaveDays(selectedBalance.available)}
+                </span>{" "}
+                of {formatLeaveDays(selectedBalance.entitled)} days
+                {Number(selectedBalance.pending) > 0
+                  ? ` · ${formatLeaveDays(selectedBalance.pending)} pending approval`
+                  : ""}
+              </p>
+            )}
+            {selectedType && balances && !selectedBalance && (
+              <p className="text-xs text-muted-foreground">No leave balance is allocated for this type yet.</p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -189,6 +220,18 @@ export function ApplyLeaveDialog({
                   {halfDay ? " — pick a working day." : " — pick a range with working days."}
                 </span>
               )}
+            </p>
+          )}
+          {overBalance && selectedBalance && (
+            <p
+              role="status"
+              className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning-foreground"
+            >
+              <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                This request is {leaveDaysLabel(effectiveDays)} but only{" "}
+                {leaveDaysLabel(selectedBalance.available)} available. It may be rejected or leave a negative balance.
+              </span>
             </p>
           )}
           <div className="space-y-1.5">

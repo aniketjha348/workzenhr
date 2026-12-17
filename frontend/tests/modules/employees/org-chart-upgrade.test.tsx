@@ -154,6 +154,23 @@ describe("OrgChartSection — layouts and directory", () => {
   });
 });
 
+describe("OrgChartSection — deep link", () => {
+  test("?employee=<id> opens the chart on that person's reporting line", async () => {
+    mockChart();
+    window.history.replaceState(null, "", "/app/organization?tab=chart&employee=e3");
+    restores.push(() => window.history.replaceState(null, "", "/"));
+
+    render(<OrgChartSection canOpenProfile={false} />, { wrapper: makeWrapper() });
+    await screen.findByText("Alan Turing");
+
+    const search = screen.getByRole("searchbox", { name: "Search people" }) as HTMLInputElement;
+    expect(search.value).toBe("E003");
+    expect(screen.getByText("1 of 4 employees match")).not.toBeNull();
+    expect(screen.getByText("Grace Hopper")).not.toBeNull();
+    expect(screen.queryByText("Katherine Johnson")).toBeNull();
+  });
+});
+
 describe("OrgChartSection — details", () => {
   test("every person has a details trigger and the popover shows manager and direct reports", async () => {
     mockChart();

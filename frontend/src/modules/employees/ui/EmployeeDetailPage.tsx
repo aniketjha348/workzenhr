@@ -2,7 +2,7 @@
 
 // Employee detail — profile, job & salary, documents and history timeline.
 import { useCallback, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, Network } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -147,6 +147,14 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
               {employee.workLocation && (
                 <MetaChip><MapPin className="mr-1 h-3 w-3" />{employee.workLocation}</MetaChip>
               )}
+              <button
+                type="button"
+                onClick={() => navigate(`/app/organization?tab=chart&employee=${employee.id}`)}
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Network className="h-3 w-3" aria-hidden="true" />
+                View in org chart
+              </button>
             </div>
             <p className="text-sm text-muted-foreground">
               {manager ? (
