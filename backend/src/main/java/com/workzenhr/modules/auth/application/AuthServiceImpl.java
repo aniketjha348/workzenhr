@@ -547,8 +547,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public MfaSetupResponse mfaSetup() {
-        return mfaEnrollmentService.mfaSetup();
+    public MfaSetupResponse mfaSetup(MfaSetupRequest request) {
+        return mfaEnrollmentService.mfaSetup(request);
     }
 
     @Override
