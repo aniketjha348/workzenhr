@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to WorkZenHR. Releases are anchored to git tags /
+GitHub Releases created by the deploy workflow (`deploy-<image tag>`), so
+this file summarizes intent while the releases record exactly what shipped.
+
+## Unreleased
+
+- Self-service forgot/reset password flow (tenant + platform console),
+  single-use hashed tokens, session revocation on reset (#32)
+- My Account page: profile, sign-in security, per-user theme preference,
+  notification preferences (#49)
+- Audit batch: auth rate limiting for verify-email/slug-check/workspace,
+  stale javadoc + mojibake repair, biometric connector ignores (#22 #25 #29)
+- Deploy hardening: one deploy implementation for CI and manual runs,
+  release tagging, web container health check (#26 #27 #28)
+- Repo identity: CHANGELOG, LICENSE (proprietary), aligned 0.2.1 versions,
+  refreshed README/DIRECTORY_TREE (#24 #28)
+
+## 0.2.1 - 2026-12-16
+
+- SEO/technical search fixes on the marketing site (#31)
+- UX/accessibility/security batch: skip links, focus management, legal
+  pages, contrast fixes (#30 #33 #35 #38 #39 #40 #44 #46 #50)
+- Payroll IA regrouped into 4 top-level areas with nested tabs (#36)
+- Chart accessibility: labelled figures + data fallbacks (#37)
+- Offline/flaky-network resilience: connectivity store, online-aware
+  queries, transient-only retries (#34)

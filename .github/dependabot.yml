@@ -1,0 +1,48 @@
+version: 2
+# Dependency update PRs (#19). Findings from .github/workflows/security.yml
+# are reported, never auto-applied - these PRs are the human merge path.
+updates:
+  - package-ecosystem: "maven"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    groups:
+      backend-dependencies:
+        patterns: ["*"]
+
+  # Text bun.lock (bun >= 1.1.39). Version updates are supported; GitHub's
+  # dependency graph still does not read bun.lock, so `bun audit` in
+  # security.yml remains the authoritative advisory check.
+  - package-ecosystem: "bun"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    groups:
+      frontend-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]

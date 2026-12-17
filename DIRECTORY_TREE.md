@@ -1,84 +1,102 @@
-# WorkZenHR — Enterprise Directory Tree
+# WorkZenHR — Directory Tree
 
-Last reorganized: 2026-12-09 (Wave C docs + Wave D integration, backend renest DONE — 677 tests green).
+Last verified: 2026-12-17 against `main`. The tree below lists the directories
+that matter; generated/ignored trees (`.next/`, `node_modules/`, `target/`,
+`artifacts/`, `.superpowers/`, `.agents/`) are omitted.
 
 ```
 workzenhr/
 │
 ├── README.md                  ← project overview, how to run
 ├── DIRECTORY_TREE.md          ← this file (map of the repo)
+├── CHANGELOG.md               ← release history (releases are tagged by the deploy workflow)
+├── LICENSE                    ← proprietary (all rights reserved; owner may relicense)
 ├── .env.example               ← placeholders only ([CONSUMED]/[PLANNED])
 ├── .gitignore
-├── .github/workflows/ci.yml   ← CI: frontend typecheck+build, backend mvn test (Java 25)
+├── .github/
+│   └── workflows/             ← ci.yml (tests) · deploy.yml (ECS) · security.yml (weekly scans)
 │
-├── frontend/                  ← Next.js 16 + React 19 + Tailwind 4 (UI only)
+├── frontend/                  ← Next.js 16 + React 19 + Tailwind 4 (the whole UI)
 │   ├── Dockerfile
 │   ├── package.json / bun.lock
 │   ├── next.config.ts / tsconfig.json / postcss / eslint / components.json
 │   ├── public/
+│   ├── docs/                  ← ENTERPRISE_UI_REFERENCE (design + deferred-work record)
+│   ├── tests/                 ← bun test suites (components, hooks, module characterization)
 │   └── src/
-│       ├── app/               ← pages, layout, marketing (no api/ — backend hai)
-│       ├── components/        ← ui/ (shadcn primitives) · shared/ · layout/
-│       ├── config/            ← app.ts only (env.ts backend side hai)
-│       ├── shared/            ← constants · permissions · types · utils · tenant · middleware(client)
-│       └── modules/           ← 20 modules, har ek me sirf ui/
-│           ├── employees/ui/ payroll/ui/ attendance/ui/ leave/ui/
-│           ├── auth/ui/ billing/ui/ approvals/ui/ assets/ui/
-│           ├── communications/ui/ documents/ui/ expenses/ui/ lifecycle/ui/
-│           ├── marketing/ui/ notifications/ui/ performance/ui/
-│           ├── platform-admin/ui/ recruitment/ui/ reports/ui/
-│           ├── settings/ui/ tenant-workspace/ui/
-│           └── payroll/calculators/ (pure TS math UI bhi use karta hai)
+│       ├── app/               ← the single app route (/), /spa shell, marketing + legal pages
+│       ├── components/        ← ui/ (primitives) · shared/ · layout/ (router, AppRoot) · dashboard/
+│       ├── config/            ← app.ts (identity + canonical site URL)
+│       ├── hooks/
+│       ├── lib/               ← ai/, widgets/ (registry + role layouts), theming, export
+│       ├── shared/            ← constants · permissions · types · utils · tenant (host topology) · middleware (API client)
+│       ├── styles/
+│       └── modules/           ← 20 feature modules (ui/ + services/ + types)
+│           ├── auth/ui/ · employees/ui/ · payroll/ui/ · attendance/ui/ · leave/ui/
+│           ├── approvals/ui/ · assets/ui/ · billing/ui/ · communications/ui/ · documents/ui/
+│           ├── expenses/ui/ · lifecycle/ui/ · marketing/ui/ · notifications/ui/ ·
+│           ├── performance/ui/ · platform-admin/ui/ · recruitment/ui/ · reports/ui/
+│           └── settings/ui/ · tenant-workspace/ui/ (shell, account, command palette)
 │
 ├── backend/                   ← Java 25 + Spring Boot 3.5.16, modular monolith
 │   ├── pom.xml · mvnw / mvnw.cmd · .mvn/wrapper/ · Dockerfile
-│   └── src/main/java/com/workzenhr/
-│       ├── WorkzenhrApplication.java
-│       ├── common/            ← shared kernel: ApiResponse, error codes, handler
-│       ├── modules/           ← 20 business modules, har ek self-contained, 4 layers:
+│   └── src/
+│       ├── main/java/com/workzenhr/
+│       │   ├── WorkzenhrApplication.java
+│       │   ├── common/        ← shared kernel: ApiResponse, error codes, handler
+│       │   ├── modules/       ← 20 business modules, each self-contained:
 │       │   │                    api/ → application/ → domain/ → infrastructure/
-│       │   │                    (payroll me calculators/ bhi)
-│       │   ├── auth/          ← FOUNDATION module: login/session/identity (BCrypt + DB sessions)
-│       │   ├── employees/ payroll/ attendance/ leave/ recruitment/
-│       │   ├── approvals/ assets/ billing/ communications/ documents/
-│       │   ├── expenses/ lifecycle/ marketing/ notifications/ performance/
-│       │   └── platformadmin/ reports/ settings/ tenantworkspace/
-│       └── platform/          ← FOUNDATION packages
-│           ├── tenant/        ← hostname → tenant resolution, context, filter
-│           ├── infrastructure/← db/redis/queue/email/storage adapters (target)
-│           └── worker/        ← background jobs (daily-ops)
-│       └── src/main/resources/application.yml
-│       └── src/test/java/com/workzenhr/
+│       │   │   ├── auth/      ← FOUNDATION: login/session/identity (BCrypt, DB sessions,
+│       │   │   │                MFA/TOTP, password reset, per-user preferences)
+│       │   │   ├── employees/ payroll/ attendance/ leave/ recruitment/
+│       │   │   ├── approvals/ assets/ billing/ communications/ documents/
+│       │   │   ├── expenses/ lifecycle/ marketing/ notifications/ performance/
+│       │   │   └── platformadmin/ reports/ settings/ tenantworkspace/
+│       │   └── platform/      ← FOUNDATION packages
+│       │       ├── tenant/    ← hostname → tenant resolution, context, filters, ports
+│       │       ├── infrastructure/ ← mail (SMTP + log-only), web adapters
+│       │       └── worker/    ← background jobs (daily-ops)
+│       ├── main/resources/
+│       │   ├── application.yml / application-prod.yml   ← prod has no silent secret defaults
+│       │   └── db/migration/   ← Flyway V1..V50
+│       └── test/java/com/workzenhr/
 │           ├── architecture/  ← ModularArchitectureTest (boundary guard)
+│           ├── integration/ · security/   ← Postgres-backed flow/isolation suites
 │           └── <module>/      ← unit tests per module
 │
-├── deploy/                    ← Docker + reverse proxy
-│   ├── docker-compose.yml     ← frontend + backend + postgres + redis + caddy
-│   └── Caddyfile              ← /api/* → backend:8080, baaki → frontend:3000
+├── infra/                     ← runtime + cloud infrastructure
+│   ├── docker/                ← docker-compose.yml (frontend+backend+postgres+redis+caddy) · Caddyfile
+│   ├── ecs/                   ← task-definition snapshots (reference; AWS is authoritative) + refresh script
+│   ├── iam/                   ← github-deploy-policy.json
+│   └── terraform/             ← placeholder until resources are codified
 │
-└── docs/                      ← saari documentation, grouped by concern
-    ├── TASKS.md               ← live tracker (status + evidence) — yahin se shuru karo
-    ├── MASTER_PROMPT.md       ← reusable master prompt + example directory tree (naye agent session ke liye)
+├── deploy/
+│   └── deploy-ecs.sh          ← THE production deploy (CI calls it; manual runs use it too)
+│
+├── tools/
+│   └── biometric-connector/    ← on-prem punch bridge (python) + installers
+│
+└── docs/                      ← grouped documentation
+    ├── MASTER_PROMPT.md       ← reusable master prompt for new agent sessions
     ├── architecture/          ← ARCHITECTURE · BACKEND_ARCHITECTURE · DATABASE_DESIGN · MULTI_TENANCY
     ├── product/               ← PRD · IMPLEMENTATION_ROADMAP
     ├── engineering/           ← SECURITY · API_SPECIFICATION · DEPLOYMENT · INTEGRATIONS
     ├── domain/                ← PAYROLL_ENGINE · HR_WORKFLOWS · UI_DESIGN_SYSTEM
-    ├── reports/               ← INTEGRATION_REPORT (Wave B) · WAVE_D/E (impl + schema) · WAVE_F (first boot) · WAVE_G (startup blockers) · MIGRATION (TS→Java mapping)
-    ├── modules/               ← 20 per-module port specs (docs/modules/<module>.md)
-    └── superpowers/           ← specs/ (design) · plans/ (implementation plans)
+    ├── modules/               ← per-module port specs (docs/modules/<module>.md)
+    ├── reports/               · ux-flow/ · ux-paths/ · biometric/
+    └── superpowers/           ← specs/ (design) · plans/ (implementation plans) · sdd/
 ```
 
 ## Rules (enterprise conventions)
 
-1. **Frontend = sirf UI.** `frontend/src` me backend code (services/repositories/api/infrastructure) kabhi nahi aayega.
-2. **Backend = modular monolith.** Har module apne `api/application/domain/infrastructure` layers ke andar; dusre business module ko import karna ArchUnit test fail karta hai. Sirf foundation (`common`, `modules.auth`, `platform.*`) shared hai.
-3. **Deploy alag.** Docker/Caddy sirf `deploy/` me; app code ke saath config nahi ghulega.
-4. **Docs grouped.** Naya doc sahi folder me jayega (architecture/product/engineering/domain/reports/modules); tracker hamesha `docs/TASKS.md`.
-5. **Secrets kabhi repo me nahi.** Sirf `.env.example` placeholders; asal values environment se.
+1. **Frontend = UI only.** No backend code (services/repositories/api/infrastructure) under `frontend/src`.
+2. **Backend = modular monolith.** Each module stays inside its own
+   `api/application/domain/infrastructure` layers; importing another business
+   module fails the ArchUnit test. Only foundation (`common`, `modules.auth`,
+   `platform.*`) is shared.
+3. **Deployment is separate.** Infra config lives in `infra/`; deploy entrypoints in `deploy/`.
+4. **Docs are grouped.** New docs go to the right folder; `docs/TASKS.md` tracks status.
+5. **Secrets never enter the repo.** Only `.env.example` placeholders; real values come from the environment.
 
-## Renesting (DONE 2026-12-09, Wave D integration)
-
-Backend packages enterprise layout me hain — `com.workzenhr.modules.<module>` (20 modules)
-aur `com.workzenhr.platform.{tenant,infrastructure,worker}`. Mechanical rename script se hua
-(1106 files), ArchUnit test update hua, aur full `mvn test` **677 tests BUILD SUCCESS** se verify hua.
-Baad me kisi module ko microservice banane par sirf uska `modules/<name>/` folder uthana hai.
+To split a module into its own microservice later, lift just its
+`modules/<name>/` folder.

@@ -1,83 +1,77 @@
 # WorkZenHR
 
-`D:\hrms` (Next.js monolith) se nayi physical structure me split. Pehla step:
-**sirf frontend code** laya gaya hai; backend naya Spring Boot hoga.
+Multi-tenant HRMS for Indian companies: employee records, attendance, leave,
+payroll (PF/ESI/PT/TDS), recruitment, performance, documents and a platform
+console - one Next.js frontend plus a Spring Boot modular-monolith backend.
+
+Production runs on AWS ECS (`workzenhr.in`, tenant workspaces on
+`{slug}.workzenhr.in`, the operator console on `platform.workzenhr.in`).
+
+## Layout
 
 ```
-frontend/   Next.js frontend — D:\hrms\src se sirf UI wala hissa (closure copy)
-  src/app/        pages, layout, marketing site (app/api NAHI — wo backend tha)
-  src/components/ shared UI (button, dialog, table, sidebar…)
-  src/modules/*/ui/  har module ke pages/forms/tables
-  src/shared/     dono ke common bits jo UI import karta hai (utils, permissions, types…)
-  src/config/     sirf app.ts (env.ts backend hai, nahi aaya)
-  public/, package.json, next.config.ts, tsconfig.json …
-
-backend/    Spring Boot modular monolith (Java 25 + Boot 3.5.16) — 20 modules, contracts + zyada tar impls ready
-  pom.xml · mvnw.cmd
+frontend/   Next.js 16 + React 19 + Tailwind 4 - the whole UI (single SPA shell)
+  src/app/          the one app route (/), /spa shell, server-rendered marketing + legal pages
+  src/components/   shared UI primitives, layout shell, dashboard/table/chart components
+  src/modules/      20 feature modules (ui/ + services/ + types per module)
+  src/shared/       cross-module utils, permissions, tenant host topology, middleware (API client)
+  src/config/       app identity + canonical site URL
+backend/    Java 25 + Spring Boot 3.5.16 modular monolith
   src/main/java/com/workzenhr/
-    common/        shared kernel (ApiResponse, error codes)
-    modules/       auth/ employees/ payroll/ attendance/ leave/ recruitment/
-                   approvals/ assets/ billing/ communications/ documents/ expenses/
-                   lifecycle/ marketing/ notifications/ performance/ platformadmin/
-                   reports/ settings/ tenantworkspace/
-                   (har module: api/ application/ domain/ infrastructure/)
-    platform/      tenant/ (resolutor) · infrastructure/ · worker/
-
-deploy/     docker-compose.yml (frontend + backend + postgres + redis + caddy), Caddyfile (/api/* → backend, baaki → frontend)
-docs/       TASKS tracker, architecture/product/engineering/domain/reports/modules grouped docs
-            (poora map: DIRECTORY_TREE.md)
+    common/         shared kernel (ApiResponse, error codes, exception handler)
+    modules/        20 business modules, each api/ -> application/ -> domain/ -> infrastructure/
+                    (auth is the FOUNDATION module: sessions, identity, MFA, password reset)
+    platform/       tenant/ (host resolution + context) · infrastructure/ (mail, web) · worker/
+  src/main/resources/db/migration/   Flyway schema (V1..V50)
+infra/      docker compose + Caddy (local/staging), ECS task-def snapshots, IAM policy
+deploy/     deploy-ecs.sh - the single production deploy implementation
+tools/      biometric-connector (on-prem punch bridge)
+docs/       architecture, product, engineering, domain, module specs, reports, plans
 ```
 
-## Frontend chalana
+Full map: `DIRECTORY_TREE.md`. Release history: `CHANGELOG.md`.
+
+## Run locally
+
+Frontend (needs Node 20+ / Bun):
 
 ```bash
 cd frontend
-bun install   # ya npm install
-bun run dev   # http://localhost:3000
+bun install && bun run dev     # http://localhost:3000
 ```
 
-Note: frontend ke API calls (`/api/v1/...`) abhi Spring Boot backend par
-jayenge jab wo banega. Abhi ke liye pages ka UI/build verify hota hai;
-data calls ke liye backend (purana Next.js API) hi jawab deta tha —
-wo is repo me nahi laya gaya (sirf frontend code lane ka scope tha).
-
-## Backend (modular skeleton — 20 modules)
-
-Java 25 + Spring Boot 3.5.16. Har module self-contained hai
-(`api → application → domain → infrastructure`), 237 endpoints ke contracts
-ready hain; service implementations agle phase me module-wise aayenge.
-Architecture + boundary rules: `docs/architecture/BACKEND_ARCHITECTURE.md`, integration report:
-`docs/reports/INTEGRATION_REPORT.md`, per-module specs: `docs/modules/`.
+Backend (needs JDK 25, PostgreSQL, Redis):
 
 ```bash
 cd backend
-.\mvnw.cmd test            # compile + module boundary (ArchUnit) test
-# Backend ab boot hota hai (Wave G): `.\mvnw.cmd spring-boot:run` — DB + Redis chahiye.
-# Payroll run computation §3.8H statutory review tak explicitly refused (501) hai — docs/reports/WAVE_G_REPORT.md
-# .\mvnw.cmd spring-boot:run -Dspring-boot.run.arguments=--spring.main.lazy-initialization=true
+.\mvnw.cmd spring-boot:run     # http://localhost:8080, Flyway migrates on boot
 ```
 
-Schema: Flyway startup par `src/main/resources/db/migration/V1__baseline.sql`
-(67 tables, 67 entities se generate) apply karta hai, phir Hibernate
-`ddl-auto: validate` mapping check karta hai. Naya schema change = naya forward
-migration (V2+), `V1` edit nahi. Regenerate/verify kaise karein:
-`docs/architecture/DATABASE_DESIGN.md` §9.
+Or bring up the whole stack (frontend + backend + Postgres + Redis + Caddy):
+
+```bash
+cp .env.example .env          # fill local values
+docker compose -f infra/docker/docker-compose.yml up --build
+```
+
+## Test
+
+```bash
+cd frontend && bun test && npx tsc --noEmit && npx eslint .
+cd backend  && .\mvnw.cmd test     # unit + ArchUnit boundary + integration suites
+```
 
 ## Deploy
 
-```bash
-cd deploy
-docker compose up --build
-```
+Push to `main` -> CI -> Deploy (ECS), which builds both images, rolls the
+services and tags the deployed commit. Manual: `deploy/deploy-ecs.sh <tag>`.
+Details: `infra/README.md`.
 
-## Kya kahan jayega (Java migration)
+## Conventions
 
-| Purana (D:\hrms\src) | Naya ghar |
-|---|---|
-| `modules/*/ui`, `app` (pages), `components` | `frontend/src/…` (aa gaya) |
-| `modules/*/api`, `services`, `repositories`, `validators`, `calculators` | `backend/…/<module>/` (port hoga) |
-| `infrastructure/**`, `config/env.ts`, `shared/**/*.server`, `shared/tenant/*.server` | `backend/…/infrastructure`, `backend/…/tenant`, `backend/…/auth` |
-| `workers/**`, `worker.ts`, `instrumentation*` | `backend/…/worker` |
-| `shared/**` (non-server), module `types.ts`, client stores (`session-store.client`…) | `frontend/src/…` (closure me aa gaya) + Java DTOs baad me backend me banenge |
-
-Details: `docs/reports/MIGRATION.md`, design: `docs/superpowers/specs/2026-12-09-workzenhr-structure-design.md`
+1. **Frontend is UI only** - no backend services/repositories under `frontend/src`.
+2. **Backend is a modular monolith** - a module may only import foundation
+   (`common`, `modules.auth`, `platform.*`); ArchUnit enforces it.
+3. **Deployment lives apart** - infra config in `infra/`, deploy entrypoints in `deploy/`.
+4. **Docs are grouped** - architecture/product/engineering/domain/reports/modules.
+5. **Secrets never enter the repo** - `.env.example` placeholders only.

@@ -1,6 +1,6 @@
 name: Security
 
-# Supply-chain gates for PRs and main. Scope and rationale:
+# Supply-chain gates. Scope and rationale:
 #
 #  - Dependency CVEs (Maven): OWASP Dependency-Check against the *effective*
 #    graph after `dependency:go-offline`, so transitive Spring BOM versions
@@ -17,10 +17,20 @@ name: Security
 #
 # Deliberate non-goals: no licence-policy gate (the OSS/commercial mix has not
 # been decided yet), no secrets scanning beyond GitHub's own push protection,
-# and no fix auto-application — findings are reported, humans merge the
+# and no fix auto-application - findings are reported, humans merge the
 # Dependabot PRs (see .github/dependabot.yml).
+#
+# Triggers: weekly (catches advisories against untouched code), manual, and
+# on PRs that touch dependency inputs - a vulnerable bump or Dockerfile edit
+# must not reach main (and the auto-deploy) without passing the scans.
 
 on:
+  pull_request:
+    paths:
+      - "backend/pom.xml"
+      - "frontend/package.json"
+      - "frontend/bun.lock"
+      - "**/Dockerfile"
   schedule:
     # Weekly Monday 03:17 UTC: catches advisories published against code we
     # have not touched since the last push. Deliberately NOT on every push —

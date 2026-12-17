@@ -1,40 +1,72 @@
 #!/usr/bin/env bash
-# Manual production deploy — mirrors .github/workflows/deploy.yml.
-# Usage:
-#   ./deploy-ecs.sh [image-tag]        # default: java-<date>-manual
-# Requires: aws CLI configured (profile with ECR push + ECS update rights),
-#           docker, jq. Run from the repository root.
+# Production deploy to ECS -- the SINGLE implementation, used by both
+# .github/workflows/deploy.yml (CI) and manual operators. The workflow only
+# configures credentials and calls this script, so the two paths cannot drift.
 #
-# What it does: build + push backend/frontend images to ECR, register new
-# ECS task definitions from the live ones (image swapped only), roll both
-# services, and wait for stability. Rollback = update-service back to the
-# previous revision printed at the end.
+# Usage:
+#   ./deploy/deploy-ecs.sh [image-tag]     # default: java-<date>-manual
+#
+# Environment (all optional; production defaults):
+#   REGISTRY                 ECR registry (040356032709.dkr.ecr.ap-south-1.amazonaws.com)
+#   AWS_REGION               ap-south-1
+#   CLUSTER                  workzenhr
+#   NEXT_PUBLIC_BASE_DOMAIN  workzenhr.in (baked into the web image)
+#   SKIP_BUILD=1             do not build/push images; roll the given tag as-is
+#   ALLOW_DIRTY=1            allow a dirty working tree (emergency manual only)
+#   WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY
+#                            when set, injected into the core task definition's
+#                            environment (MFA secret encryption at rest, #20)
+#
+# Requires: aws CLI (ECR push + ECS update rights), docker, jq.
+# Rollback: update-service back to the previous revision printed at the end.
 set -euo pipefail
 
 REGISTRY="${REGISTRY:-040356032709.dkr.ecr.ap-south-1.amazonaws.com}"
 AWS_REGION="${AWS_REGION:-ap-south-1}"
+CLUSTER="${CLUSTER:-workzenhr}"
+BASE_DOMAIN="${NEXT_PUBLIC_BASE_DOMAIN:-workzenhr.in}"
 TAG="${1:-java-$(date +%Y-%m-%d)-manual}"
-CLUSTER="workzenhr"
 
-aws ecr get-login-password --region "$AWS_REGION" \
-  | docker login --username AWS --password-stdin "$REGISTRY"
+if [[ "${ALLOW_DIRTY:-0}" != "1" ]] \
+  && [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null || true)" ]]; then
+  echo "error: working tree has uncommitted changes (ALLOW_DIRTY=1 to override)" >&2
+  exit 1
+fi
 
-docker build -t "$REGISTRY/workzenhr/core:$TAG" backend
-docker push "$REGISTRY/workzenhr/core:$TAG"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
 
-docker build --build-arg NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in \
-  -t "$REGISTRY/workzenhr/web:$TAG" frontend
-docker push "$REGISTRY/workzenhr/web:$TAG"
+if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
+  aws ecr get-login-password --region "$AWS_REGION" \
+    | docker login --username AWS --password-stdin "$REGISTRY"
+  docker build -t "$REGISTRY/workzenhr/core:$TAG" backend
+  docker push "$REGISTRY/workzenhr/core:$TAG"
+  docker build --build-arg NEXT_PUBLIC_BASE_DOMAIN="$BASE_DOMAIN" \
+    -t "$REGISTRY/workzenhr/web:$TAG" frontend
+  docker push "$REGISTRY/workzenhr/web:$TAG"
+fi
 
+# Re-register a task definition from the LIVE one (AWS is authoritative for
+# env/secrets/CPU/memory), swapping only the image - and, for the core
+# family, upserting the TOTP encryption key when one is supplied.
 roll() {
   local family="$1" service="$2" image="$3"
   aws ecs describe-task-definition --task-definition "$family" \
-    --query taskDefinition --output json > /tmp/td.json
+    --query taskDefinition --output json > "$TMP_DIR/td.json"
   jq --arg img "$image" \
     'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt)
-     | .containerDefinitions[0].image = $img' /tmp/td.json > /tmp/td-new.json
+     | .containerDefinitions[0].image = $img' "$TMP_DIR/td.json" > "$TMP_DIR/td-new.json"
+  if [[ "$family" == "workzenhr-core" && -n "${WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY:-}" ]]; then
+    jq --arg key "$WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY" \
+      '.containerDefinitions[0].environment =
+         (((.containerDefinitions[0].environment) // [])
+           | map(select(.name != "WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY"))
+           + [{"name": "WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY", "value": $key}])' \
+      "$TMP_DIR/td-new.json" > "$TMP_DIR/td-key.json"
+    mv "$TMP_DIR/td-key.json" "$TMP_DIR/td-new.json"
+  fi
   local arn
-  arn=$(aws ecs register-task-definition --cli-input-json file:///tmp/td-new.json \
+  arn=$(aws ecs register-task-definition --cli-input-json "file://$TMP_DIR/td-new.json" \
     --query 'taskDefinition.taskDefinitionArn' --output text)
   aws ecs update-service --cluster "$CLUSTER" --service "$service" \
     --task-definition "$arn" --force-new-deployment > /dev/null
