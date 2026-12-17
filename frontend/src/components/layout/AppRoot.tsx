@@ -223,6 +223,13 @@ function Router() {
   // ---- Tenant workspace (#/app/*) ----
   if (root === "app") {
     if (!me?.tenant) return <Redirect to="/login" />;
+    if (me.tenant.user.emailVerified === false) {
+      return (
+        <Suspense fallback={<Splash />}>
+          <VerifyEmailPage token="" email={me.tenant.user.email} verified={false} />
+        </Suspense>
+      );
+    }
     return (
       <Suspense fallback={<Splash />}>
         <TenantLocaleProvider>
@@ -258,7 +265,11 @@ function Router() {
   if (root === "verify-email") {
     return (
       <Suspense fallback={<Splash />}>
-        <VerifyEmailPage token={route.query.token ?? ""} />
+        <VerifyEmailPage
+          token={route.query.token ?? ""}
+          email={me?.tenant?.user.email}
+          verified={me?.tenant?.user.emailVerified !== false}
+        />
       </Suspense>
     );
   }

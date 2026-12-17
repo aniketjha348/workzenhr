@@ -112,7 +112,23 @@ class AuthSessionFilterTest {
         assertEquals("u1", seen.userId());
         assertEquals("t1", seen.tenantId());
         assertTrue(seen.permissions().contains("ess:access"));
+        assertTrue(seen.emailVerified(), "legacy null verification values remain compatible");
         assertTrue(SessionContextHolder.currentUser().isEmpty(), "holder must be cleared after chain");
+    }
+
+    @Test
+    void unverifiedFlagIsPreservedFromTheTenantUserRow() throws Exception {
+        liveSession("tok-unverified", "TENANT", "u1", "t1");
+        TenantUser unverified = activeTenantUser();
+        unverified.setEmailVerified(false);
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
+                .thenReturn(Optional.of(unverified));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-unverified");
+        filter.doFilter(request, new MockHttpServletResponse(), recordingChain);
+
+        assertFalse(seenDuringChain.get().orElseThrow().emailVerified());
     }
 
     @Test

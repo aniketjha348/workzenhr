@@ -12,6 +12,12 @@ public record TenantSessionUser(
         String role,
         String status,
         String employeeId,
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        boolean emailVerified
 ) {
+    /** Backward-compatible constructor; legacy test fixtures represent verified accounts. */
+    public TenantSessionUser(String id, String name, String email, String role,
+                             String status, String employeeId, boolean mustChangePassword) {
+        this(id, name, email, role, status, employeeId, mustChangePassword, true);
+    }
 }

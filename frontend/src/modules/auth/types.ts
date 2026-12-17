@@ -12,6 +12,7 @@ export interface TenantSessionPayload {
     status: string;
     employeeId: string | null;
     mustChangePassword: boolean;
+    emailVerified?: boolean;
   };
   tenant: TenantInfo;
   permissions: string[];

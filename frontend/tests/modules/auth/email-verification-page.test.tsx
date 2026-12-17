@@ -23,6 +23,7 @@ describe("VerifyEmailPage", () => {
       verified: true,
       email: "owner@acme.test",
       token: null,
+      emailSent: false,
     }));
     window.history.pushState(null, "", "/verify-email?token=raw-verification-token");
 
@@ -61,7 +62,7 @@ describe("VerifyEmailPage", () => {
     const spy = mockPost(async () => {
       calls += 1;
       if (calls === 1) throw new Error("network unavailable");
-      return { verified: true, email: "owner@acme.test", token: null };
+      return { verified: true, email: "owner@acme.test", token: null, emailSent: false };
     });
     window.history.pushState(null, "", "/verify-email?token=retry-token");
 
@@ -73,6 +74,41 @@ describe("VerifyEmailPage", () => {
     expect(await screen.findByRole("heading", { name: "Email verified" })).not.toBeNull();
     expect(spy).toHaveBeenCalledTimes(2);
     expect(window.location.search).toBe("");
+  });
+
+  test("shows a resend action for an unverified signed-in workspace owner", async () => {
+    const spy = mockPost(async () => ({
+      verified: false,
+      email: "owner@acme.test",
+      token: null,
+      emailSent: true,
+    }));
+
+    render(<VerifyEmailPage token="" email="owner@acme.test" />);
+
+    expect(screen.getByRole("heading", {
+      name: "Verify your email to unlock your workspace",
+    })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+
+    expect(await screen.findByRole("heading", { name: "Verification email sent" })).not.toBeNull();
+    expect(spy).toHaveBeenCalledWith("/api/v1/auth/resend-verification", {});
+  });
+
+  test("does not expose a token when email delivery is unavailable", async () => {
+    const spy = mockPost(async () => ({
+      verified: false,
+      email: "owner@acme.test",
+      token: null,
+      emailSent: false,
+    }));
+
+    render(<VerifyEmailPage token="" email="owner@acme.test" />);
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+
+    expect(await screen.findByRole("heading", { name: "Verification temporarily unavailable" })).not.toBeNull();
+    expect(screen.getByText(/Email delivery is not configured/)).not.toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   test("does not call the API when no token is supplied", async () => {
