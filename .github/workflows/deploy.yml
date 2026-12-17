@@ -4,9 +4,12 @@ name: Deploy (ECS)
 # definitions from the live ones (image swapped, everything else preserved),
 # roll the ECS services and wait for stability.
 #
-# Credentials are GitHub OIDC only (#18): the workflow assumes the repo-scoped
-# IAM role in AWS_ROLE_ARN (trust + policy in infra/iam/). Static deploy-user
-# keys are no longer read; a missing AWS_ROLE_ARN fails before anything runs.
+# Credentials prefer GitHub OIDC (#18): when AWS_ROLE_ARN is set the workflow
+# assumes the repo-scoped IAM role (trust + policy in infra/iam/) and never
+# touches static keys. Until that role is provisioned, the existing static keys
+# remain a transitional fallback with a warning; once AWS_ROLE_ARN is set and
+# the deploy succeeds, delete AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY. If
+# neither credential path is configured the deploy fails before anything runs.
 #
 # Release gate (#17): a workflow_run deploy only proceeds when the deployed
 # commit belongs to a merged pull request into main, so a direct push (or a
@@ -88,20 +91,38 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Require OIDC deploy role
+      - name: Resolve AWS credential mode
+        id: auth
         env:
           ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          STATIC_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          STATIC_SECRET: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          if [ -z "$ROLE_ARN" ]; then
-            echo "error: AWS_ROLE_ARN repo secret is not set. Static deploy keys were removed (#18); run infra/iam/setup-github-oidc.sh and set AWS_ROLE_ARN." >&2
+          if [ -n "$ROLE_ARN" ]; then
+            echo "mode=oidc" >> "$GITHUB_OUTPUT"
+            echo "Using GitHub OIDC deploy role."
+          elif [ -n "$STATIC_KEY" ] && [ -n "$STATIC_SECRET" ]; then
+            echo "mode=static" >> "$GITHUB_OUTPUT"
+            echo "::warning::AWS_ROLE_ARN is not set; using the existing static deploy keys as a transitional fallback. Run infra/iam/setup-github-oidc.sh, set the AWS_ROLE_ARN repo secret, then delete AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY."
+          else
+            echo "error: no AWS deploy credentials configured. Run infra/iam/setup-github-oidc.sh and set AWS_ROLE_ARN (preferred), or restore AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY." >&2
             exit 1
           fi
 
       - name: Configure AWS credentials (GitHub OIDC role)
+        if: steps.auth.outputs.mode == 'oidc'
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           role-skip-session-tagging: true
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Configure AWS credentials (transitional static keys)
+        if: steps.auth.outputs.mode == 'static'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Image tag
