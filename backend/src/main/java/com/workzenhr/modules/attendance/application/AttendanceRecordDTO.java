@@ -22,5 +22,11 @@ public record AttendanceRecordDTO(
         Integer lateMinutes,
         Integer overtimeMinutes,
         CorrectionStatus correctionStatus,
-        String source) {
+        String source,
+        Double checkInLatitude,
+        Double checkInLongitude,
+        Double checkInAccuracyMeters,
+        Double checkOutLatitude,
+        Double checkOutLongitude,
+        Double checkOutAccuracyMeters) {
 }

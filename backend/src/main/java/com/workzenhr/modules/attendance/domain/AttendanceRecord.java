@@ -67,6 +67,25 @@ public class AttendanceRecord {
     @Column(name = "source", nullable = false)
     private String source = "WEB";
 
+    /** Optional browser-reported location on check-in / check-out (WEB/GPS punches). */
+    @Column(name = "check_in_latitude")
+    private Double checkInLatitude;
+
+    @Column(name = "check_in_longitude")
+    private Double checkInLongitude;
+
+    @Column(name = "check_in_accuracy_m")
+    private Double checkInAccuracyMeters;
+
+    @Column(name = "check_out_latitude")
+    private Double checkOutLatitude;
+
+    @Column(name = "check_out_longitude")
+    private Double checkOutLongitude;
+
+    @Column(name = "check_out_accuracy_m")
+    private Double checkOutAccuracyMeters;
+
     @Column(name = "note")
     private String note;
 
@@ -183,6 +202,54 @@ public class AttendanceRecord {
 
     public void setSource(String source) {
         this.source = source;
+    }
+
+    public Double getCheckInLatitude() {
+        return checkInLatitude;
+    }
+
+    public void setCheckInLatitude(Double checkInLatitude) {
+        this.checkInLatitude = checkInLatitude;
+    }
+
+    public Double getCheckInLongitude() {
+        return checkInLongitude;
+    }
+
+    public void setCheckInLongitude(Double checkInLongitude) {
+        this.checkInLongitude = checkInLongitude;
+    }
+
+    public Double getCheckInAccuracyMeters() {
+        return checkInAccuracyMeters;
+    }
+
+    public void setCheckInAccuracyMeters(Double checkInAccuracyMeters) {
+        this.checkInAccuracyMeters = checkInAccuracyMeters;
+    }
+
+    public Double getCheckOutLatitude() {
+        return checkOutLatitude;
+    }
+
+    public void setCheckOutLatitude(Double checkOutLatitude) {
+        this.checkOutLatitude = checkOutLatitude;
+    }
+
+    public Double getCheckOutLongitude() {
+        return checkOutLongitude;
+    }
+
+    public void setCheckOutLongitude(Double checkOutLongitude) {
+        this.checkOutLongitude = checkOutLongitude;
+    }
+
+    public Double getCheckOutAccuracyMeters() {
+        return checkOutAccuracyMeters;
+    }
+
+    public void setCheckOutAccuracyMeters(Double checkOutAccuracyMeters) {
+        this.checkOutAccuracyMeters = checkOutAccuracyMeters;
     }
 
     public String getNote() {

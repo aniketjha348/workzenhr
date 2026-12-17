@@ -4,7 +4,7 @@
 // Extracted verbatim from `EssPage.tsx` (behavior-preserving split).
 
 import { useEffect, useState } from "react";
-import { LogIn, LogOut } from "lucide-react";
+import { LocateFixed, LogIn, LogOut, MapPin } from "lucide-react";
 import { MutButton } from "@/components/shared/MutButton";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -13,14 +13,52 @@ import { Button } from "@/components/ui/button";
 import { useEssPunch } from "@/modules/employees/services/employee-ess-queries";
 import { TodayShiftBlock } from "@/modules/attendance/ui/MySchedule";
 import { isNetworkError } from "@/shared/utils/error-copy";
-import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
+import { fmtDate, fmtMinutes, fmtTime, statusLabel, todayStr } from "@/shared/utils/format";
+import {
+  punchLocationNotice,
+  punchMapLink,
+  requestPunchLocation,
+  type PunchGeoPayload,
+} from "@/shared/utils/geolocation";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
 
+function PunchGeoLine({
+  label,
+  latitude,
+  longitude,
+  accuracyMeters,
+}: {
+  label: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracyMeters?: number | null;
+}) {
+  if (latitude == null || longitude == null) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>
+        {label}
+        {accuracyMeters != null ? ` (±${Math.round(accuracyMeters)} m)` : ""}
+      </span>
+      <a
+        href={punchMapLink(latitude, longitude)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-sm font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        View map
+      </a>
+    </p>
+  );
+}
 
 export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) {
   // spans 3/5 of the row when the leave balances card sits beside it
   const [now, setNow] = useState(() => Date.now());
   const [confirmCheckoutOpen, setConfirmCheckoutOpen] = useState(false);
+  const [locating, setLocating] = useState<"check-in" | "check-out" | null>(null);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const live = Boolean(record?.checkIn && !record?.checkOut);
 
   useEffect(() => {
@@ -37,6 +75,18 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
     ? Math.max(0, Math.floor((now - new Date(record.checkIn).getTime()) / 60000))
     : 0;
 
+  // Location is best-effort: a denied/unsupported device still records the
+  // punch (server stores null coordinates) and the card says why.
+  async function punchWithLocation(action: "check-in" | "check-out") {
+    setLocating(action);
+    setLocationNotice(null);
+    const result = await requestPunchLocation();
+    setLocating(null);
+    const location: PunchGeoPayload | null = result.status === "ok" ? result.location : null;
+    if (result.status !== "ok") setLocationNotice(punchLocationNotice(result.status));
+    await mutation.mutateAsync({ action, location });
+  }
+
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
@@ -51,15 +101,32 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
         {!record ? (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">No check-in recorded today.</p>
-            <MutButton size="lg" className="h-11 px-6 text-sm" loading={mutation.isPending} onClick={() => mutation.mutate("check-in")}>
-              <LogIn className="mr-2 h-4 w-4" aria-hidden="true" /> Check in
+            <MutButton
+              size="lg"
+              className="h-11 px-6 text-sm"
+              loading={mutation.isPending || locating === "check-in"}
+              onClick={() => {
+                void punchWithLocation("check-in").catch(() => {});
+              }}
+            >
+              <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />{" "}
+              {locating === "check-in" ? "Getting location…" : "Check in"}
             </MutButton>
           </div>
         ) : record.checkIn && !record.checkOut ? (
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs text-muted-foreground">Checked in at {fmtTime(record.checkIn)} · working</p>
+              {record.source && record.source !== "WEB" && (
+                <p className="mt-0.5 text-xs text-muted-foreground">Punch source: {statusLabel(record.source)}</p>
+              )}
               <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">{fmtMinutes(elapsedMinutes)}</p>
+              <PunchGeoLine
+                label="Check-in location"
+                latitude={record.checkInLatitude}
+                longitude={record.checkInLongitude}
+                accuracyMeters={record.checkInAccuracyMeters}
+              />
             </div>
             <MutButton size="lg" variant="outline" className="h-11 px-6 text-sm" loading={mutation.isPending} onClick={() => setConfirmCheckoutOpen(true)}>
               <LogOut className="mr-2 h-4 w-4" aria-hidden="true" /> Check out
@@ -79,7 +146,37 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning-foreground dark:text-warning">Late by {record.lateMinutes}m</span>}
               {record.overtimeMinutes > 0 && <span className="rounded-full bg-success-subtle px-2 py-0.5 font-medium text-success">Overtime {record.overtimeMinutes}m</span>}
             </div>
+            {(record.source && record.source !== "WEB") || record.checkInLatitude != null || record.checkOutLatitude != null ? (
+              <div className="basis-full space-y-1">
+                {record.source && record.source !== "WEB" && (
+                  <p className="text-xs text-muted-foreground">Punch source: {statusLabel(record.source)}</p>
+                )}
+                <PunchGeoLine
+                  label="In location"
+                  latitude={record.checkInLatitude}
+                  longitude={record.checkInLongitude}
+                  accuracyMeters={record.checkInAccuracyMeters}
+                />
+                <PunchGeoLine
+                  label="Out location"
+                  latitude={record.checkOutLatitude}
+                  longitude={record.checkOutLongitude}
+                  accuracyMeters={record.checkOutAccuracyMeters}
+                />
+              </div>
+            ) : null}
           </div>
+        )}
+        {locating && (
+          <p role="status" className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <LocateFixed className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+            Getting your location…
+          </p>
+        )}
+        {locationNotice && (
+          <p role="status" className="mt-3 text-xs text-muted-foreground">
+            {locationNotice}
+          </p>
         )}
         {mutation.isError && (
           <div
@@ -99,7 +196,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
               size="sm"
               className="h-8"
               disabled={mutation.isPending}
-              onClick={() => mutation.mutate(mutation.variables ?? "check-in")}
+              onClick={() => mutation.mutate(mutation.variables ?? { action: "check-in", location: null })}
             >
               Try again
             </Button>
@@ -118,7 +215,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
         confirmLabel="Check out"
         onConfirm={async () => {
           try {
-            await mutation.mutateAsync("check-out");
+            await punchWithLocation("check-out");
           } catch {
             // mutation.onError surfaces the server message via toast.
           }

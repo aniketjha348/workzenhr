@@ -98,7 +98,7 @@ public class PunchServiceImpl implements PunchService {
     }
 
     @Override
-    public AttendanceRecordDTO checkIn(PunchActorContext context) {
+    public AttendanceRecordDTO checkIn(PunchActorContext context, PunchGeo geo) {
         String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
         String employeeId = AttendanceShiftCalculator.requireEmployeeId(context.employeeId());
         ZoneId zone = AttendanceShiftCalculator.resolveZone(context.timezone(), clock);
@@ -169,12 +169,23 @@ public class PunchServiceImpl implements PunchService {
             record = attendanceRecordRepository
                     .findByIdAndTenantId(existing.getId(), tenantId)
                     .orElseThrow(() -> new BusinessException("Attendance record not found."));
+            if (geo != null) {
+                record.setCheckInLatitude(geo.latitude());
+                record.setCheckInLongitude(geo.longitude());
+                record.setCheckInAccuracyMeters(geo.accuracyMeters());
+                record = attendanceRecordRepository.save(record);
+            }
         } else {
             AttendanceRecord created = new AttendanceRecord(tenantId, employeeId, today);
             created.setCheckIn(now);
             created.setStatus(facts.status());
             created.setLateMinutes(facts.lateMinutes());
             created.setSource("WEB");
+            if (geo != null) {
+                created.setCheckInLatitude(geo.latitude());
+                created.setCheckInLongitude(geo.longitude());
+                created.setCheckInAccuracyMeters(geo.accuracyMeters());
+            }
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
             try {
@@ -189,7 +200,7 @@ public class PunchServiceImpl implements PunchService {
     }
 
     @Override
-    public AttendanceRecordDTO checkOut(PunchActorContext context) {
+    public AttendanceRecordDTO checkOut(PunchActorContext context, PunchGeo geo) {
         String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
         String employeeId = AttendanceShiftCalculator.requireEmployeeId(context.employeeId());
         ZoneId zone = AttendanceShiftCalculator.resolveZone(context.timezone(), clock);
@@ -241,6 +252,12 @@ public class PunchServiceImpl implements PunchService {
         AttendanceRecord updated = attendanceRecordRepository
                 .findByIdAndTenantId(open.getId(), tenantId)
                 .orElseThrow(() -> new BusinessException("Attendance record not found."));
+        if (geo != null) {
+            updated.setCheckOutLatitude(geo.latitude());
+            updated.setCheckOutLongitude(geo.longitude());
+            updated.setCheckOutAccuracyMeters(geo.accuracyMeters());
+            updated = attendanceRecordRepository.save(updated);
+        }
         return AttendanceShiftCalculator.toRecordDTO(updated);
     }
 

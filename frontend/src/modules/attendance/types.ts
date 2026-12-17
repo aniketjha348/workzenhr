@@ -16,6 +16,13 @@ export interface AttendanceRecordDTO {
   overtimeMinutes: number;
   correctionStatus: string | null;
   source: string;
+  /** Optional browser-reported punch location (WEB/GPS); null for kiosk/biometric punches. */
+  checkInLatitude?: number | null;
+  checkInLongitude?: number | null;
+  checkInAccuracyMeters?: number | null;
+  checkOutLatitude?: number | null;
+  checkOutLongitude?: number | null;
+  checkOutAccuracyMeters?: number | null;
 }
 
 export interface ShiftDTO {

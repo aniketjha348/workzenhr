@@ -104,6 +104,26 @@ class PunchServiceImplTest {
     }
 
     @Test
+    void checkInStoresOptionalGeoLocation() {
+        when(attendanceRecordRepository.findByTenantIdAndEmployeeIdAndDate(
+                        TENANT, EMPLOYEE, LocalDate.of(2026, 6, 15)))
+                .thenReturn(Optional.empty());
+        PunchGeo geo = PunchGeo.of(18.5204, 73.8567, 12.5);
+
+        AttendanceRecordDTO dto = serviceAt("2026-06-15T03:45:00Z").checkIn(ctx(), geo);
+
+        ArgumentCaptor<AttendanceRecord> captor = ArgumentCaptor.forClass(AttendanceRecord.class);
+        verify(attendanceRecordRepository).save(captor.capture());
+        AttendanceRecord saved = captor.getValue();
+        assertThat(saved.getCheckInLatitude()).isEqualTo(18.5204);
+        assertThat(saved.getCheckInLongitude()).isEqualTo(73.8567);
+        assertThat(saved.getCheckInAccuracyMeters()).isEqualTo(12.5);
+        assertThat(dto.checkInLatitude()).isEqualTo(18.5204);
+        assertThat(dto.checkInLongitude()).isEqualTo(73.8567);
+        assertThat(dto.checkInAccuracyMeters()).isEqualTo(12.5);
+    }
+
+    @Test
     void doubleCheckInWhileOpenIsRejected() {
         AttendanceRecord open = record("rec-1", LocalDate.of(2026, 6, 15));
         open.setCheckIn(LocalDateTime.of(2026, 6, 15, 9, 0));
@@ -217,6 +237,33 @@ class PunchServiceImplTest {
         assertThat(dto.status()).isEqualTo(AttendanceStatus.LATE);
         assertThat(dto.workedMinutes()).isEqualTo(540);
         assertThat(dto.overtimeMinutes()).isEqualTo(60);
+    }
+
+    @Test
+    void checkOutStoresOptionalGeoLocation() {
+        AttendanceRecord open = record("rec-1", LocalDate.of(2026, 6, 15));
+        open.setCheckIn(LocalDateTime.of(2026, 6, 15, 9, 30));
+        when(attendanceRecordRepository.findByTenantIdAndEmployeeIdAndDateInOrderByDateDesc(
+                        eq(TENANT), eq(EMPLOYEE), any()))
+                .thenReturn(List.of(open));
+        when(attendanceRecordRepository.claimCheckOut(
+                        eq("rec-1"), eq(TENANT), any(), any(), any(), any()))
+                .thenReturn(1);
+        AttendanceRecord updated = record("rec-1", LocalDate.of(2026, 6, 15));
+        updated.setCheckIn(LocalDateTime.of(2026, 6, 15, 9, 30));
+        updated.setCheckOut(LocalDateTime.of(2026, 6, 15, 18, 30));
+        when(attendanceRecordRepository.findByIdAndTenantId("rec-1", TENANT)).thenReturn(Optional.of(updated));
+
+        AttendanceRecordDTO dto = serviceAt("2026-06-15T13:00:00Z")
+                .checkOut(ctx(), PunchGeo.of(19.0760, 72.8777, 8.0));
+
+        verify(attendanceRecordRepository).save(updated);
+        assertThat(updated.getCheckOutLatitude()).isEqualTo(19.0760);
+        assertThat(updated.getCheckOutLongitude()).isEqualTo(72.8777);
+        assertThat(updated.getCheckOutAccuracyMeters()).isEqualTo(8.0);
+        assertThat(dto.checkOutLatitude()).isEqualTo(19.0760);
+        assertThat(dto.checkOutLongitude()).isEqualTo(72.8777);
+        assertThat(dto.checkOutAccuracyMeters()).isEqualTo(8.0);
     }
 
     @Test

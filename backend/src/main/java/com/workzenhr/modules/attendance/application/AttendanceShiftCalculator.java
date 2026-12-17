@@ -382,7 +382,13 @@ public final class AttendanceShiftCalculator {
                 record.getLateMinutes(),
                 record.getOvertimeMinutes(),
                 record.getCorrectionStatus(),
-                record.getSource());
+                record.getSource(),
+                record.getCheckInLatitude(),
+                record.getCheckInLongitude(),
+                record.getCheckInAccuracyMeters(),
+                record.getCheckOutLatitude(),
+                record.getCheckOutLongitude(),
+                record.getCheckOutAccuracyMeters());
     }
 
     /** Correction mapping without employee enrichment (name null). */
