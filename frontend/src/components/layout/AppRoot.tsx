@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useRoute, navigate } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import { subscribeToSessionSync } from "@/modules/auth/services/session-sync.client";
 import { TenantLocaleProvider } from "@/modules/auth/services/account-preferences.client";
 import { Splash } from "@/components/layout/Splash";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
@@ -54,6 +55,11 @@ export default function AppRoot() {
   // ThemeProvider's pre-hydration inline script needs the per-request CSP
   // nonce (#23) or a strict script-src blocks it (flash of wrong theme).
   const nonce = useNonce();
+
+  useEffect(() => subscribeToSessionSync(() => {
+    void useSessionStore.getState().syncFromAnotherTab();
+  }), []);
+
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange nonce={nonce}>
       <QueryClientProvider client={queryClient}>
