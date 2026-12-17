@@ -5,6 +5,7 @@ import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.billing.application.ModuleCatalogService;
 import com.workzenhr.modules.billing.domain.Plan;
 import com.workzenhr.modules.billing.domain.Subscription;
+import com.workzenhr.modules.billing.domain.SubscriptionSnapshot;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
 import org.springframework.stereotype.Component;
 
@@ -28,13 +29,16 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
     private final ModuleCatalogService moduleCatalogService;
+    private final SubscriptionSnapshotRepository snapshotRepository;
 
     public TenantEntitlementPortAdapter(SubscriptionRepository subscriptionRepository,
                                         PlanRepository planRepository,
-                                        ModuleCatalogService moduleCatalogService) {
+                                        ModuleCatalogService moduleCatalogService,
+                                        SubscriptionSnapshotRepository snapshotRepository) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
         this.moduleCatalogService = moduleCatalogService;
+        this.snapshotRepository = snapshotRepository;
     }
 
     @Override
@@ -88,10 +92,59 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
         if (plan.isEmpty()) {
             return List.of();
         }
-        // Plan row carries the module list (JSON/CSV); the catalog resolves it to
-        // keys and unions the always-on modules exactly as billing does elsewhere.
+        // A frozen subscription snapshot wins over mutable plan catalog data.
+        String snapshotModules = snapshotRepository.findTopByTenantIdOrderByCreatedAtDesc(tenantId)
+                .map(SubscriptionSnapshot::getModules)
+                .orElse(null);
         return moduleCatalogService.resolveEntitledModules(
-                null, plan.get().getModules(), plan.get().getKey());
+                snapshotModules, plan.get().getModules(), plan.get().getKey());
+    }
+
+    @Override
+    public Optional<String> gatedModuleFromPath(String pathname) {
+        return moduleCatalogService.gatedModuleFromPath(pathname);
+    }
+
+    @Override
+    public boolean isModuleEntitled(String tenantId, String moduleKey, Instant now) {
+        if (tenantId == null || tenantId.isBlank() || moduleKey == null || moduleKey.isBlank()) {
+            return false;
+        }
+        Instant checkedAt = now == null ? Instant.now() : now;
+        Subscription subscription = subscriptionRepository.findByTenantId(tenantId).orElse(null);
+        if (!subscriptionAllowsModuleAccess(subscription, checkedAt)) {
+            return false;
+        }
+        Plan plan = subscription.getPlanId() == null
+                ? null : planRepository.findById(subscription.getPlanId()).orElse(null);
+        if (plan == null) {
+            return false;
+        }
+        String snapshotModules = snapshotRepository.findTopByTenantIdOrderByCreatedAtDesc(tenantId)
+                .map(SubscriptionSnapshot::getModules)
+                .orElse(null);
+        return moduleCatalogService.resolveEntitledModules(
+                snapshotModules, plan.getModules(), plan.getKey()).contains(moduleKey);
+    }
+
+    /**
+     * Access policy for paid/gated modules: TRIAL is valid until trialEndsAt;
+     * ACTIVE is valid until currentPeriodEnd; CANCELLED remains usable until
+     * the already-paid period ends. Past-due, expired, suspended, unknown and
+     * missing states fail closed. No implicit payment grace period is granted.
+     */
+    private static boolean subscriptionAllowsModuleAccess(Subscription subscription, Instant now) {
+        if (subscription == null || subscription.getStatus() == null) {
+            return false;
+        }
+        String status = subscription.getStatus().trim().toUpperCase(java.util.Locale.ROOT);
+        if ("TRIAL".equals(status)) {
+            return subscription.getTrialEndsAt() != null && now.isBefore(subscription.getTrialEndsAt());
+        }
+        if ("ACTIVE".equals(status) || "CANCELLED".equals(status)) {
+            return subscription.getCurrentPeriodEnd() != null && now.isBefore(subscription.getCurrentPeriodEnd());
+        }
+        return false;
     }
 
     @Override
