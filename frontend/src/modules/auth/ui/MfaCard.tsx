@@ -34,6 +34,7 @@ export function MfaCard() {
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [setupPassword, setSetupPassword] = useState("");
   const [copiedSecret, setCopiedSecret] = useState(false);
   const codeInputRef = useRef<HTMLInputElement>(null);
 
@@ -55,9 +56,10 @@ export function MfaCard() {
   });
 
   const setupMutation = useMutation({
-    mutationFn: () => api.post<MfaSetup>("/api/v1/auth/mfa/setup", {}),
+    mutationFn: () => api.post<MfaSetup>("/api/v1/auth/mfa/setup", { currentPassword: setupPassword }),
     onSuccess: (data) => {
       setSetup(data);
+      setSetupPassword("");
       setCode("");
       invalidate();
       toast.success("Authenticator setup started — confirm with a code to enable two-factor sign-in.");
@@ -200,18 +202,34 @@ export function MfaCard() {
 
             <div className="flex flex-wrap items-center gap-2 border-t pt-3">
               {!enabled && (
-                <Button
-                  size="sm"
-                  variant={pending ? "outline" : "default"}
-                  disabled={setupMutation.isPending}
-                  onClick={() => setupMutation.mutate()}
-                >
-                  {setupMutation.isPending
-                    ? "Starting setup…"
-                    : pending
-                      ? "Restart setup (new secret)"
-                      : "Set up authenticator app"}
-                </Button>
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="mfa-setup-password" className="text-xs text-muted-foreground">
+                      Confirm your password to set up
+                    </Label>
+                    <Input
+                      id="mfa-setup-password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Enter your current password"
+                      value={setupPassword}
+                      onChange={(e) => setSetupPassword(e.target.value)}
+                      className="w-56"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={pending ? "outline" : "default"}
+                    disabled={!setupPassword.trim() || setupMutation.isPending}
+                    onClick={() => setupMutation.mutate()}
+                  >
+                    {setupMutation.isPending
+                      ? "Starting setup…"
+                      : pending
+                        ? "Restart setup (new secret)"
+                        : "Set up authenticator app"}
+                  </Button>
+                </>
               )}
               {enabled && (
                 <>
