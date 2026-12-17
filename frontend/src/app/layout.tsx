@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import { SITE_URL } from "@/config/app";
-import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import WebVitals from "@/components/shared/WebVitals";
 import "./globals.css";
 
@@ -114,21 +113,10 @@ export default function RootLayout({
                     "Performance reviews and goals",
                     "Documents with access logs",
                   ],
-                  offers: [
-                    { "@type": "Offer", name: "Starter", price: "0", priceCurrency: "INR" },
-                    { "@type": "Offer", name: "Professional", price: "149", priceCurrency: "INR" },
-                    { "@type": "Offer", name: "Business", price: "249", priceCurrency: "INR" },
-                    { "@type": "Offer", name: "Enterprise", price: "499", priceCurrency: "INR" },
-                  ],
+                  // Pricing is managed dynamically and rendered from the public
+                  // plans catalogue on /pricing. Do not publish stale hard-coded
+                  // Offer values in global structured data.
                   publisher: { "@id": `${SITE_URL}/#org` },
-                },
-                {
-                  "@type": "FAQPage",
-                  mainEntity: MARKETING_FAQS.map((faq) => ({
-                    "@type": "Question",
-                    name: faq.q,
-                    acceptedAnswer: { "@type": "Answer", text: faq.a },
-                  })),
                 },
               ],
             }),
