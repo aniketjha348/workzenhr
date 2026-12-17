@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.workzenhr.modules.billing.application.ModuleCatalogServiceImpl;
 import com.workzenhr.modules.billing.application.SubscriptionPolicyServiceImpl;
+import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
 import java.time.Clock;
 import java.time.Instant;
