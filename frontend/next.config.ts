@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import bundleAnalyzer from "@next/bundle-analyzer";
 import { SPA_REWRITE_SOURCE } from "./src/shared/constants/spa-routes";
 
 // Content-Security-Policy (deploy/Caddyfile intentionally leaves CSP to the
@@ -148,4 +149,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Webpack bundle report on demand: ANALYZE=true bun run build opens the
+// analyzer (this app builds with --webpack; Turbopack's `next analyze` does
+// not apply). Disabled otherwise, so normal builds are unchanged.
+const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "true" });
+
+export default withBundleAnalyzer(nextConfig);
