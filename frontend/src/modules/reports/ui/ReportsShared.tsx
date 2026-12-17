@@ -8,6 +8,8 @@ import { Download } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { MutButton } from "@/components/shared/MutButton";
 import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Segmented } from "@/components/shared/SegmentedTabs";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Recharts (~170KB compressed) loads lazily with the first chart a
@@ -57,6 +59,42 @@ export function ExportButton({ url, filename }: { url: string; filename: string 
     >
       <Download className="mr-1.5 h-4 w-4" /> Export CSV
     </MutButton>
+  );
+}
+
+/**
+ * Year selector + CSV export header shared by the reports that are scoped to
+ * a fiscal year (leave, payroll, attendance). `idPrefix` keeps the
+ * aria-labelledby wiring unique on a page that renders several reports.
+ */
+export function ReportYearHeader({
+  idPrefix,
+  year,
+  onYearChange,
+  exportUrl,
+  exportFilename,
+}: {
+  idPrefix: string;
+  year: string;
+  onYearChange: (value: string) => void;
+  exportUrl: string;
+  exportFilename: string;
+}) {
+  const currentYear = new Date().getFullYear();
+  const labelId = `${idPrefix}-year-label`;
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="space-y-1.5">
+        <Label id={labelId} className="text-xs text-muted-foreground">Year</Label>
+        <Segmented
+          aria-labelledby={labelId}
+          value={year}
+          onChange={onYearChange}
+          options={[currentYear, currentYear - 1, currentYear - 2].map((y) => ({ value: String(y), label: String(y) }))}
+        />
+      </div>
+      <ExportButton url={exportUrl} filename={exportFilename} />
+    </div>
   );
 }
 

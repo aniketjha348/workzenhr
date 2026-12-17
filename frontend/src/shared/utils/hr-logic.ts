@@ -1,5 +1,6 @@
 // WorkZen HR — pure HR business logic (client-safe).
 import { dateInTimezone, timeInTimezone, zonedDateTimeToDate } from "@/shared/utils/timezone";
+import { addDaysStr } from "@/shared/utils/date-utils";
 
 /**
  * Days carried into the next leave year from the previous year's balance:
@@ -45,12 +46,10 @@ export function isOvernightShift(startTime: string, endTime: string): boolean {
   return hhmmToMinutes(endTime) <= hhmmToMinutes(startTime);
 }
 
-/** dateStr + N days via UTC components (no server-zone drift). */
-export function addDaysStr(dateStr: string, days: number): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
-}
+// dateStr + N days via UTC components (no server-zone drift). Single
+// implementation lives in date-utils; re-exported here because this module's
+// shift/punch helpers are the historical import site.
+export { addDaysStr } from "@/shared/utils/date-utils";
 
 /**
  * The shift ("work") date a punch belongs to. For overnight shifts the

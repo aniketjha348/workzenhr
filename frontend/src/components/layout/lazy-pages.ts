@@ -17,17 +17,13 @@
 // This module is imported only from client files ("use client" router /
 // app-root / marketing-app); it must stay free of server-only deps and of
 // any top-level window access so module evaluation stays SSR-safe.
-export type LazySurfaceKey =
-  | "marketingApp"
-  | "marketingDemo"
-  | "marketingCareers"
-  | "tenantLogin"
-  | "forgotPassword"
-  | "resetPassword"
-  | "signup"
-  | "platformLogin"
-  | "platformApp"
-  | "tenantApp";
+// The key type and the preload registry live in preload-surfaces.ts so that
+// <Link> can import them without importing this module (which imports every
+// surface). See that file for the circular-dependency rationale.
+import { registerSurfaceLoaders, type LazySurfaceKey } from "./preload-surfaces";
+import { loadMarketingCareers, loadMarketingDemo } from "./marketing-subpages";
+
+export type { LazySurfaceKey };
 
 function memoized<T>(factory: () => Promise<T>): () => Promise<T> {
   let pending: Promise<T> | null = null;
@@ -43,12 +39,7 @@ function memoized<T>(factory: () => Promise<T>): () => Promise<T> {
 }
 
 export const loadMarketingApp = memoized(() => import("@/modules/marketing/ui/MarketingApp"));
-export const loadMarketingDemo = memoized(() =>
-  import("@/modules/marketing/ui/DemoRequestPage").then((m) => ({ default: m.DemoRequestPage })),
-);
-export const loadMarketingCareers = memoized(() =>
-  import("@/modules/marketing/ui/CareersPage").then((m) => ({ default: m.CareersPage })),
-);
+export { loadMarketingCareers, loadMarketingDemo } from "./marketing-subpages";
 export const loadTenantLogin = memoized(() => import("@/modules/auth/ui/LoginPage"));
 export const loadForgotPassword = memoized(() => import("@/modules/auth/ui/ForgotPasswordPage"));
 export const loadResetPassword = memoized(() => import("@/modules/auth/ui/ResetPasswordPage"));
@@ -70,12 +61,9 @@ const surfaceLoaders: Record<LazySurfaceKey, () => Promise<unknown>> = {
   tenantApp: loadTenantApp,
 };
 
-/**
- * Warm the chunk for a surface (hover/focus intent). Fire-and-forget:
- * never throws, never blocks, and repeated calls reuse the memoized
- * loader promise — the import itself happens once per session unless it
- * failed, in which case the next call (or the real navigation) retries.
- */
-export function preloadSurface(key: LazySurfaceKey): void {
-  void surfaceLoaders[key]().catch(() => undefined);
-}
+// Hand the loaders to the leaf registry <Link> reads from. Evaluation of this
+// module happens on first AppRoot/lazy-pages import, so by the time any <Link>
+// can fire intent the registry is populated.
+registerSurfaceLoaders(surfaceLoaders);
+
+export { preloadSurface } from "./preload-surfaces";

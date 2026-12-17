@@ -1,7 +1,7 @@
 name: CI
 
-# One pipeline on push to main: frontend + backend (+ Postgres integration).
-# A successful run on main auto-triggers Deploy (see deploy.yml workflow_run).
+# One pipeline on push to main: changed-facing checks (+ PostgreSQL integration)
+# run in parallel. A successful run on main auto-triggers Deploy (deploy.yml).
 on:
   push:
     branches: [main]
@@ -11,6 +11,7 @@ on:
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,9 +20,78 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CI: "true"
+  NEXT_TELEMETRY_DISABLED: "1"
+
 jobs:
+  # Keep PR workflows running for branch protection, but skip unrelated suites.
+  # The artifact is consumed by deploy.yml so a frontend-only change only rolls
+  # the web service (and vice versa).
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.scope.outputs.frontend }}
+      backend: ${{ steps.scope.outputs.backend }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect changes
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          frontend=false
+          backend=false
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            frontend=true
+            backend=true
+          else
+            # A new branch can report an all-zero `before`; run everything.
+            if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+              frontend=true
+              backend=true
+            else
+              while IFS= read -r file; do
+                case "$file" in
+                  frontend/*) frontend=true ;;
+                  backend/*) backend=true ;;
+                  .github/workflows/ci.yml)
+                    frontend=true
+                    backend=true
+                    ;;
+                esac
+              done < <(git diff --name-only "$BASE_SHA"...HEAD)
+            fi
+          fi
+
+          mkdir -p .ci-scope
+          printf '%s' "$frontend" > .ci-scope/frontend
+          printf '%s' "$backend" > .ci-scope/backend
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "Frontend: $frontend | Backend: $backend"
+
+      - name: Upload change scope
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-changes
+          path: .ci-scope/
+          retention-days: 1
+
   frontend:
     name: Frontend (typecheck + build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -29,20 +99,43 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Cache Bun downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
       - name: Install
         run: bun install --frozen-lockfile
+
       - name: Lint
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
       - name: Unit tests
         run: bun test
+
+      - name: Cache Next.js build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: frontend/.next/cache
+          key: ${{ runner.os }}-next-${{ hashFiles('frontend/bun.lock') }}-${{ hashFiles('frontend/src/**', 'frontend/public/**', 'frontend/next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-next-${{ hashFiles('frontend/bun.lock') }}-
+            ${{ runner.os }}-next-
+
       - name: Build
         run: bun run build
 
   backend:
     name: Backend (compile + tests + architecture)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -50,16 +143,21 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
           cache: 'maven'
+          cache-dependency-path: backend/pom.xml
       - name: Test (includes ArchUnit module-boundary test)
         run: bash ./mvnw -B -ntp test
 
   backend-integration:
     name: Backend integration (PostgreSQL 16)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -84,10 +182,13 @@ jobs:
       WORKZENHR_VERIFY_DB_PASSWORD: verify
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
           cache: 'maven'
+          cache-dependency-path: backend/pom.xml
       - name: DB-backed integration tests (Flyway + RLS + full-context flows)
         run: bash ./mvnw -B -ntp test -Dtest='*IntegrationTest,SchemaMigrationVerificationTest'

@@ -13,11 +13,9 @@ import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
-import { Segmented } from "@/components/shared/SegmentedTabs";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { BarsSkeleton, ChartFallback, ExportButton, ReportGrid, SimpleBarChart, shortMonth } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, ReportGrid, ReportYearHeader, SimpleBarChart, shortMonth } from "./ReportsShared";
 
 const LEAVE_BY_TYPE_COLUMNS: Column<LeaveReport["byType"][number]>[] = [
   { key: "name", header: "Type", render: (t) => <span className="font-medium">{t.name}</span> },
@@ -26,8 +24,6 @@ const LEAVE_BY_TYPE_COLUMNS: Column<LeaveReport["byType"][number]>[] = [
 ];
 
 export function LeaveReport({ year, onYearChange }: { year: string; onYearChange: (value: string) => void }) {
-  const currentYear = new Date().getFullYear();
-
   const q = useQuery({
     queryKey: ["report-leave", year],
     queryFn: () => api.get<LeaveReport>(`/api/v1/tenant/reports/leave?year=${year}`),
@@ -42,18 +38,13 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1.5">
-          <Label id="leave-report-year-label" className="text-xs text-muted-foreground">Year</Label>
-          <Segmented
-            aria-labelledby="leave-report-year-label"
-            value={year}
-            onChange={onYearChange}
-            options={[currentYear, currentYear - 1, currentYear - 2].map((y) => ({ value: String(y), label: String(y) }))}
-          />
-        </div>
-        <ExportButton url={`/api/v1/tenant/reports/leave?format=csv&year=${year}`} filename="leave-report.csv" />
-      </div>
+      <ReportYearHeader
+        idPrefix="leave-report"
+        year={year}
+        onYearChange={onYearChange}
+        exportUrl={`/api/v1/tenant/reports/leave?format=csv&year=${year}`}
+        exportFilename="leave-report.csv"
+      />
 
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />

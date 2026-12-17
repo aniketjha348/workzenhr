@@ -13,10 +13,8 @@ import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
-import { Segmented } from "@/components/shared/SegmentedTabs";
 import { StatCard } from "@/components/shared/StatCard";
-import { Label } from "@/components/ui/label";
-import { BarsSkeleton, ChartFallback, ExportButton, SimpleLineChart, shortMonth } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, ReportYearHeader, SimpleLineChart, shortMonth } from "./ReportsShared";
 
 const PAYROLL_BY_MONTH_COLUMNS: Column<PayrollReport["byMonth"][number]>[] = [
   { key: "month", header: "Month", render: (m) => <span className="font-medium">{shortMonth(m.month)}</span> },
@@ -27,8 +25,6 @@ const PAYROLL_BY_MONTH_COLUMNS: Column<PayrollReport["byMonth"][number]>[] = [
 ];
 
 export function PayrollReport({ year, onYearChange }: { year: string; onYearChange: (value: string) => void }) {
-  const currentYear = new Date().getFullYear();
-
   const q = useQuery({
     queryKey: ["report-payroll", year],
     queryFn: () => api.get<PayrollReport>(`/api/v1/tenant/reports/payroll?year=${year}`),
@@ -41,18 +37,13 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1.5">
-          <Label id="payroll-report-year-label" className="text-xs text-muted-foreground">Year</Label>
-          <Segmented
-            aria-labelledby="payroll-report-year-label"
-            value={year}
-            onChange={onYearChange}
-            options={[currentYear, currentYear - 1, currentYear - 2].map((y) => ({ value: String(y), label: String(y) }))}
-          />
-        </div>
-        <ExportButton url={`/api/v1/tenant/reports/payroll?format=csv&year=${year}`} filename="payroll-report.csv" />
-      </div>
+      <ReportYearHeader
+        idPrefix="payroll-report"
+        year={year}
+        onYearChange={onYearChange}
+        exportUrl={`/api/v1/tenant/reports/payroll?format=csv&year=${year}`}
+        exportFilename="payroll-report.csv"
+      />
 
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />

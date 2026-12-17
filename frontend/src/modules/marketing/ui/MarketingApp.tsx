@@ -11,7 +11,9 @@
 import { lazy, Suspense, useEffect } from "react";
 import { MotionConfig } from "framer-motion";
 import { consumePendingScroll, type RouteInfo } from "@/components/layout/router.client";
-import { loadMarketingCareers, loadMarketingDemo } from "@/components/layout/lazy-pages";
+// From the leaf loader module, not lazy-pages: lazy-pages is what dynamically
+// imports this module, so importing it back was a cycle.
+import { loadMarketingCareers, loadMarketingDemo } from "@/components/layout/marketing-subpages";
 import { isMarketingAnchor } from "@/shared/constants/spa-routes";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 
