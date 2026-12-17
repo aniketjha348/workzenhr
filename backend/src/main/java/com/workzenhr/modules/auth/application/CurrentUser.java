@@ -30,6 +30,14 @@ public record CurrentUser(
         String employeeId,
         boolean mustChangePassword,
         List<String> permissions,
-        SessionScope scope
+        SessionScope scope,
+        boolean emailVerified
 ) {
+    /** Backward-compatible constructor for callers that predate verification gating. */
+    public CurrentUser(String userId, String tenantId, String email, String name, String role,
+                       String status, String employeeId, boolean mustChangePassword,
+                       List<String> permissions, SessionScope scope) {
+        this(userId, tenantId, email, name, role, status, employeeId, mustChangePassword,
+                permissions, scope, true);
+    }
 }
