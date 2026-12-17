@@ -1,6 +1,7 @@
 "use client";
 
 // Signup step 1 — Workspace: extracted verbatim from `SignupPage.tsx`.
+import { normalizeBaseDomain } from "@/config/base-domain";
 import type { UseFormReturn } from "react-hook-form";
 import { ArrowRight, CircleAlert, CircleCheck, Loader2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,7 +13,7 @@ import { COMPANY_SIZES, INDUSTRIES, type SignupValues, type SlugCheck } from "./
 
 // Same inlined deployment domain the router uses; the example fallback only
 // shows in dev when the variable is unset.
-const BASE_DOMAIN = process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.example";
+const BASE_DOMAIN = normalizeBaseDomain(process.env.NEXT_PUBLIC_BASE_DOMAIN);
 
 export function WorkspaceStep({
   form,

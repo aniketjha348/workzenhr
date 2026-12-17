@@ -4,6 +4,7 @@ import {
   ABOUT_FACTS,
   ABOUT_SECTIONS,
   BRAND,
+  SOCIAL_IMAGE,
   brandWebPageJsonLd,
 } from "@/modules/marketing/brand-entity";
 import {
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
     title: "About WorkZen HR",
     description: DESCRIPTION,
     url: `${SITE_URL}/about`,
+    images: [SOCIAL_IMAGE],
     siteName: BRAND.name,
     locale: "en_IN",
     type: "website",

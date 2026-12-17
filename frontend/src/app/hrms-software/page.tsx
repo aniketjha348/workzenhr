@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/config/app";
+import { SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import {
   BreadcrumbJsonLd,
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
     description:
       "Cloud HRMS software in India — attendance, leave, payroll with PF/ESI/PT/TDS, recruitment and performance in one secure, tenant-isolated workspace.",
     url: `${SITE_URL}/hrms-software`,
+    images: [SOCIAL_IMAGE],
     siteName: "WorkZen HR",
     locale: "en_IN",
     type: "website",

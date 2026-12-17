@@ -57,7 +57,7 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
                 type="email"
                 value={settings.supportEmail}
                 onChange={(e) => update({ supportEmail: e.target.value })}
-                placeholder="support@workzenhr.example"
+                placeholder="support@workzenhr.in"
               />
             </div>
           </div>
@@ -67,7 +67,7 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
               id="set-base-domain"
               value={settings.baseDomain}
               onChange={(e) => update({ baseDomain: e.target.value })}
-              placeholder="workzenhr.example"
+              placeholder="workzenhr.in"
               className="font-mono"
             />
             <p className="text-xs text-muted-foreground">Tenant workspaces are addressed as {"{slug}"}.{settings.baseDomain || "domain"}.</p>
@@ -128,7 +128,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
                 type="email"
                 value={settings.email.from}
                 onChange={(e) => update({ email: { ...settings.email, from: e.target.value } })}
-                placeholder="no-reply@workzenhr.example"
+                placeholder="no-reply@workzenhr.in"
               />
             </div>
           </div>
@@ -140,7 +140,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
                   id="set-email-host"
                   value={settings.email.host ?? ""}
                   onChange={(e) => update({ email: { ...settings.email, host: e.target.value } })}
-                  placeholder="smtp.workzenhr.example"
+                  placeholder="smtp.workzenhr.in"
                   className="font-mono"
                 />
               </div>
