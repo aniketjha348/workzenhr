@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveSiteOrigin } from "../src/config/app.ts";
+import { resolveSiteUrl } from "../src/config/site-url.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nextDir = path.join(root, ".next");
@@ -14,13 +14,13 @@ function fail(message) {
   process.exit(1);
 }
 
-const rawDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN;
+const rawDomain = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? process.env.NEXT_PUBLIC_BASE_DOMAIN;
 if (!rawDomain || !rawDomain.trim()) {
-  fail("NEXT_PUBLIC_BASE_DOMAIN must be set for production builds.");
+  fail("NEXT_PUBLIC_SITE_ORIGIN or NEXT_PUBLIC_BASE_DOMAIN must be set for production builds.");
 }
 let origin;
 try {
-  origin = resolveSiteOrigin(rawDomain, { production: true });
+  origin = resolveSiteUrl(rawDomain, "production");
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
 }
