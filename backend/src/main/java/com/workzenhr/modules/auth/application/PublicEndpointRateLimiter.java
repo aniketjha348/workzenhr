@@ -19,8 +19,9 @@ import org.springframework.stereotype.Component;
  * surface (demo requests, careers listing/apply), closing the cross-module gap
  * the ported controllers still document as TODO.
  *
- * <p>The key is {@code clientIp|host|METHOD path}, so one noisy client or one
- * tenant site cannot spend another endpoint's budget. The client IP is the
+ * <p>The key is {@code clientIp|METHOD path} (never the attacker-controlled
+ * Host header, which a caller could rotate to mint fresh budgets), so one
+ * noisy client cannot spend another endpoint's budget. The client IP is the
  * container-resolved {@code getRemoteAddr()} (see
  * {@code PublicEndpointRateLimitFilter.clientIp}): with
  * {@code server.forward-headers-strategy: native} in the prod profile that

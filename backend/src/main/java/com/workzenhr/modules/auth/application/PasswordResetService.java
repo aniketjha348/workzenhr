@@ -180,10 +180,9 @@ final class PasswordResetService {
         if (rateLimiter == null) {
             return;
         }
-        String host = context == null || context.host() == null
-                ? "unknown"
-                : context.host().trim().toLowerCase(Locale.ROOT);
-        String key = "password-reset|" + host + "|" + email;
+        // Per-email ONLY: the Host header is attacker-controlled, so keying on
+        // it let a caller rotate hosts to spam reset emails for the same account.
+        String key = "password-reset|" + email;
         if (!rateLimiter.tryAcquire(key)) {
             throw new BusinessException("RATE_LIMITED", 429,
                     "Too many password reset requests. Please try again later.");

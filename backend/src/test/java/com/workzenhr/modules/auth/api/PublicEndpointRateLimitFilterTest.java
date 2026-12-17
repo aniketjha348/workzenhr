@@ -155,6 +155,30 @@ class PublicEndpointRateLimitFilterTest {
     }
 
     @Test
+    void rotatingHostHeaderDoesNotBypassThePostBudget() throws Exception {
+        // Regression: Host is attacker-controlled. Rotating it must not mint a
+        // fresh public-surface budget for the same client IP.
+        PublicEndpointRateLimitFilter filter = enabledFilter();
+        String uri = "/api/v1/public/demo-request";
+
+        for (int i = 0; i < 30; i++) {
+            MockHttpServletRequest request = request("POST", uri);
+            request.setServerName("host" + i + ".example.com");
+            request.addHeader("Host", "host" + i + ".example.com");
+            filter.doFilter(request, new MockHttpServletResponse(), countingChain);
+        }
+
+        MockHttpServletRequest rotated = request("POST", uri);
+        rotated.setServerName("fresh-host.example.com");
+        rotated.addHeader("Host", "fresh-host.example.com");
+        MockHttpServletResponse limited = new MockHttpServletResponse();
+        filter.doFilter(rotated, limited, countingChain);
+
+        assertThat(limited.getStatus()).isEqualTo(429);
+        assertThat(chainCalls.get()).isEqualTo(30);
+    }
+
+    @Test
     void disabledLimiterNeverBlocks() throws Exception {
         PublicEndpointRateLimitFilter filter =
                 new PublicEndpointRateLimitFilter(provider(new PublicEndpointRateLimiter(false)));
