@@ -28,11 +28,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Implementation of {@link LetterRequestService} �?" port of TS
+ * Implementation of {@link LetterRequestService} — port of TS
  * {@code letter-request.service.server.ts} plus the decision/issue flow in
  * {@code letter-issue.service.server.ts}.
  *
- * <p>Status flow (TS enums, mirrored exactly): create �+' {@code PENDING};
+ * <p>Status flow (TS enums, mirrored exactly): create → {@code PENDING};
  * approve/reject only from {@code PENDING} via the guarded
  * {@code decidePending} update (concurrent approve+reject cannot both apply);
  * issue to {@code ISSUED} only from {@code PENDING} (templates that do not

@@ -12,11 +12,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
- * Local-filesystem implementation of {@link DocumentStorageService} �?" port of
+ * Local-filesystem implementation of {@link DocumentStorageService} — port of
  * the TS local driver ({@code LocalDriver} in
  * {@code infrastructure/storage/storage-drivers.server.ts}).
  *
- * <p><b>Storage decisions (master prompt �'3.14: private storage, signed URLs
+ * <p><b>Storage decisions (master prompt §3.14: private storage, signed URLs
  * only after checks, access logs):</b>
  * <ul>
  *   <li>Base directory comes from the system property
@@ -41,7 +41,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Content types are not persisted by the local driver (TS local {@code get}
  * returns body+size only); {@link #get} reports the probed content type when
- * the platform provides one, otherwise {@code null} �?" the {@code Document}
+ * the platform provides one, otherwise {@code null} — the {@code Document}
  * row remains the authority for the served media type.
  */
 @Service

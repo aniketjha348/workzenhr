@@ -58,11 +58,9 @@ import org.springframework.web.bind.annotation.RestController;
  * logout it clears that cookie after the service revokes the session.
  *
  * <p>CSRF: the {@code workzenhr_csrf} cookie is written on session creation
- * and cleared on logout; {@code ServerIdentityBoundaryFilter} enforces the
- * double-submit header check on cookie-authenticated mutations.
- * with cookie transport live, mutating cookie-authenticated requests rely on
- * {@code SameSite=Lax} alone. A dedicated CSRF token/header check wave is
- * required before treating the cookie as the sole mutation credential.
+ * and cleared on logout; {@code ServerIdentityBoundaryFilter} (backed by
+ * {@code CsrfSupport}'s constant-time compare) enforces the double-submit
+ * header check on cookie-authenticated mutations.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -212,12 +210,6 @@ public class AuthController {
         return ApiResponse.ok(authService.resolveWorkspace(slug));
     }
 
-    /**
-     * POST /api/v1/auth/change-password — self-service password change (signed-in user).
-     * The service revokes other sessions and keeps the current one, minting no
-     * new token; the helper therefore sends no {@code Set-Cookie} here and the
-     * browser keeps its still-valid cookie.
-     */
     /** POST /api/v1/auth/verify-email - confirms an email-verification token (Wave AE). */
     @PostMapping("/verify-email")
     public ApiResponse<EmailVerificationResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
@@ -254,6 +246,12 @@ public class AuthController {
         return ApiResponse.ok(authService.mfaStatus());
     }
 
+    /**
+     * POST /api/v1/auth/change-password — self-service password change (signed-in user).
+     * The service revokes other sessions and keeps the current one, minting no
+     * new token; the helper therefore sends no {@code Set-Cookie} here and the
+     * browser keeps its still-valid cookie.
+     */
     @PostMapping("/change-password")
     public ApiResponse<ChangePasswordResponse> changePassword(
             HttpServletRequest httpRequest,

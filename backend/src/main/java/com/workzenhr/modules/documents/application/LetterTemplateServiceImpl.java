@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Implementation of {@link LetterTemplateService} �?" port of TS
+ * Implementation of {@link LetterTemplateService} — port of TS
  * {@code letter-template.service.server.ts}.
  *
  * <p>Rules mirrored from TS: list shows managers ({@code letters:manage}) all
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  * zod schemas (name 2..80 trimmed, kind enum, body 10..8000 with at least one
  * {@code {{placeholder}}}, patch requires at least one field), with
  * {@code requiresApproval}/{@code active} defaulting to true; duplicate names
- * per tenant surface as {@code DUPLICATE_NAME} (409) �?" TS relies on the
+ * per tenant surface as {@code DUPLICATE_NAME} (409) — TS relies on the
  * partial unique index {@code (tenantId, name) WHERE deletedAt IS NULL} and
  * maps {@code P2002}, here the name is checked against the tenant's live
  * templates (finder/exists query plus the ordered list as backstop) and a
@@ -169,7 +169,7 @@ public class LetterTemplateServiceImpl implements LetterTemplateService {
             letterTemplateRepository.save(existing);
         } catch (DataIntegrityViolationException e) {
             // A request created between the in-use check and this delete wins
-            // the race �?" surface the same 409 instead of an FK violation (TS P2003).
+            // the race — surface the same 409 instead of an FK violation (TS P2003).
             throw new BusinessException("TEMPLATE_IN_USE", 409,
                     "This letter template has existing requests and cannot be deleted.");
         }

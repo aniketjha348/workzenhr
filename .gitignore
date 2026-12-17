@@ -20,3 +20,13 @@ test-run-output.log
 *-output.log
 
 inspect_db.py
+
+# Biometric connector runtime files (real bearer tokens, device creds,
+# punch-event PII) - only connector.example.json belongs in git.
+tools/biometric-connector/connector.json
+tools/biometric-connector/*.sqlite3
+tools/biometric-connector/*.sqlite3-wal
+tools/biometric-connector/*.sqlite3-shm
+tools/biometric-connector/hikvision-state.json
+tools/biometric-connector/punches.jsonl
+tools/biometric-connector/outbox/

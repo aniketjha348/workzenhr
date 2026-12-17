@@ -28,7 +28,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
-    private static final Set<String> LIMITED_PATHS = Set.of(
+    private static final Set<String> LIMITED_POST_PATHS = Set.of(
             "/api/v1/auth/login",
             "/api/v1/auth/platform-login",
             "/api/v1/auth/signup",
@@ -39,7 +39,15 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/api/v1/auth/resend-verification",
             "/api/v1/auth/change-password",
             "/api/v1/auth/forgot-password",
-            "/api/v1/auth/reset-password");
+            "/api/v1/auth/reset-password",
+            // Token-guessing surface (random tokens, but every other auth POST
+            // is throttled) and the slug oracle the signup/login UX probes.
+            "/api/v1/auth/verify-email",
+            "/api/v1/auth/slug-check");
+
+    /** Public GET lookups that leak tenant existence by slug - throttled too. */
+    private static final Set<String> LIMITED_GET_PATHS = Set.of(
+            "/api/v1/auth/workspace");
 
     private final LoginRateLimiter limiter;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -57,8 +65,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         String path = servletPath != null && !servletPath.isBlank()
                 ? servletPath
                 : request.getRequestURI();
-        boolean limited = LIMITED_PATHS.contains(path)
-                && "POST".equalsIgnoreCase(request.getMethod());
+        boolean limited = "POST".equalsIgnoreCase(request.getMethod())
+                ? LIMITED_POST_PATHS.contains(path)
+                : "GET".equalsIgnoreCase(request.getMethod()) && LIMITED_GET_PATHS.contains(path);
         if (!limited) {
             filterChain.doFilter(request, response);
             return;
