@@ -52,7 +52,7 @@ export default function VerifyEmailPage({
       process.env.NEXT_PUBLIC_BASE_DOMAIN,
     );
     if (
-      useSessionStore.getState().me?.tenant?.user.emailVerified &&
+      useSessionStore.getState().me?.tenant?.user.emailVerified !== false &&
       (topology.surface === "tenant" || topology.surface === "local")
     ) {
       navigate("/app", { replace: true });
@@ -226,7 +226,7 @@ export default function VerifyEmailPage({
             {state === "verified" ? (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  {useSessionStore.getState().me?.tenant?.user.emailVerified
+                  {useSessionStore.getState().me?.tenant?.user.emailVerified !== false
                     ? "Your workspace is ready."
                     : "You can now sign in from your organization's WorkZen HR workspace."}
                 </p>
