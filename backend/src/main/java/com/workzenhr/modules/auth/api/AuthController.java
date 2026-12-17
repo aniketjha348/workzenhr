@@ -13,6 +13,7 @@ import com.workzenhr.modules.auth.application.LogoutResponse;
 import com.workzenhr.modules.auth.application.MeResponse;
 import com.workzenhr.modules.auth.application.MfaConfirmRequest;
 import com.workzenhr.modules.auth.application.MfaDisableRequest;
+import com.workzenhr.modules.auth.application.MfaSetupRequest;
 import com.workzenhr.modules.auth.application.MfaSetupResponse;
 import com.workzenhr.modules.auth.application.MfaStatusResponse;
 import com.workzenhr.modules.auth.application.PlatformLoginRequest;
@@ -224,8 +225,8 @@ public class AuthController {
 
     /** POST /api/v1/auth/mfa/setup - starts TOTP enrolment for the signed-in tenant user (Wave BI); secret returned once. */
     @PostMapping("/mfa/setup")
-    public ApiResponse<MfaSetupResponse> mfaSetup() {
-        return ApiResponse.ok(authService.mfaSetup());
+    public ApiResponse<MfaSetupResponse> mfaSetup(@Valid @RequestBody MfaSetupRequest request) {
+        return ApiResponse.ok(authService.mfaSetup(request));
     }
 
     /** POST /api/v1/auth/mfa/confirm - confirms enrolment with a 6-digit code and enables MFA (Wave BI). */
