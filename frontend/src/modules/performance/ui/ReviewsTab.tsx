@@ -148,7 +148,7 @@ export function ReviewsTab() {
       </div>
 
       {reviewsQ.error ? (
-        <InlineErrorMessage message={reviewsQ.error.message} />
+        <InlineErrorMessage message={reviewsQ.error.message} error={reviewsQ.error} />
       ) : (
         <DataTable
           columns={columns}

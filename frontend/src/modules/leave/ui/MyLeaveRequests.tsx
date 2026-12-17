@@ -172,7 +172,7 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
             ))}
           </div>
         ) : balancesIsError ? (
-          <InlineErrorMessage message={balancesError?.message ?? "Couldn't load leave balances."} onRetry={handleRetryBalances} />
+          <InlineErrorMessage message={balancesError?.message ?? "Couldn't load leave balances."} error={balancesError} onRetry={handleRetryBalances} />
         ) : balanceRows.length === 0 ? (
           <EmptyState title="No leave balances yet" description="Balances appear once your workspace configures leave types." />
         ) : (

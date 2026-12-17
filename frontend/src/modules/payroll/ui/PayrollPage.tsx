@@ -3,6 +3,11 @@
 // Payroll page — feature-gated module. Payroll readers (payroll:read_all)
 // get runs, structures, rules and the org-wide payslip view; everyone else
 // sees only their own payslips.
+//
+// The 14 payroll destinations are grouped into four top-level areas
+// (Process / Setup / Compliance & finance / More) with a secondary tab row
+// inside each area. URLs remain ?tab=<leaf> so every legacy deep link
+// resolves to the same content; the active area is derived from the leaf.
 
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
@@ -24,7 +29,150 @@ import { ContractorsTab } from "./ContractorsTab";
 import { FbpTab } from "./FbpTab";
 import { GlConfigTab } from "./GlConfigTab";
 
-const PAYROLL_TABS = ["runs", "mine", "all", "structures", "templates", "rules", "tds", "tax", "certificates", "loans", "groups", "contractors", "fbp", "gl-config"] as const;
+export const PAYROLL_TABS = [
+  "runs",
+  "mine",
+  "all",
+  "structures",
+  "templates",
+  "rules",
+  "tds",
+  "tax",
+  "certificates",
+  "loans",
+  "groups",
+  "contractors",
+  "fbp",
+  "gl-config",
+] as const;
+export type PayrollTab = (typeof PAYROLL_TABS)[number];
+
+export const PAYROLL_TAB_LABELS: Record<PayrollTab, string> = {
+  runs: "Runs",
+  mine: "My payslips",
+  all: "All payslips",
+  structures: "Structures",
+  templates: "Salary templates",
+  rules: "Rules",
+  tds: "TDS",
+  tax: "Tax profiles",
+  certificates: "TDS certificates",
+  loans: "Loans",
+  groups: "Pay groups",
+  contractors: "Contractors",
+  fbp: "FBP plans",
+  "gl-config": "GL config",
+};
+
+export const PAYROLL_GROUPS = [
+  { id: "process", label: "Process", tabs: ["runs", "mine", "all"] },
+  { id: "setup", label: "Setup", tabs: ["structures", "templates", "rules", "groups", "fbp"] },
+  { id: "compliance", label: "Compliance & finance", tabs: ["tds", "tax", "certificates", "gl-config"] },
+  { id: "more", label: "More", tabs: ["loans", "contractors"] },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  tabs: readonly PayrollTab[];
+}[];
+
+export type PayrollGroupId = (typeof PAYROLL_GROUPS)[number]["id"];
+
+/** Resolve any ?tab value (including legacy/deep links) to its area. */
+export function payrollGroupForTab(value: string | undefined): (typeof PAYROLL_GROUPS)[number] {
+  const tab = (PAYROLL_TABS as readonly string[]).includes(value ?? "") ? (value as PayrollTab) : "runs";
+  return PAYROLL_GROUPS.find((group) => (group.tabs as readonly string[]).includes(tab)) ?? PAYROLL_GROUPS[0];
+}
+
+function payrollTabPanel(tab: PayrollTab) {
+  switch (tab) {
+    case "runs":
+      // Keep the runs tab mounted so in-progress payroll actions survive tab
+      // hops, matching the previous single-tablist behavior.
+      return (
+        <TabsContent key={tab} value={tab} forceMount className="mt-4 data-[state=inactive]:hidden">
+          <RunsTab />
+        </TabsContent>
+      );
+    case "mine":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <PayslipsTab scope="mine" />
+        </TabsContent>
+      );
+    case "all":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <PayslipsTab scope="all" />
+        </TabsContent>
+      );
+    case "structures":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <StructuresTab />
+        </TabsContent>
+      );
+    case "templates":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <TemplatesTab />
+        </TabsContent>
+      );
+    case "rules":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <RulesTab />
+        </TabsContent>
+      );
+    case "tds":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <TdsTab />
+        </TabsContent>
+      );
+    case "tax":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <TaxProfilesTab />
+        </TabsContent>
+      );
+    case "certificates":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <TaxCertificatesTab />
+        </TabsContent>
+      );
+    case "loans":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <LoansTab />
+        </TabsContent>
+      );
+    case "groups":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <PayGroupsTab />
+        </TabsContent>
+      );
+    case "contractors":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <ContractorsTab />
+        </TabsContent>
+      );
+    case "fbp":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <FbpTab />
+        </TabsContent>
+      );
+    case "gl-config":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <GlConfigTab />
+        </TabsContent>
+      );
+  }
+}
 
 export default function PayrollPage() {
   const permissions = usePermissions();
@@ -34,7 +182,10 @@ export default function PayrollPage() {
   // payroll:read_all never see the Tabs — a seeded param is retained
   // harmlessly. Hook before the early returns keeps hook order stable.
   const [tabParam, setTabParam] = useUrlString("tab", "runs");
-  const tab = (PAYROLL_TABS as readonly string[]).includes(tabParam) ? tabParam : "runs";
+  const tab: PayrollTab = (PAYROLL_TABS as readonly string[]).includes(tabParam)
+    ? (tabParam as PayrollTab)
+    : "runs";
+  const activeGroup = payrollGroupForTab(tab);
 
   if (session?.tenant.features.payroll === false) {
     return (
@@ -65,65 +216,43 @@ export default function PayrollPage() {
         title="Payroll"
         description="Runs, payslips, salary structures and statutory rule versions."
       />
-      <Tabs value={tab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList className="h-auto flex-wrap">
-          <TabsTrigger value="runs">Runs</TabsTrigger>
-          <TabsTrigger value="mine">My payslips</TabsTrigger>
-          <TabsTrigger value="all">All payslips</TabsTrigger>
-          <TabsTrigger value="structures">Structures</TabsTrigger>
-          <TabsTrigger value="templates">Salary templates</TabsTrigger>
-          <TabsTrigger value="rules">Rules</TabsTrigger>
-          <TabsTrigger value="tds">TDS</TabsTrigger>
-          <TabsTrigger value="tax">Tax profiles</TabsTrigger>
-          <TabsTrigger value="certificates">TDS certificates</TabsTrigger>
-          <TabsTrigger value="loans">Loans</TabsTrigger>
-          <TabsTrigger value="groups">Pay groups</TabsTrigger>
-          <TabsTrigger value="fbp">FBP plans</TabsTrigger>
-          <TabsTrigger value="contractors">Contractors</TabsTrigger>
-          <TabsTrigger value="gl-config">GL config</TabsTrigger>
+      <Tabs
+        value={activeGroup.id}
+        onValueChange={(nextGroupId) => {
+          const group = PAYROLL_GROUPS.find((g) => g.id === nextGroupId);
+          if (!group) return;
+          // Switching areas lands on the first tab of the new area; selecting
+          // the already-active area is a no-op that keeps the current leaf.
+          if (!(group.tabs as readonly string[]).includes(tab)) setTabParam(group.tabs[0]);
+        }}
+      >
+        <TabsList
+          aria-label="Payroll areas"
+          className="grid h-auto w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto sm:flex-nowrap"
+        >
+          {PAYROLL_GROUPS.map((group) => (
+            <TabsTrigger key={group.id} value={group.id} className="w-full sm:w-auto">
+              {group.label}
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <TabsContent value="runs" forceMount className="mt-4 data-[state=inactive]:hidden">
-          <RunsTab />
-        </TabsContent>
-        <TabsContent value="mine" className="mt-4">
-          <PayslipsTab scope="mine" />
-        </TabsContent>
-        <TabsContent value="all" className="mt-4">
-          <PayslipsTab scope="all" />
-        </TabsContent>
-        <TabsContent value="structures" className="mt-4">
-          <StructuresTab />
-        </TabsContent>
-        <TabsContent value="templates" className="mt-4">
-          <TemplatesTab />
-        </TabsContent>
-        <TabsContent value="rules" className="mt-4">
-          <RulesTab />
-        </TabsContent>
-        <TabsContent value="tds" className="mt-4">
-          <TdsTab />
-        </TabsContent>
-        <TabsContent value="tax" className="mt-4">
-          <TaxProfilesTab />
-        </TabsContent>
-        <TabsContent value="certificates" className="mt-4">
-          <TaxCertificatesTab />
-        </TabsContent>
-        <TabsContent value="loans" className="mt-4">
-          <LoansTab />
-        </TabsContent>
-        <TabsContent value="groups" className="mt-4">
-          <PayGroupsTab />
-        </TabsContent>
-        <TabsContent value="fbp" className="mt-4">
-          <FbpTab />
-        </TabsContent>
-        <TabsContent value="contractors" className="mt-4">
-          <ContractorsTab />
-        </TabsContent>
-        <TabsContent value="gl-config" className="mt-4">
-          <GlConfigTab />
-        </TabsContent>
+        {PAYROLL_GROUPS.map((group) => (
+          <TabsContent key={group.id} value={group.id} className="mt-4">
+            <Tabs value={tab} onValueChange={(value) => setTabParam(value)}>
+              <TabsList
+                aria-label={`${group.label} payroll tabs`}
+                className="h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto"
+              >
+                {group.tabs.map((groupTab) => (
+                  <TabsTrigger key={groupTab} value={groupTab} className="shrink-0">
+                    {PAYROLL_TAB_LABELS[groupTab]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {group.tabs.map((groupTab) => payrollTabPanel(groupTab))}
+            </Tabs>
+          </TabsContent>
+        ))}
       </Tabs>
     </>
   );

@@ -20,7 +20,7 @@ export function RecruitmentReport() {
     queryFn: () => api.get<RecruitmentReport>("/api/v1/tenant/reports/recruitment"),
   });
 
-  if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
+  if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
       <div className="space-y-6">

@@ -41,7 +41,7 @@ export function CorrectionsTab() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, error, isLoading, isError, refetch } = useQuery({
     queryKey: ["att", "corrections", status, page],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), pageSize: "15" });
@@ -109,7 +109,7 @@ export function CorrectionsTab() {
           ))}
         </div>
       ) : isError ? (
-        <InlineErrorMessage message="Couldn't load correction requests." onRetry={handleRetry} />
+        <InlineErrorMessage message="Couldn't load correction requests." error={error} onRetry={handleRetry} />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={Clock}

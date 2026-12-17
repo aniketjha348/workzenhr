@@ -62,7 +62,7 @@ export function ProofsDialog({
         {proofsQ.isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : proofsQ.isError ? (
-          <InlineErrorMessage message={(proofsQ.error as Error).message} onRetry={() => void proofsQ.refetch()} />
+          <InlineErrorMessage message={(proofsQ.error as Error).message} error={proofsQ.error} onRetry={() => void proofsQ.refetch()} />
         ) : proofs.length === 0 ? (
           <EmptyState title="No proofs submitted for this financial year." className="py-6" />
         ) : (

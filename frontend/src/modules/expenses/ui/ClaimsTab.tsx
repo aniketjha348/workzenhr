@@ -53,7 +53,7 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
   return (
     <div className="space-y-6">
       {stats.isError ? (
-        <InlineErrorMessage message={stats.error.message} onRetry={handleStatsRetry} />
+        <InlineErrorMessage message={stats.error.message} error={stats.error} onRetry={handleStatsRetry} />
       ) : !s ? (
         <KpiSkeleton count={3} />
       ) : (
@@ -100,7 +100,7 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
       </div>
 
       {list.isError ? (
-        <InlineErrorMessage message={list.error.message} onRetry={handleListRetry} />
+        <InlineErrorMessage message={list.error.message} error={list.error} onRetry={handleListRetry} />
       ) : (
         <DataTable
           columns={columns}

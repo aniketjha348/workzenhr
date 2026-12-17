@@ -364,7 +364,7 @@ export function ContractorPayslipsDialog({
         {payslipsQ.error ? (
           <InlineErrorMessage
             message={`Payslip history is unavailable right now. (${payslipsQ.error.message})`}
-            onRetry={handleRetry}
+            error={payslipsQ.error} onRetry={handleRetry}
           />
         ) : (
           <DataTable

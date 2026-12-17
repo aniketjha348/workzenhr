@@ -46,7 +46,7 @@ export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean })
     return { roots: topLevel, childrenMap: kids, deptCounts: counts };
   }, [chart.data]);
 
-  if (chart.isError) return <InlineErrorMessage message={chart.error.message} onRetry={handleRetry} />;
+  if (chart.isError) return <InlineErrorMessage message={chart.error.message} error={chart.error} onRetry={handleRetry} />;
   if (chart.isLoading) return <CardSkeletonGrid />;
 
   const departments = chart.data?.departments ?? [];

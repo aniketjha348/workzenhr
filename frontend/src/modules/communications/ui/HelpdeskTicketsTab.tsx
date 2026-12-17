@@ -128,7 +128,7 @@ export function TicketsTab({ scope, onRaise }: { scope: "mine" | "all"; onRaise?
   return (
     <div className="space-y-6">
       {list.isError ? (
-        <InlineErrorMessage message={list.error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={list.error.message} error={list.error} onRetry={handleRetry} />
       ) : !stats ? (
         <KpiSkeleton count={3} />
       ) : (

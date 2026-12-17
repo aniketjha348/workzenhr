@@ -73,7 +73,7 @@ export function AccessLogDialog({
         ) : logsQ.isError ? (
           <InlineErrorMessage
             message={logsQ.error instanceof Error ? logsQ.error.message : "Could not load the access trail."}
-            onRetry={() => void logsQ.refetch()}
+            error={logsQ.error} onRetry={() => void logsQ.refetch()}
           />
         ) : rows.length === 0 ? (
           <p className="rounded-lg border p-3 text-sm text-muted-foreground">

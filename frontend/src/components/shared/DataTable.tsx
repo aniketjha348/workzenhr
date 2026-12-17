@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "./EmptyState";
 import { useEmbeddedSurface } from "./card-context";
+import { resolveErrorCopy } from "@/shared/utils/error-copy";
 import { cn } from "@/shared/utils/cn";
 
 // ---------- DataTable ----------
@@ -63,8 +64,12 @@ export interface DataTableProps<T> {
   columns: Column<T>[];
   rows: T[];
   loading?: boolean;
-  /** True when the backing query failed (shows the error state). */
-  error?: boolean;
+  /**
+   * True when the backing query failed (shows the error state). Pass the
+   * query error object instead of `true` when available so the copy can
+   * distinguish connectivity failures from server errors (#34).
+   */
+  error?: unknown;
   onRetry?: () => void;
   errorTitle?: string;
   errorDescription?: string;
@@ -194,8 +199,8 @@ function DataTableInner<T>({
   loading,
   error,
   onRetry,
-  errorTitle = "Couldn't load this list",
-  errorDescription = "Something went wrong while fetching data. Check your connection and try again.",
+  errorTitle,
+  errorDescription,
   rowKey,
   onRowClick,
   emptyState,
@@ -211,6 +216,21 @@ function DataTableInner<T>({
   exportSlot,
 }: DataTableProps<T>) {
   const isDesktop = useIsDesktop();
+  const errorCopy = error
+    ? resolveErrorCopy({
+        error: typeof error === "boolean" ? undefined : error,
+        defaultTitle: errorTitle ?? "Couldn't load this list",
+        defaultDescription:
+          errorDescription ?? "Something went wrong while fetching data. Check your connection and try again.",
+        titleOverride: errorTitle,
+        descriptionOverride: errorDescription,
+      })
+    : null;
+  const resolvedErrorTitle = errorCopy?.title ?? errorTitle ?? "Couldn't load this list";
+  const resolvedErrorDescription =
+    errorCopy?.description ??
+    errorDescription ??
+    "Something went wrong while fetching data. Check your connection and try again.";
 
   // ----- A3: headless state via @tanstack/react-table (inside DataTable) --
   // Features are opt-in per column/flag, so existing callers (server-paginated,
@@ -385,8 +405,8 @@ function DataTableInner<T>({
                     <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
                       <CircleAlert className="h-8 w-8 text-destructive" />
                       <div>
-                        <p className="text-sm font-medium">{errorTitle}</p>
-                        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{errorDescription}</p>
+                        <p className="text-sm font-medium">{resolvedErrorTitle}</p>
+                        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{resolvedErrorDescription}</p>
                       </div>
                       {onRetry && (
                         <Button variant="outline" size="sm" onClick={onRetry}>
@@ -422,8 +442,8 @@ function DataTableInner<T>({
             <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
               <CircleAlert className="h-8 w-8 text-destructive" />
               <div>
-                <p className="text-sm font-medium">{errorTitle}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{errorDescription}</p>
+                <p className="text-sm font-medium">{resolvedErrorTitle}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{resolvedErrorDescription}</p>
               </div>
               {onRetry && (
                 <Button variant="outline" size="sm" onClick={onRetry}>

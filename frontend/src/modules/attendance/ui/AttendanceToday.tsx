@@ -225,7 +225,7 @@ export function TodayTab() {
       )}
 
       {isError ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={() => void refetch()} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={() => void refetch()} />
       ) : (
         <DataTable
           columns={columns}

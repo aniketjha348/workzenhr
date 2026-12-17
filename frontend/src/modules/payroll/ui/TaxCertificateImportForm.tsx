@@ -91,7 +91,7 @@ export function TaxCertificateImportForm({
     </label>
     {optionsIsError && (
       <div className="basis-full">
-        <InlineErrorMessage message={optionsError?.message ?? "Couldn't load employees."} onRetry={() => void refetchOptions()} />
+        <InlineErrorMessage message={optionsError?.message ?? "Couldn't load employees."} error={optionsError} onRetry={() => void refetchOptions()} />
       </div>
     )}
     <label className="text-xs font-medium">

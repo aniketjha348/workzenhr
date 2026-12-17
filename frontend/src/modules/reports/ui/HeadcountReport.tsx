@@ -22,7 +22,7 @@ export function HeadcountReport() {
     queryFn: () => api.get<HeadcountReport>("/api/v1/tenant/reports/headcount"),
   });
 
-  if (q.error) return <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />;
+  if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
       <div className="space-y-6">
@@ -60,6 +60,9 @@ export function HeadcountReport() {
           <>
             <Suspense fallback={<ChartFallback />}>
               <GradientAreaChart
+                label="Headcount trend"
+                description="Month-end headcount over the trailing 12 months."
+                xLabel="Month"
                 data={chartData}
                 xKey="label"
                 gradientId="headcountFill"
@@ -68,25 +71,6 @@ export function HeadcountReport() {
                 series={[{ key: "headcount", name: "Headcount", color: CHART.primary }]}
               />
             </Suspense>
-            <div className="sr-only" aria-live="polite">
-              <table>
-                <caption>Headcount trend data</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Month</th>
-                    <th scope="col">Headcount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {chartData.map((d) => (
-                    <tr key={d.label}>
-                      <td>{d.label}</td>
-                      <td>{d.headcount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </>
         )}
       </ChartCard>
@@ -99,6 +83,9 @@ export function HeadcountReport() {
             <>
               <Suspense fallback={<ChartFallback />}>
                 <SimpleBarChart
+                  label="Joins vs exits"
+                  description="Monthly employee joins and exits."
+                  xLabel="Month"
                   data={chartData}
                   series={[
                     { key: "joins", name: "Joins", color: CHART.primary },
@@ -106,27 +93,6 @@ export function HeadcountReport() {
                   ]}
                 />
               </Suspense>
-              <div className="sr-only">
-                <table>
-                  <caption>Joins vs exits data</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Month</th>
-                      <th scope="col">Joins</th>
-                      <th scope="col">Exits</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {chartData.map((d) => (
-                      <tr key={d.label}>
-                        <td>{d.label}</td>
-                        <td>{d.joins}</td>
-                        <td>{d.exits}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </>
           )}
         </ChartCard>

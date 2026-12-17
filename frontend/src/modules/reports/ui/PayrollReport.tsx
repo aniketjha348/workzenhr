@@ -55,7 +55,7 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
       </div>
 
       {q.error ? (
-        <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
+        <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
         <div className="space-y-6">
           <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
@@ -88,12 +88,16 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
             ) : (
               <Suspense fallback={<ChartFallback />}>
                 <SimpleLineChart
+                  label={`Net payout trend, ${year}`}
+                  description={`Net disbursed amount per processed month in ${year}.`}
+                  xLabel="Month"
                   data={chartData}
                   series={[{ key: "net", name: "Net", color: CHART.primary }]}
                   yWidth={70}
                   marginLeft={4}
                   yTickFormatter={(v) => inr(v, { compact: true })}
                   tooltipFormatter={(v) => [inr(Number(v)), "Net"]}
+                  valueFormatter={(v) => inr(Number(v))}
                 />
               </Suspense>
             )}

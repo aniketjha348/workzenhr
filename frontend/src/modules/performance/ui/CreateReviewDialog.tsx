@@ -88,7 +88,7 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
             {employeesQ.isLoading ? (
               <p className="text-xs text-muted-foreground">Loading employees…</p>
             ) : employeesQ.isError ? (
-              <InlineErrorMessage message={employeesQ.error.message} onRetry={() => void employeesQ.refetch()} />
+              <InlineErrorMessage message={employeesQ.error.message} error={employeesQ.error} onRetry={() => void employeesQ.refetch()} />
             ) : employees.length === 0 ? (
               <p className="text-xs text-muted-foreground">No employees found.</p>
             ) : null}
@@ -109,7 +109,7 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
             {reviewersQ.isLoading ? (
               <p className="text-xs text-muted-foreground">Loading reviewers…</p>
             ) : reviewersQ.isError ? (
-              <InlineErrorMessage message={reviewersQ.error.message} onRetry={() => void reviewersQ.refetch()} />
+              <InlineErrorMessage message={reviewersQ.error.message} error={reviewersQ.error} onRetry={() => void reviewersQ.refetch()} />
             ) : null}
           </div>
           <div className="space-y-1.5 sm:col-span-2">

@@ -47,7 +47,7 @@ export function ShiftSwapsTab() {
   const [createOpen, setCreateOpen] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, error, isLoading, isError, refetch } = useQuery({
     queryKey: ["att", "shift-swaps", status, page],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), pageSize: "15" });
@@ -136,7 +136,7 @@ export function ShiftSwapsTab() {
           ))}
         </div>
       ) : isError ? (
-        <InlineErrorMessage message="Couldn't load shift swap requests." onRetry={handleRetry} />
+        <InlineErrorMessage message="Couldn't load shift swap requests." error={error} onRetry={handleRetry} />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={ArrowLeftRight}

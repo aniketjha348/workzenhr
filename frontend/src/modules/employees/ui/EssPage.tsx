@@ -106,7 +106,7 @@ export default function EssPage() {
             description="Your login is not attached to an employee record yet. Ask HR to link your account before using self-service."
           />
         ) : (
-          <InlineErrorMessage message={ess.error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={ess.error.message} error={ess.error} onRetry={handleRetry} />
         )}
       </>
     );

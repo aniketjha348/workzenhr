@@ -163,7 +163,7 @@ export default function TenantsPage() {
       </div>
 
       {error ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : (
         <DataTable<TenantDTO>
           columns={tenantColumns}

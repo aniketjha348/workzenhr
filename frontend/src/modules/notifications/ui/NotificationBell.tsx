@@ -101,7 +101,7 @@ export function NotificationBell() {
             </div>
           ) : error ? (
             <div className="p-3">
-              <InlineErrorMessage message={(error as Error).message} onRetry={() => void refetch()} />
+              <InlineErrorMessage message={(error as Error).message} error={error} onRetry={() => void refetch()} />
             </div>
           ) : (data?.rows ?? []).length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">You are all caught up.</p>

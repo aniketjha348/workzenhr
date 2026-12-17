@@ -142,7 +142,7 @@ export function GlConfigTab() {
       ) : configQ.error ? (
         <InlineErrorMessage
           message={`Couldn't load the GL configuration. (${configQ.error.message})`}
-          onRetry={() => void configQ.refetch()}
+          error={configQ.error} onRetry={() => void configQ.refetch()}
         />
       ) : (
         <section className="max-w-2xl space-y-5 rounded-lg border bg-card p-5 shadow-xs" aria-label="GL configuration">

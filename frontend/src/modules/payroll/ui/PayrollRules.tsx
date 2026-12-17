@@ -80,7 +80,7 @@ export function RulesTab() {
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, error, isLoading, isError, refetch } = useQuery({
     queryKey: ["payroll", "rules"],
     queryFn: loadPayrollRules,
   });
@@ -124,7 +124,7 @@ export function RulesTab() {
       {isLoading ? (
         <div className="h-64 animate-pulse rounded-lg border bg-muted/30" />
       ) : isError ? (
-        <InlineErrorMessage message="Couldn't load payroll rules." onRetry={handleRetry} />
+        <InlineErrorMessage message="Couldn't load payroll rules." error={error} onRetry={handleRetry} />
       ) : !current ? (
         <Card className="shadow-xs">
           <CardContent className="p-6 text-sm text-muted-foreground">

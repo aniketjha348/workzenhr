@@ -172,11 +172,11 @@ export function TdsTab() {
       {challansQ.isLoading || tdsReturnQ.isLoading ? (
         <KpiSkeleton count={4} />
       ) : challansQ.isError ? (
-        <InlineErrorMessage message={(challansQ.error as Error).message} onRetry={handleChallansRetry} />
+        <InlineErrorMessage message={(challansQ.error as Error).message} error={challansQ.error} onRetry={handleChallansRetry} />
       ) : tdsReturnQ.isError ? (
         <InlineErrorMessage
           message={`TDS reconciliation unavailable: ${(tdsReturnQ.error as Error).message}`}
-          onRetry={handleTdsReturnRetry}
+          error={tdsReturnQ.error} onRetry={handleTdsReturnRetry}
         />
       ) : (
         <>

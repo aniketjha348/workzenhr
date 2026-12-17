@@ -101,7 +101,7 @@ export function CreateGoalDialog({
               {employeesQ.isLoading ? (
                 <p className="text-xs text-muted-foreground">Loading employees…</p>
               ) : employeesQ.isError ? (
-                <InlineErrorMessage message={employeesQ.error.message} onRetry={() => void employeesQ.refetch()} />
+                <InlineErrorMessage message={employeesQ.error.message} error={employeesQ.error} onRetry={() => void employeesQ.refetch()} />
               ) : null}
             </div>
           )}

@@ -334,7 +334,7 @@ export function RunDetail({
       )}
 
       {isError && !run ? (
-        <InlineErrorMessage message={(runError as Error).message} onRetry={() => void refetchRun()} />
+        <InlineErrorMessage message={(runError as Error).message} error={runError} onRetry={() => void refetchRun()} />
       ) : isLoading || !run ? (
         <div className="space-y-4">
           <div className="h-20 animate-pulse rounded-lg border bg-muted/30" />

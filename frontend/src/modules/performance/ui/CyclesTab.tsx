@@ -49,7 +49,7 @@ export function CyclesTab() {
     queryFn: () => api.get<PerformanceOverview>("/api/v1/tenant/performance/overview"),
   });
 
-  if (overviewQ.error) return <InlineErrorMessage message={overviewQ.error.message} />;
+  if (overviewQ.error) return <InlineErrorMessage message={overviewQ.error.message} error={overviewQ.error} />;
   if (overviewQ.isLoading) return <KpiSkeleton count={3} />;
   const data = overviewQ.data;
   if (!data) return null;

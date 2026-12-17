@@ -128,7 +128,7 @@ export default function MonitoringPage() {
           title="Monitoring"
           description="Live platform health, tenant resource usage and the demo-request pipeline."
         />
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       </>
     );
   }
@@ -142,7 +142,7 @@ export default function MonitoringPage() {
 
       {isLoading || !health ? (
         error ? (
-          <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+          <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
         ) : (
           <KpiSkeleton count={5} className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" />
         )

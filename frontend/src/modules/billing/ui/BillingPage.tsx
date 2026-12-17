@@ -157,7 +157,7 @@ export default function BillingPage() {
       />
 
       {kpiError ? (
-        <InlineErrorMessage message={kpiError.message} onRetry={refetchKpis} />
+        <InlineErrorMessage message={kpiError.message} error={kpiError} onRetry={refetchKpis} />
       ) : !kpiData ? (
         <KpiSkeleton count={3} />
       ) : (
@@ -185,7 +185,7 @@ export default function BillingPage() {
       </div>
 
       {error ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : (
         <DataTable<PaymentDTO>
           columns={columns}

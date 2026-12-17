@@ -42,7 +42,7 @@ export function TaxCertificatesCard({ enabled = true }: { enabled?: boolean }) {
         {certsQ.isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : certsQ.isError ? (
-          <InlineErrorMessage message={certsQ.error instanceof ApiClientError ? certsQ.error.message : "Could not load certificates."} onRetry={() => void certsQ.refetch()} />
+          <InlineErrorMessage message={certsQ.error instanceof ApiClientError ? certsQ.error.message : "Could not load certificates."} error={certsQ.error} onRetry={() => void certsQ.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState title="No tax certificate published for you yet." className="py-6" />
         ) : (

@@ -110,7 +110,7 @@ export default function PlatformDashboard() {
           title="Platform dashboard"
           description="Operational snapshot across every WorkZen HR workspace."
         />
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       </>
     );
   }
@@ -158,6 +158,9 @@ export default function PlatformDashboard() {
             <>
               <Suspense fallback={<ChartFallback />}>
                 <GradientAreaChart
+                  label="Platform growth, last 12 months"
+                  description="Cumulative organizations and employees over the last 12 months."
+                  xLabel="Month"
                   data={growth}
                   xKey="month"
                   xTickFormatter={monthLabel}
@@ -173,27 +176,6 @@ export default function PlatformDashboard() {
                   ]}
                 />
               </Suspense>
-              <div className="sr-only">
-                <table>
-                  <caption>Platform growth over the last 12 months</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Month</th>
-                      <th scope="col">Employees</th>
-                      <th scope="col">Organizations</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {growth.map((g) => (
-                      <tr key={g.month}>
-                        <td>{monthLabel(g.month)}</td>
-                        <td>{g.employees}</td>
-                        <td>{g.tenants}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </>
           )}
         </ChartCard>
@@ -214,6 +196,10 @@ export default function PlatformDashboard() {
             <>
               <Suspense fallback={<ChartFallback />}>
                 <SeriesPieChart
+                  label="Plan mix"
+                  description={`${pieTotal} workspace subscription${pieTotal === 1 ? "" : "s"} by plan.`}
+                  xLabel="Plan"
+                  valueLabel="Workspaces"
                   data={planMix}
                   dataKey="count"
                   nameKey="planName"
@@ -222,25 +208,6 @@ export default function PlatformDashboard() {
                   showLegend
                 />
               </Suspense>
-              <div className="sr-only">
-                <table>
-                  <caption>Subscriptions by plan</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Plan</th>
-                      <th scope="col">Workspaces</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {planMix.map((p) => (
-                      <tr key={p.planKey}>
-                        <td>{p.planName}</td>
-                        <td>{p.count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </>
           )}
         </ChartCard>

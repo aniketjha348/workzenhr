@@ -165,7 +165,7 @@ export function ApplyLeaveDialog({
             {typesLoading ? (
               <p className="text-xs text-muted-foreground">Loading leave types…</p>
             ) : typesIsError ? (
-              <InlineErrorMessage message={typesError?.message ?? "Couldn't load leave types."} onRetry={() => void refetchTypes()} />
+              <InlineErrorMessage message={typesError?.message ?? "Couldn't load leave types."} error={typesError} onRetry={() => void refetchTypes()} />
             ) : typeRows.length === 0 ? (
               <p className="text-xs text-muted-foreground">No leave types are available yet — ask your admin to configure one.</p>
             ) : null}

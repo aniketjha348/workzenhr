@@ -177,7 +177,7 @@ export function TaxProfilesTab() {
       {q.isLoading ? (
         <KpiSkeleton count={4} />
       ) : q.isError ? (
-        <InlineErrorMessage message={(q.error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(q.error as Error).message} error={q.error} onRetry={handleRetry} />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

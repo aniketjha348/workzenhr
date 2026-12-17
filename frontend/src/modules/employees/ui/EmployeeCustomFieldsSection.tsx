@@ -186,7 +186,7 @@ export function EmployeeCustomFieldsSection({
           ) : query.isError ? (
             <InlineErrorMessage
               message={(query.error as Error).message || "Could not load custom fields."}
-              onRetry={() => void query.refetch()}
+              error={query.error} onRetry={() => void query.refetch()}
             />
           ) : rows.length === 0 ? (
             <EmptyState

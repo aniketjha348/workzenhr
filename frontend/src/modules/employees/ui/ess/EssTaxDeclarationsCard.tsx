@@ -126,7 +126,7 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
         ) : profileQ.isError ? (
           <InlineErrorMessage
             message={profileQ.error instanceof ApiClientError ? profileQ.error.message : "Could not load your declaration."}
-            onRetry={() => void profileQ.refetch()}
+            error={profileQ.error} onRetry={() => void profileQ.refetch()}
           />
         ) : !row?.hasProfile ? (
           <EmptyState
@@ -160,7 +160,7 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
           ) : proofsQ.isError ? (
             <InlineErrorMessage
               message={proofsQ.error instanceof ApiClientError ? proofsQ.error.message : "Could not load your proofs."}
-              onRetry={() => void proofsQ.refetch()}
+              error={proofsQ.error} onRetry={() => void proofsQ.refetch()}
             />
           ) : proofs.length === 0 ? (
             <EmptyState title="No proofs added yet." className="py-6" />
@@ -233,7 +233,7 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
           {addProofMutation.isError && (
             <InlineErrorMessage
               message={addProofMutation.error instanceof ApiClientError ? addProofMutation.error.message : "Could not add proof."}
-            />
+            error={addProofMutation.error} />
           )}
         </div>
       </CardContent>

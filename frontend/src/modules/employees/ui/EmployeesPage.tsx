@@ -260,7 +260,7 @@ export default function EmployeesPage() {
       )}
 
       {query.isError ? (
-        <InlineErrorMessage message={query.error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={query.error.message} error={query.error} onRetry={handleRetry} />
       ) : (
         <DataTable
           columns={columns}

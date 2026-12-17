@@ -120,7 +120,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
     return (
       <>
         <PageHeader title="Organization" backTo="/admin/tenants" />
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       </>
     );
   }

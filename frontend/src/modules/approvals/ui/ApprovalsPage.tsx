@@ -104,7 +104,7 @@ export default function ApprovalsPage() {
           {inboxQ.isLoading ? (
             <KpiSkeleton count={2} />
           ) : inboxQ.error ? (
-            <InlineErrorMessage message={inboxQ.error.message} onRetry={handleInboxRetry} />
+            <InlineErrorMessage message={inboxQ.error.message} error={inboxQ.error} onRetry={handleInboxRetry} />
           ) : (
             <InboxList rows={inbox} />
           )}
@@ -114,7 +114,7 @@ export default function ApprovalsPage() {
             {workflowsQ.isLoading ? (
               <KpiSkeleton count={2} />
             ) : workflowsQ.error ? (
-              <InlineErrorMessage message={workflowsQ.error.message} onRetry={handleWorkflowsRetry} />
+              <InlineErrorMessage message={workflowsQ.error.message} error={workflowsQ.error} onRetry={handleWorkflowsRetry} />
             ) : workflows.length === 0 ? (
               <EmptyState
                 icon={GitBranch}

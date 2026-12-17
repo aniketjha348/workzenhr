@@ -56,7 +56,7 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
       </div>
 
       {q.error ? (
-        <InlineErrorMessage message={q.error.message} onRetry={() => void q.refetch()} />
+        <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
         <div className="space-y-6">
           <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
@@ -88,29 +88,13 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
                 <>
                   <Suspense fallback={<ChartFallback />}>
                     <SimpleBarChart
+                      label={`Leave days by month, ${year}`}
+                      description={`Leave days taken per month in ${year}.`}
+                      xLabel="Month"
                       data={chartData}
                       series={[{ key: "days", name: "Days", color: CHART.secondary }]}
                     />
                   </Suspense>
-                  <div className="sr-only">
-                    <table>
-                      <caption>Leave days by month</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Month</th>
-                          <th scope="col">Days</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {chartData.map((d) => (
-                          <tr key={d.label}>
-                            <td>{d.label}</td>
-                            <td>{d.days}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
                 </>
               )}
             </ChartCard>

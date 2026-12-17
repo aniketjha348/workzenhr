@@ -189,7 +189,7 @@ export function ExitFlowsSection() {
       </div>
 
       {isError ? (
-        <InlineErrorMessage message={error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={error.message} error={error} onRetry={handleRetry} />
       ) : (
         <DataTable
           columns={columns}

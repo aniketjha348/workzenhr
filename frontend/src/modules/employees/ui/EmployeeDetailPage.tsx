@@ -85,7 +85,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
             action={<Button variant="outline" onClick={() => navigate("/app/employees")}>Back to directory</Button>}
           />
         ) : (
-          <InlineErrorMessage message={query.error.message} onRetry={handleRetry} />
+          <InlineErrorMessage message={query.error.message} error={query.error} onRetry={handleRetry} />
         )}
       </>
     );

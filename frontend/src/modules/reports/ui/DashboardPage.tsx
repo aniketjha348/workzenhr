@@ -118,7 +118,7 @@ export default function DashboardPage() {
     return (
       <>
         <PageHeader title="Dashboard" description="Workforce overview for people managers." />
-        <InlineErrorMessage message={overview.error.message} onRetry={handleRetry} />
+        <InlineErrorMessage message={overview.error.message} error={overview.error} onRetry={handleRetry} />
       </>
     );
   }
@@ -135,7 +135,7 @@ export default function DashboardPage() {
   const onboardingSection =
     isOwner && !checklistDismissed ? (
       onboarding.isError ? (
-        <InlineErrorMessage message={onboarding.error.message} onRetry={handleOnboardingRetry} />
+        <InlineErrorMessage message={onboarding.error.message} error={onboarding.error} onRetry={handleOnboardingRetry} />
       ) : onboarding.isLoading ? (
         <Card className="border-primary/30">
           <CardContent className="space-y-3 p-5">

@@ -107,7 +107,7 @@ export function MfaCard() {
         ) : statusQ.isError ? (
           <InlineErrorMessage
             message={statusQ.error instanceof ApiClientError ? statusQ.error.message : "Could not load two-factor status."}
-            onRetry={() => void statusQ.refetch()}
+            error={statusQ.error} onRetry={() => void statusQ.refetch()}
           />
         ) : (
           <>

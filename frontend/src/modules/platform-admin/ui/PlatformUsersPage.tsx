@@ -144,7 +144,7 @@ export default function PlatformUsersPage() {
       />
 
       {error ? (
-        <InlineErrorMessage message={(error as Error).message} onRetry={handleRetry} />
+        <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : (
         <DataTable<PlatformUserDTO>
           columns={columns}
