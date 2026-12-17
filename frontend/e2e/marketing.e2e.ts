@@ -35,6 +35,20 @@ test.describe("marketing → pricing → signup → workspace", () => {
     const passwordInputs = page.locator('input[autocomplete="new-password"]');
     await passwordInputs.nth(0).fill("AcmeLabs#2026");
     await passwordInputs.nth(1).fill("AcmeLabs#2026");
+    // The tenant host is local-only in this test. Intercept its login page
+    // so CI does not depend on wildcard *.localhost DNS / IPv4-vs-IPv6 binding.
+    await page.route("**/login", async (route) => {
+      const target = new URL(route.request().url());
+      if (target.hostname === "acme-labs.localhost") {
+        await route.fulfill({
+          status: 200,
+          contentType: "text/html",
+          body: "<!doctype html><html><head><title>Acme Labs login</title></head><body>Local tenant login fixture</body></html>",
+        });
+        return;
+      }
+      await route.continue();
+    });
     await page.getByRole("button", { name: "Create workspace" }).click();
 
     // Canonical onboarding: the new workspace lands on its own subdomain login.
