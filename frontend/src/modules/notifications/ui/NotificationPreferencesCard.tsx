@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 
 export const KIND_LABELS: Record<string, string> = {
   INFO: "General",
@@ -41,8 +43,38 @@ export function NotificationPreferencesCard({ description }: { description?: str
     onError: (err: Error) => toast.error(err.message),
   });
 
-  if (prefsQ.isPending) return null;
-  if (prefsQ.isError) return null;
+  // Issue #57: neither state may render nothing — a blank section looks like
+  // the feature vanished, and a failed fetch needs an explanation plus retry.
+  if (prefsQ.isPending) {
+    return (
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-4 w-80 max-w-full" />
+          </div>
+          <output aria-busy="true" aria-label="Loading notification preferences" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-[52px] rounded-md" />
+            ))}
+          </output>
+        </CardContent>
+      </Card>
+    );
+  }
+  if (prefsQ.isError) {
+    return (
+      <Card>
+        <CardContent className="p-5">
+          <InlineErrorMessage
+            message="Notification preferences"
+            error={prefsQ.error}
+            onRetry={() => void prefsQ.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
   const { prefs, kinds } = prefsQ.data;
 
   return (

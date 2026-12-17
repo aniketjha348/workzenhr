@@ -5,7 +5,7 @@ import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 
 import AccountPage from "@/modules/tenant-workspace/ui/account/AccountPage";
-import { MobileBottomNav } from "@/modules/tenant-workspace/ui/MobileBottomNav";
+import { MobileTabBar } from "@/modules/tenant-workspace/ui/MobileTabBar";
 import { api } from "@/shared/middleware/client-api.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import type { MePayload } from "@/modules/auth/types";
@@ -54,6 +54,7 @@ function mockGet() {
     if (url === "/api/v1/auth/mfa/status") return { enabled: false, pending: false };
     if (url === "/api/v1/tenant/notifications/preferences") return { prefs: {}, kinds: [] };
     if (url.startsWith("/api/v1/tenant/notifications?limit=")) return { rows: [], unread: 4 };
+    if (url.startsWith("/api/v1/tenant/approvals/inbox")) return { rows: [] };
     throw new Error(`unexpected GET ${url}`);
   }) as never);
   restores.push(() => spy.mockRestore());
@@ -161,15 +162,30 @@ describe("Me / Profile hub (#62)", () => {
     window.history.replaceState(null, "", "/app/inbox");
     setSession({ permissions: ["ess:access"] });
     mockGet();
-    render(<MobileBottomNav path="/app/inbox" />, { wrapper: wrapper() });
+    render(
+      <MobileTabBar
+        path="/app/inbox"
+        permissions={["ess:access", "attendance:request_wfh"]}
+        features={{ attendance: true, leave: true }}
+        planModules={["attendance", "leave"]}
+        onOpenMore={() => {}}
+        moreOpen={false}
+      />,
+      { wrapper: wrapper() }
+    );
 
     const nav = screen.getByRole("navigation", { name: "Mobile navigation" });
-    const links = nav.querySelectorAll("a");
-    expect([...links].map((a) => a.textContent?.trim())).toEqual(["Home", "Attendance", "Inbox", "Me"]);
+    const links = Array.from(nav.querySelectorAll("a"));
+    const labels = links.map((a) => a.textContent?.trim() ?? "");
+    expect(labels).toContain("Home");
+    expect(labels).toContain("Attendance");
+    expect(labels).toContain("Inbox");
+    expect(labels).toContain("Me");
+    expect(links.length).toBeLessThanOrEqual(5);
     expect(screen.getByRole("link", { name: /Home/ }).getAttribute("href")).toBe("/app/ess");
     expect(screen.getByRole("link", { name: /Inbox/ }).getAttribute("href")).toBe("/app/inbox");
     expect(screen.getByRole("link", { name: /Inbox/ }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: /Me/ }).getAttribute("href")).toBe("/app/account");
-    expect(await screen.findByLabelText("4 unread")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Inbox, 4 unread/ })).toBeTruthy();
   });
 });

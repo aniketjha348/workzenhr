@@ -135,6 +135,17 @@ export default function PlatformApp() {
               Platform
             </Badge>
 
+            {/* Issue #59: below md the breadcrumb is hidden, so the current
+                page title takes its place — the sticky topbar keeps context. */}
+            {currentNav && (
+              <p
+                className="min-w-0 truncate text-compact font-medium text-foreground md:hidden"
+                title={currentNav.label}
+                aria-hidden="true"
+              >
+                {currentNav.label}
+              </p>
+            )}
             <div className="hidden min-w-0 items-center gap-2 md:flex">
               {currentNav && (
                 <Breadcrumbs

@@ -11,7 +11,7 @@ import { Link, useRoute } from "@/components/layout/router.client";
 import { Container } from "@/components/layout/Container";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
-import { PageLoading } from "@/components/shared/PageLoading";
+import { PageLoading, type PageLoadingVariant } from "@/components/shared/PageLoading";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { APP_NAME } from "@/config/app";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -22,7 +22,6 @@ import { AccountPreferencesSync } from "@/modules/auth/services/account-preferen
 import { CommandPalette, CommandPaletteTrigger } from "@/modules/tenant-workspace/ui/CommandPalette";
 import { NotificationBell } from "@/modules/notifications/ui/NotificationBell";
 import { ProfileMenu } from "@/modules/tenant-workspace/ui/ProfileMenu";
-import { MobileBottomNav } from "@/modules/tenant-workspace/ui/MobileBottomNav";
 import { QuickCreateMenu } from "@/modules/tenant-workspace/ui/QuickCreateMenu";
 import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
 import { NAV } from "@/modules/tenant-workspace/services/navigation";
@@ -30,35 +29,39 @@ import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { brandOnLight } from "@/shared/utils/brand-color";
 import { cn } from "@/shared/utils/cn";
+import { PAGE_LOADERS, preloadPage } from "@/modules/tenant-workspace/ui/page-loaders";
+import { MobileTabBar } from "@/modules/tenant-workspace/ui/MobileTabBar";
 
 // Per-view lazy loading (ported from WorkZenHR web): the shell stays eager
 // (sidebar/topbar/bell) but each workspace page loads on first navigation,
-// so the initial tenant bundle is the shell, not all ~20 pages.
-const DashboardPage = lazy(() => import("@/modules/reports/ui/DashboardPage"));
-const EssPage = lazy(() => import("@/modules/employees/ui/EssPage"));
-const EmployeesPage = lazy(() => import("@/modules/employees/ui/EmployeesPage"));
-const EmployeeDetailPage = lazy(() => import("@/modules/employees/ui/EmployeeDetailPage"));
-const OrganizationPage = lazy(() => import("@/modules/employees/ui/OrganizationPage"));
-const AttendancePage = lazy(() => import("@/modules/attendance/ui/AttendancePage"));
-const LeavePage = lazy(() => import("@/modules/leave/ui/LeavePage"));
-const PayrollPage = lazy(() => import("@/modules/payroll/ui/PayrollPage"));
-const RecruitmentPage = lazy(() => import("@/modules/recruitment/ui/RecruitmentPage"));
-const PerformancePage = lazy(() => import("@/modules/performance/ui/PerformancePage"));
-const AnnouncementsPage = lazy(() => import("@/modules/communications/ui/AnnouncementsPage"));
-const DocumentsPage = lazy(() => import("@/modules/documents/ui/DocumentsPage"));
-const ReportsPage = lazy(() => import("@/modules/reports/ui/ReportsPage"));
-const SettingsPage = lazy(() => import("@/modules/settings/ui/SettingsPage"));
-const AccountPage = lazy(() => import("@/modules/tenant-workspace/ui/account/AccountPage"));
-const IntegrationsPage = lazy(() => import("@/modules/tenant-workspace/ui/integrations/IntegrationsPage"));
-const LifecyclePage = lazy(() => import("@/modules/lifecycle/ui/LifecyclePage"));
-const AssetsPage = lazy(() => import("@/modules/assets/ui/AssetsPage"));
-const ExpensesPage = lazy(() => import("@/modules/expenses/ui/ExpensesPage"));
-const LettersPage = lazy(() => import("@/modules/documents/ui/letters/LettersPage"));
-const HelpdeskPage = lazy(() => import("@/modules/communications/ui/HelpdeskPage"));
-const PollsPage = lazy(() => import("@/modules/communications/ui/PollsPage"));
-const NotificationsPage = lazy(() => import("@/modules/notifications/ui/NotificationsPage"));
-const InboxPage = lazy(() => import("@/modules/notifications/ui/InboxPage"));
-const ApprovalsPage = lazy(() => import("@/modules/approvals/ui/ApprovalsPage"));
+// so the initial tenant bundle is the shell, not all ~20 pages. The loaders
+// live in page-loaders.ts so sidebar hover/focus can warm the same memoized
+// promise before the click.
+const DashboardPage = lazy(PAGE_LOADERS.dashboard);
+const EssPage = lazy(PAGE_LOADERS.ess);
+const EmployeesPage = lazy(PAGE_LOADERS.employees);
+const EmployeeDetailPage = lazy(PAGE_LOADERS.employeeDetail);
+const OrganizationPage = lazy(PAGE_LOADERS.organization);
+const AttendancePage = lazy(PAGE_LOADERS.attendance);
+const LeavePage = lazy(PAGE_LOADERS.leave);
+const PayrollPage = lazy(PAGE_LOADERS.payroll);
+const RecruitmentPage = lazy(PAGE_LOADERS.recruitment);
+const PerformancePage = lazy(PAGE_LOADERS.performance);
+const AnnouncementsPage = lazy(PAGE_LOADERS.announcements);
+const DocumentsPage = lazy(PAGE_LOADERS.documents);
+const ReportsPage = lazy(PAGE_LOADERS.reports);
+const SettingsPage = lazy(PAGE_LOADERS.settings);
+const AccountPage = lazy(PAGE_LOADERS.account);
+const IntegrationsPage = lazy(PAGE_LOADERS.integrations);
+const LifecyclePage = lazy(PAGE_LOADERS.lifecycle);
+const AssetsPage = lazy(PAGE_LOADERS.assets);
+const ExpensesPage = lazy(PAGE_LOADERS.expenses);
+const LettersPage = lazy(PAGE_LOADERS.letters);
+const HelpdeskPage = lazy(PAGE_LOADERS.helpdesk);
+const PollsPage = lazy(PAGE_LOADERS.polls);
+const NotificationsPage = lazy(PAGE_LOADERS.notifications);
+const InboxPage = lazy(PAGE_LOADERS.inbox);
+const ApprovalsPage = lazy(PAGE_LOADERS.approvals);
 
 const EMPTY_PERMISSIONS: string[] = [];
 const EMPTY_FEATURES: Record<string, boolean> = {};
@@ -127,7 +130,7 @@ export default function TenantApp() {
   }
 
   const content = (
-    <Suspense fallback={<PageLoading />}>
+    <Suspense fallback={<PageLoading variant={skeletonVariantFor(effectivePath)} />}>
       <TenantRoutes path={effectivePath} />
     </Suspense>
   );
@@ -167,6 +170,17 @@ export default function TenantApp() {
               </button>
             </SheetTrigger>
 
+            {/* Issue #59: below md the breadcrumb is hidden, so the current
+                page title takes its place — the sticky topbar keeps context. */}
+            {currentNav ? (
+              <p
+                className="min-w-0 truncate text-compact font-medium text-foreground md:hidden"
+                title={currentNav.label}
+                aria-hidden="true"
+              >
+                {currentNav.label}
+              </p>
+            ) : null}
             <div className="hidden min-w-0 items-center gap-2 md:flex">
               {currentNav ? (
                 <Breadcrumbs
@@ -206,7 +220,8 @@ export default function TenantApp() {
             <div className="sr-only" aria-live="polite" aria-atomic="true">
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Workspace"}
             </div>
-            <Container className="space-y-5 py-4 pb-24 sm:py-6 md:pb-7 lg:py-7">{content}</Container>
+            {/* pb below lg leaves room for the fixed mobile tab bar (#60). */}
+            <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span className="truncate">
@@ -223,7 +238,14 @@ export default function TenantApp() {
           <SidebarContent nav={nav} collapsed={false} onToggle={() => setMobileOpen(false)} path={effectivePath} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
-      <MobileBottomNav path={effectivePath} />
+      <MobileTabBar
+        path={effectivePath}
+        permissions={permissions}
+        features={features}
+        planModules={planModules}
+        onOpenMore={() => setMobileOpen(true)}
+        moreOpen={mobileOpen}
+      />
       <CommandPalette />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-md">
@@ -264,6 +286,23 @@ export default function TenantApp() {
 
 function defaultRouteFor(permissions: string[]): string {
   return hasPerm(permissions, "employees:read") ? "/app/dashboard" : "/app/ess";
+}
+
+/** Pick the skeleton whose layout matches the page that is about to render. */
+function skeletonVariantFor(path: string): PageLoadingVariant {
+  const segments = path.replace(/^\//, "").split("/").filter(Boolean);
+  const section = segments[1] ?? "";
+  if (section === "dashboard" || section === "ess") return "dashboard";
+  if (section === "employees" && segments[2]) return "detail";
+  if (
+    section === "settings" ||
+    section === "account" ||
+    section === "integrations" ||
+    section === "organization"
+  ) {
+    return "form";
+  }
+  return "table";
 }
 
 function TenantRoutes({ path }: { path: string }) {
@@ -385,6 +424,8 @@ function SidebarContent({
                     key={item.to}
                     to={item.to}
                     onClick={() => onNavigate?.()}
+                    onMouseEnter={() => preloadPage(item.to)}
+                    onFocus={() => preloadPage(item.to)}
                     title={collapsed ? item.label : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cn(
