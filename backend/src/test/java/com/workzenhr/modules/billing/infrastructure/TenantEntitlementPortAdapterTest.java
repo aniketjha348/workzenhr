@@ -89,6 +89,17 @@ class TenantEntitlementPortAdapterTest {
     }
 
     @Test
+    void expiredTrialSessionPayloadHidesGatedModules() {
+        Plan plan = plan("[\"attendance\"]");
+        when(subscriptionRepository.findByTenantId("t1")).thenReturn(Optional.of(
+                subscription("TRIAL", Instant.now().minusSeconds(1), Instant.now().plusSeconds(86400))));
+        when(planRepository.findById("p1")).thenReturn(Optional.of(plan));
+        when(snapshotRepository.findTopByTenantIdOrderByCreatedAtDesc("t1")).thenReturn(Optional.empty());
+
+        assertThat(adapter.planModules("t1")).contains("employees").doesNotContain("attendance");
+    }
+
+    @Test
     void missingSubscriptionOrUnknownStatusFailsClosed() {
         when(subscriptionRepository.findByTenantId("missing")).thenReturn(Optional.empty());
         assertThat(adapter.isModuleEntitled("missing", "attendance", NOW)).isFalse();
