@@ -2,8 +2,12 @@ package com.workzenhr.modules.auth.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.workzenhr.modules.auth.application.CurrentUser;
@@ -237,5 +241,68 @@ class AuthSessionFilterTest {
         assertEquals("p1", seen.userId());
         assertTrue(seen.permissions().isEmpty());
         assertTrue(SessionContextHolder.currentUser().isEmpty());
+    }
+
+    // -- idle timeout (#21) ---------------------------------------------------
+
+    @Test
+    void idleExpiredSessionIsRevokedAndUnauthenticated() throws Exception {
+        Session session = liveSession("tok-idle", "TENANT", "u1", "t1");
+        session.setLastUsedAt(LocalDateTime.now().minusHours(9));
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
+                .thenReturn(Optional.of(activeTenantUser()));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-idle");
+        filter.doFilter(request, new MockHttpServletResponse(), recordingChain);
+
+        assertTrue(chainCalled.get());
+        assertTrue(seenDuringChain.get().isEmpty(), "idle session must not authenticate");
+        assertNotNull(session.getRevokedAt(), "idle session must be revoked server-side");
+        verify(sessionRepository).save(session);
+    }
+
+    @Test
+    void legacySessionWithoutLastUsedAtFallsBackToCreatedAt() throws Exception {
+        Session session = liveSession("tok-legacy", "TENANT", "u1", "t1");
+        session.setCreatedAt(LocalDateTime.now().minusHours(9));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-legacy");
+        filter.doFilter(request, new MockHttpServletResponse(), recordingChain);
+
+        assertTrue(seenDuringChain.get().isEmpty());
+        assertNotNull(session.getRevokedAt());
+    }
+
+    @Test
+    void activeSessionIsTouched() throws Exception {
+        Session session = liveSession("tok-active", "TENANT", "u1", "t1");
+        session.setLastUsedAt(LocalDateTime.now().minusMinutes(5));
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
+                .thenReturn(Optional.of(activeTenantUser()));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-active");
+        filter.doFilter(request, new MockHttpServletResponse(), recordingChain);
+
+        assertTrue(seenDuringChain.get().isPresent());
+        assertTrue(session.getLastUsedAt().isAfter(LocalDateTime.now().minusMinutes(1)));
+        verify(sessionRepository).save(session);
+    }
+
+    @Test
+    void recentlyUsedSessionIsNotWrittenAgain() throws Exception {
+        Session session = liveSession("tok-fresh", "TENANT", "u1", "t1");
+        session.setLastUsedAt(LocalDateTime.now().minusSeconds(10));
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u1", "t1"))
+                .thenReturn(Optional.of(activeTenantUser()));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-fresh");
+        filter.doFilter(request, new MockHttpServletResponse(), recordingChain);
+
+        assertTrue(seenDuringChain.get().isPresent());
+        verify(sessionRepository, never()).save(any());
     }
 }

@@ -61,6 +61,14 @@ public class Session {
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
+    /**
+     * Last authenticated use (#21); refreshed (throttled) by the auth session
+     * filter. Idle time beyond {@code workzenhr.auth.session.idle-timeout}
+     * revokes the session even before {@link #expiresAt}.
+     */
+    @Column(name = "last_used_at")
+    private LocalDateTime lastUsedAt;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -130,6 +138,14 @@ public class Session {
 
     public void setExpiresAt(LocalDateTime expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public LocalDateTime getLastUsedAt() {
+        return lastUsedAt;
+    }
+
+    public void setLastUsedAt(LocalDateTime lastUsedAt) {
+        this.lastUsedAt = lastUsedAt;
     }
 
     public LocalDateTime getCreatedAt() {

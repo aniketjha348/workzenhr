@@ -15,9 +15,10 @@ import org.springframework.stereotype.Component;
  * {@link SessionTokenFactory} adapter: {@link SecureRandom} 32-byte tokens
  * (Base64Url, no padding, 43 chars) and SHA-256 hex digests for storage.
  *
- * <p>{@link #SESSION_TTL} is the fixed expiry applied at session creation
- * (30 days; deliberately simpler than sliding renewal, and longer than the
- * TS 7-day cookie this replaces — revisit with the cookie wave).
+ * <p>{@link #SESSION_TTL} is the absolute expiry applied at session creation
+ * (30 days). On top of that absolute cap, {@code AuthSessionFilter} enforces
+ * an idle timeout ({@code workzenhr.auth.session.idle-timeout}, default 8h,
+ * #21): a session unused for longer is revoked on its next request.
  */
 @Component
 public class SecureSessionTokenFactory implements SessionTokenFactory {
