@@ -47,7 +47,7 @@ public class JobOpeningController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) {
-        CurrentUser actor = currentUserProvider.requireTenantUser();
+        CurrentUser actor = currentUserProvider.requireTenantUser("recruitment:read");
 
         JobActorContext ctx = new JobActorContext(actor.tenantId(), actor.email(), actor.role());
         return ApiResponse.ok(jobService.listJobs(ctx, status, page, pageSize));
