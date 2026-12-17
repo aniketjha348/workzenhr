@@ -401,6 +401,14 @@ class AuthServiceImplTest {
                 sessionTokenFactory, currentUserProvider, sessionService, port);
     }
 
+    private AuthServiceImpl serviceWithProvisioningAndMailPort(
+            TenantProvisioningPort port, MailPort mailPort, String verificationBaseUrl) {
+        return new AuthServiceImpl(tenantUserRepository, platformUserRepository,
+                tenantRoleRepository, sessionRepository, passwordHasher, sessionTokenFactory,
+                currentUserProvider, sessionService, new TotpService(), port, mailPort,
+                verificationBaseUrl, null);
+    }
+
     @Test
     void signupProvisionsWorkspaceAndMintsOwnerSession() {
         TenantProvisioningPort port = mock(TenantProvisioningPort.class);
@@ -436,6 +444,39 @@ class AuthServiceImplTest {
         assertEquals("t-new", session.getValue().getTenantId());
         assertEquals("u-owner", session.getValue().getUserId());
         assertEquals(Optional.of("raw-token"), IssuedTokenHolder.consume());
+    }
+
+    @Test
+    void signupSendsVerificationEmailAndReturnsUnverifiedOwnerSession() {
+        TenantProvisioningPort port = mock(TenantProvisioningPort.class);
+        when(passwordHasher.hash("secret123")).thenReturn("bcrypt-hash");
+        when(port.provisionWorkspace(any())).thenReturn(
+                new TenantProvisioningPort.ProvisionedOwner(
+                        "t-new", "u-owner", "acme", "Acme Pvt Ltd",
+                        "owner@acme.test", "OWNER", "ACTIVE", "emp-owner"));
+        TenantUser owner = tenantUser("u-owner", "t-new", "owner@acme.test",
+                "bcrypt-hash", "ACTIVE", false);
+        owner.setEmailVerified(false);
+        when(tenantUserRepository.findByIdAndTenantIdAndDeletedAtIsNull("u-owner", "t-new"))
+                .thenReturn(Optional.of(owner));
+        java.util.concurrent.atomic.AtomicReference<MailPort.MailRequest> sent =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        MailPort mail = request -> {
+            sent.set(request);
+            return MailPort.MailResult.sent();
+        };
+
+        TenantSessionResponse response = serviceWithProvisioningAndMailPort(
+                port, mail, "https://workzenhr.in").signup(
+                new SignupRequest("Acme Pvt Ltd", "acme", "Asha", "owner@acme.test",
+                        "secret123", "growth", "IT", "11-50"),
+                context("acme.example.com"));
+
+        assertFalse(response.user().emailVerified());
+        assertNotNull(sent.get());
+        assertEquals(MailPort.EMAIL_VERIFICATION, sent.get().category());
+        assertTrue(sent.get().textBody().contains("https://workzenhr.in/verify-email?token="));
+        assertNotNull(owner.getEmailVerificationTokenHash());
     }
 
     @Test
