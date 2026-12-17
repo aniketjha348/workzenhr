@@ -203,7 +203,7 @@ export default function VerifyEmailPage({
                 />
                 <Button
                   className="w-full"
-                  disabled={!manualToken.trim() || state === "verifying"}
+                  disabled={!manualToken.trim()}
                   onClick={() => void verify(manualToken.trim())}
                 >
                   Verify email
