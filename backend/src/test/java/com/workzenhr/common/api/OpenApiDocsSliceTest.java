@@ -6,6 +6,7 @@ import com.workzenhr.modules.auth.api.AuthSessionFilter;
 import com.workzenhr.modules.reports.api.OverviewController;
 import com.workzenhr.modules.reports.application.OverviewService;
 import com.workzenhr.platform.tenant.api.TenantResolutionFilter;
+import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.ComponentScan;
@@ -54,6 +55,10 @@ class OpenApiDocsSliceTest {
     @MockitoBean
     @SuppressWarnings("unused")
     private CurrentUserProvider currentUserProvider;
+
+    @MockitoBean
+    @SuppressWarnings("unused")
+    private TenantApiEntitlementPort tenantApiEntitlementPort;
 
     @Autowired
     private MockMvc mockMvc;

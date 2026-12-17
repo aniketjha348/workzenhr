@@ -180,6 +180,52 @@ class ServerIdentityBoundaryFilterCsrfTest {
     }
 
     @Test
+    void featureGatedTenantApiIsRejectedWhenPlanDoesNotIncludeModule() throws Exception {
+        filter = new ServerIdentityBoundaryFilter("admin.example.com",
+                (tenantId, requestPath) -> java.util.Optional.of(
+                        new com.workzenhr.platform.tenant.TenantApiEntitlementPort.Denial(
+                                "FEATURE_NOT_ENTITLED", "This module is not included.")));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(cookieRequest("GET", "/api/v1/tenant/payroll/runs"),
+                response, recordingChain);
+
+        assertThat(chainCalled).isFalse();
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(MAPPER.readTree(response.getContentAsString()).path("errorCode").asText())
+                .isEqualTo("FEATURE_NOT_ENTITLED");
+    }
+
+    @Test
+    void featureGatedTenantApiPassesWhenEntitlementPortAllowsIt() throws Exception {
+        filter = new ServerIdentityBoundaryFilter("admin.example.com",
+                (tenantId, requestPath) -> java.util.Optional.empty());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(cookieRequest("GET", "/api/v1/tenant/payroll/runs"),
+                response, recordingChain);
+
+        assertThat(chainCalled).isTrue();
+        assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void entitlementStorageFailureFailsClosedWithRetryableResponse() throws Exception {
+        filter = new ServerIdentityBoundaryFilter("admin.example.com", (tenantId, requestPath) -> {
+            throw new IllegalStateException("billing store unavailable");
+        });
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(cookieRequest("GET", "/api/v1/tenant/attendance/register"),
+                response, recordingChain);
+
+        assertThat(chainCalled).isFalse();
+        assertThat(response.getStatus()).isEqualTo(503);
+        assertThat(MAPPER.readTree(response.getContentAsString()).path("errorCode").asText())
+                .isEqualTo("ENTITLEMENT_CHECK_UNAVAILABLE");
+    }
+
+    @Test
     void encodedTenantUriStillHitsBoundaryViaServletPath() throws Exception {
         // Host resolves tenant t2 while the session belongs to t1: the
         // boundary must reject even when the raw URI is percent-encoded,
