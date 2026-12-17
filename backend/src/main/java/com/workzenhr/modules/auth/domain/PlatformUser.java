@@ -66,6 +66,13 @@ public class PlatformUser {
     @Column(name = "totp_last_step")
     private Long totpLastStep;
 
+    /** SHA-256 hash of the outstanding password-reset token; raw token is never stored. */
+    @Column(name = "password_reset_token_hash")
+    private String passwordResetTokenHash;
+
+    @Column(name = "password_reset_expires_at")
+    private java.time.Instant passwordResetExpiresAt;
+
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
@@ -165,6 +172,10 @@ public class PlatformUser {
     public void setLockedUntil(java.time.Instant lockedUntil) { this.lockedUntil = lockedUntil; }
     public Integer getFailedLoginCount() { return failedLoginCount; }
     public void setFailedLoginCount(Integer failedLoginCount) { this.failedLoginCount = failedLoginCount; }
+    public String getPasswordResetTokenHash() { return passwordResetTokenHash; }
+    public void setPasswordResetTokenHash(String v) { this.passwordResetTokenHash = v; }
+    public java.time.Instant getPasswordResetExpiresAt() { return passwordResetExpiresAt; }
+    public void setPasswordResetExpiresAt(java.time.Instant v) { this.passwordResetExpiresAt = v; }
 
     public LocalDateTime getLastLoginAt() {
         return lastLoginAt;

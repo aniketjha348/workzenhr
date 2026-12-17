@@ -22,6 +22,8 @@ export type LazySurfaceKey =
   | "marketingDemo"
   | "marketingCareers"
   | "tenantLogin"
+  | "forgotPassword"
+  | "resetPassword"
   | "signup"
   | "platformLogin"
   | "platformApp"
@@ -48,6 +50,8 @@ export const loadMarketingCareers = memoized(() =>
   import("@/modules/marketing/ui/CareersPage").then((m) => ({ default: m.CareersPage })),
 );
 export const loadTenantLogin = memoized(() => import("@/modules/auth/ui/LoginPage"));
+export const loadForgotPassword = memoized(() => import("@/modules/auth/ui/ForgotPasswordPage"));
+export const loadResetPassword = memoized(() => import("@/modules/auth/ui/ResetPasswordPage"));
 export const loadSignup = memoized(() => import("@/modules/auth/ui/SignupPage"));
 export const loadPlatformLogin = memoized(() => import("@/modules/auth/ui/PlatformLoginPage"));
 export const loadPlatformApp = memoized(() => import("@/modules/platform-admin/ui/PlatformApp"));
@@ -58,6 +62,8 @@ const surfaceLoaders: Record<LazySurfaceKey, () => Promise<unknown>> = {
   marketingDemo: loadMarketingDemo,
   marketingCareers: loadMarketingCareers,
   tenantLogin: loadTenantLogin,
+  forgotPassword: loadForgotPassword,
+  resetPassword: loadResetPassword,
   signup: loadSignup,
   platformLogin: loadPlatformLogin,
   platformApp: loadPlatformApp,

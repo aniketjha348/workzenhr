@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { initials } from "@/shared/utils/format";
-import { navigate } from "@/components/layout/router.client";
+import { Link, navigate } from "@/components/layout/router.client";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { brandOnLight } from "@/shared/utils/brand-color";
 import { WorkspaceNotFoundPage } from "@/components/shared/ErrorPages";
@@ -263,6 +263,15 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
+
+              <div className="flex justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="rounded-sm text-xs font-medium text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Forgot password?
+                </Link>
+              </div>
 
               {mfaRequired && (
                 <div className="space-y-2">

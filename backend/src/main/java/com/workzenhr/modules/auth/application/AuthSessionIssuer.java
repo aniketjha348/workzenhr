@@ -74,6 +74,23 @@ final class AuthSessionIssuer {
         }
     }
 
+    /**
+     * Revokes every live session of a user in one domain. Used by an
+     * unauthenticated password reset: no session is the caller's to keep.
+     */
+    void revokeAllSessions(SessionScope scope, String userId) {
+        List<Session> live = sessionRepository.findByUserTypeAndUserIdAndRevokedAtIsNull(
+                scope.name(), userId);
+        if (live == null) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (Session session : live) {
+            session.setRevokedAt(now);
+            sessionRepository.save(session);
+        }
+    }
+
     private static String truncate(String value, int max) {
         return value == null || value.length() <= max ? value : value.substring(0, max);
     }

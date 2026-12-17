@@ -73,6 +73,13 @@ public class TenantUser {
     @Column(name = "email_verification_expires_at")
     private java.time.Instant emailVerificationExpiresAt;
 
+    /** SHA-256 hash of the outstanding password-reset token; raw token is never stored. */
+    @Column(name = "password_reset_token_hash")
+    private String passwordResetTokenHash;
+
+    @Column(name = "password_reset_expires_at")
+    private java.time.Instant passwordResetExpiresAt;
+
     /** Base32 TOTP secret (Wave AE MFA); null = MFA not enrolled. */
     @Column(name = "totp_secret")
     private String totpSecret;
@@ -185,6 +192,10 @@ public class TenantUser {
     public void setEmailVerificationTokenHash(String v) { this.emailVerificationTokenHash = v; }
     public java.time.Instant getEmailVerificationExpiresAt() { return emailVerificationExpiresAt; }
     public void setEmailVerificationExpiresAt(java.time.Instant v) { this.emailVerificationExpiresAt = v; }
+    public String getPasswordResetTokenHash() { return passwordResetTokenHash; }
+    public void setPasswordResetTokenHash(String v) { this.passwordResetTokenHash = v; }
+    public java.time.Instant getPasswordResetExpiresAt() { return passwordResetExpiresAt; }
+    public void setPasswordResetExpiresAt(java.time.Instant v) { this.passwordResetExpiresAt = v; }
     public String getTotpSecret() { return totpSecret; }
     public void setTotpSecret(String totpSecret) { this.totpSecret = totpSecret; }
     public Boolean getTotpEnabled() { return totpEnabled; }

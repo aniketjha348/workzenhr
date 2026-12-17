@@ -27,7 +27,16 @@ export function toInternalPath(path: string): string {
   const prefix = surface === "tenant" ? "/app" : "/admin";
   if (hasSegmentPrefix(path, prefix)) return path;
   if (surface === "tenant") {
-    if (path.startsWith("/login")) return path;
+    // Auth screens are served at the workspace root (acme.example.com/login,
+    // /forgot-password, /reset-password) rather than under the hidden /app
+    // prefix the signed-in workspace uses.
+    if (
+      path.startsWith("/login") ||
+      path.startsWith("/forgot-password") ||
+      path.startsWith("/reset-password")
+    ) {
+      return path;
+    }
     return path === "/" ? "/login" : `${prefix}${path}`;
   }
   // platform: /login and / are the console login

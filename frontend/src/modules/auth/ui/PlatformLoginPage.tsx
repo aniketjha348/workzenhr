@@ -10,7 +10,7 @@ import { ArrowLeft, CircleAlert, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
-import { navigate } from "@/components/layout/router.client";
+import { Link, navigate } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
 import { APP_NAME } from "@/config/app";
@@ -166,6 +166,15 @@ export default function PlatformLoginPage() {
                 </button>
               </div>
               {errors.password && <p id="platform-password-error" className="text-xs text-danger">{errors.password.message}</p>}
+            </div>
+
+            <div className="flex justify-end">
+              <Link
+                to="/admin/forgot-password"
+                className="rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+              >
+                Forgot password?
+              </Link>
             </div>
 
             {mfaRequired && (

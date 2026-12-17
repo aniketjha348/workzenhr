@@ -43,6 +43,8 @@ function surfaceForLinkTarget(to: string): LazySurfaceKey | null {
   if (root === "login") {
     return surface === "tenant" ? "tenantLogin" : surface === "platform" ? "platformLogin" : "marketingApp";
   }
+  if (root === "forgot-password") return "forgotPassword";
+  if (root === "reset-password") return "resetPassword";
   if (root === "signup") return "signup";
   if (root === "demo") return "marketingDemo";
   if (root === "careers") return "marketingCareers";
