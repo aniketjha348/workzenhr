@@ -15,11 +15,15 @@ import { cn } from "@/shared/utils/cn";
 import { Reveal, SectionHeading } from "../Reveal";
 import { FALLBACK_PLANS, PLAN_ORDER, normalizePlan, planQuote, type BillingCycle, type MarketingPlan } from "./pricing-plan-data";
 
-export function Pricing() {
-  const [cycle, setCycle] = useState<BillingCycle>("monthly");
-  const [seatsText, setSeatsText] = useState("10");
-  const seats = Math.min(100000, Math.max(1, Number.parseInt(seatsText, 10) || 1));
+export function Pricing({ initialPlans }: { initialPlans?: MarketingPlan[] }) {
+  // Server-rendered home passes live catalogue plans so the correct prices
+  // are in the initial HTML (SEO) without a QueryClient. The SPA shell
+  // (MarketingApp) mounts Pricing without the prop and keeps fetching.
+  if (initialPlans) return <PricingView plans={initialPlans} />;
+  return <PricingWithQuery />;
+}
 
+function PricingWithQuery() {
   const { data } = useQuery({
     queryKey: ["marketing", "public-plans"],
     queryFn: () => api.get<{ rows?: unknown[] }>("/api/v1/public/plans"),
@@ -35,6 +39,22 @@ export function Pricing() {
       (a, b) => (PLAN_ORDER[a.key] ?? a.priceMonthly) - (PLAN_ORDER[b.key] ?? b.priceMonthly)
     );
   }, [data]);
+
+  return <PricingView plans={plans} />;
+}
+
+function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
+  const [cycle, setCycle] = useState<BillingCycle>("monthly");
+  const [seatsText, setSeatsText] = useState("10");
+  const seats = Math.min(100000, Math.max(1, Number.parseInt(seatsText, 10) || 1));
+
+  const plans = useMemo<MarketingPlan[]>(
+    () =>
+      [...sourcePlans].sort(
+        (a, b) => (PLAN_ORDER[a.key] ?? a.priceMonthly) - (PLAN_ORDER[b.key] ?? b.priceMonthly)
+      ),
+    [sourcePlans]
+  );
 
   return (
     <section
