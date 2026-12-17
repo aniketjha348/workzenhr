@@ -12,9 +12,11 @@ import com.workzenhr.modules.communications.application.AnnouncementService;
 import com.workzenhr.modules.communications.application.CreateAnnouncementRequest;
 import com.workzenhr.modules.communications.application.DeleteResponse;
 import com.workzenhr.modules.communications.application.PatchAnnouncementRequest;
+import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
 import jakarta.validation.Valid;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,10 +42,20 @@ public class AnnouncementController {
 
     private final AnnouncementService announcementService;
     private final CurrentUserProvider currentUserProvider;
+    private EmployeeDirectoryPort employeeDirectoryPort;
 
     public AnnouncementController(AnnouncementService announcementService, CurrentUserProvider currentUserProvider) {
         this.announcementService = announcementService;
         this.currentUserProvider = currentUserProvider;
+    }
+
+    /**
+     * Optional setter keeps the communications module dependent only on the
+     * platform-owned port; the adapter itself remains employees-owned.
+     */
+    @Autowired(required = false)
+    public void setEmployeeDirectoryPort(EmployeeDirectoryPort employeeDirectoryPort) {
+        this.employeeDirectoryPort = employeeDirectoryPort;
     }
 
     /** GET /api/v1/tenant/announcements?page=&amp;pageSize= (TS: AnnouncementListQuerySchema). */
@@ -96,11 +108,15 @@ public class AnnouncementController {
 
     private AnnouncementActorContext context() {
         CurrentUser actor = currentUserProvider.requireTenantUser();
+        String departmentId = actor.employeeId() == null || actor.employeeId().isBlank()
+                || employeeDirectoryPort == null
+                ? null
+                : employeeDirectoryPort.departmentIdOf(actor.tenantId(), actor.employeeId()).orElse(null);
         return new AnnouncementActorContext(actor.tenantId(),
                 actor.email(),
                 actor.role(),
                 actor.userId(),
-                null,
+                departmentId,
                 actor.permissions() == null ? java.util.List.of() : actor.permissions());
     }
 }
