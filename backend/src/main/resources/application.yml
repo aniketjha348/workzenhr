@@ -119,6 +119,11 @@ workzenhr:
     # encrypted under a removed/wrong key fail closed (MFA login refused).
     # Secrets come ONLY from the environment; never commit a real key.
     totp-encryption-key: "${WORKZENHR_AUTH_TOTP_ENCRYPTION_KEY:}"
+    session:
+      # Idle bound on top of the 30-day absolute session expiry (#21): a
+      # session untouched for this long is revoked on its next use. Sliding
+      # activity refreshes the timer (throttled to one write per minute).
+      idle-timeout: "${WORKZENHR_AUTH_SESSION_IDLE_TIMEOUT:PT8H}"
   tenant:
     # Local dev defaults. In prod these are required (application-prod.yml).
     suffix: ${WORKZENHR_TENANT_SUFFIX:example.com}

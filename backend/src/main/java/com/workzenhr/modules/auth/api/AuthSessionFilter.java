@@ -43,6 +43,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * cookie in {@code X-CSRF-Token}; the double-submit check runs in
  * {@link ServerIdentityBoundaryFilter} (see {@link CsrfSupport}).
  *
+ * <p>Session lifetime (#21): {@code expires_at} is the absolute cap set at
+ * creation; this filter additionally enforces an idle timeout - a session
+ * whose last use (falling back to creation) is older than
+ * {@code workzenhr.auth.session.idle-timeout} (default 8h) is revoked here
+ * and the request continues unauthenticated. Activity refreshes
+ * {@code last_used_at} at most once per minute.
+ *
  * <p>Employee EXITED/soft-delete gates await the employees module contract
  * (docs/modules/auth.md §6) and are not checked here yet.
  */
@@ -52,22 +59,44 @@ public class AuthSessionFilter extends OncePerRequestFilter {
     static final String TOKEN_HEADER = "X-Session-Token";
     private static final String BEARER_PREFIX = "Bearer ";
 
+    /** Touch throttle: refresh last_used_at at most once per minute per session. */
+    private static final java.time.Duration TOUCH_INTERVAL = java.time.Duration.ofMinutes(1);
+
+    /** Default idle bound when the property is absent (tests/back-compat). */
+    static final java.time.Duration DEFAULT_IDLE_TIMEOUT = java.time.Duration.ofHours(8);
+
     private final SessionRepository sessionRepository;
     private final TenantUserRepository tenantUserRepository;
     private final PlatformUserRepository platformUserRepository;
     private final TenantRoleRepository tenantRoleRepository;
     private final SessionTokenFactory sessionTokenFactory;
+    private final java.time.Duration idleTimeout;
 
+    /** Test/back-compat wiring: default idle timeout. */
     public AuthSessionFilter(SessionRepository sessionRepository,
                              TenantUserRepository tenantUserRepository,
                              PlatformUserRepository platformUserRepository,
                              TenantRoleRepository tenantRoleRepository,
                              SessionTokenFactory sessionTokenFactory) {
+        this(sessionRepository, tenantUserRepository, platformUserRepository,
+                tenantRoleRepository, sessionTokenFactory, DEFAULT_IDLE_TIMEOUT);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthSessionFilter(SessionRepository sessionRepository,
+                             TenantUserRepository tenantUserRepository,
+                             PlatformUserRepository platformUserRepository,
+                             TenantRoleRepository tenantRoleRepository,
+                             SessionTokenFactory sessionTokenFactory,
+                             @org.springframework.beans.factory.annotation.Value(
+                                     "${workzenhr.auth.session.idle-timeout:PT8H}")
+                             java.time.Duration idleTimeout) {
         this.sessionRepository = sessionRepository;
         this.tenantUserRepository = tenantUserRepository;
         this.platformUserRepository = platformUserRepository;
         this.tenantRoleRepository = tenantRoleRepository;
         this.sessionTokenFactory = sessionTokenFactory;
+        this.idleTimeout = idleTimeout;
     }
 
     @Override
@@ -87,6 +116,15 @@ public class AuthSessionFilter extends OncePerRequestFilter {
         }
 
         Session session = found.get();
+        if (isIdleExpired(session)) {
+            // Idle bound (#21): the credential is still unexpired but unused
+            // for too long - revoke it now so a stolen cookie cannot ride a
+            // forgotten session, and continue unauthenticated.
+            revokeQuietly(session);
+            filterChain.doFilter(request, response);
+            return;
+        }
+        touchQuietly(session);
         Optional<CurrentUser> currentUser = buildCurrentUser(session);
         if (currentUser.isEmpty()) {
             filterChain.doFilter(request, response);
@@ -103,6 +141,42 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 
     private static boolean isLive(Session session) {
         return session.getExpiresAt() != null && session.getExpiresAt().isAfter(LocalDateTime.now());
+    }
+
+    /** True when the last activity (falling back to creation) is older than the idle timeout. */
+    private boolean isIdleExpired(Session session) {
+        LocalDateTime last = session.getLastUsedAt() != null
+                ? session.getLastUsedAt()
+                : session.getCreatedAt();
+        return last != null && last.plus(idleTimeout).isBefore(LocalDateTime.now());
+    }
+
+    private void revokeQuietly(Session session) {
+        try {
+            session.setRevokedAt(LocalDateTime.now());
+            sessionRepository.save(session);
+        } catch (RuntimeException ex) {
+            // Never turn a session check into a 500: the request continues
+            // unauthenticated and the next one re-checks the row.
+            org.slf4j.LoggerFactory.getLogger(AuthSessionFilter.class)
+                    .debug("Idle session revoke failed sessionId={}", session.getId(), ex);
+        }
+    }
+
+    /** Throttled sliding touch so a long-lived session never keeps writing per request. */
+    private void touchQuietly(Session session) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime last = session.getLastUsedAt();
+        if (last != null && last.plus(TOUCH_INTERVAL).isAfter(now)) {
+            return;
+        }
+        try {
+            session.setLastUsedAt(now);
+            sessionRepository.save(session);
+        } catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(AuthSessionFilter.class)
+                    .debug("Session touch failed sessionId={}", session.getId(), ex);
+        }
     }
 
     private Optional<CurrentUser> buildCurrentUser(Session session) {
