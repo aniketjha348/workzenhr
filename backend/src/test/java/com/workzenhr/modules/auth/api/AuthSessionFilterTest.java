@@ -112,6 +112,7 @@ class AuthSessionFilterTest {
         assertEquals("u1", seen.userId());
         assertEquals("t1", seen.tenantId());
         assertTrue(seen.permissions().contains("ess:access"));
+        assertTrue(seen.emailVerified(), "legacy null verification values remain compatible");
         assertTrue(SessionContextHolder.currentUser().isEmpty(), "holder must be cleared after chain");
     }
 
