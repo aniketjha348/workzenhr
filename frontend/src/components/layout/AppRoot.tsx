@@ -19,6 +19,8 @@ import { Splash } from "@/components/layout/Splash";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { AppErrorBoundary } from "@/components/shared/ErrorPages";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { ServiceWorkerManager } from "@/components/layout/ServiceWorkerManager";
+import { useNonce } from "@/shared/security/nonce-context.client";
 import {
   loadForgotPassword,
   loadMarketingApp,
@@ -48,14 +50,18 @@ const TenantApp = lazy(loadTenantApp);
 export default function AppRoot() {
   // Shared singleton from lib/query-client so the session store can clear it
   // on logout / identity change (no previous-session data may survive).
+  // ThemeProvider's pre-hydration inline script needs the per-request CSP
+  // nonce (#23) or a strict script-src blocks it (flash of wrong theme).
+  const nonce = useNonce();
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange nonce={nonce}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           <AppErrorBoundary>
             <Router />
           </AppErrorBoundary>
           <OfflineBanner />
+          <ServiceWorkerManager />
           <Toaster richColors position="top-right" closeButton />
         </TooltipProvider>
       </QueryClientProvider>

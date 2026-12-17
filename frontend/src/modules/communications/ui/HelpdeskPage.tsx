@@ -6,7 +6,7 @@
 // resolved and closed:
 // OPEN → IN_PROGRESS → RESOLVED → CLOSED, with a requester reopen back to OPEN.
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -14,7 +14,8 @@ import { api } from "@/shared/middleware/client-api.client";
 import type { TicketDTO } from "@/modules/communications/types";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import { useUrlString } from "@/shared/utils/use-url-state.client";
+import { buildQueryString, useUrlString } from "@/shared/utils/use-url-state.client";
+import { navigate, useRoute } from "@/components/layout/router.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,20 @@ export default function HelpdeskPage() {
     scopeParam === "all" && canManage ? "all" : canRequest ? "mine" : "all";
 
   const qc = useQueryClient();
+  const route = useRoute();
   const [raiseOpen, setRaiseOpen] = useState(false);
+  // Deep link from the ESS quick action: ?action=new opens the raise dialog.
+  const actionParam = route.query.action;
+  const effectiveRaiseOpen = raiseOpen || (canRequest && actionParam === "new");
+  const handleRaiseOpenChange = useCallback(
+    (next: boolean) => {
+      setRaiseOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query]
+  );
 
   const create = useMutation({
     mutationFn: (form: TicketForm) =>
@@ -48,7 +62,7 @@ export default function HelpdeskPage() {
       }),
     onSuccess: (d) => {
       toast.success(`Ticket #${d.ticket.code} created.`);
-      setRaiseOpen(false);
+      handleRaiseOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["helpdesk"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -72,7 +86,7 @@ export default function HelpdeskPage() {
         }
         actions={
           canRequest && (
-            <Button onClick={() => setRaiseOpen(true)}>
+            <Button onClick={() => handleRaiseOpenChange(true)}>
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Raise a ticket
             </Button>
           )
@@ -85,7 +99,7 @@ export default function HelpdeskPage() {
         </TabsList>
         {canRequest && (
           <TabsContent value="mine" className="mt-4">
-            <TicketsTab scope="mine" onRaise={() => setRaiseOpen(true)} />
+            <TicketsTab scope="mine" onRaise={() => handleRaiseOpenChange(true)} />
           </TabsContent>
         )}
         {canManage && (
@@ -96,8 +110,8 @@ export default function HelpdeskPage() {
       </Tabs>
 
       <NewTicketDialog
-        open={raiseOpen}
-        onOpenChange={setRaiseOpen}
+        open={effectiveRaiseOpen}
+        onOpenChange={handleRaiseOpenChange}
         loading={create.isPending}
         onSave={(form) => create.mutate(form)}
       />

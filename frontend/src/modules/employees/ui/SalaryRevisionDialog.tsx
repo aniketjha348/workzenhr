@@ -3,8 +3,6 @@
 // Employee detail — salary revision dialog.
 // Split from EmployeeDetailPage.tsx (behavior-preserving).
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -12,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/Field";
 import { MutButton } from "@/components/shared/MutButton";
-import { api } from "@/shared/middleware/client-api.client";
+import { useSaveSalaryRevision } from "@/modules/employees/services/employee-queries";
 import { todayStr } from "@/shared/utils/format";
 import type { SalaryStructureDTO } from "@/modules/payroll/types";
 
@@ -24,7 +22,6 @@ export function SalaryRevisionDialog({
   employeeId: string;
   current: SalaryStructureDTO | null;
 }) {
-  const qc = useQueryClient();
   const [basic, setBasic] = useState("");
   const [hra, setHra] = useState("");
   const [allowances, setAllowances] = useState("");
@@ -60,25 +57,7 @@ export function SalaryRevisionDialog({
     }
   }
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/payroll/structures", {
-        employeeId,
-        basicMonthly: Number(basic),
-        hraMonthly: Number(hra),
-        otherAllowancesMonthly: Number(allowances),
-        variablePayMonthly: Number(variable || 0),
-        effectiveFrom,
-        note: note.trim() || undefined,
-      }),
-    onSuccess: () => {
-      toast.success("Salary revision saved");
-      void qc.invalidateQueries({ queryKey: ["tenant", "employee", employeeId] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "employees"] });
-      onOpenChange(false);
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useSaveSalaryRevision({ onSuccess: () => onOpenChange(false) });
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!mutation.isPending) onOpenChange(o); }}>
@@ -126,7 +105,15 @@ export function SalaryRevisionDialog({
                 fail("effectiveFrom", "Effective date is required.", "comp-effective-from");
                 return;
               }
-              mutation.mutate();
+              mutation.mutate({
+                employeeId,
+                basicMonthly: Number(basic),
+                hraMonthly: Number(hra),
+                otherAllowancesMonthly: Number(allowances),
+                variablePayMonthly: Number(variable || 0),
+                effectiveFrom,
+                note: note.trim() || undefined,
+              });
             }}
           >
             Save revision

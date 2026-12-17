@@ -8,8 +8,8 @@
   --color-background: var(--background);
   --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
-  --font-display: var(--font-plus-jakarta-sans), var(--font-ibm-plex-sans), system-ui, sans-serif;
-  --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta-sans), var(--font-noto-devanagari), var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-sans: var(--font-ibm-plex-sans), var(--font-noto-devanagari), system-ui, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);

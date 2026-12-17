@@ -154,6 +154,81 @@ jobs:
       - name: Test (includes ArchUnit module-boundary test)
         run: bash ./mvnw -B -ntp test
 
+  # Browser-level E2E + visual regression against the production build (#45).
+  # Deterministic API fixtures in e2e/fixtures.ts mean no database/backend is
+  # required; Linux snapshots are committed so visual diffs are real.
+  e2e:
+    name: Frontend E2E (Playwright)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Cache Bun downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build production bundle
+        run: bun run build
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run browser E2E and visual regression
+        run: bunx playwright test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 14
+
+      - name: Upload failure traces and actual snapshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-test-results
+          path: frontend/test-results/
+          retention-days: 14
+
+  # Single always-running check so branch protection can require one stable
+  # context: the frontend/backend jobs are path-filtered and may be skipped,
+  # which would leave a required per-job check pending forever (#17).
+  ci-gate:
+    name: CI gate
+    needs: [changes, frontend, backend, backend-integration, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Verify no required job failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          if echo "$NEEDS" | grep -Eq '"result": "(failure|cancelled)"'; then
+            echo "error: a CI job failed or was cancelled" >&2
+            exit 1
+          fi
+
   backend-integration:
     name: Backend integration (PostgreSQL 16)
     needs: changes

@@ -4,9 +4,7 @@
 // Extracted verbatim from `EssPage.tsx` (behavior-preserving split).
 
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus } from "lucide-react";
-import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Field } from "@/components/shared/Field";
@@ -19,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
-import { ApiClientError, api } from "@/shared/middleware/client-api.client";
+import { useSubmitEssLeaveRequest } from "@/modules/employees/services/employee-ess-queries";
 import { fmtDate, todayStr } from "@/shared/utils/format";
 import type { LeaveBalanceDTO, LeaveRequestDTO } from "@/modules/leave/types";
 
@@ -87,7 +85,6 @@ function ApplyLeaveDialogBody({
   onOpenChange: (open: boolean) => void;
   balances: LeaveBalanceDTO[];
 }) {
-  const qc = useQueryClient();
   const [leaveTypeId, setLeaveTypeId] = useState(balances[0]?.leaveTypeId ?? "");
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(todayStr);
@@ -120,27 +117,12 @@ function ApplyLeaveDialogBody({
     return count;
   }, [startDate, endDate]);
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/leave/requests", { leaveTypeId, startDate, endDate, reason: reason.trim() }),
+  const mutation = useSubmitEssLeaveRequest({
     onSuccess: () => {
       setSubmitError(null);
-      toast.success("Leave request submitted for approval");
-      void qc.invalidateQueries({ queryKey: ["tenant", "ess"] });
       onOpenChange(false);
     },
-    onError: (err: Error) => {
-      let msg = err.message;
-      if (err instanceof ApiClientError) {
-        if (err.code === "INSUFFICIENT_BALANCE") {
-          msg = "Not enough leave balance for this request.";
-        } else if (err.code === "OVERLAP") {
-          msg = "You already have a pending or approved leave request overlapping these dates.";
-        }
-      }
-      setSubmitError(msg);
-      toast.error(msg);
-    },
+    onError: (msg) => setSubmitError(msg),
   });
 
   const selected = balances.find((b) => b.leaveTypeId === leaveTypeId);
@@ -229,7 +211,7 @@ function ApplyLeaveDialogBody({
                 fail("reason", "Add a short reason (at least 3 characters).", "ess-leave-reason");
                 return;
               }
-              mutation.mutate();
+              mutation.mutate({ leaveTypeId, startDate, endDate, reason: reason.trim() });
             }}
           >
             Submit request

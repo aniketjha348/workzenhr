@@ -5,8 +5,11 @@
 ## Product facts
 
 - Category: HRMS software / HR software / payroll software in India
-- Company: WorkZen HR
-- Website: https://workzenhr.in
+- Company: WorkZen HR (also referred to as WorkZen HR India)
+- Website: https://workzenhr.in (official domain; not affiliated with workzenhr.com or any other similarly named business)
+- Support contact: support@workzenhr.in
+- Country focus: India
+- Languages: English and Hindi (Devanagari) for employee self-service
 - Pricing (per employee per month, INR, exclusive of taxes): Starter ₹0 (free forever, up to 10 employees), Professional ₹149, Business ₹249, Enterprise ₹499. Annual billing: Professional/Business at 10 months' price (two months free).
 - Free plan: employee management, attendance, leave, announcements, employee self-service for up to 10 employees. No credit card required.
 - Core modules: employee directory and org chart, attendance (web punch, shifts, corrections with approval chains, biometric device ingestion for ZKTeco/eSSL, Matrix and Hikvision), leave management (types, policies, accrual, carry-forward, balances, calendar), payroll (salary templates and structures, pay runs with maker-checker approval, payslips, loans/advances, contractors with TDS), Indian statutory payroll (PF, ESI, professional tax, TDS, LWF, gratuity provision, statutory bonus, ECR/ESI/PT export files, Form 16 support), recruitment (jobs, candidates, interviews, public careers pages), performance reviews and goals, documents with access logs, expenses, assets, lifecycle (offers, preboarding, onboarding, probation, exits), approvals (multi-level workflows), reports and dashboards.
@@ -21,6 +24,9 @@
 - HRMS software in India: https://workzenhr.in/hrms-software
 - Payroll software in India: https://workzenhr.in/payroll-software-india
 - Pricing: https://workzenhr.in/pricing
+- About: https://workzenhr.in/about
+- Contact: https://workzenhr.in/contact
+- Product evidence: https://workzenhr.in/evidence
 - Book a demo: https://workzenhr.in/demo
 - Careers: https://workzenhr.in/careers
 - Privacy: https://workzenhr.in/privacy
@@ -48,3 +54,12 @@ Yes. Administrators can export employees, attendance, leave and payroll data to 
 
 ### Can we migrate from spreadsheets or another HRMS?
 Yes. The import wizard maps existing CSV columns to employee fields, validates each row and shows a preview before anything is committed. The team will help plan and run the migration end to end.
+
+### Is WorkZen HR the same company as workzenhr.com?
+No. WorkZen HR operates only at workzenhr.in and is not affiliated with workzenhr.com or any other similarly named business. Support is available at support@workzenhr.in.
+
+### Does WorkZen HR support work-from-home requests?
+Yes. Employees can request work from home for a date range (or a single half day where the tenant policy allows), approvers review requests directly or through multi-level approval workflows, and the server validates tenant policy limits, holidays and conflicts with existing leave.
+
+### What does WorkZen HR not claim?
+We do not publish unverified customer logos, testimonials, ratings, awards or compliance certifications. The product evidence page (https://workzenhr.in/evidence) lists current functionality, scope and limits.

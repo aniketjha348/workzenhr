@@ -4,14 +4,13 @@
 // list from GET /employees/{id}/history, newest first (the API returns
 // createdAt-desc; the client re-sorts defensively on createdAt/effectiveFrom).
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
-import { api } from "@/shared/middleware/client-api.client";
+import { useEmployeeHistory } from "@/modules/employees/services/employee-queries";
 import { fmtDate } from "@/shared/utils/format";
-import { unwrapList, type EmployeeHistoryDTO } from "./employee-profile-types";
+import type { EmployeeHistoryDTO } from "./employee-profile-types";
 
 /** departmentId -> "Department", employmentStatus -> "Employment status". */
 function fieldLabel(fieldName: string): string {
@@ -45,11 +44,7 @@ const HISTORY_COLUMNS: Column<EmployeeHistoryDTO>[] = [
 const historyRowKey = (h: EmployeeHistoryDTO) => h.id;
 
 export function EmployeeFieldHistory({ employeeId }: { employeeId: string }) {
-  const query = useQuery<EmployeeHistoryDTO[]>({
-    queryKey: ["tenant", "employee", employeeId, "history"],
-    queryFn: async () =>
-      unwrapList<EmployeeHistoryDTO>(await api.get<unknown>(`/api/v1/tenant/employees/${employeeId}/history`)),
-  });
+  const query = useEmployeeHistory(employeeId);
 
   const rows = useMemo(() => {
     const list = [...(query.data ?? [])];

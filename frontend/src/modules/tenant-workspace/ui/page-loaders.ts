@@ -51,6 +51,7 @@ export const PAGE_LOADERS = {
   helpdesk: memoized(() => import("@/modules/communications/ui/HelpdeskPage")),
   polls: memoized(() => import("@/modules/communications/ui/PollsPage")),
   notifications: memoized(() => import("@/modules/notifications/ui/NotificationsPage")),
+  inbox: memoized(() => import("@/modules/notifications/ui/InboxPage")),
   approvals: memoized(() => import("@/modules/approvals/ui/ApprovalsPage")),
 } as const;
 
@@ -80,6 +81,7 @@ const SECTION_LOADERS: Record<string, PageLoaderKey> = {
   helpdesk: "helpdesk",
   polls: "polls",
   notifications: "notifications",
+  inbox: "inbox",
   approvals: "approvals",
 };
 

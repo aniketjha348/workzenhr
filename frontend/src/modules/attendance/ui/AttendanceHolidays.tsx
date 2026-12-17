@@ -4,13 +4,9 @@
 // holidays grouped by month, with add/edit dialog and delete confirmation.
 
 import { useCallback, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -25,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { MONTH_NAMES, pad2 } from "@/shared/utils/date-utils";
 import type { HolidayRow } from "@/modules/attendance/types";
+import { useDeleteHoliday, useHolidays, useSaveHoliday } from "@/modules/attendance/services/att-queries";
 
 const TYPE_STYLES: Record<string, string> = {
   PUBLIC: "bg-success-subtle text-success border-success/25",
@@ -33,7 +30,6 @@ const TYPE_STYLES: Record<string, string> = {
 };
 
 export function HolidaysTab() {
-  const qc = useQueryClient();
   // G1 defence-in-depth: mirror the page gate inside the tab.
   const canManageHolidays = hasPerm(usePermissions(), "attendance:manage_holidays");
   const thisYear = new Date().getFullYear();
@@ -42,36 +38,13 @@ export function HolidaysTab() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState<HolidayRow | null>(null);
 
-  const { data, error, isLoading, isError, refetch } = useQuery({
-    queryKey: ["att", "holidays", year],
-    queryFn: () => api.get<ListResponse<HolidayRow>>(`/api/v1/tenant/attendance/holidays?year=${year}`),
-  });
+  const { data, error, isLoading, isError, refetch } = useHolidays(year);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
 
-  const save = useMutation({
-    mutationFn: (form: { name: string; date: string; type: string }) =>
-      editing
-        ? api.patch(`/api/v1/tenant/attendance/holidays/${editing.id}`, form)
-        : api.post("/api/v1/tenant/attendance/holidays", form),
-    onSuccess: () => {
-      toast.success(editing ? "Holiday updated." : "Holiday added.");
-      setDialogOpen(false);
-      qc.invalidateQueries({ queryKey: ["att", "holidays"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/api/v1/tenant/attendance/holidays/${id}`),
-    onSuccess: () => {
-      toast.success("Holiday deleted.");
-      setDeleting(null);
-      qc.invalidateQueries({ queryKey: ["att", "holidays"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const save = useSaveHoliday({ onSuccess: () => setDialogOpen(false) });
+  const remove = useDeleteHoliday({ onSuccess: () => setDeleting(null) });
 
   const rows = data?.rows ?? [];
   const byMonth = new Map<number, HolidayRow[]>();
@@ -179,7 +152,7 @@ export function HolidaysTab() {
         onOpenChange={setDialogOpen}
         holiday={editing}
         loading={save.isPending}
-        onSave={(form) => save.mutate(form)}
+        onSave={(form) => save.mutate({ id: editing?.id ?? null, body: form })}
       />
 
       <ConfirmDialog

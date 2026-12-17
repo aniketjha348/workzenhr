@@ -14,7 +14,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { api } from "@/shared/middleware/client-api.client";
+import { downloadEmployeeDocument } from "@/modules/employees/services/employee-api";
 import { fmtDate, fmtDateTime, statusLabel } from "@/shared/utils/format";
 import { DefRow } from "./EmployeeDetailBits";
 import { EmployeeProfileSections } from "./EmployeeProfileSections";
@@ -51,7 +51,7 @@ const DOCUMENT_COLUMNS: Column<DocumentDTO>[] = [
         className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
         onClick={async () => {
           try {
-            await api.download(`/api/v1/tenant/documents/${d.id}/download`, d.name);
+            await downloadEmployeeDocument(d.id, d.name);
           } catch (err) {
             toast.error((err as Error).message);
           }

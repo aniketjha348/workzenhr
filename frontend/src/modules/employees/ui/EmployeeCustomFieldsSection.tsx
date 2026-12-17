@@ -12,9 +12,7 @@
 // masked (value null, masked true) without employees:read_salary: they
 // render read-only and are never included in a save payload.
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,17 +27,10 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
-import { api } from "@/shared/middleware/client-api.client";
+import { useCustomFieldValues, useSaveCustomFieldValues } from "@/modules/employees/services/employee-queries";
 import type { CustomFieldValueDTO } from "@/modules/employees/types";
 import { NONE } from "./employee-form-utils";
-import { unwrapList } from "./employee-profile-types";
 import { isRealDateString } from "./EmployeeProfileSectionDialogs";
-
-export const customFieldsKey = (employeeId: string) =>
-  ["tenant", "employee", employeeId, "custom-fields"] as const;
-
-const customFieldsUrl = (employeeId: string) =>
-  `/api/v1/tenant/employees/${employeeId}/custom-fields`;
 
 const EMPTY_VALUE_ROWS: CustomFieldValueDTO[] = [];
 
@@ -76,15 +67,10 @@ export function EmployeeCustomFieldsSection({
   employeeId: string;
   canWrite: boolean;
 }) {
-  const qc = useQueryClient();
   const [edits, setEdits] = useState<Record<string, EditValue>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const query = useQuery<CustomFieldValueDTO[]>({
-    queryKey: customFieldsKey(employeeId),
-    queryFn: async () =>
-      unwrapList<CustomFieldValueDTO>(await api.get<unknown>(customFieldsUrl(employeeId))),
-  });
+  const query = useCustomFieldValues(employeeId);
   const rows = useMemo(() => query.data ?? EMPTY_VALUE_ROWS, [query.data]);
 
   // V33 sections: group by trimmed def.section (null/blank/absent →
@@ -115,16 +101,7 @@ export function EmployeeCustomFieldsSection({
     return out;
   }, [rows, edits]);
 
-  const save = useMutation({
-    mutationFn: (values: Record<string, string | number | boolean | null>) =>
-      api.put<CustomFieldValueDTO[]>(customFieldsUrl(employeeId), { values }),
-    onSuccess: (data) => {
-      toast.success("Custom fields saved");
-      qc.setQueryData(customFieldsKey(employeeId), data);
-      setEdits({});
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const save = useSaveCustomFieldValues(employeeId, { onSuccess: () => setEdits({}) });
 
   function handleSave() {
     const values: Record<string, string | number | boolean | null> = {};

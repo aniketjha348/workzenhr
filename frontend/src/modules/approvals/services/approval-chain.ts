@@ -6,6 +6,7 @@
 
 export const APPROVAL_MODULES = [
   "LEAVE",
+  "WFH",
   "ATTENDANCE_CORRECTION",
   "EXPENSE",
   "LETTER",
@@ -15,6 +16,7 @@ export type ApprovalModule = (typeof APPROVAL_MODULES)[number];
 
 export const MODULE_LABELS: Record<ApprovalModule, string> = {
   LEAVE: "Leave requests",
+  WFH: "Work from home requests",
   ATTENDANCE_CORRECTION: "Attendance corrections",
   EXPENSE: "Expense claims",
   LETTER: "Letter requests",
@@ -31,7 +33,12 @@ export const MAX_APPROVAL_LEVELS = 5; // Zoho People parity: up to 5 levels
  *  (`platform.tenant.ApprovalChainPort`): the routes start the chain on submit
  *  and finalise only when the chain finishes. Extend as letter/exit wiring
  *  lands. */
-export const WIRED_APPROVAL_MODULES: ApprovalModule[] = ["LEAVE", "EXPENSE", "ATTENDANCE_CORRECTION"];
+export const WIRED_APPROVAL_MODULES: ApprovalModule[] = [
+  "LEAVE",
+  "WFH",
+  "EXPENSE",
+  "ATTENDANCE_CORRECTION",
+];
 
 export interface ApprovalLevelCriteria {
   leaveTypeIds?: string[];

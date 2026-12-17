@@ -7,12 +7,9 @@
 // it (employees:read), with a plain id input as fallback.
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { api } from "@/shared/middleware/client-api.client";
-import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
 import type { ShiftRow } from "@/modules/attendance/types";
+import { useCreateShiftSwap } from "@/modules/attendance/services/att-queries";
 import { todayStr } from "@/shared/utils/format";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Input } from "@/components/ui/input";
@@ -41,7 +38,6 @@ export function ShiftSwapDialog({
   shifts: ShiftRow[];
   myEmployeeId: string | null;
 }) {
-  const qc = useQueryClient();
   const [form, setForm] = useState<SwapForm>({
     targetEmployeeId: NONE_VALUE,
     requestedShiftId: NONE_VALUE,
@@ -84,21 +80,7 @@ export function ShiftSwapDialog({
       : form.targetEmployeeId.trim();
   const requestedShiftId = form.requestedShiftId === NONE_VALUE ? "" : form.requestedShiftId;
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/tenant/attendance/shift-swaps", {
-        targetEmployeeId: targetId || null,
-        requestedShiftId: requestedShiftId || null,
-        swapDate: form.swapDate,
-        reason: form.reason.trim() || null,
-      }),
-    onSuccess: () => {
-      toast.success("Shift swap requested.");
-      onOpenChange(false);
-      qc.invalidateQueries({ queryKey: ["att", "shift-swaps"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useCreateShiftSwap({ onSuccess: () => onOpenChange(false) });
 
   const valid =
     !!form.swapDate &&
@@ -115,7 +97,13 @@ export function ShiftSwapDialog({
       dirty={dirty}
       submitting={mutation.isPending}
       onSubmit={() => {
-        if (valid && !mutation.isPending) mutation.mutate();
+        if (valid && !mutation.isPending)
+          mutation.mutate({
+            targetEmployeeId: targetId || null,
+            requestedShiftId: requestedShiftId || null,
+            swapDate: form.swapDate,
+            reason: form.reason.trim() || null,
+          });
       }}
     >
         <div className="space-y-4">

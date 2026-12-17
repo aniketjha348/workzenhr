@@ -6,6 +6,7 @@
 // identity change — see clearClientCache() below.
 import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { getConnectivityState, subscribeConnectivity } from "@/shared/utils/connectivity";
+import { clearAppShellCaches } from "@/shared/pwa/pwa-client";
 
 // Wire TanStack Query's onlineManager to the same connectivity store that
 // drives the OfflineBanner (#34): offline pauses queries and mutations; the
@@ -50,4 +51,7 @@ export const queryClient = new QueryClient({
  */
 export function clearClientCache(): void {
   void queryClient.cancelQueries().finally(() => queryClient.clear());
+  // Service-worker static/shell caches are session-scoped too (#67):
+  // logout, session expiry and tenant/user switch all funnel through here.
+  clearAppShellCaches();
 }

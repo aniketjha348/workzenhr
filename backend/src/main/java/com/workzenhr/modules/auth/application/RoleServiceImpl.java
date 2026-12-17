@@ -64,9 +64,10 @@ public class RoleServiceImpl implements RoleService {
     private static final Set<String> PERMISSION_CATALOG = Set.of(
             "announcements:read", "announcements:write", "approvals:manage",
             "assets:manage", "assets:read",
-            "attendance:approve_corrections", "attendance:manage_devices",
+            "attendance:approve_corrections", "attendance:approve_wfh",
+            "attendance:manage_devices",
             "attendance:manage_holidays", "attendance:manage_shifts",
-            "attendance:read_all", "attendance:write_all", "audit:read",
+            "attendance:read_all", "attendance:request_wfh", "attendance:write_all", "audit:read",
             "documents:read_all", "documents:write",
             "employees:read", "employees:read_salary", "employees:write", "ess:access",
             "expenses:approve", "expenses:read_all", "expenses:request",

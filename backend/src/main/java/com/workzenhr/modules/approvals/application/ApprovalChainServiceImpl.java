@@ -14,6 +14,7 @@ import com.workzenhr.platform.tenant.CorrectionApprovalSummaryPort;
 import com.workzenhr.platform.tenant.ExpenseApprovalSummaryPort;
 import com.workzenhr.platform.tenant.LeaveApprovalSummaryPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
+import com.workzenhr.platform.tenant.WfhApprovalSummaryPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
     private final ObjectProvider<LeaveApprovalSummaryPort> leaveSummaries; // null/empty = generic row text
     private final ObjectProvider<ExpenseApprovalSummaryPort> expenseSummaries; // null/empty = generic row text
     private final ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries; // null/empty = generic row text
+    private final ObjectProvider<WfhApprovalSummaryPort> wfhSummaries; // null/empty = generic row text
 
     /** Legacy/unit-test constructor: no audit sink wired. */
     public ApprovalChainServiceImpl(ApprovalStepRepository stepRepository,
@@ -78,7 +80,8 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                                     TenantAuditPort tenantAuditPort,
                                     ObjectProvider<LeaveApprovalSummaryPort> leaveSummaries,
                                     ObjectProvider<ExpenseApprovalSummaryPort> expenseSummaries,
-                                    ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries) {
+                                    ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries,
+                                    ObjectProvider<WfhApprovalSummaryPort> wfhSummaries) {
         this.stepRepository = stepRepository;
         this.workflowRepository = workflowRepository;
         this.workflowService = workflowService;
@@ -87,6 +90,20 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
         this.leaveSummaries = leaveSummaries;
         this.expenseSummaries = expenseSummaries;
         this.correctionSummaries = correctionSummaries;
+        this.wfhSummaries = wfhSummaries;
+    }
+
+    /** Pre-WFH construction (existing tests): no WFH inbox summary provider. */
+    public ApprovalChainServiceImpl(ApprovalStepRepository stepRepository,
+                                    ApprovalWorkflowRepository workflowRepository,
+                                    ApprovalWorkflowService workflowService,
+                                    ObjectMapper objectMapper,
+                                    TenantAuditPort tenantAuditPort,
+                                    ObjectProvider<LeaveApprovalSummaryPort> leaveSummaries,
+                                    ObjectProvider<ExpenseApprovalSummaryPort> expenseSummaries,
+                                    ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries) {
+        this(stepRepository, workflowRepository, workflowService, objectMapper, tenantAuditPort,
+                leaveSummaries, expenseSummaries, correctionSummaries, null);
     }
 
     /**
@@ -184,6 +201,25 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         "/app/expenses?claim=" + step.getEntityId());
             }
         }
+        if ("WFH_REQUEST".equals(entityType)) {
+            WfhApprovalSummaryPort.WfhApprovalSummary summary = wfhSummaryOf(step);
+            if (summary != null) {
+                String title = joinDot(summary.employeeName(), "Work from home", "Work from home request");
+                String range = summary.startDate() == null ? ""
+                        : summary.startDate().equals(summary.endDate())
+                            ? String.valueOf(summary.startDate())
+                            : summary.startDate() + " \u2013 " + summary.endDate();
+                String detail = range
+                        + (summary.halfDay() ? " \u00b7 half day" : "")
+                        + (summary.days() == null ? "" : " \u00b7 "
+                            + summary.days().stripTrailingZeros().toPlainString() + " day"
+                            + (java.math.BigDecimal.ONE.compareTo(summary.days()) == 0 ? "" : "s"))
+                        + " \u00b7 Level " + step.getLevel();
+                return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
+                        step.getLevel(), step.getCreatedAt(), title, detail,
+                        "/app/attendance?tab=wfh&request=" + step.getEntityId());
+            }
+        }
         if ("ATTENDANCE_CORRECTION".equals(entityType)) {
             CorrectionApprovalSummaryPort.CorrectionApprovalSummary summary = correctionSummaryOf(step);
             if (summary != null) {
@@ -242,6 +278,21 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
             return null;
         }
         CorrectionApprovalSummaryPort port = correctionSummaries.getIfAvailable();
+        if (port == null) {
+            return null;
+        }
+        try {
+            return port.summarize(step.getTenantId(), step.getEntityId()).orElse(null);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private WfhApprovalSummaryPort.WfhApprovalSummary wfhSummaryOf(ApprovalStep step) {
+        if (wfhSummaries == null) {
+            return null;
+        }
+        WfhApprovalSummaryPort port = wfhSummaries.getIfAvailable();
         if (port == null) {
             return null;
         }

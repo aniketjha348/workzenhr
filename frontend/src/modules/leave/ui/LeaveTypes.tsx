@@ -4,11 +4,7 @@
 // paid/approval/carry-forward flags and a fixed color palette.
 
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Check, Minus, Pencil, Plus, Trash2 } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -21,16 +17,14 @@ import type { LeaveTypeRow } from "@/modules/leave/types";
 import { TypeDialog } from "./LeaveTypeDialog";
 import { serializeEligibilityJson, type AccrualLeaveTypeRow, type TypeForm } from "./leave-type-form";
 import { LeaveBlackoutsSection } from "./LeaveBlackouts";
+import { useDeleteLeaveType, useLeaveTypes, useSaveLeaveType } from "@/modules/leave/services/leave-queries";
+import type { LeaveTypeWriteBody } from "@/modules/leave/services/leave-api";
 
 const EMPTY_LEAVE_TYPE_ROWS: AccrualLeaveTypeRow[] = [];
 const leaveTypeRowKey = (t: AccrualLeaveTypeRow) => t.id;
 
 export function LeaveTypesTab() {
-  const qc = useQueryClient();
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["leave", "types"],
-    queryFn: () => api.get<ListResponse<AccrualLeaveTypeRow>>("/api/v1/tenant/leave/types"),
-  });
+  const { data, isLoading, isError, refetch } = useLeaveTypes<AccrualLeaveTypeRow>();
   const rows = useMemo(() => data?.rows ?? EMPTY_LEAVE_TYPE_ROWS, [data]);
   const handleRetry = useCallback(() => {
     void refetch();
@@ -40,9 +34,10 @@ export function LeaveTypesTab() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState<LeaveTypeRow | null>(null);
 
-  const save = useMutation({
-    mutationFn: (form: TypeForm) => {
-      const body = {
+  const save = useSaveLeaveType({ onSuccess: () => setDialogOpen(false) });
+
+  function mutateType(form: TypeForm) {
+      const body: LeaveTypeWriteBody = {
         name: form.name.trim(),
         code: form.code.trim() || null,
         annualQuota: Number(form.annualQuota) || 0,
@@ -76,27 +71,10 @@ export function LeaveTypesTab() {
           : null,
         allowNegativeBalance: form.allowNegativeBalance,
       };
-      return editing
-        ? api.patch(`/api/v1/tenant/leave/types/${editing.id}`, body)
-        : api.post("/api/v1/tenant/leave/types", body);
-    },
-    onSuccess: () => {
-      toast.success(editing ? "Leave type updated." : "Leave type created.");
-      setDialogOpen(false);
-      qc.invalidateQueries({ queryKey: ["leave"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+      save.mutate({ id: editing?.id ?? null, body });
+  }
 
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/api/v1/tenant/leave/types/${id}`),
-    onSuccess: () => {
-      toast.success("Leave type deleted.");
-      setDeleting(null);
-      qc.invalidateQueries({ queryKey: ["leave"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const remove = useDeleteLeaveType({ onSuccess: () => setDeleting(null) });
 
   const columns = useMemo<Column<AccrualLeaveTypeRow>[]>(() => [
     {
@@ -189,7 +167,7 @@ export function LeaveTypesTab() {
         onOpenChange={setDialogOpen}
         type={editing}
         loading={save.isPending}
-        onSave={(form) => save.mutate(form)}
+        onSave={mutateType}
       />
 
       <ConfirmDialog

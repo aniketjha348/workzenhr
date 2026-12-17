@@ -6,14 +6,15 @@
 // expenses:approve, move them through the workflow:
 // DRAFT → SUBMITTED → APPROVED / REJECTED → REIMBURSED.
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import { useUrlString } from "@/shared/utils/use-url-state.client";
+import { buildQueryString, useUrlString } from "@/shared/utils/use-url-state.client";
+import { navigate, useRoute } from "@/components/layout/router.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,20 @@ export default function ExpensesPage() {
     scopeParam === "all" && (readAll || canApprove) ? "all" : canRequest ? "mine" : "all";
 
   const qc = useQueryClient();
+  const route = useRoute();
   const [claimOpen, setClaimOpen] = useState(false);
+  // Deep link from the ESS quick action: ?action=new opens the new-claim dialog.
+  const actionParam = route.query.action;
+  const effectiveClaimOpen = claimOpen || (canRequest && actionParam === "new");
+  const handleClaimOpenChange = useCallback(
+    (next: boolean) => {
+      setClaimOpen(next);
+      if (!next && actionParam === "new") {
+        navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
+      }
+    },
+    [actionParam, route.path, route.query]
+  );
 
   const create = useMutation({
     mutationFn: (form: ClaimForm) =>
@@ -53,7 +67,7 @@ export default function ExpensesPage() {
       }),
     onSuccess: (_d, form) => {
       toast.success(form.submit ? "Claim submitted for approval." : "Draft claim saved.");
-      setClaimOpen(false);
+      handleClaimOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["expenses"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -76,7 +90,7 @@ export default function ExpensesPage() {
         description="Claims & reimbursements."
         actions={
           canRequest && (
-            <Button onClick={() => setClaimOpen(true)}>
+            <Button onClick={() => handleClaimOpenChange(true)}>
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New claim
             </Button>
           )
@@ -89,7 +103,7 @@ export default function ExpensesPage() {
         </TabsList>
         {canRequest && (
           <TabsContent value="mine" className="mt-4">
-            <ClaimsTab scope="mine" onNewClaim={() => setClaimOpen(true)} />
+            <ClaimsTab scope="mine" onNewClaim={() => handleClaimOpenChange(true)} />
           </TabsContent>
         )}
         {(readAll || canApprove) && (
@@ -99,7 +113,7 @@ export default function ExpensesPage() {
         )}
       </Tabs>
 
-      <NewClaimDialog open={claimOpen} onOpenChange={setClaimOpen} loading={create.isPending} onSave={(form) => create.mutate(form)} />
+      <NewClaimDialog open={effectiveClaimOpen} onOpenChange={handleClaimOpenChange} loading={create.isPending} onSave={(form) => create.mutate(form)} />
     </>
   );
 }

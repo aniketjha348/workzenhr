@@ -6,10 +6,7 @@
 // default shift until an explicit assignment is made (attendance:manage_shifts).
 
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { Column } from "@/components/shared/DataTable";
@@ -18,6 +15,8 @@ import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import type { ShiftRow } from "@/modules/attendance/types";
+import { useAssignShift, useDeleteShift, useSaveShift, useShifts } from "@/modules/attendance/services/att-queries";
+import type { ShiftWriteBody } from "@/modules/attendance/services/att-api";
 import {
   EMPTY_ROSTER_ROWS,
   EMPTY_SHIFT_ROWS,
@@ -25,7 +24,6 @@ import {
   shiftRowKey,
   type RosterRow,
   type ShiftRowWithCount,
-  type ShiftsResponse,
 } from "./attendance-shifts-shared";
 import { AssignShiftDialog } from "./AssignShiftDialog";
 import { buildRosterColumns, buildShiftColumns } from "./attendance-shift-columns";
@@ -35,13 +33,9 @@ import { ShiftDialog, type ShiftForm } from "./ShiftDialog";
 export type { ShiftForm };
 
 export function ShiftsTab() {
-  const qc = useQueryClient();
   const permissions = usePermissions();
   const canManage = hasPerm(permissions, "attendance:manage_shifts");
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["att", "shifts"],
-    queryFn: () => api.get<ShiftsResponse>("/api/v1/tenant/attendance/shifts"),
-  });
+  const { data, isLoading, isError, refetch } = useShifts();
 
   const [editing, setEditing] = useState<ShiftRow | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -49,66 +43,39 @@ export function ShiftsTab() {
   const [assigning, setAssigning] = useState<RosterRow | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
 
-  const save = useMutation({
-    mutationFn: (form: ShiftForm) => {
-      // V13 fields: blank optionals go as null (server defaults on create,
-      // unchanged on patch); the auto check-out value only applies to the
-      // two modes that take one.
-      const needsAutoValue =
-        form.autoCheckOutMode === "FIXED_TIME" || form.autoCheckOutMode === "AFTER_DURATION";
-      const body = {
-        name: form.name.trim(),
-        startTime: form.startTime,
-        endTime: form.endTime,
-        breakMinutes: Number(form.breakMinutes) || 0,
-        graceMinutes: Number(form.graceMinutes) || 0,
-        overtimeAfterMinutes: Number(form.overtimeAfterMinutes) || 0,
-        isDefault: form.isDefault,
-        shiftType: form.shiftType,
-        coreStartTime: form.coreStartTime || null,
-        coreEndTime: form.coreEndTime || null,
-        autoCheckOutMode: form.autoCheckOutMode,
-        autoCheckOutValue: needsAutoValue ? form.autoCheckOutValue.trim() : null,
-        expectedHoursMinutes: form.expectedHoursMinutes.trim()
-          ? Number(form.expectedHoursMinutes)
-          : null,
-        halfDayThresholdMinutes: form.halfDayThresholdMinutes.trim()
-          ? Number(form.halfDayThresholdMinutes)
-          : null,
-        weeklyOffDays: [...form.weeklyOffDays].sort((a, b) => a - b),
-      };
-      return editing
-        ? api.patch(`/api/v1/tenant/attendance/shifts/${editing.id}`, body)
-        : api.post("/api/v1/tenant/attendance/shifts", body);
-    },
-    onSuccess: () => {
-      toast.success(editing ? "Shift updated." : "Shift created.");
-      setDialogOpen(false);
-      qc.invalidateQueries({ queryKey: ["att", "shifts"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const save = useSaveShift({ onSuccess: () => setDialogOpen(false) });
+  const remove = useDeleteShift({ onSuccess: () => setDeleting(null) });
+  const assign = useAssignShift({ onSuccess: () => setAssignOpen(false) });
 
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/api/v1/tenant/attendance/shifts/${id}`),
-    onSuccess: () => {
-      toast.success("Shift deleted.");
-      setDeleting(null);
-      qc.invalidateQueries({ queryKey: ["att", "shifts"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const assign = useMutation({
-    mutationFn: (v: { employeeId: string; shiftId: string | null }) =>
-      api.post("/api/v1/tenant/attendance/shifts/assign", v),
-    onSuccess: (_res, vars) => {
-      toast.success(vars.shiftId ? "Shift assigned." : "Assignment cleared — the default shift now applies.");
-      setAssignOpen(false);
-      qc.invalidateQueries({ queryKey: ["att", "shifts"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  function saveShiftForm(form: ShiftForm) {
+    // V13 fields: blank optionals go as null (server defaults on create,
+    // unchanged on patch); the auto check-out value only applies to the
+    // two modes that take one.
+    const needsAutoValue =
+      form.autoCheckOutMode === "FIXED_TIME" || form.autoCheckOutMode === "AFTER_DURATION";
+    const body: ShiftWriteBody = {
+      name: form.name.trim(),
+      startTime: form.startTime,
+      endTime: form.endTime,
+      breakMinutes: Number(form.breakMinutes) || 0,
+      graceMinutes: Number(form.graceMinutes) || 0,
+      overtimeAfterMinutes: Number(form.overtimeAfterMinutes) || 0,
+      isDefault: form.isDefault,
+      shiftType: form.shiftType,
+      coreStartTime: form.coreStartTime || null,
+      coreEndTime: form.coreEndTime || null,
+      autoCheckOutMode: form.autoCheckOutMode,
+      autoCheckOutValue: needsAutoValue ? form.autoCheckOutValue.trim() : null,
+      expectedHoursMinutes: form.expectedHoursMinutes.trim()
+        ? Number(form.expectedHoursMinutes)
+        : null,
+      halfDayThresholdMinutes: form.halfDayThresholdMinutes.trim()
+        ? Number(form.halfDayThresholdMinutes)
+        : null,
+      weeklyOffDays: [...form.weeklyOffDays].sort((a, b) => a - b),
+    };
+    save.mutate({ id: editing?.id ?? null, body });
+  }
 
   const shifts = data?.rows ?? EMPTY_SHIFT_ROWS;
   const defaultShiftName = shifts.find((s) => s.isDefault)?.name ?? null;
@@ -195,7 +162,7 @@ export function ShiftsTab() {
         onOpenChange={setDialogOpen}
         shift={editing}
         loading={save.isPending}
-        onSave={(form) => save.mutate(form)}
+        onSave={saveShiftForm}
       />
 
       <AssignShiftDialog

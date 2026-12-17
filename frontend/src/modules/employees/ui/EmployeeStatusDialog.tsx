@@ -5,12 +5,10 @@
 // The inner form mounts only while an action target is set, so each open
 // starts fresh without reset effects.
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/shared/Field";
 import { FormDialog } from "@/components/shared/FormDialog";
-import { api } from "@/shared/middleware/client-api.client";
+import { useChangeEmployeeStatus } from "@/modules/employees/services/employee-queries";
 import { todayStr } from "@/shared/utils/format";
 import type { EmployeeDTO } from "@/modules/employees/types";
 
@@ -62,30 +60,15 @@ function StatusActionForm({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const qc = useQueryClient();
   const [exitDate, setExitDate] = useState(todayStr());
   const [exitDateError, setExitDateError] = useState<string | undefined>(undefined);
   const cfg = CONFIG[action];
   const onClose = () => onOpenChange(false);
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      api.post<{ employee: EmployeeDTO }>(`/api/v1/tenant/employees/${employee.id}/status`, {
-        action,
-        ...(action === "exit" ? { exitDate } : {}),
-      }),
-    onSuccess: (res) => {
-      toast.success(`${res.employee.name ?? "Employee"} — ${cfg.title.toLowerCase()} completed`);
-      void qc.invalidateQueries({ queryKey: ["tenant", "employees"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "employee"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "overview"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "org-chart"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "onboarding"] });
-      // Direct call on the caller's own handler — bypasses FormDialog's
-      // submitting guard by design so a successful action can close.
-      onClose();
-    },
-    onError: (err: Error) => toast.error(err.message),
+  const mutation = useChangeEmployeeStatus(cfg.title, {
+    // Direct call on the caller's own handler — bypasses FormDialog's
+    // submitting guard by design so a successful action can close.
+    onSuccess: () => onClose(),
   });
 
   function submit() {
@@ -94,7 +77,7 @@ function StatusActionForm({
       document.getElementById("status-exit-date")?.focus();
       return;
     }
-    mutation.mutate();
+    mutation.mutate({ id: employee.id, action, ...(action === "exit" ? { exitDate } : {}) });
   }
 
   return (

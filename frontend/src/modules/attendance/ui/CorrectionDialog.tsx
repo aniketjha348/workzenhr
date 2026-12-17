@@ -5,14 +5,11 @@
 // Corrections tab, where the user first picks one of their own recent records.
 
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { api } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
-import { fmtDate, todayStr } from "@/shared/utils/format";
-import { addDays, timeInputValue } from "@/shared/utils/date-utils";
+import { fmtDate } from "@/shared/utils/format";
+import { timeInputValue } from "@/shared/utils/date-utils";
 import { buildCorrectionBody } from "@/modules/attendance/ui/correction-payload";
+import { useOwnRecentRecords, useSubmitCorrectionRequest } from "@/modules/attendance/services/att-queries";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,19 +28,13 @@ export function CorrectionDialog({
   /** Pre-selected record (row menu). When null the user picks one of their own. */
   record?: AttendanceRecordDTO | null;
 }) {
-  const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string>("");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [reason, setReason] = useState("");
 
   // Own recent records (server self-scopes the list endpoint).
-  const { data: ownRecords, isLoading: ownLoading, isError: ownError, refetch: refetchOwn } = useQuery({
-    queryKey: ["att", "own-recent"],
-    queryFn: () =>
-      api.get<ListResponse<AttendanceRecordDTO>>(
-        `/api/v1/tenant/attendance?from=${addDays(todayStr(), -30)}&to=${todayStr()}&pageSize=60`
-      ),
+  const { data: ownRecords, isLoading: ownLoading, isError: ownError, refetch: refetchOwn } = useOwnRecentRecords({
     enabled: open && !record,
   });
 
@@ -79,23 +70,7 @@ export function CorrectionDialog({
   const dirty =
     baseline !== "" && JSON.stringify({ selectedId, checkIn, checkOut, reason }) !== baseline;
 
-  const mutation = useMutation({
-    mutationFn: () => {
-      if (!selected) throw new Error("Pick an attendance record first.");
-      if (!checkIn && !checkOut) throw new Error("Enter at least one corrected punch time.");
-      // Anchors each time to the date the record already stores for that
-      // punch and lets the server normalize overnight pairs (see
-      // ./correction-payload).
-      const body = buildCorrectionBody(selected, checkIn, checkOut, reason);
-      return api.post("/api/v1/tenant/attendance/corrections", body);
-    },
-    onSuccess: () => {
-      toast.success("Correction request submitted for review.");
-      onOpenChange(false);
-      qc.invalidateQueries({ queryKey: ["att"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const mutation = useSubmitCorrectionRequest({ onSuccess: () => onOpenChange(false) });
 
   const canSave = !!selected && reason.trim().length >= 3 && (!!checkIn || !!checkOut);
 
@@ -109,7 +84,11 @@ export function CorrectionDialog({
       dirty={dirty}
       submitting={mutation.isPending}
       onSubmit={() => {
-        if (canSave && !mutation.isPending) mutation.mutate();
+        if (!canSave || mutation.isPending || !selected) return;
+        // Anchors each time to the date the record already stores for that
+        // punch and lets the server normalize overnight pairs (see
+        // ./correction-payload).
+        mutation.mutate(buildCorrectionBody(selected, checkIn, checkOut, reason));
       }}
     >
           {record ? (

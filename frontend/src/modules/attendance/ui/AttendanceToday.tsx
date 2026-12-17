@@ -4,11 +4,9 @@
 // punches with status chips; auto-refreshes every 60 seconds.
 
 import { useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
+import { useTodayBoard, useTodaySummary } from "@/modules/attendance/services/att-queries";
 import { fmtTime, fmtMinutes, todayStr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -83,33 +81,12 @@ export function TodayTab() {
   // whole-tenant via the summary endpoint, so the board contradicted them).
   const [rawPage, setPage] = useUrlInt("page", 1);
   const page = Math.max(1, rawPage);
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["att", "today", today, page],
-    queryFn: ({ signal }) =>
-      api.get<ListResponse<AttendanceRecordDTO>>(
-        `/api/v1/tenant/attendance?date=${today}&page=${page}&pageSize=${BOARD_PAGE_SIZE}`,
-        signal
-      ),
-    refetchInterval: () =>
-      typeof document !== "undefined" && document.visibilityState === "visible" ? 60_000 : false,
-    refetchIntervalInBackground: false,
-    placeholderData: keepPreviousData,
-  });
+  const { data, isLoading, isError, error, refetch, isFetching } = useTodayBoard(today, page);
 
   // Counts come from the summary endpoint (all of today's records), not the
   // first 100 rows of the board — tenants with >100 punches got understated
   // chips. Falls back to row counts while the summary loads.
-  const { data: summaryData, isError: summaryIsError, refetch: refetchSummary } = useQuery({
-    queryKey: ["att", "today-summary", today],
-    queryFn: ({ signal }) =>
-      api.get<{ totals: { present: number; late: number; absent: number; onLeave: number } }>(
-        `/api/v1/tenant/attendance/summary?from=${today}&to=${today}`,
-        signal
-      ),
-    refetchInterval: () =>
-      typeof document !== "undefined" && document.visibilityState === "visible" ? 60_000 : false,
-    refetchIntervalInBackground: false,
-  });
+  const { data: summaryData, isError: summaryIsError, refetch: refetchSummary } = useTodaySummary(today);
 
   const rows = useMemo(() => data?.rows ?? EMPTY_ROWS, [data]);
   const filteredRows = useMemo(() => {

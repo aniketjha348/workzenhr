@@ -2,8 +2,18 @@ name: Deploy (ECS)
 
 # Production deploy: build + push both images to ECR, register new task
 # definitions from the live ones (image swapped, everything else preserved),
-# roll the ECS services and wait for stability. Credentials come from repo
-# secrets (IAM user workzenhr-github-deploy - see infra/iam/).
+# roll the ECS services and wait for stability.
+#
+# Credentials are GitHub OIDC only (#18): the workflow assumes the repo-scoped
+# IAM role in AWS_ROLE_ARN (trust + policy in infra/iam/). Static deploy-user
+# keys are no longer read; a missing AWS_ROLE_ARN fails before anything runs.
+#
+# Release gate (#17): a workflow_run deploy only proceeds when the deployed
+# commit belongs to a merged pull request into main, so a direct push (or a
+# compromised token pushing straight to main) cannot roll production. Manual
+# workflow_dispatch runs are the explicit operator over path. The job also
+# targets the `production` GitHub environment so environment reviewers/secrets
+# apply when the plan supports protection rules.
 #
 # The actual deploy logic lives in deploy/deploy-ecs.sh - the same script an
 # operator runs manually - so the CI and manual paths cannot drift (#27).
@@ -18,7 +28,7 @@ on:
 
 permissions:
   contents: write  # release/tag the deployed commit (#28)
-  id-token: write  # GitHub OIDC when AWS_ROLE_ARN is configured (#18)
+  id-token: write  # GitHub OIDC role assumption for AWS (#18)
 
 # One production deploy at a time; a newer deploy cancels an older pending one
 # so two overlapping rolls can never leave the services on an older revision.
@@ -30,36 +40,68 @@ env:
   AWS_REGION: ${{ secrets.AWS_REGION }}
   REGISTRY: 040356032709.dkr.ecr.ap-south-1.amazonaws.com
   NEXT_PUBLIC_BASE_DOMAIN: workzenhr.in
-  # Set once the OIDC role exists in AWS (infra/iam/github-oidc-role-trust.json);
-  # until then the static deploy-user keys below keep working.
-  AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
 
 jobs:
+  # #17 release gate: an automatic deploy must come from a merged PR into main.
+  # workflow_run cannot be blocked by branch-protection required checks, so the
+  # merged-PR check lives here instead. Manual workflow_dispatch runs are the
+  # explicit operator override.
+  gate:
+    name: Verify deploy is from a merged pull request
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+    steps:
+      - name: Check merged PR for deployed commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          merged=$(gh api "repos/$REPO/commits/$SHA/pulls"             --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | length')
+          if [ "$merged" = "0" ]; then
+            echo "error: commit $SHA is not part of a merged pull request into main; refusing to deploy a direct push (#17)." >&2
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "allowed=true" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Build, push and roll ECS services
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    needs: gate
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.gate.outputs.allowed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment:
+      name: production
+      url: https://workzenhr.in
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Configure AWS credentials (OIDC role)
-        if: env.AWS_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          role-to-assume: ${{ env.AWS_ROLE_ARN }}
-          role-skip-session-tagging: true
-          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Require OIDC deploy role
+        env:
+          ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE_ARN" ]; then
+            echo "error: AWS_ROLE_ARN repo secret is not set. Static deploy keys were removed (#18); run infra/iam/setup-github-oidc.sh and set AWS_ROLE_ARN." >&2
+            exit 1
+          fi
 
-      - name: Configure AWS credentials (static deploy-user keys)
-        if: env.AWS_ROLE_ARN == ''
+      - name: Configure AWS credentials (GitHub OIDC role)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-skip-session-tagging: true
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Image tag

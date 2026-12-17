@@ -16,11 +16,13 @@ import {
   LayoutDashboard,
   ListChecks,
   MoreHorizontal,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "@/components/layout/router.client";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
+import { canApproveAny } from "@/modules/approvals/services/approval-queries";
 import { cn } from "@/shared/utils/cn";
 
 interface TabDef {
@@ -78,15 +80,24 @@ const TABS: TabDef[] = [
   {
     key: "notifications",
     label: "Inbox",
-    to: "/app/notifications",
+    to: "/app/inbox",
     icon: Bell,
-    match: (p) => p.startsWith("/app/notifications"),
+    match: (p) => p.startsWith("/app/inbox"),
     badge: "notifications",
+  },
+  {
+    key: "account",
+    label: "Me",
+    to: "/app/account",
+    icon: UserRound,
+    match: (p) => p.startsWith("/app/account"),
   },
 ];
 
 /** Max row/waiting destinations between the two endpoints. */
 const MAX_MIDDLE = 3;
+/** Hard cap on visible destinations, excluding the More button. */
+const MAX_TABS = 5;
 
 export function mobileTabsFor(
   permissions: string[],
@@ -98,19 +109,30 @@ export function mobileTabsFor(
       (!t.perm || hasPerm(permissions, t.perm)) &&
       (!t.feature || (features[t.feature] !== false && planModules.includes(t.feature))),
   );
-  // Keep the first allowed destination (the user's home) and the most relevant
-  // trailing one (Inbox), and fill the middle with the next priority entries.
+  // Keep the first allowed destination (the user's home), always keep the
+  // unified Inbox (#63) and Me/Profile hub (#62) at the trailing edge, and
+  // fill the middle with the next priority entries.
   const first = allowed[0];
-  const last = allowed.length > 1 ? allowed[allowed.length - 1] : undefined;
   if (!first) return [];
-  if (!last) return [first];
+  const trailing = allowed.filter(
+    (t) => t.key === "notifications" || t.key === "account",
+  );
+  const middleCandidates = allowed.filter(
+    (t) => t !== first && !trailing.includes(t),
+  );
+  // Dashboard and Home/ESS are both "first" destinations; when the dashboard
+  // is available on mobile, ESS is reachable from the drawer so the row keeps
+  // room for a module tab (Leave / Attendance) instead.
+  const withoutHome = first.key === "dashboard"
+    ? middleCandidates.filter((t) => t.key !== "home")
+    : middleCandidates;
+  const slots = Math.max(0, MAX_TABS - 1 - trailing.length);
   // Approvals (a badge destination) outranks a plain module when the row is
   // full — an approver must reach their queue in one tap (#60).
-  const middle = allowed
-    .slice(1, -1)
+  const middle = withoutHome
     .sort((a, b) => Number(Boolean(b.badge)) - Number(Boolean(a.badge)))
-    .slice(0, MAX_MIDDLE);
-  return [first, ...middle, last];
+    .slice(0, Math.min(MAX_MIDDLE, slots));
+  return [first, ...middle, ...trailing];
 }
 
 function badgeCount(
@@ -151,11 +173,16 @@ export function MobileTabBar({
     select: (d) => d.unread,
     staleTime: 60_000,
   });
+  // Privacy: only callers who can act on approvals (or configure them) may
+  // read the approvals inbox; plain employees never hit the endpoint.
+  const canSeeApprovals =
+    hasPerm(permissions, "approvals:manage") || canApproveAny(permissions);
   const waiting = useQuery({
     queryKey: ["approvals-inbox"],
     queryFn: () => api.get<{ rows: unknown[] }>("/api/v1/tenant/approvals/inbox"),
     select: (d) => (Array.isArray(d?.rows) ? d.rows.length : 0),
     staleTime: 60_000,
+    enabled: canSeeApprovals,
   });
 
   if (tabs.length === 0) return null;

@@ -7,16 +7,12 @@
 // mirroring the Corrections tab; neither party may decide their own swap.
 
 import { useCallback, useMemo, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { ArrowLeftRight, Check, X } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
-import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
-import type { ListResponse } from "@/shared/types/common.types";
 import type { ShiftRow, ShiftSwapDTO } from "@/modules/attendance/types";
+import { useReviewShiftSwap, useShifts, useShiftSwaps } from "@/modules/attendance/services/att-queries";
 import { fmtDate, timeAgo } from "@/shared/utils/format";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterSelect } from "@/components/shared/FilterSelect";
@@ -27,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/shared/utils/cn";
 import { ShiftSwapDialog } from "./ShiftSwapDialog";
-import type { ShiftsResponse } from "./attendance-shifts-shared";
 
 const STATUS_OPTIONS = [
   { value: "PENDING", label: "Pending" },
@@ -37,7 +32,6 @@ const STATUS_OPTIONS = [
 
 export function ShiftSwapsTab() {
   const permissions = usePermissions();
-  const qc = useQueryClient();
   const canManage = hasPerm(permissions, "attendance:manage_shifts");
   const canSeeEmployees = hasPerm(permissions, "employees:read");
   const myEmployeeId = useTenantSession()?.user.employeeId ?? null;
@@ -47,27 +41,13 @@ export function ShiftSwapsTab() {
   const [createOpen, setCreateOpen] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
-  const { data, error, isLoading, isError, refetch } = useQuery({
-    queryKey: ["att", "shift-swaps", status, page],
-    queryFn: () => {
-      const params = new URLSearchParams({ page: String(page), pageSize: "15" });
-      if (status !== "ALL") params.set("status", status);
-      return api.get<ListResponse<ShiftSwapDTO>>(
-        `/api/v1/tenant/attendance/shift-swaps?${params.toString()}`
-      );
-    },
-    placeholderData: keepPreviousData,
-  });
+  const { data, error, isLoading, isError, refetch } = useShiftSwaps(status, page);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
 
   // Same cache key/payload as the Shifts tab — used only to name requested shifts.
-  const { data: shiftsData, isError: shiftsIsError } = useQuery({
-    queryKey: ["att", "shifts"],
-    queryFn: () => api.get<ShiftsResponse>("/api/v1/tenant/attendance/shifts"),
-    staleTime: 5 * 60_000,
-  });
+  const { data: shiftsData, isError: shiftsIsError } = useShifts({ staleTime: 5 * 60_000 });
   const shifts = useMemo<ShiftRow[]>(() => shiftsData?.rows ?? [], [shiftsData]);
 
   // Employee names when the caller may read the picker list; ids otherwise.
@@ -88,23 +68,14 @@ export function ShiftSwapsTab() {
   const employeeLabel = (id: string | null) =>
     id ? (employeeNameById.get(id) ?? id) : null;
 
-  const decide = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "approve" | "reject" }) =>
-      api.patch(`/api/v1/tenant/attendance/shift-swaps/${id}`, {
-        action,
-        note: notes[id]?.trim() || undefined,
-      }),
-    onSuccess: (_data, vars) => {
-      toast.success(vars.action === "approve" ? "Shift swap approved." : "Shift swap rejected.");
+  const decide = useReviewShiftSwap({
+    onSuccess: (vars) => {
       setNotes((n) => {
         const next = { ...n };
         delete next[vars.id];
         return next;
       });
-      qc.invalidateQueries({ queryKey: ["att", "shift-swaps"] });
-      qc.invalidateQueries({ queryKey: ["att", "shift-assignments"] });
     },
-    onError: (err: Error) => toast.error(err.message),
   });
 
   const rows = data?.rows ?? [];
@@ -212,7 +183,7 @@ export function ShiftSwapsTab() {
                       <MutButton
                         size="sm"
                         loading={decide.isPending && decide.variables?.id === s.id && decide.variables?.action === "approve"}
-                        onClick={() => decide.mutate({ id: s.id, action: "approve" })}
+                        onClick={() => decide.mutate({ id: s.id, action: "approve", note: notes[s.id]?.trim() || undefined })}
                       >
                         <Check className="mr-1 h-3.5 w-3.5" /> Approve
                       </MutButton>
@@ -221,7 +192,7 @@ export function ShiftSwapsTab() {
                         variant="outline"
                         className="text-danger hover:bg-danger-subtle hover:text-danger dark:text-danger dark:hover:bg-danger-subtle"
                         loading={decide.isPending && decide.variables?.id === s.id && decide.variables?.action === "reject"}
-                        onClick={() => decide.mutate({ id: s.id, action: "reject" })}
+                        onClick={() => decide.mutate({ id: s.id, action: "reject", note: notes[s.id]?.trim() || undefined })}
                       >
                         <X className="mr-1 h-3.5 w-3.5" /> Reject
                       </MutButton>

@@ -1,120 +1,185 @@
 "use client";
 
-// My account > Profile (issue #49): who you are, what you can change, and
-// which details only HR can correct. Identity comes from the live session;
-// employment details come from the ESS endpoint (same query key as My
-// workspace, so it is cached, never duplicated state).
+// My account > Profile (#49, #62 mobile Me/Profile hub): a mobile-first
+// identity header plus grouped sections that make the ownership of each
+// field explicit — "Editable by you" links (sign-in security, preferences,
+// notification settings) versus HR-managed employee data, which offers a
+// request-to-HR path (Helpdesk ticket when the user may raise one, otherwise
+// a clear "contact HR" note) instead of a dead edit control. No photo upload
+// control is shown: there is no secure profile-photo upload/read API yet,
+// and no completeness score because the product has no defined model.
 
-import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, ContactRound } from "lucide-react";
-import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { BadgeCheck, Briefcase, FileText, LockKeyhole, LifeBuoy, Settings2, SlidersHorizontal, Wallet } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Link } from "@/components/layout/router.client";
-import { api } from "@/shared/middleware/client-api.client";
-import { initials, statusLabel } from "@/shared/utils/format";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
+import { statusLabel } from "@/shared/utils/format";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
+import { useEssSummary } from "@/modules/employees/services/employee-ess-queries";
+import type { AccountTabKey } from "./AccountPage";
 
-interface EssProfileSlice {
-  profile: {
-    employeeId: string;
-    name: string;
-    employeeCode: string;
-    designation: string | null;
-    department: string | null;
-    joiningDate: string;
-  } | null;
-}
-
-function Row({ label, value }: { label: string; value: string | null | undefined }) {
+function Row({
+  label,
+  value,
+  managed,
+}: {
+  label: string;
+  value: string | null | undefined;
+  managed?: "hr" | "you";
+}) {
   return (
-    <div className="grid gap-0.5 py-2.5 sm:grid-cols-[10rem_1fr] sm:gap-3">
+    <div className="grid gap-0.5 py-2.5 sm:grid-cols-[10rem_1fr_auto] sm:items-center sm:gap-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="text-sm font-medium break-words">{value || "—"}</dd>
+      {managed && (
+        <dd className="justify-self-start sm:justify-self-end">
+          <Badge variant={managed === "hr" ? "secondary" : "outline"} className="text-2xs">
+            {managed === "hr" ? "HR managed" : "You can edit"}
+          </Badge>
+        </dd>
+      )}
     </div>
   );
 }
 
-export function AccountProfileSection() {
+export function AccountProfileSection({
+  onOpenTab,
+}: {
+  /** Switches the My account tab (keeps security/preferences one tap away). */
+  onOpenTab?: (tab: AccountTabKey) => void;
+}) {
   const session = useTenantSession();
   const permissions = usePermissions();
   const canAccessEss = hasPerm(permissions, "ess:access");
-  const ess = useQuery({
-    queryKey: ["tenant", "ess"],
-    queryFn: () => api.get<EssProfileSlice>("/api/v1/tenant/ess"),
-    enabled: canAccessEss,
-    staleTime: 5 * 60_000,
-  });
+  const ess = useEssSummary({ enabled: canAccessEss });
 
   const user = session?.user;
   const tenant = session?.tenant;
+  const features = tenant?.features ?? {};
+  const planModules = session?.planModules ?? [];
   const profile = ess.data?.profile ?? null;
+
+  const canRaiseTicket = hasPerm(permissions, "helpdesk:request");
+  const documentsOn = features.documents !== false && planModules.includes("documents");
+  const payrollOn = features.payroll !== false && planModules.includes("payroll");
+
+  const requestChange = () => {
+    if (canRaiseTicket) navigate("/app/helpdesk?action=new");
+  };
 
   return (
     <div className="grid gap-4 lg:max-w-4xl">
+      {/* Identity header: avatar/name/designation/department/employee code. */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <BadgeCheck className="h-4 w-4 text-success" aria-hidden="true" />
-            Your identity
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-3 flex items-center gap-3">
-            <span
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-semibold text-primary"
-              aria-hidden="true"
-            >
-              {initials(user?.name ?? user?.email)}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-base font-semibold">{user?.name}</p>
-              <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
+        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+          <UserAvatar name={user?.name ?? user?.email} className="h-16 w-16 text-lg" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-semibold">{user?.name ?? profile?.name ?? "—"}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              {[profile?.designation, profile?.department].filter(Boolean).join(" · ") || statusLabel(user?.role ?? "") || "Member"}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {profile?.employeeCode && (
+                <Badge variant="outline" className="font-mono text-2xs">{profile.employeeCode}</Badge>
+              )}
+              {tenant?.name && <Badge variant="outline" className="text-2xs">{tenant.name}</Badge>}
+              {user?.role && <Badge variant="outline" className="text-2xs">{statusLabel(user.role)}</Badge>}
             </div>
           </div>
-          <dl className="divide-y">
-            <Row label="Email" value={user?.email} />
-            <Row label="Role" value={user?.role ? statusLabel(user.role) : null} />
-            <Row label="Workspace" value={tenant?.name} />
-          </dl>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Your name, email and role are managed by your workspace HR team. Contact them to
-            correct these details.
-          </p>
         </CardContent>
       </Card>
 
-      {canAccessEss && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <ContactRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              Employment details
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {ess.isPending ? (
-              <div className="space-y-2" role="status" aria-label="Loading employment details">
-                <Skeleton className="h-5 w-3/4" />
-                <Skeleton className="h-5 w-1/2" />
-              </div>
-            ) : ess.isError ? (
-              <InlineErrorMessage
-                message={ess.error.message}
-                error={ess.error}
-                onRetry={() => void ess.refetch()}
-              />
-            ) : !profile ? (
-              <p className="text-sm text-muted-foreground">
-                No employee record is linked to your login yet. Ask HR to link your account.
-              </p>
-            ) : (
-              <>
+      {/* Editable by you: one-tap access to security, preferences, notifications. */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
+            Editable by you
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto justify-start gap-2 py-3"
+            onClick={() => onOpenTab?.("security")}
+          >
+            <LockKeyhole className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <span className="text-left">
+              <span className="block text-sm font-medium">Sign-in &amp; security</span>
+              <span className="block text-2xs text-muted-foreground">Password, MFA</span>
+            </span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto justify-start gap-2 py-3"
+            onClick={() => onOpenTab?.("preferences")}
+          >
+            <Settings2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <span className="text-left">
+              <span className="block text-sm font-medium">Preferences</span>
+              <span className="block text-2xs text-muted-foreground">Theme, language</span>
+            </span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto justify-start gap-2 py-3"
+            onClick={() => onOpenTab?.("notifications")}
+          >
+            <BadgeCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <span className="text-left">
+              <span className="block text-sm font-medium">Notifications</span>
+              <span className="block text-2xs text-muted-foreground">Per-kind preferences</span>
+            </span>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* HR-managed details: name/email/role + employment record. */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Briefcase className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            Personal &amp; employment details
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y">
+            <Row label="Sign-in email" value={user?.email} managed="hr" />
+            <Row label="Role" value={user?.role ? statusLabel(user.role) : null} managed="hr" />
+            <Row label="Workspace" value={tenant?.name} managed="hr" />
+          </dl>
+          {canAccessEss && (
+            <>
+              <p className="mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">Employment record</p>
+              {ess.isPending ? (
+                <div className="mt-2 space-y-2" role="status" aria-label="Loading employment details">
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-5 w-1/2" />
+                </div>
+              ) : ess.isError ? (
+                <div className="mt-2">
+                  <InlineErrorMessage
+                    message={ess.error.message}
+                    error={ess.error}
+                    onRetry={() => void ess.refetch()}
+                  />
+                </div>
+              ) : !profile ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  No employee record is linked to your login yet. Ask HR to link your account.
+                </p>
+              ) : (
                 <dl className="divide-y">
-                  <Row label="Employee code" value={profile.employeeCode} />
-                  <Row label="Designation" value={profile.designation} />
-                  <Row label="Department" value={profile.department} />
+                  <Row label="Designation" value={profile.designation} managed="hr" />
+                  <Row label="Department" value={profile.department} managed="hr" />
                   <Row
                     label="Joining date"
                     value={new Date(profile.joiningDate).toLocaleDateString("en-IN", {
@@ -122,19 +187,57 @@ export function AccountProfileSection() {
                       month: "long",
                       year: "numeric",
                     })}
+                    managed="hr"
                   />
                 </dl>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  These are HR-managed records, not account settings.{" "}
-                  <Link
-                    to="/app/ess"
-                    className="rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Open My workspace
-                  </Link>{" "}
-                  to see your full employee profile.
-                </p>
-              </>
+              )}
+            </>
+          )}
+          <div className="mt-4 flex flex-col gap-2 rounded-lg border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground">
+              These details are managed by your workspace HR team and can&apos;t be edited here. Need a
+              correction?
+            </p>
+            {canRaiseTicket ? (
+              <Button type="button" size="sm" variant="outline" onClick={requestChange} className="shrink-0">
+                <LifeBuoy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Request a change
+              </Button>
+            ) : (
+              <span className="text-xs font-medium text-muted-foreground">Contact your HR team.</span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Documents & tax/payroll documents shortcuts (only when available). */}
+      {(documentsOn || payrollOn || canAccessEss) && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <FileText className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              Documents &amp; tax
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {documentsOn && (
+              <Button type="button" variant="outline" size="sm" onClick={() => navigate("/app/documents")}>
+                My documents
+              </Button>
+            )}
+            {payrollOn && (
+              <Button type="button" variant="outline" size="sm" onClick={() => navigate("/app/payroll?tab=mine")}>
+                <Wallet className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Payslips
+              </Button>
+            )}
+            {canAccessEss && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("/app/ess?section=tax-benefits")}
+              >
+                Tax declarations &amp; certificates
+              </Button>
             )}
           </CardContent>
         </Card>

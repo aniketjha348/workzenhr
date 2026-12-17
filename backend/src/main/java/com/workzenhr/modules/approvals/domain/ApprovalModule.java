@@ -7,6 +7,7 @@ package com.workzenhr.modules.approvals.domain;
  */
 public enum ApprovalModule {
     LEAVE,
+    WFH,
     ATTENDANCE_CORRECTION,
     EXPENSE,
     LETTER,

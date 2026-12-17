@@ -5,10 +5,9 @@
 // initials chips (max 3 + "+N" overflow), today ringed.
 
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { initials, todayStr } from "@/shared/utils/format";
+import { useLeaveCalendar, useTenantSettings } from "@/modules/leave/services/leave-queries";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -17,14 +16,6 @@ import { cn } from "@/shared/utils/cn";
 import { monthGridCells, monthLabel, monthStr as toMonthStr, shiftMonth, WEEKDAYS_MON } from "@/shared/utils/date-utils";
 import { leaveColorText } from "./leave-colors";
 
-interface CalendarDay {
-  date: string;
-  holidays: { name: string }[];
-  // Backend CalendarLeaveDTO carries no days/halfDay today (verified); the
-  // optional flag lets the chip mark ½-day entries if the service adds it.
-  leaves: { employeeName: string; leaveTypeName: string; colorKey: string; halfDay?: boolean | null }[];
-}
-
 export function LeaveCalendarTab() {
   // URL Batch 3: ?month=YYYY-MM (current month stripped; garbage months
   // narrow to the current month WITHOUT write-back).
@@ -32,18 +23,11 @@ export function LeaveCalendarTab() {
   const [monthParam, setMonth] = useUrlString("month", currentMonth);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : currentMonth;
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["leave", "calendar", month],
-    queryFn: () => api.get<{ month: string; days: CalendarDay[] }>(`/api/v1/tenant/leave/calendar?month=${month}`),
-    placeholderData: keepPreviousData,
-  });
+  const { data, isLoading, isError, error, refetch } = useLeaveCalendar(month);
 
   // Tenant weekly-off days (shared cache key with the settings page) —
   // cosmetic shading only; defaults to Sunday until settings resolve.
-  const { data: settingsData } = useQuery({
-    queryKey: ["tenant-settings"],
-    queryFn: () => api.get<{ organization: { weeklyOffDays?: number[] } }>("/api/v1/tenant/settings"),
-  });
+  const { data: settingsData } = useTenantSettings();
   const weeklyOffDays = new Set(settingsData?.organization?.weeklyOffDays ?? [0]);
 
   const byDate = new Map((data?.days ?? []).map((d) => [d.date, d]));

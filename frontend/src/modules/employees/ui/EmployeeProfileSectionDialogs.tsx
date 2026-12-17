@@ -8,8 +8,6 @@
 // fail the backend's real-date check), so a cleared date keeps its old
 // value server-side.
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,17 +17,14 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/Field";
 import { FormDialog } from "@/components/shared/FormDialog";
-import { api } from "@/shared/middleware/client-api.client";
+import { useProfileSectionMutation as useProfileMutation } from "@/modules/employees/services/employee-queries";
 import { NONE } from "./employee-form-utils";
 import {
   SKILL_PROFICIENCIES,
-  profileSectionKey,
-  profileSectionUrl,
   type CertificationDTO,
   type DependantDTO,
   type EducationDTO,
   type ExperienceDTO,
-  type ProfileSectionSegment,
   type SkillDTO,
 } from "./employee-profile-types";
 
@@ -74,29 +69,6 @@ function useFieldErrors() {
     });
   const resetErrors = () => setErrors({});
   return { errors, fail, clearError, resetErrors };
-}
-
-function useProfileMutation(
-  employeeId: string,
-  segment: ProfileSectionSegment,
-  existingId: string | undefined,
-  savedMessage: string,
-  createdMessage: string,
-  close: () => void,
-) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      existingId
-        ? api.patch(`${profileSectionUrl(employeeId, segment)}/${existingId}`, payload)
-        : api.post(profileSectionUrl(employeeId, segment), payload),
-    onSuccess: () => {
-      toast.success(existingId ? savedMessage : createdMessage);
-      void qc.invalidateQueries({ queryKey: profileSectionKey(employeeId, segment) });
-      close();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
 }
 
 const dialogClassName = "rounded-lg";

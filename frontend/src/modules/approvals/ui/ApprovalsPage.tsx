@@ -3,9 +3,12 @@
 // WorkZen HR — Approvals: one queue for requests routed to me, plus the
 // admin workflow builder (multi-level approval chains per module).
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { GitBranch, Inbox, Plus } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
+import {
+  useApprovalsInbox,
+  useApprovalWorkflows,
+  useApproverOptions,
+} from "@/modules/approvals/services/approval-queries";
 import { WIRED_APPROVAL_MODULES } from "../services/approval-chain";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -27,24 +30,9 @@ export default function ApprovalsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<WorkflowRow | null>(null);
 
-  const inboxQ = useQuery({
-    queryKey: ["approvals-inbox"],
-    queryFn: ({ signal }) => api.get<{ rows: InboxRow[] }>("/api/v1/tenant/approvals/inbox", signal),
-  });
-  const workflowsQ = useQuery({
-    queryKey: ["approval-workflows"],
-    queryFn: ({ signal }) =>
-      api.get<{ rows: WorkflowRow[]; modules: { value: string; label: string }[] }>(
-        "/api/v1/tenant/approvals/workflows",
-        signal
-      ),
-    enabled: canManage,
-  });
-  const optionsQ = useQuery({
-    queryKey: ["approval-approvers"],
-    queryFn: ({ signal }) => api.get<ApproverOptions>("/api/v1/tenant/approvals/approvers", signal),
-    enabled: canManage && dialogOpen,
-  });
+  const inboxQ = useApprovalsInbox();
+  const workflowsQ = useApprovalWorkflows({ enabled: canManage });
+  const optionsQ = useApproverOptions({ enabled: canManage && dialogOpen });
 
   const inbox = inboxQ.data?.rows ?? [];
   const workflows = workflowsQ.data?.rows ?? [];

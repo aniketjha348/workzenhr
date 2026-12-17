@@ -3,6 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "WorkZen HR — HRMS Software in India",
+    lang: "en-IN",
+    dir: "ltr",
     short_name: "WorkZen",
     description:
       "Cloud HRMS software in India: employee records, attendance, leave, payroll with PF, ESI, PT & TDS, recruitment and performance in one secure workspace.",

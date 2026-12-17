@@ -4,12 +4,10 @@
 // mutation hook) extracted from `OrganizationPage.tsx` (behavior-preserving
 // split).
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { api } from "@/shared/middleware/client-api.client";
+import { useSaveOrgEntity } from "@/modules/employees/services/employee-queries";
 import { cn } from "@/shared/utils/cn";
 import type { OrgKind } from "./organization-types";
 
@@ -76,19 +74,5 @@ export function CardSkeletonGrid() {
 
 /** Shared create/update mutation for organization entities. */
 export function useOrgMutation(kind: OrgKind, entity: { id?: string } | null, close: () => void) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      entity?.id
-        ? api.patch(`/api/v1/tenant/organization/${kind}/${entity.id}`, payload)
-        : api.post(`/api/v1/tenant/organization/${kind}`, payload),
-    onSuccess: () => {
-      toast.success(entity?.id ? "Changes saved" : "Created");
-      void qc.invalidateQueries({ queryKey: ["tenant", "organization"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "overview"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "org-chart"] });
-      close();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  return useSaveOrgEntity(kind, entity?.id ?? null, close);
 }

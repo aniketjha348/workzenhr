@@ -48,7 +48,7 @@ public class ApprovalWorkflowServiceImpl implements ApprovalWorkflowService {
      */
     private static final java.util.Set<ApprovalModule> WIRED_MODULES =
             java.util.EnumSet.of(ApprovalModule.LEAVE, ApprovalModule.EXPENSE,
-                    ApprovalModule.ATTENDANCE_CORRECTION);
+                    ApprovalModule.ATTENDANCE_CORRECTION, ApprovalModule.WFH);
 
     private static final int MAX_LEVELS = 5;
     private static final List<ModuleOption> ROLE_OPTIONS = List.of(
@@ -58,6 +58,7 @@ public class ApprovalWorkflowServiceImpl implements ApprovalWorkflowService {
             new ModuleOption("EMPLOYEE", "Employee"));
     private static final Map<ApprovalModule, String> MODULE_LABELS = Map.of(
             ApprovalModule.LEAVE, "Leave",
+            ApprovalModule.WFH, "Work from home",
             ApprovalModule.ATTENDANCE_CORRECTION, "Attendance correction",
             ApprovalModule.EXPENSE, "Expense",
             ApprovalModule.LETTER, "Letter",

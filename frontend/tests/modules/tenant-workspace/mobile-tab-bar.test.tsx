@@ -84,7 +84,7 @@ describe("MobileTabBar rendering (issue #60)", () => {
     render(
       <MobileTabBar
         path="/app/dashboard"
-        permissions={["employees:read"]}
+        permissions={["employees:read", "leave:approve"]}
         features={{}}
         planModules={ALL}
         onOpenMore={() => {}}

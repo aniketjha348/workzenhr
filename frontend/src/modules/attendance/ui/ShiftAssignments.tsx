@@ -5,18 +5,16 @@
 // resolve preview (employee + date → shift and winning source).
 
 import { useCallback, useMemo, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
-import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
-import type { ListResponse } from "@/shared/types/common.types";
-import type {
-  EffectiveShiftAssignmentDTO, ShiftResolutionDTO, ShiftRow,
-} from "@/modules/attendance/types";
+import type { EffectiveShiftAssignmentDTO, ShiftRow } from "@/modules/attendance/types";
+import {
+  useDeleteShiftAssignment,
+  useResolveShiftAssignment,
+  useShiftAssignments,
+} from "@/modules/attendance/services/att-queries";
 import { fmtDate, todayStr } from "@/shared/utils/format";
 import type { Column } from "@/components/shared/DataTable";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -34,12 +32,7 @@ import { ShiftAssignmentDialog } from "./ShiftAssignmentDialog";
 const EMPTY_ASSIGNMENT_ROWS: EffectiveShiftAssignmentDTO[] = [];
 const assignmentRowKey = (r: EffectiveShiftAssignmentDTO) => r.id;
 
-interface ResolveResponse {
-  resolution: ShiftResolutionDTO;
-}
-
 export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
-  const qc = useQueryClient();
   // G1 defence-in-depth: mirror the Shifts page gate inside the section.
   const canManage = hasPerm(usePermissions(), "attendance:manage_shifts");
   const [createOpen, setCreateOpen] = useState(false);
@@ -52,38 +45,13 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
 
   const { data: employeeOptions, isError: employeesIsError } = useEmployeeOptions({ status: "ACTIVE" });
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["att", "shift-assignments", page],
-    queryFn: () =>
-      api.get<ListResponse<EffectiveShiftAssignmentDTO>>(
-        `/api/v1/tenant/attendance/shifts/assignments?page=${page}&pageSize=15`
-      ),
-    placeholderData: keepPreviousData,
-  });
+  const { data, isLoading, isError, refetch } = useShiftAssignments(page);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
 
-  const remove = useMutation({
-    mutationFn: (id: string) =>
-      api.del(`/api/v1/tenant/attendance/shifts/assignments/${id}`),
-    onSuccess: () => {
-      toast.success("Assignment deleted.");
-      setDeleting(null);
-      qc.invalidateQueries({ queryKey: ["att", "shift-assignments"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const resolvePreview = useMutation({
-    mutationFn: (v: { employeeId: string; date: string }) => {
-      const params = new URLSearchParams({ employeeId: v.employeeId, date: v.date });
-      return api.get<ResolveResponse>(
-        `/api/v1/tenant/attendance/shifts/assignments/resolve?${params.toString()}`
-      );
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const remove = useDeleteShiftAssignment({ onSuccess: () => setDeleting(null) });
+  const resolvePreview = useResolveShiftAssignment();
 
   const shiftNameById = useMemo(() => {
     const map = new Map<string, string>();

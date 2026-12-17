@@ -3,7 +3,6 @@
 // Employees directory — searchable, filterable, server-side sorted list with
 // import/export, create/edit, lifecycle actions and password resets.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download, Upload, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,13 +16,13 @@ import { ResetPasswordDialog } from "@/modules/employees/ui/ResetPasswordDialog"
 import { EmployeeImportDialog } from "./EmployeeImportDialog";
 import { EmployeesToolbar } from "./EmployeesToolbar";
 import { useEmployeeColumns, type SortKey } from "./use-employee-columns";
-import { api } from "@/shared/middleware/client-api.client";
+import { exportEmployeesCsv } from "@/modules/employees/services/employee-api";
+import { useEmployeesList, useOrganization } from "@/modules/employees/services/employee-queries";
 import { navigate, useRoute } from "@/components/layout/router.client";
 import { buildQueryString, useUrlInt, useUrlString } from "@/shared/utils/use-url-state.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
-import type { DepartmentDTO, EmployeeDTO } from "@/modules/employees/types";
-import type { ListResponse } from "@/shared/types/common.types";
+import type { EmployeeDTO } from "@/modules/employees/types";
 
 // Stable fallbacks/handlers for DataTable's memoized contract: module-level
 // identities never churn between renders (unlike inline `?? []` / arrows).
@@ -121,25 +120,11 @@ export default function EmployeesPage() {
     [actionParam, writeParams],
   );
 
-  const query = useQuery({
-    queryKey: ["tenant", "employees", { search: deferredSearch, departmentId, status, employmentType, sort, direction, page }],
-    queryFn: ({ signal }) => {
-      const params = new URLSearchParams({ page: String(page), pageSize: "15", sort, direction });
-      if (deferredSearch) params.set("search", deferredSearch);
-      if (departmentId !== "ALL") params.set("departmentId", departmentId);
-      if (status !== "ALL") params.set("status", status);
-      if (employmentType !== "ALL") params.set("employmentType", employmentType);
-      return api.get<ListResponse<EmployeeDTO>>(`/api/v1/tenant/employees?${params}`, signal);
-    },
-    enabled: canRead,
-    placeholderData: keepPreviousData,
-  });
-
-  const org = useQuery({
-    queryKey: ["tenant", "organization"],
-    queryFn: () => api.get<{ departments: DepartmentDTO[] }>("/api/v1/tenant/organization"),
-    enabled: canRead && canReadOrg,
-  });
+  const query = useEmployeesList(
+    { search: deferredSearch, departmentId, status, employmentType, sort, direction, page },
+    { enabled: canRead }
+  );
+  const org = useOrganization({ enabled: canRead && canReadOrg });
 
   const employees = useMemo(() => query.data?.rows ?? EMPTY_ROWS, [query.data]);
 
@@ -195,7 +180,7 @@ export default function EmployeesPage() {
       if (departmentId !== "ALL") params.set("departmentId", departmentId);
       if (status !== "ALL") params.set("status", status);
       if (employmentType !== "ALL") params.set("employmentType", employmentType);
-      await api.download(`/api/v1/tenant/employees/export?${params.toString()}`, "employees.csv");
+      await exportEmployeesCsv(params);
       toast.success("Export downloaded");
     } catch (err) {
       toast.error((err as Error).message);

@@ -51,19 +51,27 @@ alternatives exist beside them.
 
 - `bun test` (happy-dom via `tests/setup.ts`) with characterization tests per
   module under `frontend/tests/`.
-- Gates: `bun test`, `bunx tsc --noEmit`, `bunx eslint`, `bun run build`.
+- Playwright browser E2E + visual regression under `frontend/e2e/` (#45):
+  deterministic API fixtures (`e2e/fixtures.ts`), production standalone build
+  via `scripts/e2e-server.mjs`, desktop and mobile projects, Linux visual
+  baselines in `e2e/*-snapshots/`. Locally: `bun run build && bun run e2e`.
+- Gates: `bun test`, `bunx tsc --noEmit`, `bunx eslint`, `bun run build`,
+  `bunx playwright test` (CI runs the E2E job against the production build).
 
 ## Known deferred workstreams (documented, not faked)
 
-- **Hindi / i18n**: no i18n framework exists; all strings are hardcoded
-  (en-IN formatting only). A string-extraction workstream is required.
+- **Hindi / i18n**: product decision is English-only for now (#43/#48 closed
+  as won't-do). The lightweight locale provider, Devanagari font fallback and
+  en-IN formatting stay in place for a future localization workstream.
 - **Scheduled reports / server PDF+Excel**: backend has CSV exports only; the
   frontend exports loaded data client-side.
 - **Presence indicators**: no backend presence channel exists.
 - **Custom domain + SSL, tenant email templates**: need backend/ops support.
 - **Dashboard route mount**: the widget grid is ready; `DashboardPage` still
   renders the hand-tuned sections and rewire is a reviewed follow-up.
-- **E2E/visual regression**: none configured (Playwright/Chromatic not yet
-  introduced).
+- **E2E/visual regression**: Playwright covers critical journeys (marketing,
+  tenant auth, HR admin, ESS, manager inbox, platform admin, mobile viewports)
+  with Linux visual baselines and a CI job (`e2e`); no hosted visual-diff
+  service (Chromatic) is used — snapshots are committed in-repo.
 - **Server-component conversion**: ~75% of components are client; conversion
   is measured work for a follow-up.

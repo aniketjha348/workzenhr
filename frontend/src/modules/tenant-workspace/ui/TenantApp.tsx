@@ -60,6 +60,7 @@ const LettersPage = lazy(PAGE_LOADERS.letters);
 const HelpdeskPage = lazy(PAGE_LOADERS.helpdesk);
 const PollsPage = lazy(PAGE_LOADERS.polls);
 const NotificationsPage = lazy(PAGE_LOADERS.notifications);
+const InboxPage = lazy(PAGE_LOADERS.inbox);
 const ApprovalsPage = lazy(PAGE_LOADERS.approvals);
 
 const EMPTY_PERMISSIONS: string[] = [];
@@ -346,6 +347,8 @@ function TenantRoutes({ path }: { path: string }) {
       return <PollsPage />;
     case "notifications":
       return <NotificationsPage />;
+    case "inbox":
+      return <InboxPage />;
     case "approvals":
       return <ApprovalsPage />;
     case "reports":
