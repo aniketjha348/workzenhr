@@ -23,7 +23,7 @@
              already shipped with mojibake from a mismatched encoding. -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <aws.sdk.version>2.29.0</aws.sdk.version>
+        <aws.sdk.version>2.60.4</aws.sdk.version>
         <!-- Security-patched managed versions: Jackson, Netty, Tomcat and
              pgjdbc fixes landed after Boot 3.5.16 (Trivy HIGH/CRITICAL).
              Drop these once the Boot parent catches up. httpcore5 5.4.3
