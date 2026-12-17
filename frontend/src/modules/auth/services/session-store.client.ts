@@ -7,6 +7,7 @@ import { clearClientCache } from "@/shared/utils/query-client.client";
 import { navigate } from "@/components/layout/router.client";
 import { safeNextPath } from "@/modules/auth/services/login-redirect.client";
 import type { MePayload, TenantSessionPayload, PlatformSessionPayload } from "@/modules/auth/types";
+import { publishSessionSync } from "@/modules/auth/services/session-sync.client";
 
 // Identity fingerprint covering both authorization domains (tenant id + user
 // id, platform user id). Empty when there is no signed-in identity.
@@ -36,6 +37,7 @@ interface SessionState {
   bootstrap: () => Promise<void>;
   setMe: (me: MePayload) => void;
   refresh: () => Promise<void>;
+  syncFromAnotherTab: () => Promise<void>;
   logout: (
     scope: "tenant" | "platform",
     options?: { next?: string; reason?: "expired" },
@@ -43,75 +45,84 @@ interface SessionState {
   toggleSidebar: () => void;
 }
 
-export const useSessionStore = create<SessionState>((set, get) => ({
-  status: "loading",
-  me: null,
-  sidebarCollapsed: false,
-
-  bootstrap: async () => {
-    if (get().status === "ready") return;
-    await get().refresh();
-  },
-
-  refresh: async () => {
+export const useSessionStore = create<SessionState>((set, get) => {
+  const refreshSession = async (broadcastOnIdentityChange: boolean) => {
     let me: MePayload;
+    const previous = get().me;
     try {
       me = await api.get<MePayload>("/api/v1/auth/me");
     } catch (error) {
       // Only an authentication rejection means "signed out". A network blip or
-      // a backend 5xx used to clear the session too, bouncing every user to the
-      // login page during an outage; keep the last known identity instead and
-      // let the next refresh (or a query retry) heal it.
+      // backend 5xx keeps the last known identity; the server remains the source
+      // of truth and a later refresh can heal it.
       const signedOut = error instanceof ApiClientError
         && (error.status === 401 || error.status === 403);
-      const previous = get().me;
       if (previous && !signedOut) {
         set({ me: previous, status: "ready" });
         return;
       }
       me = { userType: "none", tenant: null, platform: null };
     }
-    // Login/signup/platform-login (and bootstrap) reload state via refresh();
-    // clear cached data if this fetch lands on a different identity than the
-    // one previously in the store. Bootstrap starts from me=null, so the
-    // guard is a no-op there.
-    clearCacheIfIdentityChanged(get().me, me);
+
+    const identityChanged = sessionIdentityKey(previous) !== sessionIdentityKey(me);
+    clearCacheIfIdentityChanged(previous, me);
     set({ me, status: "ready" });
-  },
+    if (identityChanged && broadcastOnIdentityChange) publishSessionSync();
+  };
 
-  setMe: (me) => {
-    // No current callers (login pages use refresh()), but guard anyway: if a
-    // future caller lands a different user/tenant here, the previous
-    // session's cached queries must not survive into the new session.
-    clearCacheIfIdentityChanged(get().me, me);
-    set({ me, status: "ready" });
-  },
+  return {
+    status: "loading",
+    me: null,
+    sidebarCollapsed: false,
 
-  logout: async (scope, options) => {
-    try {
-      await api.post("/api/v1/auth/logout", { scope });
-    } catch {
-      /* best effort */
-    }
-    // Privacy: drop every cached query BEFORE refreshing/navigating so no
-    // previous-session data (employees, payslips, …) can be shown to the next
-    // user on this device while queries refetch. Clearing all is also correct
-    // for the dual-domain case: logging out of one scope while the other
-    // session remains — its queries simply refetch fresh.
-    clearClientCache();
-    // Re-fetch: the other authorization domain (if any) stays alive.
-    await get().refresh();
-    const params = new URLSearchParams();
-    const next = safeNextPath(options?.next);
-    if (next) params.set("next", next);
-    if (options?.reason) params.set("reason", options.reason);
-    const query = params.toString();
-    const loginPath = scope === "platform" ? "/admin/login" : "/login";
-    navigate(query ? `${loginPath}?${query}` : loginPath, { replace: true });
-  },
+    bootstrap: async () => {
+      if (get().status === "ready") return;
+      await refreshSession(true);
+    },
 
-  toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-}));
+    refresh: async () => {
+      await refreshSession(true);
+    },
+
+    syncFromAnotherTab: async () => {
+      // Never rebroadcast this refresh; otherwise two tabs can create a
+      // message loop. The remote tab has already cleared its private cache.
+      clearClientCache();
+      await refreshSession(false);
+    },
+
+    setMe: (me) => {
+      const previous = get().me;
+      const identityChanged = sessionIdentityKey(previous) !== sessionIdentityKey(me);
+      clearCacheIfIdentityChanged(previous, me);
+      set({ me, status: "ready" });
+      if (identityChanged) publishSessionSync();
+    },
+
+    logout: async (scope, options) => {
+      try {
+        await api.post("/api/v1/auth/logout", { scope });
+      } catch {
+        /* best effort */
+      }
+      // Tell sibling tabs to drop cached HR data and re-check the server
+      // session. The signal contains no credentials or identity information.
+      clearClientCache();
+      publishSessionSync();
+      await refreshSession(false);
+
+      const params = new URLSearchParams();
+      const next = safeNextPath(options?.next);
+      if (next) params.set("next", next);
+      if (options?.reason) params.set("reason", options.reason);
+      const query = params.toString();
+      const loginPath = scope === "platform" ? "/admin/login" : "/login";
+      navigate(query ? `${loginPath}?${query}` : loginPath, { replace: true });
+    },
+
+    toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+  };
+});
 
 // ---------- Typed selectors ----------
 // /auth/me carries both authorization domains; pick the relevant one.
