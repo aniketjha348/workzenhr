@@ -59,6 +59,14 @@ export interface Column<T> {
    * `sortable` (which owns aria-sort); kept for existing callers.
    */
   ariaSort?: "ascending" | "descending" | "none";
+  /**
+   * #58: mobile card presentation.
+   * - `"primary"`: always part of the card's compact summary row.
+   * - `"hidden"`: never rendered in the mobile card.
+   * - string: shown behind the card's "Details" disclosure, using this label.
+   * Omitted = listed as a Details row under the header text.
+   */
+  mobile?: "primary" | "hidden" | string;
 }
 
 /**
@@ -180,9 +188,37 @@ function DesktopRowInner<T>({
 }
 const DesktopRow = memo(DesktopRowInner) as typeof DesktopRowInner;
 
+/** Visible label for a column in the mobile card — never the raw key. */
+function mobileLabelOf<T>(col: Column<T>): string {
+  if (typeof col.mobile === "string" && col.mobile !== "primary" && col.mobile !== "hidden") {
+    return col.mobile;
+  }
+  if (typeof col.header === "string") return col.header;
+  // React/sortable header: prefer its text content, else a title-cased key.
+  const text = headerTextOf(col.header);
+  if (text) return text;
+  const words = col.key.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Best-effort text from a React node tree (sortable button labels etc.). */
+function headerTextOf(node: ReactNode): string {
+  if (typeof node === "string") return node.trim();
+  if (typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(headerTextOf).join(" ").trim();
+  if (node && typeof node === "object" && "props" in node) {
+    const children = (node as { props?: { children?: ReactNode } }).props?.children;
+    const text = headerTextOf(children);
+    if (text) return text;
+  }
+  return "";
+}
+
 function MobileRowInner<T>({
   row,
   infoColumns,
+  primaryColumns,
+  detailsColumns,
   actionColumns,
   onRowClick,
   index,
@@ -192,7 +228,10 @@ function MobileRowInner<T>({
   selectionLabel,
 }: {
   row: T;
+  /** All non-action, non-hidden columns (used for the accessible name). */
   infoColumns: Column<T>[];
+  primaryColumns: Column<T>[];
+  detailsColumns: Column<T>[];
   actionColumns: Column<T>[];
   onRowClick?: (row: T) => void;
   index: number;
@@ -201,6 +240,8 @@ function MobileRowInner<T>({
   onToggleSelected?: () => void;
   selectionLabel?: string;
 }) {
+  const cell = (col: Column<T>) =>
+    col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—");
   return (
     <li
       data-row-index={index}
@@ -233,23 +274,51 @@ function MobileRowInner<T>({
           </label>
         </div>
       )}
-      <div className="space-y-1.5">
-        {infoColumns.map((col) => (
-          <div key={col.key} className="flex items-start justify-between gap-3">
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">
-              {typeof col.header === "string" ? col.header : col.key}
-            </span>
-            <span className="min-w-0 text-right text-sm">
-              {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
-            </span>
-          </div>
-        ))}
-        {actionColumns.map((col) => (
-          <div key={col.key} className="pt-1" onClick={(e) => e.stopPropagation()}>
-            {col.render?.(row)}
-          </div>
-        ))}
-      </div>
+      {/* #58: compact summary row — the decision-relevant fields stay visible. */}
+      {primaryColumns.length > 0 && (
+        <div className="space-y-1">
+          {primaryColumns.map((col) => (
+            <div key={col.key} className="min-w-0 text-sm">
+              {cell(col)}
+            </div>
+          ))}
+        </div>
+      )}
+      {detailsColumns.length > 0 && (
+        <details className="group mt-2" onClick={(e) => e.stopPropagation()}>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground outline-none marker:content-none focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+            Details
+          </summary>
+          <dl className="mt-1.5 space-y-1.5">
+            {detailsColumns.map((col) => (
+              <div key={col.key} className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-xs font-medium text-muted-foreground">{mobileLabelOf(col)}</dt>
+                <dd className="min-w-0 text-right text-sm">{cell(col)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      {primaryColumns.length === 0 && detailsColumns.length === 0 && (
+        <div className="space-y-1.5">
+          {infoColumns.map((col) => (
+            <div key={col.key} className="flex items-start justify-between gap-3">
+              <span className="shrink-0 text-xs font-medium text-muted-foreground">{mobileLabelOf(col)}</span>
+              <span className="min-w-0 text-right text-sm">{cell(col)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {actionColumns.length > 0 && (
+        <div className="space-y-1.5">
+          {actionColumns.map((col) => (
+            <div key={col.key} className="pt-1" onClick={(e) => e.stopPropagation()}>
+              {col.render?.(row)}
+            </div>
+          ))}
+        </div>
+      )}
     </li>
   );
 }
@@ -414,7 +483,20 @@ function DataTableInner<T>({
   };
   // Hoisted out of the per-row map (was filter() per row per render).
   const isEmbedded = useEmbeddedSurface();
-  const mobileInfoColumns = useMemo(() => columns.filter((c) => c.key !== "actions"), [columns]);
+  const mobileInfoColumns = useMemo(
+    () => columns.filter((c) => c.key !== "actions" && c.mobile !== "hidden"),
+    [columns],
+  );
+  // #58: explicit "primary" columns form the compact summary; everything else
+  // that is not hidden lives behind the card's Details disclosure.
+  const mobilePrimaryColumns = useMemo(
+    () => mobileInfoColumns.filter((c) => c.mobile === "primary"),
+    [mobileInfoColumns],
+  );
+  const mobileDetailColumns = useMemo(
+    () => (mobilePrimaryColumns.length > 0 ? mobileInfoColumns.filter((c) => c.mobile !== "primary") : []),
+    [mobileInfoColumns, mobilePrimaryColumns],
+  );
   const mobileActionColumns = useMemo(() => columns.filter((c) => c.key === "actions"), [columns]);
   return (
     <div className="space-y-3" aria-busy={loading || undefined}>
@@ -583,6 +665,8 @@ function DataTableInner<T>({
                     key={key}
                     row={row}
                     infoColumns={mobileInfoColumns}
+                    primaryColumns={mobilePrimaryColumns}
+                    detailsColumns={mobileDetailColumns}
                     actionColumns={mobileActionColumns}
                     onRowClick={onRowClick}
                     index={i}

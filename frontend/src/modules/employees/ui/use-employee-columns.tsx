@@ -47,6 +47,7 @@ export function useEmployeeColumns({
         key: "employee",
         header: sortHeader("Employee", "name"),
         ariaSort: ariaSortFor("name"),
+        mobile: "primary",
         render: (e) => (
           <div className="flex items-center gap-3">
             <UserAvatar name={e.name ?? `${e.firstName} ${e.lastName}`} />
@@ -63,15 +64,16 @@ export function useEmployeeColumns({
         key: "code",
         header: sortHeader("Code", "code"),
         ariaSort: ariaSortFor("code"),
+        mobile: "primary",
         render: (e) => (
           <Badge variant="outline" className="font-mono text-xs tracking-wide">{e.employeeCode}</Badge>
         ),
       },
       { key: "department", header: "Department", render: (e) => e.departmentName ?? "—" },
-      { key: "designation", header: "Designation", render: (e) => e.designationTitle ?? "—" },
+      { key: "designation", header: "Designation", mobile: "Designation", render: (e) => e.designationTitle ?? "—" },
       { key: "manager", header: "Manager", render: (e) => e.managerName ?? "—" },
-      { key: "type", header: "Type", render: (e) => <StatusBadge value={e.employmentType} className="text-xs" /> },
-      { key: "status", header: "Status", render: (e) => <StatusBadge value={e.employmentStatus} /> },
+      { key: "type", header: "Type", mobile: "primary", render: (e) => <StatusBadge value={e.employmentType} className="text-xs" /> },
+      { key: "status", header: "Status", mobile: "primary", render: (e) => <StatusBadge value={e.employmentStatus} /> },
       { key: "joined", header: sortHeader("Joined", "joining"), ariaSort: ariaSortFor("joining"), render: (e) => fmtDate(e.joiningDate) },
     ];
     if (canReadSalary) {
