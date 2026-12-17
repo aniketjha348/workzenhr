@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,6 +29,7 @@ public class TenantApiEntitlementPortAdapter implements TenantApiEntitlementPort
     private final SubscriptionPolicyService subscriptionPolicy;
     private final Clock clock;
 
+    @Autowired
     public TenantApiEntitlementPortAdapter(
             TenantEntitlementPort entitlementPort,
             ModuleCatalogService moduleCatalog,
