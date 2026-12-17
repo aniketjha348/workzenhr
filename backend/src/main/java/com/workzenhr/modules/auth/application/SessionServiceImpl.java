@@ -77,7 +77,7 @@ public class SessionServiceImpl implements SessionService {
     private TenantSessionResponse tenantPayload(CurrentUser user) {
         TenantSessionUser sessionUser = new TenantSessionUser(
                 user.userId(), user.name(), user.email(), user.role(), user.status(),
-                user.employeeId(), user.mustChangePassword());
+                user.employeeId(), user.mustChangePassword(), user.emailVerified());
         List<String> permissions = user.permissions() == null ? List.of() : List.copyOf(user.permissions());
         TenantSessionInfo info = tenantSessionInfoService == null
                 ? new TenantSessionInfo(SessionPayloads.tenantInfo(user.tenantId()), List.of())
