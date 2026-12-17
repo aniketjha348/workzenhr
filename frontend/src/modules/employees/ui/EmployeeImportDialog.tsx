@@ -2,7 +2,7 @@
 
 // Employees directory — CSV import dialog.
 // Split from EmployeesPage.tsx (behavior-preserving).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -12,8 +12,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/shared/middleware/client-api.client";
-
-const IMPORT_HEADERS = ["firstName", "lastName", "email", "phone", "department", "designation", "joiningDate", "employmentType"];
+import {
+  checkEmployeeCsv,
+  formatFileSize,
+  IMPORT_HEADERS,
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_ROWS,
+  type EmployeeCsvCheck,
+} from "./employee-import-validation";
 
 interface ImportResult {
   created: number;
@@ -23,6 +29,10 @@ interface ImportResult {
 export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileCheck, setFileCheck] = useState<EmployeeCsvCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  const checkVersion = useRef(0);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -33,10 +43,66 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
   if (open && !wasOpen) {
     setWasOpen(true);
     setFile(null);
+    setFileError(null);
+    setFileCheck(null);
+    setChecking(false);
     setResult(null);
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
+
+  // Invalidate any in-flight CSV read whenever the dialog opens or closes so a
+  // stale check from a previous selection can never land on the new view.
+  useEffect(() => {
+    checkVersion.current += 1;
+  }, [open]);
+
+  async function onFileChange(next: File | null) {
+    const version = checkVersion.current + 1;
+    checkVersion.current = version;
+    setFile(next);
+    setResult(null);
+    setFileError(null);
+    setFileCheck(null);
+    setChecking(false);
+    if (!next) return;
+    if (next.size > MAX_IMPORT_BYTES) {
+      setFileError(
+        `"${next.name}" is ${formatFileSize(next.size)}. Files must be 2 MB or smaller — split the sheet and import it in batches.`,
+      );
+      return;
+    }
+    if (next.size === 0) {
+      setFileError(`"${next.name}" is empty. Choose a CSV with a header row and at least one employee.`);
+      return;
+    }
+    setChecking(true);
+    try {
+      const text = await next.text();
+      if (version !== checkVersion.current) return;
+      setFileCheck(checkEmployeeCsv(text));
+    } catch {
+      if (version !== checkVersion.current) return;
+      setFileError("Could not read that file. Re-save it as CSV (UTF-8) and try again.");
+    } finally {
+      if (version === checkVersion.current) setChecking(false);
+    }
+  }
+
+  const headerError =
+    fileCheck && fileCheck.missingRequired.length > 0
+      ? `Missing required column(s): ${fileCheck.missingRequired.join(", ")}. Add them to the header row before importing.`
+      : null;
+  const rowError =
+    fileCheck && fileCheck.rowLimitExceeded
+      ? `${fileCheck.rowCount} data rows detected — imports are limited to ${MAX_IMPORT_ROWS} rows per file.`
+      : null;
+  const emptyError =
+    fileCheck && fileCheck.hasHeaderRow && fileCheck.rowCount === 0
+      ? "No data rows found below the header row."
+      : null;
+  const blockingError = fileError ?? headerError ?? rowError ?? emptyError;
+  const canImport = !!file && !!fileCheck && !checking && !blockingError;
 
   function downloadTemplate() {
     const rows = [
@@ -58,6 +124,10 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
   async function runImport() {
     if (!file) {
       toast.error("Choose a CSV file first.");
+      return;
+    }
+    if (blockingError) {
+      toast.error(blockingError);
       return;
     }
     setBusy(true);
@@ -110,7 +180,19 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
               </div>
             )}
             <DialogFooter>
-              <Button variant="outline" onClick={() => { setResult(null); setFile(null); }}>Import another file</Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  checkVersion.current += 1;
+                  setResult(null);
+                  setFile(null);
+                  setFileError(null);
+                  setFileCheck(null);
+                  setChecking(false);
+                }}
+              >
+                Import another file
+              </Button>
               <Button onClick={() => onOpenChange(false)}>Done</Button>
             </DialogFooter>
           </div>
@@ -143,13 +225,38 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
                   id="emp-import-file"
                   type="file"
                   accept=".csv,text/csv"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  aria-invalid={blockingError ? true : undefined}
+                  aria-describedby={blockingError ? "emp-import-file-error" : undefined}
+                  onChange={(e) => {
+                    void onFileChange(e.target.files?.[0] ?? null);
+                  }}
                 />
+                {checking && (
+                  <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+                    Checking “{file?.name}”…
+                  </p>
+                )}
+                {blockingError && (
+                  <p id="emp-import-file-error" role="alert" className="text-xs text-danger">
+                    {blockingError}
+                  </p>
+                )}
+                {file && fileCheck && !blockingError && !checking && (
+                  <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+                    {fileCheck.rowCount} employee row{fileCheck.rowCount === 1 ? "" : "s"} ready to import
+                    {fileCheck.missingOptional.length > 0
+                      ? ` · optional columns not mapped: ${fileCheck.missingOptional.join(", ")}`
+                      : ""}
+                    .
+                  </p>
+                )}
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button onClick={runImport} disabled={busy || !file}>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button onClick={runImport} disabled={busy || !canImport}>
                 {busy ? "Importing…" : "Import"}
               </Button>
             </DialogFooter>

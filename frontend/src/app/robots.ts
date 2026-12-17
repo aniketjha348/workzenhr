@@ -15,6 +15,7 @@ const PRIVATE_AND_SPA_PATHS = [
   "/product",
   "/faq",
   "/resources",
+  "/solutions",
 ];
 
 export default function robots(): MetadataRoute.Robots {

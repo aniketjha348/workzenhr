@@ -15,7 +15,9 @@ import com.workzenhr.modules.documents.application.DocumentUploadInput;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -163,8 +165,7 @@ public class DocumentController {
                 .contentType(contentType)
                 .contentLength(result.bytes().length)
                 .cacheControl(CacheControl.noStore().cachePrivate())
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + result.filename() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, attachmentDisposition(result.filename()))
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "sandbox")
                 .body(result.bytes());
@@ -185,6 +186,22 @@ public class DocumentController {
                 user.userId(),
                 user.permissions() == null ? java.util.List.of() : user.permissions(),
                 blankToNull(user.employeeId()));
+    }
+
+    /**
+     * RFC 6266/5987-safe attachment header: strips CR/LF/control characters
+     * (header injection), falls back to a generic name, and lets Spring quote
+     * backslashes/quotes and emit a UTF-8 {@code filename*} parameter.
+     */
+    static String attachmentDisposition(String filename) {
+        String safe = filename == null ? "" : filename.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (safe.isEmpty()) {
+            safe = "document";
+        }
+        return ContentDisposition.attachment()
+                .filename(safe, StandardCharsets.UTF_8)
+                .build()
+                .toString();
     }
 
     private static boolean isBlank(String value) {

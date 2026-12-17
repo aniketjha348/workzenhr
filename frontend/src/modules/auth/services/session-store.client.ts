@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { clearClientCache } from "@/shared/utils/query-client.client";
 import { navigate } from "@/components/layout/router.client";
+import { safeNextPath } from "@/modules/auth/services/login-redirect.client";
 import type { MePayload, TenantSessionPayload, PlatformSessionPayload } from "@/modules/auth/types";
 
 // Identity fingerprint covering both authorization domains (tenant id + user
@@ -35,7 +36,10 @@ interface SessionState {
   bootstrap: () => Promise<void>;
   setMe: (me: MePayload) => void;
   refresh: () => Promise<void>;
-  logout: (scope: "tenant" | "platform") => Promise<void>;
+  logout: (
+    scope: "tenant" | "platform",
+    options?: { next?: string; reason?: "expired" },
+  ) => Promise<void>;
   toggleSidebar: () => void;
 }
 
@@ -83,7 +87,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     set({ me, status: "ready" });
   },
 
-  logout: async (scope) => {
+  logout: async (scope, options) => {
     try {
       await api.post("/api/v1/auth/logout", { scope });
     } catch {
@@ -97,7 +101,13 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     clearClientCache();
     // Re-fetch: the other authorization domain (if any) stays alive.
     await get().refresh();
-    navigate(scope === "platform" ? "/admin/login" : "/login", { replace: true });
+    const params = new URLSearchParams();
+    const next = safeNextPath(options?.next);
+    if (next) params.set("next", next);
+    if (options?.reason) params.set("reason", options.reason);
+    const query = params.toString();
+    const loginPath = scope === "platform" ? "/admin/login" : "/login";
+    navigate(query ? `${loginPath}?${query}` : loginPath, { replace: true });
   },
 
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),

@@ -4,7 +4,7 @@
 // Split screen: a workspace sign-in form on the left, a dark brand panel on the
 // right. The workspace field resolves live against GET /api/v1/auth/workspace.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,6 +23,7 @@ import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { brandOnLight } from "@/shared/utils/brand-color";
 import { WorkspaceNotFoundPage } from "@/components/shared/ErrorPages";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
 import type { TenantSessionPayload } from "@/modules/auth/types";
 import { LoginBrandPanel } from "./LoginBrandPanel";
 
@@ -59,11 +60,16 @@ export default function LoginPage() {
   // the form; there is no manual slug entry.
   const hostSlug = hostWorkspaceSlug() ?? "";
   const [serverError, setServerError] = useState<string | null>(null);
+  // LoginPage only renders after AppRoot's mount gate, so reading the query
+  // string in a lazy initializer cannot cause an SSR/hydration mismatch.
+  const [expiredNotice] = useState(() => readSessionExpired());
   const [submitting, setSubmitting] = useState(false);
   // MFA: revealed after the backend answers MFA_REQUIRED (password already
   // verified). Without this field an enrolled member could never sign in.
   const [mfaRequired, setMfaRequired] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+  const totpInputRef = useRef<HTMLInputElement>(null);
+  const [focusTick, setFocusTick] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   // Start in "checking" when a workspace host is present: the effect below must
   // not call setState synchronously (cascading render).
@@ -78,6 +84,15 @@ export default function LoginPage() {
       password: "",
     },
   });
+
+  // Move focus into the code field after the MFA step paints: focus would
+  // otherwise remain on the submit button with no visible next action for
+  // keyboard and screen-reader users.
+  useEffect(() => {
+    if (!mfaRequired) return;
+    const frame = requestAnimationFrame(() => totpInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [mfaRequired, focusTick]);
 
   // Workspace branding for the locked host (name/logo/brand).
   useEffect(() => {
@@ -112,13 +127,16 @@ export default function LoginPage() {
       // are represented in the store before the route guard runs.
       await useSessionStore.getState().refresh();
       toast.success("Welcome back");
-      navigate("/app");
+      navigate(readLoginNext() ?? "/app");
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
         setMfaRequired(true);
         setServerError(err.message);
       } else {
         setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+        // A rejected code should leave the caret in the code field for an
+        // immediate retry instead of on the submit button.
+        if (mfaRequired) setFocusTick((n) => n + 1);
       }
     } finally {
       setSubmitting(false);
@@ -142,6 +160,14 @@ export default function LoginPage() {
               </p>
             </div>
           </div>
+
+          {expiredNotice && !serverError && (
+            <Alert variant="info" role="status" aria-live="polite">
+              <CircleAlert aria-hidden="true" />
+              <AlertTitle>Session expired</AlertTitle>
+              <AlertDescription>Your session expired. Sign in again to continue.</AlertDescription>
+            </Alert>
+          )}
 
           {serverError && (
             <Alert variant="destructive" role="alert" aria-live="polite">
@@ -243,6 +269,7 @@ export default function LoginPage() {
                   <Label htmlFor="login-totp">Authenticator code</Label>
                   <Input
                     id="login-totp"
+                    ref={totpInputRef}
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"

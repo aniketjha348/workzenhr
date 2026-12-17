@@ -5,7 +5,8 @@
 //   #/         → marketing site
 //   #/admin/*  → platform administration (own auth boundary)
 //   #/app/*    → tenant HRMS workspace (own auth boundary)
-import { Suspense, lazy, useEffect, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useRef, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/utils/query-client.client";
 import { ThemeProvider } from "next-themes";
@@ -90,11 +91,24 @@ function Router() {
 
   // Session-expiry resilience (ported from WorkZenHR web): any non-auth API
   // 401 transitions to the signed-out surface instead of leaving dead error
-  // widgets across the workspace.
+  // widgets across the workspace. Multiple parallel queries can 401 together,
+  // so handle the burst once; keep the attempted route and explain the
+  // redirect instead of silently bouncing to login.
+  const expiryHandled = useRef(false);
+  useEffect(() => {
+    if (!me?.tenant && !me?.platform) expiryHandled.current = false;
+  }, [me]);
   useEffect(() => {
     const onUnauthorized = () => {
-      if (me?.tenant) void logout("tenant");
-      else if (me?.platform) void logout("platform");
+      if (expiryHandled.current) return;
+      const scope = me?.tenant ? "tenant" : me?.platform ? "platform" : null;
+      if (!scope) return;
+      expiryHandled.current = true;
+      const path = window.location.pathname;
+      const isLogin = path === "/login" || path === "/admin/login";
+      const next = isLogin ? undefined : `${path}${window.location.search}`;
+      toast.warning("Your session expired. Sign in again to continue.");
+      void logout(scope, { next, reason: "expired" });
     };
     window.addEventListener("mhr:unauthorized", onUnauthorized);
     return () => window.removeEventListener("mhr:unauthorized", onUnauthorized);

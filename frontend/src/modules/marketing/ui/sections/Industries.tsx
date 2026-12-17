@@ -64,7 +64,7 @@ const INDUSTRIES: {
 
 export function Industries() {
   return (
-    <section aria-labelledby="industries-heading" className="py-20 sm:py-24">
+    <section id="solutions" aria-labelledby="industries-heading" className="py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           id="industries-heading"

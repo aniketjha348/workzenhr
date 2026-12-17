@@ -1,5 +1,8 @@
 package com.workzenhr.modules.documents.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -14,6 +17,9 @@ import com.workzenhr.modules.documents.application.DocumentService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
@@ -60,5 +66,35 @@ class DocumentControllerTest {
         controller.download(request, "doc-1");
 
         verify(service).downloadDocument(any(), eq("doc-1"), eq("unknown"));
+    }
+
+    @Test
+    void attachmentDispositionEscapesQuotesBackslashesAndStripsNewlines() {
+        ResponseEntity<byte[]> response = localDownload("Q1 \"final\"\\report\r\n.pdf");
+
+        String header = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
+        assertNotNull(header);
+        assertFalse(header.contains("\r"));
+        assertFalse(header.contains("\n"));
+        ContentDisposition parsed = ContentDisposition.parse(header);
+        assertEquals("attachment", parsed.getType());
+        assertEquals("Q1 \"final\"\\report.pdf", parsed.getFilename());
+    }
+
+    @Test
+    void attachmentDispositionFallsBackWhenNameIsBlank() {
+        ResponseEntity<byte[]> response = localDownload(" \r\n ");
+
+        String header = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
+        assertNotNull(header);
+        assertEquals("document", ContentDisposition.parse(header).getFilename());
+    }
+
+    private ResponseEntity<byte[]> localDownload(String filename) {
+        when(service.downloadDocument(any(), eq("doc-1"), any())).thenReturn(
+                new DocumentDownloadResult(filename, "application/pdf", null, 4, new byte[] {1, 2, 3, 4}));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/tenant/documents/doc-1/download");
+        request.setRemoteAddr("203.0.113.7");
+        return controller.download(request, "doc-1");
     }
 }

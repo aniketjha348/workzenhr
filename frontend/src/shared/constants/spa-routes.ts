@@ -6,13 +6,14 @@
 // (root not-found.tsx + noindex) instead of a soft-404 200.
 //
 // The union is deliberately the SUM of every surface's first segments:
-//   core:     app, admin, login, signup, demo, careers, privacy, terms,
-//             security, dpa
+//   core:     app, admin, login, signup, demo, careers
+//             (legal routes /privacy, /terms, /security, /dpa are dedicated
+//             server-rendered app routes, not SPA rewrites)
 //   anchors:  marketing home section ids actually mounted by MarketingHome
-//             (features, product, pricing, faq, resources) — `industries`,
-//             `solutions` and `integrations` have NO mounted element id on
-//             the home page (navbar/footer scroll targets that currently
-//             no-op), so paths to them intentionally 404 for real.
+//             (features, product, pricing, faq, resources, solutions) —
+//             `industries` and `integrations` are nested inside the mounted
+//             Solutions section (id="solutions"), so paths to them still
+//             404 for real.
 //   tenant:   the 21 stripped workspace sections (acme.example.com/employees
 //             reaches us with NO /app prefix — excluding these would 404
 //             every subdomain deep link).
@@ -28,14 +29,9 @@ export const SPA_CORE_SEGMENTS = [
   "signup",
   "demo",
   "careers",
-  // Legal & trust pages (footer) rendered by the marketing surface.
-  "privacy",
-  "terms",
-  "security",
-  "dpa",
 ] as const;
 
-export const MARKETING_ANCHOR_IDS = ["features", "product", "pricing", "faq", "resources"] as const;
+export const MARKETING_ANCHOR_IDS = ["features", "product", "pricing", "faq", "resources", "solutions"] as const;
 
 export const TENANT_SEGMENTS = [
   "dashboard",
