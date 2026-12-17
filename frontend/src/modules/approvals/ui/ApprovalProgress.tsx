@@ -9,6 +9,7 @@ import { Check, Clock, Minus, X } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
+import { fmtDateTime } from "@/shared/utils/format";
 
 export interface ChainStep {
   id: string;
@@ -73,29 +74,81 @@ export function ApprovalProgress({
   if (!steps.length) return null;
 
   return (
-    <div className={cn("rounded-md border bg-muted/40 p-3", className)}>
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className={cn("rounded-lg border bg-muted/30 p-3", className)}>
+      <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         Approval route
       </p>
-      <ol className="space-y-1.5">
-        {steps.map((step) => {
+      <ol aria-label="Approval route steps">
+        {steps.map((step, index) => {
           const meta = STATUS_META[step.status] ?? STATUS_META.PENDING;
           const Icon = meta.icon;
           const current = step.id === data?.currentStepId;
+          const last = index === steps.length - 1;
+          const walked = step.status === "APPROVED" || step.status === "SKIPPED";
           return (
-            <li key={step.id} className="flex items-center justify-between gap-2 text-xs">
-              <span className="flex min-w-0 items-center gap-2">
-                <Icon className={cn("h-3.5 w-3.5 shrink-0", meta.className)} aria-hidden="true" />
-                <span className="shrink-0 tabular-nums text-muted-foreground">L{step.level}</span>
-                <span className="truncate">{approverLabel(step)}</span>
-                {current && <Badge variant="outline" className="h-5 px-1.5 text-2xs">Current</Badge>}
+            <li
+              key={step.id}
+              aria-current={current ? "step" : undefined}
+              className="relative flex gap-2.5 pb-3 last:pb-0"
+            >
+              {!last && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute left-[7px] top-4 h-[calc(100%-10px)] w-px",
+                    walked ? "bg-success/40" : "bg-border",
+                  )}
+                />
+              )}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "relative z-10 mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full",
+                  step.status === "APPROVED" && "bg-success text-success-foreground",
+                  step.status === "REJECTED" && "bg-danger text-danger-foreground",
+                  step.status === "SKIPPED" && "border border-border text-muted-foreground",
+                  step.status === "PENDING" &&
+                    (current
+                      ? "border-[1.5px] border-warning text-warning"
+                      : "border border-border text-muted-foreground"),
+                )}
+              >
+                {step.status === "PENDING" ? (
+                  current ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
+                  )
+                ) : (
+                  <Icon className="h-2.5 w-2.5" />
+                )}
               </span>
-              <span className={cn("shrink-0", meta.className)}>
-                {meta.label}
-                {step.actedByEmail && step.status !== "PENDING" && step.status !== "SKIPPED"
-                  ? ` · ${step.actedByEmail}`
-                  : ""}
-              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 tabular-nums text-muted-foreground">L{step.level}</span>
+                    <span className="truncate font-medium text-foreground">{approverLabel(step)}</span>
+                    {current && (
+                      <Badge variant="outline" className="h-5 px-1.5 text-2xs">
+                        Current
+                      </Badge>
+                    )}
+                  </span>
+                  <span className={cn("shrink-0", meta.className)}>
+                    {meta.label}
+                    {step.actedByEmail && step.status !== "PENDING" && step.status !== "SKIPPED"
+                      ? ` · ${step.actedByEmail}`
+                      : ""}
+                  </span>
+                </div>
+                {(step.note || step.actedAt) && (
+                  <p className="mt-0.5 text-2xs text-muted-foreground">
+                    {step.note}
+                    {step.note && step.actedAt ? " · " : null}
+                    {step.actedAt ? fmtDateTime(step.actedAt) : null}
+                  </p>
+                )}
+              </div>
             </li>
           );
         })}
