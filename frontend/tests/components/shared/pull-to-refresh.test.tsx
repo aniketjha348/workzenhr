@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { PullToRefresh, resistPull } from "@/components/shared/PullToRefresh";
 
@@ -50,10 +50,12 @@ describe("PullToRefresh", () => {
 
     fireEvent.touchEnd(root);
     expect(calls).toBe(1);
-    expect(await screen.findByText("Refreshing…")).not.toBeNull();
+    expect(screen.getByText("Refreshing…")).not.toBeNull();
 
-    finish();
-    await waitFor(() => expect(screen.queryByText("Refreshing…")).toBeNull());
+    await act(async () => {
+      finish();
+    });
+    expect(screen.queryByText("Refreshing…")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
   });
 
