@@ -60,7 +60,10 @@ plus page-size capping (max 100) in the list controllers.
 | `GET /api/v1/public/plans` | `api/public-plans/route.ts` GET (app stub `public/plans`) | `PublicPlanController#listPublicPlans` | none | `{rows}` (active only) |
 | `GET /api/v1/platform/subscriptions` | `api/subscriptions/route.ts` GET | `SubscriptionController#listSubscriptions` | SUPPORT | `{rows,total,page,pageSize}` |
 | `PATCH /api/v1/platform/subscriptions/{id}` | `api/subscriptions/[id]/route.ts` PATCH | `SubscriptionController#patchSubscription` | OPERATIONS | `{subscription}` |
-| `POST /api/v1/platform/subscriptions/{id}/renew` | `api/subscriptions/[id]/renew/route.ts` POST | `SubscriptionController#renewSubscription` | OPERATIONS | `{subscription,payment}` |
+| `POST /api/v1/platform/subscriptions/{id}/renew` | `api/subscriptions/[id]/renew/route.ts` POST | `SubscriptionController#renewSubscription` | OPERATIONS | `{subscription,payment}` — stays fail-closed: a bare renew carries no gateway proof |
+| `POST /api/v1/platform/subscriptions/{id}/renew/order` | (BILL-01 Java addition) | `SubscriptionController#createRenewalOrder` | OPERATIONS | `{orderId,amountPaise,currency,keyId,paymentId,invoiceNumber}` — server-priced order + PENDING invoice |
+| `POST /api/v1/platform/subscriptions/{id}/renew/confirm` | (BILL-01 Java addition) | `SubscriptionController#confirmRenewal` | OPERATIONS | `{subscription,payment}` — signature verified, gateway re-read (captured + exact amount), settled once |
+| `POST /api/v1/billing/razorpay/webhook` | (BILL-01 Java addition; no TS webhook existed) | `RazorpayWebhookController#webhook` | none — HMAC signature over the raw body is the credential | `{received,eventType,outcome}` |
 | `POST /api/v1/platform/subscriptions/{id}/reprice` | `api/subscriptions/[id]/reprice/route.ts` POST | `SubscriptionController#repriceSubscription` | OPERATIONS | `{snapshot}` |
 | `GET /api/v1/platform/subscriptions/{id}/snapshots` | `api/subscriptions/[id]/snapshots/route.ts` GET | `SubscriptionController#listSnapshots` | SUPPORT | `{rows}` (latest first, cap 20 in impl) |
 | `GET /api/v1/platform/payments` | `api/payments/route.ts` GET | `PaymentController#listPayments` | SUPPORT | `{rows,total,page,pageSize}` |
@@ -69,7 +72,10 @@ plus page-size capping (max 100) in the list controllers.
 | `POST /api/v1/auth/razorpay-order` | auth module route + `razorpay-order.service.server.ts` (billing pricing/gateway) | `RazorpayOrderController#createRazorpaySignupOrder` | none (public; host-surface + rate-limit gates in TS auth layer) | `{orderId,amount,currency,keyId,plan:{key,name},seats}` |
 
 There is **no** TS webhook route and no single-plan/single-subscription
-`GET` — do not invent them. The snapshots list is the only snapshot read.
+`GET` in the TS source. The Java port adds one Razorpay webhook receiver under
+`/api/v1/billing/razorpay/webhook` (BILL-01, see the renewal note below); no
+single-plan/single-subscription read was invented. The snapshots list is the
+only snapshot read.
 
 ## Services (interfaces only, no impls)
 
@@ -140,18 +146,23 @@ can be reused by client-safe callers, exactly as the TS core is.
 
 ## Risks / decision notes (Razorpay)
 
-- **No webhook route exists in TS.** `verifyWebhookSignature`,
-  `verifyPaymentSignature` and `fetchPayment` are defined in
-  `razorpay.server.ts` but have **no callers** anywhere in `src`
-  (verified: only definitions). So today nothing confirms a Razorpay
-  payment server-side; `POST /auth/razorpay-order` only creates an order.
-  The Java port keeps these as `RazorpayService` interface methods with
-  **no fake logic and no invented webhook endpoint**. Before production
-  money moves, a decision is needed on: (a) checkout-return verification
-  (signature check + `fetchPayment` captured check) vs (b) a webhook
-  endpoint with raw-body signature verification, idempotent payment
-  recording, and subscription activation — and who owns the route
-  (auth signup flow vs billing).
+- **No webhook route exists in TS** (BILL-01 resolves this in Java). In TS,
+  `verifyWebhookSignature`, `verifyPaymentSignature` and `fetchPayment` are
+  defined in `razorpay.server.ts` but have **no callers** anywhere in `src`
+  (verified: only definitions), so nothing confirmed a Razorpay payment
+  server-side and `POST /auth/razorpay-order` only created an order. The Java
+  port now implements **both** confirmation entry points on top of one
+  idempotent settlement: (a) checkout confirmation
+  (`/platform/subscriptions/{id}/renew/order` then `/renew/confirm`) verifies
+  the checkout signature and re-reads the payment from the gateway (captured +
+  exact amount) before settling; (b) `POST /api/v1/billing/razorpay/webhook`
+  verifies `HMAC(rawBody, webhook_secret)` and settles `payment.captured` /
+  `order.paid`, records `payment.failed`, and ignores everything else.
+  Settlement is exactly-once: a status-guarded claim marks the PENDING invoice
+  PAID with the unique gateway payment id, and only the winning transaction
+  extends the subscription period (V55 columns/indexes). Replays and concurrent
+  deliveries are no-ops, and the gateway gets 2xx for them so it stops
+  retrying. Nothing is marked paid before gateway confirmation.
 - **Order amount is server-side only.** `createRazorpaySignupOrder`
   prices from the active `Plan` row (canonical `perSeatMonthlyPaise`,
   legacy `priceMonthly*100` fallback), rejects free plans, and never
@@ -160,9 +171,10 @@ can be reused by client-safe callers, exactly as the TS core is.
   `RazorpayService` (gateway transport).
 - **Console gateway is dev-only.** Renewals and payment retry fabricate
   PAID rows via a console driver in TS and **fail closed in production**
-  with `PAYMENTS_NOT_CONFIGURED`. The impl must keep that gate (or replace
-  it with the verified gateway path above) — never mark payments PAID
-  without gateway confirmation. This also guards dashboard revenue sums.
+  with `PAYMENTS_NOT_CONFIGURED`. Java keeps that gate for the bare
+  `renewSubscription` and payment retry calls, while real renewals now go
+  through the verified order/confirm/webhook path above. Never mark payments
+  PAID without gateway confirmation. This also guards dashboard revenue sums.
 - **Credentials/secrets**: `RAZORPAY_KEY_ID` (public), `RAZORPAY_KEY_SECRET`,
   `RAZORPAY_WEBHOOK_SECRET` come from the environment only. The Java impl
   must use constant-time compares for HMAC hex (TS `timingSafeEqual`) and
@@ -175,10 +187,11 @@ can be reused by client-safe callers, exactly as the TS core is.
 - **Concurrency invariants to preserve in impls**: atomic payment-retry
   claim (`FAILED → PAID` single update), plan version bump via atomic
   increment only on effective change, MIGRATION snapshot committed in the
-  same transaction as the plan switch, renewal invoice-number advisory
-  lock, and seat-check advisory lock inside creating transactions.
-  TS uses `pg_advisory_xact_lock(hashtext(...))`; the Java impls need an
-  equivalent Postgres lock strategy — flag for the impl phase.
+  same transaction as the plan switch, and seat-check advisory lock inside
+  creating transactions. TS uses `pg_advisory_xact_lock(hashtext(...))`.
+  Renewal settlement does not need an invoice-number advisory lock in Java:
+  invoice numbers carry a random UUID suffix and are guarded by the DB unique
+  constraint, while exactly-once extension comes from the claim above.
 - **Legacy dual pricing**: legacy rupee columns (`priceMonthly`,
   `priceYearly`, `maxEmployees`) must be written together with canonical
   paise fields in one update, and fractional-rupee prices are rejected

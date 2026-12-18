@@ -1,6 +1,8 @@
 package com.workzenhr.modules.billing.api;
 
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
+import com.workzenhr.modules.billing.application.ConfirmRenewalRequest;
+import com.workzenhr.modules.billing.application.RenewalOrderDTO;
 import com.workzenhr.modules.billing.application.RepriceResultDTO;
 import com.workzenhr.modules.billing.application.RenewSubscriptionResultDTO;
 import com.workzenhr.modules.billing.application.SingleSubscriptionResponseDTO;
@@ -66,6 +68,21 @@ public class SubscriptionController {
     public ApiResponse<RenewSubscriptionResultDTO> renewSubscription(@PathVariable String id) {
         currentUserProvider.requirePlatformUser("OPERATIONS");
         return ApiResponse.ok(subscriptionService.renewSubscription(id));
+    }
+
+    /** Prices a renewal server-side and opens a gateway order (PENDING invoice row). */
+    @PostMapping("/{id}/renew/order")
+    public ApiResponse<RenewalOrderDTO> createRenewalOrder(@PathVariable String id) {
+        currentUserProvider.requirePlatformUser("OPERATIONS");
+        return ApiResponse.ok(subscriptionService.createRenewalOrder(id));
+    }
+
+    /** Confirms checkout: signature + gateway payment verified, settled exactly once. */
+    @PostMapping("/{id}/renew/confirm")
+    public ApiResponse<RenewSubscriptionResultDTO> confirmRenewal(
+            @PathVariable String id, @Valid @RequestBody ConfirmRenewalRequest request) {
+        currentUserProvider.requirePlatformUser("OPERATIONS");
+        return ApiResponse.ok(subscriptionService.confirmRenewal(id, request));
     }
 
     @PostMapping("/{id}/reprice")
