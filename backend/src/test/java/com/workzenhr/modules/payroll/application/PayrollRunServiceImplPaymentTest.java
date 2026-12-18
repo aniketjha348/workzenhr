@@ -135,6 +135,69 @@ class PayrollRunServiceImplPaymentTest extends PayrollRunServiceImplTestBase {
     }
 
     @Test
+    void bankPaymentHoldsAPaymentWithoutMarkingItFailedAndReleasesItLater() {
+        PayrollRun run = run("APPROVED");
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run));
+        Payslip payable = payslip("emp-1", "500.00");
+        Payslip held = payslip("emp-2", "700.00");
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(payable, held));
+        when(payslipRepository.save(any(Payslip.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        RecordPaymentResponse response = service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
+                new RecordPaymentRequest(LocalDate.parse("2026-12-07"), "NEFT-HOLD", List.of(),
+                        List.of(new PaymentHoldRequest("emp-2", "bank details under review"))));
+
+        assertThat(response.paidCount()).isEqualTo(1);
+        assertThat(response.failedCount()).isZero();
+        assertThat(response.heldCount()).isEqualTo(1);
+        assertThat(response.held()).extracting(PaymentHoldRequest::employeeId).containsExactly("emp-2");
+        assertThat(held.getPaymentStatus()).isEqualTo("HELD");
+        assertThat(held.getPaymentHoldReason()).isEqualTo("bank details under review");
+        assertThat(held.getPaymentFailureReason()).isNull();
+
+        service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
+                new RecordPaymentRequest(LocalDate.parse("2026-12-08"), "NEFT-RELEASE", List.of()));
+
+        assertThat(held.getPaymentStatus()).isEqualTo("PAID");
+        assertThat(held.getPaymentHoldReason()).isNull();
+        assertThat(held.getPaymentReference()).isEqualTo("NEFT-RELEASE");
+    }
+
+    @Test
+    void bankAdviceSkipsHeldPayslips() {
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID))
+                .thenReturn(Optional.of(run("APPROVED")));
+        Payslip pending = payslip("emp-1", "1000.00");
+        Payslip held = payslip("emp-2", "700.00");
+        held.setPaymentStatus("HELD");
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(pending, held));
+
+        BankAdviceSummaryResponse advice = service.generateBankAdvice(TENANT, "finance@acme.test",
+                RUN_ID, true);
+
+        assertThat(advice.count()).isEqualTo(1);
+        assertThat(advice.total()).isEqualByComparingTo("1000.00");
+        assertThat(advice.skipped()).containsExactly("emp-2");
+    }
+
+    @Test
+    void markPaidTreatsHeldPayslipsAsSettled() {
+        PayrollRun run = run("APPROVED");
+        when(runRepository.lockByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run));
+        when(runRepository.save(any(PayrollRun.class))).thenAnswer(inv -> inv.getArgument(0));
+        Payslip paid = payslip("emp-1", "500.00");
+        paid.setPaymentStatus("PAID");
+        Payslip held = payslip("emp-2", "700.00");
+        held.setPaymentStatus("HELD");
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(paid, held));
+
+        assertThat(service.markPayrollRunPaid(TENANT, "hr@acme.test", RUN_ID).status()).isEqualTo("PAID");
+    }
+
+    @Test
     void reverseReopensThePayslipPaymentsItUndoes() {
         when(runRepository.findByTenantIdAndId(TENANT, RUN_ID))
                 .thenReturn(Optional.of(run("PAID")));

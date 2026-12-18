@@ -1,13 +1,17 @@
 "use client";
 
-// Payroll runs - run detail view. Split from PayrollRuns.tsx
-// (behavior-preserving): status stepper/actions, payslips table and exports.
+// Payroll runs - run detail view (the run cockpit, issue #106).
+//
+// Layout: summary/stepper, one state-driven primary action plus an overflow
+// for everything secondary, pre-flight checks (auto-open before approval),
+// variance vs the previous run, the payslip table and the GL journal panel.
+// The state machine lives in payroll-run-state.ts; this file owns queries,
+// mutations and dialogs.
+
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  AlertTriangle, Banknote, CheckCircle2, ChevronLeft, Download, Lock, RefreshCw, RotateCcw, Send, Trash2,
-} from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { useTenantSession } from "@/modules/auth/services/session-store.client";
 import type { PayrollRunDTO, PayslipDTO } from "@/modules/payroll/types";
@@ -20,7 +24,9 @@ import type { Column } from "@/components/shared/DataTable";
 import { MutButton } from "@/components/shared/MutButton";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { periodLabel } from "@/shared/utils/date-utils";
 import { PayslipModal } from "./PayslipModal";
 import { ArrearsBadge } from "./PayslipArrears";
@@ -28,8 +34,11 @@ import { LopInputs, toLopMap, type LopEntry } from "./PayrollLopInputs";
 import { PayrollRunSummary, STEPS } from "./PayrollRunSummary";
 import { exportBankAdvice, exportCsv, exportEcr, exportEsi, exportPt } from "./PayrollRunExports";
 import { RunValidationPanel } from "./PayrollRunValidation";
+import { RunVariancePanel } from "./PayrollRunVariance";
+import { PayrollRunActions } from "./PayrollRunActions";
+import { PayrollApproveDialog } from "./PayrollApproveDialog";
+import { payrollRunGuidance } from "./payroll-run-state";
 import { loadPayGroups, PAY_GROUPS_QUERY_KEY } from "./PayGroupsTab";
-import { ContractorGenerateButton } from "./ContractorsTab";
 import { PayrollJournalPanel } from "./PayrollJournalPanel";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 
@@ -47,9 +56,9 @@ function buildPayslipColumns(onView: (p: PayslipDTO) => void): Column<PayslipDTO
       header: "Employee",
       render: (p) => (
         <div className="flex items-center gap-2.5">
-          <UserAvatar name={p.employeeName} className="h-7 w-7" />
+          <UserAvatar name={p.employeeName ?? p.employeeId} className="h-7 w-7" />
           <span className="inline-flex items-center gap-2 font-medium">
-            {p.employeeName}
+            {p.employeeName ?? p.employeeId}
             {p.hasArrears && <ArrearsBadge />}
           </span>
         </div>
@@ -69,6 +78,11 @@ function buildPayslipColumns(onView: (p: PayslipDTO) => void): Column<PayslipDTO
           {p.paymentStatus === "FAILED" && p.paymentFailureReason && (
             <p className="max-w-[16rem] truncate text-xs text-danger" title={p.paymentFailureReason}>
               {p.paymentFailureReason}
+            </p>
+          )}
+          {p.paymentStatus === "HELD" && p.paymentHoldReason && (
+            <p className="max-w-[16rem] truncate text-xs text-warning" title={p.paymentHoldReason}>
+              {p.paymentHoldReason}
             </p>
           )}
         </div>
@@ -108,7 +122,9 @@ export function RunDetail({
   const [payslipPage, setPayslipPage] = useState(1);
   const [payslip, setPayslip] = useState<PayslipDTO | null>(null);
   const [recalculateOpen, setRecalculateOpen] = useState(false);
+  const [allowNegativeNet, setAllowNegativeNet] = useState(false);
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
   const [recalculateLop, setRecalculateLop] = useState<LopEntry[]>([]);
   const [confirmAction, setConfirmAction] = useState<{
     path: string;
@@ -132,10 +148,9 @@ export function RunDetail({
   // Maker-checker (slice F10/R1): backend stamps processedBy with the
   // submitter's email (`PayrollMapper.requireNotSelfApproval`) and refuses
   // self-approval with 403 PAYROLL_SELF_APPROVAL — except an explicit OWNER
-  // role, which the controller threads through. Mirror that here: compare
-  // case-insensitively against the signed-in user's email, exempt OWNERs.
-  // The approve button stays enabled (confirm-with-warning) so a refused
-  // attempt still surfaces the backend message via toast.
+  // role, which the controller threads through. Mirror that here so the
+  // cockpit disables Approve for the preparer instead of letting them click
+  // into a refusal; the backend guard stays the authority.
   const session = useTenantSession();
   const currentUserEmail = session?.user.email ?? null;
   const isOwner = (session?.user.role ?? "").trim().toUpperCase() === "OWNER";
@@ -144,6 +159,10 @@ export function RunDetail({
     !isOwner &&
     !!currentUserEmail &&
     (run.processedBy ?? "").trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
+
+  const guidance = run
+    ? payrollRunGuidance(run, { canProcess, canApprove, isPreparer, isOwner })
+    : { primary: null, hint: null };
 
   // Pay-group name for the summary badge (run DTO carries payGroupId only).
   const { data: payGroups, isError: payGroupsError } = useQuery({
@@ -162,7 +181,7 @@ export function RunDetail({
   // Validation issues carry employeeId only — resolve display names from
   // the payslips already loaded for this run.
   const employeeNameById = useMemo(
-    () => new Map(payslips.map((p) => [p.employeeId, `${p.employeeName} (${p.employeeCode})`])),
+    () => new Map(payslips.map((p) => [p.employeeId, `${p.employeeName ?? p.employeeId} (${p.employeeCode ?? "—"})`])),
     [payslips],
   );
 
@@ -187,12 +206,56 @@ export function RunDetail({
 
   const stepIndex = run ? STEPS.findIndex((s) => s.key === run.status) : -1;
 
-
   // Deps audit: buildPayslipColumns captures only onView (= setPayslip,
   // guaranteed stable by React) plus module imports — nothing else from this
   // component — so [setPayslip] never recomputes after mount, and opening the
   // payslip modal / setting confirmAction cannot recreate the columns.
   const payslipColumns = useMemo(() => buildPayslipColumns(setPayslip), [setPayslip]);
+
+  const openRecalculate = (opts?: { allowNegativeNet?: boolean }) => {
+    if (opts?.allowNegativeNet) setAllowNegativeNet(true);
+    setRecalculateOpen(true);
+  };
+
+  const reviewPayslip = (payslipId: string) => {
+    const target = payslips.find((p) => p.id === payslipId);
+    if (target) setPayslip(target);
+    else toast.error("That payslip is not on the loaded page; refresh the run and try again.");
+  };
+
+  const confirmMarkPaid = () => {
+    if (!run) return;
+    setConfirmAction({
+      path: `/api/v1/tenant/payroll/runs/${run.id}/mark-paid`,
+      label: "Run marked as paid — employees notified.",
+      title: `Mark the ${periodLabel(run.periodMonth, run.periodYear)} payroll run as paid?`,
+      description: `${periodLabel(run.periodMonth, run.periodYear)} payroll for ${run.employeeCount} employees · Net total ${inr(run.totalNet)}. Employees will be notified when this run is marked as paid. Held employees stay unpaid but count as settled.`,
+      confirmLabel: "Mark paid",
+    });
+  };
+
+  const confirmLock = () => {
+    if (!run) return;
+    setConfirmAction({
+      path: `/api/v1/tenant/payroll/runs/${run.id}/lock`,
+      label: "Run locked — it can no longer be reversed or recalculated.",
+      title: `Lock the ${periodLabel(run.periodMonth, run.periodYear)} payroll run?`,
+      description: "A locked run is final: it cannot be recalculated, cancelled or reversed. Loan recoveries and payslips stay as paid.",
+      confirmLabel: "Lock run",
+    });
+  };
+
+  const confirmReverse = () => {
+    if (!run) return;
+    setConfirmAction({
+      path: `/api/v1/tenant/payroll/runs/${run.id}/reverse`,
+      label: "Run reversed — loan recoveries rolled back; payslips kept as history.",
+      title: `Reverse the ${periodLabel(run.periodMonth, run.periodYear)} payroll run?`,
+      description: "The run is marked REVERSED, its loan recoveries are rolled back to PENDING, and it drops out of later YTD projections. Payslips remain as immutable payment history. A LOCKED run cannot be reversed.",
+      confirmLabel: "Reverse run",
+      body: { reason: "Reversed from payroll run detail" },
+    });
+  };
 
   return (
     <div className="space-y-5">
@@ -201,137 +264,30 @@ export function RunDetail({
           <ChevronLeft className="h-4 w-4" /> All runs
         </button>
         {run && (
-          <div className="flex flex-wrap gap-2">
-            {run.status === "DRAFT" && canProcess && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={action.isPending}
-                onClick={() => setRecalculateOpen(true)}
-              >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Recalculate
-              </Button>
-            )}
-            {run.status === "DRAFT" && canProcess && (
-              <ContractorGenerateButton runId={run.id} />
-            )}
-            {run.status === "DRAFT" && canProcess && (
-              <MutButton
-                size="sm"
-                loading={action.isPending && action.variables?.path.endsWith("/submit")}
-                onClick={() => action.mutate({ path: `/api/v1/tenant/payroll/runs/${run.id}/submit`, label: "Run submitted for approval." })}
-              >
-                <Send className="mr-1.5 h-3.5 w-3.5" /> Submit
-              </MutButton>
-            )}
-            {run.status === "PENDING_APPROVAL" && canApprove && (
-              <MutButton
-                size="sm"
-                loading={action.isPending && action.variables?.path.endsWith("/approve")}
-                onClick={() =>
-                  setConfirmAction({
-                    path: `/api/v1/tenant/payroll/runs/${run.id}/approve`,
-                    label: "Run approved.",
-                    title: `Approve the ${periodLabel(run.periodMonth, run.periodYear)} payroll run?`,
-                    description: `${isPreparer ? "You prepared this run — another approver must approve. " : ""}${periodLabel(run.periodMonth, run.periodYear)} payroll for ${run.employeeCount} employees · Net total ${inr(run.totalNet)}.`,
-                    confirmLabel: "Approve run",
-                  })
-                }
-              >
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Approve
-              </MutButton>
-            )}
-            {run.status === "APPROVED" && canProcess && (
-              <Button variant="outline" size="sm" onClick={() => setRecordPaymentOpen(true)}>
-                <Banknote className="mr-1.5 h-3.5 w-3.5" /> Record bank payment
-              </Button>
-            )}
-            {run.status === "APPROVED" && canApprove && (
-              <MutButton
-                size="sm"
-                loading={action.isPending && action.variables?.path.endsWith("/mark-paid")}
-                onClick={() =>
-                  setConfirmAction({
-                    path: `/api/v1/tenant/payroll/runs/${run.id}/mark-paid`,
-                    label: "Run marked as paid — employees notified.",
-                    title: `Mark the ${periodLabel(run.periodMonth, run.periodYear)} payroll run as paid?`,
-                    description: `${periodLabel(run.periodMonth, run.periodYear)} payroll for ${run.employeeCount} employees · Net total ${inr(run.totalNet)}. Employees will be notified when this run is marked as paid.`,
-                    confirmLabel: "Mark paid",
-                  })
-                }
-              >
-                <Banknote className="mr-1.5 h-3.5 w-3.5" /> Mark paid
-              </MutButton>
-            )}
-            {run.status === "PAID" && canApprove && (
-              <MutButton
-                size="sm"
-                loading={action.isPending && action.variables?.path.endsWith("/lock")}
-                onClick={() =>
-                  setConfirmAction({
-                    path: `/api/v1/tenant/payroll/runs/${run.id}/lock`,
-                    label: "Run locked — it can no longer be reversed or recalculated.",
-                    title: `Lock the ${periodLabel(run.periodMonth, run.periodYear)} payroll run?`,
-                    description: "A locked run is final: it cannot be recalculated, cancelled or reversed. Loan recoveries and payslips stay as paid.",
-                    confirmLabel: "Lock run",
-                  })
-                }
-              >
-                <Lock className="mr-1.5 h-3.5 w-3.5" /> Lock run
-              </MutButton>
-            )}
-            {run.status === "PAID" && canApprove && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-danger hover:bg-danger-subtle hover:text-danger dark:text-danger dark:hover:bg-danger-subtle"
-                disabled={action.isPending}
-                onClick={() =>
-                  setConfirmAction({
-                    path: `/api/v1/tenant/payroll/runs/${run.id}/reverse`,
-                    label: "Run reversed — loan recoveries rolled back; payslips kept as history.",
-                    title: `Reverse the ${periodLabel(run.periodMonth, run.periodYear)} payroll run?`,
-                    description: "The run is marked REVERSED, its loan recoveries are rolled back to PENDING, and it drops out of later YTD projections. Payslips remain as immutable payment history. A LOCKED run cannot be reversed.",
-                    confirmLabel: "Reverse run",
-                    body: { reason: "Reversed from payroll run detail" },
-                  })
-                }
-              >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reverse run
-              </Button>
-            )}
-            {run.status === "DRAFT" && canProcess && (
-              <Button variant="outline" size="sm" className="text-danger hover:bg-danger-subtle hover:text-danger dark:text-danger dark:hover:bg-danger-subtle" onClick={() => onCancelDraft(run)}>
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Cancel draft
-              </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={() => exportCsv(run)}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => exportEcr(run)}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> PF ECR
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => exportEsi(run)}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> ESI MC
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => exportPt(run)}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> PT
-            </Button>
-            {(run.status === "APPROVED" || run.status === "PAID") && (
-              <Button variant="outline" size="sm" onClick={() => exportBankAdvice(run)}>
-                <Download className="mr-1.5 h-3.5 w-3.5" /> Bank advice (NEFT)
-              </Button>
-            )}
-          </div>
+          <PayrollRunActions
+            run={run}
+            guidance={guidance}
+            busy={action.isPending}
+            canProcess={canProcess}
+            canApprove={canApprove}
+            onSubmit={() =>
+              action.mutate({ path: `/api/v1/tenant/payroll/runs/${run.id}/submit`, label: "Run submitted for approval." })
+            }
+            onApprove={() => setApproveOpen(true)}
+            onRecordPayment={() => setRecordPaymentOpen(true)}
+            onMarkPaid={confirmMarkPaid}
+            onLock={confirmLock}
+            onRecalculate={() => openRecalculate()}
+            onCancelDraft={() => onCancelDraft(run)}
+            onReverse={confirmReverse}
+            onExportCsv={() => exportCsv(run)}
+            onExportEcr={() => exportEcr(run)}
+            onExportEsi={() => exportEsi(run)}
+            onExportPt={() => exportPt(run)}
+            onExportBankAdvice={() => exportBankAdvice(run)}
+          />
         )}
       </div>
-
-      {run && run.status === "PENDING_APPROVAL" && canApprove && isPreparer && (
-        <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning-subtle p-4 text-sm text-warning shadow-xs dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>You prepared this run — another approver must approve.</p>
-        </div>
-      )}
 
       {isError && !run ? (
         <InlineErrorMessage message={(runError as Error).message} error={runError} onRetry={() => void refetchRun()} />
@@ -344,7 +300,18 @@ export function RunDetail({
         <>
           <PayrollRunSummary run={run} stepIndex={stepIndex} payGroupName={payGroupName} />
 
-          <RunValidationPanel runId={run.id} employeeNameById={employeeNameById} />
+          <div className="grid gap-5 xl:grid-cols-2">
+            <RunValidationPanel
+              runId={run.id}
+              runStatus={run.status}
+              autoOpen={run.status === "DRAFT" || run.status === "PENDING_APPROVAL"}
+              employeeNameById={employeeNameById}
+              onReviewPayslip={reviewPayslip}
+              onRecalculateConsent={() => openRecalculate({ allowNegativeNet: true })}
+              onEditLop={() => openRecalculate()}
+            />
+            <RunVariancePanel runId={run.id} employeeNameById={employeeNameById} />
+          </div>
 
           <DataTable
             columns={payslipColumns}
@@ -371,13 +338,36 @@ export function RunDetail({
         </>
       )}
 
-      <Dialog open={recalculateOpen} onOpenChange={setRecalculateOpen}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog
+        open={recalculateOpen}
+        onOpenChange={(next) => {
+          setRecalculateOpen(next);
+          if (!next) setAllowNegativeNet(false);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Recalculate draft run</DialogTitle>
             <DialogDescription>Recomputes payslips from current salary structures and rules. Optionally override per-employee LOP days below.</DialogDescription>
           </DialogHeader>
           <LopInputs entries={recalculateLop} onChange={setRecalculateLop} />
+          <div className="flex items-start gap-2.5 rounded-lg border p-3">
+            <Checkbox
+              id="allow-negative-net"
+              checked={allowNegativeNet}
+              onCheckedChange={(value) => setAllowNegativeNet(value === true)}
+            />
+            <div className="space-y-0.5">
+              <Label htmlFor="allow-negative-net" className="text-sm font-medium">
+                Allow negative net pay
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Off by default: recalculation refuses when an employee&apos;s net would be
+                negative. Turn this on only after reviewing those employees — they will owe
+                the company, and the bank advice will not pay them.
+              </p>
+            </div>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRecalculateOpen(false)}>Cancel</Button>
             <MutButton
@@ -386,13 +376,17 @@ export function RunDetail({
                 await action.mutateAsync({
                   path: `/api/v1/tenant/payroll/runs/${runId}/recalculate`,
                   label: "Draft run recalculated from current data.",
-                  body: { employeeLopDays: toLopMap(recalculateLop) },
+                  body: {
+                    employeeLopDays: toLopMap(recalculateLop),
+                    ...(allowNegativeNet ? { allowNegativeNet: true } : {}),
+                  },
                 });
-                // Refresh the validation panel against the recalculated run
+                // Refresh the checks panel against the recalculated run
                 // (the action's ["payroll"] invalidation already covers it;
                 // kept explicit so the intent survives refactors).
                 qc.invalidateQueries({ queryKey: ["payroll", "run", runId, "validation-report"] });
                 setRecalculateLop([]);
+                setAllowNegativeNet(false);
                 setRecalculateOpen(false);
               }}
             >
@@ -408,6 +402,22 @@ export function RunDetail({
           payslips={payslips}
           open={recordPaymentOpen}
           onOpenChange={setRecordPaymentOpen}
+        />
+      )}
+
+      {run && (
+        <PayrollApproveDialog
+          run={run}
+          open={approveOpen}
+          onOpenChange={setApproveOpen}
+          employeeNameById={employeeNameById}
+          busy={action.isPending}
+          onConfirm={async () => {
+            await action.mutateAsync({
+              path: `/api/v1/tenant/payroll/runs/${run.id}/approve`,
+              label: "Run approved.",
+            });
+          }}
         />
       )}
 

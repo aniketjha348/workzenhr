@@ -536,6 +536,9 @@ export function PayslipModal({
               {payslip.paymentStatus === "FAILED" && payslip.paymentFailureReason && (
                 <span className="text-danger">{payslip.paymentFailureReason}</span>
               )}
+              {payslip.paymentStatus === "HELD" && payslip.paymentHoldReason && (
+                <span className="text-warning">On hold: {payslip.paymentHoldReason}</span>
+              )}
             </div>
           )}
           <div className="no-print mb-2 text-xs text-muted-foreground">

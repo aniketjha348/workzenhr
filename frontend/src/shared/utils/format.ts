@@ -108,6 +108,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   CANCELLED: "neutral",
   FAILED: "danger",
   PAID: "success",
+  HELD: "warning",
   REFUNDED: "info",
   PAST_DUE: "danger",
   TRIAL: "info",

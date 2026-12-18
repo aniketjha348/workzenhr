@@ -43,6 +43,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -86,6 +87,8 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     private static final String PAYMENT_PENDING = "PENDING";
     private static final String PAYMENT_PAID = "PAID";
     private static final String PAYMENT_FAILED = "FAILED";
+    /** Payment deliberately deferred (issue #106); not a bank failure. */
+    private static final String PAYMENT_HELD = "HELD";
     private static final String COMPUTE_COMPLETED = "COMPLETED";
 
     private final PayrollRunRepository runRepository;
@@ -96,6 +99,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     /** Wave R1 pay-group lookup for run-create scoping; null in legacy wiring. */
     private final PayrollPayGroupRepository payGroupRepository;
     private final PayrollRunValidationReportAssembler validationAssembler = new PayrollRunValidationReportAssembler();
+    private final PayrollRunVarianceAssembler varianceAssembler = new PayrollRunVarianceAssembler();
 
     /** Webhook producer (Wave BK): null provider in legacy constructions = no enqueue. */
     private final ObjectProvider<WebhookOutboxPort> webhookOutboxPortProvider;
@@ -647,10 +651,13 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         String reference = PayrollMapper.trimToNull(request.reference());
 
         List<PaymentFailureRequest> failures = request.failures() == null ? List.of() : request.failures();
+        List<PaymentHoldRequest> holds = request.holds() == null ? List.of() : request.holds();
         int paid = 0;
         int failed = 0;
         int skipped = 0;
+        int held = 0;
         List<PaymentFailureRequest> recordedFailures = new ArrayList<>();
+        List<PaymentHoldRequest> recordedHolds = new ArrayList<>();
         for (Payslip payslip : payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId)) {
             PaymentFailureRequest failure = failures.stream()
                     .filter(item -> item.employeeId() != null
@@ -661,6 +668,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 payslip.setPaymentDate(date);
                 payslip.setPaymentReference(reference);
                 payslip.setPaymentFailureReason(PayrollMapper.trimToNull(failure.reason()));
+                payslip.setPaymentHoldReason(null);
                 payslipRepository.save(payslip);
                 recordedFailures.add(failure);
                 failed++;
@@ -668,6 +676,18 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             }
             if (PAYMENT_PAID.equals(payslip.getPaymentStatus())) {
                 skipped++;
+                continue;
+            }
+            PaymentHoldRequest hold = holds.stream()
+                    .filter(item -> item.employeeId() != null
+                            && item.employeeId().equals(payslip.getEmployeeId()))
+                    .findFirst().orElse(null);
+            if (hold != null) {
+                payslip.setPaymentStatus(PAYMENT_HELD);
+                payslip.setPaymentHoldReason(PayrollMapper.trimToNull(hold.reason()));
+                payslipRepository.save(payslip);
+                recordedHolds.add(hold);
+                held++;
                 continue;
             }
             if (payslip.getNet() == null || payslip.getNet().signum() <= 0) {
@@ -678,10 +698,12 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             payslip.setPaymentDate(date);
             payslip.setPaymentReference(reference);
             payslip.setPaymentFailureReason(null);
+            payslip.setPaymentHoldReason(null);
             payslipRepository.save(payslip);
             paid++;
         }
-        return new RecordPaymentResponse(runId, date, reference, paid, failed, skipped, recordedFailures);
+        return new RecordPaymentResponse(runId, date, reference, paid, failed, skipped,
+                recordedFailures, held, List.copyOf(recordedHolds));
     }
 
     @Override
@@ -733,6 +755,55 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 exportProfiles(tenant, payslips));
     }
 
+    /**
+     * Variance report: current run totals vs the latest earlier comparable run
+     * (same run type and pay-group scope, not CANCELLED/REVERSED). Read-only;
+     * with no previous run the report carries current values only.
+     */
+    @Override
+    public PayrollRunVarianceResponse getVarianceReport(String tenantId, String runId) {
+        String tenant = PayrollMapper.tenant(tenantId);
+        PayrollRun run = find(tenant, runId);
+        List<Payslip> payslips = payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId);
+        PayrollRun previous = findPreviousComparableRun(tenant, run);
+        List<Payslip> previousPayslips = previous == null ? List.of()
+                : payslipRepository.findByTenantIdAndPayrollRunId(tenant, previous.getId());
+        return varianceAssembler.build(run, payslips, previous, previousPayslips);
+    }
+
+    /**
+     * Latest run before {@code run} with the same run type and pay-group scope.
+     * The list is newest-first; cancelled and reversed runs are not a baseline
+     * (their payslips no longer describe a real payroll cycle).
+     */
+    private PayrollRun findPreviousComparableRun(String tenant, PayrollRun run) {
+        int currentPeriod = periodIndex(run);
+        String runType = PayrollMapper.runTypeOf(run);
+        for (PayrollRun candidate : runRepository.findByTenantIdOrderByPeriodYearDescPeriodMonthDesc(
+                tenant, PageRequest.of(0, 200)).getContent()) {
+            if (candidate.getId() != null && candidate.getId().equals(run.getId())) {
+                continue;
+            }
+            if (!Objects.equals(runType, PayrollMapper.runTypeOf(candidate))
+                    || !Objects.equals(run.getPayGroupId(), candidate.getPayGroupId())) {
+                continue;
+            }
+            if (CANCELLED.equals(candidate.getStatus()) || REVERSED.equals(candidate.getStatus())) {
+                continue;
+            }
+            if (periodIndex(candidate) < currentPeriod) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static int periodIndex(PayrollRun run) {
+        int year = run.getPeriodYear() == null ? 0 : run.getPeriodYear();
+        int month = run.getPeriodMonth() == null ? 0 : run.getPeriodMonth();
+        return year * 12 + month;
+    }
+
     /** One batch identity fetch for the statutory-export rows of a run. */
     private Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> exportProfiles(
             String tenant, List<Payslip> payslips) {
@@ -780,12 +851,15 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     /**
      * A run is only PAID once every payslip that actually owes money carries
      * its own payment stamp; otherwise the run status and the bank advice
-     * disagree about who was paid.
+     * disagree about who was paid. A HELD payslip (issue #106) counts as
+     * settled on purpose: the hold is the deliberate decision to close the run
+     * without paying that employee this cycle.
      */
     private void requireAllPayablesSettled(String tenant, String runId) {
         List<String> unsettled = payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId).stream()
                 .filter(payslip -> payslip.getNet() != null && payslip.getNet().signum() > 0)
-                .filter(payslip -> !PAYMENT_PAID.equals(payslip.getPaymentStatus()))
+                .filter(payslip -> !PAYMENT_PAID.equals(payslip.getPaymentStatus())
+                        && !PAYMENT_HELD.equals(payslip.getPaymentStatus()))
                 .map(Payslip::getEmployeeId)
                 .toList();
         if (!unsettled.isEmpty()) {
@@ -796,12 +870,14 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     /** Reversal unwinds the payment it recorded so the corrected run is payable again. */
     private void reopenPayslipPayments(String tenant, String runId) {
         for (Payslip payslip : payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId)) {
-            if (!PAYMENT_PAID.equals(payslip.getPaymentStatus())) {
+            if (!PAYMENT_PAID.equals(payslip.getPaymentStatus())
+                    && !PAYMENT_HELD.equals(payslip.getPaymentStatus())) {
                 continue;
             }
             payslip.setPaymentStatus(PAYMENT_PENDING);
             payslip.setPaymentDate(null);
             payslip.setPaymentReference(null);
+            payslip.setPaymentHoldReason(null);
             payslipRepository.save(payslip);
         }
     }

@@ -8,7 +8,7 @@ Date: 2026-12-10 · Journeys: 8 · Catalog: `docs/ux-paths/catalog.md`
 |--------|-------|
 | Journeys critiqued | 8 core journeys |
 | Evidence source | **Code-grounded** (components, dialogs, gates, route table). Live screenshot pass was attempted and **blocked** — see "Environment blockers". |
-| Verdicts | 0 minimal, 5 acceptable, 3 convoluted |
+| Verdicts | 0 minimal, 5 acceptable, 3 convoluted (2026-12-10 pass; journey 5 re-verified 2026-12-18) |
 | Screenshots | none (no running build) |
 
 **Honesty note:** every step count below is derived from the actual component tree and page structure, not from a
@@ -53,7 +53,7 @@ Targeted tests: 59 run / 0 failures (`AuthServiceImplTest` 30, `SessionServiceIm
 | 2 | Employee punches in, then applies for leave | 6 / 4 | 0 | 2 (dates re-entered in Leave; employee picked again if HR acts) | 1 (ESS is read-only for leave) | acceptable |
 | 3 | Manager clears the approvals queue | 4 / 2 | 1 (which of three queues) | 0 | 0 | acceptable |
 | 4 | HR adds a joiner with a login | 7 / 4 | 3 (employment type, create-login toggle, salary section) | 2 (name/email duplicated in the login section) | 0 | **convoluted** |
-| 5 | HR runs and pays payroll | 9 / 7 | 1 (which export before which step) | 1 (LOP re-keyed per employee) | 2 (no validation report; failures appear after approval) | **convoluted** |
+| 5 | HR runs and pays payroll | 9 / 7 → **7 / 7** (re-verified 2026-12-18) | 0 | 0 | 0 | **acceptable** (was convoluted) |
 | 6 | Recruiter hires a candidate into onboarding | 6 / 4 | 1 (hire from pipeline vs employee form) | 2 (name/email carried but department/manager re-chosen) | 1 (no offer record between "hired" and "employee") | acceptable |
 | 7 | Employee gets a payslip and files tax proofs | 5 / 3 | 1 (which payslip surface) | 0 | 1 (ESS has no proofs entry; must go to Payroll) | acceptable |
 | 8 | Operator creates and later suspends a tenant | 5 / 4 | 0 | 1 (owner details typed, then temp password copied by hand) | 1 (no provisioning history after a partial failure) | acceptable |
@@ -70,6 +70,8 @@ Targeted tests: 59 run / 0 failures (`AuthServiceImplTest` 30, `SessionServiceIm
    staged, so a user adding "just a person" meets payroll fields they cannot answer.
 5. **Payroll**: the run detail is a wall of actions (submit / approve / recalculate / cancel / mark paid / lock /
    reverse / five export formats) with no state-driven affordance showing *the next* action.
+   **Re-verified 2026-12-18 (issue #106):** one primary CTA per state, secondary actions in an overflow,
+   pre-flight checks auto-open before submit/approve, and LOP is bulk-editable/importable.
 6. **Hire → onboarding**: "Also create employee record" is a checkbox-shaped decision hiding a second
    creation flow with different validation.
 7. **Payslip + proofs**: payslips are reachable from two places, tax proofs from one; an employee looking for
@@ -149,6 +151,10 @@ Exits.
   "Checks" panel listing blocked employees before approval.
 - **Saves**: the reverse-and-redo loop (≈6 steps) when a run is approved with bad data.
 - **Effort**: M. **Evidence**: `PayrollRunDetail.tsx` action set, `PayrollRunServiceImpl` (no validation report).
+- **Shipped (2026-12-18, issue #106)**: `PayrollRunActions` (one primary CTA + overflow), auto-opening
+  pre-flight checks with jump-to-fix, variance panel, per-employee hold at payment and negative-net consent in
+  the approval dialog. Still open: the validation report does not flag employees with **no salary structure**
+  (they never receive a payslip, so they cannot appear in a per-payslip report).
 
 ### 6. Put self-service links where the data already is
 - **Now**: ESS shows balances, payslips and attendance but offers no action to apply, correct or download
@@ -180,3 +186,25 @@ Exits.
 
 To unblock: install Node 22 LTS (the frontend requires `>=20 <27`) and re-run `next dev`; the backend, PostgreSQL
 and Redis stacks are already up and a tenant + owner session is seeded.
+
+## Re-verification 2026-12-18 — journey 5 (issue #106)
+
+Journey 5 was re-walked against the component tree after the payroll cockpit change
+(`PayrollRunDetail`, `PayrollRunActions`, `PayrollRunValidation`, `PayrollRunVariance`,
+`PayrollApproveDialog`, `PayrollLopInputs`, `RecordPaymentDialog`):
+
+| # | Step |
+|---|---|
+| 1 | Payroll → Runs → open the run |
+| 2 | Review the auto-opened pre-flight checks (per-employee blockers with jump-to-fix) |
+| 3 | Submit for approval (the one primary CTA) |
+| 4 | Approver reviews the variance panel + checks and approves (negative net needs per-employee consent) |
+| 5 | Record bank payment (per row: Pay / Hold / Failed) |
+| 6 | Mark run paid (primary CTA) |
+| 7 | Lock run (primary CTA; every export lives in the overflow) |
+
+**7 steps vs 7 ideal** (was 9 actual). The "which export before which step" decision is gone
+(exports are secondary in every state), and LOP re-entry is replaced by inline edit + bulk import.
+Not re-verified with a live screenshot pass: the same login-automation blocker as the original run applies.
+Residual gap: employees with no salary structure never get a payslip, so the validation report cannot flag
+them (documented in `docs/modules/payroll.md`).

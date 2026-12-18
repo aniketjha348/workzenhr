@@ -36,6 +36,13 @@ public interface PayrollRunService {
     /** Wave R1: read-only pre-approval validation report (gated payroll:read_all by the controller). */
     PayrollRunValidationReportResponse getValidationReport(String tenantId, String runId);
 
+    /**
+     * Read-only variance report against the previous comparable run (same run
+     * type and pay-group scope, earlier period, not cancelled/reversed).
+     * Gated {@code payroll:read_all} by the controller; never mutates the run.
+     */
+    PayrollRunVarianceResponse getVarianceReport(String tenantId, String runId);
+
     PayrollRunResponse cancelPayrollRun(String tenantId, String actorEmail, String runId);
 
     PayrollRunResponse recalculatePayrollRun(String tenantId, String actorEmail, String runId, PayrollRunRecalculateRequest request);

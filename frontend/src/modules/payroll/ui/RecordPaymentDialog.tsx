@@ -3,16 +3,20 @@
 // Record the actual bank payment for an APPROVED payroll run.
 //
 // Backend: POST /api/v1/tenant/payroll/runs/{id}/record-payment
-//   body { date?, reference?, failures?: [{ employeeId, reason }] }
-//   → { runId, date, reference, paid, failed, skipped, recordedFailures }
+//   body { date?, reference?, failures?: [{ employeeId, reason }],
+//          holds?: [{ employeeId, reason }] }
+//   → { runId, date, reference, paid, failed, skipped, recordedFailures,
+//       held, recordedHolds }
 // Permission: payroll:process. The run must still be APPROVED (recording the
 // bank outcome is the step *before* marking the run paid).
 //
 // Semantics mirrored from `PayrollRunServiceImpl#recordBankPayment`: every
-// payable payslip is marked PAID with the date/reference; employees listed as
-// failures are marked FAILED with the reason instead; already-paid payslips
-// and zero/negative net rows are skipped. This is what makes per-payslip
-// payment status (and the bank-advice workflow) usable from the UI.
+// payable payslip is marked PAID with the date/reference; a row set to Failed
+// is marked FAILED with its reason; a row set to Hold is marked HELD with its
+// reason (issue #106) and stays out of the bank advice without pretending the
+// bank rejected it. Already-paid payslips and zero/negative net rows are
+// skipped. Negative-net rows are shown separately: the bank advice never pays
+// them, and their consent is captured at approval.
 
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +26,9 @@ import { fmtDate, inr, todayStr } from "@/shared/utils/format";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import type { PayrollRunDTO, PayslipDTO } from "../types";
 
 interface RecordPaymentResult {
@@ -32,7 +39,11 @@ interface RecordPaymentResult {
   failed: number;
   skipped: number;
   recordedFailures: { employeeId: string; reason: string | null }[];
+  held?: number;
+  recordedHolds?: { employeeId: string; reason: string | null }[];
 }
+
+type Disposition = "hold" | "fail";
 
 export function RecordPaymentDialog({
   run,
@@ -48,26 +59,35 @@ export function RecordPaymentDialog({
   const qc = useQueryClient();
   const [date, setDate] = useState(todayStr());
   const [reference, setReference] = useState("");
-  const [failures, setFailures] = useState<Record<string, string>>({});
+  const [dispositions, setDispositions] = useState<Record<string, Disposition>>({});
+  const [reasons, setReasons] = useState<Record<string, string>>({});
 
   // Dirty baseline: snapshot as the dialog opens (date defaults to today;
-  // success clears reference/failures, so leftovers must not re-prompt).
+  // success clears reference/dispositions, so leftovers must not re-prompt).
   const [baseline, setBaseline] = useState("");
   const seedKey = open ? "open" : null;
   const [seeded, setSeeded] = useState<string | null>(null);
   if (seedKey !== seeded) {
     setSeeded(seedKey);
-    if (seedKey !== null) setBaseline(JSON.stringify({ date, reference, failures }));
+    if (seedKey !== null) setBaseline(JSON.stringify({ date, reference, dispositions, reasons }));
   }
-  const dirty = baseline !== "" && JSON.stringify({ date, reference, failures }) !== baseline;
+  const dirty = baseline !== "" && JSON.stringify({ date, reference, dispositions, reasons }) !== baseline;
 
   const payable = useMemo(
     () => payslips.filter((p) => p.net != null && Number(p.net) > 0),
     [payslips]
   );
-  const failedCount = Object.keys(failures).length;
+  const negativeNet = useMemo(
+    () => payslips.filter((p) => p.net != null && Number(p.net) < 0),
+    [payslips]
+  );
+  const heldRows = Object.entries(dispositions).filter(([, value]) => value === "hold");
+  const failedRows = Object.entries(dispositions).filter(([, value]) => value === "fail");
+  const heldTotal = payable
+    .filter((p) => dispositions[p.employeeId] === "hold")
+    .reduce((sum, p) => sum + Number(p.net), 0);
   const failedTotal = payable
-    .filter((p) => failures[p.employeeId] !== undefined)
+    .filter((p) => dispositions[p.employeeId] === "fail")
     .reduce((sum, p) => sum + Number(p.net), 0);
 
   const mutation = useMutation({
@@ -75,41 +95,41 @@ export function RecordPaymentDialog({
       api.post<RecordPaymentResult>(`/api/v1/tenant/payroll/runs/${run.id}/record-payment`, {
         date: date || null,
         reference: reference.trim() || null,
-        failures: Object.entries(failures).map(([employeeId, reason]) => ({
+        failures: failedRows.map(([employeeId]) => ({
           employeeId,
-          reason: reason.trim() || null,
+          reason: reasons[employeeId]?.trim() || null,
+        })),
+        holds: heldRows.map(([employeeId]) => ({
+          employeeId,
+          reason: reasons[employeeId]?.trim() || null,
         })),
       }),
     onSuccess: (result) => {
       const parts = [`${result.paid} paid`];
       if (result.failed > 0) parts.push(`${result.failed} failed`);
+      if ((result.held ?? 0) > 0) parts.push(`${result.held} held`);
       if (result.skipped > 0) parts.push(`${result.skipped} skipped`);
       toast.success(`Bank payment recorded — ${parts.join(" · ")}.`);
       void qc.invalidateQueries({ queryKey: ["payroll"] });
-      setFailures({});
+      setDispositions({});
+      setReasons({});
       setReference("");
       onOpenChange(false);
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const toggleFailure = (employeeId: string) => {
-    setFailures((current) => {
-      if (Object.prototype.hasOwnProperty.call(current, employeeId)) {
-        const next = { ...current };
-        delete next[employeeId];
-        return next;
-      }
-      return { ...current, [employeeId]: "" };
+  const setDisposition = (employeeId: string, value: string) => {
+    setDispositions((current) => {
+      const next = { ...current };
+      if (value === "hold" || value === "fail") next[employeeId] = value;
+      else delete next[employeeId];
+      return next;
     });
   };
 
   const setReason = (employeeId: string, reason: string) => {
-    setFailures((current) =>
-      Object.prototype.hasOwnProperty.call(current, employeeId)
-        ? { ...current, [employeeId]: reason }
-        : current
-    );
+    setReasons((current) => ({ ...current, [employeeId]: reason }));
   };
 
   return (
@@ -117,104 +137,120 @@ export function RecordPaymentDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Record bank payment"
-      description="Record the executed bank transfer for this run. Every payable payslip is marked PAID with the date and reference below; tick an employee to record a failed transfer with its reason instead. Mark the run paid after the bank file is settled."
+      description="Record the executed bank transfer for this run. Each payable row is marked PAID with the date and reference below unless you set it to Hold (defer without a bank failure) or Failed (bank rejected it). Mark the run paid after the bank file is settled."
       maxWidth="2xl"
       className="max-h-[85vh] overflow-y-auto"
       dirty={dirty}
       submitting={mutation.isPending}
-      onSubmit={() => mutation.mutate()}
-    >
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="payment-date">Payment date</Label>
-            <Input
-              id="payment-date"
-              type="date"
-              value={date}
-              max={todayStr()}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="payment-reference">Bank reference (UTR)</Label>
-            <Input
-              id="payment-reference"
-              value={reference}
-              maxLength={64}
-              placeholder="e.g. HDFCN1234567890"
-              onChange={(event) => setReference(event.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Payable payslips ({payable.length})
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {failedCount === 0
-                ? "All rows will be marked paid."
-                : `${failedCount} marked failed · ${inr(failedTotal)}`}
-            </p>
-          </div>
-
-          {payable.length === 0 ? (
-            <p className="rounded-lg border p-3 text-sm text-muted-foreground">
-              This run has no payable payslips (zero or negative net). Nothing to record.
-            </p>
-          ) : (
-            <div className="max-h-72 divide-y overflow-y-auto rounded-lg border">
-              {payable.map((p) => {
-                const failed = Object.prototype.hasOwnProperty.call(failures, p.employeeId);
-                return (
-                  <div key={p.employeeId} className="space-y-2 p-2.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <input
-                        id={`failed-${p.employeeId}`}
-                        type="checkbox"
-                        className="h-4 w-4 accent-primary"
-                        checked={failed}
-                        onChange={() => toggleFailure(p.employeeId)}
-                      />
-                      <label
-                        htmlFor={`failed-${p.employeeId}`}
-                        className="min-w-0 flex-1 cursor-pointer text-sm"
-                      >
-                        <span className="font-medium">{p.employeeName ?? p.employeeId}</span>
-                        <span className="ml-1.5 text-xs text-muted-foreground">
-                          {p.employeeCode ?? ""} · {inr(p.net)}
-                        </span>
-                      </label>
-                      <span className="text-xs text-muted-foreground">
-                        {p.paymentStatus === "PAID"
-                          ? `Already paid${p.paymentDate ? ` ${fmtDate(p.paymentDate)}` : ""}`
-                          : failed
-                            ? "Will be marked FAILED"
-                            : "Will be marked PAID"}
-                      </span>
-                    </div>
-                    {failed && (
-                      <Input
-                        aria-label={`Failure reason for ${p.employeeName ?? p.employeeId}`}
-                        value={failures[p.employeeId] ?? ""}
-                        maxLength={200}
-                        placeholder="Reason (e.g. invalid account number)"
-                        onChange={(event) => setReason(p.employeeId, event.target.value)}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
+      footer={
         <FormDialog.Footer>
           <FormDialog.Cancel />
           <FormDialog.Submit disabled={payable.length === 0}>Record payment</FormDialog.Submit>
         </FormDialog.Footer>
+      }
+      onSubmit={() => mutation.mutate()}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="payment-date">Payment date</Label>
+          <Input
+            id="payment-date"
+            type="date"
+            value={date}
+            max={todayStr()}
+            onChange={(event) => setDate(event.target.value)}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="payment-reference">Bank reference (UTR)</Label>
+          <Input
+            id="payment-reference"
+            value={reference}
+            maxLength={64}
+            placeholder="e.g. HDFCN1234567890"
+            onChange={(event) => setReference(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Payable payslips ({payable.length})
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {heldRows.length === 0 && failedRows.length === 0
+              ? "All rows will be marked paid."
+              : [
+                  failedRows.length > 0 ? `${failedRows.length} failed · ${inr(failedTotal)}` : null,
+                  heldRows.length > 0 ? `${heldRows.length} held · ${inr(heldTotal)}` : null,
+                ].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+
+        {payable.length === 0 ? (
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+            This run has no payable payslips (zero or negative net). Nothing to record.
+          </p>
+        ) : (
+          <div className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+            {payable.map((p) => {
+              const disposition = dispositions[p.employeeId];
+              const alreadyPaid = p.paymentStatus === "PAID";
+              return (
+                <div key={p.employeeId} className="space-y-2 p-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label htmlFor={`disposition-${p.employeeId}`} className="min-w-0 flex-1 cursor-pointer text-sm">
+                      <span className="font-medium">{p.employeeName ?? p.employeeId}</span>
+                      <span className="ml-1.5 text-xs text-muted-foreground">
+                        {p.employeeCode ?? ""} · {inr(p.net)}
+                      </span>
+                    </label>
+                    {alreadyPaid ? (
+                      <span className="text-xs text-muted-foreground">
+                        Already paid{p.paymentDate ? ` ${fmtDate(p.paymentDate)}` : ""}
+                      </span>
+                    ) : (
+                      <Select
+                        value={disposition ?? "pay"}
+                        onValueChange={(value) => setDisposition(p.employeeId, value)}
+                      >
+                        <SelectTrigger id={`disposition-${p.employeeId}`} className="h-8 w-32" aria-label={`Payment outcome for ${p.employeeName ?? p.employeeId}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pay">Pay</SelectItem>
+                          <SelectItem value="hold">Hold</SelectItem>
+                          <SelectItem value="fail">Failed</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                  {disposition && !alreadyPaid && (
+                    <Input
+                      aria-label={`${disposition === "hold" ? "Hold" : "Failure"} reason for ${p.employeeName ?? p.employeeId}`}
+                      value={reasons[p.employeeId] ?? ""}
+                      maxLength={200}
+                      placeholder={disposition === "hold"
+                        ? "Reason (e.g. awaiting bank details)"
+                        : "Reason (e.g. invalid account number)"}
+                      onChange={(event) => setReason(p.employeeId, event.target.value)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {negativeNet.length > 0 && (
+          <p className="rounded-lg border border-warning/30 bg-warning-subtle p-3 text-xs text-warning-foreground dark:text-warning">
+            {negativeNet.length} employee{negativeNet.length === 1 ? "" : "s"} with negative net
+            {" "}({negativeNet.map((p) => p.employeeName ?? p.employeeId).join(", ")}) are not paid by the
+            bank advice; their consent is recorded at approval.
+          </p>
+        )}
+      </div>
     </FormDialog>
   );
 }

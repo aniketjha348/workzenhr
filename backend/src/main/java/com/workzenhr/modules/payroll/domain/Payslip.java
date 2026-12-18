@@ -119,6 +119,13 @@ public class Payslip {
     private String paymentFailureReason;
 
     /**
+     * Why this employee's payment is deliberately held (payment status HELD),
+     * never a bank failure. Null unless a hold was recorded; see V57.
+     */
+    @Column(name = "payment_hold_reason")
+    private String paymentHoldReason;
+
+    /**
      * Wave AC: template used to evaluate this payslip (null in legacy
      * four-bucket mode). Composite-FK enforced in V4 against
      * {@code payroll_salary_templates}.
@@ -245,6 +252,9 @@ public class Payslip {
 
     public String getPaymentFailureReason() { return paymentFailureReason; }
     public void setPaymentFailureReason(String paymentFailureReason) { this.paymentFailureReason = paymentFailureReason; }
+
+    public String getPaymentHoldReason() { return paymentHoldReason; }
+    public void setPaymentHoldReason(String paymentHoldReason) { this.paymentHoldReason = paymentHoldReason; }
 
     public String getTemplateId() { return templateId; }
     public void setTemplateId(String templateId) { this.templateId = templateId; }
