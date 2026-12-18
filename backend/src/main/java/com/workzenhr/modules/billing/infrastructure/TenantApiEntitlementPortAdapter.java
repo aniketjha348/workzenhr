@@ -9,6 +9,7 @@ import com.workzenhr.platform.tenant.PlatformSettingsData;
 import com.workzenhr.platform.tenant.PlatformSettingsPort;
 import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import com.workzenhr.platform.tenant.TenantFeatureOverridePort;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -32,6 +33,13 @@ public class TenantApiEntitlementPortAdapter implements TenantApiEntitlementPort
     private final SubscriptionPolicyService subscriptionPolicy;
     private final PlatformSettingsPort platformSettingsPort;
     private final Clock clock;
+    private TenantFeatureOverridePort tenantFeatureOverridePort; // optional (tests/embedding)
+
+    /** SEC-02 per-tenant feature overrides; absent = only global switches apply. */
+    @Autowired(required = false)
+    public void setTenantFeatureOverridePort(TenantFeatureOverridePort tenantFeatureOverridePort) {
+        this.tenantFeatureOverridePort = tenantFeatureOverridePort;
+    }
 
     @Autowired
     public TenantApiEntitlementPortAdapter(
@@ -136,10 +144,15 @@ public class TenantApiEntitlementPortAdapter implements TenantApiEntitlementPort
                     .map(PlatformSettingsData::features)
                     .map(features -> features != null && Boolean.FALSE.equals(features.get(featureFlag)))
                     .orElse(false);
-            if (explicitlyDisabled) {
+            // SEC-02: per-tenant overrides only narrow the global switch - a
+            // tenant override can never re-enable a platform-disabled module.
+            boolean tenantDisabled = tenantFeatureOverridePort != null
+                    && Boolean.FALSE.equals(
+                            tenantFeatureOverridePort.overrides(tenantId).get(featureFlag));
+            if (explicitlyDisabled || tenantDisabled) {
                 return Optional.of(new Denial(
                         "FEATURE_DISABLED",
-                        "This workspace module is temporarily disabled by the platform."));
+                        "This workspace module is temporarily disabled."));
             }
         }
 

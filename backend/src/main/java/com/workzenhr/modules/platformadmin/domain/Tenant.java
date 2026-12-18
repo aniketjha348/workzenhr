@@ -86,6 +86,15 @@ public class Tenant {
     @Column(name = "tax_declaration_lock_day_month")
     private String taxDeclarationLockDayMonth;
 
+    /**
+     * Per-tenant feature overrides as a JSON object of module feature-flag key
+     * -> boolean (V54). Narrow-only: a module is enabled only when the global
+     * platform switch is not false AND this override is not false. Null/empty
+     * = no overrides.
+     */
+    @Column(name = "feature_overrides", columnDefinition = "TEXT")
+    private String featureOverrides;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -251,6 +260,14 @@ public class Tenant {
 
     public void setTaxDeclarationLockDayMonth(String taxDeclarationLockDayMonth) {
         this.taxDeclarationLockDayMonth = taxDeclarationLockDayMonth;
+    }
+
+    public String getFeatureOverrides() {
+        return featureOverrides;
+    }
+
+    public void setFeatureOverrides(String featureOverrides) {
+        this.featureOverrides = featureOverrides;
     }
 
     public Instant getCreatedAt() {

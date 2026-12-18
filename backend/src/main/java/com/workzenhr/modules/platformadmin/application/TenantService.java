@@ -32,4 +32,18 @@ public interface TenantService {
 
     /** Verifies the tenant custom domain via DNS TXT lookup (token = tenant id). Wave AE. */
     TenantResponseDto verifyTenantDomain(PlatformActorContextDto actor, String id, String ip);
+
+    /**
+     * Current per-tenant feature overrides (SEC-02). Tenant-scoped read; a
+     * missing tenant is 404.
+     */
+    TenantFeatureOverridesDto getTenantFeatureOverrides(String id);
+
+    /**
+     * Replaces a tenant's feature overrides (SEC-02). Values only narrow the
+     * global platform switches; null/empty clears them. Writes a platform
+     * audit row.
+     */
+    TenantFeatureOverridesDto updateTenantFeatureOverrides(
+            PlatformActorContextDto actor, String id, UpdateTenantFeatureOverridesRequestDto body, String ip);
 }

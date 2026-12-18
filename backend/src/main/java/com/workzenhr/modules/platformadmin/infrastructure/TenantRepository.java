@@ -91,4 +91,8 @@ public interface TenantRepository extends JpaRepository<Tenant, String> {
      */
     @Query("select t.createdAt from Tenant t where t.status <> :status and t.createdAt is not null")
     List<Instant> findCreatedAtByStatusNot(@Param("status") String status);
+
+    /** Per-tenant feature overrides projection (SEC-02); empty when the tenant is unknown. */
+    @Query("select t.featureOverrides from Tenant t where t.id = :id")
+    Optional<String> findFeatureOverridesById(@Param("id") String id);
 }

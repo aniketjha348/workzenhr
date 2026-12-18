@@ -21,6 +21,8 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.http.MediaType;
 import com.workzenhr.platform.tenant.HostnameNormalizer;
+import com.workzenhr.platform.tenant.PlatformSettingsData;
+import com.workzenhr.platform.tenant.PlatformSettingsPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -50,6 +52,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       spoofed: a request claiming another tenant's id is served the
  *       session's tenant instead. (Controllers should still migrate to the
  *       providers; this filter is the backstop, not the destination.)</li>
+ *   <li>When the platform maintenance switch is on, tenant APIs answer 503
+ *       {@code MAINTENANCE_MODE} (with the platform message) for every session
+ *       except {@code "*"} holders, matching the TS wildcard bypass. Platform
+ *       APIs and auth (session) endpoints stay reachable so the banner can be
+ *       shown and maintenance can be turned off. An unavailable settings
+ *       source fails closed with 503 {@code MAINTENANCE_CHECK_UNAVAILABLE};
+ *       an empty settings result means "no slice wired" and does not block.</li>
  * </ol>
  *
  * <p>Responses use the shared {@link ApiResponse} envelope and never echo the
@@ -68,6 +77,7 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String adminHost;
     private final TenantApiEntitlementPort tenantApiEntitlementPort;
+    private PlatformSettingsPort platformSettingsPort; // optional (tests/embedding)
 
     /** Production constructor: entitlement enforcement is part of the HTTP boundary. */
     @Autowired
@@ -76,6 +86,12 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
             TenantApiEntitlementPort tenantApiEntitlementPort) {
         this.adminHost = adminHost;
         this.tenantApiEntitlementPort = tenantApiEntitlementPort;
+    }
+
+    /** SEC-02 maintenance gate source; absent = no maintenance check (legacy wiring). */
+    @Autowired(required = false)
+    public void setPlatformSettingsPort(PlatformSettingsPort platformSettingsPort) {
+        this.platformSettingsPort = platformSettingsPort;
     }
 
     /** Compatibility constructor for isolated boundary tests without billing wiring. */
@@ -139,6 +155,11 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
                         "Verify your email address before accessing your workspace.");
                 return;
             }
+            MaintenanceGate maintenance = maintenanceGate(user);
+            if (maintenance != null) {
+                reject(response, 503, maintenance.code(), maintenance.message());
+                return;
+            }
             if (tenantApiEntitlementPort != null) {
                 try {
                     Optional<TenantApiEntitlementPort.Denial> denial =
@@ -183,6 +204,42 @@ public class ServerIdentityBoundaryFilter extends OncePerRequestFilter {
         return CsrfSupport.isUnsafeMethod(request.getMethod())
                 && CsrfSupport.cookieAuthenticated(request)
                 && !CsrfSupport.tokenMatches(request);
+    }
+
+    /**
+     * Platform maintenance gate for tenant APIs (SEC-02): null = allowed.
+     * Wildcard sessions bypass (TS parity); an unavailable settings source
+     * fails closed; an empty result means "no maintenance slice wired".
+     */
+    private MaintenanceGate maintenanceGate(CurrentUser user) {
+        if (platformSettingsPort == null) {
+            return null;
+        }
+        Optional<PlatformSettingsData> settings;
+        try {
+            settings = platformSettingsPort.currentSettings();
+        } catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(ServerIdentityBoundaryFilter.class)
+                    .warn("Maintenance state unavailable tenantId={}", user.tenantId(), ex);
+            return new MaintenanceGate("MAINTENANCE_CHECK_UNAVAILABLE",
+                    "Workspace access could not be verified. Please retry.");
+        }
+        if (settings.isEmpty() || !Boolean.TRUE.equals(settings.get().maintenanceEnabled())) {
+            return null;
+        }
+        List<String> permissions = user.permissions();
+        if (permissions != null && permissions.contains("*")) {
+            return null;
+        }
+        String message = settings.get().maintenanceMessage();
+        return new MaintenanceGate("MAINTENANCE_MODE",
+                message == null || message.isBlank()
+                        ? "WorkzenHR is temporarily unavailable for maintenance. Please retry shortly."
+                        : message);
+    }
+
+    /** A maintenance rejection (code + client message); null means allowed. */
+    private record MaintenanceGate(String code, String message) {
     }
 
     private static String pathOf(HttpServletRequest request) {
