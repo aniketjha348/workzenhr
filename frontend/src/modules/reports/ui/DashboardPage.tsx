@@ -414,7 +414,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Masthead: concise greeting + freshness status & refresh trigger. */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border bg-card px-5 py-4 shadow-xs">
         <div className="min-w-0">
           <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             {greetingForHour(now.getHours())} · {todayLabel}
