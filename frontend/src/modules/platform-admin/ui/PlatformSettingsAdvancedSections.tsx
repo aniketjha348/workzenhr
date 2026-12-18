@@ -52,6 +52,22 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
               </div>
             ))}
           </div>
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <p className="text-sm font-medium">Email OTP sign-in</p>
+              <p className="text-xs text-muted-foreground">
+                When on, tenant users without an authenticator app get a 6-digit code by email as a
+                second sign-in factor. Off by default; requires working email delivery.
+              </p>
+            </div>
+            <Switch
+              checked={settings.features.emailOtpLogin ?? false}
+              onCheckedChange={(checked) =>
+                update({ features: { ...settings.features, emailOtpLogin: checked } })
+              }
+              aria-label="Email OTP sign-in"
+            />
+          </div>
           <div className="flex justify-end border-t pt-4">
             <MutButton
               loading={pendingTab === "modules"}

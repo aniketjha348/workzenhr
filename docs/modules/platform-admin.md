@@ -40,7 +40,7 @@ Platform-owned (entities created in `domain/`):
 |---|---|---|---|
 | `Tenant` | `Tenant` | `tenant` | `slug` unique, `status` ACTIVE\|SUSPENDED\|DELETED, `brandColor` default `#059669`, `timezone` default `Asia/Kolkata`, `leaveYearType`/`allowCrossYearLeave`/`leaveYearStartMonth`, `weeklyOffDays Int[]` → `Integer[]` (`integer[]`), `suspendedAt`/`deletedAt`. Index on `status`. |
 | `PlatformUser` | `PlatformUser` | `platform_user` | Console operator; `email` unique; role SUPER_ADMIN\|OPERATIONS\|SUPPORT; status ACTIVE\|DISABLED; `mustChangePassword`; soft-delete `deletedAt`. Password hashing/login itself is auth-owned. |
-| `PlatformSetting` | `PlatformSetting` | `platform_setting` | `key` unique; `value` JSON string (`TEXT`), merged over defaults by the future settings service; `updatedById` = PlatformUser id. |
+| `PlatformSetting` | `PlatformSetting` | `platform_setting` | `key` unique; `value` JSON string (`TEXT`), merged over defaults by the future settings service; `updatedById` = PlatformUser id. Feature map keys include module flags plus `emailOtpLogin` (default off; tenant sign-in email OTP). |
 | `PlatformAuditLog` | `PlatformAuditLog` | `platform_audit_log` | Append-only; indexes on `created_at`, `(entity_type, entity_id)`, `actor_email`; `metadata` JSON, `ip`. |
 | `DemoRequest` | `DemoRequest` | `demo_request` | status NEW\|CONTACTED\|CLOSED; `legalHold`; `anonymisedAt` (retention); indexes on `(status, created_at)`, `anonymised_at`. |
 

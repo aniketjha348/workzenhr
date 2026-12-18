@@ -69,6 +69,8 @@ export default function LoginPage() {
   // verified). Without this field an enrolled member could never sign in.
   const [mfaRequired, setMfaRequired] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [emailOtpRequired, setEmailOtpRequired] = useState(false);
   const totpInputRef = useRef<HTMLInputElement>(null);
   const [focusTick, setFocusTick] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
@@ -123,6 +125,7 @@ export default function LoginPage() {
         email: values.email.trim(),
         password: values.password,
         ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
+        ...(emailOtpCode.trim() ? { emailOtpCode: emailOtpCode.trim() } : {}),
       });
       // Re-fetch /auth/me so both authorization domains (tenant + platform)
       // are represented in the store before the route guard runs.
@@ -133,11 +136,16 @@ export default function LoginPage() {
       if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
         setMfaRequired(true);
         setServerError(err.message);
+      } else if (err instanceof ApiClientError && err.code === "EMAIL_OTP_REQUIRED") {
+        // Second step: the backend mailed a 6-digit code; ask for it instead
+        // of showing a scary "couldn't sign in" alert.
+        setEmailOtpRequired(true);
+        setServerError(null);
       } else {
         setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
         // A rejected code should leave the caret in the code field for an
         // immediate retry instead of on the submit button.
-        if (mfaRequired) setFocusTick((n) => n + 1);
+        if (mfaRequired || emailOtpRequired) setFocusTick((n) => n + 1);
       }
     } finally {
       setSubmitting(false);
@@ -296,8 +304,29 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {emailOtpRequired && !mfaRequired && (
+                <div className="space-y-2">
+                  <Label htmlFor="login-email-otp">Email sign-in code</Label>
+                  <Input
+                    id="login-email-otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="123456"
+                    aria-describedby="login-email-otp-help"
+                    className="h-10 font-mono tracking-[0.3em] tabular-nums"
+                    value={emailOtpCode}
+                    onChange={(event) => setEmailOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  />
+                  <p id="login-email-otp-help" className="text-xs text-muted-foreground">
+                    We emailed you a 6-digit code. It expires in 10 minutes - submit again to resend.
+                  </p>
+                </div>
+              )}
+
               <MutButton type="submit" size="lg" className="w-full" loading={submitting}>
-                {mfaRequired ? "Verify & sign in" : "Sign in"}
+                {mfaRequired || emailOtpRequired ? "Verify & sign in" : "Sign in"}
               </MutButton>
             </form>
           </Form>

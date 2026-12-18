@@ -82,7 +82,7 @@ Controllers delegate to application interfaces and return
 
 | # | Method & path | TS route | Java controller method | Returns (`data`) |
 |---|---|---|---|---|
-| 1 | `POST /api/v1/auth/login` | `auth/api/auth/login` | `AuthController.loginTenant` | `TenantSessionResponse` |
+| 1 | `POST /api/v1/auth/login` | `auth/api/auth/login` | `AuthController.loginTenant` | `TenantSessionResponse`; optional second factors: `totpCode` (enrolled authenticator, always wins) or `emailOtpCode` when the platform admin enabled `emailOtpLogin` - the first code-less call returns 401 `EMAIL_OTP_REQUIRED` after mailing a 6-digit code |
 | 2 | `POST /api/v1/auth/platform-login` | `auth/api/auth/platform-login` | `AuthController.loginPlatform` | `PlatformSessionResponse` |
 | 3 | `POST /api/v1/auth/signup` | `auth/api/auth/signup` | `AuthController.signup` | `TenantSessionResponse` |
 | 4 | `POST /api/v1/auth/logout` | `auth/api/auth/logout` | `AuthController.logout` | `LogoutResponse` |

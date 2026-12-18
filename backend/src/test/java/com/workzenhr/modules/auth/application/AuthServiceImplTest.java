@@ -644,6 +644,33 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void tenantLoginWithEmailOtpEnabledChallengesThenMintsAfterVerification() {
+        TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
+        when(tenantUserRepository.findByEmailAndDeletedAtIsNull("a@corp.test")).thenReturn(List.of(user));
+        when(passwordHasher.matches("secret123", "stored-hash-1")).thenReturn(true);
+        AuthServiceImpl svc = new AuthServiceImpl(tenantUserRepository, platformUserRepository,
+                tenantRoleRepository, sessionRepository, passwordHasher, sessionTokenFactory,
+                currentUserProvider, sessionService, new TotpService());
+        LoginEmailOtpService emailOtp = mock(LoginEmailOtpService.class);
+        when(emailOtp.required(user)).thenReturn(true);
+        svc.setLoginEmailOtpService(emailOtp);
+
+        // No code yet: one is issued and no session is minted.
+        BusinessException ex = assertThrows(BusinessException.class, () -> svc.loginTenant(
+                new TenantLoginRequest("a@corp.test", "secret123"), context("corp.example.com")));
+        assertEquals("EMAIL_OTP_REQUIRED", ex.errorCode());
+        assertEquals(401, ex.status());
+        verify(emailOtp).issue(user);
+        verify(sessionRepository, never()).save(any());
+
+        // Correct code: verified, then the session is minted.
+        assertNotNull(svc.loginTenant(
+                new TenantLoginRequest("a@corp.test", "secret123", null, "123456"),
+                context("corp.example.com")));
+        verify(emailOtp).verify(user, "123456");
+    }
+
+    @Test
     void mfaConfirmationConsumesTheCodeSoLoginCannotReplayIt() {
         TotpService totp = new TotpService();
         TenantUser user = tenantUser("u1", "t1", "a@corp.test", "stored-hash-1", "ACTIVE", false);
