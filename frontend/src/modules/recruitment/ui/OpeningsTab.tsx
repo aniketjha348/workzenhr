@@ -26,6 +26,10 @@ export function OpeningsTab({
   loading,
   error,
   jobs,
+  total,
+  hasMore,
+  loadingMore,
+  onLoadMore,
   canWrite,
   onEdit,
   onCreate,
@@ -35,6 +39,10 @@ export function OpeningsTab({
   loading?: boolean;
   error?: string;
   jobs: JobOpeningDTO[];
+  total?: number;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   canWrite: boolean;
   onEdit: (job: JobOpeningDTO) => void;
   onCreate: () => void;
@@ -93,6 +101,14 @@ export function OpeningsTab({
               isFirst={index === 0}
             />
           ))}
+        </div>
+      )}
+
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={onLoadMore} disabled={loadingMore}>
+            {loadingMore ? "Loading more…" : `Load more openings (${jobs.length} of ${total ?? "?"})`}
+          </Button>
         </div>
       )}
     </div>

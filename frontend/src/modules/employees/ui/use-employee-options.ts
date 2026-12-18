@@ -9,7 +9,14 @@ import { api } from "@/shared/middleware/client-api.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
 
 /** Backend hard cap for one options page (EmployeeController: limit <= 500). */
-export const EMPLOYEE_OPTIONS_LIMIT = 200;
+export const EMPLOYEE_OPTIONS_MAX = 500;
+
+/**
+ * Default page size = the backend cap (UX-01): the old 200 default silently cut
+ * large tenants, and the response carries no total to detect it. Beyond the cap,
+ * server-side `search` (already supported) is the way to reach anyone.
+ */
+export const EMPLOYEE_OPTIONS_LIMIT = EMPLOYEE_OPTIONS_MAX;
 
 export interface EmployeeOptionsParams {
   /** ACTIVE / PROBATION / ...; omit for every non-deleted employee. */
@@ -24,25 +31,38 @@ export interface EmployeeOptionsParams {
  *  invalidations still match all of them. */
 export const EMPLOYEE_OPTIONS_QUERY_KEY = ["tm", "employees", "options"] as const;
 
+/** Effective page size: never above the backend cap. */
+export function clampEmployeeOptionsLimit(limit?: number): number {
+  if (limit === undefined || limit === null) return EMPLOYEE_OPTIONS_LIMIT;
+  return Math.max(1, Math.min(limit, EMPLOYEE_OPTIONS_MAX));
+}
+
 export function employeeOptionsQueryKey(params: EmployeeOptionsParams = {}) {
   return [
     ...EMPLOYEE_OPTIONS_QUERY_KEY,
     params.status ?? "ALL",
     params.search ?? "",
-    params.limit ?? EMPLOYEE_OPTIONS_LIMIT,
+    clampEmployeeOptionsLimit(params.limit),
   ] as const;
 }
 
+/** Options endpoint path (search/status server-side, limit clamped to the cap). */
+export function employeeOptionsPath(params: EmployeeOptionsParams = {}): string {
+  const { status, search } = params;
+  const qs = new URLSearchParams({ limit: String(clampEmployeeOptionsLimit(params.limit)) });
+  if (status) qs.set("status", status);
+  if (search) qs.set("search", search);
+  return `/api/v1/tenant/employees/options?${qs.toString()}`;
+}
+
 export function useEmployeeOptions(params: EmployeeOptionsParams = {}) {
-  const { status, search, limit = EMPLOYEE_OPTIONS_LIMIT, enabled = true } = params;
+  const { status, search, enabled = true } = params;
+  const limit = clampEmployeeOptionsLimit(params.limit);
   return useQuery({
     queryKey: employeeOptionsQueryKey({ status, search, limit }),
     queryFn: async () => {
-      const qs = new URLSearchParams({ limit: String(limit) });
-      if (status) qs.set("status", status);
-      if (search) qs.set("search", search);
       const data = await api.get<{ rows: EmployeeOptionDTO[] }>(
-        `/api/v1/tenant/employees/options?${qs.toString()}`,
+        employeeOptionsPath({ status, search, limit }),
       );
       return data.rows;
     },
