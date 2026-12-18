@@ -65,18 +65,21 @@ services:
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       RAZORPAY_API_BASE_URL: ${RAZORPAY_API_BASE_URL:-https://api.razorpay.com/v1}
-      # Mail delivery is fail-closed while disabled/unconfigured. Forward the
-      # documented WORKZENHR_MAIL_* variables so compose deployments can opt in.
-      WORKZENHR_MAIL_ENABLED: ${WORKZENHR_MAIL_ENABLED:-false}
-      WORKZENHR_MAIL_FROM: ${WORKZENHR_MAIL_FROM:-}
-      WORKZENHR_MAIL_FROM_NAME: ${WORKZENHR_MAIL_FROM_NAME:-}
-      WORKZENHR_MAIL_VERIFICATION_BASE_URL: ${WORKZENHR_MAIL_VERIFICATION_BASE_URL:-}
-      WORKZENHR_MAIL_SMTP_HOST: ${WORKZENHR_MAIL_SMTP_HOST:-}
-      WORKZENHR_MAIL_SMTP_PORT: ${WORKZENHR_MAIL_SMTP_PORT:-587}
+      # Mail delivery (local dev): defaults point at the Mailpit capture
+      # service below, so verification/reset emails are visible at
+      # http://127.0.0.1:8025 without any external SMTP account. Override the
+      # WORKZENHR_MAIL_* variables (shell or .env) with a real relay to send
+      # actual email; delivery stays fail-closed when the relay rejects.
+      WORKZENHR_MAIL_ENABLED: ${WORKZENHR_MAIL_ENABLED:-true}
+      WORKZENHR_MAIL_FROM: ${WORKZENHR_MAIL_FROM:-no-reply@workzenhr.local}
+      WORKZENHR_MAIL_FROM_NAME: ${WORKZENHR_MAIL_FROM_NAME:-WorkZenHR}
+      WORKZENHR_MAIL_VERIFICATION_BASE_URL: ${WORKZENHR_MAIL_VERIFICATION_BASE_URL:-http://localhost}
+      WORKZENHR_MAIL_SMTP_HOST: ${WORKZENHR_MAIL_SMTP_HOST:-mailpit}
+      WORKZENHR_MAIL_SMTP_PORT: ${WORKZENHR_MAIL_SMTP_PORT:-1025}
       WORKZENHR_MAIL_SMTP_USERNAME: ${WORKZENHR_MAIL_SMTP_USERNAME:-}
       WORKZENHR_MAIL_SMTP_PASSWORD: ${WORKZENHR_MAIL_SMTP_PASSWORD:-}
-      WORKZENHR_MAIL_SMTP_AUTH: ${WORKZENHR_MAIL_SMTP_AUTH:-true}
-      WORKZENHR_MAIL_SMTP_STARTTLS: ${WORKZENHR_MAIL_SMTP_STARTTLS:-true}
+      WORKZENHR_MAIL_SMTP_AUTH: ${WORKZENHR_MAIL_SMTP_AUTH:-false}
+      WORKZENHR_MAIL_SMTP_STARTTLS: ${WORKZENHR_MAIL_SMTP_STARTTLS:-false}
     restart: unless-stopped
     logging: *default-logging
     # Uploaded documents survive container replacement (local storage driver).
@@ -114,6 +117,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Local SMTP capture: every mail the backend sends lands here (SMTP 1025)
+  # and is readable at http://127.0.0.1:8025. Web UI + SMTP are loopback-only.
+  # For real delivery point WORKZENHR_MAIL_SMTP_* at your relay instead.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+    logging: *default-logging
 
   redis:
     image: redis:7-alpine
