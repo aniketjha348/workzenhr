@@ -24,10 +24,9 @@ import org.springframework.stereotype.Component;
  * terminal FAILED), not as job failures — one bad receiver must not fail the
  * whole daily batch. The job reports aggregate counts.
  *
- * <p>Known cadence limit, honestly: the daily-ops cron is the current
- * trigger, so worst-case delivery latency is ~24h until a shorter poll is
- * configured. {@code enqueue} callers may also invoke
- * {@link WebhookService#deliverPending} directly when latency matters.
+ * <p>Cadence: the {@code WebhookDeliveryScheduler} runs this handler every
+ * minute by default (configurable), and daily-ops/queue-by-name remain
+ * additional triggers. Per-row claims make those overlapping triggers safe.
  */
 @Component
 public class WebhookDeliveryWorkerJob implements WorkerJobPort {
@@ -95,8 +94,16 @@ public class WebhookDeliveryWorkerJob implements WorkerJobPort {
         if (failedTenants > 0) {
             message += "; " + failedTenants + " tenant(s) failed (see log)";
         }
-        log.info("webhook-delivery {} (correlationId={})", message,
-                ctx == null ? null : ctx.correlationId());
+        // Alert signal for operators: repeated receiver failures or a broken
+        // tenant pass must be visible in logs even though the aggregate job
+        // result stays successful (one receiver must not fail the batch).
+        if (failed > 0 || retryScheduled > 0 || failedTenants > 0) {
+            log.warn("webhook-delivery {} (correlationId={})", message,
+                    ctx == null ? null : ctx.correlationId());
+        } else {
+            log.info("webhook-delivery {} (correlationId={})", message,
+                    ctx == null ? null : ctx.correlationId());
+        }
         return WorkerJobResult.ok(JOB_NAME, message, Instant.now());
     }
 }

@@ -52,8 +52,26 @@ public interface WebhookService {
     /**
      * Attempts up to {@code limit} due PENDING deliveries for one tenant
      * (oldest {@code nextAttemptAt} first), recording success/failure,
-     * bounded attempts and exponential backoff on each row. Callable
+     * bounded attempts and exponential backoff on each row. Each row is
+     * atomically claimed before the HTTP call, so overlapping runs or
+     * multiple nodes never double-deliver the same row. Callable
      * synchronously by the worker handler; see the impl for semantics.
      */
     WebhookDeliverResult deliverPending(String tenantId, int limit);
+
+    /**
+     * Dead-letter recovery: re-queues one terminally FAILED delivery of this
+     * tenant (and of the given subscription) for another bounded attempt
+     * round. The attempt budget is reset; the previous error/response status
+     * stay visible as evidence until the next attempt overwrites them.
+     * Foreign-tenant, foreign-subscription and missing ids are all 404;
+     * PENDING/SUCCEEDED rows or an inactive subscription are 409.
+     */
+    WebhookDeliveryView retryDelivery(String tenantId, String subscriptionId, String deliveryId);
+
+    /**
+     * Delivery-outbox health for one tenant: counts per state plus the oldest
+     * due row's age signal (for backlog alerting). Tenant-scoped read only.
+     */
+    WebhookDeliveryHealth health(String tenantId);
 }
