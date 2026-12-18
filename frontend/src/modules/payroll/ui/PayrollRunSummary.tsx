@@ -25,7 +25,7 @@ export const REVERSED_STEP = { key: "REVERSED", label: "Reversed", icon: RotateC
 export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: PayrollRunDTO; stepIndex: number; payGroupName?: string | null }) {
   return (
     <>
-      <div className="rounded-2xl border bg-card p-5 shadow-sm">
+      <div className="rounded-2xl border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{periodLabel(run.periodMonth, run.periodYear)} payroll</h2>
           <div className="flex flex-wrap items-center gap-2">
