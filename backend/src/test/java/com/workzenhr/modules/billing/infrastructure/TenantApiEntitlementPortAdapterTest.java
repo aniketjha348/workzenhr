@@ -6,12 +6,15 @@ import static org.mockito.Mockito.when;
 
 import com.workzenhr.modules.billing.application.ModuleCatalogServiceImpl;
 import com.workzenhr.modules.billing.application.SubscriptionPolicyServiceImpl;
+import com.workzenhr.platform.tenant.PlatformSettingsData;
+import com.workzenhr.platform.tenant.PlatformSettingsPort;
 import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,16 +25,20 @@ class TenantApiEntitlementPortAdapterTest {
     private static final Instant NOW = Instant.parse("2026-12-17T12:00:00Z");
 
     private TenantEntitlementPort entitlements;
+    private PlatformSettingsPort platformSettings;
     private TenantApiEntitlementPortAdapter adapter;
 
     @BeforeEach
     void setUp() {
         entitlements = mock(TenantEntitlementPort.class);
+        platformSettings = mock(PlatformSettingsPort.class);
         adapter = new TenantApiEntitlementPortAdapter(
                 entitlements,
                 new ModuleCatalogServiceImpl(),
                 new SubscriptionPolicyServiceImpl(),
+                platformSettings,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+        when(platformSettings.currentSettings()).thenReturn(Optional.empty());
     }
 
     private static TenantEntitlementPort.Entitlement entitlement(
@@ -61,6 +68,31 @@ class TenantApiEntitlementPortAdapterTest {
                 .get()
                 .extracting(TenantApiEntitlementPort.Denial::code)
                 .isEqualTo("FEATURE_NOT_ENTITLED");
+    }
+
+    @Test
+    void deniesFeatureModuleExplicitlyDisabledByPlatformFeatureSwitch() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance", "leave"));
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(Map.of("attendance", false), false, null)));
+
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"))
+                .get()
+                .extracting(TenantApiEntitlementPort.Denial::code)
+                .isEqualTo("FEATURE_DISABLED");
+    }
+
+    @Test
+    void allowsFeatureModuleWhenPlatformFeatureSwitchIsEnabled() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance", "leave"));
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(Map.of("attendance", true), false, null)));
+
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register")).isEmpty();
     }
 
     @Test
