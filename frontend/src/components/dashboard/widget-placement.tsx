@@ -227,7 +227,7 @@ function PlacementShell({
       aria-label={title}
       style={{ ...layout.style, ...sortableStyle }}
       className={cn(
-        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-xl border border-border bg-card text-card-foreground shadow-card",
+        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-lg border border-border bg-card text-card-foreground shadow-card",
         layout.className,
         isDragging && "z-10 opacity-90",
       )}
