@@ -4,7 +4,7 @@
 // from `SignupPage.tsx`.
 import type { Dispatch, SetStateAction } from "react";
 import type { SubmitHandler, UseFormReturn } from "react-hook-form";
-import { CircleAlert, Eye, EyeOff } from "lucide-react";
+import { CircleAlert, Eye, EyeOff, Sparkles } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { MutButton } from "@/components/shared/MutButton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,21 +16,22 @@ import type { SignupValues } from "./signup-schema";
 export function AccountStep({
   form,
   submitting,
-  paidPlanSelected,
   stepError,
   showPassword,
   setShowPassword,
   passwordStrong,
+  requestedPlan,
   onBack,
   onSubmit,
 }: {
   form: UseFormReturn<SignupValues>;
   submitting: boolean;
-  paidPlanSelected: boolean;
   stepError: string | null;
   showPassword: boolean;
   setShowPassword: Dispatch<SetStateAction<boolean>>;
   passwordStrong: boolean;
+  /** ?plan= deep link from the pricing page, when one was requested. */
+  requestedPlan?: string;
   onBack: () => void;
   onSubmit: SubmitHandler<SignupValues>;
 }) {
@@ -43,16 +44,15 @@ export function AccountStep({
         </p>
       </div>
 
-      {paidPlanSelected && (
-        <Alert variant="destructive" role="alert">
-          <CircleAlert aria-hidden="true" />
-          <AlertTitle>Paid plan selected</AlertTitle>
-          <AlertDescription>
-            Paid plans require payment before activation, so they can&apos;t be provisioned from this form.
-            Go back and choose the free Starter plan to create your workspace now.
-          </AlertDescription>
-        </Alert>
-      )}
+      <p className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <span>
+          You start on the free Starter plan.
+          {requestedPlan && requestedPlan !== "starter"
+            ? " The paid plan you picked on the pricing page needs a payment step, so it isn't charged here — switch plans under Billing once your workspace is ready."
+            : " Upgrade to a paid plan from Billing whenever you're ready."}
+        </span>
+      </p>
 
       {stepError && (
         <Alert variant="destructive" role="alert" aria-live="polite">

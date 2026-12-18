@@ -158,7 +158,28 @@ export function LeaveTypesTab() {
         </Button>
       </div>
 
-      <DataTable columns={columns} rows={rows} loading={isLoading} error={isError} onRetry={handleRetry} rowKey={leaveTypeRowKey} compact />
+      <DataTable
+        columns={columns}
+        rows={rows}
+        loading={isLoading}
+        error={isError}
+        onRetry={handleRetry}
+        rowKey={leaveTypeRowKey}
+        compact
+        emptyTitle="No leave types yet"
+        emptyDescription="Leave types drive balances, day counting and calendar colours."
+        emptyAction={
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditing(null);
+              setDialogOpen(true);
+            }}
+          >
+            <Plus className="mr-1.5 h-4 w-4" /> Add type
+          </Button>
+        }
+      />
 
       <LeaveBlackoutsSection />
 

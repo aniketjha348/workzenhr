@@ -1,11 +1,14 @@
 "use client";
 
-// WorkZen HR — self-serve signup (#/signup): a 4-step wizard
-// (Plan → Workspace → Your account → Done) that provisions a new tenant.
+// WorkZen HR — self-serve signup (#/signup): a 2-step wizard
+// (Workspace → Your account → Done) that provisions a new tenant.
+//
+// Deferred-decision pattern (issue #107): the old first step asked for a plan
+// before the user had seen the product; plan choice now happens after signup
+// (Billing), and industry/company size moved to Settings → Organization.
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/shared/Logo";
@@ -15,16 +18,13 @@ import { SLUG_REGEX } from "@/shared/constants/app-constants";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { navigate, Link, type RouteInfo } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
-import type { PlanDTO } from "@/modules/billing/types";
 import type { TenantSessionPayload } from "@/modules/auth/types";
 import { AccountStep } from "./signup/AccountStep";
-import { PlanStep } from "./signup/PlanStep";
 import { StepIndicator } from "./signup/StepIndicator";
 import { WorkspaceStep } from "./signup/WorkspaceStep";
 import {
-  FALLBACK_PLANS,
+  SELF_SERVE_PLAN_KEY,
   signupSchema,
-  type SignupPlan,
   type SignupValues,
   type SlugCheck,
   type ValidationIssue,
@@ -32,41 +32,22 @@ import {
 import { tenantSubdomainLoginUrl } from "./signup/tenant-subdomain";
 
 export default function SignupPage({ route }: { route: RouteInfo }) {
-  const [step, setStep] = useState(0); // 0 Plan · 1 Workspace · 2 Your account
+  const [step, setStep] = useState(0); // 0 Workspace · 1 Your account
   const [submitting, setSubmitting] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [slugEdited, setSlugEdited] = useState(false);
   const [slugCheck, setSlugCheck] = useState<SlugCheck>({ state: "idle" });
 
+  // A pricing-page deep link (?plan=…) can only start the free plan here;
+  // the note is informational because plan changes happen after signup.
+  const requestedPlan = route.query.plan?.trim().toLowerCase() ?? "";
+
   const form = useForm<SignupValues>({
     resolver: zodResolver(signupSchema),
     mode: "onTouched",
-    defaultValues: { orgName: "", slug: "", industry: "", companySize: "", name: "", email: "", password: "", confirm: "" },
+    defaultValues: { orgName: "", slug: "", name: "", email: "", password: "", confirm: "" },
   });
-
-  // Live plans (public endpoint) with a constant fallback so the wizard never blocks.
-  const { data: plansData } = useQuery({
-    queryKey: ["public-plans"],
-    queryFn: () => api.get<{ rows: PlanDTO[] }>("/api/v1/public/plans"),
-  });
-  const plans: SignupPlan[] = plansData?.rows?.length ? plansData.rows : FALLBACK_PLANS;
-
-  // ?plan=<key> preselects a plan, but self-serve signup can only provision
-  // the free plan (paid plans require verified payment — the API rejects
-  // them), so the default selection is the free plan, never a paid one.
-  const [planKey, setPlanKey] = useState<string>(() => {
-    const requested = route.query.plan?.trim().toLowerCase() ?? "";
-    return FALLBACK_PLANS.some((p) => p.key === requested && p.priceMonthly === 0) ? requested : "starter";
-  });
-
-  // Keep the selection valid once the live plan list arrives by deriving the
-  // effective key during render instead of syncing state in an effect.
-  const effectivePlanKey = plans.some((p) => p.key === planKey)
-    ? planKey
-    : (plans.find((p) => p.priceMonthly === 0)?.key ?? plans.find((p) => p.isPopular)?.key ?? plans[0]?.key ?? planKey);
-  const effectivePlan = plans.find((p) => p.key === effectivePlanKey);
-  const paidPlanSelected = !!effectivePlan && effectivePlan.priceMonthly > 0;
 
   const orgName = useWatch({ control: form.control, name: "orgName" });
   const slug = useWatch({ control: form.control, name: "slug" });
@@ -128,18 +109,11 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
       form.setFocus("slug");
       return;
     }
-    setStep(2);
+    setStep(1);
   };
 
   const onSubmit = async (values: SignupValues) => {
     setStepError(null);
-    // Paid plans cannot be provisioned without verified payment (the API
-    // enforces this too); send the user back to pick the free plan instead
-    // of failing after a provisioning attempt.
-    if (paidPlanSelected) {
-      setStepError("Paid plans require payment before activation. Go back and choose the free Starter plan to create your workspace now.");
-      return;
-    }
     setSubmitting(true);
     const slug = values.slug.trim().toLowerCase();
     try {
@@ -149,9 +123,9 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
         name: values.name.trim(),
         email: values.email.trim().toLowerCase(),
         password: values.password,
-        planKey: effectivePlanKey,
-        industry: values.industry || undefined,
-        companySize: values.companySize || undefined,
+        // Self-serve signup always starts on the free plan; the plan question
+        // is deferred until the owner has seen the product (Billing).
+        planKey: SELF_SERVE_PLAN_KEY,
       });
       // Canonical onboarding: the workspace lives ONLY on its own
       // subdomain ({slug}.<base> / {slug}.localhost). Send the browser
@@ -173,11 +147,11 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
         if (err.status === 409 && err.code === "SLUG_TAKEN") {
           setSlugCheck({ state: "unavailable", message: err.message });
           setStepError(err.message);
-          setStep(1);
+          setStep(0);
         } else if (err.status === 422) {
           const issues = (err.details as { issues?: ValidationIssue[] } | undefined)?.issues;
           setStepError(issues?.length ? issues.map((i) => i.message).join(" ") : err.message);
-          if (issues?.some((i) => i.path === "slug" || i.path === "orgName")) setStep(1);
+          if (issues?.some((i) => i.path === "slug" || i.path === "orgName")) setStep(0);
         } else {
           // 429 rate limited, or anything unexpected.
           setStepError(err.message);
@@ -217,15 +191,6 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
           <CardContent className="p-5 sm:p-8">
             <Form {...form}>
               {step === 0 && (
-                <PlanStep
-                  plans={plans}
-                  effectivePlanKey={effectivePlanKey}
-                  onSelectPlan={setPlanKey}
-                  onContinue={() => setStep(1)}
-                />
-              )}
-
-              {step === 1 && (
                 <WorkspaceStep
                   form={form}
                   slug={slug}
@@ -233,21 +198,21 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
                   stepError={stepError}
                   submitting={submitting}
                   onSlugEdited={() => setSlugEdited(true)}
-                  onBack={() => setStep(0)}
+                  onBack={() => navigate("/")}
                   onContinue={goToAccount}
                 />
               )}
 
-              {step === 2 && (
+              {step === 1 && (
                 <AccountStep
                   form={form}
                   submitting={submitting}
-                  paidPlanSelected={paidPlanSelected}
                   stepError={stepError}
                   showPassword={showPassword}
                   setShowPassword={setShowPassword}
                   passwordStrong={passwordStrong}
-                  onBack={() => setStep(1)}
+                  requestedPlan={requestedPlan || undefined}
+                  onBack={() => setStep(0)}
                   onSubmit={onSubmit}
                 />
               )}

@@ -124,6 +124,17 @@ export function ShiftsTab() {
         <EmptyState
           title="No shifts configured"
           description="Create at least one shift — the default shift is used for check-in calculations."
+          action={canManage ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> Add shift
+            </Button>
+          ) : undefined}
         />
       ) : (
         <DataTable columns={columns} rows={shifts} loading={isLoading} error={isError} onRetry={handleRetry} rowKey={shiftRowKey} compact />

@@ -49,7 +49,7 @@ Targeted tests: 59 run / 0 failures (`AuthServiceImplTest` 30, `SessionServiceIm
 
 | # | Journey | Steps (actual / ideal) | Needless decisions | Re-entry | Dead ends | Verdict |
 |---|---|---|---|---|---|---|
-| 1 | Owner creates a workspace and starts | 8 / 5 | 2 (plan card, industry/size before value is shown) | 1 (slug re-typed after a collision) | 1 (empty dashboard, no next step) | **convoluted** |
+| 1 | Owner creates a workspace and starts | 8 / 5 | 2 (plan card, industry/size before value is shown) | 1 (slug re-typed after a collision) | 1 (empty dashboard, no next step) | **convoluted** → re-verified 5/5, see below |
 | 2 | Employee punches in, then applies for leave | 6 / 4 | 0 | 2 (dates re-entered in Leave; employee picked again if HR acts) | 1 (ESS is read-only for leave) | acceptable |
 | 3 | Manager clears the approvals queue | 4 / 2 | 1 (which of three queues) | 0 | 0 | acceptable |
 | 4 | HR adds a joiner with a login | 7 / 4 | 3 (employment type, create-login toggle, salary section) | 2 (name/email duplicated in the login section) | 0 | **convoluted** |
@@ -208,3 +208,42 @@ Journey 5 was re-walked against the component tree after the payroll cockpit cha
 Not re-verified with a live screenshot pass: the same login-automation blocker as the original run applies.
 Residual gap: employees with no salary structure never get a payslip, so the validation report cannot flag
 them (documented in `docs/modules/payroll.md`).
+## Re-verification (2026-12-18, issue #107)
+
+Code-grounded re-run of journey 1 after the first-run changes below. It is still **not** a live screenshot pass
+(the same environment blocker applies), so every claim is derived from the component tree.
+
+| # | Journey | Steps (actual / ideal) | Needless decisions | Re-entry | Dead ends | Verdict |
+|---|---|---|---|---|---|---|
+| 1 | Owner creates a workspace and starts | **5 / 5** | **0** (was 2) | **0** (was 1) | **0** (was 1) | **acceptable** (was convoluted) |
+
+Steps now:
+
+1. Open `/signup` from the pricing page or the login page.
+2. Name the workspace: organization name + auto-derived slug (availability shown inline).
+3. Create the owner account: full name, work email, password, confirm → submit.
+4. Sign in on the workspace's own login page (email verification is the same hand-off as before, with a working
+   verify/resend page).
+5. Land on the dashboard: the setup checklist and the empty-workspace card name the next action; the first
+   employee (or the first leave request) starts from there.
+
+What changed:
+
+- **Plan question removed from signup.** Self-serve signup can only provision the free Starter plan, so the plan
+  card was a decision with one real answer. It now lives in Billing after the workspace exists; a `?plan=` deep link
+  is explained on the account step instead of being silently ignored.
+- **Industry / company size moved out of signup.** Both are optional and editable under Settings → Organization, so
+  they are now asked after the product has shown something (the profile checklist row links there).
+- **Dashboard dead end closed.** `SetupChecklist` (dismissible, ticks from real counts) and `EmptyWorkspaceCard`
+  give a new tenant an explicit next step instead of a grid of zeros.
+- **Checklist follows the first-run order** (org units → shift/holiday calendar → leave types → employees →
+  salary structures → statutory rules) and every row links to its screen. Seeded defaults (department, location,
+  leave types, shift, holidays) tick their rows on day one, so the list shrinks to what the owner actually has to do.
+- **Salary structure revision is a two-step wizard** (Pay → Effective date + review), the same `FormWizard`
+  pattern as employee add, with the write only on the last step.
+- **First-run empty states now carry one primary action** in the checklist path: organization units, shifts,
+  holidays, leave types, salary structures and payroll runs.
+
+Still open / honest limits: the live screenshot pass is still blocked; email verification remains a separate
+hand-off step (not a dead end, but a step); payroll still needs a run before the first payslip exists, which the
+documented path reaches through the salary-structure and payroll-run empty states.

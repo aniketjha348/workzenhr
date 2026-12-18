@@ -6,6 +6,10 @@ this file summarizes intent while the releases record exactly what shipped.
 
 ## Unreleased
 
+- First-run setup for new tenants: two-step signup (plan and company profile
+  deferred to Billing / Settings), setup checklist extended to the
+  shift/holiday calendar and salary structures, a two-step salary revision
+  wizard, and primary actions on first-run empty states (#107)
 - Self-service forgot/reset password flow (tenant + platform console),
   single-use hashed tokens, session revocation on reset (#32)
 - My Account page: profile, sign-in security, per-user theme preference,

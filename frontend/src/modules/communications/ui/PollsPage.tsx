@@ -121,6 +121,13 @@ function PollsModule() {
                 ? "Create the first poll to take the pulse of your workspace."
                 : "When your HR team posts a poll, it will show up here."
             }
+            action={
+              canManage ? (
+                <Button size="sm" onClick={() => setDialogOpen(true)}>
+                  <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New poll
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           polls.map((p) => <PollCard key={p.id} poll={p} canManage={canManage} />)

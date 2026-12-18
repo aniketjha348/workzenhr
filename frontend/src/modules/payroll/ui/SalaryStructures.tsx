@@ -20,8 +20,8 @@ import { fmtDate, inr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { MutButton } from "@/components/shared/MutButton";
 import { FormDialog } from "@/components/shared/FormDialog";
+import { FormWizard, type FormWizardStep } from "@/components/shared/FormWizard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -174,6 +174,13 @@ export function StructuresTab() {
           compact
           emptyTitle="No salary structure on record"
           emptyDescription="Add the first revision — payroll skips employees without an effective structure."
+          emptyAction={
+            canProcess ? (
+              <Button size="sm" onClick={() => setDialogOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add first revision
+              </Button>
+            ) : undefined
+          }
         />
       )}
 
@@ -237,10 +244,14 @@ function StructureDialog({
   // Reset on open (guarded render-phase re-seed).
   const seedKey = open ? defaultEmployeeId || "new" : null;
   const [seeded, setSeeded] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const [stepError, setStepError] = useState<string | null>(null);
   // Dirty baseline for the discard guard: the form as seeded on open.
   const [baseline, setBaseline] = useState("");
   if (seedKey !== seeded) {
     setSeeded(seedKey);
+    setStep(0);
+    setStepError(null);
     if (seedKey !== null) {
       const next: StructureForm = {
         employeeId: defaultEmployeeId,
@@ -263,26 +274,61 @@ function StructureDialog({
   const ctcOk =
     form.ctcMonthly.trim() === "" ||
     (Number.isFinite(Number(form.ctcMonthly)) && Number(form.ctcMonthly) > 0);
-  const valid = !!form.employeeId && Number(form.basic) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(form.effectiveFrom) && ctcOk;
+  const effectiveOk = /^\d{4}-\d{2}-\d{2}$/.test(form.effectiveFrom);
+  const valid = !!form.employeeId && Number(form.basic) > 0 && effectiveOk && ctcOk;
 
-  return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={`New salary revision — ${defaultEmployeeLabel ?? "employee"}`}
-      description="Adds a new history row and updates the employee's monthly salary. Existing rows never change."
-      maxWidth="lg"
-      dirty={dirty}
-      submitting={loading}
-      onSubmit={() => {
-        if (valid) onSave(form);
-      }}
-    >
+  // Enter / implicit form submission follows the wizard: advance while the
+  // current step is valid, write only on the last step (employee-add pattern).
+  function submit() {
+    if (step === 0) {
+      if (Number(form.basic) > 0 && ctcOk) {
+        setStepError(null);
+        setStep(1);
+      } else {
+        setStepError(Number(form.basic) <= 0
+          ? "Enter the monthly basic pay to continue."
+          : "Monthly CTC must be a positive number when set.");
+      }
+      return;
+    }
+    if (valid) {
+      onSave(form);
+    } else {
+      setStepError(effectiveOk ? "Complete the revision details." : "Pick a valid effective date.");
+    }
+  }
+  const templateLabel =
+    (form.templateId && templates.find((t) => t.id === form.templateId)?.name) ||
+    "Tenant default / legacy 4-bucket";
+
+  // Two-step wizard (issue #107, same FormWizard pattern as the employee add):
+  // the numbers first, then when it applies + a review before the write.
+  const steps: FormWizardStep[] = [
+    {
+      id: "pay",
+      title: "Pay",
+      content: (
         <div className="space-y-4">
+          {stepError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {stepError}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="st-basic">Basic (monthly)</Label>
-              <Input id="st-basic" type="number" min={0} value={form.basic} onChange={(e) => setForm({ ...form, basic: e.target.value })} placeholder="45000" />
+              <Input
+                id="st-basic"
+                type="number"
+                min={0}
+                value={form.basic}
+                aria-invalid={stepError !== null && Number(form.basic) <= 0}
+                onChange={(e) => {
+                  setStepError(null);
+                  setForm({ ...form, basic: e.target.value });
+                }}
+                placeholder="45000"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="st-hra">HRA (monthly)</Label>
@@ -297,13 +343,23 @@ function StructureDialog({
               <Input id="st-variable" type="number" min={0} value={form.variable} onChange={(e) => setForm({ ...form, variable: e.target.value })} />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="st-effective">Effective from</Label>
-            <Input id="st-effective" type="date" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} />
-          </div>
           <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
             Total monthly cost: <span className="font-semibold tabular-nums">{inr(monthly)}</span>
           </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="st-ctc">Monthly CTC (optional)</Label>
+            <Input
+              id="st-ctc"
+              type="number"
+              min={0}
+              value={form.ctcMonthly}
+              onChange={(e) => {
+                setStepError(null);
+                setForm({ ...form, ctcMonthly: e.target.value });
+              }}
+              placeholder="Leave blank — uses Basic+HRA+Allowances+Variable"
+            />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="st-template">Salary template</Label>
             <Select
@@ -330,19 +386,95 @@ function StructureDialog({
               </p>
             )}
           </div>
+        </div>
+      ),
+    },
+    {
+      id: "effective",
+      title: "Effective date",
+      content: (
+        <div className="space-y-4">
+          {stepError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {stepError}
+            </p>
+          )}
           <div className="space-y-1.5">
-            <Label htmlFor="st-ctc">Monthly CTC (optional)</Label>
-            <Input id="st-ctc" type="number" min={0} value={form.ctcMonthly} onChange={(e) => setForm({ ...form, ctcMonthly: e.target.value })} placeholder="Leave blank — uses Basic+HRA+Allowances+Variable" />
+            <Label htmlFor="st-effective">Effective from</Label>
+            <Input
+              id="st-effective"
+              type="date"
+              value={form.effectiveFrom}
+              onChange={(e) => {
+                setStepError(null);
+                setForm({ ...form, effectiveFrom: e.target.value });
+              }}
+            />
+            <p className="text-xs text-muted-foreground">
+              Payroll uses this structure from the first run that starts on or after this date.
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="st-note">Note</Label>
             <Input id="st-note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. Annual increment 2027" />
           </div>
+          <dl className="space-y-1.5 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Employee</dt>
+              <dd className="font-medium">{defaultEmployeeLabel ?? "employee"}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Monthly total</dt>
+              <dd className="font-semibold tabular-nums">{inr(monthly)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Template</dt>
+              <dd className="text-right">{templateLabel}</dd>
+            </div>
+          </dl>
         </div>
-        <FormDialog.Footer>
-          <FormDialog.Cancel />
-          <FormDialog.Submit disabled={!valid}>Record revision</FormDialog.Submit>
-        </FormDialog.Footer>
+      ),
+    },
+  ];
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`New salary revision — ${defaultEmployeeLabel ?? "employee"}`}
+      description="Adds a new history row and updates the employee's monthly salary. Existing rows never change."
+      maxWidth="lg"
+      dirty={dirty}
+      submitting={loading}
+      onSubmit={submit}
+      footer={null}
+    >
+      <FormWizard
+        steps={steps}
+        current={step}
+        onStepChange={setStep}
+        validateStep={(index) => {
+          if (index === 0) {
+            if (Number(form.basic) <= 0) {
+              setStepError("Enter the monthly basic pay to continue.");
+              return false;
+            }
+            if (!ctcOk) {
+              setStepError("Monthly CTC must be a positive number when set.");
+              return false;
+            }
+            setStepError(null);
+            return true;
+          }
+          if (!effectiveOk) {
+            setStepError("Pick a valid effective date.");
+            return false;
+          }
+          setStepError(null);
+          return true;
+        }}
+        submitLabel="Record revision"
+      />
     </FormDialog>
   );
 }

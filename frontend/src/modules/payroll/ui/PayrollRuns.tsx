@@ -205,6 +205,13 @@ export function RunsTab() {
         compact
         emptyTitle="No payroll runs yet"
         emptyDescription={canProcess ? "Create the first run to generate payslips for a period." : "Runs appear once payroll processing starts."}
+        emptyAction={
+          canProcess ? (
+            <Button size="sm" onClick={() => setNewOpen(true)}>
+              <Plus className="mr-1.5 h-4 w-4" /> Create first run
+            </Button>
+          ) : undefined
+        }
       />
 
       <NewRunDialog open={effectiveNewOpen} onOpenChange={handleNewOpenChange} loading={create.isPending} onCreate={(m, y, lop, payGroupId, runType, manualSettlementLines) => create.mutate({ month: m, year: y, employeeLopDays: lop, payGroupId, runType, manualSettlementLines })} />

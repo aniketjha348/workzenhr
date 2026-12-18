@@ -56,29 +56,30 @@ Surface: apex host (`MarketingApp`, `/demo`, `/careers`, `/signup`). Personas: H
 **Type**: long
 **Topic**: public-site-and-signup
 **Persona**: Priya's HR ops lead, Ravi, asked to stand up a trial tenant for 40 employees before Monday.
-**Goal**: A working tenant with a slug, an owner login and a plan.
+**Goal**: A working tenant with a slug and an owner login, ready for the first employee.
 **Preconditions**: No account; apex host; knows the company's preferred subdomain.
-**Ideal path**: 5 — email/password, company, slug (auto-suggested), plan, submit. Everything else is derivable or defaulted.
+**Ideal path**: 5 — company + slug (auto-suggested), owner email/password, submit, sign in, dashboard checklist. Plan and company profile are deferred.
 **Alternate paths**: Signup reachable from hero CTA and login page link; both land on the same `/signup`.
 
 ### Steps
-1. Click "Start free trial" -> `/signup` with the create-account form.
-2. Enter full name, work email, password, confirm password -> client validation on strength/match.
-3. Enter company name -> subdomain slug auto-derived; the field shows "Checking availability…" then available/taken.
-4. Adjust the slug manually -> availability re-checked on blur.
-5. Pick a plan card -> selection highlights; industry + company size captured.
-6. Submit -> success screen with the workspace URL and a temporary password note.
-7. Follow the workspace link -> tenant login; sign in -> workspace opens on the forced Change Password screen (temp password gate).
-8. Set a new password -> workspace lands on Dashboard (or My Workspace for non-HR roles).
+1. Click "Start free trial" -> `/signup` (Workspace step).
+2. Enter company name -> subdomain slug auto-derived; the field shows "Checking availability…" then available/taken.
+3. Adjust the slug manually -> availability re-checked after the debounce.
+4. Continue -> owner account: full name, work email, password, confirm password -> client validation on strength/match.
+5. Submit -> workspace is provisioned on the free Starter plan; the browser is sent to the workspace's own login page.
+6. Sign in (and verify the email when prompted) -> Dashboard shows the setup checklist; seeded department, location, leave types, shift and holidays are already ticked.
+7. Pick the first remaining checklist row (e.g. "Add your team members") -> the empty state offers the primary action.
 
 ### Variations
-- Slug taken: inline error, the form keeps all other values.
-- Plan switched after slug entry: no re-validation of seats vs plan.
+- Slug taken: inline error, the form keeps all other values and returns to the Workspace step.
+- `?plan=<paid>` deep link from pricing: the account step explains that the paid plan needs a payment step and the workspace starts free; plan changes happen under Billing.
+- Industry / company size omitted: they are editable later under Settings → Organization (the profile checklist row links there).
 - Browser refresh before submit: form state is lost.
 
 ### Edge Cases
-- Slug with spaces/uppercase: normalized by the API; the field shows the normalized value only after blur.
-- Provisioning partially fails: error toast "Couldn't create your workspace"; no retry affordance beyond resubmitting the form.
+- Slug with spaces/uppercase: normalized by the API; the field shows the normalized value after the debounce.
+- Provisioning partially fails: the step error explains the failure; resubmitting the form retries.
+- No base domain (single-host sandbox): signup keeps the session in place and opens `/app` instead of the workspace login page.
 
 ---
 

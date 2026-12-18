@@ -94,6 +94,17 @@ export function HolidaysTab() {
         <EmptyState
           title={`No holidays in ${year}`}
           description="Add public, optional and company holidays — they are excluded from leave day counts and payroll working days."
+          action={canManageHolidays ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              <CalendarPlus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add holiday
+            </Button>
+          ) : undefined}
         />
       ) : (
         <div className="space-y-5">

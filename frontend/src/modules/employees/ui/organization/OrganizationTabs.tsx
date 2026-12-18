@@ -141,7 +141,15 @@ export function OrganizationTabs({
         ) : isLoading ? (
           <CardSkeletonGrid />
         ) : departments.length === 0 ? (
-          <EmptyState title="No departments yet" description="Departments structure your org chart, reports and approvals." />
+          <EmptyState
+            title="No departments yet"
+            description="Departments structure your org chart, reports and approvals."
+            action={canWrite ? (
+              <Button size="sm" onClick={onAddDepartment}>
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add department
+              </Button>
+            ) : undefined}
+          />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {departments.map((d) => (
@@ -193,6 +201,11 @@ export function OrganizationTabs({
           rowKey={designationRowKey}
           emptyTitle="No designations yet"
           emptyDescription="Designations define titles and levels across your organization."
+          emptyAction={canWrite ? (
+            <Button size="sm" onClick={onAddDesignation}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Add designation
+            </Button>
+          ) : undefined}
         />
       </TabsContent>
 
@@ -210,6 +223,11 @@ export function OrganizationTabs({
           rowKey={gradeRowKey}
           emptyTitle="No grades yet"
           emptyDescription="Grades and bands link to designations and define level ordering."
+          emptyAction={canWrite ? (
+            <Button size="sm" onClick={onAddGrade}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Add grade
+            </Button>
+          ) : undefined}
         />
       </TabsContent>
 
@@ -223,7 +241,15 @@ export function OrganizationTabs({
         {isLoading ? (
           <CardSkeletonGrid />
         ) : teams.length === 0 ? (
-          <EmptyState title="No teams yet" description="Teams group employees within a department under a lead." />
+          <EmptyState
+            title="No teams yet"
+            description="Teams group employees within a department under a lead."
+            action={canWrite ? (
+              <Button size="sm" onClick={onAddTeam}>
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add team
+              </Button>
+            ) : undefined}
+          />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {teams.map((t) => (
@@ -264,7 +290,15 @@ export function OrganizationTabs({
         {isLoading ? (
           <CardSkeletonGrid />
         ) : locations.length === 0 ? (
-          <EmptyState title="No locations yet" description="Office locations power attendance and org profiles." />
+          <EmptyState
+            title="No locations yet"
+            description="Office locations power attendance and org profiles."
+            action={canWrite ? (
+              <Button size="sm" onClick={onAddLocation}>
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add location
+              </Button>
+            ) : undefined}
+          />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {locations.map((l) => (

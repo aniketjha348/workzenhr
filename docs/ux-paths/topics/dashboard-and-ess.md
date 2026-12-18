@@ -23,7 +23,7 @@ Surface: `/app/dashboard` (`DashboardPage`), `/app/ess` (`EssPage`), notificatio
 - Manager without payroll permission: "Run payroll" tile is absent (permission-gated).
 
 ### Edge Cases
-- Zero employees: KPI tiles show zeros and charts show empty states rather than an onboarding prompt.
+- Zero employees: the setup checklist plus the empty-workspace card (add employee / import CSV / set up organization) replaces the zero-KPI grid, so a new tenant gets a next step instead of a wall of zeros.
 - A section's query fails: cards render their own empty state; nothing indicates partial failure.
 
 ---

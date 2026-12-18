@@ -28,11 +28,12 @@ class OnboardingServiceImplTest {
         OnboardingChecklistDto dto = service.getOnboardingChecklist(
                 new OnboardingContext("tenant-1", "IT Services", "We build HR software", "OWNER"));
 
-        assertEquals(6, dto.total());
+        assertEquals(8, dto.total());
         assertEquals(1, dto.done());
         assertTrue(item(dto, "profile").done());
         // Cross-module count items deferred as unknown (null), not faked false.
-        for (String key : List.of("departments", "employees", "leaveTypes", "payrollRule", "locations")) {
+        for (String key : List.of("departments", "locations", "shiftsAndHolidays", "leaveTypes",
+                "employees", "salaryStructures", "payrollRule")) {
             assertNull(item(dto, key).done(), key);
         }
     }
@@ -44,7 +45,7 @@ class OnboardingServiceImplTest {
 
         assertEquals(Boolean.FALSE, item(dto, "profile").done());
         assertEquals(0, dto.done());
-        assertEquals(6, dto.total());
+        assertEquals(8, dto.total());
     }
 
     @Test
@@ -52,7 +53,7 @@ class OnboardingServiceImplTest {
         OnboardingServiceImpl withCounts = new OnboardingServiceImpl();
         withCounts.setCountsReader(tenantId -> {
             assertEquals("tenant-1", tenantId);
-            return new OnboardingCountsReader.SetupCounts(2, 10, 3, 0, 1);
+            return new OnboardingCountsReader.SetupCounts(2, 10, 3, 0, 1, 1, 1, 0);
         });
 
         OnboardingChecklistDto dto = withCounts.getOnboardingChecklist(
@@ -64,8 +65,22 @@ class OnboardingServiceImplTest {
         assertEquals(Boolean.TRUE, item(dto, "leaveTypes").done());
         assertEquals(Boolean.FALSE, item(dto, "payrollRule").done());
         assertEquals(Boolean.TRUE, item(dto, "locations").done());
-        assertEquals(5, dto.done());
-        assertEquals(6, dto.total());
+        assertEquals(Boolean.TRUE, item(dto, "shiftsAndHolidays").done());
+        assertEquals(Boolean.FALSE, item(dto, "salaryStructures").done());
+        assertEquals(6, dto.done());
+        assertEquals(8, dto.total());
+    }
+
+    @Test
+    void shiftAndHolidayItemNeedsBothShiftAndHoliday() {
+        OnboardingServiceImpl withCounts = new OnboardingServiceImpl();
+        // A shift without a holiday calendar is not a usable attendance setup.
+        withCounts.setCountsReader(tenantId -> new OnboardingCountsReader.SetupCounts(0, 0, 0, 0, 0, 1, 0, 0));
+
+        OnboardingChecklistDto dto = withCounts.getOnboardingChecklist(
+                new OnboardingContext("tenant-1", null, null, "OWNER"));
+
+        assertEquals(Boolean.FALSE, item(dto, "shiftsAndHolidays").done());
     }
 
     @Test

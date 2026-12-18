@@ -264,6 +264,13 @@ export function TemplatesTab() {
             ? "Create the first template — or leave payslips as the legacy Basic + HRA + Allowances + Variable breakdown."
             : "Salary templates appear once payroll processing creates them."
         }
+        emptyAction={
+          canProcess ? (
+            <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+              <Plus className="mr-1.5 h-4 w-4" /> New template
+            </Button>
+          ) : undefined
+        }
       />
 
       <TemplateDialog

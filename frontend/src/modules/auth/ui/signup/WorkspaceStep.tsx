@@ -8,8 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { COMPANY_SIZES, INDUSTRIES, type SignupValues, type SlugCheck } from "./signup-schema";
+import type { SignupValues, SlugCheck } from "./signup-schema";
 
 // Same inlined deployment domain the router uses; the example fallback only
 // shows in dev when the variable is unset.
@@ -123,60 +122,9 @@ export function WorkspaceStep({
           )}
         />
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="industry"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Industry <span className="font-normal text-muted-foreground">(Optional)</span>
-                </FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="h-10 w-full">
-                      <SelectValue placeholder="Select industry" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {INDUSTRIES.map((industry) => (
-                      <SelectItem key={industry} value={industry}>
-                        {industry}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="companySize"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Company size <span className="font-normal text-muted-foreground">(Optional)</span>
-                </FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="h-10 w-full">
-                      <SelectValue placeholder="Select headcount" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {COMPANY_SIZES.map((size) => (
-                      <SelectItem key={size.value} value={size.value}>
-                        {size.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Industry and company size are optional — you can add them later under Settings → Organization.
+        </p>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t pt-5">
