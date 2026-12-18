@@ -21,6 +21,12 @@ deploy/
 | Production | AWS ECS (`workzenhr-web`, `workzenhr-core`) behind ALB + ACM, ap-south-1 | live task definitions in AWS |
 | Local / staging | docker compose behind Caddy on :80 | `infra/docker/` (copy `.env.example` to `.env`) |
 
+Local compose also runs **Mailpit** (SMTP :1025, inbox UI http://127.0.0.1:8025)
+and points the backend's mail settings at it by default, so signup/login
+verification and password-reset emails are readable locally without an
+external SMTP account. To send real email, override the `WORKZENHR_MAIL_*`
+variables with your relay's host/port/credentials (see `.env.example`).
+
 ## How deploys work
 
 1. **CI/CD (preferred):** push to `main` triggers `.github/workflows/ci.yml`;
