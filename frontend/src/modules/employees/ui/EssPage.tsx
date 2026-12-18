@@ -156,7 +156,7 @@ export default function EssPage() {
                   <Link
                     key={action.id}
                     to={action.to}
-                    className="flex min-h-20 flex-col items-start justify-between gap-2 rounded-lg border bg-card p-3 text-left shadow-xs outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-22"
+                    className="flex min-h-24 flex-col items-start justify-between gap-3 rounded-lg border bg-card p-3.5 text-left shadow-xs outline-none transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-accent/60 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none"
                   >
                     <span className="rounded-md bg-primary/10 p-1.5 text-primary">
                       <action.icon className="h-4 w-4" aria-hidden="true" />

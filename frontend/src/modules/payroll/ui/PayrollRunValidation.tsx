@@ -45,7 +45,7 @@ function normalizeIssues(
       issue.employeeId?.trim() ||
       "Run-level";
     return {
-      key: `${employeeLabel}-${issue.payslipId ?? i}`,
+      key: `${issue.employeeId ?? "run"}-${issue.payslipId ?? "none"}-${issue.code ?? "issue"}-${i}`,
       employeeLabel,
       severity: (issue.severity?.trim() || fallbackSeverity).toUpperCase(),
       message: issue.message?.trim() || issue.code?.trim() || "Validation issue",
@@ -106,9 +106,9 @@ export function RunValidationPanel({
   }, [refetch]);
 
   return (
-    <Card className="shadow-xs">
+    <Card className="overflow-hidden rounded-2xl shadow-xs">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <ClipboardCheck className="h-4 w-4 text-primary" />
           Validation report
           {open && !isLoading && !isError && issues.length > 0 && (
@@ -148,11 +148,11 @@ export function RunValidationPanel({
                     <AlertTriangle className="h-3.5 w-3.5" />
                     {employeeLabel}
                   </p>
-                  <ul className="mt-1.5 divide-y rounded-lg border">
+                  <ul className="mt-2 divide-y rounded-lg border bg-card">
                     {employeeIssues.map((issue) => (
-                      <li key={issue.key} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                      <li key={issue.key} className="flex flex-wrap items-start gap-2.5 px-3 py-3 text-sm">
                         {severityBadge(issue.severity)}
-                        <span className="min-w-0 flex-1">{issue.message}</span>
+                        <span className="min-w-0 flex-1 leading-5">{issue.message}</span>
                         {issue.code && <span className="text-xs text-muted-foreground">{issue.code}</span>}
                       </li>
                     ))}

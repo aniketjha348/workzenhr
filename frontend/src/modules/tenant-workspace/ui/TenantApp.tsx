@@ -156,7 +156,7 @@ export default function TenantApp() {
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[72px]" : "w-[256px]"
+          collapsed ? "w-16" : "w-[220px]"
         )}
       >
         <SidebarContent nav={nav} collapsed={collapsed} path={effectivePath} onToggle={toggleSidebar} />
@@ -241,7 +241,7 @@ export default function TenantApp() {
             </span>
           </footer>
         </div>
-        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
+        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SidebarContent nav={nav} collapsed={false} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
