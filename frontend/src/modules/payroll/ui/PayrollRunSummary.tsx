@@ -25,7 +25,7 @@ export const REVERSED_STEP = { key: "REVERSED", label: "Reversed", icon: RotateC
 export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: PayrollRunDTO; stepIndex: number; payGroupName?: string | null }) {
   return (
     <>
-      <div className="rounded-lg border bg-card p-5 shadow-xs">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{periodLabel(run.periodMonth, run.periodYear)} payroll</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -44,7 +44,7 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
         </p>
 
         {/* Stepper */}
-        <div className="mt-5 flex items-center" aria-label="Payroll run progress">
+        <div className="mt-5 overflow-x-auto pb-1" aria-label="Payroll run progress"><div className="flex min-w-[560px] items-center">
           {STEPS.map((step, i) => {
             const done = i <= stepIndex;
             return (
@@ -64,10 +64,10 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
               </div>
             );
           })}
-        </div>
+        </div></div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Gross" value={inr(run.totalGross)} hint="Total earnings" />
         <StatCard label="Deductions" value={inr(run.totalDeductions)} hint="PF, ESI, TDS, PT" />
         <StatCard label="Net" value={inr(run.totalNet)} hint="Take-home total" />
