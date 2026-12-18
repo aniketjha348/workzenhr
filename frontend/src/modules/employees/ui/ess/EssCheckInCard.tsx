@@ -88,7 +88,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
   }
 
   return (
-    <Card className="h-full">
+    <Card className="h-full rounded-2xl border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <div>
           <CardTitle as="h2" className="text-sm font-semibold">Today at work</CardTitle>
