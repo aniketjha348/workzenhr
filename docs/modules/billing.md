@@ -175,6 +175,13 @@ can be reused by client-safe callers, exactly as the TS core is.
   `renewSubscription` and payment retry calls, while real renewals now go
   through the verified order/confirm/webhook path above. Never mark payments
   PAID without gateway confirmation. This also guards dashboard revenue sums.
+- **Console UI recovery (BILL-01):** the platform billing console's Renew
+  action and a failed invoice's "Retry renewal" both create a fresh
+  server-priced order and surface the PENDING invoice; Razorpay checkout is
+  not embedded because the strict nonce-based CSP (`script-src 'self' ...
+  'strict-dynamic'`, `connect-src 'self'`) forbids third-party scripts.
+  The payment happens in the gateway and the webhook settles it; embedding
+  checkout is a product/CSP decision, not silently weakened here.
 - **Credentials/secrets**: `RAZORPAY_KEY_ID` (public), `RAZORPAY_KEY_SECRET`,
   `RAZORPAY_WEBHOOK_SECRET` come from the environment only. The Java impl
   must use constant-time compares for HMAC hex (TS `timingSafeEqual`) and
