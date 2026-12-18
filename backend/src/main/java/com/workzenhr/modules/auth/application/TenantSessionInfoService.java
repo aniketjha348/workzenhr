@@ -5,9 +5,12 @@ import com.workzenhr.platform.tenant.PlatformSettingsPort;
 import com.workzenhr.platform.tenant.TenantDirectoryEntry;
 import com.workzenhr.platform.tenant.TenantDirectoryPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import com.workzenhr.platform.tenant.TenantFeatureOverridePort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +37,7 @@ public class TenantSessionInfoService {
     private final TenantDirectoryPort tenantDirectoryPort;
     private final TenantEntitlementPort tenantEntitlementPort;
     private final PlatformSettingsPort platformSettingsPort;
+    private TenantFeatureOverridePort tenantFeatureOverridePort; // optional (tests/embedding)
 
     public TenantSessionInfoService(TenantDirectoryPort tenantDirectoryPort,
                                     TenantEntitlementPort tenantEntitlementPort,
@@ -41,6 +45,12 @@ public class TenantSessionInfoService {
         this.tenantDirectoryPort = tenantDirectoryPort;
         this.tenantEntitlementPort = tenantEntitlementPort;
         this.platformSettingsPort = platformSettingsPort;
+    }
+
+    /** SEC-02 per-tenant feature overrides; absent = only global switches apply. */
+    @Autowired(required = false)
+    public void setTenantFeatureOverridePort(TenantFeatureOverridePort tenantFeatureOverridePort) {
+        this.tenantFeatureOverridePort = tenantFeatureOverridePort;
     }
 
     /**
@@ -106,7 +116,22 @@ public class TenantSessionInfoService {
                         : tenantEntitlementPort.findByTenantId(tenantId);
         Optional<PlatformSettingsData> settings = platformSettingsPort.currentSettings();
 
-        Map<String, Boolean> features = settings.map(PlatformSettingsData::features).orElse(Map.of());
+        Map<String, Boolean> features = new LinkedHashMap<>();
+        settings.map(PlatformSettingsData::features).filter(java.util.Objects::nonNull)
+                .ifPresent(features::putAll);
+        // Per-tenant overrides narrow the global switches (never widen): the
+        // frontend navigation filters on this same map.
+        if (tenantFeatureOverridePort != null && tenantId != null && !tenantId.isBlank()) {
+            try {
+                tenantFeatureOverridePort.overrides(tenantId).forEach((key, value) ->
+                        features.put(key,
+                                Boolean.TRUE.equals(features.getOrDefault(key, true))
+                                        && Boolean.TRUE.equals(value)));
+            } catch (RuntimeException ignored) {
+                // Session projection stays fail-open: the API boundary still
+                // enforces the override on every request.
+            }
+        }
         MaintenanceInfo maintenance = settings
                 .filter(data -> Boolean.TRUE.equals(data.maintenanceEnabled()))
                 .map(data -> new MaintenanceInfo(true, data.maintenanceMessage()))

@@ -496,4 +496,80 @@ public class TenantServiceImpl implements TenantService {
         return tenantRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404, "Tenant not found."));
     }
+
+    // ------------------------------------------------------------------
+    // Per-tenant feature overrides (SEC-02, V54)
+    // ------------------------------------------------------------------
+
+    /** Bounded override map: enough for the catalog, small enough to stay sane in one column. */
+    private static final int MAX_FEATURE_OVERRIDES = 50;
+
+    /** Feature-flag key shape (module catalog flags are lower-case snake keys). */
+    private static final java.util.regex.Pattern FEATURE_KEY_PATTERN =
+            java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{0,63}$");
+
+    @Override
+    @Transactional(readOnly = true)
+    public TenantFeatureOverridesDto getTenantFeatureOverrides(String id) {
+        Tenant tenant = findTenantOrThrow(id);
+        return new TenantFeatureOverridesDto(
+                TenantFeatureOverridesJson.parse(tenant.getFeatureOverrides()));
+    }
+
+    @Override
+    @Transactional
+    public TenantFeatureOverridesDto updateTenantFeatureOverrides(
+            PlatformActorContextDto actor, String id, UpdateTenantFeatureOverridesRequestDto body, String ip) {
+        Tenant tenant = findTenantOrThrow(id);
+        if (TenantServiceSupport.isDeleted(tenant)) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "A deleted workspace cannot be edited. Restore it first.");
+        }
+        Map<String, Boolean> requested = validateFeatureOverrides(body == null ? null : body.features());
+        String stored = TenantFeatureOverridesJson.write(requested);
+        tenant.setFeatureOverrides(stored);
+        tenant.setUpdatedAt(Instant.now());
+        Tenant saved = tenantRepository.save(tenant);
+        String summary = requested.isEmpty()
+                ? "cleared"
+                : requested.entrySet().stream()
+                        .map(entry -> entry.getKey() + "=" + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining(", "));
+        PlatformAuditLogs.write(platformAuditLogRepository, actor,
+                "tenant.feature_overrides.updated", "TENANT", id,
+                "Module feature overrides for workspace \"" + saved.getName() + "\" ("
+                        + saved.getSlug() + ") updated: " + summary + ".",
+                PlatformAuditLogs.metadata(Map.of("features", summary)), ip);
+        return new TenantFeatureOverridesDto(
+                TenantFeatureOverridesJson.parse(saved.getFeatureOverrides()));
+    }
+
+    /**
+     * Validates the requested override map: known-shape keys, explicit boolean
+     * values, bounded size. Returns a normalized (sorted, trimmed) copy; null
+     * or empty clears the overrides.
+     */
+    private static Map<String, Boolean> validateFeatureOverrides(Map<String, Boolean> features) {
+        if (features == null || features.isEmpty()) {
+            return Map.of();
+        }
+        if (features.size() > MAX_FEATURE_OVERRIDES) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "At most " + MAX_FEATURE_OVERRIDES + " feature overrides are allowed.");
+        }
+        Map<String, Boolean> clean = new java.util.TreeMap<>();
+        features.forEach((key, value) -> {
+            String normalized = key == null ? null : key.trim();
+            if (normalized == null || !FEATURE_KEY_PATTERN.matcher(normalized).matches()) {
+                throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                        "Invalid feature flag key: " + key);
+            }
+            if (value == null) {
+                throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                        "Feature override values must be true or false.");
+            }
+            clean.put(normalized, value);
+        });
+        return Map.copyOf(clean);
+    }
 }

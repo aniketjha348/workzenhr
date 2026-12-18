@@ -80,6 +80,8 @@ All under `/api/v1/platform/...` except the public intake. Minimum platform role
 | `POST /api/v1/platform/tenants/{id}/delete` | `deleteTenant` | `TenantService.deleteTenant` | SUPER_ADMIN | `{tenant}` (soft-delete + revoke sessions) |
 | `POST /api/v1/platform/tenants/{id}/restore` | `restoreTenant` | `TenantService.restoreTenant` | SUPER_ADMIN | `{tenant}` |
 | `POST /api/v1/platform/tenants/{id}/reset-admin` | `resetTenantAdmin` | `TenantService.resetTenantAdmin` | OPERATIONS+ (OWNER users: SUPER_ADMIN only, in service) | `{tempPassword}` |
+| `GET /api/v1/platform/tenants/{id}/feature-overrides` | (SEC-02 addition) | `TenantService.getTenantFeatureOverrides` | SUPPORT+ | `{features}` (per-tenant module overrides) |
+| `PATCH /api/v1/platform/tenants/{id}/feature-overrides` | (SEC-02 addition) | `TenantService.updateTenantFeatureOverrides` | OPERATIONS+ | `{features}` (replaces overrides, audited; narrow-only on top of global switches) |
 | `GET /api/v1/platform/users` | `PlatformUserController.listPlatformUsers` | `PlatformUserService.listPlatformUsers` | SUPER_ADMIN | `ListResponseDto<PlatformUserDto>` (un-paged in TS: page/pageSize = row count) |
 | `POST /api/v1/platform/users` | `createPlatformUser` | `PlatformUserService.createPlatformUser` | SUPER_ADMIN | `{user, tempPassword}` (invite; role OPERATIONS\|SUPPORT) |
 | `PATCH /api/v1/platform/users/{id}` | `updatePlatformUser` | `PlatformUserService.updatePlatformUser` | SUPER_ADMIN | `{user}` (self-lockout + last-super-admin guards in service) |

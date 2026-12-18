@@ -13,6 +13,7 @@ import com.workzenhr.platform.tenant.PlatformSettingsData;
 import com.workzenhr.platform.tenant.PlatformSettingsPort;
 import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import com.workzenhr.platform.tenant.TenantFeatureOverridePort;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -29,19 +30,23 @@ class TenantApiEntitlementPortAdapterTest {
 
     private TenantEntitlementPort entitlements;
     private PlatformSettingsPort platformSettings;
+    private TenantFeatureOverridePort featureOverrides;
     private TenantApiEntitlementPortAdapter adapter;
 
     @BeforeEach
     void setUp() {
         entitlements = mock(TenantEntitlementPort.class);
         platformSettings = mock(PlatformSettingsPort.class);
+        featureOverrides = mock(TenantFeatureOverridePort.class);
         adapter = new TenantApiEntitlementPortAdapter(
                 entitlements,
                 new ModuleCatalogServiceImpl(),
                 new SubscriptionPolicyServiceImpl(),
                 platformSettings,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+        adapter.setTenantFeatureOverridePort(featureOverrides);
         when(platformSettings.currentSettings()).thenReturn(Optional.empty());
+        when(featureOverrides.overrides(TENANT)).thenReturn(Map.of());
     }
 
     private static TenantEntitlementPort.Entitlement entitlement(
@@ -285,6 +290,66 @@ class TenantApiEntitlementPortAdapterTest {
 
         assertThatThrownBy(() -> adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"))
                 .isSameAs(failure);
+        assertThatThrownBy(() -> adapter.denialForModule(TENANT, "documents"))
+                .isSameAs(failure);
+    }
+
+    // ------------------------------------- per-tenant feature overrides (SEC-02)
+
+    @Test
+    void tenantFeatureOverrideDisablesModuleEvenWhenGlobalSwitchIsOn() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance"));
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(Map.of("attendance", true), false, null)));
+        when(featureOverrides.overrides(TENANT)).thenReturn(Map.of("attendance", false));
+
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"),
+                "FEATURE_DISABLED");
+        assertDenialCode(adapter.denialForModule(TENANT, "attendance"), "FEATURE_DISABLED");
+    }
+
+    @Test
+    void tenantFeatureOverrideCannotReEnablePlatformDisabledModule() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(Map.of("documents", false), false, null)));
+        when(featureOverrides.overrides(TENANT)).thenReturn(Map.of("documents", true));
+
+        assertDenialCode(adapter.denialForModule(TENANT, "documents"), "FEATURE_DISABLED");
+    }
+
+    @Test
+    void tenantFeatureOverrideTrueAllowsModuleWhenGlobalSwitchIsAbsent() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        when(featureOverrides.overrides(TENANT)).thenReturn(Map.of("documents", true));
+
+        assertThat(adapter.denialForModule(TENANT, "documents")).isEmpty();
+    }
+
+    @Test
+    void tenantFeatureOverrideForAnotherFlagDoesNotAffectModule() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        when(featureOverrides.overrides(TENANT)).thenReturn(Map.of("attendance", false));
+
+        assertThat(adapter.denialForModule(TENANT, "documents")).isEmpty();
+    }
+
+    @Test
+    void tenantFeatureOverrideLookupFailurePropagatesForFailClosedBoundary() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        IllegalStateException failure = new IllegalStateException("tenant override store unavailable");
+        when(featureOverrides.overrides(TENANT)).thenThrow(failure);
+
         assertThatThrownBy(() -> adapter.denialForModule(TENANT, "documents"))
                 .isSameAs(failure);
     }

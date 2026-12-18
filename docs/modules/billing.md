@@ -128,9 +128,15 @@ can be reused by client-safe callers, exactly as the TS core is.
   global platform feature switches), and cross-module services call
   `denialForModule(tenantId, moduleKey)` for embedded feature-gated sections.
   `TenantApiRouteEntitlementInventoryTest` pins every tenant route prefix to a
-  catalog module or explicit cross-module exception. Per-tenant feature flags
-  are not implemented yet; only global platform feature switches map to module
-  feature flags (`features.<flag> = false` denies).
+  catalog module or explicit cross-module exception. Per-tenant feature
+  overrides (`tenant.feature_overrides`, V54) are enforced in the same
+  adapter: they only narrow the global switches (a tenant override can never
+  re-enable a platform-disabled module) and are exposed to the frontend
+  through the merged session feature map. Maintenance mode is enforced at the
+  boundary too (`ServerIdentityBoundaryFilter`: 503 `MAINTENANCE_MODE` for
+  tenant APIs except `*` holders; platform/auth APIs stay reachable; an
+  unavailable settings source fails closed with
+  `MAINTENANCE_CHECK_UNAVAILABLE`).
 
 ## Risks / decision notes (Razorpay)
 

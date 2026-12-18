@@ -382,4 +382,93 @@ class TenantServiceImplTest {
         verify(passwordHasher, never()).hash(any(String.class));
     }
 
+    // ------------------------------------------- feature overrides (SEC-02)
+
+    @Test
+    void updateFeatureOverridesPersistsSortedJsonAndAudits() {
+        stubSave();
+        Tenant tenant = tenant("t-1", "ACTIVE");
+        when(tenantRepository.findById("t-1")).thenReturn(Optional.of(tenant));
+
+        TenantFeatureOverridesDto result = service.updateTenantFeatureOverrides(
+                OPERATOR, "t-1",
+                new UpdateTenantFeatureOverridesRequestDto(Map.of("payroll", false, "attendance", true)),
+                "203.0.113.7");
+
+        assertEquals(Map.of("attendance", true, "payroll", false), result.features());
+        assertEquals("{\"attendance\":true,\"payroll\":false}", tenant.getFeatureOverrides());
+        verify(tenantRepository).save(tenant);
+        verify(auditRepository).save(any());
+    }
+
+    @Test
+    void updateFeatureOverridesEmptyMapClearsStoredOverrides() {
+        stubSave();
+        Tenant tenant = tenant("t-1", "ACTIVE");
+        tenant.setFeatureOverrides("{\"attendance\":false}");
+        when(tenantRepository.findById("t-1")).thenReturn(Optional.of(tenant));
+
+        TenantFeatureOverridesDto result = service.updateTenantFeatureOverrides(
+                OPERATOR, "t-1", new UpdateTenantFeatureOverridesRequestDto(Map.of()), "ip");
+
+        assertEquals(Map.of(), result.features());
+        org.junit.jupiter.api.Assertions.assertNull(tenant.getFeatureOverrides());
+    }
+
+    @Test
+    void updateFeatureOverridesRejectsInvalidKeysNullValuesAndOversizeMaps() {
+        Tenant tenant = tenant("t-1", "ACTIVE");
+        when(tenantRepository.findById("t-1")).thenReturn(Optional.of(tenant));
+
+        BusinessException badKey = assertThrows(BusinessException.class, () ->
+                service.updateTenantFeatureOverrides(OPERATOR, "t-1",
+                        new UpdateTenantFeatureOverridesRequestDto(Map.of("Bad Key", true)), "ip"));
+        assertEquals(400, badKey.status());
+        assertEquals("VALIDATION_FAILED", badKey.errorCode());
+
+        Map<String, Boolean> nullValue = new java.util.LinkedHashMap<>();
+        nullValue.put("attendance", null);
+        BusinessException nullEntry = assertThrows(BusinessException.class, () ->
+                service.updateTenantFeatureOverrides(OPERATOR, "t-1",
+                        new UpdateTenantFeatureOverridesRequestDto(nullValue), "ip"));
+        assertEquals(400, nullEntry.status());
+
+        Map<String, Boolean> tooMany = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < 51; i++) {
+            tooMany.put("flag_" + i, true);
+        }
+        BusinessException oversize = assertThrows(BusinessException.class, () ->
+                service.updateTenantFeatureOverrides(OPERATOR, "t-1",
+                        new UpdateTenantFeatureOverridesRequestDto(tooMany), "ip"));
+        assertEquals(400, oversize.status());
+
+        verify(tenantRepository, never()).save(any());
+    }
+
+    @Test
+    void updateFeatureOverridesRejectsDeletedTenant() {
+        Tenant tenant = tenant("t-1", "DELETED");
+        when(tenantRepository.findById("t-1")).thenReturn(Optional.of(tenant));
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                service.updateTenantFeatureOverrides(OPERATOR, "t-1",
+                        new UpdateTenantFeatureOverridesRequestDto(Map.of("attendance", false)), "ip"));
+
+        assertEquals(409, ex.status());
+        verify(tenantRepository, never()).save(any());
+    }
+
+    @Test
+    void getFeatureOverridesParsesStoredJsonAnd404sUnknownTenant() {
+        Tenant tenant = tenant("t-1", "ACTIVE");
+        tenant.setFeatureOverrides("{\"documents\":false}");
+        when(tenantRepository.findById("t-1")).thenReturn(Optional.of(tenant));
+        when(tenantRepository.findById("missing")).thenReturn(Optional.empty());
+
+        assertEquals(Map.of("documents", false),
+                service.getTenantFeatureOverrides("t-1").features());
+        assertEquals(404, assertThrows(BusinessException.class,
+                () -> service.getTenantFeatureOverrides("missing")).status());
+    }
+
 }

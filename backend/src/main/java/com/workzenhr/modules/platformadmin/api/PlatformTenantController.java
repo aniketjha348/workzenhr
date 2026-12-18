@@ -7,10 +7,12 @@ import com.workzenhr.modules.platformadmin.application.ListResponseDto;
 import com.workzenhr.modules.platformadmin.application.ResetTenantAdminRequestDto;
 import com.workzenhr.modules.platformadmin.application.TenantDetailDto;
 import com.workzenhr.modules.platformadmin.application.TenantDto;
+import com.workzenhr.modules.platformadmin.application.TenantFeatureOverridesDto;
 import com.workzenhr.modules.platformadmin.application.TenantListQueryDto;
 import com.workzenhr.modules.platformadmin.application.TenantResponseDto;
 import com.workzenhr.modules.platformadmin.application.TempPasswordDto;
 import com.workzenhr.modules.platformadmin.application.TenantService;
+import com.workzenhr.modules.platformadmin.application.UpdateTenantFeatureOverridesRequestDto;
 import com.workzenhr.modules.platformadmin.application.UpdateTenantRequestDto;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -126,6 +128,24 @@ public class PlatformTenantController {
             @PathVariable String id,
             @Valid @RequestBody ResetTenantAdminRequestDto body) {
         return ApiResponse.ok(tenantService.resetTenantAdmin(
+                PlatformActorResolver.requirePlatformUser(PlatformActorResolver.OPERATIONS), id, body,
+                PlatformActorResolver.clientIp(request)));
+    }
+
+    /** GET /{id}/feature-overrides - per-tenant module feature overrides (SEC-02). */
+    @GetMapping("/{id}/feature-overrides")
+    public ApiResponse<TenantFeatureOverridesDto> getTenantFeatureOverrides(@PathVariable String id) {
+        PlatformActorResolver.requirePlatformUser(PlatformActorResolver.SUPPORT);
+        return ApiResponse.ok(tenantService.getTenantFeatureOverrides(id));
+    }
+
+    /** PATCH /{id}/feature-overrides - replaces the overrides (narrow-only, audited). */
+    @PatchMapping("/{id}/feature-overrides")
+    public ApiResponse<TenantFeatureOverridesDto> updateTenantFeatureOverrides(
+            HttpServletRequest request,
+            @PathVariable String id,
+            @RequestBody UpdateTenantFeatureOverridesRequestDto body) {
+        return ApiResponse.ok(tenantService.updateTenantFeatureOverrides(
                 PlatformActorResolver.requirePlatformUser(PlatformActorResolver.OPERATIONS), id, body,
                 PlatformActorResolver.clientIp(request)));
     }
