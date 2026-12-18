@@ -1,13 +1,12 @@
 "use client";
 
-// Platform billing — payment KPIs, invoice directory with retry for failed
-// charges (console driver only; production retries refuse until a verified
-// gateway path exists), and a printable invoice view per payment.
+// Platform billing — payment KPIs, invoice directory with renewal recovery
+// for failed charges (a fresh server-priced order; the backend settles only
+// after gateway confirmation), and a printable invoice view per payment.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
-import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { navigate, useRoute } from "@/components/layout/router.client";
@@ -19,13 +18,13 @@ import type { Column } from "@/components/shared/DataTable";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
-import { MutButton } from "@/components/shared/MutButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InvoiceDialog, periodLabel } from "./InvoiceDialog";
+import { useCreateRenewalOrder } from "./renewal";
 
 const PAGE_SIZE = 15;
 
@@ -43,7 +42,6 @@ function paymentRowKey(p: PaymentDTO) {
 }
 
 export default function BillingPage() {
-  const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState("");
   // Pattern A (deferred server search): the settled/deferred value drives
   // the query; the page reset below fires once per settled change (employees.tsx
@@ -88,16 +86,19 @@ export default function BillingPage() {
     queryFn: () => api.get<ListResponse<PaymentDTO>>("/api/v1/platform/payments?pageSize=100"),
   });
 
-  const retryMutation = useMutation({
-    mutationFn: (id: string) => api.post<{ payment: PaymentDTO }>(`/api/v1/platform/payments/${id}/retry`),
-    onSuccess: (res) => {
-      toast.success(`Invoice ${res.payment.invoiceNumber} retried — now ${res.payment.status}.`);
-      queryClient.invalidateQueries({ queryKey: ["platform", "payments"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const createRenewal = useCreateRenewalOrder();
+  const createRenewalMutate = createRenewal.mutate;
 
-  const retryingId = retryMutation.isPending ? retryMutation.variables : null;
+  // Recovery for a failed charge = a fresh server-priced renewal order for the
+  // invoice's subscription (resolved in the invoice dialog, the only place the
+  // payment payload carries its subscription). The backend settles it only
+  // after the gateway confirms, so this never marks anything paid.
+  const handleInvoiceRetry = useCallback(
+    (subscriptionId: string) => {
+      createRenewalMutate({ subscriptionId });
+    },
+    [createRenewalMutate]
+  );
 
   const collectedThisMonth = (kpiData?.rows ?? [])
     .filter((p) => p.status === "PAID" && p.paidAt && new Date(p.paidAt).getFullYear() === now.getFullYear() && new Date(p.paidAt).getMonth() === now.getMonth())
@@ -105,9 +106,6 @@ export default function BillingPage() {
   const failedCount = (kpiData?.rows ?? []).filter((p) => p.status === "FAILED").length;
   const pendingCount = (kpiData?.rows ?? []).filter((p) => p.status === "PENDING").length;
 
-  // `mutate` is stable across renders (TanStack Query), so extracting it
-  // keeps the columns memo keyed only on the primitive retryingId flag.
-  const retryMutate = retryMutation.mutate;
   const columns = useMemo<Column<PaymentDTO>[]>(
     () => [
       { key: "invoiceNumber", header: "Invoice", render: (p) => <span className="font-mono text-xs">{p.invoiceNumber}</span> },
@@ -118,19 +116,8 @@ export default function BillingPage() {
       { key: "provider", header: "Provider", render: (p) => <span className="text-muted-foreground">{p.provider}</span> },
       { key: "status", header: "Status", render: (p) => <StatusBadge value={p.status} /> },
       { key: "paidAt", header: "Paid on", render: (p) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(p.paidAt)}</span> },
-      {
-        key: "actions",
-        header: "",
-        render: (p) =>
-          p.status === "FAILED" ? (
-            <MutButton variant="outline" size="sm" loading={retryingId === p.id} onClick={() => retryMutate(p.id)}>
-              Retry
-            </MutButton>
-          ) : null,
-        className: "text-right",
-      },
     ],
-    [retryingId, retryMutate]
+    []
   );
 
   const handleRetry = useCallback(() => {
@@ -142,18 +129,12 @@ export default function BillingPage() {
   const handleInvoiceClose = useCallback(() => {
     setInvoiceId(null);
   }, []);
-  const handleInvoiceRetry = useCallback(
-    (id: string) => {
-      retryMutate(id);
-    },
-    [retryMutate]
-  );
 
   return (
     <>
       <PageHeader
         title="Billing & invoices"
-        description="Every recorded payment and invoice, with retry and printable views."
+        description="Every recorded payment and invoice, with renewal recovery and printable views."
       />
 
       {kpiError ? (
@@ -206,7 +187,7 @@ export default function BillingPage() {
         paymentId={invoiceId}
         onClose={handleInvoiceClose}
         onRetry={handleInvoiceRetry}
-        retrying={!!retryingId}
+        retrying={createRenewal.isPending}
       />
     </>
   );

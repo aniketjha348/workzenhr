@@ -13,6 +13,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { paymentRetryHint } from "./renewal";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -37,7 +38,7 @@ export function InvoiceDialog({
 }: {
   paymentId: string | null;
   onClose: () => void;
-  onRetry: (id: string) => void;
+  onRetry: (subscriptionId: string) => void;
   retrying: boolean;
 }) {
   const { data, isLoading, error, refetch } = useQuery({
@@ -47,6 +48,7 @@ export function InvoiceDialog({
   });
 
   const payment = data?.payment;
+  const retrySubscriptionId = data?.subscription?.id ?? null;
   const handleRetry = () => void refetch();
 
   return (
@@ -155,16 +157,18 @@ export function InvoiceDialog({
         )}
 
         <div className="no-print flex flex-wrap items-center justify-end gap-2">
-          {payment?.status === "FAILED" && paymentId && (
-            <MutButton
-              variant="outline"
-              loading={retrying}
-              onClick={() =>
-                onRetry(paymentId)
-              }
-            >
-              <RotateCcw className="mr-1.5 h-4 w-4" /> Retry payment
-            </MutButton>
+          {payment?.status === "FAILED" && (
+            retrySubscriptionId ? (
+              <MutButton
+                variant="outline"
+                loading={retrying}
+                onClick={() => onRetry(retrySubscriptionId)}
+              >
+                <RotateCcw className="mr-1.5 h-4 w-4" /> Retry renewal
+              </MutButton>
+            ) : (
+              <span className="text-xs text-muted-foreground">{paymentRetryHint(null)}</span>
+            )
           )}
           <Button onClick={() => window.print()} disabled={!payment}>
             <Printer className="mr-1.5 h-4 w-4" /> Print / PDF

@@ -5,7 +5,6 @@
 import { BASE_DOMAIN } from "@/config/base-domain";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addMonths, format } from "date-fns";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
@@ -24,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ManageSubscriptionDialog, STATUS_OPTIONS } from "./ManageSubscriptionDialog";
+import { useCreateRenewalOrder } from "./renewal";
 
 const PAGE_SIZE = 15;
 
@@ -84,16 +84,7 @@ export default function SubscriptionsPage() {
   });
   const planOptions = (plansData?.rows ?? []).filter((p) => p.isActive).map((p) => ({ value: p.key, label: p.name }));
 
-  const renewMutation = useMutation({
-    mutationFn: (id: string) =>
-      api.post<{ subscription: SubscriptionDTO; payment: { invoiceNumber: string } }>(`/api/v1/platform/subscriptions/${id}/renew`),
-    onSuccess: (res) => {
-      toast.success(`Subscription renewed until ${fmtDate(res.subscription.currentPeriodEnd)} — invoice ${res.payment.invoiceNumber} recorded.`);
-      queryClient.invalidateQueries({ queryKey: ["platform", "subscriptions"] });
-      queryClient.invalidateQueries({ queryKey: ["platform", "dashboard"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const renewOrder = useCreateRenewalOrder();
 
   const repriceMutation = useMutation({
     mutationFn: (id: string) =>
@@ -115,7 +106,7 @@ export default function SubscriptionsPage() {
   // Primitive busy-flags for the columns memo: identity changes only when
   // the pending renew/reprice target changes. Setters are stable; including
   // them documents the capture without ever forcing a rebuild.
-  const renewBusyId = renewMutation.isPending ? (renewMutation.variables ?? null) : null;
+  const renewBusyId = renewOrder.isPending ? (renewOrder.variables?.subscriptionId ?? null) : null;
   const repriceBusyId = repriceMutation.isPending ? (repriceMutation.variables ?? null) : null;
 
   const columns = useMemo<Column<SubscriptionDTO>[]>(
@@ -223,17 +214,15 @@ export default function SubscriptionsPage() {
       <ConfirmDialog
         open={!!renewed}
         onOpenChange={(o) => !o && setRenewId(null)}
-        title="Renew subscription?"
+        title="Create a renewal payment order?"
         description={
           renewed
-            ? `Extends ${renewed.tenantName}'s period from ${fmtDate(renewed.currentPeriodEnd)} to ${fmtDate(
-                addMonths(new Date(renewed.currentPeriodEnd), renewed.billingCycle === "YEARLY" ? 12 : 1).toISOString().split("T")[0]
-              )} and records the renewal invoice at the subscription's snapshot terms. (In production this needs a verified gateway payment and will refuse until then; the console driver only records paid invoices outside production.)`
+            ? `Prices a ${cycleLabel(renewed.billingCycle).toLowerCase()} renewal for ${renewed.tenantName} from the plan row (${renewed.seats} seats) and records a PENDING invoice. Nothing is marked paid here: the subscription period extends only after the gateway confirms the payment (Razorpay webhook or verified checkout confirmation).`
             : undefined
         }
-        confirmLabel="Renew now"
+        confirmLabel="Create order"
         onConfirm={async () => {
-          if (renewed) await renewMutation.mutateAsync(renewed.id);
+          if (renewed) await renewOrder.mutateAsync({ subscriptionId: renewed.id });
         }}
       />
 
