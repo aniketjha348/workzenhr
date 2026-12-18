@@ -173,7 +173,8 @@ final class PayrollMapper {
                 profile == null ? null : trimToNull(profile.employeeCode()),
                 run == null ? null : run.getPeriodMonth(),
                 run == null ? null : run.getPeriodYear(),
-                run == null ? null : run.getStatus());
+                run == null ? null : run.getStatus(),
+                payslip.getPaymentHoldReason());
     }
 
     /** Wave F5: one arrears line mirrors its entity row 1:1 (amounts unchanged). */

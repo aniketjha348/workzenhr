@@ -48,6 +48,7 @@ import java.util.Map;
 final class PayrollRunExports {
 
     private static final String PAYMENT_PAID = "PAID";
+    private static final String PAYMENT_HELD = "HELD";
 
     /**
      * EPS pension diversion rate: 8.33% of the EPS-capped wage. The engine
@@ -66,7 +67,10 @@ final class PayrollRunExports {
         int count = 0;
         List<String> skipped = new ArrayList<>();
         for (Payslip payslip : payslips) {
-            if (PAYMENT_PAID.equals(payslip.getPaymentStatus())) {
+            // Paid and deliberately held rows (issue #106) are not part of the
+            // payment instruction; both are reported as skipped.
+            if (PAYMENT_PAID.equals(payslip.getPaymentStatus())
+                    || PAYMENT_HELD.equals(payslip.getPaymentStatus())) {
                 skipped.add(payslip.getEmployeeId());
                 continue;
             }

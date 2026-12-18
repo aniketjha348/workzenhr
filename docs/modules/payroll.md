@@ -98,7 +98,7 @@ Suggested sequence: **P0** engine skeleton (1–12) behind `createPayrollRun` fo
 > the engine and preset defaults; the tenant records that their adviser verified the values they
 > run on.
 
-## Endpoints (52 — complete)
+## Endpoints (54 — complete)
 
 Base `/api/v1/tenant/payroll`. TS permission/feature/maintenance gates noted in controller TODO comments.
 
@@ -112,6 +112,8 @@ Base `/api/v1/tenant/payroll`. TS permission/feature/maintenance gates noted in 
 | POST `/runs/{id}/cancel` | `runs/[id]/cancel/route.ts` → `cancelPayrollRun` | `cancelPayrollRun` |
 | POST `/runs/{id}/recalculate` | `runs/[id]/recalculate/route.ts` → `recalculatePayrollRun` | `recalculatePayrollRun` (engine entry, interface only) |
 | POST `/runs/{id}/mark-paid` | `runs/[id]/mark-paid/route.ts` → `markPayrollRunPaid` | `markPayrollRunPaid` |
+| GET `/runs/{id}/validation-report` | *(Java-only cockpit read)* → `getValidationReport` | `getValidationReport` |
+| GET `/runs/{id}/variance` | *(Java-only cockpit read, issue #106)* → `getVarianceReport` | `getVarianceReport` |
 | POST `/runs/{id}/record-payment` | `runs/[id]/record-payment/route.ts` → `recordBankPayment` | `recordBankPayment` |
 | GET `/runs/{id}/export?format=&dryRun=` | `runs/[id]/export/route.ts` → `exportPayrollRun` | `exportPayrollRun` / `generateBankAdvice` (dry-run) — **TODO file download, returns `ApiResponse<String>`** |
 | GET `/payslips?runId=&scope=&page=&pageSize=` | `payslips/route.ts` → `PayslipController.listPayslips` | `listPayslipsForActor` |
@@ -195,6 +197,25 @@ Repositories (10 TS files → 13 JPA): `payroll-run`, `payslip`, `loan`, `payrol
 - **JSON config**: `PayrollRule.config` and `declarations` are opaque TEXT in this wave; shredding them into typed records needs a JSON-mapping decision (and the import whitelist revisited).
 - **State machines are stringly-typed in TS** (run DRAFT→PENDING_APPROVAL→APPROVED→PAID, loan, payslip payment, certificate, proof statuses) and kept as `String` here; enum-ify only with the impl wave's transition tables.
 - **Exports**: ECR delimiter is flagged UNCERTAIN in source (`#~#` vs `||`); bank-advice format is generic CSV, not bank-specific. File-download endpoints currently return `ApiResponse<String>` stubs. **Permission:** `GET /runs/{id}/export?format=bank-advice` requires `payroll:approve` (it is the bank payment instruction); all other formats need `payroll:read_all` (audit fix 2026-12-12).
+## Run cockpit (issue #106)
+
+The run detail is now a state-driven cockpit instead of a wall of equal actions:
+
+| Piece | Behaviour |
+|---|---|
+| Primary action | Exactly one CTA per state: DRAFT → Submit, PENDING_APPROVAL → Approve, APPROVED → Record payment (or Mark paid for an approver without `payroll:process`), PAID → Lock. Everything else (recalculate, cancel draft, reverse, contractor generation, every export) lives in the overflow popover. |
+| Why unavailable | The CTA is disabled with the reason when the caller lacks the permission or prepared the run. LOCKED/REVERSED/CANCELLED runs have no CTA and state why. |
+| Pre-flight checks | `GET /runs/{id}/validation-report` auto-loads for DRAFT/PENDING_APPROVAL. Blockers are grouped per employee with jump-to-fix: missing profile/bank/IFSC/PAN/UAN → employee detail, negative net/zero gross → payslip or consent recalculation, plus the bulk LOP editor. |
+| Approval consent | The approve dialog lists the blockers. Each negative-net employee needs an individual checkbox; remaining blockers need one review acknowledgment. The backend guards (maker-checker, statutory sign-off) still apply. |
+| Variance | `GET /runs/{id}/variance` compares the run with the latest earlier run of the same type and pay-group scope (not CANCELLED/REVERSED): headcount, gross, deductions, net, TDS, employer cost, and per-employee NEW/LEFT/CHANGED rows sorted by absolute net delta. |
+| Payment holds | `record-payment` accepts `holds: [{employeeId, reason}]` in addition to `failures`. A held payslip is `HELD` with `payment_hold_reason` (V57), stays out of the bank advice, and counts as settled when marking the run paid; a later `record-payment` without the hold pays it. |
+| LOP | Entries are editable inline and importable from CSV/TXT/paste (`employeeCode, days`, also id/name), with per-line errors and no guessing. |
+| Maker-checker UI | The preparer's Approve is disabled with an explanation (OWNER exempt), mirroring `PayrollMapper.requireNotSelfApproval`; the backend remains the authority. |
+
+**Remaining gap:** an employee with no salary structure never receives a payslip, so the per-payslip
+validation report cannot flag them. Covering that needs an employee-roster read in the report; it is
+deliberately not guessed here.
+
 ## Implementation status (Wave G)
 
 The 11 service interfaces now have implementations: run lifecycle/payments/export (`PayrollRunServiceImpl`),

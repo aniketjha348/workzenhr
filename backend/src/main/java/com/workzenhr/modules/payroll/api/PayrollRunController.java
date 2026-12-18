@@ -11,6 +11,7 @@ import com.workzenhr.modules.payroll.application.PayrollRunRecalculateRequest;
 import com.workzenhr.modules.payroll.application.PayrollRunResponse;
 import com.workzenhr.modules.payroll.application.PayrollRunService;
 import com.workzenhr.modules.payroll.application.PayrollRunValidationReportResponse;
+import com.workzenhr.modules.payroll.application.PayrollRunVarianceResponse;
 import com.workzenhr.modules.payroll.application.RecordPaymentRequest;
 import com.workzenhr.modules.payroll.application.ReversePayrollRunRequest;
 import com.workzenhr.modules.payroll.application.RecordPaymentResponse;
@@ -95,6 +96,13 @@ public class PayrollRunController {
     public ApiResponse<PayrollRunValidationReportResponse> getValidationReport(@PathVariable String id) {
         CurrentUser actor = currentUserProvider.requireTenantUser(READ);
         return ApiResponse.ok(payrollRunService.getValidationReport(actor.tenantId(), id));
+    }
+
+    /** Current vs previous run deltas; read-only, same read gate as the run detail. */
+    @GetMapping("/{id}/variance")
+    public ApiResponse<PayrollRunVarianceResponse> getVarianceReport(@PathVariable String id) {
+        CurrentUser actor = currentUserProvider.requireTenantUser(READ);
+        return ApiResponse.ok(payrollRunService.getVarianceReport(actor.tenantId(), id));
     }
 
     @PostMapping("/{id}/cancel")

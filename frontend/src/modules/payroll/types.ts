@@ -201,7 +201,8 @@ export interface PayrollValidationIssueDTO {
 }
 
 /** Mirrors backend `PayrollRunValidationReportResponse`. Every issue is
- *  an ERROR today; `warnings` is a reserved, currently-empty grouping. */
+ *  an ERROR today; `warnings` is a reserved, currently-empty grouping.
+ *  The counter lists are informational summaries of the same payslips. */
 export interface PayrollValidationReportDTO {
   runId: string | null;
   periodMonth?: number | null;
@@ -214,6 +215,52 @@ export interface PayrollValidationReportDTO {
   warningCount?: number | null;
   errors: PayrollValidationIssueDTO[] | null;
   warnings: PayrollValidationIssueDTO[] | null;
+  /** Payslips without a PAID payment stamp at report time. */
+  unpaidPayslipCount?: number | null;
+  /** Employees whose payslip net is negative (consent required before approval). */
+  negativeNetEmployeeIds?: string[] | null;
+  /** Employees whose payslip gross is zero. */
+  zeroGrossEmployeeIds?: string[] | null;
+}
+
+/** One money metric in the variance report; previous/delta are null when the
+ *  run has no earlier comparable run. */
+export interface PayrollVarianceMetricDTO {
+  current: number | null;
+  previous: number | null;
+  delta: number | null;
+}
+
+/** Per-employee movement between the current and previous run. `change` is
+ *  NEW | LEFT | CHANGED | UNCHANGED. */
+export interface PayrollEmployeeVarianceDTO {
+  employeeId: string;
+  change: string | null;
+  currentGross: number | null;
+  previousGross: number | null;
+  grossDelta: number | null;
+  currentNet: number | null;
+  previousNet: number | null;
+  netDelta: number | null;
+}
+
+/** Mirrors backend `PayrollRunVarianceResponse` (current vs previous run). */
+export interface PayrollRunVarianceDTO {
+  runId: string | null;
+  periodMonth?: number | null;
+  periodYear?: number | null;
+  runType?: string | null;
+  payGroupId?: string | null;
+  previousRunId: string | null;
+  previousPeriodMonth?: number | null;
+  previousPeriodYear?: number | null;
+  headcount: { current: number | null; previous: number | null; delta: number | null };
+  gross: PayrollVarianceMetricDTO;
+  deductions: PayrollVarianceMetricDTO;
+  net: PayrollVarianceMetricDTO;
+  tds: PayrollVarianceMetricDTO;
+  employerCost: PayrollVarianceMetricDTO;
+  employees: PayrollEmployeeVarianceDTO[] | null;
 }
 
 export interface PayrollRunDTO {
@@ -328,6 +375,8 @@ export interface PayslipDTO {
   paymentReference?: string | null;
   /** Why the bank rejected this employee's transfer (FAILED rows only). */
   paymentFailureReason?: string | null;
+  /** Why this employee's payment is deliberately held (HELD rows only). */
+  paymentHoldReason?: string | null;
 }
 
 /**
