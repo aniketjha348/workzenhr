@@ -5,16 +5,116 @@
 // Attendance board and Approvals inbox) — no second source of truth. Callers
 // render these only for users holding the relevant permissions.
 
-import { ArrowRight, ClipboardList, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, ClipboardList, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { navigate } from "@/components/layout/router.client";
 import { useTodaySummary } from "@/modules/attendance/services/att-queries";
 import { useApprovalsInbox } from "@/modules/approvals/services/approval-queries";
-import { todayStr } from "@/shared/utils/format";
+import { useEssTeam } from "@/modules/employees/services/employee-ess-queries";
+import { statusLabel, todayStr } from "@/shared/utils/format";
+
+// ---------- MSS team pulse (#111) ----------
+
+/**
+ * Keka-parity manager pulse: direct reports with today's attendance, approved
+ * leave covering today and pending leave counts, plus a jump to the Inbox.
+ * Renders nothing for a user without direct reports (the endpoint is empty),
+ * so it is safe to mount for every ESS user.
+ */
+export function TeamPulseSection({ enabled = true }: { enabled?: boolean }) {
+  const teamQ = useEssTeam({ enabled });
+  const team = teamQ.data;
+  if (!enabled || teamQ.isLoading || teamQ.isError || !team || team.members.length === 0) {
+    return null;
+  }
+  const onLeaveToday = team.members.filter((member) => member.onLeaveTypeName);
+  return (
+    <section aria-labelledby="ess-team-title" className="space-y-2">
+      <h2 id="ess-team-title" className="text-sm font-semibold">Your team</h2>
+      <Card className="shadow-xs">
+        <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
+          <div>
+            <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
+              <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Team pulse
+              <Badge variant="secondary" className="tabular-nums">{team.members.length}</Badge>
+            </CardTitle>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              <CalendarDays className="h-3 w-3" aria-hidden="true" />
+              Today
+              {team.attendanceVisible && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Present {team.present}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Absent {team.absent}</span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span>On leave {team.onLeave}</span>
+              <span aria-hidden="true">·</span>
+              <span>{team.pendingRequests} pending requests</span>
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {onLeaveToday.length > 0 && (
+            <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">On leave today:</span>{" "}
+              {onLeaveToday.map((member) => `${member.name} (${member.onLeaveTypeName})`).join(", ")}
+            </p>
+          )}
+          <ul className="divide-y rounded-lg border">
+            {team.members.map((member) => (
+              <li key={member.employeeId} className="flex flex-wrap items-center gap-2.5 px-3 py-2">
+                <UserAvatar name={member.name} className="h-7 w-7" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{member.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {[member.designation, member.department].filter(Boolean).join(" · ")
+                      || member.employeeCode || member.employmentStatus || "Team member"}
+                  </p>
+                </div>
+                {member.onLeaveTypeName ? (
+                  <Badge variant="secondary">{member.onLeaveTypeName}</Badge>
+                ) : member.attendanceStatus ? (
+                  <Badge variant="outline">{statusLabel(member.attendanceStatus)}</Badge>
+                ) : null}
+                {member.pendingLeaveCount > 0 && (
+                  <Badge variant="outline" className="tabular-nums">
+                    {member.pendingLeaveCount} pending
+                  </Badge>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Open ${member.name}`}
+                  onClick={() => navigate(`/app/employees/${member.employeeId}`)}
+                >
+                  Open <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={() => navigate("/app/inbox?tab=needs-action")}
+          >
+            Review approvals <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
 
 /** Live today snapshot of the whole team (requires attendance:read_all). */
 export function TeamAttendanceCard() {

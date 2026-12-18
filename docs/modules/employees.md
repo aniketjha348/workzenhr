@@ -68,6 +68,7 @@ allowed here). TS permission gates (`employees:read/write`, `org:read/write`,
 | DELETE `/api/v1/tenant/organization/{kind}/{id}` | `organization/[kind]/[id]/route.ts` DELETE | `OrganizationService.deleteOrganizationEntity` | `OrganizationDeleteResponse {ok}` |
 | GET `/api/v1/tenant/org-chart` | `org-chart/route.ts` | `OrgChartService.getOrgChart` | `OrgChartResponse {nodes, departments}` |
 | GET `/api/v1/tenant/ess` | `ess/route.ts` | `EssService.getEss` | `EssResponse` |
+| GET `/api/v1/tenant/ess/team` | (new, #111) | `EssService.getTeam` | `EssTeamResponse {members, attendanceVisible, present, absent, onLeave, pendingRequests}` — direct reports of the caller; member attendance is blanked without `attendance:read_all`. Roster/on-leave/pending counts stay visible to the manager. |
 
 Not ported here: `PATCH /api/v1/tenant/members/{userId}/role` — auth-owned
 (`src/app/api/v1/tenant/members/[userId]/role/route.ts` is a stub to

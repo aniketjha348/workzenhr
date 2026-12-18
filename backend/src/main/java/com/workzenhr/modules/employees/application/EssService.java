@@ -11,4 +11,11 @@ public interface EssService {
 
     /** GET /ess */
     EssResponse getEss(EmployeeActorContext ctx);
+
+    /**
+     * GET /ess/team — the caller's direct reports as a manager pulse view.
+     * Empty when the caller is not a manager; attendance is gated by
+     * {@code attendance:read_all}.
+     */
+    EssTeamResponse getTeam(EmployeeActorContext ctx);
 }

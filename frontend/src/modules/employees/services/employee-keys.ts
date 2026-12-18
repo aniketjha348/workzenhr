@@ -44,6 +44,7 @@ export const employeeKeys = {
 
   // ESS (My Workspace)
   ess: () => ["tenant", "ess"] as const,
+  essTeam: () => ["tenant", "ess", "team"] as const,
   essFbpAllocationsRoot: () => ["ess", "fbp-allocations"] as const,
   essFbpAllocations: (financialYear: string) => ["ess", "fbp-allocations", financialYear] as const,
   essFbpProofsRoot: () => ["ess", "fbp-proofs"] as const,

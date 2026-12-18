@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.approvals.domain.ApprovalModule;
+import com.workzenhr.modules.approvals.domain.ApprovalDelegation;
 import com.workzenhr.modules.approvals.domain.ApprovalStep;
 import com.workzenhr.modules.approvals.domain.ApprovalStepStatus;
 import com.workzenhr.modules.approvals.domain.ApprovalWorkflow;
@@ -64,6 +65,13 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
     private final ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries; // null/empty = generic row text
     private final ObjectProvider<WfhApprovalSummaryPort> wfhSummaries; // null/empty = generic row text
 
+    /**
+     * Optional delegation support (issue #111). Setter injection keeps the
+     * pre-delegation constructors (and their unit tests) source-compatible;
+     * absent means no delegated rows and no delegate authorisation.
+     */
+    private ApprovalDelegationService delegationService;
+
     /** Legacy/unit-test constructor: no audit sink wired. */
     public ApprovalChainServiceImpl(ApprovalStepRepository stepRepository,
                                     ApprovalWorkflowRepository workflowRepository,
@@ -91,6 +99,11 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
         this.expenseSummaries = expenseSummaries;
         this.correctionSummaries = correctionSummaries;
         this.wfhSummaries = wfhSummaries;
+    }
+
+    @Autowired(required = false)
+    public void setDelegationService(ApprovalDelegationService delegationService) {
+        this.delegationService = delegationService;
     }
 
     /** Pre-WFH construction (existing tests): no WFH inbox summary provider. */
@@ -126,6 +139,12 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
 
     @Override
     public InboxResponse listInbox(String tenantId, String userId, String role) {
+        LocalDateTime now = LocalDateTime.now();
+        List<ApprovalDelegation> incoming = delegationService == null
+                ? List.of() : delegationService.activeIncoming(tenantId, userId, now);
+        List<ApprovalDelegation> outgoing = delegationService == null
+                ? List.of() : delegationService.activeOutgoing(tenantId, userId, now);
+
         Map<String, ApprovalStep> byId = new LinkedHashMap<>();
         if (userId != null && !userId.isBlank()) {
             for (ApprovalStep step : stepRepository.findByTenantIdAndStatusAndApproverUserIdOrderByCreatedAtAsc(
@@ -139,6 +158,24 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                 byId.putIfAbsent(step.getId(), step);
             }
         }
+        // Steps handed to me by an active delegation. The step keeps its
+        // original approver; the row says whose queue is being covered so the
+        // delegate is never silently impersonating them.
+        Map<String, String> delegatedFrom = new LinkedHashMap<>();
+        for (ApprovalDelegation delegation : incoming) {
+            if (delegation.getDelegatorUserId() == null || delegation.getDelegatorUserId().isBlank()) {
+                continue;
+            }
+            for (ApprovalStep step : stepRepository.findByTenantIdAndStatusAndApproverUserIdOrderByCreatedAtAsc(
+                    tenantId, ApprovalStepStatus.PENDING, delegation.getDelegatorUserId())) {
+                if (delegation.coversModule(step.getModule())) {
+                    byId.putIfAbsent(step.getId(), step);
+                    delegatedFrom.putIfAbsent(step.getId(),
+                            delegation.getDelegatorEmail() == null
+                                    ? delegation.getDelegatorUserId() : delegation.getDelegatorEmail());
+                }
+            }
+        }
         // Only the level that is actually actionable now: a later level's
         // approver is not owed a decision until this one is settled (the engine
         // rejects out-of-order decisions with 409), so listing it would be a
@@ -146,9 +183,23 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
         Map<String, List<ApprovalStep>> chains = new LinkedHashMap<>();
         List<InboxRow> rows = byId.values().stream()
                 .filter(step -> isActionableNow(tenantId, step, chains))
-                .map(this::toInboxRow)
+                .map(step -> toInboxRow(step, delegatedFrom.get(step.getId())))
                 .toList();
-        return new InboxResponse(rows);
+        return new InboxResponse(rows,
+                incoming.stream().map(this::toInboxDelegation).toList(),
+                outgoing.stream().map(this::toInboxDelegation).toList());
+    }
+
+    private InboxDelegation toInboxDelegation(ApprovalDelegation delegation) {
+        return new InboxDelegation(
+                delegation.getId(),
+                delegation.getDelegatorEmail(),
+                delegation.getDelegateEmail(),
+                delegation.getModule(),
+                ApprovalModuleLabels.ofName(delegation.getModule()),
+                delegation.getNote(),
+                delegation.getStartsAt(),
+                delegation.getEndsAt());
     }
 
     private boolean isActionableNow(String tenantId, ApprovalStep step,
@@ -171,7 +222,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
      * ("Asha Rao · Casual Leave") and detail; everything else keeps the
      * documented generic fallback rather than showing a bare entity id.
      */
-    private InboxRow toInboxRow(ApprovalStep step) {
+    private InboxRow toInboxRow(ApprovalStep step, String delegatedFromEmail) {
         String entityType = step.getEntityType() == null ? "" : step.getEntityType();
         if ("LEAVE_REQUEST".equals(entityType)) {
             LeaveApprovalSummaryPort.LeaveApprovalSummary summary = summaryOf(step);
@@ -185,7 +236,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         + " · Level " + step.getLevel();
                 return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
                         step.getLevel(), step.getCreatedAt(), title, detail,
-                        "/app/leave?request=" + step.getEntityId());
+                        "/app/leave?request=" + step.getEntityId(), delegatedFromEmail);
             }
         }
         if ("EXPENSE_CLAIM".equals(entityType)) {
@@ -198,7 +249,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         + " · Level " + step.getLevel();
                 return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
                         step.getLevel(), step.getCreatedAt(), title, detail,
-                        "/app/expenses?claim=" + step.getEntityId());
+                        "/app/expenses?claim=" + step.getEntityId(), delegatedFromEmail);
             }
         }
         if ("WFH_REQUEST".equals(entityType)) {
@@ -217,7 +268,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         + " \u00b7 Level " + step.getLevel();
                 return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
                         step.getLevel(), step.getCreatedAt(), title, detail,
-                        "/app/attendance?tab=wfh&request=" + step.getEntityId());
+                        "/app/attendance?tab=wfh&request=" + step.getEntityId(), delegatedFromEmail);
             }
         }
         if ("ATTENDANCE_CORRECTION".equals(entityType)) {
@@ -232,14 +283,14 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         + " · Level " + step.getLevel();
                 return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
                         step.getLevel(), step.getCreatedAt(), title, detail,
-                        "/app/attendance?tab=corrections");
+                        "/app/attendance?tab=corrections", delegatedFromEmail);
             }
         }
         return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
                 step.getLevel(), step.getCreatedAt(),
                 entityType.replace('_', ' ') + " approval",
                 "Level " + step.getLevel(),
-                FALLBACK_LINK);
+                FALLBACK_LINK, delegatedFromEmail);
     }
 
     private LeaveApprovalSummaryPort.LeaveApprovalSummary summaryOf(ApprovalStep step) {
@@ -421,12 +472,20 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
     public RecordStepDecisionResult recordStepDecision(RecordStepDecisionInput input) {
         ApprovalStep step = stepRepository.findByIdAndTenantId(input.stepId(), input.tenantId())
                 .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404, "Approval step not found."));
-        if (!actorCanAct(step, input.actorUserId(), input.actorRole())) {
+        boolean delegated = step.getApproverUserId() != null
+                && delegationService != null
+                && delegationService.canActFor(input.tenantId(), step.getApproverUserId(),
+                        input.actorUserId(), step.getModule(), LocalDateTime.now());
+        if (!actorCanAct(step, input.actorUserId(), input.actorRole()) && !delegated) {
             throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
                     "This approval step is assigned to someone else.");
         }
         if (step.getStatus() != ApprovalStepStatus.PENDING) {
             throw new BusinessException(ErrorCodes.CONFLICT, 409, "This approval step is already decided.");
+        }
+        if (input.action() == ApprovalDecisionAction.REJECT && trimToNull(input.note()) == null) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "A rejection reason is required.");
         }
         // A parallel level opens only once the previous level is fully decided;
         // a member must not be able to out-run the earlier approvers.

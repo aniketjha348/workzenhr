@@ -28,6 +28,12 @@ export type ReviewNoteDialogProps = {
   action: "approve" | "reject";
   confirmLabel: string;
   loading: boolean;
+  /**
+   * When true the confirm button stays disabled until a non-blank note is
+   * typed (rejections always need a reason). Default false keeps the
+   * approve/reject-with-optional-note behaviour for callers that do not pass it.
+   */
+  noteRequired?: boolean;
   /** Called with the trimmed note (undefined when blank). Does NOT close — see below. */
   onConfirm: (note?: string) => void;
 };
@@ -65,6 +71,7 @@ export function ReviewNoteDialog({
   action,
   confirmLabel,
   loading,
+  noteRequired,
   onConfirm,
 }: ReviewNoteDialogProps) {
   const handleOpenChange = (next: boolean) => {
@@ -85,6 +92,7 @@ export function ReviewNoteDialog({
             action={action}
             confirmLabel={confirmLabel}
             loading={loading}
+            noteRequired={noteRequired}
             onConfirm={onConfirm}
             onOpenChange={handleOpenChange}
           />
@@ -104,6 +112,7 @@ function ReviewNoteDialogForm({
   action,
   confirmLabel,
   loading,
+  noteRequired,
   onConfirm,
   onOpenChange,
 }: Omit<ReviewNoteDialogProps, "open">) {
@@ -119,6 +128,7 @@ function ReviewNoteDialogForm({
       <div className="space-y-1.5">
         <Label htmlFor={noteId}>
           Note{optionalSuffix && <span className="text-muted-foreground">{optionalSuffix}</span>}
+          {noteRequired && <span className="text-danger" aria-hidden="true"> *</span>}
         </Label>
         <Textarea
           id={noteId}
@@ -126,13 +136,19 @@ function ReviewNoteDialogForm({
           onChange={(e) => setNote(e.target.value)}
           placeholder={action === "reject" ? placeholderReject : placeholderApprove}
           rows={3}
+          aria-required={noteRequired || undefined}
         />
       </div>
       <DialogFooter>
         <Button variant="outline" disabled={loading} onClick={() => onOpenChange(false)}>
           Cancel
         </Button>
-        <MutButton loading={loading} variant={action === "reject" ? "destructive" : "default"} onClick={() => onConfirm(note.trim() || undefined)}>
+        <MutButton
+          loading={loading}
+          disabled={noteRequired && !note.trim()}
+          variant={action === "reject" ? "destructive" : "default"}
+          onClick={() => onConfirm(note.trim() || undefined)}
+        >
           {confirmLabel}
         </MutButton>
       </DialogFooter>

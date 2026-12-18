@@ -5,6 +5,7 @@ import com.workzenhr.common.ApiResponse;
 import com.workzenhr.modules.employees.application.EmployeeActorContext;
 import com.workzenhr.modules.employees.application.EssResponse;
 import com.workzenhr.modules.employees.application.EssService;
+import com.workzenhr.modules.employees.application.EssTeamResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,5 +34,17 @@ public class EssController {
         currentUserProvider.requireTenantUser();
         EmployeeActorContext ctx = actorContextResolver.resolve();
         return ApiResponse.ok(essService.getEss(ctx));
+    }
+
+    /**
+     * GET /api/v1/tenant/ess/team — MSS team pulse for the caller's direct
+     * reports: roster, today's attendance (permission-gated), on-leave and
+     * pending leave counts. Empty for non-managers.
+     */
+    @GetMapping("/team")
+    public ApiResponse<EssTeamResponse> getTeam() {
+        currentUserProvider.requireTenantUser();
+        EmployeeActorContext ctx = actorContextResolver.resolve();
+        return ApiResponse.ok(essService.getTeam(ctx));
     }
 }

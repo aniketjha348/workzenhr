@@ -175,4 +175,147 @@ class EssServiceImplTest {
         assertNull(response.todayAttendance());
         assertTrue(response.balances().isEmpty());
     }
+
+    // ---------------------------------------------------------------- MSS team pulse
+
+    @Test
+    void teamPulseListsDirectReportsWithAttendanceLeaveAndPendingCounts() {
+        EmployeeActorContext ctx = new EmployeeActorContext(
+                "tenant-1", "mgr@example.com", "MANAGER", "u-1", "mgr-emp",
+                List.of("attendance:read_all"));
+        Employee manager = employee("mgr-emp", "Mia", "Manager", "EMP-0001");
+        Employee priya = employee("emp-2", "Priya", "Patel", "EMP-0002");
+        Employee rahul = employee("emp-3", "Rahul", "Shah", "EMP-0003");
+        when(employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(eq("mgr-emp"), eq("tenant-1")))
+                .thenReturn(Optional.of(manager));
+        when(employeeRepository.findByTenantIdAndManagerIdAndDeletedAtIsNull("tenant-1", "mgr-emp"))
+                .thenReturn(List.of(priya, rahul));
+        service.setWorkspaceReader(new EssWorkspaceReader() {
+            @Override
+            public Optional<AttendanceRow> attendanceOn(String tenantId, String employeeId, String date) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<LeaveRow> recentLeaveRequests(String tenantId, String employeeId, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<PayslipRow> recentPayslips(String tenantId, String employeeId, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<AnnouncementRow> activeAnnouncements(String tenantId, String departmentId,
+                                                            String today, String nowIso, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<HolidayRow> upcomingHolidays(String tenantId, String fromDate, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<TeamMemberRow> teamMembers(String tenantId, String managerEmployeeId, String today) {
+                assertEquals("mgr-emp", managerEmployeeId);
+                return List.of(
+                        new TeamMemberRow("emp-2", "Priya Patel", "EMP-0002", "SDE", "Engineering",
+                                "ACTIVE", "PRESENT", null, 2),
+                        new TeamMemberRow("emp-3", "Rahul Shah", "EMP-0003", "QA", "Engineering",
+                                "ACTIVE", "ABSENT", "Casual Leave", 0));
+            }
+        });
+
+        EssTeamResponse response = service.getTeam(ctx);
+
+        assertTrue(response.attendanceVisible());
+        assertEquals(2, response.members().size());
+        assertEquals(1, response.present());
+        assertEquals(1, response.absent());
+        assertEquals(1, response.onLeave());
+        assertEquals(2, response.pendingRequests());
+        assertEquals("Casual Leave", response.members().get(1).onLeaveTypeName());
+    }
+
+    @Test
+    void teamPulseHidesAttendanceWithoutTheReadAllPermissionAndFallsBackToRoster() {
+        EmployeeActorContext ctx = new EmployeeActorContext(
+                "tenant-1", "mgr@example.com", "MANAGER", "u-1", "mgr-emp", List.of());
+        Employee manager = employee("mgr-emp", "Mia", "Manager", "EMP-0001");
+        Employee priya = employee("emp-2", "Priya", "Patel", "EMP-0002");
+        when(employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(eq("mgr-emp"), eq("tenant-1")))
+                .thenReturn(Optional.of(manager));
+        when(employeeRepository.findByTenantIdAndManagerIdAndDeletedAtIsNull("tenant-1", "mgr-emp"))
+                .thenReturn(List.of(priya));
+        service.setWorkspaceReader(new EssWorkspaceReader() {
+            @Override
+            public Optional<AttendanceRow> attendanceOn(String tenantId, String employeeId, String date) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<LeaveRow> recentLeaveRequests(String tenantId, String employeeId, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<PayslipRow> recentPayslips(String tenantId, String employeeId, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<AnnouncementRow> activeAnnouncements(String tenantId, String departmentId,
+                                                            String today, String nowIso, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<HolidayRow> upcomingHolidays(String tenantId, String fromDate, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public List<TeamMemberRow> teamMembers(String tenantId, String managerEmployeeId, String today) {
+                return List.of(new TeamMemberRow("emp-2", "Priya Patel", "EMP-0002", "SDE",
+                        "Engineering", "ACTIVE", "PRESENT", null, 1));
+            }
+        });
+
+        EssTeamResponse response = service.getTeam(ctx);
+
+        assertEquals(1, response.members().size());
+        assertEquals("Priya Patel", response.members().get(0).name());
+        assertNull(response.members().get(0).attendanceStatus());
+        assertEquals(0, response.present());
+        assertEquals(1, response.pendingRequests());
+    }
+
+    @Test
+    void teamPulseIsEmptyForANonManager() {
+        EmployeeActorContext ctx = new EmployeeActorContext(
+                "tenant-1", "asha@example.com", "EMPLOYEE", "u-1", "emp-1", List.of());
+        Employee employee = employee("emp-1", "Asha", "Rao", "EMP-0001");
+        when(employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(eq("emp-1"), eq("tenant-1")))
+                .thenReturn(Optional.of(employee));
+        when(employeeRepository.findByTenantIdAndManagerIdAndDeletedAtIsNull("tenant-1", "emp-1"))
+                .thenReturn(List.of());
+
+        EssTeamResponse response = service.getTeam(ctx);
+
+        assertTrue(response.members().isEmpty());
+        assertEquals(0, response.pendingRequests());
+    }
+
+    private static Employee employee(String id, String first, String last, String code) {
+        Employee employee = new Employee();
+        employee.setId(id);
+        employee.setTenantId("tenant-1");
+        employee.setFirstName(first);
+        employee.setLastName(last);
+        employee.setEmployeeCode(code);
+        employee.setEmploymentStatus("ACTIVE");
+        return employee;
+    }
 }

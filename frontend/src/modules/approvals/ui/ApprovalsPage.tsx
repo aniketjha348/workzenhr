@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InboxList } from "./ApprovalsInbox";
+import { ApprovalDelegationPanel } from "./ApprovalDelegationPanel";
 import { WorkflowCard } from "./ApprovalWorkflowCard";
 import { WorkflowDialog } from "./ApprovalWorkflowDialog";
 import type { ApproverOptions, InboxRow, WorkflowRow } from "../types";
@@ -86,6 +87,7 @@ export default function ApprovalsPage() {
       <Tabs defaultValue="inbox">
         <TabsList>
           <TabsTrigger value="inbox">My approvals</TabsTrigger>
+          <TabsTrigger value="delegation">Delegation</TabsTrigger>
           {canManage && <TabsTrigger value="workflows">Workflows</TabsTrigger>}
         </TabsList>
         <TabsContent value="inbox" className="mt-4">
@@ -96,6 +98,9 @@ export default function ApprovalsPage() {
           ) : (
             <InboxList rows={inbox} />
           )}
+        </TabsContent>
+        <TabsContent value="delegation" className="mt-4">
+          <ApprovalDelegationPanel />
         </TabsContent>
         {canManage && (
           <TabsContent value="workflows" className="mt-4 space-y-3">

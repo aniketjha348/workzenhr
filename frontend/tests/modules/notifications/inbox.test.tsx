@@ -213,6 +213,56 @@ describe("Unified Inbox (#63)", () => {
     ).toBe(true);
   });
 
+  test("bulk selection is level-locked and rejections require a note", async () => {
+    window.history.replaceState(null, "", "/app/inbox?tab=needs-action");
+    setSession(["ess:access", "leave:approve"]);
+    mockGet(
+      baseGet({
+        "/api/v1/tenant/approvals/inbox": {
+          rows: [
+            {
+              id: "r1", module: "LEAVE", entityType: "LEAVE_REQUEST", entityId: "l1",
+              title: "Priya · Annual leave", detail: "2 days", level: 1,
+              createdAt: "2026-12-18T05:00:00Z", link: "/app/leave",
+            },
+            {
+              id: "r2", module: "LEAVE", entityType: "LEAVE_REQUEST", entityId: "l2",
+              title: "Priya · Sick leave", detail: "1 day", level: 2,
+              createdAt: "2026-12-17T05:00:00Z", link: "/app/leave",
+            },
+          ],
+          incomingDelegations: [],
+          outgoingDelegations: [],
+        },
+      })
+    );
+    const { patch } = mockMethods();
+    render(<InboxPage />, { wrapper: makeWrapper() });
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Priya · Annual leave" }));
+    // A different workflow level cannot join the same bulk decision.
+    expect(
+      (screen.getByRole("checkbox", { name: "Select Priya · Sick leave" }) as HTMLInputElement).disabled
+    ).toBe(true);
+    expect(screen.getByText(/Bulk actions are limited to Level 1/)).toBeTruthy();
+
+    // Reject dialog: confirm stays disabled until a reason is typed.
+    fireEvent.click(screen.getAllByRole("button", { name: "Reject" })[0]);
+    expect(await screen.findByText("Reject this request?")).toBeTruthy();
+    const rejectButtons = screen.getAllByRole("button", { name: "Reject" });
+    const confirm = rejectButtons[rejectButtons.length - 1] as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Coverage clash" } });
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/api/v1/tenant/leave/requests/l1", {
+        action: "reject",
+        note: "Coverage clash",
+      })
+    );
+  });
+
   test("approvals error renders the shared inline error with retry", async () => {
     window.history.replaceState(null, "", "/app/inbox?tab=needs-action");
     setSession(["ess:access", "leave:approve"]);
