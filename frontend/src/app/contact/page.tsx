@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SITE_URL } from "@/config/app";
 import {
   BRAND,
+  SOCIAL_IMAGE,
   CONTACT_CHANNELS,
   CONTACT_PAGE_FAQ,
   brandWebPageJsonLd,
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     url: `${SITE_URL}/contact`,
+    images: [SOCIAL_IMAGE],
     siteName: BRAND.name,
     locale: "en_IN",
     type: "website",

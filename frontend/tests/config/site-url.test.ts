@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { resolveSiteUrl } from "../../src/config/site-url";
 
 describe("resolveSiteUrl", () => {
-  test("uses a non-production placeholder for local development only", () => {
+  test("uses localhost for local development only", () => {
     expect(resolveSiteUrl(undefined, "development")).toBe(
-      "https://workzenhr.example",
+      "http://localhost:3000",
     );
   });
 

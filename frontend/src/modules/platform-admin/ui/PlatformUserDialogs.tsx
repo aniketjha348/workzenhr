@@ -80,7 +80,7 @@ export function CreateUserDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="pu-email">Email</Label>
-            <Input id="pu-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ops@workzenhr.example" />
+            <Input id="pu-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ops@workzenhr.in" />
           </div>
           <div className="grid gap-1.5">
             <Label id="pu-role-label">Role</Label>

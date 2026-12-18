@@ -2,6 +2,7 @@
 
 // Platform subscriptions — filter/search directory with per-subscription
 // management (plan, status, cycle, seats) and manual renewal.
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addMonths, format } from "date-fns";
@@ -125,7 +126,7 @@ export default function SubscriptionsPage() {
         render: (s) => (
           <div className="min-w-0">
             <p className="truncate font-medium">{s.tenantName}</p>
-            <p className="truncate text-xs text-muted-foreground">{s.tenantSlug}.workzenhr.example</p>
+            <p className="truncate text-xs text-muted-foreground">{s.tenantSlug}.{BASE_DOMAIN}</p>
           </div>
         ),
       },

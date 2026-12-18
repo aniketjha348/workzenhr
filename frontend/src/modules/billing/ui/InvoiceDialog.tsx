@@ -2,6 +2,7 @@
 
 // Printable invoice dialog — letterhead, billed-to block, line items and
 // status stamp for a single payment, with retry for failed charges.
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { useQuery } from "@tanstack/react-query";
 import { Printer, RotateCcw } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
@@ -80,7 +81,7 @@ export function InvoiceDialog({
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-success text-sm font-bold text-white">M</span>
                 <div>
                   <p className="text-base font-semibold leading-tight">WorkZen HR</p>
-                  <p className="text-xs text-muted-foreground">Platform Billing · workzenhr.example</p>
+                  <p className="text-xs text-muted-foreground">Platform Billing · {BASE_DOMAIN}</p>
                 </div>
               </div>
               <div className="text-right">
@@ -95,7 +96,7 @@ export function InvoiceDialog({
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Billed to</p>
                 <p className="mt-1 text-sm font-medium">{data.tenant?.name ?? payment.tenantName}</p>
-                <p className="text-xs text-muted-foreground">{payment.tenantSlug}.workzenhr.example</p>
+                <p className="text-xs text-muted-foreground">{payment.tenantSlug}.{BASE_DOMAIN}</p>
               </div>
               <div className="sm:text-right">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Billing period</p>

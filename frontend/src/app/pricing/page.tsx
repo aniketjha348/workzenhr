@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/config/app";
+import { SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import {
   FALLBACK_PLANS,
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
     description:
       "Free Starter plan for up to 10 employees; Professional ₹149, Business ₹249, Enterprise ₹499 per employee per month (INR, excl. taxes).",
     url: `${SITE_URL}/pricing`,
+    images: [SOCIAL_IMAGE],
     siteName: "WorkZen HR",
     locale: "en_IN",
     type: "website",

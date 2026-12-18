@@ -7,6 +7,14 @@
 
 import { SITE_URL } from "@/config/app";
 
+/** Shared Open Graph/Twitter image served by src/app/opengraph-image.tsx. */
+export const SOCIAL_IMAGE = {
+  url: `${SITE_URL}/opengraph-image`,
+  width: 1200,
+  height: 630,
+  alt: "WorkZen HR — HR, payroll and people ops in one platform",
+} as const;
+
 export const BRAND = {
   name: "WorkZen HR",
   alternateName: "WorkZen HR India",

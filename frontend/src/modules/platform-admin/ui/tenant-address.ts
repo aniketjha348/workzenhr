@@ -1,8 +1,9 @@
+import { normalizeBaseDomain } from "@/config/base-domain";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/shared/middleware/client-api.client";
 
 /** Last-resort base domain used only when platform settings have not loaded. */
-export const FALLBACK_BASE_DOMAIN = "workzenhr.example";
+export const FALLBACK_BASE_DOMAIN = normalizeBaseDomain(process.env.NEXT_PUBLIC_BASE_DOMAIN);
 
 /** Tenant sign-in address: `{slug}.{baseDomain}` (P6). */
 export function tenantAddress(slug: string, baseDomain?: string | null): string {
