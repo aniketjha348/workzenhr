@@ -20,6 +20,7 @@ import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.notifications.webhook.domain.DeliveryStatus;
 import com.workzenhr.modules.notifications.webhook.domain.WebhookDelivery;
 import com.workzenhr.modules.notifications.webhook.domain.WebhookSubscription;
+import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookDeliveryClaimer;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookDeliveryRepository;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookSubscriptionRepository;
 import java.lang.reflect.RecordComponent;
@@ -44,6 +45,7 @@ class WebhookServiceImplTest {
     private WebhookSubscriptionRepository subscriptionRepository;
     private WebhookDeliveryRepository deliveryRepository;
     private WebhookHttpTransport transport;
+    private WebhookDeliveryClaimer deliveryClaimer;
     private WebhookServiceImpl service;
 
     @BeforeEach
@@ -51,8 +53,10 @@ class WebhookServiceImplTest {
         subscriptionRepository = mock(WebhookSubscriptionRepository.class);
         deliveryRepository = mock(WebhookDeliveryRepository.class);
         transport = mock(WebhookHttpTransport.class);
+        deliveryClaimer = mock(WebhookDeliveryClaimer.class);
+        when(deliveryClaimer.claim(any(), any(), any())).thenReturn(true);
         service = new WebhookServiceImpl(subscriptionRepository, deliveryRepository, transport,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                deliveryClaimer, Clock.fixed(NOW, ZoneOffset.UTC));
         when(subscriptionRepository.save(any(WebhookSubscription.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
         when(deliveryRepository.save(any(WebhookDelivery.class)))
@@ -626,5 +630,193 @@ class WebhookServiceImplTest {
 
         assertEquals(0, result.attempted());
         verify(transport, never()).post(any(WebhookHttpTransport.Request.class));
+    }
+
+    // ------------------------------------------------- claim / duplicates
+
+    @Test
+    void skipsRowWhoseClaimWasLostToAnotherWorker() {
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        when(deliveryRepository.findDue(eq("tenant-1"), eq(DeliveryStatus.PENDING), eq(NOW), any(Pageable.class)))
+                .thenReturn(List.of(row));
+        when(deliveryClaimer.claim("tenant-1", "d1", NOW)).thenReturn(false);
+
+        WebhookDeliverResult result = service.deliverPending("tenant-1", 10);
+
+        assertEquals(0, result.attempted());
+        verify(transport, never()).post(any(WebhookHttpTransport.Request.class));
+        verify(deliveryRepository, never()).save(any(WebhookDelivery.class));
+    }
+
+    @Test
+    void overlappingPassesDeliverEachRowOnce() {
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        when(deliveryRepository.findDue(eq("tenant-1"), eq(DeliveryStatus.PENDING), eq(NOW), any(Pageable.class)))
+                .thenReturn(List.of(row));
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(subscription("s1", "tenant-1")));
+        when(transport.post(any(WebhookHttpTransport.Request.class)))
+                .thenReturn(new WebhookHttpTransport.Response(200));
+        // First pass wins the lease, second pass (same or another node) loses it.
+        java.util.concurrent.atomic.AtomicBoolean firstClaim =
+                new java.util.concurrent.atomic.AtomicBoolean(true);
+        when(deliveryClaimer.claim(any(), any(), any()))
+                .thenAnswer(inv -> firstClaim.getAndSet(false));
+
+        WebhookDeliverResult first = service.deliverPending("tenant-1", 10);
+        WebhookDeliverResult second = service.deliverPending("tenant-1", 10);
+
+        assertEquals(1, first.succeeded());
+        assertEquals(0, second.attempted());
+        verify(transport, times(1)).post(any(WebhookHttpTransport.Request.class));
+        verify(deliveryRepository, times(1)).save(any(WebhookDelivery.class));
+    }
+
+    @Test
+    void legacyConstructorWithoutClaimerKeepsSingleWorkerDelivery() {
+        WebhookServiceImpl legacy = new WebhookServiceImpl(
+                subscriptionRepository, deliveryRepository, transport, Clock.fixed(NOW, ZoneOffset.UTC));
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        when(deliveryRepository.findDue(eq("tenant-1"), eq(DeliveryStatus.PENDING), eq(NOW), any(Pageable.class)))
+                .thenReturn(List.of(row));
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(subscription("s1", "tenant-1")));
+        when(transport.post(any(WebhookHttpTransport.Request.class)))
+                .thenReturn(new WebhookHttpTransport.Response(200));
+
+        WebhookDeliverResult result = legacy.deliverPending("tenant-1", 10);
+
+        assertEquals(1, result.succeeded());
+        verify(transport).post(any(WebhookHttpTransport.Request.class));
+    }
+
+    // ------------------------------------------------------ retry / health
+
+    @Test
+    void retryFailedDeliveryRequeuesWithFreshBudget() {
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        row.setStatus(DeliveryStatus.FAILED);
+        row.setAttemptCount(WebhookServiceImpl.MAX_ATTEMPTS);
+        row.setLastError("HTTP 500 from webhook receiver");
+        row.setLastResponseStatus(500);
+        row.setNextAttemptAt(null);
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(subscription("s1", "tenant-1")));
+        when(deliveryRepository.findByIdAndTenantId("d1", "tenant-1"))
+                .thenReturn(Optional.of(row));
+
+        WebhookDeliveryView view = service.retryDelivery("tenant-1", "s1", "d1");
+
+        assertEquals("PENDING", view.status());
+        assertEquals(0, view.attemptCount());
+        assertEquals(NOW, view.nextAttemptAt());
+        assertNull(view.deliveredAt());
+        // Last attempt's evidence stays visible until the next attempt.
+        assertEquals("HTTP 500 from webhook receiver", view.lastError());
+        assertEquals(500, view.lastResponseStatus());
+        verify(deliveryRepository).save(row);
+    }
+
+    @Test
+    void retryRejectsNonFailedDelivery() {
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        row.setStatus(DeliveryStatus.SUCCEEDED);
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(subscription("s1", "tenant-1")));
+        when(deliveryRepository.findByIdAndTenantId("d1", "tenant-1"))
+                .thenReturn(Optional.of(row));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.retryDelivery("tenant-1", "s1", "d1"));
+
+        assertEquals(ErrorCodes.CONFLICT, ex.errorCode());
+        assertEquals(409, ex.status());
+        verify(deliveryRepository, never()).save(any(WebhookDelivery.class));
+    }
+
+    @Test
+    void retryRejectsForeignTenantSubscriptionOrDeliveryAsNotFound() {
+        // Foreign subscription id: 404 before any delivery lookup.
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.empty());
+        BusinessException foreignSubscription = assertThrows(BusinessException.class,
+                () -> service.retryDelivery("tenant-1", "s1", "d1"));
+        assertEquals(ErrorCodes.NOT_FOUND, foreignSubscription.errorCode());
+        assertEquals(404, foreignSubscription.status());
+
+        // Existing subscription but foreign/missing delivery id: 404.
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(subscription("s1", "tenant-1")));
+        when(deliveryRepository.findByIdAndTenantId("d1", "tenant-1"))
+                .thenReturn(Optional.empty());
+        BusinessException foreignDelivery = assertThrows(BusinessException.class,
+                () -> service.retryDelivery("tenant-1", "s1", "d1"));
+        assertEquals(ErrorCodes.NOT_FOUND, foreignDelivery.errorCode());
+        assertEquals(404, foreignDelivery.status());
+    }
+
+    @Test
+    void retryRejectsDeliveryBelongingToAnotherSubscription() {
+        WebhookDelivery row = delivery("d1", "tenant-1", "s-other");
+        row.setStatus(DeliveryStatus.FAILED);
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(subscription("s1", "tenant-1")));
+        when(deliveryRepository.findByIdAndTenantId("d1", "tenant-1"))
+                .thenReturn(Optional.of(row));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.retryDelivery("tenant-1", "s1", "d1"));
+
+        assertEquals(ErrorCodes.NOT_FOUND, ex.errorCode());
+        assertEquals(404, ex.status());
+        verify(deliveryRepository, never()).save(any(WebhookDelivery.class));
+    }
+
+    @Test
+    void retryRejectsInactiveSubscription() {
+        WebhookSubscription sub = subscription("s1", "tenant-1");
+        sub.setActive(false);
+        WebhookDelivery row = delivery("d1", "tenant-1", "s1");
+        row.setStatus(DeliveryStatus.FAILED);
+        when(subscriptionRepository.findByIdAndTenantId("s1", "tenant-1"))
+                .thenReturn(Optional.of(sub));
+        when(deliveryRepository.findByIdAndTenantId("d1", "tenant-1"))
+                .thenReturn(Optional.of(row));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.retryDelivery("tenant-1", "s1", "d1"));
+
+        assertEquals(ErrorCodes.CONFLICT, ex.errorCode());
+        assertEquals(409, ex.status());
+        verify(deliveryRepository, never()).save(any(WebhookDelivery.class));
+    }
+
+    @Test
+    void retryRejectsBlankIds() {
+        assertThrows(BusinessException.class, () -> service.retryDelivery(" ", "s1", "d1"));
+        assertThrows(BusinessException.class, () -> service.retryDelivery("tenant-1", " ", "d1"));
+        assertThrows(BusinessException.class, () -> service.retryDelivery("tenant-1", "s1", " "));
+    }
+
+    @Test
+    void healthAggregatesCountsAndOldestDueAge() {
+        when(deliveryRepository.countByTenantIdAndStatus("tenant-1", DeliveryStatus.PENDING))
+                .thenReturn(3L);
+        when(deliveryRepository.countByTenantIdAndStatus("tenant-1", DeliveryStatus.SUCCEEDED))
+                .thenReturn(7L);
+        when(deliveryRepository.countByTenantIdAndStatus("tenant-1", DeliveryStatus.FAILED))
+                .thenReturn(1L);
+        when(deliveryRepository.countDue("tenant-1", DeliveryStatus.PENDING, NOW)).thenReturn(2L);
+        when(deliveryRepository.oldestDueCreatedAt("tenant-1", DeliveryStatus.PENDING, NOW))
+                .thenReturn(NOW.minusSeconds(3600));
+
+        WebhookDeliveryHealth health = service.health("tenant-1");
+
+        assertEquals(new WebhookDeliveryHealth(3, 2, 7, 1, NOW.minusSeconds(3600)), health);
+    }
+
+    @Test
+    void healthRejectsBlankTenant() {
+        assertThrows(BusinessException.class, () -> service.health(" "));
     }
 }

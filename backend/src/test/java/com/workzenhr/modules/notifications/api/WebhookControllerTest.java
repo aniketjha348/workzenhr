@@ -25,6 +25,7 @@ import com.workzenhr.modules.auth.application.SessionContextHolder;
 import com.workzenhr.modules.auth.application.TenantPermissions;
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.modules.notifications.webhook.application.CreateWebhookSubscriptionRequest;
+import com.workzenhr.modules.notifications.webhook.application.WebhookDeliveryHealth;
 import com.workzenhr.modules.notifications.webhook.application.WebhookDeliveryView;
 import com.workzenhr.modules.notifications.webhook.application.WebhookService;
 import com.workzenhr.modules.notifications.webhook.application.WebhookSubscriptionCreated;
@@ -213,5 +214,63 @@ class WebhookControllerTest {
                 .andExpect(jsonPath("$.data", org.hamcrest.Matchers.hasSize(0)));
 
         verify(webhookService).listDeliveries("tenant-1", "s1", 0);
+    }
+
+    @Test
+    void deliveryHealthIsManageGatedAndTenantScoped() throws Exception {
+        SessionContextHolder.set(sessionUser("EMPLOYEE"), "sess-1");
+        mockMvc.perform(get(BASE + "/deliveries/health")).andExpect(status().isForbidden());
+        verify(webhookService, never()).health(anyString());
+
+        SessionContextHolder.set(sessionUser("HR_ADMIN"), "sess-1");
+        Instant oldestDue = Instant.parse("2026-12-10T08:00:00Z");
+        when(webhookService.health("tenant-1"))
+                .thenReturn(new WebhookDeliveryHealth(3, 2, 7, 1, oldestDue));
+
+        mockMvc.perform(get(BASE + "/deliveries/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pending").value(3))
+                .andExpect(jsonPath("$.data.due").value(2))
+                .andExpect(jsonPath("$.data.succeeded").value(7))
+                .andExpect(jsonPath("$.data.failed").value(1))
+                .andExpect(jsonPath("$.data.oldestDueCreatedAt").exists());
+    }
+
+    @Test
+    void retryDeliveryUsesSessionTenantAndReturnsRequeuedView() throws Exception {
+        SessionContextHolder.set(sessionUser("HR_ADMIN"), "sess-1");
+        Instant at = Instant.parse("2026-12-10T09:30:00Z");
+        when(webhookService.retryDelivery("tenant-1", "s1", "d1")).thenReturn(
+                new WebhookDeliveryView("d1", "s1", "leave.decided", "PENDING", 0,
+                        "HTTP 500 from webhook receiver", 500, at, at, null, at));
+
+        mockMvc.perform(post(BASE + "/s1/deliveries/d1/retry"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.attemptCount").value(0));
+
+        verify(webhookService).retryDelivery("tenant-1", "s1", "d1");
+    }
+
+    @Test
+    void retryDeliveryEmployeeGets403AndServiceIsNeverCalled() throws Exception {
+        SessionContextHolder.set(sessionUser("EMPLOYEE"), "sess-1");
+
+        mockMvc.perform(post(BASE + "/s1/deliveries/d1/retry"))
+                .andExpect(status().isForbidden());
+
+        verify(webhookService, never()).retryDelivery(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void retryDeliveryConflictMapsTo409() throws Exception {
+        SessionContextHolder.set(sessionUser("HR_ADMIN"), "sess-1");
+        when(webhookService.retryDelivery("tenant-1", "s1", "d1"))
+                .thenThrow(new BusinessException(ErrorCodes.CONFLICT, 409,
+                        "Only terminally failed deliveries can be retried."));
+
+        mockMvc.perform(post(BASE + "/s1/deliveries/d1/retry"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCodes.CONFLICT));
     }
 }

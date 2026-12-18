@@ -151,6 +151,36 @@ Interfaces only — **no implementations, no queue/realtime/email code**.
   opaque strings for the frontend, but newly generated ids are UUIDs, not
   cuids — confirm acceptable before the impl wave writes rows.
 
+## Webhook outbox delivery (OPS-01)
+
+The webhook outbox (`webhook.Subscription/Delivery`, V12) is delivered by
+`webhook.infrastructure.WebhookDeliveryWorkerJob` (a `WorkerJobPort`):
+per-tenant fan-out through `TenantDirectoryPort`, bounded batch each, failures
+isolated per tenant. Triggers are deliberately redundant and idempotent:
+daily-ops every day at 02:00, the durable queue by job name
+(`webhook-delivery`), and `WebhookDeliveryScheduler` every minute by default
+(`workzenhr.webhook.delivery.cron`, `...scheduler-enabled=false` to disable).
+
+- **Duplicate/concurrent safety:** `WebhookDeliveryClaimer` leases a due row
+  with one conditional `UPDATE ... WHERE status='PENDING' AND next_attempt_at
+  <= now` in a `REQUIRES_NEW` transaction committed before the HTTP call. A
+  second worker (same node or replica) updates 0 rows and skips. A crashed
+  worker's lease (`next_attempt_at + 5m`) expires and the row retries:
+  at-least-once delivery, receivers dedupe on the delivery id header.
+- **Backoff/terminal state:** attempts cap 5, exponential backoff
+  (2/4/8/16m), terminal `FAILED` on budget exhaustion, inactive subscription,
+  or exhausted pre-existing budget. `SUCCEEDED` only on a 2xx receiver answer.
+- **Recovery/visibility:** `POST .../webhooks/{id}/deliveries/{deliveryId}/retry`
+  re-queues one terminal `FAILED` row with a fresh budget (409 if not FAILED
+  or subscription inactive; 404 for foreign tenant/subscription).
+  `GET .../webhooks/deliveries/health` returns per-state counts plus the oldest
+  due row's creation time for backlog alerting; the worker logs at WARN when a
+  pass has retries, terminal failures, or a failed tenant.
+- **SSRF:** target URLs are validated at creation AND re-validated before
+  every POST (https must resolve only to public addresses; http only for
+  loopback). Residual DNS-rebinding risk remains (JDK `HttpClient`
+  re-resolves; the validated IP cannot be pinned while keeping hostname TLS).
+
 ## Uncertainties
 
 - `X-Tenant-Id`/`X-User-Id` header names are an interim skeleton choice (no

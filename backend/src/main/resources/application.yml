@@ -190,6 +190,15 @@ workzenhr:
       # Attempts before a repeatedly failing job is moved to the dead-letter list.
       max-attempts: "${WORKZENHR_JOB_QUEUE_MAX_ATTEMPTS:3}"
       stall-timeout: "${WORKZENHR_JOB_QUEUE_STALL_TIMEOUT:PT15M}"
+  webhook:
+    delivery:
+      # Frequent webhook outbox pass (OPS-01): the same idempotent
+      # webhook-delivery worker daily-ops runs, triggered every minute by
+      # default so receiver latency is seconds-to-minutes instead of ~24h.
+      # Per-row claims make overlapping runs and multiple replicas safe.
+      # Disable to fall back to daily-ops only.
+      scheduler-enabled: "${WORKZENHR_WEBHOOK_DELIVERY_SCHEDULER_ENABLED:true}"
+      cron: "${WORKZENHR_WEBHOOK_DELIVERY_CRON:0 * * * * *}"
   # --- Workstream 4: mail delivery (disabled by default, fail-closed) ---
   # When disabled (or smtp/from unset) the log-only MailPort adapter returns
   # NOT_CONFIGURED for every send — nothing is ever reported as sent.

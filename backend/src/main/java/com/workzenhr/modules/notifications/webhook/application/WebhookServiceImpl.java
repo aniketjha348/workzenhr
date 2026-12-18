@@ -5,6 +5,7 @@ import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.notifications.webhook.domain.DeliveryStatus;
 import com.workzenhr.modules.notifications.webhook.domain.WebhookDelivery;
 import com.workzenhr.modules.notifications.webhook.domain.WebhookSubscription;
+import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookDeliveryClaimer;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookDeliveryRepository;
 import com.workzenhr.modules.notifications.webhook.infrastructure.WebhookSubscriptionRepository;
 import java.net.InetAddress;
@@ -35,11 +36,14 @@ import org.springframework.transaction.annotation.Transactional;
  * without re-scanning the table anyway. The durable state already lives in
  * {@code webhook_delivery} (survives restarts, tenant-scoped, auditable), so
  * this service exposes a synchronous {@link #deliverPending} pass and registers
- * a {@code WorkerJobPort} handler bean (infrastructure) that the daily-ops
- * batch and the queue consumer can both trigger by job name. The queue's
- * retry/DLQ machinery is deliberately NOT layered on top: the outbox row IS
- * the retry state (attempt count + backoff + terminal FAILED), and double
- * bookkeeping would fight over the same attempts.
+ * a {@code WorkerJobPort} handler bean (infrastructure) that daily-ops, the
+ * queue consumer and the frequent {@code WebhookDeliveryScheduler} can all
+ * trigger by job name. The queue's retry/DLQ machinery is deliberately NOT
+ * layered on top: the outbox row IS the retry state (attempt count + backoff +
+ * terminal FAILED), and double bookkeeping would fight over the same attempts.
+ * Each row is claimed atomically before its HTTP call
+ * ({@code WebhookDeliveryClaimer}), so even overlapping runs or several nodes
+ * deliver a row at most once per lease.
  *
  * <p><b>HTTP surface:</b> subscription management is an admin/integration
  * surface, exposed by {@code notifications.api.WebhookController} gated on
@@ -63,8 +67,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p><b>Transactions:</b> {@link #deliverPending} runs its bounded batch in one
  * transaction (including the HTTP calls; the batch limit bounds connection
- * hold time). Claim-per-row transactions are the documented hardening if
- * batches grow — the row state machine already supports it.
+ * hold time); the per-row claim commits in its own transaction first, so a
+ * concurrent worker never re-reads a row this pass owns. Claim-per-row
+ * transactions are also the documented hardening if batches grow.
  */
 @Service
 @Transactional(readOnly = true)
@@ -95,24 +100,36 @@ public class WebhookServiceImpl implements WebhookService {
     private final WebhookSubscriptionRepository subscriptionRepository;
     private final WebhookDeliveryRepository deliveryRepository;
     private final WebhookHttpTransport transport;
+    private final WebhookDeliveryClaimer deliveryClaimer; // null = legacy single-worker mode
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Autowired
     public WebhookServiceImpl(WebhookSubscriptionRepository subscriptionRepository,
                               WebhookDeliveryRepository deliveryRepository,
-                              WebhookHttpTransport transport) {
-        this(subscriptionRepository, deliveryRepository, transport, Clock.systemUTC());
+                              WebhookHttpTransport transport,
+                              WebhookDeliveryClaimer deliveryClaimer) {
+        this(subscriptionRepository, deliveryRepository, transport, deliveryClaimer, Clock.systemUTC());
     }
 
-    /** Test/embedding constructor with an explicit clock. */
+    /** Legacy test/embedding constructor: no cross-worker claim (single-worker mode). */
     public WebhookServiceImpl(WebhookSubscriptionRepository subscriptionRepository,
                               WebhookDeliveryRepository deliveryRepository,
                               WebhookHttpTransport transport,
                               Clock clock) {
+        this(subscriptionRepository, deliveryRepository, transport, null, clock);
+    }
+
+    /** Test/embedding constructor with an explicit clock and claimer. */
+    public WebhookServiceImpl(WebhookSubscriptionRepository subscriptionRepository,
+                              WebhookDeliveryRepository deliveryRepository,
+                              WebhookHttpTransport transport,
+                              WebhookDeliveryClaimer deliveryClaimer,
+                              Clock clock) {
         this.subscriptionRepository = subscriptionRepository;
         this.deliveryRepository = deliveryRepository;
         this.transport = transport;
+        this.deliveryClaimer = deliveryClaimer;
         this.clock = clock == null ? Clock.systemUTC() : clock;
     }
 
@@ -247,6 +264,12 @@ public class WebhookServiceImpl implements WebhookService {
             if (!tenantId.equals(delivery.getTenantId())) {
                 continue;
             }
+            // Atomic claim before any HTTP: overlapping runs or another node
+            // skip this row instead of double-delivering it. Legacy mode
+            // (claimer null, unit tests only) keeps the old single-worker path.
+            if (deliveryClaimer != null && !deliveryClaimer.claim(tenantId, delivery.getId(), now)) {
+                continue;
+            }
             attempted++;
 
             if (delivery.getAttemptCount() >= MAX_ATTEMPTS) {
@@ -325,6 +348,59 @@ public class WebhookServiceImpl implements WebhookService {
             deliveryRepository.save(delivery);
         }
         return new WebhookDeliverResult(attempted, succeeded, retryScheduled, failed);
+    }
+
+    @Override
+    @Transactional
+    public WebhookDeliveryView retryDelivery(String tenantId, String subscriptionId, String deliveryId) {
+        requireTenant(tenantId);
+        if (subscriptionId == null || subscriptionId.isBlank()) {
+            throw validation("subscriptionId is required.");
+        }
+        if (deliveryId == null || deliveryId.isBlank()) {
+            throw validation("deliveryId is required.");
+        }
+        WebhookSubscription subscription = subscriptionRepository
+                .findByIdAndTenantId(subscriptionId, tenantId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCodes.NOT_FOUND, 404, "Webhook subscription not found."));
+        WebhookDelivery delivery = deliveryRepository.findByIdAndTenantId(deliveryId, tenantId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCodes.NOT_FOUND, 404, "Webhook delivery not found."));
+        if (!subscriptionId.equals(delivery.getSubscriptionId())) {
+            // A delivery id from another subscription of the same tenant is
+            // indistinguishable from a missing one.
+            throw new BusinessException(ErrorCodes.NOT_FOUND, 404, "Webhook delivery not found.");
+        }
+        if (!subscription.isActive()) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "Webhook subscription is not active; enable it before retrying deliveries.");
+        }
+        if (delivery.getStatus() != DeliveryStatus.FAILED) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "Only terminally failed deliveries can be retried.");
+        }
+        // Dead-letter recovery: fresh attempt budget, immediately due. The
+        // previous error / response status / attempt time stay as evidence
+        // until the next attempt overwrites them.
+        delivery.setStatus(DeliveryStatus.PENDING);
+        delivery.setAttemptCount(0);
+        delivery.setNextAttemptAt(Instant.now(clock));
+        delivery.setDeliveredAt(null);
+        deliveryRepository.save(delivery);
+        return toDeliveryView(delivery);
+    }
+
+    @Override
+    public WebhookDeliveryHealth health(String tenantId) {
+        requireTenant(tenantId);
+        Instant now = Instant.now(clock);
+        return new WebhookDeliveryHealth(
+                deliveryRepository.countByTenantIdAndStatus(tenantId, DeliveryStatus.PENDING),
+                deliveryRepository.countDue(tenantId, DeliveryStatus.PENDING, now),
+                deliveryRepository.countByTenantIdAndStatus(tenantId, DeliveryStatus.SUCCEEDED),
+                deliveryRepository.countByTenantIdAndStatus(tenantId, DeliveryStatus.FAILED),
+                deliveryRepository.oldestDueCreatedAt(tenantId, DeliveryStatus.PENDING, now));
     }
 
     /**

@@ -5,6 +5,7 @@ import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
 import com.workzenhr.modules.auth.application.TenantPermissions;
 import com.workzenhr.modules.notifications.webhook.application.CreateWebhookSubscriptionRequest;
+import com.workzenhr.modules.notifications.webhook.application.WebhookDeliveryHealth;
 import com.workzenhr.modules.notifications.webhook.application.WebhookDeliveryView;
 import com.workzenhr.modules.notifications.webhook.application.WebhookService;
 import com.workzenhr.modules.notifications.webhook.application.WebhookSubscriptionCreated;
@@ -93,5 +94,22 @@ public class WebhookController {
                 TenantPermissions.NOTIFICATIONS_MANAGE_WEBHOOKS);
         return ApiResponse.ok(webhookService.listDeliveries(
                 actor.tenantId(), id, limit == null ? 0 : limit));
+    }
+
+    /** GET /deliveries/health — per-state counts + oldest due row (backlog alerting). */
+    @GetMapping("/deliveries/health")
+    public ApiResponse<WebhookDeliveryHealth> deliveryHealth() {
+        CurrentUser actor = currentUserProvider.requireTenantUser(
+                TenantPermissions.NOTIFICATIONS_MANAGE_WEBHOOKS);
+        return ApiResponse.ok(webhookService.health(actor.tenantId()));
+    }
+
+    /** POST /{id}/deliveries/{deliveryId}/retry — dead-letter recovery for one FAILED row. */
+    @PostMapping("/{id}/deliveries/{deliveryId}/retry")
+    public ApiResponse<WebhookDeliveryView> retryDelivery(
+            @PathVariable String id, @PathVariable String deliveryId) {
+        CurrentUser actor = currentUserProvider.requireTenantUser(
+                TenantPermissions.NOTIFICATIONS_MANAGE_WEBHOOKS);
+        return ApiResponse.ok(webhookService.retryDelivery(actor.tenantId(), id, deliveryId));
     }
 }
