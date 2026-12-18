@@ -117,7 +117,7 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
             throw new BusinessException("pageSize must be between 1 and 100.");
         }
 
-        boolean readAll = context.permissions() != null && context.permissions().contains(READ_ALL_PERMISSION);
+        boolean readAll = hasReadAll(context.permissions());
         // Self-scope: without read_all the caller only ever sees own records.
         String employeeFilter = readAll ? query.employeeId() : employeeOrNoMatch(context.employeeId());
 
@@ -224,6 +224,17 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
 
         List<AttendanceRecord> records =
                 attendanceRecordRepository.findByTenantIdAndDateBetweenOrderByDateAsc(tenantId, from, to);
+        // SEC-02: the summary aggregates every employee's statuses and names.
+        // Without attendance:read_all (or the "*" wildcard) it is self-scoped,
+        // exactly like the register list above - never tenant-wide.
+        if (!hasReadAll(context.permissions())) {
+            String ownEmployeeId = context.employeeId();
+            records = records == null ? List.of() : records.stream()
+                    .filter(record -> record != null
+                            && ownEmployeeId != null
+                            && ownEmployeeId.equals(record.getEmployeeId()))
+                    .toList();
+        }
 
         Map<LocalDate, Counts> perDay = new LinkedHashMap<>();
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
@@ -277,6 +288,16 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
     /** TS self-scope sentinel: a caller with no employee profile sees nothing ("none"). */
     private static String employeeOrNoMatch(String employeeId) {
         return employeeId != null ? employeeId : "none";
+    }
+
+    /**
+     * Workspace-wide attendance reads need {@code attendance:read_all}; the
+     * OWNER/SUPER_ADMIN session's {@code "*"} wildcard implies every
+     * permission (same rule as {@code CurrentUserProviderImpl}).
+     */
+    private static boolean hasReadAll(List<String> permissions) {
+        return permissions != null
+                && (permissions.contains("*") || permissions.contains(READ_ALL_PERMISSION));
     }
 
     private static YearMonth parseMonth(String month) {

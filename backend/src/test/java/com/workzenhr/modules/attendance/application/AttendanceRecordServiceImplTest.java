@@ -70,7 +70,7 @@ class AttendanceRecordServiceImplTest {
                         record("emp-2", LocalDate.of(2026, 6, 15), AttendanceStatus.HOLIDAY, null, 0)));
 
         AttendanceSummaryResponse response = service.getAttendanceSummary(
-                new AttendanceRecordActorContext(TENANT, "emp-1", List.of()),
+                new AttendanceRecordActorContext(TENANT, "emp-1", List.of("attendance:read_all")),
                 new AttendanceSummaryQuery(from, to));
 
         assertThat(response.from()).isEqualTo(from);
@@ -104,6 +104,49 @@ class AttendanceRecordServiceImplTest {
         assertThat(emp2.halfDay()).isEqualTo(1);
         assertThat(emp2.holiday()).isEqualTo(1);
         assertThat(emp2.overtimeMinutes()).isEqualTo(10);
+    }
+
+    @Test
+    void summaryWithoutReadAllIsSelfScopedAndNeverListsOtherEmployees() {
+        LocalDate from = LocalDate.of(2026, 6, 13);
+        LocalDate to = LocalDate.of(2026, 6, 15);
+        when(attendanceRecordRepository.findByTenantIdAndDateBetweenOrderByDateAsc(TENANT, from, to))
+                .thenReturn(List.of(
+                        record("emp-1", LocalDate.of(2026, 6, 13), AttendanceStatus.PRESENT, 480, 0),
+                        record("emp-2", LocalDate.of(2026, 6, 14), AttendanceStatus.ABSENT, null, null),
+                        record("emp-2", LocalDate.of(2026, 6, 15), AttendanceStatus.HALF_DAY, 240, 10)));
+
+        AttendanceSummaryResponse response = service.getAttendanceSummary(
+                new AttendanceRecordActorContext(TENANT, "emp-1", List.of()),
+                new AttendanceSummaryQuery(from, to));
+
+        assertThat(response.perEmployee()).hasSize(1);
+        assertThat(response.perEmployee().get(0).employeeId()).isEqualTo("emp-1");
+        assertThat(response.totals().present()).isEqualTo(1);
+        assertThat(response.totals().absent()).isZero();
+        assertThat(response.totals().halfDay()).isZero();
+        // Days with only other employees' records stay zero-filled, not leaked.
+        assertThat(response.perDay()).hasSize(3);
+        assertThat(response.perDay().get(1).absent()).isZero();
+        assertThat(response.perDay().get(2).halfDay()).isZero();
+    }
+
+    @Test
+    void summaryOwnerWildcardSeesWorkspaceRecords() {
+        LocalDate from = LocalDate.of(2026, 6, 13);
+        LocalDate to = LocalDate.of(2026, 6, 13);
+        when(attendanceRecordRepository.findByTenantIdAndDateBetweenOrderByDateAsc(TENANT, from, to))
+                .thenReturn(List.of(
+                        record("emp-1", from, AttendanceStatus.PRESENT, 480, 0),
+                        record("emp-2", from, AttendanceStatus.ABSENT, null, null)));
+
+        AttendanceSummaryResponse response = service.getAttendanceSummary(
+                new AttendanceRecordActorContext(TENANT, "emp-owner", List.of("*")),
+                new AttendanceSummaryQuery(from, to));
+
+        assertThat(response.perEmployee()).hasSize(2);
+        assertThat(response.totals().present()).isEqualTo(1);
+        assertThat(response.totals().absent()).isEqualTo(1);
     }
 
     @Test

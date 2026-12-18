@@ -24,8 +24,16 @@ public interface ApprovalChainService {
     /**
      * {@code GET /chain}: materialised chain for one entity, ordered by level,
      * with the current step id. Port of {@code getChain} + {@code currentStep}.
+     *
+     * <p>SEC-02 access rule: approver emails, decision notes and actor emails
+     * are only returned to callers who hold {@code approvals:manage} (or the
+     * {@code "*"} wildcard) or participate in the chain (their email is an
+     * approver/actor, or a PENDING step targets their role). Everyone else
+     * gets 403; an entity with no materialised steps returns an empty chain
+     * (nothing to disclose).
      */
-    ApprovalChainResponse getChain(String tenantId, String entityType, String entityId);
+    ApprovalChainResponse getChain(String tenantId, String entityType, String entityId,
+                                   String actorEmail, String actorRole, List<String> permissions);
 
     /** Materialise the active workflow chain for a new request. Port of {@code startApprovalChain}. */
     StartChainResult startApprovalChain(StartChainInput input);

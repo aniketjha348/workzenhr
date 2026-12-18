@@ -53,7 +53,7 @@ All methods return `ApiResponse<...>` from `com.workzenhr.common`.
 | `DELETE /api/v1/tenant/approvals/workflows/{id}` | `approvals/workflows/[id]/route.ts` DELETE | `ApprovalsController.deleteWorkflow` -> `ApprovalWorkflowService.deleteWorkflow` |
 | `GET /api/v1/tenant/approvals/approvers` | `approvals/approvers/route.ts` GET | `ApprovalsController.listApprovers` -> `ApprovalWorkflowService.listApprovers` |
 | `GET /api/v1/tenant/approvals/inbox` | `approvals/inbox/route.ts` GET | `ApprovalsController.listInbox` -> `ApprovalChainService.listInbox` |
-| `GET /api/v1/tenant/approvals/chain?entityType=&entityId=` | `approvals/chain/route.ts` GET | `ApprovalsController.getChain` -> `ApprovalChainService.getChain` |
+| `GET /api/v1/tenant/approvals/chain?entityType=&entityId=` | `approvals/chain/route.ts` GET | `ApprovalsController.getChain` -> `ApprovalChainService.getChain`; step details (approver/actor emails, notes) only for `approvals:manage`/`*` holders or chain participants (named approver/actor, or a role a PENDING step targets), else 403 |
 
 7 endpoints total. There is no TS `GET /workflows/{id}` route, so none was invented.
 `{id}`, `entityId`, `workflowId` are `String` (cuid per Prisma).

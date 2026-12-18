@@ -24,10 +24,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * letters:manage gate (audit C-1) at the controller: PATCH act asks the
- * session provider for {@code letters:manage} (which throws FORBIDDEN for
- * an employee holding only {@code letters:request}) and never reaches the
- * service; reads and create-request stay session-only.
+ * Letter permission gates at the controller: PATCH act asks the session
+ * provider for {@code letters:manage} (FORBIDDEN for an employee holding
+ * only {@code letters:request}) and POST create asks for
+ * {@code letters:request}; reads stay session-only. Denied calls never reach
+ * the service.
  */
 class LetterRequestControllerTest {
 
@@ -46,6 +47,7 @@ class LetterRequestControllerTest {
         provider = mock(CurrentUserProvider.class);
         TenantProfilePort tenantProfilePort = mock(TenantProfilePort.class);
         when(provider.requireTenantUser()).thenReturn(user(List.of("letters:request")));
+        when(provider.requireTenantUser("letters:request")).thenReturn(user(List.of("letters:request")));
         when(provider.requireTenantUser("letters:manage"))
                 .thenThrow(new BusinessException("FORBIDDEN", 403,
                         "You do not have permission to perform this action."));
@@ -76,7 +78,7 @@ class LetterRequestControllerTest {
     }
 
     @Test
-    void createRequestStaysSessionOnly() {
+    void createRequestRequiresLettersRequestPermission() {
         when(service.createLetterRequest(any(), any(), any())).thenReturn(
                 new LetterRequestDTO("req-1", "emp-1", null, null, "tpl-1", "Experience Letter",
                         "EXPERIENCE", true, "PENDING", null, null, null, null,
@@ -84,8 +86,22 @@ class LetterRequestControllerTest {
 
         controller.create(new LetterRequestCreateInput("tpl-1", null));
 
-        verify(provider).requireTenantUser();
+        verify(provider).requireTenantUser("letters:request");
         verify(provider, never()).requireTenantUser("letters:manage");
         verify(service).createLetterRequest(any(), any(), any());
+    }
+
+    @Test
+    void createWithoutLettersRequestForbiddenAndServiceUntouched() {
+        when(provider.requireTenantUser("letters:request"))
+                .thenThrow(new BusinessException("FORBIDDEN", 403,
+                        "You do not have permission to perform this action."));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> controller.create(new LetterRequestCreateInput("tpl-1", null)));
+
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(service, never()).createLetterRequest(any(), any(), any());
     }
 }

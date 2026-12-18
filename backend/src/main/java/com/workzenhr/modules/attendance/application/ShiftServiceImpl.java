@@ -85,8 +85,13 @@ public class ShiftServiceImpl implements ShiftService {
         String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
         List<Shift> shifts = shiftRepository.findByTenantIdAndDeletedAtIsNullOrderByIsDefaultDescNameAsc(tenantId);
         List<com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember> members = List.of();
-        boolean rosterKnown = rosterPort != null;
-        if (rosterPort != null) {
+        // SEC-02: the roster block lists every employee (name, code, department,
+        // shift). Shift definitions stay readable for ESS pickers, but the
+        // roster is only disclosed to workspace-wide attendance readers/managers.
+        boolean canSeeRoster = hasPermission(context, "attendance:read_all")
+                || hasPermission(context, "attendance:manage_shifts");
+        boolean rosterKnown = rosterPort != null && canSeeRoster;
+        if (rosterPort != null && canSeeRoster) {
             try {
                 List<com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember> found = rosterPort.roster(tenantId);
                 members = found == null ? List.of() : found;
@@ -384,5 +389,12 @@ public class ShiftServiceImpl implements ShiftService {
         return shiftRepository
                 .findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
                 .orElseThrow(() -> new BusinessException("Shift not found."));
+    }
+
+    /** Wildcard-aware permission check (OWNER sessions carry {@code "*"}). */
+    private static boolean hasPermission(ShiftActorContext context, String permission) {
+        List<String> permissions = context == null ? null : context.permissions();
+        return permissions != null
+                && (permissions.contains("*") || permissions.contains(permission));
     }
 }

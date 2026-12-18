@@ -98,8 +98,8 @@ payload exactly. Creates that returned 201 in TS use
 | 2 | `POST /check-in` (201) | `api/attendance/check-in/route.ts` | `PunchController.checkIn` | `PunchService.checkIn` | `PunchResponse {record}` |
 | 3 | `POST /check-out` | `api/attendance/check-out/route.ts` | `PunchController.checkOut` | `PunchService.checkOut` | `PunchResponse {record}` |
 | 4 | `GET /me` | `api/attendance/me/route.ts` | `AttendanceController.getMyAttendance` | `AttendanceRecordService.getMyAttendance` | `MyAttendanceResponse {month,records,summary}` |
-| 5 | `GET /summary` | `api/attendance/summary/route.ts` | `AttendanceController.getAttendanceSummary` | `AttendanceRecordService.getAttendanceSummary` | `AttendanceSummaryResponse {from,to,perDay,perEmployee,totals}` |
-| 6 | `GET /shifts` | `api/attendance/shifts/route.ts` GET | `ShiftController.listShifts` | `ShiftService.listShifts` | `ShiftListResponse {rows,roster}` |
+| 5 | `GET /summary` | `api/attendance/summary/route.ts` | `AttendanceController.getAttendanceSummary` | `AttendanceRecordService.getAttendanceSummary` | `AttendanceSummaryResponse {from,to,perDay,perEmployee,totals}`; tenant-wide aggregates only with `attendance:read_all` (or `*`), otherwise self-scoped like the register list |
+| 6 | `GET /shifts` | `api/attendance/shifts/route.ts` GET | `ShiftController.listShifts` | `ShiftService.listShifts` | `ShiftListResponse {rows,roster}`; the employee roster block (names/codes/departments) is only disclosed with `attendance:read_all` or `attendance:manage_shifts` - ESS pickers still get shift definitions |
 | 7 | `POST /shifts` (201) | same, POST | `ShiftController.createShift` | `ShiftService.createShift` | `ShiftResponse {shift}` |
 | 8 | `PATCH /shifts/{id}` | `shifts/[id]/route.ts` PATCH | `ShiftController.patchShift` | `ShiftService.patchShift` | `ShiftResponse {shift}` |
 | 9 | `DELETE /shifts/{id}` | `shifts/[id]/route.ts` DELETE | `ShiftController.deleteShift` | `ShiftService.deleteShift` | `DeleteResponse {ok:true}` |

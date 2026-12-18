@@ -223,6 +223,40 @@ class ExpenseClaimServiceImplTest {
     }
 
     @Test
+    void requestOnlyHolderCannotApproveAnotherEmployeesClaim() {
+        // SEC-02: the default EMPLOYEE role holds expenses:request; that must
+        // never be enough to decide (approve/reject/reimburse) someone else's claim.
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1"))
+                .thenReturn(Optional.of(claim(ExpenseClaim.STATUS_SUBMITTED, "emp-other")));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.applyExpenseClaimAction(employeeCtx(), "claim-1",
+                        new ExpenseClaimActionRequest("approve", null)));
+
+        assertEquals(ErrorCodes.FORBIDDEN, ex.errorCode());
+        assertEquals(403, ex.status());
+        verify(repository, never()).transitionStatus(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any(), any());
+    }
+
+    @Test
+    void ownerWildcardCanDecideClaims() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_SUBMITTED, "emp-1");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+        when(repository.transitionStatus(eq("claim-1"), eq("tenant-1"), eq("SUBMITTED"), eq("APPROVED"),
+                eq("owner@example.com"), isNull(), any(Instant.class), isNull()))
+                .thenReturn(1);
+        ExpenseActorContext ownerCtx = new ExpenseActorContext(
+                "tenant-1", "owner@example.com", "OWNER", "user-owner", "emp-owner",
+                List.of("*"));
+
+        ExpenseClaimDTO dto = service.applyExpenseClaimAction(ownerCtx, "claim-1",
+                new ExpenseClaimActionRequest("approve", null));
+
+        assertEquals(ExpenseClaim.STATUS_APPROVED, dto.status());
+    }
+
+    @Test
     void approveDraftRejectedAsConflict() {
         when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1"))
                 .thenReturn(Optional.of(claim(ExpenseClaim.STATUS_DRAFT, "emp-1")));
