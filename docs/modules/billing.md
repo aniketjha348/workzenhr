@@ -120,8 +120,17 @@ can be reused by client-safe callers, exactly as the TS core is.
   must be agreed with platform-admin.
 - **Entitlement enforcement**: `resolveEntitledModules` /
   `gatedModuleFromPath` are consumed by session-context (auth) and tenant
-  sidebar/API gating; the Java impl location must be decided at
-  integration time (foundation vs billing).
+  sidebar/API gating. The Java implementation lives in billing's
+  `TenantApiEntitlementPortAdapter`, exposed to auth through the foundation
+  contract `platform.tenant.TenantApiEntitlementPort`:
+  `ServerIdentityBoundaryFilter` calls `denialFor(tenantId, path)` for every
+  `/api/v1/tenant/**` request (subscription lifecycle, plan module membership,
+  global platform feature switches), and cross-module services call
+  `denialForModule(tenantId, moduleKey)` for embedded feature-gated sections.
+  `TenantApiRouteEntitlementInventoryTest` pins every tenant route prefix to a
+  catalog module or explicit cross-module exception. Per-tenant feature flags
+  are not implemented yet; only global platform feature switches map to module
+  feature flags (`features.<flag> = false` denies).
 
 ## Risks / decision notes (Razorpay)
 

@@ -335,10 +335,15 @@ is expressed as platform role rank, not a permission code.
    permission sets (`employees:write`, `org:write`, `payroll:read_all`,
    `employees:read_salary`, `attendance:read_all`, `leave:approve`,
    `performance:read_all`); download access-logged.
-6. **Feature/maintenance gates:** TS `assertNotMaintenance(ctx, module)` and
-   plan-module entitlement gates must be re-applied server-side in the
-   security layer — recorded as controller TODOs across modules, absent
-   from `CurrentUserProvider` today (§2.2).
+6. **Feature/maintenance gates:** plan-module entitlements (subscription
+   lifecycle + plan modules) and global platform feature switches are
+   enforced server-side at the `/api/v1/tenant/**` boundary
+   (`ServerIdentityBoundaryFilter` → `TenantApiEntitlementPort`, billing
+   adapter), and cross-module sections in `/overview` and `/search` gate the
+   embedded feature-gated modules through `denialForModule`; the tenant route
+   inventory is pinned by `TenantApiRouteEntitlementInventoryTest`. Per-tenant
+   feature flags, maintenance-mode gating (`assertNotMaintenance`) and uniform
+   per-endpoint permission coverage remain open under SEC-02.
 7. **Deny by default.** Checks live in services + repository scoping,
    never in hidden UI buttons. `OWNER`/`SUPER_ADMIN` wildcard `"*"` is the
    only implicit grant.

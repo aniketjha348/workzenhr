@@ -1,7 +1,10 @@
 package com.workzenhr.modules.billing.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.workzenhr.modules.billing.application.ModuleCatalogServiceImpl;
@@ -49,6 +52,14 @@ class TenantApiEntitlementPortAdapterTest {
                 periodEnd, cancelledAt);
     }
 
+    private static void assertDenialCode(Optional<TenantApiEntitlementPort.Denial> denial,
+                                         String expectedCode) {
+        assertThat(denial)
+                .get()
+                .extracting(TenantApiEntitlementPort.Denial::code)
+                .isEqualTo(expectedCode);
+    }
+
     @Test
     void allowsFeatureModuleIncludedInCurrentPlan() {
         when(entitlements.findByTenantId(TENANT))
@@ -64,10 +75,8 @@ class TenantApiEntitlementPortAdapterTest {
                 .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
         when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance", "leave"));
 
-        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs"))
-                .get()
-                .extracting(TenantApiEntitlementPort.Denial::code)
-                .isEqualTo("FEATURE_NOT_ENTITLED");
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs"),
+                "FEATURE_NOT_ENTITLED");
     }
 
     @Test
@@ -78,10 +87,8 @@ class TenantApiEntitlementPortAdapterTest {
         when(platformSettings.currentSettings()).thenReturn(Optional.of(
                 new PlatformSettingsData(Map.of("attendance", false), false, null)));
 
-        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"))
-                .get()
-                .extracting(TenantApiEntitlementPort.Denial::code)
-                .isEqualTo("FEATURE_DISABLED");
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"),
+                "FEATURE_DISABLED");
     }
 
     @Test
@@ -99,10 +106,8 @@ class TenantApiEntitlementPortAdapterTest {
     void missingSubscriptionDoesNotGrantFeatureGatedModules() {
         when(entitlements.findByTenantId(TENANT)).thenReturn(Optional.empty());
 
-        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs"))
-                .get()
-                .extracting(TenantApiEntitlementPort.Denial::code)
-                .isEqualTo("FEATURE_NOT_ENTITLED");
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs"),
+                "FEATURE_NOT_ENTITLED");
     }
 
     @Test
@@ -119,26 +124,168 @@ class TenantApiEntitlementPortAdapterTest {
                 .thenReturn(Optional.of(entitlement(
                         "ACTIVE", NOW.minusSeconds(8 * 86_400L), null)));
 
-        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/employees"))
-                .get()
-                .extracting(TenantApiEntitlementPort.Denial::code)
-                .isEqualTo("SUBSCRIPTION_ACCESS_DENIED");
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/employees"),
+                "SUBSCRIPTION_ACCESS_DENIED");
 
         when(entitlements.findByTenantId(TENANT))
                 .thenReturn(Optional.of(entitlement(
                         "CANCELLED", NOW.plusSeconds(30 * 86_400L), NOW.minusSeconds(1))));
 
-        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/employees"))
-                .get()
-                .extracting(TenantApiEntitlementPort.Denial::code)
-                .isEqualTo("SUBSCRIPTION_ACCESS_DENIED");
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/employees"),
+                "SUBSCRIPTION_ACCESS_DENIED");
+    }
+
+    @Test
+    void expiredStatusIsDenied() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement(
+                        "EXPIRED", NOW.plusSeconds(30 * 86_400L), null)));
+
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/employees"),
+                "SUBSCRIPTION_ACCESS_DENIED");
+    }
+
+    @Test
+    void trialSubscriptionRemainsAccessibleWithinPeriodAndGraceWindow() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("TRIAL", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("payroll"));
+
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs")).isEmpty();
+
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("TRIAL", NOW.minusSeconds(3 * 86_400L), null)));
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs")).isEmpty();
+    }
+
+    @Test
+    void trialSubscriptionPastGraceWindowIsDenied() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("TRIAL", NOW.minusSeconds(8 * 86_400L), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("payroll"));
+
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs"),
+                "SUBSCRIPTION_ACCESS_DENIED");
+    }
+
+    @Test
+    void planDowngradeRevokesRemovedModulesButKeepsRemainingOnes() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT))
+                .thenReturn(List.of("attendance", "leave", "payroll"))
+                .thenReturn(List.of("attendance", "leave"));
+
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs")).isEmpty();
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/payroll/runs"),
+                "FEATURE_NOT_ENTITLED");
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register")).isEmpty();
     }
 
     @Test
     void rejectsMissingTenantIdentity() {
-        assertThat(adapter.denialFor(" ", "/api/v1/tenant/payroll/runs"))
-                .get()
-                .extracting(TenantApiEntitlementPort.Denial::code)
-                .isEqualTo("TENANT_NOT_RESOLVED");
+        assertDenialCode(adapter.denialFor(" ", "/api/v1/tenant/payroll/runs"),
+                "TENANT_NOT_RESOLVED");
+        assertDenialCode(adapter.denialForModule(null, "payroll"), "TENANT_NOT_RESOLVED");
+    }
+
+    @Test
+    void moduleCheckAllowsEntitledFeatureModule() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance", "documents"));
+
+        assertThat(adapter.denialForModule(TENANT, "documents")).isEmpty();
+    }
+
+    @Test
+    void moduleCheckDeniesFeatureModuleMissingFromPlan() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance", "leave"));
+
+        assertDenialCode(adapter.denialForModule(TENANT, "recruitment"),
+                "FEATURE_NOT_ENTITLED");
+    }
+
+    @Test
+    void moduleCheckDeniesFeatureModuleDisabledByPlatformSwitch() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(Map.of("documents", false), false, null)));
+
+        assertDenialCode(adapter.denialForModule(TENANT, "documents"), "FEATURE_DISABLED");
+    }
+
+    @Test
+    void moduleCheckAllowsAlwaysOnModuleWithoutPlanListEntry() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("attendance"));
+
+        assertThat(adapter.denialForModule(TENANT, "employees")).isEmpty();
+        verify(entitlements, never()).planModules(TENANT);
+    }
+
+    @Test
+    void moduleCheckMissingSubscriptionDeniesFeatureModuleButAllowsAlwaysOnModule() {
+        when(entitlements.findByTenantId(TENANT)).thenReturn(Optional.empty());
+
+        assertDenialCode(adapter.denialForModule(TENANT, "documents"), "FEATURE_NOT_ENTITLED");
+        assertThat(adapter.denialForModule(TENANT, "employees")).isEmpty();
+    }
+
+    @Test
+    void moduleCheckRejectsBlankAndUnknownModuleKeys() {
+        assertDenialCode(adapter.denialForModule(TENANT, " "), "MODULE_NOT_RESOLVED");
+        assertDenialCode(adapter.denialForModule(TENANT, "not-a-module"), "UNKNOWN_MODULE");
+    }
+
+    @Test
+    void unavailablePlatformSettingsLeaveFeatureModuleAllowed() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+
+        assertThat(adapter.denialForModule(TENANT, "documents")).isEmpty();
+    }
+
+    @Test
+    void nullFeatureMapAndUnrelatedSwitchesDoNotDisableModule() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(null, false, null)));
+        assertThat(adapter.denialForModule(TENANT, "documents")).isEmpty();
+
+        when(platformSettings.currentSettings()).thenReturn(Optional.of(
+                new PlatformSettingsData(Map.of("attendance", false), false, null)));
+        assertThat(adapter.denialForModule(TENANT, "documents")).isEmpty();
+    }
+
+    @Test
+    void platformSettingsFailurePropagatesSoBoundaryCanFailClosed() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.plusSeconds(86_400), null)));
+        when(entitlements.planModules(TENANT)).thenReturn(List.of("documents"));
+        IllegalStateException failure = new IllegalStateException("settings store unavailable");
+        when(platformSettings.currentSettings()).thenThrow(failure);
+
+        assertThatThrownBy(() -> adapter.denialForModule(TENANT, "documents"))
+                .isSameAs(failure);
+    }
+
+    @Test
+    void entitlementLookupFailurePropagatesSoBoundaryCanFailClosed() {
+        IllegalStateException failure = new IllegalStateException("billing store unavailable");
+        when(entitlements.findByTenantId(TENANT)).thenThrow(failure);
+
+        assertThatThrownBy(() -> adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"))
+                .isSameAs(failure);
+        assertThatThrownBy(() -> adapter.denialForModule(TENANT, "documents"))
+                .isSameAs(failure);
     }
 }

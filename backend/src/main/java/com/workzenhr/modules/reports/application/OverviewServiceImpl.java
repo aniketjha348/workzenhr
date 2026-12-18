@@ -2,6 +2,7 @@ package com.workzenhr.modules.reports.application;
 
 import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
+import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import com.workzenhr.platform.tenant.TenantDates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,13 +29,20 @@ import java.util.Map;
  * and the recruitment snapshot counts OPEN jobs, non-terminal candidates and
  * interviews in the current week.
  *
- * <p>Gates (Wave X): {@code pendingLeaveRequests} needs {@code leave:read_all}
- * and {@code recentActivities} needs {@code audit:read} — both resolved from
- * the authenticated session (fail-closed to "no permission" when no session
- * is bound, e.g. legacy service-level callers). "Today" follows the tenant
- * timezone from the server-resolved tenant context via {@link TenantDates}
- * (falling back to the server zone only when no holder context is bound).
- * The route-level {@code employees:read} gate lives in the controller.
+ * <p>Gates (Wave X + SEC-02): {@code pendingLeaveRequests} needs
+ * {@code leave:read_all} and {@code recentActivities} needs {@code audit:read}
+ * — both resolved from the authenticated session (fail-closed to "no
+ * permission" when no session is bound, e.g. legacy service-level callers).
+ * Cross-module sections additionally require the owning feature-gated module
+ * entitlement via {@link TenantApiEntitlementPort#denialForModule(String, String)}:
+ * attendance KPIs/trend/per-day/holidays require {@code attendance}, pending
+ * leave and who's-out require {@code leave}, and the recruitment snapshot /
+ * open positions KPI require {@code recruitment}. A denial, unavailable
+ * entitlement check, or null port fails only the affected sections closed.
+ * "Today" follows the tenant timezone from the server-resolved tenant context
+ * via {@link TenantDates} (falling back to the server zone only when no
+ * holder context is bound). The route-level {@code employees:read} gate lives
+ * in the controller.
  *
  * <p>Still deferred (honest): leave-type colour keys (the tenant leave type
  * table carries no colour column in V1, so the DTO field stays null rather
@@ -48,15 +56,23 @@ public class OverviewServiceImpl implements OverviewService {
 
     private final JdbcTemplate jdbc;
     private final CurrentUserProvider currentUserProvider; // may be null via legacy ctor
+    private final TenantApiEntitlementPort tenantApiEntitlementPort; // may be null via legacy ctor
 
     public OverviewServiceImpl(JdbcTemplate jdbc) {
-        this(jdbc, null);
+        this(jdbc, null, null);
+    }
+
+    public OverviewServiceImpl(JdbcTemplate jdbc, CurrentUserProvider currentUserProvider) {
+        this(jdbc, currentUserProvider, null);
     }
 
     @Autowired
-    public OverviewServiceImpl(JdbcTemplate jdbc, CurrentUserProvider currentUserProvider) {
+    public OverviewServiceImpl(JdbcTemplate jdbc,
+                               CurrentUserProvider currentUserProvider,
+                               TenantApiEntitlementPort tenantApiEntitlementPort) {
         this.jdbc = jdbc;
         this.currentUserProvider = currentUserProvider;
+        this.tenantApiEntitlementPort = tenantApiEntitlementPort;
     }
 
     @Override
@@ -64,24 +80,38 @@ public class OverviewServiceImpl implements OverviewService {
         String tenantId = ReportTenant.tenantId();
         LocalDate today = TenantDates.today(tenantId);
         List<String> permissions = currentPermissions();
-        boolean canReadPendingLeave = hasPermission(permissions, "leave:read_all");
+        boolean canReadAttendance = isModuleEntitled(tenantId, "attendance");
+        boolean canReadLeave = isModuleEntitled(tenantId, "leave");
+        boolean canReadRecruitment = isModuleEntitled(tenantId, "recruitment");
+        boolean canReadPendingLeave = canReadLeave && hasPermission(permissions, "leave:read_all");
         boolean canReadActivities = hasPermission(permissions, "audit:read");
         Map<String, String> departments = departments(tenantId);
         List<EmployeeRow> employees = employees(tenantId);
 
         OverviewKpisDto kpis = new OverviewKpisDto(
                 employees.stream().filter(e -> !"EXITED".equals(e.status())).count(),
-                attendanceCount(tenantId, today, List.of("PRESENT", "LATE", "HALF_DAY")),
-                attendanceCount(tenantId, today, List.of("ABSENT")),
-                attendanceCount(tenantId, today, List.of("ON_LEAVE")),
+                canReadAttendance
+                        ? attendanceCount(tenantId, today, List.of("PRESENT", "LATE", "HALF_DAY")) : 0,
+                canReadAttendance
+                        ? attendanceCount(tenantId, today, List.of("ABSENT")) : 0,
+                canReadAttendance
+                        ? attendanceCount(tenantId, today, List.of("ON_LEAVE")) : 0,
                 count(tenantId, "select count(*) from approval_step where tenant_id = ? and status = 'PENDING'"),
-                count(tenantId, "select count(*) from job_opening where tenant_id = ? and status = 'OPEN'"));
+                canReadRecruitment
+                        ? count(tenantId, "select count(*) from job_opening where tenant_id = ? and status = 'OPEN'")
+                        : 0);
 
         // Task 15 (audit §9): trend and perDay ran the identical 14-day
         // attendance query twice; compute perDay once and fold the trend
         // out of it (present = PRESENT + LATE + HALF_DAY).
-        List<AttendancePerDayDto> perDay = perDay(tenantId, today);
+        List<AttendancePerDayDto> perDay = canReadAttendance ? perDay(tenantId, today) : List.of();
         List<AttendanceTrendDto> trend = trendFrom(perDay);
+
+        RecruitmentSnapshotDto recruitmentSnapshot = canReadRecruitment
+                ? recruitmentSnapshot(tenantId, today)
+                : new RecruitmentSnapshotDto(0, 0, 0);
+        List<OverviewWhosOutDto> whosOut = canReadLeave ? whosOut(tenantId, today) : List.of();
+        long whosOutTotal = canReadLeave ? whosOutTotal(tenantId, today) : 0;
 
         return new OverviewDto(
                 kpis,
@@ -92,10 +122,10 @@ public class OverviewServiceImpl implements OverviewService {
                 anniversaries(employees, today),
                 pendingLeave(tenantId, canReadPendingLeave),
                 activities(tenantId, canReadActivities),
-                recruitmentSnapshot(tenantId, today),
-                whosOut(tenantId, today),
-                whosOutTotal(tenantId, today),
-                upcomingHolidays(tenantId, today));
+                recruitmentSnapshot,
+                whosOut,
+                whosOutTotal,
+                canReadAttendance ? upcomingHolidays(tenantId, today) : List.of());
     }
 
     /**
@@ -343,6 +373,19 @@ public class OverviewServiceImpl implements OverviewService {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private boolean isModuleEntitled(String tenantId, String moduleKey) {
+        if (tenantApiEntitlementPort == null) {
+            return false;
+        }
+        try {
+            return tenantApiEntitlementPort.denialForModule(tenantId, moduleKey).isEmpty();
+        } catch (RuntimeException ex) {
+            // Never expose a cross-module section when its entitlement cannot
+            // be verified.
+            return false;
+        }
     }
 
     private List<String> currentPermissions() {
