@@ -52,7 +52,11 @@ final class ExpenseClaimGuards {
     }
 
     static boolean hasPermission(ExpenseActorContext ctx, String permission) {
-        return ctx.permissions() != null && ctx.permissions().contains(permission);
+        // OWNER/SUPER_ADMIN sessions carry the "*" wildcard (same rule as
+        // CurrentUserProviderImpl) - without this an OWNER would be denied
+        // workspace-wide expense actions.
+        return ctx.permissions() != null
+                && (ctx.permissions().contains("*") || ctx.permissions().contains(permission));
     }
 
     static String blankToNull(String value) {
@@ -150,6 +154,12 @@ final class ExpenseClaimGuards {
      */
     static TransitionPlan planTransition(
             ExpenseActorContext ctx, String action, ExpenseClaim claim, ExpenseClaimActionRequest body) {
+        if (!"submit".equals(action) && !hasPermission(ctx, "expenses:approve")) {
+            // SEC-02: deciding (approve/reject/reimburse) needs the approver
+            // permission; expenses:request alone is only good for own claims.
+            throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                    "You do not have permission to decide expense claims.");
+        }
         if ("submit".equals(action)) {
             if (ctx.employeeId() == null || !ctx.employeeId().equals(claim.getEmployeeId())) {
                 throw new BusinessException(ErrorCodes.FORBIDDEN, 403,

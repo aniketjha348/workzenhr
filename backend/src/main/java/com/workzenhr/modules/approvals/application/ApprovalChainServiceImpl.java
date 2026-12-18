@@ -318,9 +318,16 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
     }
 
     @Override
-    public ApprovalChainResponse getChain(String tenantId, String entityType, String entityId) {
+    public ApprovalChainResponse getChain(String tenantId, String entityType, String entityId,
+                                          String actorEmail, String actorRole, List<String> permissions) {
         List<ApprovalStep> steps = stepRepository
                 .findByTenantIdAndEntityTypeAndEntityIdOrderByLevelAsc(tenantId, entityType, entityId);
+        boolean manage = permissions != null
+                && (permissions.contains("*") || permissions.contains("approvals:manage"));
+        if (!manage && !steps.isEmpty() && !isChainParticipant(steps, actorEmail, actorRole)) {
+            throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                    "You do not have access to this approval chain.");
+        }
         ApprovalStep current = currentStep(steps);
         List<ApprovalChainStep> mapped = steps.stream()
                 .map(step -> new ApprovalChainStep(
@@ -329,6 +336,33 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         step.getActedByEmail(), step.getActedAt()))
                 .toList();
         return new ApprovalChainResponse(mapped, current == null ? null : current.getId());
+    }
+
+    /**
+     * True when the caller is part of the chain: a named approver or actor, or
+     * the holder of a role a PENDING step targets. Null-safe and
+     * case-insensitive for emails/roles.
+     */
+    private static boolean isChainParticipant(
+            List<ApprovalStep> steps, String actorEmail, String actorRole) {
+        for (ApprovalStep step : steps) {
+            if (step == null) {
+                continue;
+            }
+            if (sameIgnoreCase(step.getApproverEmail(), actorEmail)
+                    || sameIgnoreCase(step.getActedByEmail(), actorEmail)) {
+                return true;
+            }
+            if (step.getStatus() == ApprovalStepStatus.PENDING
+                    && sameIgnoreCase(step.getApproverRole(), actorRole)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean sameIgnoreCase(String left, String right) {
+        return left != null && right != null && left.trim().equalsIgnoreCase(right.trim());
     }
 
     @Override

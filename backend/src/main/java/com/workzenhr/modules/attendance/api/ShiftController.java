@@ -79,6 +79,6 @@ public class ShiftController {
     }
 
     private static ShiftActorContext context(CurrentUser user) {
-        return new ShiftActorContext(user.tenantId(), user.email(), user.role());
+        return new ShiftActorContext(user.tenantId(), user.email(), user.role(), user.permissions());
     }
 }

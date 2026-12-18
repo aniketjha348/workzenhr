@@ -328,7 +328,8 @@ class ShiftServiceImplTest {
                 new com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember(
                         "emp-2", "Vikram Shah", "E-102", null, null)));
 
-        ShiftListResponse response = service.listShifts(ctx());
+        ShiftListResponse response = service.listShifts(new ShiftActorContext(
+                TENANT, "hr@example.com", "HR_ADMIN", List.of("attendance:manage_shifts")));
 
         assertThat(response.rows()).hasSize(2);
         ShiftDTO generalRow = response.rows().stream().filter(r -> r.id().equals("shift-1")).findFirst().orElseThrow();
@@ -342,5 +343,24 @@ class ShiftServiceImplTest {
         assertThat(response.roster().rows().get(0).shiftName()).isEqualTo("Night");
         assertThat(response.roster().rows().get(1).shiftId()).isNull();
         assertThat(response.roster().rows().get(1).shiftName()).isNull();
+    }
+
+    @Test
+    void listShiftsHidesEmployeeRosterFromEssWithoutWorkspaceAttendancePermission() {
+        // SEC-02: shift definitions stay readable (swap pickers), but the
+        // tenant-wide roster (names/codes/departments) must not be disclosed.
+        Shift general = shift("shift-1", "General", true, LocalDateTime.of(2026, 1, 1, 9, 0));
+        when(shiftRepository.findByTenantIdAndDeletedAtIsNullOrderByIsDefaultDescNameAsc(TENANT))
+                .thenReturn(List.of(general));
+        service.setRosterPort(tenantId -> {
+            throw new AssertionError("roster must not be queried for an unprivileged caller");
+        });
+
+        ShiftListResponse response = service.listShifts(new ShiftActorContext(
+                TENANT, "employee@example.com", "EMPLOYEE", List.of("attendance:request_wfh")));
+
+        assertThat(response.rows()).hasSize(1);
+        assertThat(response.roster().rows()).isEmpty();
+        assertThat(response.roster().total()).isNull();
     }
 }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.approvals.domain.ApprovalModule;
 import com.workzenhr.modules.approvals.domain.ApprovalStep;
 import com.workzenhr.modules.approvals.domain.ApprovalStepStatus;
@@ -549,5 +550,70 @@ class ApprovalChainServiceImplTest {
         RecordStepDecisionResult result = service.recordStepDecision(decision("s-1", "u1", "MANAGER"));
 
         assertThat(result.outcome()).isEqualTo(ChainOutcome.APPROVED);
+    }
+
+    // ---------------------------------------------------------------- chain read access (SEC-02)
+
+    private List<ApprovalStep> chainWithPendingApprover() {
+        ApprovalStep step = step("s-1", ApprovalStepStatus.PENDING);
+        step.setApproverRole("HR_ADMIN");
+        step.setApproverEmail("hr@example.com");
+        when(stepRepository.findByTenantIdAndEntityTypeAndEntityIdOrderByLevelAsc(
+                "tenant-a", "leave_request", "lr-1")).thenReturn(List.of(step));
+        return List.of(step);
+    }
+
+    @Test
+    void chainRejectsUnrelatedTenantUser() {
+        chainWithPendingApprover();
+
+        assertThatThrownBy(() -> service.getChain("tenant-a", "leave_request", "lr-1",
+                "stranger@example.com", "EMPLOYEE", List.of("leave:request")))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException be = (BusinessException) ex;
+                    assertThat(be.errorCode()).isEqualTo(ErrorCodes.FORBIDDEN);
+                    assertThat(be.status()).isEqualTo(403);
+                });
+    }
+
+    @Test
+    void chainAllowsNamedApproverActedActorAndRoleTarget() {
+        ApprovalStep decided = step("s-0", ApprovalStepStatus.APPROVED);
+        decided.setApproverEmail("approver@example.com");
+        decided.setActedByEmail("past@example.com");
+        ApprovalStep pending = step("s-1", ApprovalStepStatus.PENDING);
+        pending.setApproverRole("HR_ADMIN");
+        when(stepRepository.findByTenantIdAndEntityTypeAndEntityIdOrderByLevelAsc(
+                "tenant-a", "leave_request", "lr-1")).thenReturn(List.of(decided, pending));
+
+        assertThat(service.getChain("tenant-a", "leave_request", "lr-1",
+                "APPROVER@example.com", "EMPLOYEE", List.of()).steps()).hasSize(2);
+        assertThat(service.getChain("tenant-a", "leave_request", "lr-1",
+                "past@example.com", "EMPLOYEE", List.of()).steps()).hasSize(2);
+        assertThat(service.getChain("tenant-a", "leave_request", "lr-1",
+                "any-hr@example.com", "HR_ADMIN", List.of()).steps()).hasSize(2);
+    }
+
+    @Test
+    void chainAllowsManagePermissionOrOwnerWildcard() {
+        chainWithPendingApprover();
+
+        assertThat(service.getChain("tenant-a", "leave_request", "lr-1",
+                "ops@example.com", "HR_MANAGER", List.of("approvals:manage")).steps()).hasSize(1);
+        assertThat(service.getChain("tenant-a", "leave_request", "lr-1",
+                "owner@example.com", "OWNER", List.of("*")).steps()).hasSize(1);
+    }
+
+    @Test
+    void emptyChainIsReadableWithoutStepsBecauseNothingIsDisclosed() {
+        when(stepRepository.findByTenantIdAndEntityTypeAndEntityIdOrderByLevelAsc(
+                "tenant-a", "leave_request", "lr-1")).thenReturn(List.of());
+
+        ApprovalChainResponse response = service.getChain("tenant-a", "leave_request", "lr-1",
+                "stranger@example.com", "EMPLOYEE", List.of());
+
+        assertThat(response.steps()).isEmpty();
+        assertThat(response.currentStepId()).isNull();
     }
 }

@@ -74,7 +74,7 @@ public class LetterRequestController {
     public ApiResponse<LetterRequestDTO> create(
             @RequestBody LetterRequestCreateInput input) {
 
-        LetterActorContext ctx = context();
+        LetterActorContext ctx = context("letters:request");
         return ApiResponse.ok(letterRequestService.createLetterRequest(ctx, ctx.employeeId(), input));
     }
 

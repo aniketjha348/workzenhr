@@ -89,4 +89,14 @@ class OnboardingServiceImplTest {
         assertEquals("FORBIDDEN", ex.errorCode());
         assertEquals(403, ex.status());
     }
+
+    @Test
+    void nullRoleIsRejectedNotTreatedAsOwner() {
+        // SEC-02: the OWNER gate must fail closed when the session role is
+        // absent (TenantUser.role is nullable in the entity mapping).
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.getOnboardingChecklist(
+                new OnboardingContext("tenant-1", "IT", "About", null)));
+        assertEquals("FORBIDDEN", ex.errorCode());
+        assertEquals(403, ex.status());
+    }
 }

@@ -65,7 +65,7 @@ public class OnboardingServiceImpl implements OnboardingService {
         if (ctx == null || ctx.tenantId() == null || ctx.tenantId().isBlank()) {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400, "Tenant context is required.");
         }
-        if (ctx.actorRole() != null && !"OWNER".equals(ctx.actorRole())) {
+        if (!"OWNER".equals(ctx.actorRole())) {
             throw new BusinessException(ErrorCodes.FORBIDDEN, 403,
                     "Only the workspace owner can view the onboarding checklist.");
         }

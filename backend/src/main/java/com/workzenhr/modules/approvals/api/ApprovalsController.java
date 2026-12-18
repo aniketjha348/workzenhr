@@ -112,6 +112,7 @@ public class ApprovalsController {
             @RequestParam("entityId") String entityId) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
         return ApiResponse.ok(approvalChainService.getChain(
-                actor.tenantId(), entityType, entityId));
+                actor.tenantId(), entityType, entityId,
+                actor.email(), actor.role(), actor.permissions()));
     }
 }
