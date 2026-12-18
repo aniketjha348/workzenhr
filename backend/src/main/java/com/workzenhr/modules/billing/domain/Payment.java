@@ -51,6 +51,14 @@ public class Payment {
     @Column(name = "provider_ref")
     private String providerRef;
 
+    /** Gateway order id (Razorpay {@code order_x}) created when the renewal was priced. */
+    @Column(name = "provider_order_id")
+    private String providerOrderId;
+
+    /** Gateway payment id (Razorpay {@code pay_x}); unique when set (V55). */
+    @Column(name = "provider_payment_id")
+    private String providerPaymentId;
+
     @Column(name = "period_month", nullable = false)
     private int periodMonth;
 
@@ -147,6 +155,22 @@ public class Payment {
 
     public void setProviderRef(String providerRef) {
         this.providerRef = providerRef;
+    }
+
+    public String getProviderOrderId() {
+        return providerOrderId;
+    }
+
+    public void setProviderOrderId(String providerOrderId) {
+        this.providerOrderId = providerOrderId;
+    }
+
+    public String getProviderPaymentId() {
+        return providerPaymentId;
+    }
+
+    public void setProviderPaymentId(String providerPaymentId) {
+        this.providerPaymentId = providerPaymentId;
     }
 
     public int getPeriodMonth() {

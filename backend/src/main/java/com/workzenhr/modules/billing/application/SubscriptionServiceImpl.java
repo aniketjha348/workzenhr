@@ -1,17 +1,27 @@
 package com.workzenhr.modules.billing.application;
 
+import com.workzenhr.modules.billing.calculators.SubscriptionPeriodCalculator;
+import com.workzenhr.modules.billing.domain.Payment;
 import com.workzenhr.modules.billing.domain.Plan;
 import com.workzenhr.modules.billing.domain.Subscription;
 import com.workzenhr.modules.billing.domain.SubscriptionSnapshot;
+import com.workzenhr.modules.billing.infrastructure.PaymentRepository;
 import com.workzenhr.modules.billing.infrastructure.PlanRepository;
 import com.workzenhr.modules.billing.infrastructure.SubscriptionRepository;
 import com.workzenhr.modules.billing.infrastructure.SubscriptionSnapshotRepository;
 import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.platform.tenant.TenantDirectoryEntry;
 import com.workzenhr.platform.tenant.TenantDirectoryPort;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -31,13 +41,17 @@ import org.springframework.transaction.annotation.Transactional;
  * REPRICE is the only way existing subscriptions adopt new plan terms;
  * snapshot history capped at 20, latest first.
  *
- * <p>Fail-closed renew: TS production renewals refuse with
- * {@code PAYMENTS_NOT_CONFIGURED} (503) rather than extending a period for
- * free or fabricating a PAID console payment — mirrored here
- * unconditionally (no verified gateway exists, see
- * {@code RazorpayServiceImpl}). The pure period maths lives in
- * {@code SubscriptionPeriodCalculator}. The TS invoice advisory lock is
- * deferred with the gateway path.
+ * <p>Verified renewal (BILL-01): the bare {@code renewSubscription} call
+ * carries no gateway proof and stays fail-closed ({@code PAYMENTS_NOT_CONFIGURED},
+ * 503) rather than extending a period for free. Renewals go through
+ * {@code createRenewalOrder} (server-priced gateway order + PENDING invoice),
+ * then {@code confirmRenewal} (signature verified, gateway payment re-read for
+ * captured status and exact amount) or the signature-verified Razorpay
+ * webhook. Both paths share one settlement claim: the PENDING invoice is marked
+ * PAID at most once (status-guarded update + unique gateway payment id) and the
+ * period is extended only by the transaction that won the claim, so replays and
+ * concurrent deliveries cannot double-extend. The period maths lives in
+ * {@code SubscriptionPeriodCalculator}.
  *
  * <p>Tenant display fields come from the foundation {@link TenantDirectoryPort}
  * (name/slug; the TS {@code "—"} fallback still applies when the tenant row
@@ -60,6 +74,20 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final PlanConfigService planConfigService;
     private final TenantDirectoryPort tenantDirectoryPort; // null = display fallbacks (unit tests)
     private final Clock clock;
+    private PaymentRepository paymentRepository; // optional (legacy tests)
+    private RazorpayService razorpayService;       // optional (legacy tests)
+
+    /** Verified renewal invoice lookup/claim; absent keeps the direct renew fail-closed. */
+    @Autowired(required = false)
+    public void setPaymentRepository(PaymentRepository paymentRepository) {
+        this.paymentRepository = paymentRepository;
+    }
+
+    /** Gateway client for server-priced orders and signature verification; absent = fail-closed. */
+    @Autowired(required = false)
+    public void setRazorpayService(RazorpayService razorpayService) {
+        this.razorpayService = razorpayService;
+    }
 
     @Autowired
     public SubscriptionServiceImpl(SubscriptionRepository subscriptionRepository,
@@ -215,15 +243,280 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                     409,
                     "A cancelled subscription cannot be renewed; reactivate it first.");
         }
-        // Fail closed: no verified gateway confirmation path exists, so a
-        // production renewal must not extend the period or mark anything
-        // paid (TS PAYMENTS_NOT_CONFIGURED gate; TS integration oracle
-        // asserts exactly this 503 and an untouched subscription).
+        // Fail closed: a bare renew call carries no gateway proof. Verified
+        // renewals go through createRenewalOrder -> confirmRenewal (or the
+        // signature-verified Razorpay webhook), so this entry point must
+        // never extend the period or mark anything paid.
         throw new BusinessException(
                 "PAYMENTS_NOT_CONFIGURED",
                 503,
-                "Verified gateway confirmation is not wired for renewals yet, "
-                        + "so production renewals cannot be recorded as paid.");
+                "A renewal needs a verified gateway payment; use the renewal order and "
+                        + "confirmation endpoints (or the Razorpay webhook).");
+    }
+
+    @Override
+    @Transactional
+    public RenewalOrderDTO createRenewalOrder(String id) {
+        if (razorpayService == null || paymentRepository == null) {
+            throw RazorpayServiceImpl.notConfigured();
+        }
+        Subscription sub = subscriptionRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "Subscription not found."));
+        if ("CANCELLED".equals(sub.getStatus())) {
+            throw new BusinessException(
+                    "INVALID_STATE", 409,
+                    "A cancelled subscription cannot be renewed; reactivate it first.");
+        }
+        Plan plan = planRepository.findById(sub.getPlanId())
+                .orElseThrow(() -> new BusinessException(
+                        "NOT_FOUND", 404, "Plan not found for this subscription."));
+        // Server-side price only: the browser never supplies an amount.
+        long amountPaise = renewalAmountPaise(plan, sub);
+        RazorpayOrderDTO order = razorpayService.createOrder(new CreateRazorpayOrderRequestDTO(
+                amountPaise,
+                renewalReceipt(sub),
+                Map.of("subscriptionId", sub.getId(), "tenantId", String.valueOf(sub.getTenantId()))));
+        String keyId = razorpayService.publicKeyId();
+        Instant now = Instant.now(clock);
+        Payment payment = new Payment();
+        payment.setTenantId(sub.getTenantId());
+        payment.setSubscriptionId(sub.getId());
+        payment.setInvoiceNumber(newInvoiceNumber(sub, now));
+        payment.setAmount(BigDecimal.valueOf(amountPaise, 2));
+        payment.setCurrency(order.currency() == null || order.currency().isBlank()
+                ? "INR" : order.currency());
+        payment.setStatus("PENDING");
+        payment.setMethod("RAZORPAY");
+        payment.setProvider("razorpay");
+        payment.setProviderOrderId(order.id());
+        payment.setPeriodMonth(now.atZone(ZoneOffset.UTC).getMonthValue());
+        payment.setPeriodYear(now.atZone(ZoneOffset.UTC).getYear());
+        payment.setCreatedAt(now);
+        Payment saved = paymentRepository.save(payment);
+        return new RenewalOrderDTO(
+                order.id(),
+                order.amount() > 0 ? order.amount() : amountPaise,
+                saved.getCurrency(),
+                keyId,
+                saved.getId(),
+                saved.getInvoiceNumber());
+    }
+
+    @Override
+    @Transactional
+    public RenewSubscriptionResultDTO confirmRenewal(String id, ConfirmRenewalRequest request) {
+        if (razorpayService == null || paymentRepository == null) {
+            throw RazorpayServiceImpl.notConfigured();
+        }
+        if (request == null || isBlank(request.razorpayOrderId())
+                || isBlank(request.razorpayPaymentId()) || isBlank(request.razorpaySignature())) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "orderId, paymentId and signature are required.");
+        }
+        String orderId = request.razorpayOrderId().trim();
+        String paymentId = request.razorpayPaymentId().trim();
+        Subscription sub = subscriptionRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "Subscription not found."));
+        if ("CANCELLED".equals(sub.getStatus())) {
+            throw new BusinessException(
+                    "INVALID_STATE", 409,
+                    "A cancelled subscription cannot be renewed; reactivate it first.");
+        }
+        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId)
+                .orElseThrow(() -> new BusinessException(
+                        "NOT_FOUND", 404, "Renewal order not found."));
+        if (!id.equals(payment.getSubscriptionId())
+                || !Objects.equals(sub.getTenantId(), payment.getTenantId())) {
+            throw new BusinessException("NOT_FOUND", 404, "Renewal order not found.");
+        }
+        if (!razorpayService.verifyPaymentSignature(
+                orderId, paymentId, request.razorpaySignature())) {
+            throw new BusinessException(ErrorCodes.UNAUTHORIZED, 401,
+                    "Payment signature could not be verified.");
+        }
+        // Server-side gateway truth: never trust the browser's word that the
+        // payment is captured or that the amount matches the invoice.
+        RazorpayPaymentDTO gateway = razorpayService.fetchPayment(paymentId);
+        if (!orderId.equals(gateway.orderId())) {
+            throw new BusinessException("INVALID_STATE", 409,
+                    "The payment does not belong to this order.");
+        }
+        boolean captured = gateway.captured() || "captured".equalsIgnoreCase(gateway.status());
+        if (!captured) {
+            throw new BusinessException("INVALID_STATE", 409,
+                    "The payment is not captured yet; retry after the gateway confirms it.");
+        }
+        long expected = expectedPaise(payment);
+        if (gateway.amount() != expected) {
+            paymentRepository.markPendingPaymentFailed(payment.getId(),
+                    "Gateway amount " + gateway.amount() + " paise does not match invoice "
+                            + expected + " paise.");
+            throw new BusinessException("AMOUNT_MISMATCH", 409,
+                    "The paid amount does not match the renewal invoice.");
+        }
+        if (!settleRenewal(orderId, paymentId, gateway.amount(), Instant.now(clock))) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                    "This payment could not be settled; it may already have been processed.");
+        }
+        Subscription refreshed = subscriptionRepository.findById(id).orElse(sub);
+        Plan plan = refreshed.getPlanId() == null
+                ? null : planRepository.findById(refreshed.getPlanId()).orElse(null);
+        Payment settled = paymentRepository.findFirstByProviderPaymentId(paymentId).orElse(payment);
+        return new RenewSubscriptionResultDTO(
+                toDTO(refreshed, plan), toPaymentDTO(settled, refreshed, plan));
+    }
+
+    @Override
+    @Transactional
+    public boolean settleVerifiedRenewal(String orderId, String paymentId, long amountPaise) {
+        if (paymentRepository == null) {
+            return false;
+        }
+        return settleRenewal(orderId, paymentId, amountPaise, Instant.now(clock));
+    }
+
+    @Override
+    @Transactional
+    public boolean markRenewalPaymentFailed(String orderId, String reason) {
+        if (paymentRepository == null || isBlank(orderId)) {
+            return false;
+        }
+        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId.trim()).orElse(null);
+        if (payment == null || !"PENDING".equals(payment.getStatus())) {
+            return false;
+        }
+        String detail = isBlank(reason)
+                ? "Payment failed at the gateway." : truncate(reason.trim(), 255);
+        return paymentRepository.markPendingPaymentFailed(payment.getId(), detail) > 0;
+    }
+
+    /**
+     * The one settlement path shared by checkout confirmation and the webhook.
+     * Claims the PENDING invoice atomically (status-guarded update, unique
+     * payment id) and extends the period only when this transaction won the
+     * claim. Replays return true without touching the subscription again.
+     */
+    private boolean settleRenewal(String orderId, String paymentId, long amountPaise, Instant now) {
+        if (isBlank(orderId) || isBlank(paymentId)) {
+            return false;
+        }
+        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId.trim()).orElse(null);
+        if (payment == null) {
+            return false;
+        }
+        if ("PAID".equals(payment.getStatus())) {
+            // Replay of an already-settled event: idempotent success only for
+            // the same gateway payment id.
+            return paymentId.trim().equals(payment.getProviderPaymentId());
+        }
+        if (!"PENDING".equals(payment.getStatus())) {
+            return false;
+        }
+        long expected = expectedPaise(payment);
+        if (amountPaise > 0 && amountPaise != expected) {
+            paymentRepository.markPendingPaymentFailed(payment.getId(),
+                    "Gateway amount " + amountPaise + " paise does not match invoice "
+                            + expected + " paise.");
+            return false;
+        }
+        int claimed = paymentRepository.claimVerifiedPayment(
+                payment.getId(), paymentId.trim(), now);
+        if (claimed == 0) {
+            // Lost the race (concurrent confirm/webhook): success only if the
+            // same payment id won it.
+            return paymentRepository.findFirstByProviderPaymentId(paymentId.trim()).isPresent();
+        }
+        Subscription sub = payment.getSubscriptionId() == null
+                ? null
+                : subscriptionRepository.findById(payment.getSubscriptionId()).orElse(null);
+        if (sub != null) {
+            sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
+                    sub.getCurrentPeriodEnd(), sub.getBillingCycle(), now));
+            if ("TRIAL".equals(sub.getStatus()) || "PAST_DUE".equals(sub.getStatus())) {
+                sub.setStatus("ACTIVE");
+            }
+            sub.setUpdatedAt(now);
+            subscriptionRepository.save(sub);
+        }
+        return true;
+    }
+
+    /** Invoice amount in paise (never reinterpreted from a client value). */
+    private static long expectedPaise(Payment payment) {
+        return payment.getAmount() == null ? 0 : payment.getAmount().movePointRight(2).longValueExact();
+    }
+
+    /** Server-side renewal price: per-seat paise for the cycle, legacy rupee fallback. */
+    private static long renewalAmountPaise(Plan plan, Subscription sub) {
+        boolean yearly = "YEARLY".equals(sub.getBillingCycle());
+        int perSeat = yearly ? plan.getPerSeatYearlyPaise() : plan.getPerSeatMonthlyPaise();
+        if (perSeat <= 0) {
+            perSeat = (yearly ? plan.getPriceYearly() : plan.getPriceMonthly()) * 100;
+        }
+        if (perSeat <= 0) {
+            throw new BusinessException("FREE_PLAN", 422,
+                    "The free plan does not need a payment.");
+        }
+        return (long) perSeat * Math.max(1, sub.getSeats());
+    }
+
+    /** Razorpay receipts cap at 40 chars. */
+    private static String renewalReceipt(Subscription sub) {
+        String receipt = "renewal_" + (sub.getId() == null ? "unknown" : sub.getId());
+        return receipt.length() > 40 ? receipt.substring(0, 40) : receipt;
+    }
+
+    private static String newInvoiceNumber(Subscription sub, Instant now) {
+        String tenant = sub.getTenantId() == null
+                ? "TENANT" : sub.getTenantId().replaceAll("[^A-Za-z0-9]", "");
+        if (tenant.length() > 8) {
+            tenant = tenant.substring(0, 8);
+        }
+        String day = java.time.LocalDate.ofInstant(now, ZoneOffset.UTC)
+                .toString().replace("-", "");
+        return "INV-" + day + "-" + tenant.toUpperCase(Locale.ROOT) + "-"
+                + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+    }
+
+    /** Payment DTO for the renewal response (tenant display fields via the directory port). */
+    private PaymentDTO toPaymentDTO(Payment payment, Subscription sub, Plan plan) {
+        String tenantName = TENANT_FALLBACK;
+        String tenantSlug = TENANT_FALLBACK;
+        if (tenantDirectoryPort != null && payment.getTenantId() != null) {
+            TenantDirectoryEntry tenant =
+                    tenantDirectoryPort.findById(payment.getTenantId()).orElse(null);
+            if (tenant != null) {
+                tenantName = tenant.name() != null ? tenant.name() : TENANT_FALLBACK;
+                tenantSlug = tenant.slug() != null ? tenant.slug() : TENANT_FALLBACK;
+            }
+        }
+        return new PaymentDTO(
+                payment.getId(),
+                payment.getTenantId(),
+                tenantName,
+                tenantSlug,
+                payment.getInvoiceNumber(),
+                payment.getAmount(),
+                payment.getCurrency(),
+                payment.getStatus(),
+                payment.getMethod(),
+                payment.getProvider(),
+                payment.getProviderRef(),
+                payment.getPeriodMonth(),
+                payment.getPeriodYear(),
+                payment.getFailureReason(),
+                payment.getPaidAt(),
+                payment.getCreatedAt(),
+                sub != null ? sub.getSeats() : null,
+                plan != null ? plan.getName() : null);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String truncate(String value, int max) {
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     @Override

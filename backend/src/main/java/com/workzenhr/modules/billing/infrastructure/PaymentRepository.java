@@ -40,4 +40,38 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
     /** Sum helper kept for parity with dashboard revenue reads (impl decides use). */
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.status = 'PAID'")
     BigDecimal sumPaidAmount();
+
+    /** Pending renewal invoice for a gateway order (settlement lookup). */
+    java.util.Optional<Payment> findFirstByProviderOrderId(String providerOrderId);
+
+    /** Settlement evidence for a gateway payment id (replay detection). */
+    java.util.Optional<Payment> findFirstByProviderPaymentId(String providerPaymentId);
+
+    /**
+     * Idempotent verified settlement: only a still-PENDING row is marked PAID,
+     * with the gateway payment id as evidence. Returns rows updated
+     * (0 = already settled or lost race); the unique payment-id index is the
+     * second guard against double settlement.
+     */
+    @Modifying
+    @Query("""
+            UPDATE Payment p
+            SET p.status = 'PAID',
+                p.providerPaymentId = :providerPaymentId,
+                p.paidAt = :paidAt,
+                p.failureReason = NULL
+            WHERE p.id = :id AND p.status = 'PENDING'
+            """)
+    int claimVerifiedPayment(@Param("id") String id,
+                             @Param("providerPaymentId") String providerPaymentId,
+                             @Param("paidAt") Instant paidAt);
+
+    /** Marks a still-PENDING renewal row FAILED with a reason (gateway failure/mismatch). */
+    @Modifying
+    @Query("""
+            UPDATE Payment p
+            SET p.status = 'FAILED', p.failureReason = :reason
+            WHERE p.id = :id AND p.status = 'PENDING'
+            """)
+    int markPendingPaymentFailed(@Param("id") String id, @Param("reason") String reason);
 }
