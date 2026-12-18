@@ -44,6 +44,10 @@ export function InterviewsTab({
   loading,
   error,
   interviews,
+  total,
+  hasMore,
+  loadingMore,
+  onLoadMore,
   canWrite,
   onFeedback,
   onRetry,
@@ -51,6 +55,10 @@ export function InterviewsTab({
   loading?: boolean;
   error?: string;
   interviews: InterviewDTO[];
+  total?: number;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   canWrite: boolean;
   onFeedback: (interview: InterviewDTO) => void;
   onRetry?: () => void;
@@ -136,20 +144,28 @@ export function InterviewsTab({
             emptyDescription="Completed interviews will be listed here with their outcome."
             compact
             exportSlot={
-              // R16 (E12 landed): client export of the already-loaded first
-              // 100 interviews (pageSize cap — labelled as such). Columns
-              // carry no candidate email; route is recruitment:read-gated.
+              // Client export of the interviews loaded so far (pages are
+              // accumulated on demand, so the label states the real count).
+              // Columns carry no candidate email; route is recruitment:read-gated.
               <ExportButton
                 rows={past}
                 columns={PAST_INTERVIEW_EXPORT_COLUMNS}
                 filename="past-interviews.csv"
                 formats={["csv", "excel"]}
-                label="Export (first 100)"
+                label={`Export (${past.length} loaded)`}
               />
             }
           />
         )}
       </section>
+
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={onLoadMore} disabled={loadingMore}>
+            {loadingMore ? "Loading more…" : `Load more interviews (${interviews.length} of ${total ?? "?"})`}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

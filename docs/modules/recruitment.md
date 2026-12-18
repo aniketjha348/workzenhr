@@ -152,3 +152,9 @@ lists in `ui/recruitment-constants.ts` (`WORK_MODES`, `EMPLOYMENT_TYPES`, `INTER
   controller (TS zod would 400); impl/global handler must decide.
 - **Header placeholder:** until the auth module lands, tenant/actor headers are spoofable placeholders —
    never expose these controllers publicly as-is.
+- **UI paging (UX-01):** the boards accumulate 50-row pages via TanStack infinite queries with an explicit
+  "Load more" control per tab; totals come from the server (`PagedResponse.total`) and the past-interviews
+  export labels the loaded count. Employee pickers request the backend cap (500) and keep server-side
+  search; beyond 500 the search is the only way to reach a person (the options response carries no total).
+  True >100-recruitment-record / >200-employee tenant runs are covered by the paging maths unit tests and
+  the paged API contract, not by a seeded large-tenant E2E.

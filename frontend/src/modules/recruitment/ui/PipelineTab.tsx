@@ -28,6 +28,9 @@ export function PipelineTab({
   error,
   candidates,
   total,
+  hasMore,
+  loadingMore,
+  onLoadMore,
   jobs,
   jobFilter,
   onJobFilter,
@@ -41,6 +44,9 @@ export function PipelineTab({
   error?: string;
   candidates: CandidateDTO[];
   total?: number;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   jobs: JobOpeningDTO[];
   jobFilter: string;
   onJobFilter: (v: string) => void;
@@ -103,10 +109,8 @@ export function PipelineTab({
         </div>
         <div className="flex items-center gap-3">
           <p className="text-xs text-muted-foreground">
-            {filtered.length} of {total ?? filtered.length} candidates loaded · click a card to update
-            {(total ?? filtered.length) > candidates.length && (
-              <span> · showing the first {candidates.length} — filter by opening to see the rest</span>
-            )}
+            {filtered.length} of {total ?? filtered.length} candidates
+            {candidates.length > 0 && ` · ${candidates.length} loaded`} · click a card to update
           </p>
           {canWrite && (
             <Button onClick={() => setAddOpen(true)}>
@@ -171,6 +175,16 @@ export function PipelineTab({
         canWrite={canWrite}
         onOpenChange={handleAddOpenChange}
       />
+
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={onLoadMore} disabled={loadingMore}>
+            {loadingMore
+              ? "Loading more…"
+              : `Load more candidates (${candidates.length} of ${total ?? "?"})`}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

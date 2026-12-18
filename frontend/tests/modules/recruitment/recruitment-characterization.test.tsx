@@ -427,10 +427,10 @@ describe("R03 + R13 + R17 — analytics funnel empty text, sr-only chart summari
 });
 
 describe("R16 covered-by-E12 — Interviews past export via DataTable exportSlot", () => {
-  test("past interviews table exposes an Export (first 100) trigger with a CSV item", async () => {
+  test("past interviews table exposes an Export trigger with a CSV item", async () => {
     render(<InterviewsTab interviews={[pastInterview]} canWrite={false} onFeedback={() => {}} />, { wrapper: makeWrapper() });
     expect(await screen.findByText("Ananya Rao")).not.toBeNull();
-    const trigger = screen.getByRole("button", { name: /Export \(first 100\)/ });
+    const trigger = screen.getByRole("button", { name: /Export \(\d+ loaded\)/ });
     fireEvent.pointerDown(trigger);
     expect(await screen.findByRole("menuitem", { name: /CSV/ })).not.toBeNull();
   });

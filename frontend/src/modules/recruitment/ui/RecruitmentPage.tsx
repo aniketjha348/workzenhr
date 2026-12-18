@@ -6,7 +6,7 @@
 // InterviewsTab, AnalyticsTab, CandidateDialog, JobDialog); the
 // page-level queries stay here.
 import { startTransition, useCallback, useDeferredValue, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
@@ -22,6 +22,12 @@ import { InterviewsTab, FeedbackDialog } from "./InterviewsTab";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { CandidateDialog } from "./CandidateDialog";
 import { JobDialog } from "./JobDialog";
+import {
+  RECRUITMENT_PAGE_SIZE,
+  flattenRecruitmentPages,
+  nextRecruitmentPage,
+  recruitmentTotal,
+} from "./recruitment-pagination";
 
 type TabKey = "pipeline" | "openings" | "interviews" | "analytics";
 
@@ -64,31 +70,42 @@ function RecruitmentModule() {
   const [jobDialog, setJobDialog] = useState<{ open: boolean; job: JobOpeningDTO | null }>({ open: false, job: null });
   const [feedbackInterview, setFeedbackInterview] = useState<InterviewDTO | null>(null);
 
-  // Server-side candidate search: the list is capped at the backend page
-  // maximum (100), so a name outside the first page could never be found by
-  // the client-side filter alone. The deferred term goes to the API; the
-  // client filter still applies for instant feedback on loaded rows.
+  // Server-side candidate search: the boards accumulate pages, so a name
+  // outside the first page is found by the server search instead of being
+  // silently dropped by a fixed first-page cap. The deferred term goes to the
+  // API; the client filter still applies for instant feedback on loaded rows.
   const deferredSearch = useDeferredValue(pipelineSearch.trim());
 
-  const jobsQ = useQuery({
+  const jobsQ = useInfiniteQuery({
     queryKey: ["recruitment-jobs"],
-    queryFn: () => api.get<ListResponse<JobOpeningDTO>>("/api/v1/tenant/recruitment/jobs?pageSize=100"),
+    queryFn: ({ pageParam }) => api.get<ListResponse<JobOpeningDTO>>(
+      `/api/v1/tenant/recruitment/jobs?page=${pageParam}&pageSize=${RECRUITMENT_PAGE_SIZE}`),
+    initialPageParam: 1,
+    getNextPageParam: nextRecruitmentPage,
   });
-  const candidatesQ = useQuery({
+  const candidatesQ = useInfiniteQuery({
     queryKey: ["recruitment-candidates", jobFilter, deferredSearch],
-    queryFn: () => {
-      const params = new URLSearchParams({ pageSize: "100" });
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({
+        page: String(pageParam),
+        pageSize: String(RECRUITMENT_PAGE_SIZE),
+      });
       if (jobFilter !== "ALL") params.set("jobId", jobFilter);
       if (deferredSearch) params.set("search", deferredSearch);
       return api.get<ListResponse<CandidateDTO>>(
         `/api/v1/tenant/recruitment/candidates?${params.toString()}`
       );
     },
+    initialPageParam: 1,
+    getNextPageParam: nextRecruitmentPage,
     enabled: tab === "pipeline" || candidate !== "",
   });
-  const interviewsQ = useQuery({
+  const interviewsQ = useInfiniteQuery({
     queryKey: ["recruitment-interviews"],
-    queryFn: () => api.get<ListResponse<InterviewDTO>>("/api/v1/tenant/recruitment/interviews?pageSize=100"),
+    queryFn: ({ pageParam }) => api.get<ListResponse<InterviewDTO>>(
+      `/api/v1/tenant/recruitment/interviews?page=${pageParam}&pageSize=${RECRUITMENT_PAGE_SIZE}`),
+    initialPageParam: 1,
+    getNextPageParam: nextRecruitmentPage,
     enabled: tab === "interviews",
   });
   const analyticsQ = useQuery({
@@ -97,7 +114,10 @@ function RecruitmentModule() {
     enabled: tab === "analytics",
   });
 
-  const selectedCandidate = candidatesQ.data?.rows.find((c) => c.id === candidate) ?? null;
+  const jobs = flattenRecruitmentPages(jobsQ.data?.pages);
+  const candidates = flattenRecruitmentPages(candidatesQ.data?.pages);
+  const interviews = flattenRecruitmentPages(interviewsQ.data?.pages);
+  const selectedCandidate = candidates.find((c) => c.id === candidate) ?? null;
 
   return (
     <>
@@ -120,9 +140,12 @@ function RecruitmentModule() {
         <PipelineTab
           loading={candidatesQ.isLoading}
           error={candidatesQ.error?.message}
-          candidates={candidatesQ.data?.rows ?? []}
-          total={candidatesQ.data?.total}
-          jobs={jobsQ.data?.rows ?? []}
+          candidates={candidates}
+          total={recruitmentTotal(candidatesQ.data?.pages)}
+          hasMore={candidatesQ.hasNextPage}
+          loadingMore={candidatesQ.isFetchingNextPage}
+          onLoadMore={() => void candidatesQ.fetchNextPage()}
+          jobs={jobs}
           jobFilter={jobFilter}
           onJobFilter={setJobFilter}
           search={pipelineSearch}
@@ -137,7 +160,11 @@ function RecruitmentModule() {
         <OpeningsTab
           loading={jobsQ.isLoading}
           error={jobsQ.error?.message}
-          jobs={jobsQ.data?.rows ?? []}
+          jobs={jobs}
+          total={recruitmentTotal(jobsQ.data?.pages)}
+          hasMore={jobsQ.hasNextPage}
+          loadingMore={jobsQ.isFetchingNextPage}
+          onLoadMore={() => void jobsQ.fetchNextPage()}
           canWrite={canWrite}
           onEdit={(job) => setJobDialog({ open: true, job })}
           onCreate={() => setJobDialog({ open: true, job: null })}
@@ -154,7 +181,11 @@ function RecruitmentModule() {
         <InterviewsTab
           loading={interviewsQ.isLoading}
           error={interviewsQ.error?.message}
-          interviews={interviewsQ.data?.rows ?? []}
+          interviews={interviews}
+          total={recruitmentTotal(interviewsQ.data?.pages)}
+          hasMore={interviewsQ.hasNextPage}
+          loadingMore={interviewsQ.isFetchingNextPage}
+          onLoadMore={() => void interviewsQ.fetchNextPage()}
           canWrite={canWrite}
           onFeedback={setFeedbackInterview}
           onRetry={() => void interviewsQ.refetch()}
