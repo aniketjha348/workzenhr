@@ -106,7 +106,7 @@ export function RunValidationPanel({
   }, [refetch]);
 
   return (
-    <Card className="overflow-hidden rounded-2xl shadow-sm">
+    <Card className="overflow-hidden rounded-2xl shadow-xs">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0 pb-3">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <ClipboardCheck className="h-4 w-4 text-primary" />
@@ -148,7 +148,7 @@ export function RunValidationPanel({
                     <AlertTriangle className="h-3.5 w-3.5" />
                     {employeeLabel}
                   </p>
-                  <ul className="mt-2 divide-y rounded-xl border bg-card">
+                  <ul className="mt-2 divide-y rounded-lg border bg-card">
                     {employeeIssues.map((issue) => (
                       <li key={issue.key} className="flex flex-wrap items-start gap-2.5 px-3 py-3 text-sm">
                         {severityBadge(issue.severity)}
