@@ -2,6 +2,7 @@ package com.workzenhr.modules.reports.application;
 
 import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
+import com.workzenhr.platform.tenant.TenantApiEntitlementPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -17,14 +18,17 @@ import java.util.List;
  * tenant-scoped read projection (search owns no data and may not import the
  * owning modules' classes).
  *
- * <p>Gates (Wave X): the employees section needs {@code employees:read} and
- * the jobs section needs {@code recruitment:read} (resolved from the
- * authenticated session; without a session/sections permission the section
- * is empty — TS behavior). Announcements/documents keep their tenant-scoped
- * visibility here; the TS department/tier visibility rules for those two
- * sections remain a documented cross-module follow-up (audience/tier columns
- * are not modelled in the read projection yet) and are NOT faked. The
- * recruitment feature flag also stays with the settings/platform layer.
+ * <p>Gates (Wave X + SEC-02): every section requires its session permission
+ * ({@code employees:read}, {@code announcements:read},
+ * {@code documents:read_all}, {@code recruitment:read}). The documents and
+ * jobs sections additionally require their feature-gated catalog modules
+ * ({@code documents}, {@code recruitment}) to be entitled for the tenant's
+ * plan and enabled by the platform feature switches, resolved through
+ * {@link TenantApiEntitlementPort#denialForModule(String, String)}. A denial,
+ * unavailable entitlement check, or null port fails the section closed
+ * (empty). The TS department/tier visibility rules for announcements and
+ * documents remain a documented cross-module follow-up (audience/tier columns
+ * are not modelled in the read projection yet) and are NOT faked.
  */
 @Service
 @Transactional(readOnly = true)
@@ -32,15 +36,23 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
 
     private final JdbcTemplate jdbc;
     private final CurrentUserProvider currentUserProvider; // may be null via legacy ctor
+    private final TenantApiEntitlementPort tenantApiEntitlementPort; // may be null via legacy ctor
 
     public GlobalSearchServiceImpl(JdbcTemplate jdbc) {
-        this(jdbc, null);
+        this(jdbc, null, null);
+    }
+
+    public GlobalSearchServiceImpl(JdbcTemplate jdbc, CurrentUserProvider currentUserProvider) {
+        this(jdbc, currentUserProvider, null);
     }
 
     @Autowired
-    public GlobalSearchServiceImpl(JdbcTemplate jdbc, CurrentUserProvider currentUserProvider) {
+    public GlobalSearchServiceImpl(JdbcTemplate jdbc,
+                                   CurrentUserProvider currentUserProvider,
+                                   TenantApiEntitlementPort tenantApiEntitlementPort) {
         this.jdbc = jdbc;
         this.currentUserProvider = currentUserProvider;
+        this.tenantApiEntitlementPort = tenantApiEntitlementPort;
     }
 
     @Override
@@ -53,9 +65,11 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
         String like = "%" + term.toLowerCase() + "%";
         List<String> permissions = currentPermissions();
         boolean canReadEmployees = hasPermission(permissions, "employees:read");
-        boolean canReadJobs = hasPermission(permissions, "recruitment:read");
+        boolean canReadJobs = hasPermission(permissions, "recruitment:read")
+                && isModuleEntitled(tenantId, "recruitment");
         boolean canReadAnnouncements = hasPermission(permissions, "announcements:read");
-        boolean canReadDocuments = hasPermission(permissions, "documents:read_all");
+        boolean canReadDocuments = hasPermission(permissions, "documents:read_all")
+                && isModuleEntitled(tenantId, "documents");
 
         List<SearchEmployeeDto> employees = canReadEmployees ? jdbc.query("""
                 select e.id, e.first_name, e.last_name, e.employee_code, d.title
@@ -98,6 +112,19 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
                 tenantId, like) : List.of();
 
         return new GlobalSearchResultDto(employees, announcements, documents, jobs);
+    }
+
+    private boolean isModuleEntitled(String tenantId, String moduleKey) {
+        if (tenantApiEntitlementPort == null) {
+            return false;
+        }
+        try {
+            return tenantApiEntitlementPort.denialForModule(tenantId, moduleKey).isEmpty();
+        } catch (RuntimeException ex) {
+            // Never expose a feature-gated section when its entitlement
+            // cannot be verified.
+            return false;
+        }
     }
 
     private List<String> currentPermissions() {

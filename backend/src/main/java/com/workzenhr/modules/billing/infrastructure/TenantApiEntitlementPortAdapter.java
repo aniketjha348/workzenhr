@@ -72,6 +72,30 @@ public class TenantApiEntitlementPortAdapter implements TenantApiEntitlementPort
         }
 
         Optional<String> gatedModule = moduleCatalog.gatedModuleFromPath(requestPath);
+        return evaluate(tenantId, gatedModule);
+    }
+
+    @Override
+    public Optional<Denial> denialForModule(String tenantId, String moduleKey) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return Optional.of(new Denial("TENANT_NOT_RESOLVED", "A tenant is required."));
+        }
+        if (moduleKey == null || moduleKey.isBlank()) {
+            return Optional.of(new Denial("MODULE_NOT_RESOLVED", "A module key is required."));
+        }
+        Optional<ModuleDefinitionDTO> definition = moduleCatalog.getModule(moduleKey);
+        if (definition.isEmpty()) {
+            return Optional.of(new Denial(
+                    "UNKNOWN_MODULE",
+                    "The requested module is not part of the workspace catalog."));
+        }
+        Optional<String> gatedModule = definition.get().featureFlag() == null
+                ? Optional.empty()
+                : Optional.of(moduleKey);
+        return evaluate(tenantId, gatedModule);
+    }
+
+    private Optional<Denial> evaluate(String tenantId, Optional<String> gatedModule) {
         Optional<TenantEntitlementPort.Entitlement> entitlement =
                 entitlementPort.findByTenantId(tenantId);
 

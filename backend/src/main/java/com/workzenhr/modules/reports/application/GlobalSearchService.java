@@ -8,9 +8,9 @@ package com.workzenhr.modules.reports.application;
  * {@code q} shorter than 2 chars returns all sections empty. Each section stays
  * permission/visibility-gated in the implementation: employees
  * ({@code employees:read}), announcements (ALL + own department), documents
- * ({@code documents:read_all} + tier visibility), jobs
- * ({@code recruitment:read} + recruitment feature flag). Tenant resolution comes
- * from the security context only.
+ * ({@code documents:read_all} + documents module entitlement + tier
+ * visibility), jobs ({@code recruitment:read} + recruitment module entitlement
+ * + feature switch). Tenant resolution comes from the security context only.
  */
 public interface GlobalSearchService {
 
