@@ -70,7 +70,7 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
 
   return (
     <div className="@container">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6">
         <Tile
           emphasis
           label="Present today"
