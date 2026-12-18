@@ -94,6 +94,21 @@ public class TenantUser {
     @Column(name = "totp_last_step")
     private Long totpLastStep;
 
+    /** Hashed email sign-in OTP (SHA-256); null = no pending challenge. */
+    @Column(name = "login_otp_hash")
+    private String loginOtpHash;
+
+    @Column(name = "login_otp_expires_at")
+    private java.time.Instant loginOtpExpiresAt;
+
+    /** Wrong-code attempts for the current challenge (cap enforced in the service). */
+    @Column(name = "login_otp_attempts", nullable = false)
+    private Integer loginOtpAttempts = 0;
+
+    /** When the current challenge was mailed (resend cooldown). */
+    @Column(name = "login_otp_sent_at")
+    private java.time.Instant loginOtpSentAt;
+
     @Column(name = "employee_id", unique = true)
     private String employeeId;
 
@@ -212,6 +227,14 @@ public class TenantUser {
     public void setTotpEnabled(Boolean totpEnabled) { this.totpEnabled = totpEnabled; }
     public Long getTotpLastStep() { return totpLastStep; }
     public void setTotpLastStep(Long totpLastStep) { this.totpLastStep = totpLastStep; }
+    public String getLoginOtpHash() { return loginOtpHash; }
+    public void setLoginOtpHash(String loginOtpHash) { this.loginOtpHash = loginOtpHash; }
+    public java.time.Instant getLoginOtpExpiresAt() { return loginOtpExpiresAt; }
+    public void setLoginOtpExpiresAt(java.time.Instant loginOtpExpiresAt) { this.loginOtpExpiresAt = loginOtpExpiresAt; }
+    public Integer getLoginOtpAttempts() { return loginOtpAttempts; }
+    public void setLoginOtpAttempts(Integer loginOtpAttempts) { this.loginOtpAttempts = loginOtpAttempts; }
+    public java.time.Instant getLoginOtpSentAt() { return loginOtpSentAt; }
+    public void setLoginOtpSentAt(java.time.Instant loginOtpSentAt) { this.loginOtpSentAt = loginOtpSentAt; }
 
     public String getEmployeeId() {
         return employeeId;

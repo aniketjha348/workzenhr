@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,6 +69,13 @@ public class AuthServiceImpl implements AuthService {
     private final AuthSessionIssuer authSessionIssuer;
     private final TenantLoginResolver tenantLoginResolver;
     private final MfaEnrollmentService mfaEnrollmentService;
+    private LoginEmailOtpService loginEmailOtpService; // optional (legacy tests)
+
+    /** Optional email OTP second factor; absent = feature off. */
+    @Autowired(required = false)
+    public void setLoginEmailOtpService(LoginEmailOtpService loginEmailOtpService) {
+        this.loginEmailOtpService = loginEmailOtpService;
+    }
     private final PasswordChangeService passwordChangeService;
     private final PasswordResetService passwordResetService;
     private final UserPreferencesService userPreferencesService;
@@ -300,6 +308,22 @@ public class AuthServiceImpl implements AuthService {
                 throw invalidCredentials("Incorrect workspace, email or password.");
             }
             user.setTotpLastStep(step);
+        } else if (loginEmailOtpService != null && loginEmailOtpService.required(user)) {
+            // Optional email OTP second factor (admin-enabled, default off).
+            // First call without a code issues and mails one; the second call
+            // carries the code. Wrong codes count toward lockout.
+            String emailOtpCode = request == null ? null : request.emailOtpCode();
+            if (emailOtpCode == null || emailOtpCode.isBlank()) {
+                loginEmailOtpService.issue(user);
+                throw new BusinessException("EMAIL_OTP_REQUIRED", 401,
+                        "We emailed you a one-time sign-in code. Enter it to continue.");
+            }
+            try {
+                loginEmailOtpService.verify(user, emailOtpCode);
+            } catch (BusinessException ex) {
+                accountLockoutService.registerTenantLoginFailure(user);
+                throw ex;
+            }
         }
 
         LocalDateTime now = LocalDateTime.now();

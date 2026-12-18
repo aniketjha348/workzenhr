@@ -13,9 +13,14 @@ import jakarta.validation.constraints.Size;
 public record TenantLoginRequest(
         @Email @NotBlank @Size(max = 120) String email,
         @NotBlank @Size(max = 72) String password,
-        @Size(max = 16) String totpCode
+        @Size(max = 16) String totpCode,
+        @Size(min = 6, max = 6) String emailOtpCode
 ) {
     public TenantLoginRequest(String email, String password) {
-        this(email, password, null);
+        this(email, password, null, null);
+    }
+
+    public TenantLoginRequest(String email, String password, String totpCode) {
+        this(email, password, totpCode, null);
     }
 }
