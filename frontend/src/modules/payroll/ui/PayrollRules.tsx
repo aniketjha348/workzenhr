@@ -136,7 +136,7 @@ export function RulesTab() {
           <Card className="shadow-xs">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0">
               <div>
-                <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                <CardTitle as="h3" className="flex flex-wrap items-center gap-2 text-base">
                   <GitBranch className="h-4 w-4 text-primary" />
                   {current.name}
                   <Badge className="bg-primary/10 text-primary hover:bg-primary/10">v{current.version}</Badge>
@@ -221,7 +221,7 @@ export function RulesTab() {
 
           <Card className="shadow-xs">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Version history</CardTitle>
+              <CardTitle as="h3" className="text-sm font-medium">Version history</CardTitle>
             </CardHeader>
             <CardContent className="divide-y">
               {versions.map((v) => (

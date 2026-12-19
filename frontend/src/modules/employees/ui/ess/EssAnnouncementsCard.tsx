@@ -17,7 +17,7 @@ export function AnnouncementsCard({ announcements }: { announcements: Announceme
   return (
     <Card className="shadow-xs">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-        <CardTitle className="text-sm font-medium">Announcements</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">Announcements</CardTitle>
         <button onClick={() => navigate("/app/announcements")} className="text-xs font-semibold text-primary hover:underline">
           All announcements
         </button>

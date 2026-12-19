@@ -69,7 +69,7 @@ export function ProfileChangeRequestsCard({
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+        <CardTitle as="h3" className="flex items-center gap-2 text-sm font-medium">
           <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Profile change requests
           {pendingCount > 0 && <Badge variant="secondary">{pendingCount} pending</Badge>}

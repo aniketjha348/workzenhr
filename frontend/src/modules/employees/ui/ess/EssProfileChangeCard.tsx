@@ -138,7 +138,7 @@ export function EssProfileChangeCard({ profile, enabled }: { profile: Profile | 
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium">
+        <CardTitle as="h3" className="flex items-center justify-between gap-2 text-sm font-medium">
           <span className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             My profile details

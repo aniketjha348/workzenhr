@@ -78,7 +78,7 @@ export function AttritionReport({ queryString = "" }: { queryString?: string }) 
         </ChartCard>
         <Card>
           <CardHeader className="pb-0">
-            <CardTitle className="text-sm font-semibold">Exits by department</CardTitle>
+            <CardTitle as="h3" className="text-sm font-semibold">Exits by department</CardTitle>
             <p className="text-xs text-muted-foreground">Where attrition is concentrated.</p>
           </CardHeader>
           <CardContent className="pt-4">

@@ -59,7 +59,7 @@ export function EmployeeFieldHistory({ employeeId }: { employeeId: string }) {
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">Field history</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">Field history</CardTitle>
       </CardHeader>
       <CardContent className="pt-0">
         <DataTable

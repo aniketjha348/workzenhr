@@ -16,7 +16,7 @@ export function BalancesCard({ balances, className, canApply = false }: { balanc
   return (
     <Card className={cn("shadow-xs", className)}>
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">Leave balances</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">Leave balances</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">Year {balances[0]?.year ?? new Date().getFullYear()}</p>
       </CardHeader>
       <CardContent className="space-y-4">

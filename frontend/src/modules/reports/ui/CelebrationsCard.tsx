@@ -20,7 +20,7 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-semibold">Upcoming celebrations</CardTitle>
+        <CardTitle as="h3" className="text-sm font-semibold">Upcoming celebrations</CardTitle>
         <p className="text-xs text-muted-foreground">Birthdays and work anniversaries in the next 30 days</p>
       </CardHeader>
       <CardContent className="space-y-4">

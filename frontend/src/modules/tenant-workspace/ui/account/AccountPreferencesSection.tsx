@@ -56,7 +56,7 @@ export function AccountPreferencesSection() {
     <div className="grid gap-4 lg:max-w-4xl">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
             <Palette className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Appearance
           </CardTitle>

@@ -106,7 +106,7 @@ export function AccountProfileSection({
       {/* Editable by you: one-tap access to security, preferences, notifications. */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
             <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
             Editable by you
           </CardTitle>
@@ -154,7 +154,7 @@ export function AccountProfileSection({
       {/* HR-managed details: name/email/role + employment record. */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
             <Briefcase className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Personal &amp; employment details
           </CardTitle>
@@ -227,7 +227,7 @@ export function AccountProfileSection({
       {(documentsOn || payrollOn || canAccessEss) && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle as="h3" className="flex items-center gap-2 text-sm">
               <FileText className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Documents &amp; tax
             </CardTitle>

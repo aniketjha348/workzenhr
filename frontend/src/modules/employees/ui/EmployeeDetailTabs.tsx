@@ -89,7 +89,7 @@ export function ProfileTab({
       <ProfileCompletenessCard employeeId={employee.id} onEditPersonal={onEditPersonal} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="shadow-xs">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Personal</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle as="h3" className="text-sm font-medium">Personal</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <dl>
               <DefRow label="Email">
@@ -119,7 +119,7 @@ export function ProfileTab({
           </CardContent>
         </Card>
         <Card className="shadow-xs">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Employment</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle as="h3" className="text-sm font-medium">Employment</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <dl>
               <DefRow label="Employment type">{statusLabel(employee.employmentType)}</DefRow>
@@ -168,7 +168,7 @@ export function HistoryTab({ events, employeeId }: { events: EmployeeEventDTO[];
   return (
     <TabsContent value="history" className="mt-4 space-y-4">
       <Card className="shadow-xs">
-        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Timeline</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle as="h3" className="text-sm font-medium">Timeline</CardTitle></CardHeader>
         <CardContent className="pt-0">
           {events.length === 0 ? (
             <EmptyState title="No events recorded yet." className="py-6" />

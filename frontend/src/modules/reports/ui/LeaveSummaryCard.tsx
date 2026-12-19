@@ -20,7 +20,7 @@ export function LeaveSummaryCard({ requests, canViewLeave }: { requests: LeaveRe
     <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="text-sm font-semibold">Pending leave breakdown</CardTitle>
+          <CardTitle as="h3" className="text-sm font-semibold">Pending leave breakdown</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Queued requests by type</p>
         </div>
         {canViewLeave && (

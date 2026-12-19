@@ -172,7 +172,7 @@ export default function MonitoringPage() {
         <div className="space-y-4">
           <Card className="shadow-xs">
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+              <CardTitle as="h3" className="flex items-center gap-2 text-sm font-medium">
                 <AlertCircle className="h-4 w-4 text-muted-foreground" /> Recent API errors
               </CardTitle>
             </CardHeader>
@@ -203,7 +203,7 @@ export default function MonitoringPage() {
 
           <Card className="shadow-xs">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Demo requests</CardTitle>
+              <CardTitle as="h3" className="text-sm font-medium">Demo requests</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {isLoading ? (

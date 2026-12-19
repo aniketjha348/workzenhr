@@ -48,7 +48,7 @@ export function JobTab({
     <TabsContent value="job" className="mt-4 space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="shadow-xs">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Organization</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle as="h3" className="text-sm font-medium">Organization</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <dl>
               <DefRow label="Department">
@@ -74,7 +74,7 @@ export function JobTab({
         {canReadSalary ? (
           <Card className="shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Salary</CardTitle>
+              <CardTitle as="h3" className="text-sm font-medium">Salary</CardTitle>
               {canProcessPayroll && (
                 <Button size="sm" variant="outline" onClick={() => onNewRevision()}>
                   <TrendingUp className="mr-1.5 h-3.5 w-3.5" /> New revision
@@ -138,7 +138,7 @@ export function JobTab({
       {canReadSalary && (
         <Card className="shadow-xs">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Bank &amp; statutory details</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Bank &amp; statutory details</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
             {/* Salary-gated data: each value stays masked until revealed,
@@ -171,7 +171,7 @@ export function JobTab({
 
       {canReadSalary && (
         <Card className="shadow-xs">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Revision history</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle as="h3" className="text-sm font-medium">Revision history</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <DataTable
               compact

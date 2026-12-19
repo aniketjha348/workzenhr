@@ -94,7 +94,7 @@ export function HeadcountReport({ queryString = "" }: { queryString?: string }) 
         </ChartCard>
         <Card>
           <CardHeader className="pb-0">
-            <CardTitle className="text-sm font-semibold">Headcount by department</CardTitle>
+            <CardTitle as="h3" className="text-sm font-semibold">Headcount by department</CardTitle>
             <p className="text-xs text-muted-foreground">Current employees per department.</p>
           </CardHeader>
           <CardContent className="pt-4">

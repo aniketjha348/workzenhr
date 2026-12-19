@@ -50,7 +50,7 @@ function ChangePasswordCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-sm">
+        <CardTitle as="h3" className="flex items-center gap-2 text-sm">
           <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Change password
         </CardTitle>
@@ -142,7 +142,7 @@ export function AccountSecuritySection() {
       <ChangePasswordCard />
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
             <MonitorSmartphone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Sessions & devices
           </CardTitle>

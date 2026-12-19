@@ -31,7 +31,7 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
     <TabsContent value="modules" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-medium">Modules</CardTitle>
+          <CardTitle as="h3" className="text-sm font-medium">Modules</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
             Disabling a module hides it from all tenant workspaces. Existing data is preserved.
           </p>
@@ -99,7 +99,7 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
     <TabsContent value="retention" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-medium">Demo request retention</CardTitle>
+          <CardTitle as="h3" className="text-sm font-medium">Demo request retention</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
             Processed demo leads (status CLOSED) older than the retention period are cleaned up by the daily
             background job. Active leads (NEW / CONTACTED), legal holds and already-anonymised rows are never
@@ -185,7 +185,7 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
     <TabsContent value="maintenance" className="mt-4">
       <Card className="border-danger/25 bg-danger-subtle shadow-xs dark:border-danger/25 dark:bg-danger-subtle">
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-medium text-danger dark:text-danger">Maintenance mode</CardTitle>
+          <CardTitle as="h3" className="text-sm font-medium text-danger dark:text-danger">Maintenance mode</CardTitle>
           <p className="mt-1 text-xs text-danger/80 dark:text-danger">
             While enabled, all tenant workspaces show a maintenance page and tenant APIs are paused. The platform console stays available.
           </p>

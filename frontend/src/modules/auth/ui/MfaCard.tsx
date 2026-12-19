@@ -97,7 +97,7 @@ export function MfaCard() {
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">Two-factor authentication</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">Two-factor authentication</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
           Require a 6-digit authenticator code (Google Authenticator, Microsoft Authenticator,
           Authy…) in addition to your password at sign-in.
