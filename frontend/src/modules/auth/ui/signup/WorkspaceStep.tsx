@@ -43,7 +43,7 @@ export function WorkspaceStep({
       noValidate
     >
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold tracking-tight">Name your workspace</h2>
+        <h2 id="signup-step-heading" tabIndex={-1} className="rounded-sm text-lg font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">Name your workspace</h2>
         <p className="text-sm text-muted-foreground">
           Your team will sign in at <span className="font-medium text-foreground">{slug || "your-workspace"}.{BASE_DOMAIN}</span>.
         </p>
