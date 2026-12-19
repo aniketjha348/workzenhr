@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
+import type { GoalDTO } from "@/modules/performance/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { FormDialog } from "@/components/shared/FormDialog";
@@ -13,17 +14,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { recentQuarters } from "./performance-constants";
+import { ALIGNMENT_LEVELS, ALIGNMENT_LEVEL_LABELS, recentQuarters } from "./performance-constants";
 export function CreateGoalDialog({
   open,
   onOpenChange,
   defaultQuarter,
   canAssign,
+  parentOptions = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultQuarter: string;
   canAssign: boolean;
+  parentOptions?: GoalDTO[];
 }) {
   const qc = useQueryClient();
   const initialForm = {
@@ -35,6 +38,9 @@ export function CreateGoalDialog({
     unit: "",
     quarter: defaultQuarter,
     dueDate: "",
+    parentGoalId: "",
+    weight: "100",
+    alignmentLevel: "INDIVIDUAL",
   };
   const [form, setForm] = useState(initialForm);
   // Dirty baseline for the discard guard: the blank form as mounted.
@@ -54,9 +60,13 @@ export function CreateGoalDialog({
         ...(form.unit.trim() ? { unit: form.unit.trim() } : {}),
         quarter: form.quarter,
         ...(form.dueDate ? { dueDate: form.dueDate } : {}),
+        ...(form.parentGoalId ? { parentGoalId: form.parentGoalId } : {}),
+        weight: Number(form.weight),
+        alignmentLevel: form.alignmentLevel,
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["performance-goals"] });
+      await qc.invalidateQueries({ queryKey: ["performance-goals-tree"] });
       await qc.invalidateQueries({ queryKey: ["performance-overview"] });
       toast.success("Goal created.");
       onOpenChange(false);
@@ -64,7 +74,10 @@ export function CreateGoalDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const valid = form.title.trim().length >= 3 && form.metric.trim().length >= 1 && Number(form.targetValue) > 0;
+  const weightValue = Number(form.weight);
+  const weightInvalid = form.weight.trim() !== "" && !(weightValue >= 1 && weightValue <= 100);
+  const valid = form.title.trim().length >= 3 && form.metric.trim().length >= 1 && Number(form.targetValue) > 0
+    && !weightInvalid && form.weight.trim() !== "";
   const titleInvalid = form.title.trim().length > 0 && form.title.trim().length < 3;
   const targetInvalid = form.targetValue.trim() !== "" && !(Number(form.targetValue) > 0);
 
@@ -142,6 +155,36 @@ export function CreateGoalDialog({
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="perf-goal-due-date">Due date (optional)</Label>
             <Input id="perf-goal-due-date" type="date" value={form.dueDate} onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label id="perf-goal-parent-label">Aligns to (optional)</Label>
+            <Select value={form.parentGoalId || "none"} onValueChange={(v) => setForm((f) => ({ ...f, parentGoalId: v === "none" ? "" : v }))}>
+              <SelectTrigger aria-labelledby="perf-goal-parent-label"><SelectValue placeholder="No parent goal" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No parent goal (root)</SelectItem>
+                {parentOptions.filter((g) => g.quarter === form.quarter).map((g) => (
+                  <SelectItem key={g.id} value={g.id}>{g.title} · {g.employeeName ?? g.employeeId}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">Cascade company → department → individual. The parent must be in the same quarter.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="perf-goal-weight">Weight (%)</Label>
+            <Input id="perf-goal-weight" type="number" min={1} max={100} value={form.weight} aria-invalid={weightInvalid || undefined}
+              aria-describedby="perf-goal-weight-hint" onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))} />
+            <p id="perf-goal-weight-hint" className={weightInvalid ? "text-xs text-danger dark:text-danger" : "text-xs text-muted-foreground"}>Weight must be between 1 and 100.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label id="perf-goal-level-label">Alignment level</Label>
+            <Select value={form.alignmentLevel} onValueChange={(v) => setForm((f) => ({ ...f, alignmentLevel: v }))}>
+              <SelectTrigger aria-labelledby="perf-goal-level-label"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ALIGNMENT_LEVELS.map((level) => (
+                  <SelectItem key={level} value={level}>{ALIGNMENT_LEVEL_LABELS[level]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <FormDialog.Footer>

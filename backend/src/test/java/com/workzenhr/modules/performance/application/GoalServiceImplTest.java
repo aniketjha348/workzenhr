@@ -74,7 +74,7 @@ class GoalServiceImplTest {
 
     private static GoalCreateRequestDTO createBody(String employeeId, double target, Double current) {
         return new GoalCreateRequestDTO(employeeId, "Ship onboarding revamp", null, "Tickets closed",
-                target, current, null, "Q1 2026", null);
+                target, current, null, "Q1 2026", null, null, null, null);
     }
 
     // ------------------------------------------------------------------
@@ -208,7 +208,7 @@ class GoalServiceImplTest {
                 .thenReturn(Optional.of(goal("emp-1", 100d, 10d, "ON_TRACK")));
 
         GoalDTO dto = service.patchGoal(employeeCtx(), "goal-1",
-                new GoalPatchRequestDTO(100d, "AT_RISK"));
+                new GoalPatchRequestDTO(100d, "AT_RISK", null, null, null));
 
         assertEquals(100, dto.progress());
         assertEquals("COMPLETED", dto.status());
@@ -220,7 +220,7 @@ class GoalServiceImplTest {
                 .thenReturn(Optional.of(goal("emp-1", 100d, 100d, "COMPLETED")));
 
         GoalDTO dto = service.patchGoal(employeeCtx(), "goal-1",
-                new GoalPatchRequestDTO(40d, null));
+                new GoalPatchRequestDTO(40d, null, null, null, null));
 
         assertEquals(40, dto.progress());
         assertEquals("ON_TRACK", dto.status());
@@ -232,7 +232,7 @@ class GoalServiceImplTest {
                 .thenReturn(Optional.of(goal("emp-1", 100d, 100d, "COMPLETED")));
 
         GoalDTO dto = service.patchGoal(employeeCtx(), "goal-1",
-                new GoalPatchRequestDTO(40d, "BEHIND"));
+                new GoalPatchRequestDTO(40d, "BEHIND", null, null, null));
 
         assertEquals("BEHIND", dto.status());
     }
@@ -243,7 +243,7 @@ class GoalServiceImplTest {
                 .thenReturn(Optional.of(goal("emp-1", 100d, 10d, "ON_TRACK")));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.patchGoal(employeeCtx(), "goal-1", new GoalPatchRequestDTO(null, null)));
+                () -> service.patchGoal(employeeCtx(), "goal-1", new GoalPatchRequestDTO(null, null, null, null, null)));
 
         assertEquals("NO_CHANGES", ex.errorCode());
         assertEquals(400, ex.status());
@@ -256,7 +256,7 @@ class GoalServiceImplTest {
                 .thenReturn(Optional.of(goal("emp-2", 100d, 10d, "ON_TRACK")));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.patchGoal(employeeCtx(), "goal-1", new GoalPatchRequestDTO(20d, null)));
+                () -> service.patchGoal(employeeCtx(), "goal-1", new GoalPatchRequestDTO(20d, null, null, null, null)));
 
         assertEquals(ErrorCodes.FORBIDDEN, ex.errorCode());
         verify(repository, never()).save(any());
@@ -267,10 +267,94 @@ class GoalServiceImplTest {
         when(repository.findByIdAndTenantId("missing", "tenant-1")).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.patchGoal(employeeCtx(), "missing", new GoalPatchRequestDTO(20d, null)));
+                () -> service.patchGoal(employeeCtx(), "missing", new GoalPatchRequestDTO(20d, null, null, null, null)));
 
         assertEquals(ErrorCodes.NOT_FOUND, ex.errorCode());
         assertEquals(404, ex.status());
         assertEquals("Goal not found.", ex.getMessage());
+    }
+
+    // ------------------------------------------------------------------
+    // Alignment cascade (issue #113)
+    // ------------------------------------------------------------------
+
+    private static Goal alignedGoal(String id, String parentId, String level, String title, String quarter) {
+        Goal goal = goal("emp-1", 100d, 10d, "ON_TRACK");
+        goal.setId(id);
+        goal.setParentGoalId(parentId);
+        goal.setAlignmentLevel(level);
+        goal.setTitle(title);
+        goal.setQuarter(quarter);
+        return goal;
+    }
+
+    @Test
+    void createUnderCompanyGoalDerivesDepartmentLevelAndKeepsWeight() {
+        Goal parent = alignedGoal("parent-1", null, "COMPANY", "Grow revenue", "Q1 2026");
+        when(repository.findByIdAndTenantId("parent-1", "tenant-1")).thenReturn(Optional.of(parent));
+
+        GoalDTO dto = service.createGoal(employeeCtx(), new GoalCreateRequestDTO(
+                null, "Ship onboarding revamp", null, "Tickets closed", 100d, 0d, null,
+                "Q1 2026", null, "parent-1", 40, null));
+
+        assertEquals("parent-1", dto.parentGoalId());
+        assertEquals(40, dto.weight());
+        assertEquals("DEPARTMENT", dto.alignmentLevel());
+    }
+
+    @Test
+    void createRejectsParentFromAnotherQuarter() {
+        Goal parent = alignedGoal("parent-1", null, "COMPANY", "Grow revenue", "Q2 2026");
+        when(repository.findByIdAndTenantId("parent-1", "tenant-1")).thenReturn(Optional.of(parent));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.createGoal(employeeCtx(), new GoalCreateRequestDTO(
+                        null, "Ship onboarding revamp", null, "Tickets closed", 100d, 0d, null,
+                        "Q1 2026", null, "parent-1", null, null)));
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void patchRejectsAlignmentCycle() {
+        Goal self = alignedGoal("goal-1", null, "INDIVIDUAL", "Mine", "Q1 2026");
+        Goal parent = alignedGoal("parent-1", "goal-1", "DEPARTMENT", "Dept", "Q1 2026");
+        when(repository.findByIdAndTenantId("goal-1", "tenant-1")).thenReturn(Optional.of(self));
+        when(repository.findByIdAndTenantId("parent-1", "tenant-1")).thenReturn(Optional.of(parent));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.patchGoal(employeeCtx(), "goal-1",
+                        new GoalPatchRequestDTO(null, null, "parent-1", null, null)));
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void goalTreeBuildsCompanyDepartmentIndividualCascade() {
+        Goal company = alignedGoal("company-1", null, "COMPANY", "Grow revenue", "Q1 2026");
+        Goal department = alignedGoal("dept-1", "company-1", "DEPARTMENT", "Hire team", "Q1 2026");
+        Goal individual = alignedGoal("mine-1", "dept-1", "INDIVIDUAL", "Close 5 roles", "Q1 2026");
+        when(repository.findByTenantIdAndQuarter("tenant-1", "Q1 2026"))
+                .thenReturn(List.of(individual, department, company));
+
+        List<GoalNodeDTO> tree = service.goalTree(privilegedCtx(), "Q1 2026");
+
+        assertEquals(1, tree.size());
+        assertEquals("company-1", tree.get(0).goal().id());
+        assertEquals("dept-1", tree.get(0).children().get(0).goal().id());
+        assertEquals("mine-1", tree.get(0).children().get(0).children().get(0).goal().id());
+    }
+
+    @Test
+    void goalTreeForEmployeeUsesOnlyTheirOwnGoals() {
+        Goal mine = alignedGoal("mine-1", "dept-1", "INDIVIDUAL", "Close 5 roles", "Q1 2026");
+        when(repository.findByTenantIdAndEmployeeIdAndQuarter("tenant-1", "emp-1", "Q1 2026"))
+                .thenReturn(List.of(mine));
+
+        List<GoalNodeDTO> tree = service.goalTree(employeeCtx(), "Q1 2026");
+
+        assertEquals(1, tree.size());
+        assertEquals("mine-1", tree.get(0).goal().id());
+        assertTrue(tree.get(0).children().isEmpty());
     }
 }

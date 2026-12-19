@@ -6,6 +6,10 @@ this file summarizes intent while the releases record exactly what shipped.
 
 ## Unreleased
 
+- Performance depth: stage-based review cycles launched from appraisal
+  templates, 360 feedback with anonymity thresholds, calibration/9-box with
+  forced distribution, hike recommendations routed to Payroll, PIP tracker
+  and goal alignment cascade (#113)
 - First-run setup for new tenants: two-step signup (plan and company profile
   deferred to Billing / Settings), setup checklist extended to the
   shift/holiday calendar and salary structures, a two-step salary revision

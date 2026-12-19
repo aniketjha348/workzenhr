@@ -13,16 +13,17 @@ import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { ReviewsTab } from "./ReviewsTab";
 import { GoalsTab } from "./GoalsTab";
 import { CyclesTab } from "./CyclesTab";
+import { PipsTab } from "./PipsTab";
 
-type TabKey = "reviews" | "goals" | "cycles";
+type TabKey = "reviews" | "goals" | "cycles" | "pips";
 
 export default function PerformancePage() {
   const session = useTenantSession();
   // URL Batch 3: page tab only (tab param; "reviews" stripped). ReviewsTab
-  // filters are URL-backed inside that tab (Batch 4); Goals/Cycles stay local.
+  // filters are URL-backed inside that tab (Batch 4); the other tabs stay local.
   const [tabParam, setTabParam] = useUrlString("tab", "reviews");
   const tab: TabKey =
-    tabParam === "goals" || tabParam === "cycles" ? tabParam : "reviews";
+    tabParam === "goals" || tabParam === "cycles" || tabParam === "pips" ? tabParam : "reviews";
 
   if (session?.tenant.features?.performance === false) {
     return (
@@ -44,6 +45,7 @@ export default function PerformancePage() {
           { key: "reviews", label: "Reviews" },
           { key: "goals", label: "Goals" },
           { key: "cycles", label: "Cycles" },
+          { key: "pips", label: "PIPs" },
         ]}
         active={tab}
         onChange={(k) => setTabParam(k)}
@@ -51,6 +53,7 @@ export default function PerformancePage() {
       {tab === "reviews" && <ReviewsTab />}
       {tab === "goals" && <GoalsTab />}
       {tab === "cycles" && <CyclesTab />}
+      {tab === "pips" && <PipsTab />}
     </>
   );
 }

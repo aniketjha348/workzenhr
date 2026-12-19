@@ -43,7 +43,7 @@ class PerformanceControllersTest {
 
     private static GoalDTO goal() {
         return new GoalDTO("g1", "emp-9", "Emp Nine", "Ship it", null, "revenue",
-                100.0, 40.0, "INR", 40, "ACTIVE", "Q1 2026", "2026-03-31");
+                100.0, 40.0, "INR", 40, "ACTIVE", "Q1 2026", "2026-03-31", null, 100, "INDIVIDUAL");
     }
 
     private static PerformanceReviewDTO review() {
@@ -81,7 +81,7 @@ class PerformanceControllersTest {
 
         GoalController controller = new GoalController(service, provider);
         GoalCreateRequestDTO body = new GoalCreateRequestDTO(
-                "emp-9", "Ship it", null, "revenue", 100.0, null, null, "Q1 2026", null);
+                "emp-9", "Ship it", null, "revenue", 100.0, null, null, "Q1 2026", null, null, null, null);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> controller.createGoal(body));
         assertEquals(401, ex.status());

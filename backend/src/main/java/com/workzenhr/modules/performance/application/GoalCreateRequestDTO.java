@@ -1,6 +1,8 @@
 package com.workzenhr.modules.performance.application;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -17,6 +19,10 @@ public record GoalCreateRequestDTO(
         @DecimalMin("0") Double currentValue,
         @Size(max = 20) String unit,
         @NotBlank @Pattern(regexp = "^Q[1-4] \\d{4}$", message = "quarter must look like 'Q1 2026'") String quarter,
-        @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "dueDate must be YYYY-MM-DD") String dueDate
+        @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "dueDate must be YYYY-MM-DD") String dueDate,
+        @Size(max = 255) String parentGoalId,
+        @Min(1) @Max(100) Integer weight,
+        @Pattern(regexp = "COMPANY|DEPARTMENT|INDIVIDUAL",
+                message = "alignmentLevel must be COMPANY, DEPARTMENT or INDIVIDUAL") String alignmentLevel
 ) {
 }

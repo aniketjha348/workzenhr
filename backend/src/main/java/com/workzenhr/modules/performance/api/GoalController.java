@@ -77,6 +77,14 @@ public class GoalController {
         return ApiResponse.ok(new GoalEnvelopeDTO(goalService.patchGoal(actorContext(), id, body)));
     }
 
+    /** Company → department → individual alignment cascade with weights. */
+    @GetMapping("/tree")
+    public ApiResponse<List<com.workzenhr.modules.performance.application.GoalNodeDTO>> goalTree(
+            @RequestParam(required = false) @Pattern(regexp = "^Q[1-4] \\d{4}$",
+                    message = "quarter must look like 'Q1 2026'") String quarter) {
+        return ApiResponse.ok(goalService.goalTree(actorContext(), quarter));
+    }
+
     private GoalActorContext actorContext() {
         CurrentUser user = currentUserProvider.requireTenantUser();
         return new GoalActorContext(

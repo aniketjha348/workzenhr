@@ -67,6 +67,21 @@ public class Goal {
     @Column(name = "due_date")
     private String dueDate;
 
+    /**
+     * Alignment cascade (V65, issue #113): the parent goal this one rolls up
+     * to (company → department → individual). Null = a tree root.
+     */
+    @Column(name = "parent_goal_id")
+    private String parentGoalId;
+
+    /** Contribution weight of this goal within its parent (1–100). */
+    @Column(name = "weight")
+    private Integer weight;
+
+    /** COMPANY | DEPARTMENT | INDIVIDUAL. */
+    @Column(name = "alignment_level")
+    private String alignmentLevel;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -192,6 +207,30 @@ public class Goal {
 
     public void setDueDate(String dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public String getParentGoalId() {
+        return parentGoalId;
+    }
+
+    public void setParentGoalId(String parentGoalId) {
+        this.parentGoalId = parentGoalId;
+    }
+
+    public Integer getWeight() {
+        return weight;
+    }
+
+    public void setWeight(Integer weight) {
+        this.weight = weight;
+    }
+
+    public String getAlignmentLevel() {
+        return alignmentLevel;
+    }
+
+    public void setAlignmentLevel(String alignmentLevel) {
+        this.alignmentLevel = alignmentLevel;
     }
 
     public Instant getCreatedAt() {
