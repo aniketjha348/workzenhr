@@ -36,7 +36,7 @@ export function QuickCreateMenu({
           type="button"
           aria-label="Create"
           className={cn(
-            "inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-0 text-sm font-medium shadow-card transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 sm:w-auto sm:px-2 xl:px-3",
+            "inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-0 text-sm font-medium shadow-card transition-colors duration-(--motion-duration-fast) hover:border-primary/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 sm:w-auto sm:px-2 xl:px-3",
             className,
           )}
         >
@@ -46,7 +46,7 @@ export function QuickCreateMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+        <DropdownMenuLabel className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           Quick create
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

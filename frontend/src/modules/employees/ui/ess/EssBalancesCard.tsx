@@ -14,10 +14,10 @@ import type { LeaveBalanceDTO } from "@/modules/leave/types";
 
 export function BalancesCard({ balances, className, canApply = false }: { balances: LeaveBalanceDTO[]; className?: string; canApply?: boolean }) {
   return (
-    <Card className={cn("shadow-xs", className)}>
+    <Card className={cn("shadow-card", className)}>
       <CardHeader className="pb-3">
-        <CardTitle as="h3" className="text-sm font-medium">Leave balances</CardTitle>
-        <p className="mt-1 text-xs text-muted-foreground">Year {balances[0]?.year ?? new Date().getFullYear()}</p>
+        <CardTitle as="h3" className="text-sm font-semibold">Leave balances</CardTitle>
+        <p className="mt-1 text-xs tabular-nums text-muted-foreground">Year {balances[0]?.year ?? new Date().getFullYear()}</p>
       </CardHeader>
       <CardContent className="space-y-4">
         {balances.length === 0 ? (
@@ -30,7 +30,9 @@ export function BalancesCard({ balances, className, canApply = false }: { balanc
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate font-medium">{b.leaveTypeName}</span>
                   <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                    available {b.available}
+                    <span className="tabular-nums">
+                      available <span className="font-semibold text-foreground">{b.available}</span>
+                    </span>
                     {/* Inline apply (#110): the balance card is no longer
                         read-only - it deep-links into the Leave page with the
                         type preselected, so the ESS journey needs no re-entry.
@@ -38,7 +40,7 @@ export function BalancesCard({ balances, className, canApply = false }: { balanc
                     {canApply && (
                       <Link
                         to={`/app/leave?action=new&type=${encodeURIComponent(b.leaveTypeId)}`}
-                        className="inline-flex items-center gap-0.5 rounded font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary transition-colors duration-(--motion-duration-fast) hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={`Apply for ${b.leaveTypeName} leave`}
                       >
                         <CalendarPlus className="h-3 w-3" aria-hidden="true" />
@@ -56,11 +58,11 @@ export function BalancesCard({ balances, className, canApply = false }: { balanc
                   aria-valuemax={b.entitled}
                 >
                   <div
-                    className="h-full rounded-full transition-[width] duration-200"
+                    className="h-full rounded-full transition-[width] duration-(--motion-duration-standard) ease-(--motion-ease-standard)"
                     style={{ width: `${usedPct}%`, backgroundColor: leaveHex(b.colorKey) }}
                   />
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                   {b.used} used of {b.entitled}
                   {b.pending > 0 ? ` · ${b.pending} pending approval` : ""}
                 </p>

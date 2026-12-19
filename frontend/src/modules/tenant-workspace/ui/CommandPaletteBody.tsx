@@ -13,7 +13,7 @@
 //                   the API already filters each section by permissions.
 import { useDeferredValue, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Briefcase, FileText, Megaphone } from "lucide-react";
+import { Briefcase, FileText, Loader2, Megaphone } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -116,7 +116,8 @@ export function CommandPaletteBody() {
           aria-label="Search workspace"
         />
         {isFetching && canQuery && (
-          <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+          <span className="pointer-events-none absolute right-4 top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             Searching…
           </span>
         )}
@@ -145,9 +146,12 @@ export function CommandPaletteBody() {
 
         <CommandGroup heading="Quick Actions">
           {quickActions.map((action) => (
-            <CommandItem key={action.label} value={action.label} onSelect={() => go(action.to)}>
-              <action.icon className="h-4 w-4" />
-              <span>{action.label}</span>
+            <CommandItem key={action.label} value={`${action.label} ${action.description}`} onSelect={() => go(action.to)}>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <action.icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span className="truncate font-medium">{action.label}</span>
+              <span className="ml-auto hidden truncate text-xs text-muted-foreground sm:inline">{action.description}</span>
             </CommandItem>
           ))}
         </CommandGroup>
@@ -207,15 +211,18 @@ export function CommandPaletteBody() {
           ))}
         </CommandGroup>
       </CommandList>
-      <div className="flex items-center gap-4 border-t px-3 py-2 text-xs text-muted-foreground">
-        <span>
-          <kbd className="font-mono font-medium">↑↓</kbd> to navigate
+      <div className="flex items-center gap-4 border-t bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-2xs font-medium text-foreground shadow-2xs">↑↓</kbd>
+          to navigate
         </span>
-        <span>
-          <kbd className="font-mono font-medium">↵</kbd> to select
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-2xs font-medium text-foreground shadow-2xs">↵</kbd>
+          to select
         </span>
-        <span>
-          <kbd className="font-mono font-medium">esc</kbd> to close
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-2xs font-medium text-foreground shadow-2xs">esc</kbd>
+          to close
         </span>
       </div>
     </CommandDialog>
