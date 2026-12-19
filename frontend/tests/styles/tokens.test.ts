@@ -102,6 +102,28 @@ describe("design tokens (A1)", () => {
     }
   });
 
+  test("warning token is deliberately darker in light mode and bright in dark mode", () => {
+    expect(tokensCss).toContain("--warning: oklch(0.55 0.14 72)");
+    expect(tokensCss).toContain("--warning: oklch(0.8 0.14 82)");
+  });
+
+  test("motion durations, easing and layer aliases are defined", () => {
+    for (const token of [
+      "--motion-duration-fast",
+      "--motion-duration-standard",
+      "--motion-duration-slow",
+      "--motion-ease-standard",
+      "--layer-sticky",
+      "--layer-navigation",
+      "--layer-overlay",
+      "--layer-modal",
+      "--layer-toast",
+      "--layer-system",
+    ]) {
+      expect(definesToken(tokensCss, token)).toBe(true);
+    }
+  });
+
   test("--text-mono carries a line-height companion token", () => {
     expect(definesToken(combinedCss, "--text-mono--line-height")).toBe(true);
   });
