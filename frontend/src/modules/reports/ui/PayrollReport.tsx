@@ -7,6 +7,7 @@ import { Banknote, CalendarCheck, TrendingUp } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { CHART, inr } from "@/shared/utils/format";
 import type { PayrollReport } from "@/modules/reports/types";
+import { withQuery } from "@/modules/reports/services/reports-api";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -14,7 +15,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
-import { BarsSkeleton, ChartFallback, ReportYearHeader, SimpleLineChart, shortMonth } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, SimpleLineChart, shortMonth } from "./ReportsShared";
 
 const PAYROLL_BY_MONTH_COLUMNS: Column<PayrollReport["byMonth"][number]>[] = [
   { key: "month", header: "Month", render: (m) => <span className="font-medium">{shortMonth(m.month)}</span> },
@@ -24,10 +25,10 @@ const PAYROLL_BY_MONTH_COLUMNS: Column<PayrollReport["byMonth"][number]>[] = [
   { key: "net", header: "Net", render: (m) => <span className="font-semibold">{inr(m.net)}</span> },
 ];
 
-export function PayrollReport({ year, onYearChange }: { year: string; onYearChange: (value: string) => void }) {
+export function PayrollReport({ queryString = "", year }: { queryString?: string; year: string }) {
   const q = useQuery({
-    queryKey: ["report-payroll", year],
-    queryFn: () => api.get<PayrollReport>(`/api/v1/tenant/reports/payroll?year=${year}`),
+    queryKey: ["report-payroll", queryString],
+    queryFn: () => api.get<PayrollReport>(withQuery("/api/v1/tenant/reports/payroll", queryString)),
   });
 
   const chartData = useMemo(
@@ -37,14 +38,6 @@ export function PayrollReport({ year, onYearChange }: { year: string; onYearChan
 
   return (
     <div className="space-y-6">
-      <ReportYearHeader
-        idPrefix="payroll-report"
-        year={year}
-        onYearChange={onYearChange}
-        exportUrl={`/api/v1/tenant/reports/payroll?format=csv&year=${year}`}
-        exportFilename="payroll-report.csv"
-      />
-
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (

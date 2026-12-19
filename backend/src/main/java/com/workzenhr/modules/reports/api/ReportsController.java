@@ -80,7 +80,10 @@ public class ReportsController {
             @RequestParam(required = false) String format,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
-            @RequestParam(required = false) Integer year) {
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String locationId,
+            @RequestParam(required = false) String employmentType) {
         // TS gate order: unknown report first.
         ReportKey key = ReportKey.fromKey(report)
                 .orElseThrow(() -> new BusinessException("Unknown report."));
@@ -90,7 +93,8 @@ public class ReportsController {
             requirePayrollAccess(user);
         }
 
-        ReportQuery query = new ReportQuery(format, from, to, year);
+        ReportQuery query = new ReportQuery(format, from, to, year,
+                departmentId, locationId, employmentType);
         if ("csv".equals(format)) {
             String csv = reportQueryService.exportReport(key, query);
             writeExportAudit(user, key);
@@ -109,6 +113,14 @@ public class ReportsController {
             case RECRUITMENT -> reportQueryService.getRecruitmentReport(query);
         };
         return ResponseEntity.ok(ApiResponse.ok(payload));
+    }
+
+    /**
+     * Compatibility overload without population filters (existing callers and
+     * tests). The mapped endpoint above is the one Spring dispatches to.
+     */
+    public ResponseEntity<?> getReport(String report, String format, String from, String to, Integer year) {
+        return getReport(report, format, from, to, year, null, null, null);
     }
 
     /** Payroll double gate (TS): {@code payroll:read_all} or {@code employees:read_salary}. */

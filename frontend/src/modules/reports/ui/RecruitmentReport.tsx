@@ -12,7 +12,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarsSkeleton, ExportButton, ReportGrid } from "./ReportsShared";
+import { BarsSkeleton, ReportGrid } from "./ReportsShared";
 
 export function RecruitmentReport() {
   const q = useQuery({
@@ -42,7 +42,6 @@ export function RecruitmentReport() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Hiring funnel and speed</h2>
-        <ExportButton url="/api/v1/tenant/reports/recruitment?format=csv" filename="recruitment-report.csv" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

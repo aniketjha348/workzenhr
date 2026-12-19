@@ -135,26 +135,53 @@ export const api = {
   async download(url: string, filename: string) {
     const res = await fetch(url, { credentials: "same-origin" });
     if (!res.ok) {
-      let message = `Download failed (${res.status}).`;
-      try {
-        const json = await res.json();
-        if (typeof json?.error === "string") message = json.error;
-        else if (json?.error?.message) message = json.error.message;
-      } catch {
-        /* not json */
-      }
-      throw new ApiClientError(res.status, "DOWNLOAD_FAILED", message);
+      throw await downloadError(res);
     }
-    const blob = await res.blob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    // Revoke on a tick: revoking synchronously after click() can cancel
-    // the download in some browsers.
-    const href = link.href;
-    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    saveBlob(await res.blob(), filename);
+  },
+
+  /**
+   * POST a JSON body and download the response as a file (CSV exports that
+   * need a full report definition, which is too large for a query string).
+   */
+  async downloadPost(url: string, body: unknown, filename: string) {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) headers[CSRF_HEADER] = csrf;
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      throw await downloadError(res);
+    }
+    saveBlob(await res.blob(), filename);
   },
 };
+
+async function downloadError(res: Response): Promise<ApiClientError> {
+  let message = `Download failed (${res.status}).`;
+  try {
+    const json = await res.json();
+    if (typeof json?.error === "string") message = json.error;
+    else if (json?.error?.message) message = json.error.message;
+  } catch {
+    /* not json */
+  }
+  return new ApiClientError(res.status, "DOWNLOAD_FAILED", message);
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Revoke on a tick: revoking synchronously after click() can cancel
+  // the download in some browsers.
+  const href = link.href;
+  window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+}

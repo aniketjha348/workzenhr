@@ -7,6 +7,7 @@ import { TrendingDown, UserRoundCheck, Users2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { CHART } from "@/shared/utils/format";
 import type { AttritionReport } from "@/modules/reports/types";
+import { withQuery } from "@/modules/reports/services/reports-api";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { HBarList } from "@/components/shared/ChartBars";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -14,12 +15,12 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarsSkeleton, ChartFallback, ExportButton, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
 
-export function AttritionReport() {
+export function AttritionReport({ queryString = "" }: { queryString?: string }) {
   const q = useQuery({
-    queryKey: ["report-attrition"],
-    queryFn: () => api.get<AttritionReport>("/api/v1/tenant/reports/attrition"),
+    queryKey: ["report-attrition", queryString],
+    queryFn: () => api.get<AttritionReport>(withQuery("/api/v1/tenant/reports/attrition", queryString)),
   });
 
   if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
@@ -40,11 +41,6 @@ export function AttritionReport() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Exits over the last 12 months</h2>
-        <ExportButton url="/api/v1/tenant/reports/attrition?format=csv" filename="attrition-report.csv" />
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Exits (12 months)" value={data.summary.exits12m} icon={TrendingDown} iconClassName="text-danger" />
         <StatCard label="Avg. tenure" value={`${data.summary.avgTenureMonths} mo`} icon={UserRoundCheck} iconClassName="text-primary" />

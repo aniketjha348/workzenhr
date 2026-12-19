@@ -7,6 +7,7 @@ import { TrendingDown, TrendingUp, UserRoundCheck, Users2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { CHART } from "@/shared/utils/format";
 import type { HeadcountReport } from "@/modules/reports/types";
+import { withQuery } from "@/modules/reports/services/reports-api";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { HBarList } from "@/components/shared/ChartBars";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -14,12 +15,12 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarsSkeleton, ChartFallback, ExportButton, GradientAreaChart, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, GradientAreaChart, ReportGrid, SimpleBarChart, monthLabel } from "./ReportsShared";
 
-export function HeadcountReport() {
+export function HeadcountReport({ queryString = "" }: { queryString?: string }) {
   const q = useQuery({
-    queryKey: ["report-headcount"],
-    queryFn: () => api.get<HeadcountReport>("/api/v1/tenant/reports/headcount"),
+    queryKey: ["report-headcount", queryString],
+    queryFn: () => api.get<HeadcountReport>(withQuery("/api/v1/tenant/reports/headcount", queryString)),
   });
 
   if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
@@ -41,11 +42,6 @@ export function HeadcountReport() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Headcount over the last 12 months</h2>
-        <ExportButton url="/api/v1/tenant/reports/headcount?format=csv" filename="headcount-report.csv" />
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Current headcount" value={data.summary.current} icon={Users2} iconClassName="text-primary" />
         <StatCard label="Joins this year" value={data.summary.joinsThisYear} icon={TrendingUp} iconClassName="text-primary" />

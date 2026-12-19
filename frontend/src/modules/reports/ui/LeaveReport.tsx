@@ -7,6 +7,7 @@ import { CalendarCheck, CalendarDays, TrendingUp } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { CHART } from "@/shared/utils/format";
 import type { LeaveReport } from "@/modules/reports/types";
+import { withQuery } from "@/modules/reports/services/reports-api";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
@@ -15,7 +16,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarsSkeleton, ChartFallback, ReportGrid, ReportYearHeader, SimpleBarChart, shortMonth } from "./ReportsShared";
+import { BarsSkeleton, ChartFallback, ReportGrid, SimpleBarChart, shortMonth } from "./ReportsShared";
 
 const LEAVE_BY_TYPE_COLUMNS: Column<LeaveReport["byType"][number]>[] = [
   { key: "name", header: "Type", render: (t) => <span className="font-medium">{t.name}</span> },
@@ -23,10 +24,10 @@ const LEAVE_BY_TYPE_COLUMNS: Column<LeaveReport["byType"][number]>[] = [
   { key: "days", header: "Days" },
 ];
 
-export function LeaveReport({ year, onYearChange }: { year: string; onYearChange: (value: string) => void }) {
+export function LeaveReport({ queryString = "", year }: { queryString?: string; year: string }) {
   const q = useQuery({
-    queryKey: ["report-leave", year],
-    queryFn: () => api.get<LeaveReport>(`/api/v1/tenant/reports/leave?year=${year}`),
+    queryKey: ["report-leave", queryString],
+    queryFn: () => api.get<LeaveReport>(withQuery("/api/v1/tenant/reports/leave", queryString)),
   });
 
   const chartData = useMemo(
@@ -38,14 +39,6 @@ export function LeaveReport({ year, onYearChange }: { year: string; onYearChange
 
   return (
     <div className="space-y-6">
-      <ReportYearHeader
-        idPrefix="leave-report"
-        year={year}
-        onYearChange={onYearChange}
-        exportUrl={`/api/v1/tenant/reports/leave?format=csv&year=${year}`}
-        exportFilename="leave-report.csv"
-      />
-
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
