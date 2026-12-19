@@ -207,7 +207,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         PageRequest pageable = PageRequest.of(plan.page() - 1, plan.pageSize());
 
         Page<LeaveRequest> result;
-        if ("mine".equals(plan.scope())) {
+        // mine scope, or a read_all team/all list narrowed to one employee
+        // via ?employeeId= (plan.mineEmployeeId carries the filter id).
+        if ("mine".equals(plan.scope()) || plan.mineEmployeeId() != null) {
             result = plan.status() != null
                     ? leaveRequestRepository.findByTenantIdAndEmployeeIdAndStatusOrderByCreatedAtDesc(
                             tenantId, plan.mineEmployeeId(), plan.status(), pageable)

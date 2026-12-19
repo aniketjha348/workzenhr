@@ -134,6 +134,24 @@ class AssetServiceImplTest {
     }
 
     @Test
+    void listWithEmployeeIdNarrowsToCurrentlyAssignedAssets() {
+        Asset asset = asset("asset-1", AssetStatus.ASSIGNED);
+        when(assignments.findByTenantIdAndEmployeeIdAndReturnedAtIsNull(anyString(), eq("emp-1")))
+                .thenReturn(List.of(assignment("assign-1", "asset-1", "emp-1", null)));
+        when(assets.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(asset)));
+        when(assignments.findByTenantIdAndAssetIdInOrderByAssignedAtDesc(anyString(), anyCollection()))
+                .thenReturn(List.of(assignment("assign-1", "asset-1", "emp-1", null)));
+
+        AssetListResponse response = service.listAssets(CTX,
+                new AssetListQuery(null, null, null, null, null, " emp-1 "));
+
+        assertEquals(1, response.rows().size());
+        assertEquals("emp-1", response.rows().get(0).assignedToEmployeeId());
+        verify(assignments).findByTenantIdAndEmployeeIdAndReturnedAtIsNull("tenant-1", "emp-1");
+    }
+
+    @Test
     void patchRetiresAvailableAsset() {
         Asset available = asset("asset-1", AssetStatus.AVAILABLE);
         Asset retired = asset("asset-1", AssetStatus.RETIRED);

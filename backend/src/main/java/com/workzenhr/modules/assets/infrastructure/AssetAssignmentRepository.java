@@ -27,6 +27,9 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
     /** F&F counter (AssetCustodyPort): assignments still held by one employee. */
     long countByTenantIdAndEmployeeIdAndReturnedAtIsNull(String tenantId, String employeeId);
 
+    /** Employee 360°: open assignments (assets currently held) for one employee. */
+    List<AssetAssignment> findByTenantIdAndEmployeeIdAndReturnedAtIsNull(String tenantId, String employeeId);
+
     List<AssetAssignment> findByTenantIdAndAssetIdInOrderByAssignedAtDesc(
             String tenantId, Collection<String> assetIds);
 

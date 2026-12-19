@@ -48,11 +48,20 @@ public class PayslipController {
     public ApiResponse<PageResponse<PayslipResponse>> listPayslips(
             @RequestParam(required = false) String runId,
             @RequestParam(required = false) String scope,
+            @RequestParam(required = false) String employeeId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer pageSize) {
         CurrentUser actor = currentUserProvider.requireTenantUser();
+        String employee = effectiveListEmployee(actor, scope);
+        // Employee 360°: payroll:read_all holders can narrow a workspace-wide
+        // (or run-scoped) list to one employee with ?employeeId=. Ignored for
+        // an explicit self scope and for callers bound to their own employee.
+        if (employee == null && !isSelfScope(scope) && holdsReadAll(actor)
+                && employeeId != null && !employeeId.isBlank()) {
+            employee = employeeId.trim();
+        }
         return ApiResponse.ok(payslipService.listPayslipsForActor(
-                actor.tenantId(), effectiveListEmployee(actor, scope), runId, scope, page, pageSize));
+                actor.tenantId(), employee, runId, scope, page, pageSize));
     }
 
     @GetMapping("/{id}")

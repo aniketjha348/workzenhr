@@ -667,4 +667,26 @@ class LeaveRequestServiceImplTest {
         assertThrows(BusinessException.class,
                 () -> service.listLeaveRequests(plain, null, new LeaveRequestListQuery("team", null, 1, 15)));
     }
+
+    @Test
+    void allScopeWithEmployeeIdNarrowsToThatEmployee() {
+        when(requestRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
+                eq("tenant-1"), eq("emp-7"), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        service.listLeaveRequests(approverCtx(), null,
+                new LeaveRequestListQuery("all", null, 1, 15, " emp-7 "));
+
+        verify(requestRepository).findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
+                eq("tenant-1"), eq("emp-7"), any());
+        verify(requestRepository, never()).findByTenantIdOrderByCreatedAtDesc(any(), any());
+    }
+
+    @Test
+    void allScopeEmployeeFilterStillRequiresReadAllPermission() {
+        LeaveActorContext plain = employeeCtx();
+        assertThrows(BusinessException.class,
+                () -> service.listLeaveRequests(plain, null,
+                        new LeaveRequestListQuery("all", null, 1, 15, "emp-7")));
+    }
 }
