@@ -73,7 +73,7 @@
   --success: oklch(0.51 0.13 155);
   --success-foreground: oklch(0.985 0 0);
   --success-subtle: oklch(0.955 0.035 158);
-  --warning: oklch(0.55 0.14 72); /* ~4.97:1 on white; ~4.6:1 on pale neutral */
+  --warning: oklch(0.54 0.14 72); /* ~5.18:1 on white; ~4.70:1 on pale neutral */
   --warning-foreground: oklch(0.24 0.03 72);
   --warning-subtle: oklch(0.965 0.045 85);
   --info: oklch(0.54 0.12 240);
