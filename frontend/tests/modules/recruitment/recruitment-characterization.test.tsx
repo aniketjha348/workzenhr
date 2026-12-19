@@ -253,7 +253,7 @@ describe("R02 — search with zero matches shows an empty state; Clear search re
 });
 
 describe("R09 + R10 + R11 + R17 — kanban scroller, search target, card focus, stage headings", () => {
-  test("scroller is focusable + labelled; search input min-h-11 on mobile; card has focus-visible shadow; stage title is <h3>", () => {
+  test("scroller is focusable + labelled; search input min-h-11 on mobile; open control is a real button with visible focus; stage title is <h3>", () => {
     const { container } = render(
       <PipelineTab
         candidates={[candidate]}
@@ -276,12 +276,13 @@ describe("R09 + R10 + R11 + R17 — kanban scroller, search target, card focus, 
     expect(search.className).toContain("min-h-11");
 
     const card = screen.getByRole("button", { name: "Open candidate Ananya Rao" });
-    expect(card.className).toContain("focus-visible:shadow-md");
+    expect(card.tagName).toBe("BUTTON");
+    expect(card.className).toContain("focus-visible:underline");
 
     expect(screen.getByRole("heading", { name: "Applied" }).tagName).toBe("H3");
   });
 
-  test("characterization (pass-before): card opens on Enter and Space", () => {
+  test("characterization: the open control is a native button (Enter/Space activate it)", () => {
     let opened = "";
     render(
       <PipelineTab
@@ -300,10 +301,8 @@ describe("R09 + R10 + R11 + R17 — kanban scroller, search target, card focus, 
       { wrapper: makeWrapper() },
     );
     const card = screen.getByRole("button", { name: "Open candidate Ananya Rao" });
-    fireEvent.keyDown(card, { key: "Enter" });
-    expect(opened).toBe("c1");
-    opened = "";
-    fireEvent.keyDown(card, { key: " " });
+    expect(card.tagName).toBe("BUTTON");
+    fireEvent.click(card);
     expect(opened).toBe("c1");
   });
 });

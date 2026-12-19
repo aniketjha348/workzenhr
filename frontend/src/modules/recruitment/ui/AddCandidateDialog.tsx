@@ -41,6 +41,7 @@ export function AddCandidateDialog({
     phone: "",
     source: "none",
     summary: "",
+    tags: "",
   });
 
   const mutation = useMutation({
@@ -52,6 +53,7 @@ export function AddCandidateDialog({
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         ...(form.source !== "none" ? { source: form.source } : {}),
         ...(form.summary.trim() ? { summary: form.summary.trim() } : {}),
+        ...(form.tags.trim() ? { tags: form.tags.trim() } : {}),
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["recruitment-candidates"] });
@@ -169,6 +171,15 @@ export function AddCandidateDialog({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="cand-tags">Tags</Label>
+            <Input
+              id="cand-tags"
+              value={form.tags}
+              onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))}
+              placeholder="Comma-separated, e.g. senior, referral, frontend"
+            />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="cand-summary">Summary</Label>

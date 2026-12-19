@@ -14,4 +14,7 @@ public record CandidateDTO(
         String summary,
         String notes,
         String appliedAt,
-        String updatedAt) {}
+        String updatedAt,
+        String tags,
+        boolean talentPool,
+        String resumeDocumentId) {}

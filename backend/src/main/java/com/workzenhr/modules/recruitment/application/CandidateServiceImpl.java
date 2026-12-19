@@ -8,10 +8,13 @@ import com.workzenhr.modules.recruitment.domain.RecruitmentLogic;
 import com.workzenhr.modules.recruitment.infrastructure.CandidateRepository;
 import com.workzenhr.modules.recruitment.infrastructure.JobOpeningRepository;
 import com.workzenhr.platform.tenant.CandidateHirePort;
+import com.workzenhr.platform.tenant.TenantAuditPort;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,8 +45,12 @@ import org.springframework.transaction.annotation.Transactional;
  * the adapter — or an adapter that declines (duplicate email, invalid name) — fails honestly
  * with 503 and the candidate is left untouched. Double-hire protection is the stage
  * transition itself: the port is only called when the stage actually changes to HIRED, and
- * HIRED is terminal (no legal move back), so a re-patch can never create a second employee.
- * Tenant audits are likewise deferred to the audit writer.</p>
+ * HIRED is terminal (no legal move back), so a re-patch can never create a second employee.</p>
+ *
+ * <p>Stage transitions are written to the tenant audit trail through the foundation
+ * {@link TenantAuditPort} ({@code recruitment.candidate_stage_changed}) so the move is
+ * attributable and reviewable under Settings → Audit log; the port is optional, exactly
+ * like the hire port, and skipped in unit-test/legacy wiring.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -54,22 +61,25 @@ public class CandidateServiceImpl implements CandidateService {
     private final Clock clock;
     /** Optional employees hook; absent in unit-test construction and in deployments without employees. */
     private final ObjectProvider<CandidateHirePort> hirePort;
+    /** Optional tenant audit writer; absent in unit-test construction and deployments without settings. */
+    private final ObjectProvider<TenantAuditPort> auditPort;
 
     @Autowired
     public CandidateServiceImpl(
             CandidateRepository candidateRepository,
             JobOpeningRepository jobRepository,
-            ObjectProvider<CandidateHirePort> hirePort) {
-        this(candidateRepository, jobRepository, Clock.systemUTC(), hirePort);
+            ObjectProvider<CandidateHirePort> hirePort,
+            ObjectProvider<TenantAuditPort> auditPort) {
+        this(candidateRepository, jobRepository, Clock.systemUTC(), hirePort, auditPort);
     }
 
     public CandidateServiceImpl(CandidateRepository candidateRepository, JobOpeningRepository jobRepository) {
-        this(candidateRepository, jobRepository, Clock.systemUTC(), null);
+        this(candidateRepository, jobRepository, Clock.systemUTC(), null, null);
     }
 
     CandidateServiceImpl(
             CandidateRepository candidateRepository, JobOpeningRepository jobRepository, Clock clock) {
-        this(candidateRepository, jobRepository, clock, null);
+        this(candidateRepository, jobRepository, clock, null, null);
     }
 
     CandidateServiceImpl(
@@ -77,10 +87,20 @@ public class CandidateServiceImpl implements CandidateService {
             JobOpeningRepository jobRepository,
             Clock clock,
             ObjectProvider<CandidateHirePort> hirePort) {
+        this(candidateRepository, jobRepository, clock, hirePort, null);
+    }
+
+    CandidateServiceImpl(
+            CandidateRepository candidateRepository,
+            JobOpeningRepository jobRepository,
+            Clock clock,
+            ObjectProvider<CandidateHirePort> hirePort,
+            ObjectProvider<TenantAuditPort> auditPort) {
         this.candidateRepository = candidateRepository;
         this.jobRepository = jobRepository;
         this.clock = clock;
         this.hirePort = hirePort;
+        this.auditPort = auditPort;
     }
 
     @Override
@@ -146,6 +166,7 @@ public class CandidateServiceImpl implements CandidateService {
         candidate.setPhone(body.phone());
         candidate.setSource(body.source());
         candidate.setSummary(body.summary());
+        candidate.setTags(normalizeTags(body.tags()));
         candidate.setStage("APPLIED");
         candidate.setAppliedAt(now);
         candidate.setUpdatedAt(now);
@@ -174,6 +195,7 @@ public class CandidateServiceImpl implements CandidateService {
             throw RecruitmentServiceSupport.validation("Candidate changes are required.");
         }
 
+        String previousStage = candidate.getStage();
         String targetStage = body.stage() != null ? body.stage() : candidate.getStage();
         boolean stageChanged = body.stage() != null && !body.stage().equals(candidate.getStage());
         if (stageChanged && !RecruitmentLogic.isLegalCandidateTransition(candidate.getStage(), targetStage)) {
@@ -227,8 +249,22 @@ public class CandidateServiceImpl implements CandidateService {
         if (body.summary() != null) {
             candidate.setSummary(body.summary());
         }
+        if (body.tags() != null) {
+            candidate.setTags(normalizeTags(body.tags()));
+        }
+        if (body.talentPool() != null) {
+            candidate.setTalentPool(body.talentPool());
+        }
+        if (body.resumeDocumentId() != null) {
+            // Blank clears the link; the file itself stays in the documents register.
+            candidate.setResumeDocumentId(RecruitmentServiceSupport.trimToNull(body.resumeDocumentId()));
+        }
         candidate.setUpdatedAt(Instant.now(clock));
         candidate = candidateRepository.save(candidate);
+
+        if (stageChanged) {
+            auditStageChange(ctx, candidate, previousStage, targetStage);
+        }
 
         String jobTitle =
                 jobRepository
@@ -237,6 +273,82 @@ public class CandidateServiceImpl implements CandidateService {
                         .orElse("");
         return new CandidatePatchResponseDTO(
                 RecruitmentServiceSupport.toCandidateDTO(candidate, jobTitle), employeeId);
+    }
+
+    /**
+     * Writes one tenant audit row for a stage move (action
+     * {@code recruitment.candidate_stage_changed}). Runs inside the caller's
+     * transaction and tenant scope; skipped when no audit adapter is wired.
+     */
+    private void auditStageChange(CandidateActorContext ctx, Candidate candidate, String from, String to) {
+        TenantAuditPort port = auditPort == null ? null : auditPort.getIfAvailable();
+        if (port == null) {
+            return;
+        }
+        port.write(
+                candidate.getTenantId(),
+                ctx == null ? null : ctx.actorEmail(),
+                ctx == null ? null : ctx.actorRole(),
+                "recruitment.candidate_stage_changed",
+                "CANDIDATE",
+                candidate.getId(),
+                "Candidate " + candidate.getName() + " moved from " + from + " to " + to + ".",
+                "{\"from\":\"" + jsonEscape(from) + "\",\"to\":\"" + jsonEscape(to) + "\"}");
+    }
+
+    /**
+     * Normalizes the comma-separated tag field: trims, drops blanks, keeps the
+     * first spelling of a case-insensitive duplicate, caps each tag at 40
+     * characters and the list at 10 tags. Blank input clears the field (null).
+     */
+    static String normalizeTags(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            String tag = part.trim();
+            if (tag.isEmpty()) {
+                continue;
+            }
+            if (tag.length() > 40) {
+                tag = tag.substring(0, 40).trim();
+            }
+            String key = tag.toLowerCase(Locale.ROOT);
+            if (unique.stream().noneMatch(existing -> existing.toLowerCase(Locale.ROOT).equals(key))) {
+                unique.add(tag);
+            }
+            if (unique.size() >= 10) {
+                break;
+            }
+        }
+        return unique.isEmpty() ? null : String.join(", ", unique);
+    }
+
+    /** Minimal JSON string escape for the audit metadata values (stage names). */
+    static String jsonEscape(String value) {
+        if (value == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.toString();
     }
 
     /**

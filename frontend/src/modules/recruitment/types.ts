@@ -36,6 +36,12 @@ export interface CandidateDTO {
   notes: string | null;
   appliedAt: string;
   updatedAt: string;
+  /** Comma-separated recruiter labels (V61). */
+  tags?: string | null;
+  /** Silver-medalist pool flag (V61). */
+  talentPool?: boolean;
+  /** Documents-owned resume file id (V62); download through the documents API. */
+  resumeDocumentId?: string | null;
 }
 
 export interface InterviewDTO {
@@ -51,6 +57,26 @@ export interface InterviewDTO {
   feedback: string | null;
   rating: number | null;
   outcome: string | null;
+}
+
+/** Manpower requisition (issue #112): approved requests feed job openings. */
+export interface RequisitionDTO {
+  id: string;
+  title: string;
+  departmentId: string | null;
+  headcount: number;
+  budgetMax: number | null;
+  /** PENDING | APPROVED | REJECTED | CLOSED */
+  status: string;
+  jobOpeningId: string | null;
+  jobOpeningTitle: string | null;
+  requestedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface RecruitmentAnalytics {

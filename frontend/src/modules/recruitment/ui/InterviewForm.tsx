@@ -1,10 +1,13 @@
 "use client";
 
 // Recruitment — schedule-interview form (inside the candidate dialog),
-// split from RecruitmentPage.tsx.
+// split from RecruitmentPage.tsx. The panel is captured as a list and stored
+// in the interview's free-text interviewer field (comma-separated), so the
+// backend contract is unchanged; feedback stays per interview round.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { X } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { statusLabel } from "@/shared/utils/format";
 import type { CandidateDTO } from "@/modules/recruitment/types";
@@ -20,9 +23,17 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
     round: "",
     scheduledAt: "",
     mode: "VIDEO",
-    interviewer: "",
     locationOrLink: "",
   });
+  const [interviewers, setInterviewers] = useState<string[]>([]);
+  const [interviewerDraft, setInterviewerDraft] = useState("");
+
+  const addInterviewer = () => {
+    const name = interviewerDraft.trim();
+    if (name.length < 2 || interviewers.includes(name)) return;
+    setInterviewers((current) => [...current, name]);
+    setInterviewerDraft("");
+  };
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -31,7 +42,8 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
         round: form.round.trim(),
         scheduledAt: new Date(form.scheduledAt).toISOString(),
         mode: form.mode,
-        interviewer: form.interviewer.trim(),
+        // Panel stored in the existing free-text column: "Asha Rao, Vikram Shah".
+        interviewer: interviewers.join(", "),
         ...(form.locationOrLink.trim() ? { locationOrLink: form.locationOrLink.trim() } : {}),
       }),
     onSuccess: async () => {
@@ -43,9 +55,9 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const valid = form.round.trim().length >= 2 && form.scheduledAt && form.interviewer.trim().length >= 2;
+  const valid = form.round.trim().length >= 2 && form.scheduledAt && interviewers.length > 0;
   const roundInvalid = form.round.trim().length > 0 && form.round.trim().length < 2;
-  const interviewerInvalid = form.interviewer.trim().length > 0 && form.interviewer.trim().length < 2;
+  const interviewerInvalid = interviewerDraft.trim().length > 0 && interviewerDraft.trim().length < 2;
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
@@ -88,15 +100,52 @@ export function InterviewForm({ candidate, onDone }: { candidate: CandidateDTO; 
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="interview-interviewer" className="text-xs text-muted-foreground">Interviewer</Label>
-          <Input
-            id="interview-interviewer"
-            value={form.interviewer}
-            onChange={(e) => setForm((f) => ({ ...f, interviewer: e.target.value }))}
-            aria-invalid={interviewerInvalid || undefined}
-            aria-describedby={interviewerInvalid ? "interview-interviewer-error" : undefined}
-            placeholder="e.g. Priya Nair"
-          />
+          <Label htmlFor="interview-interviewer" className="text-xs text-muted-foreground">Interviewers (panel)</Label>
+          <div className="flex gap-2">
+            <Input
+              id="interview-interviewer"
+              value={interviewerDraft}
+              onChange={(e) => setInterviewerDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addInterviewer();
+                }
+              }}
+              aria-invalid={interviewerInvalid || undefined}
+              aria-describedby={interviewerInvalid ? "interview-interviewer-error" : undefined}
+              placeholder="e.g. Priya Nair"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={addInterviewer}
+              disabled={interviewerDraft.trim().length < 2}
+            >
+              Add
+            </Button>
+          </div>
+          {interviewers.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Interview panel members">
+              {interviewers.map((name) => (
+                <li key={name} className="flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pl-2.5 pr-1 text-xs">
+                  {name}
+                  <button
+                    type="button"
+                    className="rounded-full p-0.5 hover:bg-muted"
+                    aria-label={`Remove ${name} from the panel`}
+                    onClick={() => setInterviewers((current) => current.filter((n) => n !== name))}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Panel members are stored on the interview round; recruitment writers are notified when it is scheduled.
+            Automated reminders are not sent yet.
+          </p>
           {interviewerInvalid && (
             <p className="text-xs text-danger dark:text-danger" id="interview-interviewer-error">
               Interviewer must be at least 2 characters.

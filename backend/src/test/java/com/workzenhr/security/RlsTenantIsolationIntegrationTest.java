@@ -216,8 +216,9 @@ class RlsTenantIsolationIntegrationTest {
             Set<String> tenantTables = tenantTables(conn);
             Set<String> allTables = allPublicTables(conn);
 
-            // V59 adds employee_profile_change_request to the V58 baseline.
-            assertThat(tenantTables).as("tenant table count (V59 baseline)").hasSize(109);
+            // V58 baseline 108 + V59 employee_profile_change_request (109)
+            // + V63 job_requisition (tenant-scoped, RLS forced) = 110.
+            assertThat(tenantTables).as("tenant table count (V63 baseline)").hasSize(110);
 
             Set<String> unclassified = new TreeSet<>(allTables);
             unclassified.removeAll(globals);

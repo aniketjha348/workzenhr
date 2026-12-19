@@ -120,7 +120,10 @@ class PreboardingServiceImplTest {
     @Test
     void inviteStoresOnlyHashAndReturnsRawTokenOnce() {
         PreboardingInviteResponseDto response = service.invite(ctx(),
-                new PreboardingInviteRequestDto("cand-7", "Asha", "Rao", "asha@example.com", null, null, null));
+                new PreboardingInviteRequestDto(
+                        "cand-7", "Asha", "Rao", "asha@example.com", null, null, null,
+                        "dept-eng", "desig-1", "emp-head", "loc-1", "CONTRACT", "2026-08-01",
+                        new java.math.BigDecimal("75000")));
 
         String raw = response.inviteToken();
         assertNotNull(raw);
@@ -133,6 +136,14 @@ class PreboardingServiceImplTest {
         assertEquals("INVITED", saved.getStatus());
         assertEquals("hr@example.com", saved.getHrPartner());
         assertNotNull(saved.getInviteExpiresAt());
+        // Hiring-handoff prefill: the opening's placement lands on the record.
+        assertEquals("dept-eng", saved.getDepartmentId());
+        assertEquals("desig-1", saved.getDesignationId());
+        assertEquals("emp-head", saved.getManagerId());
+        assertEquals("loc-1", saved.getLocationId());
+        assertEquals("CONTRACT", saved.getEmploymentType());
+        assertEquals("2026-08-01", saved.getJoiningDate());
+        assertEquals(new java.math.BigDecimal("75000"), saved.getSalaryMonthly());
         assertEquals("INVITED", response.record().status());
     }
 

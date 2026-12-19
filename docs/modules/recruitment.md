@@ -158,3 +158,111 @@ lists in `ui/recruitment-constants.ts` (`WORK_MODES`, `EMPLOYMENT_TYPES`, `INTER
   search; beyond 500 the search is the only way to reach a person (the options response carries no total).
   True >100-recruitment-record / >200-employee tenant runs are covered by the paging maths unit tests and
   the paged API contract, not by a seeded large-tenant E2E.
+
+## Issue #112 delivery (recruitment ↔ lifecycle)
+
+The pipeline/ATS UI-depth slice. Everything below is wired to a real backend;
+the deferred list at the end is deliberately not faked.
+
+### Pipeline board
+
+- `PipelineTab` is a dnd-kit kanban (`@dnd-kit/core`): cards drag by a grip
+  handle into stage columns, and only **legal** transitions are accepted
+  (`RecruitmentLogic` on the server, the shared `recruitment-logic.ts` in the
+  UI). Illegal drops are refused with a toast before any request.
+- Moves are optimistic (`onMutate` rewrites the infinite-query pages, rollback
+  on error) and invalidate jobs/analytics after settling.
+- The same card exposes a keyboard-accessible **Move to** menu (drag is a
+  pointer enhancement, never the only path) and the header toggles a plain
+  **list view** (`?view=list`) for narrow screens.
+- Dropping on HIRED does not patch the stage blindly: it opens the hire
+  handoff (below), so a hired candidate always has a preboarding or employee
+  record behind it.
+- **Stage-transition audit:** `CandidateServiceImpl` writes
+  `recruitment.candidate_stage_changed` to the tenant audit trail through the
+  foundation `TenantAuditPort` (`{from,to}` metadata). It is visible under
+  Settings → Audit log; the port is optional like the hire port.
+
+### Requisitions
+
+`job_requisition` (V63) + `JobRequisition` entity, `JobRequisitionRepository`,
+`RequisitionService(Impl)` and `/api/v1/tenant/recruitment/requisitions`
+(GET list, POST create, PATCH edit, POST `/{id}/approve|reject|close`;
+`recruitment:read` / `recruitment:write`).
+
+- Status machine: `PENDING → APPROVED | REJECTED`, `APPROVED → CLOSED`.
+- Only a PENDING request is editable/decidable (409 otherwise); closing a
+  requisition does not change the opening's own status.
+- **Approval creates the opening** (`JobOpening` with the requested headcount,
+  budget as `maxSalary`, status OPEN), so openings are fed by approved
+  headcount instead of appearing unapproved.
+- Department names stay unresolved (employees-owned, module boundary); the
+  UI shows the id-backed picker labels from `/organization` when readable.
+- UI: the Requisitions tab (register, create/edit dialog, approve/reject with
+  a reason, close).
+
+### Candidate record enrichment
+
+- `tags` (comma-separated, normalized: trimmed, case-insensitive dedupe, 40
+  chars/tag, 10 tags) and `talentPool` (V61). The pipeline filters the talent
+  pool client-side over loaded rows (documented in the empty state) and shows
+  tag/pool badges on cards and in the list.
+- `resumeDocumentId` (V62) links the candidate to a file in the **documents**
+  module: upload uses `POST /api/v1/tenant/documents` (category OTHER, HR
+  visibility, 5 MB cap) and download uses the documents download route with
+  its own access log. The candidate row never stores the bytes.
+- **PII retention note** in the candidate dialog and pipeline footer states
+  the current behaviour honestly: no automatic archival yet.
+
+### Offer trail (recruitment side)
+
+`offer-trail.tsx` reads the lifecycle offer register
+(`/api/v1/tenant/lifecycle/offers`, gated `lifecycle:manage`) and links rows by
+`candidateRef = candidate.id`:
+
+- the candidate dialog lists every draft/sent/accepted/declined/withdrawn/
+  expired offer with pay, joining date and expiry, and reuses the lifecycle
+  dialogs for create (prefilled name/email/ref/job), send, record response,
+  withdraw and regenerate;
+- pipeline cards show the latest offer status chip;
+- the letter is rendered client-side from the frozen `templateSnapshot`:
+  **Download HTML** or **Print → Save as PDF**. The backend has no PDF
+  renderer, so no PDF is promised; e-sign stays a status field.
+
+### Hire → onboarding handoff
+
+`HireHandoffDialog` replaces the old "also create employee record" checkbox:
+
+- **Start preboarding** (default, needs `lifecycle:manage`): calls
+  `POST /lifecycle/preboarding/invite` with `candidateRef`, department from the
+  job opening, manager prefilled from the department head, employment type
+  from the opening, joining date (latest offer) and optional salary, then
+  moves the candidate to HIRED. The one-time invite link
+  (`/preboarding/{id}#t={token}`) is shown once.
+- **Create employee directly** (needs `employees:write`): the legacy
+  `CandidateHirePort` path.
+- `PreboardingInviteRequestDto` gained the optional org/salary fields
+  (department, designation, manager, location, employment type, joining date,
+  monthly salary) and `invite` stores them, so the candidate does not re-enter
+  placement data. Converting the verified preboarding record seeds the
+  onboarding checklist from active templates (lifecycle behaviour).
+
+### Interview panel
+
+`InterviewForm` captures a panel as chips and stores it in the existing
+free-text `interviewer` field (`"Asha Rao, Vikram Shah"`); the interviews tab
+renders the members as badges and feedback stays per round. No backend change:
+there is no interviewer entity. Automated reminders are not sent (no
+endpoint); scheduling already notifies `recruitment:write` holders.
+
+### Deferred (documented, not faked)
+
+- Configurable pipelines/stage sets (the state machine is fixed in
+  `RecruitmentLogic`), screening scorecards beyond the 1–5 rating, offer
+  approval routing/e-sign (the offer backend models statuses, not approvals),
+  candidate portal, JD templates and referral tracking.
+- Automatic candidate archival after N months: needs a retention setting +
+  worker job; the UI only states the current behaviour.
+- Multi-interviewer entities/permissions and calendar/reminder delivery.
+- Requisition → approval-chain integration: the requisition is approved by any
+  `recruitment:write` holder, not by the approvals module yet.

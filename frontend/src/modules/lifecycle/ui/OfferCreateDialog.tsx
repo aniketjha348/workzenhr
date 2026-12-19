@@ -59,20 +59,24 @@ export function OfferCreateDialog({
   onOpenChange,
   loading,
   onSubmit,
+  initial,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   loading: boolean;
   onSubmit: (form: OfferCreateForm) => void;
+  /** Prefilled fields when the dialog is opened from a candidate record. */
+  initial?: Partial<OfferCreateForm>;
 }) {
   const [form, setForm] = useState<OfferCreateForm>(EMPTY_FORM);
 
-  // Re-seed whenever the dialog opens (guarded render-phase reset).
-  const seedKey = open ? "new" : null;
+  // Re-seed whenever the dialog opens or the caller's defaults change
+  // (guarded render-phase reset).
+  const seedKey = open ? JSON.stringify(initial ?? null) : null;
   const [seeded, setSeeded] = useState<string | null>(null);
   if (seedKey !== seeded) {
     setSeeded(seedKey);
-    if (seedKey !== null) setForm(EMPTY_FORM);
+    if (seedKey !== null) setForm({ ...EMPTY_FORM, ...initial });
   }
 
   // Letter templates power the template picker when the documents list is

@@ -69,6 +69,18 @@ public class Candidate {
     @Column(name = "notes", length = 4000)
     private String notes;
 
+    /** Comma-separated recruiter labels (normalized by the service), V61. */
+    @Column(name = "tags", length = 1000)
+    private String tags;
+
+    /** Silver-medalist pool: keeps a candidate discoverable after the opening closes (V61). */
+    @Column(name = "talent_pool", nullable = false)
+    private boolean talentPool;
+
+    /** Documents-owned resume file id (V62); the file itself stays in the documents module. */
+    @Column(name = "resume_document_id", length = 255)
+    private String resumeDocumentId;
+
     @Column(name = "applied_at", nullable = false)
     private Instant appliedAt;
 
@@ -182,6 +194,30 @@ public class Candidate {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags;
+    }
+
+    public boolean isTalentPool() {
+        return talentPool;
+    }
+
+    public void setTalentPool(boolean talentPool) {
+        this.talentPool = talentPool;
+    }
+
+    public String getResumeDocumentId() {
+        return resumeDocumentId;
+    }
+
+    public void setResumeDocumentId(String resumeDocumentId) {
+        this.resumeDocumentId = resumeDocumentId;
     }
 
     public Instant getAppliedAt() {
