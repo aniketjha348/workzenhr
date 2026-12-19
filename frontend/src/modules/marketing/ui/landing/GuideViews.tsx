@@ -185,6 +185,25 @@ export function GuideArticleView({ guide }: { guide: GuideArticle }) {
           <FaqList faqs={guide.faqs} />
         </LandingSection>
 
+        {guide.references && guide.references.length > 0 && (
+          <LandingSection id="sources" title="Sources and references">
+            <ul className="space-y-2 text-sm">
+              {guide.references.map((reference) => (
+                <li key={reference.url}>
+                  <a
+                    href={reference.url}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {reference.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </LandingSection>
+        )}
+
         <LandingSection id="related" title="Related reading">
           <ul className="space-y-2 text-sm">
             {guide.related.map((link) => (
