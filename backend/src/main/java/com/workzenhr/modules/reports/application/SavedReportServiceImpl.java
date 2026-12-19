@@ -40,6 +40,7 @@ public class SavedReportServiceImpl implements SavedReportService {
     private final CustomReportService customReportService;
     private final Clock clock;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public SavedReportServiceImpl(SavedReportRepository repository,
                                   CustomReportService customReportService) {
         this(repository, customReportService, Clock.systemUTC());
