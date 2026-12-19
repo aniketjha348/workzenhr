@@ -53,6 +53,11 @@ class ExpenseClaimServiceImplTest {
             }
             return claim;
         });
+        // Issue #115 guarded companion writes (workflow entry timestamp and
+        // payroll hand-off): happy path wins the guard.
+        when(repository.markSubmitted(anyString(), anyString(), any(Instant.class))).thenReturn(1);
+        when(repository.updatePayrollInclusion(anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(1);
     }
 
     private static ExpenseActorContext employeeCtx() {
@@ -576,5 +581,121 @@ class ExpenseClaimServiceImplTest {
                 new ExpenseClaimActionRequest("approve", null));
 
         assertEquals(ExpenseClaim.STATUS_APPROVED, dto.status());
+    }
+
+    // ---------------------------------------------------------------- issue #115 depth
+
+    @Test
+    void createSubmittedStampsTheWorkflowEntryTimestamp() {
+        service.createExpenseClaim(employeeCtx(), createRequest(new BigDecimal("10.00"), true));
+
+        ArgumentCaptor<ExpenseClaim> captor = ArgumentCaptor.forClass(ExpenseClaim.class);
+        verify(repository).save(captor.capture());
+        assertNotNull(captor.getValue().getSubmittedAt());
+    }
+
+    @Test
+    void createDraftLeavesTheWorkflowEntryTimestampEmpty() {
+        service.createExpenseClaim(employeeCtx(), createRequest(new BigDecimal("10.00"), false));
+
+        ArgumentCaptor<ExpenseClaim> captor = ArgumentCaptor.forClass(ExpenseClaim.class);
+        verify(repository).save(captor.capture());
+        assertNull(captor.getValue().getSubmittedAt());
+    }
+
+    @Test
+    void submitBlocksWhenThePolicyRequiresAReceiptAndNoneIsAttached() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_DRAFT, "emp-1");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+        ExpensePolicyService policy = mock(ExpensePolicyService.class);
+        org.mockito.Mockito.doThrow(new BusinessException("RECEIPT_REQUIRED", 422, "receipt required"))
+                .when(policy).assertReceiptGate(any(), eq("TRAVEL"), eq(false));
+        service.setExpensePolicyService(policy);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.applyExpenseClaimAction(employeeCtx(), "claim-1",
+                        new ExpenseClaimActionRequest("submit", null)));
+
+        assertEquals("RECEIPT_REQUIRED", ex.errorCode());
+        assertEquals(422, ex.status());
+        verify(repository, never()).transitionStatus(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any(), any());
+    }
+
+    @Test
+    void submitPassesTheReceiptGateWhenAReceiptIsAttached() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_DRAFT, "emp-1");
+        claim.setReceiptKey("tenant-1/receipt.pdf");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+        when(repository.transitionStatus(eq("claim-1"), eq("tenant-1"), eq("DRAFT"), eq("SUBMITTED"),
+                any(), any(), any(), any())).thenReturn(1);
+        ExpensePolicyService policy = mock(ExpensePolicyService.class);
+        service.setExpensePolicyService(policy);
+
+        ExpenseClaimDTO dto = service.applyExpenseClaimAction(employeeCtx(), "claim-1",
+                new ExpenseClaimActionRequest("submit", null));
+
+        assertEquals(ExpenseClaim.STATUS_SUBMITTED, dto.status());
+        verify(policy).assertReceiptGate(any(), eq("TRAVEL"), eq(true));
+        verify(repository).markSubmitted(eq("claim-1"), eq("tenant-1"), any(Instant.class));
+        assertNotNull(dto.submittedAt());
+    }
+
+    @Test
+    void reimburseRecordsThePayrollHandOff() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+        when(repository.transitionStatus(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any(), any())).thenReturn(1);
+
+        ExpenseClaimDTO dto = service.applyExpenseClaimAction(approverCtx(), "claim-1",
+                new ExpenseClaimActionRequest("reimburse", null, true, "2027-01"));
+
+        verify(repository).updatePayrollInclusion("claim-1", "tenant-1", true, "2027-01");
+        assertTrue(Boolean.TRUE.equals(dto.includeInPayroll()));
+        assertEquals("2027-01", dto.payrollMonth());
+    }
+
+    @Test
+    void reimburseWithoutPayrollClearsAnyMonth() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+        when(repository.transitionStatus(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any(), any())).thenReturn(1);
+
+        service.applyExpenseClaimAction(approverCtx(), "claim-1",
+                new ExpenseClaimActionRequest("reimburse", null, false, "2027-01"));
+
+        verify(repository).updatePayrollInclusion("claim-1", "tenant-1", false, null);
+    }
+
+    @Test
+    void reimburseWithPayrollInclusionRequiresAMonth() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.applyExpenseClaimAction(approverCtx(), "claim-1",
+                        new ExpenseClaimActionRequest("reimburse", null, true, null)));
+
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        verify(repository, never()).transitionStatus(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any(), any());
+    }
+
+    @Test
+    void workspaceListNarrowsToOneEmployee() {
+        Page<ExpenseClaim> page = new PageImpl<>(List.of(), PageRequest.of(0, 20), 0);
+        when(repository.findByTenantIdAndEmployeeIdAndDeletedAtIsNull(
+                eq("tenant-1"), eq("emp-2"), any(Pageable.class))).thenReturn(page);
+        when(repository.sumAmountByTenantIdAndEmployeeIdAndStatus(anyString(), anyString(), anyString()))
+                .thenReturn(BigDecimal.ZERO);
+        when(repository.sumAmountByTenantIdAndStatus(anyString(), anyString())).thenReturn(BigDecimal.ZERO);
+
+        service.listExpenseClaims(readAllCtx(), new ExpenseListQuery("all", null, "emp-2", 1, 20));
+
+        verify(repository).findByTenantIdAndEmployeeIdAndDeletedAtIsNull(
+                eq("tenant-1"), eq("emp-2"), any(Pageable.class));
+        verify(repository, never()).findByTenantIdAndDeletedAtIsNull(anyString(), any(Pageable.class));
     }
 }

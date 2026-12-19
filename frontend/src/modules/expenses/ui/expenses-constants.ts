@@ -6,6 +6,9 @@ import { statusLabel } from "@/shared/utils/format";
 
 export const EXPENSES_URL = "/api/v1/tenant/expenses";
 
+/** Per-category limits + receipt-mandatory policy (issue #115). */
+export const EXPENSE_POLICIES_URL = `${EXPENSES_URL}/policies`;
+
 // Mirrors EXPENSE_CATEGORIES in /api/v1/tenant/expenses/route.ts.
 export const EXPENSE_CATEGORIES = ["TRAVEL", "LOCAL_TRAVEL", "FOOD", "STATIONERY", "TRAINING", "TEAM", "OTHER"] as const;
 
@@ -31,9 +34,13 @@ export const STATUS_OPTIONS = [
 
 export type ExpenseListResponse = ListResponse<ExpenseClaimDTO> & { stats: ExpenseStats };
 
-export function claimUrl(scope: "mine" | "all", opts: { status?: string; page?: number; pageSize?: number } = {}) {
+export function claimUrl(
+  scope: "mine" | "all",
+  opts: { status?: string; employeeId?: string; page?: number; pageSize?: number } = {}
+) {
   const q = new URLSearchParams({ scope, page: String(opts.page ?? 1), pageSize: String(opts.pageSize ?? 15) });
   if (opts.status) q.set("status", opts.status);
+  if (opts.employeeId) q.set("employeeId", opts.employeeId);
   return `${EXPENSES_URL}?${q.toString()}`;
 }
 

@@ -91,10 +91,17 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
     private final ObjectProvider<EmployeeDirectoryPort> employeeDirectory; // null = no department criteria
     /** Optional employees-module profile facts: enriches employeeName/employeeCode on DTOs. */
     private EmployeeProfilePort employeeProfilePort;
+    /** Optional policy gate (issue #115): null in legacy/unit-test setups = no receipt gate. */
+    private ExpensePolicyService expensePolicyService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
         this.employeeProfilePort = employeeProfilePort;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setExpensePolicyService(ExpensePolicyService expensePolicyService) {
+        this.expensePolicyService = expensePolicyService;
     }
 
     /** One employee's profile facts for DTO enrichment; null when unknown/port absent. */
@@ -171,6 +178,9 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
                     "Unknown expense claim status: " + status);
         }
+        // Issue #115 filter chip: only the workspace list can be narrowed to
+        // another employee; "mine" is always the caller.
+        String employeeFilter = query == null ? null : ExpenseClaimGuards.blankToNull(query.employeeId());
         // TS: "all" needs read_all OR approve; anyone else falls back to mine.
         boolean allScope = query != null && "all".equals(query.scope()) && canReadAllScope;
 
@@ -193,6 +203,12 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
             // Approve-only queue: others' DRAFTs stay private.
             if (ExpenseClaim.STATUS_DRAFT.equals(status)) {
                 result = new PageImpl<>(List.of(), pageable, 0);
+            } else if (employeeFilter != null) {
+                result = status != null
+                        ? expenseClaimRepository.findByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNull(
+                                tenantId, employeeFilter, status, pageable)
+                        : expenseClaimRepository.findByTenantIdAndEmployeeIdAndStatusNotAndDeletedAtIsNull(
+                                tenantId, employeeFilter, ExpenseClaim.STATUS_DRAFT, pageable);
             } else if (status != null) {
                 result = expenseClaimRepository
                         .findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, status, pageable);
@@ -200,6 +216,12 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
                 result = expenseClaimRepository
                         .findByTenantIdAndStatusNotAndDeletedAtIsNull(tenantId, ExpenseClaim.STATUS_DRAFT, pageable);
             }
+        } else if (employeeFilter != null) {
+            result = status != null
+                    ? expenseClaimRepository.findByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNull(
+                            tenantId, employeeFilter, status, pageable)
+                    : expenseClaimRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNull(
+                            tenantId, employeeFilter, pageable);
         } else if (status != null) {
             result = expenseClaimRepository
                     .findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, status, pageable);
@@ -299,6 +321,14 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         ExpenseClaim claim = ExpenseClaimMapper.newClaim(
                 tenantId, ctx.employeeId(), body, validated.title(), validated.category());
 
+        // Issue #115: a create straight into SUBMITTED has no receipt yet, so
+        // the policy's receipt-mandatory rule is enforced here exactly as on
+        // the submit action. Over-limit amounts only warn in the UI.
+        if (ExpenseClaim.STATUS_SUBMITTED.equals(claim.getStatus())) {
+            assertReceiptGate(ctx, claim);
+            claim.setSubmittedAt(Instant.now());
+        }
+
         ExpenseClaim saved = expenseClaimRepository.save(claim);
         ExpenseClaim persisted = saved != null ? saved : claim;
         // Creating straight into SUBMITTED (the create form's "submit now")
@@ -323,6 +353,15 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         ExpenseClaim claim = findClaim(id, tenantId);
         ExpenseClaimGuards.assertNotSelfApproval(ctx, action, claim);
         ExpenseClaimGuards.TransitionPlan plan = ExpenseClaimGuards.planTransition(ctx, action, claim, body);
+
+        // Issue #115: the receipt-mandatory policy is checked at submit (entry),
+        // not at approval. Payroll hand-off fields are validated up front so a
+        // bad month never leaves a half-applied reimbursement.
+        if ("submit".equals(action)) {
+            assertReceiptGate(ctx, claim);
+        }
+        boolean includeInPayroll = "reimburse".equals(action) && Boolean.TRUE.equals(body.includeInPayroll());
+        String payrollMonth = includeInPayroll ? ExpenseClaimGuards.requirePayrollMonth(body.payrollMonth()) : null;
 
         // Approval chain: an approver decision is recorded on the current step
         // first. A non-final approval keeps the claim SUBMITTED and reports the
@@ -357,6 +396,28 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         claim.setReviewNote(plan.reviewNote());
         claim.setDecidedAt(plan.decidedAt());
         claim.setReimbursedAt(plan.reimbursedAt());
+
+        // Issue #115: the guarded transition does not carry the workflow entry
+        // timestamp or the payroll hand-off; they are separate guarded writes
+        // in the same transaction (zero rows = concurrent change, roll back).
+        if ("submit".equals(action)) {
+            Instant submittedAt = Instant.now();
+            if (expenseClaimRepository.markSubmitted(claim.getId(), tenantId, submittedAt) != 1) {
+                throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                        "The claim changed state meanwhile; refresh and retry.");
+            }
+            claim.setSubmittedAt(submittedAt);
+        }
+        if ("reimburse".equals(action)) {
+            if (expenseClaimRepository.updatePayrollInclusion(
+                    claim.getId(), tenantId, includeInPayroll, payrollMonth) != 1) {
+                throw new BusinessException(ErrorCodes.CONFLICT, 409,
+                        "The claim changed state meanwhile; refresh and retry.");
+            }
+            claim.setIncludeInPayroll(includeInPayroll);
+            claim.setPayrollMonth(payrollMonth);
+        }
+
         if (!"submit".equals(action)) {
             // The claimant learns the outcome of every approver/reimburse decision.
             sideEffects.notifyClaimant(ctx, claim, plan.newStatus(), plan.reviewNote());
@@ -410,6 +471,14 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
     // ------------------------------------------------------------------
     // Helpers kept in the facade
     // ------------------------------------------------------------------
+
+    /** Receipt-mandatory policy gate; a no-op when no policy service is wired (unit tests). */
+    private void assertReceiptGate(ExpenseActorContext ctx, ExpenseClaim claim) {
+        if (expensePolicyService != null) {
+            expensePolicyService.assertReceiptGate(ctx, claim.getCategory(),
+                    claim.getReceiptKey() != null && !claim.getReceiptKey().isBlank());
+        }
+    }
 
     private ExpenseClaim findClaim(String id, String tenantId) {
         if (id == null || id.isBlank()) {

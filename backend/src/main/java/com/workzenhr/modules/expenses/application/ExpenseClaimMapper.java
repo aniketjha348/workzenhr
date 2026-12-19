@@ -51,7 +51,13 @@ final class ExpenseClaimMapper {
                 c.getReimbursedAt(),
                 c.getCreatedAt(),
                 pendingApproval,
-                nextLevel);
+                nextLevel,
+                c.getSubmittedAt(),
+                c.getReceiptKey() != null && !c.getReceiptKey().isBlank(),
+                c.getReceiptMime(),
+                c.getReceiptSize(),
+                c.isIncludeInPayroll(),
+                c.getPayrollMonth());
     }
 
     /**
