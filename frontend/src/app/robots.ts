@@ -38,15 +38,25 @@ export default function robots(): MetadataRoute.Robots {
         allow: PUBLIC_ALLOW_PATHS,
         disallow: PRIVATE_INTERNAL_PATHS,
       },
-      // Specific user-agent groups must repeat disallows: once a crawler has
-      // its own group, it must not rely on the wildcard group's restrictions.
+      // Search and retrieval bots: allow public indexable content so WorkZen
+      // can be discovered in search and answer engines.
+      {
+        userAgent: [
+          "OAI-SearchBot",
+          "ChatGPT-User",
+          "Claude-SearchBot",
+          "PerplexityBot",
+          "Applebot",
+        ],
+        allow: PUBLIC_ALLOW_PATHS,
+        disallow: PRIVATE_INTERNAL_PATHS,
+      },
+      // Model-training and extended-data bots: kept as a separate policy group
+      // so their allow/deny decision can be changed independently of search.
       {
         userAgent: [
           "GPTBot",
-          "OAI-SearchBot",
-          "ChatGPT-User",
           "ClaudeBot",
-          "PerplexityBot",
           "Google-Extended",
           "Applebot-Extended",
         ],
