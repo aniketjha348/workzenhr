@@ -118,6 +118,19 @@ describe("guides architecture (#132)", () => {
     expect(views).toContain("FaqJsonLd");
   });
 
+  test("sitemap lastmod uses content revision dates, not build time", () => {
+    const entries = buildSitemapEntries("https://workzenhr.in");
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(entry.lastModified).toBeInstanceOf(Date);
+    }
+    const guideEntries = entries.filter((entry) => entry.url.includes("/guides/"));
+    for (const guide of GUIDES) {
+      const entry = guideEntries.find((item) => item.url.endsWith(`/guides/${guide.slug}`));
+      expect(new Date(entry?.lastModified ?? "").toISOString().slice(0, 10)).toBe(guide.updated);
+    }
+  });
+
   test("sitemap includes every public landing page and guide, but never private/SPA paths", () => {
     const paths = buildSitemapEntries("https://workzenhr.in").map(
       (entry) => new URL(entry.url).pathname,
