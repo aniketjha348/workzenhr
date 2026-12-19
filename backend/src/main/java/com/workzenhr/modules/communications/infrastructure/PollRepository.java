@@ -31,7 +31,7 @@ public interface PollRepository extends JpaRepository<Poll, String> {
                         where t.ownerType = 'POLL' and t.ownerId = p.id
                           and ((t.targetType = 'DEPARTMENT' and t.targetId = :departmentId)
                             or (t.targetType = 'LOCATION' and t.targetId = :locationId)
-                            or (t.targetType = 'DESIGNATION' and t.targetId = :designationId))))
+                            or (t.targetType = 'DESIGNATION' and t.targetId = :designationId)))))
             order by p.createdAt desc
             """)
     List<Poll> findVisiblePolls(@Param("tenantId") String tenantId,
