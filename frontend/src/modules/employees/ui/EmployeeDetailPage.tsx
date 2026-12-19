@@ -19,6 +19,7 @@ import { EmployeeFormDialog } from "@/modules/employees/ui/EmployeeFormDialog";
 import { EmployeeStatusDialog, type StatusAction } from "@/modules/employees/ui/EmployeeStatusDialog";
 import { ResetPasswordDialog } from "@/modules/employees/ui/ResetPasswordDialog";
 import { MetaChip, StatusMenu } from "./EmployeeDetailBits";
+import { EmployeeLifecycleStrip } from "./EmployeeLifecycleStrip";
 import { DocumentsTab, HistoryTab, ProfileTab } from "./EmployeeDetailTabs";
 import { JobTab } from "./EmployeeDetailJobTab";
 import { RehireDialog } from "./RehireDialog";
@@ -172,6 +173,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
               ) : "No reporting manager · "}
               Joined {fmtDate(employee.joiningDate)}
             </p>
+            <EmployeeLifecycleStrip employee={employee} />
           </div>
         </CardContent>
       </Card>
@@ -184,7 +186,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
-        <ProfileTab employee={employee} canWrite={canWrite} />
+        <ProfileTab employee={employee} canWrite={canWrite} onEditPersonal={() => setEditOpen(true)} />
         <JobTab
           employee={employee}
           department={department}

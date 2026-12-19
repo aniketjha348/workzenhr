@@ -31,7 +31,7 @@ TS source: `D:\hrms\src\modules\approvals` (read-only)
 |---|---|---|---|---|
 | `ApprovalWorkflow` | `domain/ApprovalWorkflow.java` | `approval_workflow` | `String` (cuid) | Tenant-scoped (`tenant_id`). `module` -> `@Enumerated(STRING) ApprovalModule`; `levels` stays a JSON `String` (`TEXT` column) as in Prisma; `deletedAt` soft-delete kept. Partial unique index (tenant+module+name where `deletedAt IS NULL`) is migration-only in Prisma — not represented in JPA. |
 | `ApprovalStep` | `domain/ApprovalStep.java` | `approval_step` | `String` (cuid) | Tenant-scoped. `module` -> `ApprovalModule`, `approverType` -> `ApproverType`, `status` -> `ApprovalStepStatus` (all `@Enumerated(STRING)`). `workflowId` kept as plain `String` column (Prisma relation `ApprovalWorkflow?` not mapped as JPA association, per simple-types rule). |
-| (const list, not a model) | `domain/ApprovalModule.java` | — | — | `LEAVE, ATTENDANCE_CORRECTION, EXPENSE, LETTER, EXIT` from `APPROVAL_MODULES`. |
+| (const list, not a model) | `domain/ApprovalModule.java` | — | — | `LEAVE, WFH, ATTENDANCE_CORRECTION, EXPENSE, LETTER, EXIT, EMPLOYEE_PROFILE` from `APPROVAL_MODULES`. |
 | (const list, not a model) | `domain/ApproverType.java` | — | — | `MANAGER, ROLE, USER` from `APPROVER_TYPES`. |
 | (string default, not a model) | `domain/ApprovalStepStatus.java` | — | — | `PENDING, APPROVED, REJECTED, SKIPPED`. |
 
@@ -119,8 +119,19 @@ intermediate levels, and transition only on the engine's final answer; expense r
 chain on request and keep the request `PENDING` (attendance record untouched) until the last level
 approves; correction rows read "Asha Rao · Attendance correction", "2026-12-13 · in 18:53 · Level 1"
 and link to `/app/attendance?tab=corrections`. Punch times in that line come from the record's
-wall-clock values — the tenant-timezone rendering gap is tracked separately. `createWorkflow` now accepts LEAVE, EXPENSE and ATTENDANCE_CORRECTION and still refuses modules
-with no consumer (422) instead of accepting a workflow that would never fire.
+wall-clock values — the tenant-timezone rendering gap is tracked separately.
+
+**EMPLOYEE_PROFILE (issue #108, 2026-12-19)**: ESS profile change requests start a chain with
+entity type `EMPLOYEE_PROFILE_CHANGE_REQUEST`. HR decisions are recorded from the employee record
+(`PATCH /employees/{id}/profile-change-requests/{requestId}`) through `ApprovalChainPort`; only a
+final `APPROVED` answer applies the proposed edits, and an intermediate level keeps the request
+`PENDING`. Inbox rows are enriched by `EmployeeProfileApprovalSummaryPort` ("Asha Rao · Profile
+change", "Phone, Address · Level 1") and link to the employee's profile tab. Without a configured
+workflow the request still waits for an explicit HR decision, so a profile edit is never a direct
+write.
+
+`createWorkflow` now accepts LEAVE, WFH, EXPENSE, ATTENDANCE_CORRECTION and EMPLOYEE_PROFILE and
+still refuses modules with no consumer (422) instead of accepting a workflow that would never fire.
 
 ## Decision cockpit: delegation, TAT and rejection reasons (#111)
 

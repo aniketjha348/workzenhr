@@ -11,5 +11,6 @@ public enum ApprovalModule {
     ATTENDANCE_CORRECTION,
     EXPENSE,
     LETTER,
-    EXIT
+    EXIT,
+    EMPLOYEE_PROFILE
 }

@@ -12,6 +12,7 @@ import com.workzenhr.modules.approvals.domain.ApprovalWorkflow;
 import com.workzenhr.modules.approvals.infrastructure.ApprovalStepRepository;
 import com.workzenhr.modules.approvals.infrastructure.ApprovalWorkflowRepository;
 import com.workzenhr.platform.tenant.CorrectionApprovalSummaryPort;
+import com.workzenhr.platform.tenant.EmployeeProfileApprovalSummaryPort;
 import com.workzenhr.platform.tenant.ExpenseApprovalSummaryPort;
 import com.workzenhr.platform.tenant.LeaveApprovalSummaryPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
@@ -64,6 +65,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
     private final ObjectProvider<ExpenseApprovalSummaryPort> expenseSummaries; // null/empty = generic row text
     private final ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries; // null/empty = generic row text
     private final ObjectProvider<WfhApprovalSummaryPort> wfhSummaries; // null/empty = generic row text
+    private final ObjectProvider<EmployeeProfileApprovalSummaryPort> profileSummaries; // null/empty = generic row text
 
     /**
      * Optional delegation support (issue #111). Setter injection keeps the
@@ -89,7 +91,8 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                                     ObjectProvider<LeaveApprovalSummaryPort> leaveSummaries,
                                     ObjectProvider<ExpenseApprovalSummaryPort> expenseSummaries,
                                     ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries,
-                                    ObjectProvider<WfhApprovalSummaryPort> wfhSummaries) {
+                                    ObjectProvider<WfhApprovalSummaryPort> wfhSummaries,
+                                    ObjectProvider<EmployeeProfileApprovalSummaryPort> profileSummaries) {
         this.stepRepository = stepRepository;
         this.workflowRepository = workflowRepository;
         this.workflowService = workflowService;
@@ -99,6 +102,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
         this.expenseSummaries = expenseSummaries;
         this.correctionSummaries = correctionSummaries;
         this.wfhSummaries = wfhSummaries;
+        this.profileSummaries = profileSummaries;
     }
 
     @Autowired(required = false)
@@ -106,7 +110,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
         this.delegationService = delegationService;
     }
 
-    /** Pre-WFH construction (existing tests): no WFH inbox summary provider. */
+    /** Pre-WFH construction (existing tests): no WFH/profile inbox summary provider. */
     public ApprovalChainServiceImpl(ApprovalStepRepository stepRepository,
                                     ApprovalWorkflowRepository workflowRepository,
                                     ApprovalWorkflowService workflowService,
@@ -116,7 +120,7 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                                     ObjectProvider<ExpenseApprovalSummaryPort> expenseSummaries,
                                     ObjectProvider<CorrectionApprovalSummaryPort> correctionSummaries) {
         this(stepRepository, workflowRepository, workflowService, objectMapper, tenantAuditPort,
-                leaveSummaries, expenseSummaries, correctionSummaries, null);
+                leaveSummaries, expenseSummaries, correctionSummaries, null, null);
     }
 
     /**
@@ -286,6 +290,17 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                         "/app/attendance?tab=corrections", delegatedFromEmail);
             }
         }
+        if ("EMPLOYEE_PROFILE_CHANGE_REQUEST".equals(entityType)) {
+            EmployeeProfileApprovalSummaryPort.EmployeeProfileApprovalSummary summary = profileSummaryOf(step);
+            if (summary != null) {
+                String title = joinDot(summary.employeeName(), "Profile change", "Profile change request");
+                String detail = (summary.fieldSummary() == null ? "" : summary.fieldSummary())
+                        + " · Level " + step.getLevel();
+                return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
+                        step.getLevel(), step.getCreatedAt(), title, detail,
+                        "/app/employees/" + summary.employeeId() + "?tab=profile", delegatedFromEmail);
+            }
+        }
         return new InboxRow(step.getId(), step.getModule(), entityType, step.getEntityId(),
                 step.getLevel(), step.getCreatedAt(),
                 entityType.replace('_', ' ') + " approval",
@@ -344,6 +359,21 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
             return null;
         }
         WfhApprovalSummaryPort port = wfhSummaries.getIfAvailable();
+        if (port == null) {
+            return null;
+        }
+        try {
+            return port.summarize(step.getTenantId(), step.getEntityId()).orElse(null);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private EmployeeProfileApprovalSummaryPort.EmployeeProfileApprovalSummary profileSummaryOf(ApprovalStep step) {
+        if (profileSummaries == null) {
+            return null;
+        }
+        EmployeeProfileApprovalSummaryPort port = profileSummaries.getIfAvailable();
         if (port == null) {
             return null;
         }

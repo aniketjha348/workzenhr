@@ -11,6 +11,7 @@ export const APPROVAL_MODULES = [
   "EXPENSE",
   "LETTER",
   "EXIT",
+  "EMPLOYEE_PROFILE",
 ] as const;
 export type ApprovalModule = (typeof APPROVAL_MODULES)[number];
 
@@ -21,6 +22,7 @@ export const MODULE_LABELS: Record<ApprovalModule, string> = {
   EXPENSE: "Expense claims",
   LETTER: "Letter requests",
   EXIT: "Exit / offboarding",
+  EMPLOYEE_PROFILE: "Employee profile changes",
 };
 
 export const APPROVER_TYPES = ["MANAGER", "ROLE", "USER"] as const;
@@ -38,6 +40,7 @@ export const WIRED_APPROVAL_MODULES: ApprovalModule[] = [
   "WFH",
   "EXPENSE",
   "ATTENDANCE_CORRECTION",
+  "EMPLOYEE_PROFILE",
 ];
 
 export interface ApprovalLevelCriteria {

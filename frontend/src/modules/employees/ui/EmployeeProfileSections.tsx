@@ -116,7 +116,7 @@ function EducationSection({ employeeId, canWrite }: { employeeId: string; canWri
   ], [canWrite]);
   const rows = query.data ?? [];
   return (
-    <section className="space-y-3">
+    <section id="profile-section-education" className="scroll-mt-20 space-y-3">
       <SectionHeading title="Education" count={rows.length} canWrite={canWrite} addLabel="Add education" onAdd={() => setDialog({ open: true, initial: null })} />
       <DataTable columns={columns} rows={rows} rowKey={byId} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} emptyTitle="No education recorded" emptyDescription="Degrees and institutions appear here." />
       <EducationDialog employeeId={employeeId} open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} initial={dialog.initial} />
@@ -138,7 +138,7 @@ function ExperienceSection({ employeeId, canWrite }: { employeeId: string; canWr
   ], [canWrite]);
   const rows = query.data ?? [];
   return (
-    <section className="space-y-3">
+    <section id="profile-section-experience" className="scroll-mt-20 space-y-3">
       <SectionHeading title="Experience" count={rows.length} canWrite={canWrite} addLabel="Add experience" onAdd={() => setDialog({ open: true, initial: null })} />
       <DataTable columns={columns} rows={rows} rowKey={byId} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} emptyTitle="No experience recorded" emptyDescription="Previous employers and roles appear here." />
       <ExperienceDialog employeeId={employeeId} open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} initial={dialog.initial} />
@@ -158,7 +158,7 @@ function SkillsSection({ employeeId, canWrite }: { employeeId: string; canWrite:
   ], [canWrite]);
   const rows = query.data ?? [];
   return (
-    <section className="space-y-3">
+    <section id="profile-section-skills" className="scroll-mt-20 space-y-3">
       <SectionHeading title="Skills" count={rows.length} canWrite={canWrite} addLabel="Add skill" onAdd={() => setDialog({ open: true, initial: null })} />
       <DataTable columns={columns} rows={rows} rowKey={byId} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} emptyTitle="No skills recorded" emptyDescription="Skills and proficiency levels appear here." />
       <SkillDialog employeeId={employeeId} open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} initial={dialog.initial} />
@@ -180,7 +180,7 @@ function CertificationsSection({ employeeId, canWrite }: { employeeId: string; c
   ], [canWrite]);
   const rows = query.data ?? [];
   return (
-    <section className="space-y-3">
+    <section id="profile-section-certifications" className="scroll-mt-20 space-y-3">
       <SectionHeading title="Certifications" count={rows.length} canWrite={canWrite} addLabel="Add certification" onAdd={() => setDialog({ open: true, initial: null })} />
       <DataTable columns={columns} rows={rows} rowKey={byId} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} emptyTitle="No certifications recorded" emptyDescription="Professional certifications appear here." />
       <CertificationDialog employeeId={employeeId} open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} initial={dialog.initial} />
@@ -203,7 +203,7 @@ function DependantsSection({ employeeId, canWrite }: { employeeId: string; canWr
   ], [canWrite]);
   const rows = query.data ?? [];
   return (
-    <section className="space-y-3">
+    <section id="profile-section-dependants" className="scroll-mt-20 space-y-3">
       <SectionHeading title="Dependants & nominees" count={rows.length} canWrite={canWrite} addLabel="Add dependant" onAdd={() => setDialog({ open: true, initial: null })} />
       <DataTable columns={columns} rows={rows} rowKey={byId} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} emptyTitle="No dependants recorded" emptyDescription="Family members and benefit nominees appear here." />
       <DependantDialog employeeId={employeeId} open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} initial={dialog.initial} />

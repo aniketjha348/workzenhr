@@ -48,7 +48,8 @@ public class ApprovalWorkflowServiceImpl implements ApprovalWorkflowService {
      */
     private static final java.util.Set<ApprovalModule> WIRED_MODULES =
             java.util.EnumSet.of(ApprovalModule.LEAVE, ApprovalModule.EXPENSE,
-                    ApprovalModule.ATTENDANCE_CORRECTION, ApprovalModule.WFH);
+                    ApprovalModule.ATTENDANCE_CORRECTION, ApprovalModule.WFH,
+                    ApprovalModule.EMPLOYEE_PROFILE);
 
     private static final int MAX_LEVELS = 5;
     private static final List<ModuleOption> ROLE_OPTIONS = List.of(
@@ -62,7 +63,8 @@ public class ApprovalWorkflowServiceImpl implements ApprovalWorkflowService {
             ApprovalModule.ATTENDANCE_CORRECTION, ApprovalModuleLabels.of(ApprovalModule.ATTENDANCE_CORRECTION),
             ApprovalModule.EXPENSE, ApprovalModuleLabels.of(ApprovalModule.EXPENSE),
             ApprovalModule.LETTER, ApprovalModuleLabels.of(ApprovalModule.LETTER),
-            ApprovalModule.EXIT, ApprovalModuleLabels.of(ApprovalModule.EXIT));
+            ApprovalModule.EXIT, ApprovalModuleLabels.of(ApprovalModule.EXIT),
+            ApprovalModule.EMPLOYEE_PROFILE, ApprovalModuleLabels.of(ApprovalModule.EMPLOYEE_PROFILE));
 
     private final ApprovalWorkflowRepository workflowRepository;
     private final ApprovalsDirectoryReadModel directory;
@@ -106,8 +108,8 @@ public class ApprovalWorkflowServiceImpl implements ApprovalWorkflowService {
         // silently accepting a no-op.
         if (!WIRED_MODULES.contains(request.module())) {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
-                    "Approval workflows are supported for leave, expense claims and attendance corrections "
-                            + "until other modules consume chains.");
+                    "Approval workflows are supported for leave, WFH, expense claims, attendance corrections "
+                            + "and employee profile changes until other modules consume chains.");
         }
         String name = requireText(request.name(), "Workflow name is required.");
         List<ApprovalWorkflowLevel> levels = validateLevels(tenantId, request.levels());

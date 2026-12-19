@@ -36,6 +36,10 @@ export const employeeKeys = {
   customFieldValues: (employeeId: string) =>
     ["tenant", "employee", employeeId, "custom-fields"] as const,
   customFieldDefs: () => ["tenant", "employees", "custom-fields", "defs"] as const,
+  employeeCompleteness: (employeeId: string) =>
+    ["tenant", "employee", employeeId, "completeness"] as const,
+  profileChangeRequests: (employeeId: string) =>
+    ["tenant", "employee", employeeId, "profile-change-requests"] as const,
 
   // Organization
   organization: () => ["tenant", "organization"] as const,
@@ -45,6 +49,7 @@ export const employeeKeys = {
   // ESS (My Workspace)
   ess: () => ["tenant", "ess"] as const,
   essTeam: () => ["tenant", "ess", "team"] as const,
+  essProfileChangeRequests: () => ["tenant", "ess", "profile-change-requests"] as const,
   essFbpAllocationsRoot: () => ["ess", "fbp-allocations"] as const,
   essFbpAllocations: (financialYear: string) => ["ess", "fbp-allocations", financialYear] as const,
   essFbpProofsRoot: () => ["ess", "fbp-proofs"] as const,

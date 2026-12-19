@@ -86,7 +86,16 @@ public class EssServiceImpl implements EssService {
                 employee.getEmployeeCode(),
                 designationTitle,
                 departmentName,
-                employee.getJoiningDate());
+                employee.getJoiningDate(),
+                employee.getPhone(),
+                employee.getDateOfBirth(),
+                employee.getGender(),
+                employee.getAddress(),
+                employee.getCity(),
+                employee.getState(),
+                employee.getPincode(),
+                employee.getEmergencyContactName(),
+                employee.getEmergencyContactPhone());
 
         // Leave balances via foundation port (Wave BI cross-module wiring).
         List<LeaveBalanceDTO> balances = List.of();

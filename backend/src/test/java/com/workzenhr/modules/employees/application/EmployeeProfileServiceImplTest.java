@@ -155,4 +155,76 @@ class EmployeeProfileServiceImplTest {
                 () -> service.listCertifications(CTX, "emp-ghost"));
         assertEquals("Employee not found.", ex.getMessage());
     }
+
+    // ------------------------------------------------------------ completeness
+
+    @Test
+    void completenessCountsFilledItemsAndListsMissingOnes() {
+        Employee employee = new Employee();
+        employee.setId("emp-1");
+        employee.setTenantId("tenant-1");
+        employee.setEmail("asha@example.com");
+        employee.setPhone("9876543210");
+        employee.setJoiningDate("2024-01-15");
+        when(employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(eq("emp-1"), eq("tenant-1")))
+                .thenReturn(Optional.of(employee));
+        EmployeeEducation education = new EmployeeEducation();
+        education.setId("edu-1");
+        when(educationRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                eq("tenant-1"), eq("emp-1"))).thenReturn(List.of(education));
+
+        ProfileCompletenessDTO result = service.completeness(CTX, "emp-1");
+
+        // 14 required items, 4 filled (email, phone, joining date, education).
+        assertEquals(14, result.total());
+        assertEquals(4, result.completed());
+        assertEquals(29, result.percent());
+        List<String> missingKeys = result.missing().stream().map(ProfileCompletenessItemDTO::key).toList();
+        assertTrue(missingKeys.contains("dateOfBirth"), missingKeys.toString());
+        assertTrue(missingKeys.contains("departmentId"), missingKeys.toString());
+        assertTrue(missingKeys.contains("experience"), missingKeys.toString());
+        assertTrue(missingKeys.contains("skills"), missingKeys.toString());
+        assertTrue(!missingKeys.contains("email"), missingKeys.toString());
+        assertTrue(!missingKeys.contains("education"), missingKeys.toString());
+        assertEquals(10, result.missing().size());
+    }
+
+    @Test
+    void completenessIsHundredPercentWhenEverythingIsFilled() {
+        Employee employee = new Employee();
+        employee.setId("emp-1");
+        employee.setTenantId("tenant-1");
+        employee.setEmail("asha@example.com");
+        employee.setPhone("9876543210");
+        employee.setDateOfBirth("1995-04-12");
+        employee.setGender("FEMALE");
+        employee.setEmergencyContactName("Ravi");
+        employee.setEmergencyContactPhone("9123456780");
+        employee.setDepartmentId("dept-1");
+        employee.setDesignationId("desig-1");
+        employee.setManagerId("mgr-1");
+        employee.setJoiningDate("2024-01-15");
+        employee.setWorkLocation("Pune HQ");
+        when(employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(eq("emp-1"), eq("tenant-1")))
+                .thenReturn(Optional.of(employee));
+        when(educationRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                eq("tenant-1"), eq("emp-1"))).thenReturn(List.of(new EmployeeEducation()));
+        when(experienceRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                eq("tenant-1"), eq("emp-1"))).thenReturn(List.of(new EmployeeExperience()));
+        when(skillRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                eq("tenant-1"), eq("emp-1"))).thenReturn(List.of(new com.workzenhr.modules.employees.domain.EmployeeSkill()));
+
+        ProfileCompletenessDTO result = service.completeness(CTX, "emp-1");
+
+        assertEquals(100, result.percent());
+        assertEquals(14, result.completed());
+        assertTrue(result.missing().isEmpty(), result.missing().toString());
+    }
+
+    @Test
+    void completenessRejectsUnknownEmployee() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.completeness(CTX, "emp-ghost"));
+        assertEquals("Employee not found.", ex.getMessage());
+    }
 }

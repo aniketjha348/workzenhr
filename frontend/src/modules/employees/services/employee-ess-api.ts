@@ -7,6 +7,10 @@
 // normalizers so the wire tolerance stays identical.
 
 import { api } from "@/shared/middleware/client-api.client";
+import {
+  unwrapList,
+  type ProfileChangeRequestDTO,
+} from "@/modules/employees/ui/employee-profile-types";
 import type { AnnouncementDTO } from "@/modules/communications/types";
 import type { AttendanceRecordDTO, HolidayDTO } from "@/modules/attendance/types";
 import type { LeaveBalanceDTO, LeaveRequestDTO } from "@/modules/leave/types";
@@ -37,7 +41,21 @@ export interface EssSummaryDTO {
     designation: string | null;
     department: string | null;
     joiningDate: string;
+    phone: string | null;
+    dateOfBirth: string | null;
+    gender: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    emergencyContactName: string | null;
+    emergencyContactPhone: string | null;
   } | null;
+}
+
+export interface EssProfileChangeInput {
+  changes: Record<string, string | null>;
+  note?: string;
 }
 
 export interface EssLeaveRequestInput {
@@ -122,6 +140,12 @@ export function fetchEssTeam(signal?: AbortSignal) {
   return api.get<EssTeamDTO>("/api/v1/tenant/ess/team", signal);
 }
 
+export async function fetchEssProfileChangeRequests(): Promise<ProfileChangeRequestDTO[]> {
+  return unwrapList<ProfileChangeRequestDTO>(
+    await api.get<unknown>("/api/v1/tenant/ess/profile-change-requests")
+  );
+}
+
 export async function fetchEssFbpAllocations(financialYear: string): Promise<EmployeeFbpAllocationDTO[]> {
   return normalizeFbpList<EmployeeFbpAllocationDTO>(
     await api.get<unknown>(
@@ -184,6 +208,16 @@ export function essPunch(
 
 export function submitEssLeaveRequest(body: EssLeaveRequestInput) {
   return api.post("/api/v1/tenant/leave/requests", body);
+}
+
+export function createEssProfileChangeRequest(body: EssProfileChangeInput) {
+  return api.post<ProfileChangeRequestDTO>("/api/v1/tenant/ess/profile-change-requests", body);
+}
+
+export function cancelEssProfileChangeRequest(id: string) {
+  return api.post<ProfileChangeRequestDTO>(
+    `/api/v1/tenant/ess/profile-change-requests/${id}/cancel`
+  );
 }
 
 export function saveEssFbpAllocation(body: EssFbpAllocationInput) {

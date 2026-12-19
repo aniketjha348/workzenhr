@@ -22,6 +22,8 @@ import { DefRow } from "./EmployeeDetailBits";
 import { EmployeeProfileSections } from "./EmployeeProfileSections";
 import { EmployeeCustomFieldsSection } from "./EmployeeCustomFieldsSection";
 import { EmployeeFieldHistory } from "./EmployeeHistorySection";
+import { ProfileCompletenessCard } from "./ProfileCompletenessCard";
+import { ProfileChangeRequestsCard } from "./ProfileChangeRequestsCard";
 import type { EmployeeDTO } from "@/modules/employees/types";
 import type { DocumentDTO } from "@/modules/documents/types";
 import type { EmployeeEventDTO } from "./employee-detail-types";
@@ -73,9 +75,18 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ProfileTab({ employee, canWrite }: { employee: EmployeeDTO; canWrite: boolean }) {
+export function ProfileTab({
+  employee,
+  canWrite,
+  onEditPersonal,
+}: {
+  employee: EmployeeDTO;
+  canWrite: boolean;
+  onEditPersonal: () => void;
+}) {
   return (
     <TabsContent value="profile" className="mt-4 space-y-8">
+      <ProfileCompletenessCard employeeId={employee.id} onEditPersonal={onEditPersonal} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="shadow-xs">
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Personal</CardTitle></CardHeader>
@@ -122,6 +133,7 @@ export function ProfileTab({ employee, canWrite }: { employee: EmployeeDTO; canW
         </Card>
       </div>
       <EmployeeProfileSections employeeId={employee.id} canWrite={canWrite} />
+      <ProfileChangeRequestsCard employeeId={employee.id} canWrite={canWrite} />
       <EmployeeCustomFieldsSection employeeId={employee.id} canWrite={canWrite} />
     </TabsContent>
   );

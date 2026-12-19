@@ -16,7 +16,8 @@ public final class ApprovalModuleLabels {
             ApprovalModule.ATTENDANCE_CORRECTION, "Attendance correction",
             ApprovalModule.EXPENSE, "Expense",
             ApprovalModule.LETTER, "Letter",
-            ApprovalModule.EXIT, "Exit");
+            ApprovalModule.EXIT, "Exit",
+            ApprovalModule.EMPLOYEE_PROFILE, "Employee profile change");
 
     private ApprovalModuleLabels() {
     }

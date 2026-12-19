@@ -92,6 +92,8 @@ export interface EmployeeDTO {
   workLocation: string | null;
   salaryMonthly?: number | null; // only included with employees:read_salary
   bankName?: string | null;
+  bankAccountNumber?: string | null;
+  ifscCode?: string | null;
   bankAccountLast4?: string | null;
   panLast4?: string | null;
   pan?: string | null;

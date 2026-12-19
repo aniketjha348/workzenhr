@@ -53,4 +53,11 @@ public interface EmployeeProfileService {
     DependantDTO patchDependant(EmployeeActorContext ctx, String employeeId, String id, DependantPatchRequest request);
 
     void deleteDependant(EmployeeActorContext ctx, String employeeId, String id);
+
+    /**
+     * Profile completeness for one employee (issue #108): percent of required
+     * identity/contact/employment/section items filled, with the missing ones
+     * so the detail page can link to where each is fixed.
+     */
+    ProfileCompletenessDTO completeness(EmployeeActorContext ctx, String employeeId);
 }
