@@ -239,3 +239,49 @@ queries `AttendanceRecordListQuery`, `AttendanceMeQuery`,
   the impl.
 
 Verified locally: `mvn clean compile` (JDK 25) — BUILD SUCCESS.
+
+## UI depth additions (issue #109)
+
+Implemented in this slice:
+
+- **Roster board** — `GET /api/v1/tenant/attendance/shifts/assignments/roster?from=&to=`
+  (`ShiftRosterBoardService`) returns employees × days with the resolved
+  effective shift, holiday and weekly-off overlays, capped at 200 employees
+  (62-day window). The Shifts tab renders it as a week/month grid with
+  drag-to-assign (one-day EMPLOYEE row) and checkbox + bulk assignment.
+- **Assignment history** — the assignments list now forwards the existing
+  `sourceType` / `sourceId` / `shiftId` server filters from the UI, and
+  employee rows display names instead of raw ids.
+- **Correction payroll preview** — `POST /attendance/corrections/preview`
+  dry-runs the same effective-pair validation as create and returns the
+  resulting status/worked/late/overtime plus the LOP delta
+  (ABSENT 1.0, HALF_DAY 0.5, else 0). The dialog shows it before submission.
+- **Correction evidence** — V60 adds `attendance_correction.evidence_url`
+  (http(s)-only, 500 chars). The dialog accepts an optional evidence link,
+  reviewers see it on the request card, and a rejected request can be
+  re-opened pre-filled ("Request again").
+- **Period-lock indicator** — `GET /attendance/period-locks?from=&to=` reads
+  finalized payroll runs (APPROVED/PAID/LOCKED) through
+  `PayrollPeriodLockPort` (adapter in payroll infrastructure). Records/Today
+  show a banner and the correction dialog blocks submission for a locked
+  month with the run status as the reason.
+- **Missed-punch exceptions** — the Today board lists open check-ins and
+  check-outs without a check-in with an HR auto check-out action.
+
+Still open (explicitly deferred, not faked):
+
+- **Binary evidence upload** — only a URL is stored; there is no shared
+  attachment/storage service for attendance yet (documents owns its own
+  storage). A file upload needs that service first.
+- **Overtime approval routing** — OT minutes are computed and shown, but no
+  approval entity/flow exists yet.
+- **Holiday calendar by location** — `holiday` has no location column; a
+  location-scoped calendar is a schema change plus backfill.
+- **Server-side period-lock enforcement** on correction create/approve — the
+  UI blocks visibly; the payroll-owned lock check on the write path stays
+  with the separately tracked payroll-lock work.
+- **Deficit detection** (worked &lt; expected beyond missed punches) and a
+  server-side exception filter — the current list is page-scoped over the
+  Today board.
+- **Team memberships** in resolution — still unmodelled on Employee, so the
+  TEAM tier stays skipped (see `EmployeeShiftContextPort`).

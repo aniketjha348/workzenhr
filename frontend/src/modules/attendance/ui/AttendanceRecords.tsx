@@ -21,6 +21,7 @@ import { UserAvatar } from "@/components/shared/UserAvatar";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { CorrectionChip } from "@/modules/attendance/ui/CorrectionChip";
 import { OtBadge } from "@/modules/attendance/ui/OtBadge";
+import { PeriodLockBanner } from "@/modules/attendance/ui/PeriodLockBanner";
 import { addDays } from "@/shared/utils/date-utils";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { Button } from "@/components/ui/button";
@@ -248,6 +249,8 @@ export function RecordsTab() {
           {isFetching ? "Loading…" : `${data?.total ?? 0} records`}
         </p>
       </div>
+
+      <PeriodLockBanner from={from} to={to} />
 
       <DataTable
         columns={columns}

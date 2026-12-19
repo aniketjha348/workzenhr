@@ -27,6 +27,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { MutButton } from "@/components/shared/MutButton";
+import { ASSIGNMENT_SOURCE_TYPE_OPTIONS } from "./attendance-shifts-shared";
 import { ShiftAssignmentDialog } from "./ShiftAssignmentDialog";
 
 const EMPTY_ASSIGNMENT_ROWS: EffectiveShiftAssignmentDTO[] = [];
@@ -38,6 +39,10 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [deleting, setDeleting] = useState<EffectiveShiftAssignmentDTO | null>(null);
   const [page, setPage] = useState(1);
+  // History filters (server-side; the list endpoint owns sourceType/sourceId/shiftId).
+  const [sourceTypeFilter, setSourceTypeFilter] = useState("ALL");
+  const [sourceIdFilter, setSourceIdFilter] = useState("");
+  const [shiftFilter, setShiftFilter] = useState("ALL");
 
   // Resolve-preview form (employee + date).
   const [previewEmployeeId, setPreviewEmployeeId] = useState("");
@@ -45,7 +50,12 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
 
   const { data: employeeOptions, isError: employeesIsError } = useEmployeeOptions({ status: "ACTIVE" });
 
-  const { data, isLoading, isError, refetch } = useShiftAssignments(page);
+  const { data, isLoading, isError, refetch } = useShiftAssignments({
+    page,
+    ...(sourceTypeFilter !== "ALL" ? { sourceType: sourceTypeFilter } : {}),
+    ...(sourceIdFilter.trim() ? { sourceId: sourceIdFilter.trim() } : {}),
+    ...(shiftFilter !== "ALL" ? { shiftId: shiftFilter } : {}),
+  });
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
@@ -59,6 +69,12 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
     return map;
   }, [shifts]);
 
+  const employeeNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const e of employeeOptions ?? []) map.set(e.id, e.name);
+    return map;
+  }, [employeeOptions]);
+
   const columns = useMemo<Column<EffectiveShiftAssignmentDTO>[]>(
     () => [
       {
@@ -67,8 +83,10 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
         render: (r) => (
           <div className="min-w-0">
             <Badge variant="outline" className="font-medium">{r.sourceType}</Badge>
-            <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-              {r.employeeId ?? r.sourceId}
+            <p className="mt-1 truncate text-xs text-muted-foreground">
+              {r.sourceType === "EMPLOYEE"
+                ? employeeNameById.get(r.sourceId) ?? r.sourceId
+                : r.sourceId}
             </p>
           </div>
         ),
@@ -112,7 +130,7 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
           ),
       },
     ],
-    [shiftNameById, canManage],
+    [shiftNameById, employeeNameById, canManage],
   );
 
   const resolution = resolvePreview.data?.resolution ?? null;
@@ -132,6 +150,78 @@ export function ShiftAssignmentsSection({ shifts }: { shifts: ShiftRow[] }) {
         {canManage && (
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" /> Add assignment
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="assignment-filter-source" className="text-xs text-muted-foreground">Applies to</Label>
+          <Select
+            value={sourceTypeFilter}
+            onValueChange={(v) => {
+              setSourceTypeFilter(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger id="assignment-filter-source" className="h-8 w-40 bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All sources</SelectItem>
+              {ASSIGNMENT_SOURCE_TYPE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="assignment-filter-source-id" className="text-xs text-muted-foreground">Source id</Label>
+          <Input
+            id="assignment-filter-source-id"
+            value={sourceIdFilter}
+            onChange={(e) => {
+              setSourceIdFilter(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Filter by source id"
+            className="h-8 w-48 bg-card"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="assignment-filter-shift" className="text-xs text-muted-foreground">Shift</Label>
+          <Select
+            value={shiftFilter}
+            onValueChange={(v) => {
+              setShiftFilter(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger id="assignment-filter-shift" className="h-8 w-40 bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All shifts</SelectItem>
+              {shifts.map((s) => (
+                <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {(sourceTypeFilter !== "ALL" || sourceIdFilter.trim() || shiftFilter !== "ALL") && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8"
+            onClick={() => {
+              setSourceTypeFilter("ALL");
+              setSourceIdFilter("");
+              setShiftFilter("ALL");
+              setPage(1);
+            }}
+          >
+            Clear filters
           </Button>
         )}
       </div>

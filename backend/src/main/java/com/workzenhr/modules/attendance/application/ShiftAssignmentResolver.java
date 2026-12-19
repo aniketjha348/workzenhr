@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,46 +73,76 @@ public class ShiftAssignmentResolver {
     }
 
     public Resolution resolve(String tenantId, EmployeeAssignmentContext employee, LocalDate date) {
-        AttendanceShiftCalculator.requireTenantId(tenantId);
-        if (employee == null || date == null) {
+        if (date == null) {
             throw new BusinessException("Employee assignment context and date are required.");
         }
-        Resolution byEmployee = resolveTier(tenantId, ShiftAssignmentSourceType.EMPLOYEE,
-                singleNonBlank(employee.employeeId()), date, SOURCE_EMPLOYEE_ASSIGNMENT);
-        if (byEmployee != null) {
-            return byEmployee;
+        return resolveRange(tenantId, employee, date, date).get(date);
+    }
+
+    /**
+     * Batched resolution for a date range (roster board): assignment rows and
+     * live shifts are read once per employee instead of once per day, so a
+     * week/month grid costs the same number of queries as a single day.
+     * Every date maps to a {@link Resolution} (never null).
+     */
+    public java.util.Map<LocalDate, Resolution> resolveRange(
+            String tenantId, EmployeeAssignmentContext employee, LocalDate from, LocalDate to) {
+        AttendanceShiftCalculator.requireTenantId(tenantId);
+        if (employee == null || from == null || to == null) {
+            throw new BusinessException("Employee assignment context and date range are required.");
         }
-        Resolution byDepartment = resolveTier(tenantId, ShiftAssignmentSourceType.DEPARTMENT,
-                singleNonBlank(employee.departmentId()), date, SOURCE_DEPARTMENT_ASSIGNMENT);
-        if (byDepartment != null) {
-            return byDepartment;
+        if (to.isBefore(from)) {
+            throw new BusinessException("'from' must not be after 'to'.");
         }
-        Resolution byTeam = resolveTier(tenantId, ShiftAssignmentSourceType.TEAM,
-                nonBlank(employee.teamIds()), date, SOURCE_TEAM_ASSIGNMENT);
-        if (byTeam != null) {
-            return byTeam;
-        }
-        Resolution byLocation = resolveTier(tenantId, ShiftAssignmentSourceType.LOCATION,
-                singleNonBlank(employee.locationId()), date, SOURCE_LOCATION_ASSIGNMENT);
-        if (byLocation != null) {
-            return byLocation;
-        }
-        Resolution byDesignation = resolveTier(tenantId, ShiftAssignmentSourceType.DESIGNATION,
-                singleNonBlank(employee.designationId()), date, SOURCE_DESIGNATION_ASSIGNMENT);
-        if (byDesignation != null) {
-            return byDesignation;
-        }
-        if (isNotBlank(employee.legacyShiftId())) {
-            Shift legacy = liveShift(tenantId, employee.legacyShiftId());
-            if (legacy != null) {
-                return new Resolution(legacy, SOURCE_LEGACY_SHIFT_ID, null);
-            }
-        }
+        List<Tier> tiers = List.of(
+                loadTier(tenantId, ShiftAssignmentSourceType.EMPLOYEE,
+                        singleNonBlank(employee.employeeId()), SOURCE_EMPLOYEE_ASSIGNMENT),
+                loadTier(tenantId, ShiftAssignmentSourceType.DEPARTMENT,
+                        singleNonBlank(employee.departmentId()), SOURCE_DEPARTMENT_ASSIGNMENT),
+                loadTier(tenantId, ShiftAssignmentSourceType.TEAM,
+                        nonBlank(employee.teamIds()), SOURCE_TEAM_ASSIGNMENT),
+                loadTier(tenantId, ShiftAssignmentSourceType.LOCATION,
+                        singleNonBlank(employee.locationId()), SOURCE_LOCATION_ASSIGNMENT),
+                loadTier(tenantId, ShiftAssignmentSourceType.DESIGNATION,
+                        singleNonBlank(employee.designationId()), SOURCE_DESIGNATION_ASSIGNMENT));
+
+        Map<String, Shift> liveShifts = new java.util.HashMap<>();
+        Shift legacy = isNotBlank(employee.legacyShiftId())
+                ? liveShift(tenantId, employee.legacyShiftId(), liveShifts) : null;
         Shift fallback = AttendanceShiftCalculator.resolveShift(shiftRepository, tenantId);
-        String source = Boolean.TRUE.equals(fallback.getIsDefault())
-                ? SOURCE_DEFAULT_SHIFT
-                : SOURCE_FALLBACK_SHIFT;
-        return new Resolution(fallback, source, null);
+        Resolution fallbackResolution = new Resolution(fallback,
+                Boolean.TRUE.equals(fallback.getIsDefault()) ? SOURCE_DEFAULT_SHIFT : SOURCE_FALLBACK_SHIFT, null);
+
+        java.util.Map<LocalDate, Resolution> result = new java.util.LinkedHashMap<>();
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            Resolution found = null;
+            for (Tier tier : tiers) {
+                found = resolveTier(tenantId, tier, date, liveShifts);
+                if (found != null) {
+                    break;
+                }
+            }
+            if (found == null && legacy != null) {
+                found = new Resolution(legacy, SOURCE_LEGACY_SHIFT_ID, null);
+            }
+            result.put(date, found != null ? found : fallbackResolution);
+        }
+        return result;
+    }
+
+    /** One resolver tier with its assignment rows preloaded for a range. */
+    private record Tier(String label, List<ShiftAssignment> rows) {
+    }
+
+    private Tier loadTier(String tenantId, ShiftAssignmentSourceType sourceType,
+                          List<String> sourceIds, String label) {
+        if (sourceIds.isEmpty()) {
+            return new Tier(label, List.of());
+        }
+        List<ShiftAssignment> rows = assignmentRepository
+                .findByTenantIdAndSourceTypeAndSourceIdInOrderByEffectiveFromDescCreatedAtDesc(
+                        tenantId, sourceType, sourceIds);
+        return new Tier(label, rows == null ? List.of() : rows);
     }
 
     /** Convenience for callers that only need the shift (punch / auto-checkout paths). */
@@ -119,38 +150,38 @@ public class ShiftAssignmentResolver {
         return resolve(tenantId, employee, date).shift();
     }
 
-    private Resolution resolveTier(String tenantId, ShiftAssignmentSourceType sourceType,
-                                   List<String> sourceIds, LocalDate date, String label) {
-        if (sourceIds.isEmpty()) {
-            return null;
-        }
-        List<ShiftAssignment> rows = assignmentRepository
-                .findByTenantIdAndSourceTypeAndSourceIdInOrderByEffectiveFromDescCreatedAtDesc(
-                        tenantId, sourceType, sourceIds);
-        if (rows == null || rows.isEmpty()) {
-            return null;
-        }
+    private Resolution resolveTier(String tenantId, Tier tier, LocalDate date,
+                                   Map<String, Shift> liveShifts) {
         List<ShiftAssignment> effective = new ArrayList<>();
-        for (ShiftAssignment row : rows) {
+        for (ShiftAssignment row : tier.rows()) {
             if (row.isEffectiveOn(date)) {
                 effective.add(row);
             }
         }
         effective.sort(EFFECTIVE_ORDER);
         for (ShiftAssignment row : effective) {
-            Shift shift = liveShift(tenantId, row.getShiftId());
+            Shift shift = liveShift(tenantId, row.getShiftId(), liveShifts);
             if (shift != null) {
-                return new Resolution(shift, label, row.getId());
+                return new Resolution(shift, tier.label(), row.getId());
             }
         }
         return null;
     }
 
     private Shift liveShift(String tenantId, String shiftId) {
+        return liveShift(tenantId, shiftId, new java.util.HashMap<>());
+    }
+
+    private Shift liveShift(String tenantId, String shiftId, Map<String, Shift> cache) {
         if (!isNotBlank(shiftId)) {
             return null;
         }
-        return shiftRepository.findByIdAndTenantIdAndDeletedAtIsNull(shiftId, tenantId).orElse(null);
+        if (cache.containsKey(shiftId)) {
+            return cache.get(shiftId);
+        }
+        Shift shift = shiftRepository.findByIdAndTenantIdAndDeletedAtIsNull(shiftId, tenantId).orElse(null);
+        cache.put(shiftId, shift);
+        return shift;
     }
 
     private static List<String> singleNonBlank(String value) {

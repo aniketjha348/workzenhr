@@ -14,5 +14,12 @@ public record CorrectionCreateRequest(
         @NotBlank String attendanceId,
         LocalDateTime requestedCheckIn,
         LocalDateTime requestedCheckOut,
-        @NotBlank @Size(min = 3, max = 400) String reason) {
+        @NotBlank @Size(min = 3, max = 400) String reason,
+        @Size(max = 500) String evidenceUrl) {
+
+    /** Pre-evidence payload shape (callers that do not attach evidence). */
+    public CorrectionCreateRequest(String attendanceId, LocalDateTime requestedCheckIn,
+                                   LocalDateTime requestedCheckOut, String reason) {
+        this(attendanceId, requestedCheckIn, requestedCheckOut, reason, null);
+    }
 }

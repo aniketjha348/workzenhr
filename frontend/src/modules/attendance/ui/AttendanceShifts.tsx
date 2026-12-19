@@ -28,6 +28,7 @@ import {
 import { AssignShiftDialog } from "./AssignShiftDialog";
 import { buildRosterColumns, buildShiftColumns } from "./attendance-shift-columns";
 import { ShiftAssignmentsSection } from "./ShiftAssignments";
+import { ShiftRosterBoard } from "./ShiftRosterBoard";
 import { ShiftDialog, type ShiftForm } from "./ShiftDialog";
 
 export type { ShiftForm };
@@ -165,6 +166,8 @@ export function ShiftsTab() {
           </p>
         )}
       </div>
+
+      <ShiftRosterBoard shifts={shifts} />
 
       <ShiftAssignmentsSection shifts={shifts} />
 

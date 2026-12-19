@@ -13,6 +13,14 @@ public interface AttendanceCorrectionService {
     /** POST /attendance/corrections — create for one of the caller's own records. */
     AttendanceCorrectionDTO createCorrection(CorrectionActorContext context, CorrectionCreateRequest request);
 
+    /**
+     * POST /attendance/corrections/preview — dry-run: same effective-pair
+     * validation as create, plus resulting status/worked/overtime and LOP
+     * delta. Nothing is written.
+     */
+    CorrectionPreviewResponse previewCorrection(
+            CorrectionActorContext context, CorrectionPreviewRequest request);
+
     /** PATCH /attendance/corrections/{id} — approve/reject a pending correction. */
     AttendanceCorrectionDTO reviewCorrection(
             CorrectionActorContext context, String id, CorrectionReviewRequest request);

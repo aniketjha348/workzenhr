@@ -6,6 +6,8 @@ import com.workzenhr.modules.attendance.application.CorrectionActorContext;
 import com.workzenhr.modules.attendance.application.CorrectionCreateRequest;
 import com.workzenhr.modules.attendance.application.CorrectionListQuery;
 import com.workzenhr.modules.attendance.application.CorrectionListResponse;
+import com.workzenhr.modules.attendance.application.CorrectionPreviewRequest;
+import com.workzenhr.modules.attendance.application.CorrectionPreviewResponse;
 import com.workzenhr.modules.attendance.application.CorrectionResponse;
 import com.workzenhr.modules.attendance.application.CorrectionReviewRequest;
 import com.workzenhr.modules.attendance.domain.CorrectionStatus;
@@ -67,6 +69,13 @@ public class AttendanceCorrectionController {
         CorrectionActorContext context = context(currentUserProvider.requireTenantUser());
         return ApiResponse.ok(
                 new CorrectionResponse(attendanceCorrectionService.createCorrection(context, request)));
+    }
+
+    @PostMapping("/preview")
+    public ApiResponse<CorrectionPreviewResponse> previewCorrection(
+            @Valid @RequestBody CorrectionPreviewRequest request) {
+        CorrectionActorContext context = context(currentUserProvider.requireTenantUser());
+        return ApiResponse.ok(attendanceCorrectionService.previewCorrection(context, request));
     }
 
     @PatchMapping("/{id}")

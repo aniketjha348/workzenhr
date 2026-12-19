@@ -24,7 +24,8 @@ public record AttendanceCorrectionDTO(
         String reviewNote,
         LocalDateTime createdAt,
         Boolean pendingApproval,
-        Integer nextLevel) {
+        Integer nextLevel,
+        String evidenceUrl) {
 
     /** Row without chain progress (lists, create, final decisions). */
     public AttendanceCorrectionDTO(String id, String attendanceId, String employeeId, String employeeName,
@@ -32,6 +33,6 @@ public record AttendanceCorrectionDTO(
                                    LocalDateTime requestedCheckOut, String reason,
                                    CorrectionStatus status, String reviewNote, LocalDateTime createdAt) {
         this(id, attendanceId, employeeId, employeeName, date, requestedCheckIn, requestedCheckOut,
-                reason, status, reviewNote, createdAt, null, null);
+                reason, status, reviewNote, createdAt, null, null, null);
     }
 }

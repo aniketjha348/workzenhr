@@ -324,9 +324,9 @@ class ShiftServiceImplTest {
                 .thenReturn(List.of(general, night));
         service.setRosterPort(tenantId -> List.of(
                 new com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember(
-                        "emp-1", "Asha Rao", "E-101", "Engineering", "shift-2"),
+                        "emp-1", "Asha Rao", "E-101", "Engineering", "shift-2", "dept-1", "loc-1", "des-1"),
                 new com.workzenhr.platform.tenant.EmployeeRosterPort.RosterMember(
-                        "emp-2", "Vikram Shah", "E-102", null, null)));
+                        "emp-2", "Vikram Shah", "E-102", null, null, null, null, null)));
 
         ShiftListResponse response = service.listShifts(new ShiftActorContext(
                 TENANT, "hr@example.com", "HR_ADMIN", List.of("attendance:manage_shifts")));

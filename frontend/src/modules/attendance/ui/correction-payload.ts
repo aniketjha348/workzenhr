@@ -23,6 +23,8 @@ export interface CorrectionBody {
   reason: string;
   requestedCheckIn?: string;
   requestedCheckOut?: string;
+  /** Optional http(s) link to supporting evidence (binary upload deferred). */
+  evidenceUrl?: string;
 }
 
 /** Local calendar date of a stored punch, falling back to the record date. */
@@ -46,10 +48,13 @@ export function buildCorrectionBody(
   record: CorrectionTargetRecord,
   checkIn: string,
   checkOut: string,
-  reason: string
+  reason: string,
+  evidenceUrl?: string
 ): CorrectionBody {
   const body: CorrectionBody = { attendanceId: record.id, reason: reason.trim() };
   if (checkIn) body.requestedCheckIn = isoFromDateTime(punchDate(record.checkIn, record.date), checkIn);
   if (checkOut) body.requestedCheckOut = isoFromDateTime(punchDate(record.checkOut, record.date), checkOut);
+  const evidence = evidenceUrl?.trim();
+  if (evidence) body.evidenceUrl = evidence;
   return body;
 }

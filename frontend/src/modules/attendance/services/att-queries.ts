@@ -117,11 +117,71 @@ export function useShifts({ staleTime }: { staleTime?: number } = {}) {
   });
 }
 
-export function useShiftAssignments(page: number) {
+export function useShiftAssignments(q: {
+  page: number;
+  sourceType?: string;
+  sourceId?: string;
+  shiftId?: string;
+}) {
+  const filterKey = [q.sourceType ?? "all", q.sourceId ?? "", q.shiftId ?? ""].join("|");
   return useQuery({
-    queryKey: attendanceKeys.shiftAssignments(page),
-    queryFn: () => attApi.fetchShiftAssignments(page),
+    queryKey: attendanceKeys.shiftAssignments(q.page, filterKey),
+    queryFn: () => attApi.fetchShiftAssignments(q),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Weekly/monthly roster board (employees × days, resolved shifts + overlays). */
+export function useShiftRosterBoard(from: string, to: string) {
+  return useQuery({
+    queryKey: attendanceKeys.shiftRoster(from, to),
+    queryFn: ({ signal }) => attApi.fetchShiftRosterBoard(from, to, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Finalized payroll periods overlapping a window (period-lock banner + edit block). */
+export function useAttendancePeriodLocks(
+  from: string,
+  to: string,
+  { enabled = true }: { enabled?: boolean } = {}
+) {
+  return useQuery({
+    queryKey: attendanceKeys.periodLocks(from, to),
+    queryFn: ({ signal }) => attApi.fetchAttendancePeriodLocks(from, to, signal),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Dry-run payroll impact of a correction. Runs as a keyed query (the preview
+ * endpoint is a POST but read-only), enabled only once at least one corrected
+ * time is set; a 4xx (invalid pair / future punch) surfaces as an error and is
+ * never retried.
+ */
+export function useCorrectionPreview({
+  attendanceId,
+  checkIn,
+  checkOut,
+  enabled = true,
+}: {
+  attendanceId: string;
+  checkIn?: string;
+  checkOut?: string;
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: attendanceKeys.correctionPreview(attendanceId, checkIn ?? "", checkOut ?? ""),
+    queryFn: () =>
+      attApi.previewCorrection({
+        attendanceId,
+        requestedCheckIn: checkIn,
+        requestedCheckOut: checkOut,
+      }),
+    enabled: enabled && !!attendanceId && (!!checkIn || !!checkOut),
+    staleTime: 30_000,
+    retry: false,
   });
 }
 
@@ -162,7 +222,7 @@ export function useAutoCheckoutRecord({ onSuccess }: SuccessOptions = {}) {
     onSuccess: (_data, vars) => {
       toast.success(`Auto check-out applied for ${fmtDate(vars.date)}.`);
       onSuccess?.();
-      void qc.invalidateQueries({ queryKey: attendanceKeys.recordsRoot() });
+      void qc.invalidateQueries({ queryKey: attendanceKeys.all });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -280,7 +340,7 @@ export function useAssignShift({ onSuccess }: SuccessOptions = {}) {
         vars.shiftId ? "Shift assigned." : "Assignment cleared — the default shift now applies."
       );
       onSuccess?.();
-      void qc.invalidateQueries({ queryKey: attendanceKeys.shifts() });
+      void qc.invalidateQueries({ queryKey: attendanceKeys.all });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -293,7 +353,52 @@ export function useCreateShiftAssignment({ onSuccess }: SuccessOptions = {}) {
     onSuccess: () => {
       toast.success("Shift assignment created.");
       onSuccess?.();
-      void qc.invalidateQueries({ queryKey: attendanceKeys.shiftAssignmentsRoot() });
+      void qc.invalidateQueries({ queryKey: attendanceKeys.all });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+}
+
+export interface BulkAssignmentVariables {
+  employeeIds: string[];
+  shiftId: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+}
+
+/**
+ * Assign one shift to many employees at once (roster board bulk action).
+ * Each employee is an independent EMPLOYEE-tier assignment row, so one
+ * failure never blocks the rest; the toast reports the outcome counts.
+ */
+export function useBulkCreateShiftAssignments({ onSuccess }: SuccessOptions = {}) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: BulkAssignmentVariables) => {
+      const results = await Promise.allSettled(
+        vars.employeeIds.map((employeeId) =>
+          attApi.createShiftAssignment({
+            sourceType: "EMPLOYEE",
+            sourceId: employeeId,
+            shiftId: vars.shiftId,
+            effectiveFrom: vars.effectiveFrom,
+            effectiveTo: vars.effectiveTo,
+          })
+        )
+      );
+      return {
+        total: results.length,
+        created: results.filter((r) => r.status === "fulfilled").length,
+      };
+    },
+    onSuccess: ({ total, created }) => {
+      if (created === total) {
+        toast.success(`Shift assigned to ${created} employee${created === 1 ? "" : "s"}.`);
+      } else {
+        toast.warning(`Shift assigned to ${created} of ${total} employees.`);
+      }
+      onSuccess?.();
+      void qc.invalidateQueries({ queryKey: attendanceKeys.all });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -306,7 +411,7 @@ export function useDeleteShiftAssignment({ onSuccess }: SuccessOptions = {}) {
     onSuccess: () => {
       toast.success("Assignment deleted.");
       onSuccess?.();
-      void qc.invalidateQueries({ queryKey: attendanceKeys.shiftAssignmentsRoot() });
+      void qc.invalidateQueries({ queryKey: attendanceKeys.all });
     },
     onError: (err: Error) => toast.error(err.message),
   });

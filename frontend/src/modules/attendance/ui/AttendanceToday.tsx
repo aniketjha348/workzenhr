@@ -4,10 +4,14 @@
 // punches with status chips; auto-refreshes every 60 seconds.
 
 import { useMemo, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { AlertTriangle, MoreHorizontal } from "lucide-react";
 import type { AttendanceRecordDTO } from "@/modules/attendance/types";
-import { useTodayBoard, useTodaySummary } from "@/modules/attendance/services/att-queries";
+import { useAutoCheckoutRecord, useTodayBoard, useTodaySummary } from "@/modules/attendance/services/att-queries";
 import { fmtTime, fmtMinutes, todayStr } from "@/shared/utils/format";
+import { hasPerm } from "@/shared/permissions/permissions";
+import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { attendanceExceptions } from "@/modules/attendance/ui/attendance-insights";
+import { PeriodLockBanner } from "@/modules/attendance/ui/PeriodLockBanner";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -67,6 +71,7 @@ const ROW_KEY = (r: AttendanceRecordDTO) => r.id;
 
 export function TodayTab() {
   const myEmployeeId = useTenantSession()?.user.employeeId ?? null;
+  const canManageShifts = hasPerm(usePermissions(), "attendance:manage_shifts");
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecordDTO | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -143,6 +148,12 @@ export function TodayTab() {
     return { present: by("PRESENT"), late: by("LATE"), absent: by("ABSENT"), onLeave: by("ON_LEAVE") };
   }, [rows, summaryData]);
 
+  // Missed-punch exceptions on the loaded board page: open check-ins and
+  // check-outs without a check-in. A server-side exception filter is not
+  // available yet, so the list is explicitly page-scoped.
+  const exceptions = useMemo(() => attendanceExceptions(rows), [rows]);
+  const autoCheckout = useAutoCheckoutRecord();
+
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -199,6 +210,57 @@ export function TodayTab() {
             Retry
           </Button>
         </div>
+      )}
+
+      <PeriodLockBanner from={today} to={today} />
+
+      {exceptions.length > 0 && (
+        <section
+          aria-labelledby="att-exceptions"
+          className="rounded-lg border border-warning/40 bg-warning-subtle/40 p-4"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
+            <h3 id="att-exceptions" className="text-sm font-semibold">
+              Exceptions to review
+              <span className="ml-1.5 font-normal text-muted-foreground">({exceptions.length})</span>
+            </h3>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Missed punches on this page of the board. Close open sessions or ask the employee for a correction.
+          </p>
+          <ul className="mt-3 divide-y rounded-md border bg-card">
+            {exceptions.map((exception) => {
+              const r = exception.record;
+              const canAuto = canManageShifts && exception.kind === "MISSING_CHECK_OUT";
+              const busy = autoCheckout.isPending && autoCheckout.variables?.id === r.id;
+              return (
+                <li key={`${r.id}-${exception.kind}`} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <UserAvatar name={r.employeeName} className="h-6 w-6" />
+                  <span className="text-sm font-medium">{r.employeeName}</span>
+                  <span className="text-xs text-muted-foreground">{r.employeeCode}</span>
+                  <span className="rounded-full border border-warning/40 bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">
+                    {exception.label}
+                  </span>
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    in {fmtTime(r.checkIn)} · out {fmtTime(r.checkOut)}
+                  </span>
+                  {canAuto && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto h-7"
+                      disabled={busy}
+                      onClick={() => autoCheckout.mutate({ id: r.id, date: r.date })}
+                    >
+                      {busy ? "Closing…" : "Auto check-out"}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {isError ? (
