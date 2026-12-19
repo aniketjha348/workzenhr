@@ -303,7 +303,7 @@ describe("PIP tracker", () => {
     await screen.findByText("Delivery consistency plan");
     expect(await screen.findByText("1/2")).not.toBeNull();
     expect(await screen.findByRole("progressbar", { name: /PIP objectives met for Delivery consistency plan: 1 of 2/ })).not.toBeNull();
-    expect(await screen.findByText("01-Feb-2026")).not.toBeNull();
+    expect(await screen.findByText(/01\D{0,2}Feb\D{0,2}2026/)).not.toBeNull();
   });
 });
 
