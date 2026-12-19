@@ -5,6 +5,7 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
+import { SITE_URL } from "@/config/app";
 // router-core, not the router.client barrel: the barrel pulls in <Link> ->
 // preload registry, and every lazy surface imports this module (ErrorBoundary
 // wraps them), which closed error-surface cycles.
@@ -25,6 +26,13 @@ export function NotFoundPage({
   homeLabel = "Go to homepage",
   fullScreen = true,
 }: NotFoundPageProps) {
+  const goHome = () => {
+    // Absolute targets (e.g. the marketing apex from an unknown tenant host)
+    // must leave the SPA — navigate() only handles in-app hash routes.
+    if (/^https?:\/\//.test(homeTo)) window.location.assign(homeTo);
+    else navigate(homeTo);
+    window.scrollTo({ top: 0 });
+  };
   return (
     <div
       className={`flex items-center justify-center bg-background px-6 ${
@@ -37,12 +45,7 @@ export function NotFoundPage({
         <h1 className="text-title font-semibold">{title}</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            onClick={() => {
-              navigate(homeTo);
-              window.scrollTo({ top: 0 });
-            }}
-          >
+          <Button onClick={goHome}>
             {homeLabel}
           </Button>
           <Button
@@ -52,7 +55,7 @@ export function NotFoundPage({
               // history.back() would leave the app or do nothing, so fall back
               // to the home route instead.
               if (window.history.length > 1) window.history.back();
-              else navigate(homeTo);
+              else goHome();
             }}
           >
             Go back
@@ -65,11 +68,13 @@ export function NotFoundPage({
 
 /** Unknown workspace subdomain (e.g. made-up.localhost) */
 export function WorkspaceNotFoundPage({ slug }: { slug: string }) {
+  // "/" on a tenant host redirects back to /login and loops on this
+  // surface; send the visitor to the marketing apex instead.
   return (
     <NotFoundPage
       title="Workspace not found"
       description={`There is no workspace at "${slug}". Check the address, or ask your HR team for the right link.`}
-      homeTo="/"
+      homeTo={SITE_URL}
       homeLabel="Go to WorkZen HR"
     />
   );

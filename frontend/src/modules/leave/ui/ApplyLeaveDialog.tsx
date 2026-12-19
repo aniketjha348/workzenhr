@@ -344,7 +344,7 @@ export function ApplyLeaveDialog({
           {overBalance && selectedBalance && (
             <p
               role="status"
-              className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning-foreground"
+              className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning-foreground dark:text-warning"
             >
               <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>

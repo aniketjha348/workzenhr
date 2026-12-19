@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { SITE_URL } from "@/config/app";
 import { LogoMark } from "@/components/shared/Logo";
+import { LANDING_NAV } from "./landing-nav";
+import { LandingMobileNav } from "./LandingMobileNav.client";
 
 /**
  * Server-rendered chrome + sections for the crawlable marketing landing
@@ -8,14 +10,6 @@ import { LogoMark } from "@/components/shared/Logo";
  * intentionally live OUTSIDE the client SPA shell so search engines and
  * AI crawlers receive real HTML with headings, links and structured data.
  */
-
-const NAV = [
-  { label: "HRMS software", href: "/hrms-software" },
-  { label: "Payroll software", href: "/payroll-software-india" },
-  { label: "Guides", href: "/guides" },
-  { label: "Product evidence", href: "/evidence" },
-  { label: "Pricing", href: "/pricing" },
-];
 
 const FOOTER_COLS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -85,14 +79,17 @@ export function LandingShell({ children }: { children: ReactNode }) {
             <span>WorkZen</span>
           </a>
           <nav aria-label="Marketing" className="hidden items-center gap-6 text-sm md:flex">
-            {NAV.map((item) => (
+            {LANDING_NAV.map((item) => (
               <a key={item.href} href={item.href} className="text-muted-foreground transition-colors hover:text-foreground">
                 {item.label}
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-3">
-            <a href="/demo" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <a
+              href="/demo"
+              className="hidden text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:inline"
+            >
               Book a demo
             </a>
             <a
@@ -101,6 +98,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
             >
               Start free
             </a>
+            <LandingMobileNav />
           </div>
         </div>
       </header>

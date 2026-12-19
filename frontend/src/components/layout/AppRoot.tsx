@@ -5,7 +5,7 @@
 //   #/         → marketing site
 //   #/admin/*  → platform administration (own auth boundary)
 //   #/app/*    → tenant HRMS workspace (own auth boundary)
-import { Suspense, lazy, useEffect, useRef, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/utils/query-client.client";
@@ -66,9 +66,9 @@ export default function AppRoot() {
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange nonce={nonce}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
-          <AppErrorBoundary>
+          <RouteErrorBoundary>
             <Router />
-          </AppErrorBoundary>
+          </RouteErrorBoundary>
           <OfflineBanner />
           <InstallPrompt />
           <ServiceWorkerManager />
@@ -92,6 +92,15 @@ function ExternalRedirect({ to }: { to: string }) {
     window.location.replace(to);
   }, [to]);
   return <Splash />;
+}
+
+/**
+ * Resets a caught render error as soon as the user navigates to a different
+ * route, so one broken surface never traps the whole SPA behind the 500 page.
+ */
+function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const route = useRoute();
+  return <AppErrorBoundary resetKeys={[route.path]}>{children}</AppErrorBoundary>;
 }
 
 function Router() {
@@ -158,7 +167,12 @@ function Router() {
     root !== "admin" &&
     root !== "app" &&
     root !== "login" &&
-    root !== "signup";
+    root !== "signup" &&
+    // Auth utility routes render the auth surface, not the marketing app —
+    // without these exclusions MarketingApp flashes while /auth/me loads.
+    root !== "forgot-password" &&
+    root !== "reset-password" &&
+    root !== "verify-email";
   if (status === "loading" && !isMarketingRoute) return <Splash />;
   if (
     topology.surface === "tenant" &&

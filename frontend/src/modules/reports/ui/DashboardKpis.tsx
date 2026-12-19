@@ -61,7 +61,21 @@ function Tile({
   );
 }
 
-export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data: OverviewDTO; canViewRecruitment: boolean; canViewLeave: boolean }) {
+export function DashboardKpis({
+  data,
+  canViewRecruitment,
+  canViewLeave,
+  canViewAttendance = false,
+  canViewEmployees = false,
+}: {
+  data: OverviewDTO;
+  canViewRecruitment: boolean;
+  canViewLeave: boolean;
+  /** attendance:read_all + attendance plan/feature enabled — unlocks the Today board. */
+  canViewAttendance?: boolean;
+  /** employees:read — unlocks the employee directory. */
+  canViewEmployees?: boolean;
+}) {
   const k = data.kpis;
   const attendanceRate = share(k.presentToday, k.totalEmployees);
   const absenceRate = share(k.absentToday, k.totalEmployees);
@@ -75,18 +89,36 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
           label="Present today"
           value={k.presentToday}
           hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
+          onClick={canViewAttendance ? () => navigate("/app/attendance?tab=today") : undefined}
           footer={
             <span className="block w-full text-success">
               <MomentumSparkline values={presentTrend} height={24} label="Present headcount, last 14 days" />
             </span>
           }
         />
-        <Tile label="Headcount" value={k.totalEmployees} hint="active employees" />
-        <Tile label="On leave" value={k.onLeaveToday} hint="approved today" />
+        <Tile
+          label="Headcount"
+          value={k.totalEmployees}
+          hint="active employees"
+          onClick={canViewEmployees ? () => navigate("/app/employees") : undefined}
+        />
+        <Tile
+          label="On leave"
+          value={k.onLeaveToday}
+          hint="approved today"
+          onClick={
+            canViewLeave
+              ? () => navigate("/app/leave?tab=calendar")
+              : canViewAttendance
+                ? () => navigate("/app/attendance?tab=today")
+                : undefined
+          }
+        />
         <Tile
           label="Absent"
           value={k.absentToday}
           hint="unmarked / no-show"
+          onClick={canViewAttendance ? () => navigate("/app/attendance?tab=today") : undefined}
           footer={
             <span
               role="meter"

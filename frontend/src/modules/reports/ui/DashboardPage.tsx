@@ -279,6 +279,10 @@ export default function DashboardPage() {
   const canApproveLeave = hasPerm(permissions, "leave:approve");
   const canViewLeave = hasPerm(permissions, "leave:read_all");
   const canViewRecruitment = hasPerm(permissions, "recruitment:read");
+  const canViewAttendance = hasPerm(permissions, "attendance:read_all")
+    && session?.tenant.features.attendance !== false
+    && (session?.planModules ?? []).includes("attendance");
+  const canViewEmployees = hasPerm(permissions, "employees:read");
 
   const dismissKey = checklistDismissKey(session?.tenant.id, session?.user.id);
   const [checklistDismissed, setChecklistDismissed] = useState(() => readChecklistDismissed(dismissKey));
@@ -382,7 +386,15 @@ export default function DashboardPage() {
     }
     switch (widgetId) {
       case "kpi":
-        return <DashboardKpis data={data} canViewRecruitment={canViewRecruitment} canViewLeave={canViewLeave} />;
+        return (
+          <DashboardKpis
+            data={data}
+            canViewRecruitment={canViewRecruitment}
+            canViewLeave={canViewLeave}
+            canViewAttendance={canViewAttendance}
+            canViewEmployees={canViewEmployees}
+          />
+        );
       case "chart":
         return <DashboardCharts data={data} />;
       case "table":
