@@ -17,6 +17,7 @@ import com.workzenhr.modules.employees.application.EmployeeProfileService;
 import com.workzenhr.modules.employees.application.ExperienceCreateRequest;
 import com.workzenhr.modules.employees.application.ExperienceDTO;
 import com.workzenhr.modules.employees.application.ExperiencePatchRequest;
+import com.workzenhr.modules.employees.application.ProfileCompletenessDTO;
 import com.workzenhr.modules.employees.application.SkillCreateRequest;
 import com.workzenhr.modules.employees.application.SkillDTO;
 import com.workzenhr.modules.employees.application.SkillPatchRequest;
@@ -60,6 +61,13 @@ public class EmployeeProfileController {
         this.profileService = profileService;
         this.actorContextResolver = actorContextResolver;
         this.currentUserProvider = currentUserProvider;
+    }
+
+    /** Profile completeness meter (issue #108) for the detail page. */
+    @GetMapping("/completeness")
+    public ApiResponse<ProfileCompletenessDTO> completeness(@PathVariable String employeeId) {
+        currentUserProvider.requireTenantUser(READ);
+        return ApiResponse.ok(profileService.completeness(actorContextResolver.resolve(), employeeId));
     }
 
     // ---- education ----

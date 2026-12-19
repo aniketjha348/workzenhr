@@ -11,7 +11,12 @@ import { toast } from "sonner";
 import { ApiClientError } from "@/shared/middleware/client-api.client";
 import type { CustomFieldDefDTO, CustomFieldValueDTO, DepartmentTreeNodeDTO, EmployeeDTO } from "@/modules/employees/types";
 import type { EmployeeDetailDTO } from "@/modules/employees/ui/employee-detail-types";
-import type { EmployeeHistoryDTO, ProfileSectionSegment } from "@/modules/employees/ui/employee-profile-types";
+import type {
+  EmployeeHistoryDTO,
+  ProfileChangeRequestDTO,
+  ProfileCompletenessDTO,
+  ProfileSectionSegment,
+} from "@/modules/employees/ui/employee-profile-types";
 import type { OrgChartDTO, OrgData, OrgKind } from "@/modules/employees/ui/organization/organization-types";
 import { employeeKeys } from "./employee-keys";
 import type { EmployeeListKeyFilters } from "./employee-keys";
@@ -46,6 +51,45 @@ export function useEmployeeHistory(employeeId: string) {
   return useQuery<EmployeeHistoryDTO[]>({
     queryKey: employeeKeys.employeeHistory(employeeId),
     queryFn: () => empApi.fetchEmployeeHistory(employeeId),
+  });
+}
+
+export function useProfileCompleteness(employeeId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<ProfileCompletenessDTO>({
+    queryKey: employeeKeys.employeeCompleteness(employeeId),
+    queryFn: () => empApi.fetchProfileCompleteness(employeeId),
+    enabled,
+  });
+}
+
+export function useProfileChangeRequests(employeeId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<ProfileChangeRequestDTO[]>({
+    queryKey: employeeKeys.profileChangeRequests(employeeId),
+    queryFn: () => empApi.fetchProfileChangeRequests(employeeId),
+    enabled,
+  });
+}
+
+export function useDecideProfileChangeRequest(employeeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, note }: { id: string; action: "approve" | "reject"; note?: string }) =>
+      empApi.decideProfileChangeRequest(employeeId, id, action, note),
+    onSuccess: (data) => {
+      toast.success(
+        data.status === "APPROVED"
+          ? "Profile change approved"
+          : data.status === "REJECTED"
+            ? "Profile change rejected"
+            : "Approval recorded — moved to the next level."
+      );
+      void qc.invalidateQueries({ queryKey: employeeKeys.profileChangeRequests(employeeId) });
+      void qc.invalidateQueries({ queryKey: employeeKeys.employee(employeeId) });
+      void qc.invalidateQueries({ queryKey: employeeKeys.employeeCompleteness(employeeId) });
+      void qc.invalidateQueries({ queryKey: employeeKeys.employeeHistory(employeeId) });
+      void qc.invalidateQueries({ queryKey: ["approvals-inbox"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 }
 

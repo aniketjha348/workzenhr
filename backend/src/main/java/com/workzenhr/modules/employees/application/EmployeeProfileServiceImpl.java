@@ -1,6 +1,7 @@
 package com.workzenhr.modules.employees.application;
 
 import com.workzenhr.common.BusinessException;
+import com.workzenhr.modules.employees.domain.Employee;
 import com.workzenhr.modules.employees.domain.EmployeeCertification;
 import com.workzenhr.modules.employees.domain.EmployeeDependant;
 import com.workzenhr.modules.employees.domain.EmployeeEducation;
@@ -390,13 +391,71 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
         dependantRepository.save(row);
     }
 
+    // ---- completeness ----
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProfileCompletenessDTO completeness(EmployeeActorContext ctx, String employeeId) {
+        String tenantId = EmployeeMappingSupport.tenantId(ctx);
+        Employee employee = requireEmployee(tenantId, employeeId);
+        List<ProfileCompletenessItemDTO> missing = new ArrayList<>();
+        int total = 0;
+
+        // Personal identity & contact.
+        total = check(missing, total, "email", "Email address", "personal", employee.getEmail());
+        total = check(missing, total, "phone", "Phone number", "personal", employee.getPhone());
+        total = check(missing, total, "dateOfBirth", "Date of birth", "personal", employee.getDateOfBirth());
+        total = check(missing, total, "gender", "Gender", "personal", employee.getGender());
+        total = check(missing, total, "emergencyContactName", "Emergency contact name", "personal",
+                employee.getEmergencyContactName());
+        total = check(missing, total, "emergencyContactPhone", "Emergency contact phone", "personal",
+                employee.getEmergencyContactPhone());
+
+        // Employment placement.
+        total = check(missing, total, "departmentId", "Department", "employment", employee.getDepartmentId());
+        total = check(missing, total, "designationId", "Designation", "employment", employee.getDesignationId());
+        total = check(missing, total, "managerId", "Reporting manager", "employment", employee.getManagerId());
+        total = check(missing, total, "joiningDate", "Joining date", "employment", employee.getJoiningDate());
+        total = check(missing, total, "workLocation", "Work location", "employment", employee.getWorkLocation());
+
+        // Profile sections: at least one row each. Dependants and
+        // certifications are optional and never counted.
+        total = checkSection(missing, total, "education", "Education", "education",
+                educationRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(tenantId, employeeId));
+        total = checkSection(missing, total, "experience", "Experience", "experience",
+                experienceRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(tenantId, employeeId));
+        total = checkSection(missing, total, "skills", "Skills", "skills",
+                skillRepository.findByTenantIdAndEmployeeIdAndDeletedAtIsNullOrderByCreatedAtAsc(tenantId, employeeId));
+
+        int completed = total - missing.size();
+        int percent = total == 0 ? 100 : (int) Math.round(completed * 100.0 / total);
+        return new ProfileCompletenessDTO(percent, completed, total, missing);
+    }
+
+    private static int check(List<ProfileCompletenessItemDTO> missing, int total,
+                             String key, String label, String section, String value) {
+        if (value == null || value.isBlank()) {
+            missing.add(new ProfileCompletenessItemDTO(key, label, section));
+        }
+        return total + 1;
+    }
+
+    private static int checkSection(List<ProfileCompletenessItemDTO> missing, int total,
+                                    String key, String label, String section, List<?> rows) {
+        if (rows == null || rows.isEmpty()) {
+            missing.add(new ProfileCompletenessItemDTO(key, label, section));
+        }
+        return total + 1;
+    }
+
     // ---- helpers ----
 
-    private void requireEmployee(String tenantId, String employeeId) {
-        if (employeeId == null || employeeId.isBlank()
-                || employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(employeeId, tenantId).isEmpty()) {
+    private Employee requireEmployee(String tenantId, String employeeId) {
+        if (employeeId == null || employeeId.isBlank()) {
             throw new BusinessException("Employee not found.");
         }
+        return employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(employeeId, tenantId)
+                .orElseThrow(() -> new BusinessException("Employee not found."));
     }
 
     private EmployeeEducation requireEducation(String tenantId, String employeeId, String id) {

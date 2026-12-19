@@ -32,6 +32,7 @@ import { MyRequestsCard } from "./ess/EssMyRequestsCard";
 import { PayslipsCard } from "./ess/EssPayslipsCard";
 import { TaxCertificatesCard } from "./ess/EssTaxCertificatesCard";
 import { TaxDeclarationsCard } from "./ess/EssTaxDeclarationsCard";
+import { EssProfileChangeCard } from "./ess/EssProfileChangeCard";
 import { FbpCard } from "./ess/EssFbpCard";
 import { AnnouncementsCard } from "./ess/EssAnnouncementsCard";
 import { HolidaysCard } from "./ess/EssHolidaysCard";
@@ -178,6 +179,9 @@ export default function EssPage() {
           {leaveOn && (
             <div>{data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} /> : <CardSkeleton />}</div>
           )}
+
+          {/* 3b. Self-maintained profile details: edits become HR approval requests. */}
+          <EssProfileChangeCard profile={profile} enabled={canAccessEss} />
 
           {/* 4. Manager-only widgets: never shown to employees without the permission. */}
           {hasManagerWidgets && (

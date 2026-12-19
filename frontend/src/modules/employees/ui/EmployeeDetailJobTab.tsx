@@ -9,6 +9,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { navigate } from "@/components/layout/router.client";
+import { RevealValue } from "@/components/shared/RevealValue";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { DefRow, StructureRow } from "./EmployeeDetailBits";
 import type { EmployeeDTO } from "@/modules/employees/types";
@@ -133,6 +134,40 @@ export function JobTab({
           </Card>
         )}
       </div>
+
+      {canReadSalary && (
+        <Card className="shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Bank &amp; statutory details</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            {/* Salary-gated data: each value stays masked until revealed,
+                so a shoulder-surfer never sees the full number by default. */}
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              <DefRow label="Bank">{employee.bankName ?? "—"}</DefRow>
+              <DefRow label="Account number">
+                <RevealValue value={employee.bankAccountNumber} label="bank account number" />
+              </DefRow>
+              <DefRow label="IFSC">{employee.ifscCode ?? "—"}</DefRow>
+              <DefRow label="PAN">
+                <RevealValue value={employee.pan} label="PAN" />
+              </DefRow>
+              <DefRow label="UAN">
+                <RevealValue value={employee.uan} label="UAN" />
+              </DefRow>
+              <DefRow label="PF number">
+                <RevealValue value={employee.pfNumber} label="PF number" />
+              </DefRow>
+              <DefRow label="ESI number">
+                <RevealValue value={employee.esiNumber} label="ESI number" />
+              </DefRow>
+            </dl>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Full numbers are shown only to roles with salary permission, and each value is masked until revealed.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {canReadSalary && (
         <Card className="shadow-xs">

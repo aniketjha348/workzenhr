@@ -122,6 +122,50 @@ find, name-exists).
     need tenant-scoped transactions (tenant filter on every query, as the
     repositories already encode).
 
+## Profile depth (issue #108) — implemented slice
+
+The V15 profile child sections (education, experience, skills,
+certifications, dependants/nominees) are exposed end to end by
+`EmployeeProfileController` + `ProfileTab` (`EmployeeProfileSections` /
+`EmployeeProfileSectionDialogs`), and `employee_history` captures
+effective-dated changes. On top of that:
+
+- **Profile completeness** (`GET /employees/{id}/completeness`,
+  `ProfileCompletenessDTO`): percent of 14 required items filled plus the
+  missing ones (`key`, `label`, `section`). Required: email, phone, date of
+  birth, gender, emergency contact name/phone; department, designation,
+  manager, joining date, work location; at least one education, experience
+  and skill row. Dependants and certifications are optional and never
+  counted. The detail page renders `ProfileCompletenessCard` with links that
+  open the edit dialog (personal/employment) or scroll to the section.
+- **ESS profile change requests** (`EmployeeProfileChangeRequest`, V59,
+  `/api/v1/tenant/ess/profile-change-requests` for the employee and
+  `/api/v1/tenant/employees/{employeeId}/profile-change-requests` for HR):
+  an employee proposes edits to a whitelisted set of self-maintained fields
+  (`ProfileChangeField`: phone, date of birth, gender, address, city, state,
+  pincode, emergency contact). Nothing is written until HR approves; the
+  approve path applies the edits, appends `employee_history` rows and an
+  employee event. Work email, placement fields, status, salary and the
+  statutory/bank fields are deliberately HR-only (salary-gated).
+- **Approvals integration**: module `EMPLOYEE_PROFILE`, entity type
+  `EMPLOYEE_PROFILE_CHANGE_REQUEST`. When the tenant has an active workflow
+  the chain starts on submit and HR decisions advance it through
+  `ApprovalChainPort`; an intermediate level keeps the request PENDING and
+  writes nothing. Without a workflow the request still waits for an explicit
+  HR decision (never a direct write). The inbox row is enriched through
+  `EmployeeProfileApprovalSummaryPort`.
+- **Masked sensitive details**: the Job & salary tab renders a salary-gated
+  Bank & statutory card where PAN, UAN, bank account, PF and ESI numbers stay
+  masked behind per-field reveal toggles (`RevealValue`).
+
+Still open from the #108 checklist (documented, not faked): photo/avatar
+upload, preferred name and a personal-vs-work email split; a lifecycle state
+machine surfaced in the UI (the record only models PROBATION / ACTIVE /
+NOTICE_PERIOD / EXITED plus `confirmedAt`); an as-of timeline reconstruction
+(the history tab is a flat field-change log with raw id values); and ESS
+self-service for the repeating profile sections (education/experience/skills/
+dependants are HR-edited today).
+
 ## Risks
 
 - **Salary/bank/PAN sensitivity**: `salaryMonthly`, full `bankAccountNumber`,

@@ -14,10 +14,12 @@ import { FBP_PLANS_QUERY_KEY, loadFbpPlans } from "@/modules/payroll/ui/fbp-help
 import { FBP_PROOFS_LIVE } from "@/modules/payroll/ui/fbp-proofs-shared";
 import { employeeKeys } from "./employee-keys";
 import * as essApi from "./employee-ess-api";
+import type { ProfileChangeRequestDTO } from "@/modules/employees/ui/employee-profile-types";
 import type {
   EssFbpAllocationInput,
   EssFbpProofInput,
   EssLeaveRequestInput,
+  EssProfileChangeInput,
   EssSummaryDTO,
   EssTaxProofInput,
   EssTaxSubmitInput,
@@ -39,6 +41,14 @@ export function useEssTeam({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<EssTeamDTO>({
     queryKey: employeeKeys.essTeam(),
     queryFn: ({ signal }) => essApi.fetchEssTeam(signal),
+    enabled,
+  });
+}
+
+export function useEssProfileChangeRequests({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<ProfileChangeRequestDTO[]>({
+    queryKey: employeeKeys.essProfileChangeRequests(),
+    queryFn: essApi.fetchEssProfileChangeRequests,
     enabled,
   });
 }
@@ -146,6 +156,32 @@ export function useSubmitEssLeaveRequest({
       onError?.(msg);
       toast.error(msg);
     },
+  });
+}
+
+/** ESS profile change: propose edits (HR approves) and withdraw a pending one. */
+export function useCreateEssProfileChangeRequest({ onSuccess }: { onSuccess?: () => void } = {}) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: EssProfileChangeInput) => essApi.createEssProfileChangeRequest(body),
+    onSuccess: () => {
+      toast.success("Profile change sent to HR for approval");
+      void qc.invalidateQueries({ queryKey: employeeKeys.essProfileChangeRequests() });
+      onSuccess?.();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useCancelEssProfileChangeRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => essApi.cancelEssProfileChangeRequest(id),
+    onSuccess: () => {
+      toast.success("Profile change request withdrawn");
+      void qc.invalidateQueries({ queryKey: employeeKeys.essProfileChangeRequests() });
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 }
 

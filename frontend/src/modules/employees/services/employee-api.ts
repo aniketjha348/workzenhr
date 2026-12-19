@@ -16,6 +16,8 @@ import type { EmployeeDetailDTO } from "@/modules/employees/ui/employee-detail-t
 import {
   unwrapList,
   type EmployeeHistoryDTO,
+  type ProfileChangeRequestDTO,
+  type ProfileCompletenessDTO,
   type ProfileSectionSegment,
 } from "@/modules/employees/ui/employee-profile-types";
 import type {
@@ -76,6 +78,28 @@ export async function fetchEmployeeHistory(employeeId: string): Promise<Employee
 
 export async function fetchProfileSection<T>(employeeId: string, segment: ProfileSectionSegment): Promise<T[]> {
   return unwrapList<T>(await api.get<unknown>(`/api/v1/tenant/employees/${employeeId}/${segment}`));
+}
+
+export function fetchProfileCompleteness(employeeId: string) {
+  return api.get<ProfileCompletenessDTO>(`/api/v1/tenant/employees/${employeeId}/completeness`);
+}
+
+export async function fetchProfileChangeRequests(employeeId: string): Promise<ProfileChangeRequestDTO[]> {
+  return unwrapList<ProfileChangeRequestDTO>(
+    await api.get<unknown>(`/api/v1/tenant/employees/${employeeId}/profile-change-requests`)
+  );
+}
+
+export function decideProfileChangeRequest(
+  employeeId: string,
+  requestId: string,
+  action: "approve" | "reject",
+  note?: string
+) {
+  return api.patch<ProfileChangeRequestDTO>(
+    `/api/v1/tenant/employees/${employeeId}/profile-change-requests/${requestId}`,
+    { action, note: note ?? null }
+  );
 }
 
 export async function fetchCustomFieldValues(employeeId: string): Promise<CustomFieldValueDTO[]> {
