@@ -25,5 +25,9 @@ public record LeaveRequestDTO(
         Instant reviewedAt,
         Instant createdAt,
         /** V16 half-day flag (appended; null on legacy rows treated as false). */
-        Boolean halfDay) {
+        Boolean halfDay,
+        /** V64 AM/PM session for a half-day request (null on legacy/whole-day rows). */
+        String halfDaySession,
+        /** V64 supporting-document reference/description (null when not required/provided). */
+        String documentNote) {
 }

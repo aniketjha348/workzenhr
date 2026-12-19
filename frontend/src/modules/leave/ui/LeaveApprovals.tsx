@@ -4,12 +4,13 @@
 // Approve / Reject (note optional) plus a reviewed history table.
 
 import { useCallback, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Users, X } from "lucide-react";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 import { fmtDate, timeAgo } from "@/shared/utils/format";
 import {
   useBulkReviewLeaveRequests,
   useLeaveHistory,
+  useLeavePreview,
   usePendingLeaveApprovals,
   useReviewLeaveRequest,
 } from "@/modules/leave/services/leave-queries";
@@ -199,6 +200,7 @@ export function LeaveApprovalsTab() {
                 <p className="mt-2.5 text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">Reason:</span> {r.reason}
                 </p>
+                <TeamAvailability request={r} />
               </div>
             ))}
           </div>
@@ -260,6 +262,54 @@ export function LeaveApprovalsTab() {
           }
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * Team staffing context for one pending request (#110): loads the leave
+ * preview for the requester's dates on demand and reports same-department
+ * colleagues already on approved leave, so an approver sees coverage before
+ * deciding. The query only runs once the approver expands the hint.
+ */
+function TeamAvailability({ request }: { request: LeaveRequestDTO }) {
+  const [open, setOpen] = useState(false);
+  const input = open && request.leaveTypeId
+    ? {
+        leaveTypeId: request.leaveTypeId,
+        startDate: request.startDate,
+        endDate: request.endDate,
+        employeeId: request.employeeId,
+        ...(request.halfDay ? { halfDay: true } : {}),
+      }
+    : null;
+  const { data, isLoading, isError } = useLeavePreview(input, { enabled: open });
+
+  return (
+    <div className="mt-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2 text-xs text-muted-foreground"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+        {open ? "Hide team availability" : "Check team availability"}
+      </Button>
+      {open && (
+        isLoading ? (
+          <p className="px-2 text-xs text-muted-foreground">Checking the team calendar…</p>
+        ) : isError ? (
+          <p className="px-2 text-xs text-muted-foreground">Team availability could not be checked.</p>
+        ) : data ? (
+          <p className="px-2 text-xs text-muted-foreground">
+            {data.staffing.onLeaveCount === 0
+              ? "No teammates are on leave on these dates."
+              : `${data.staffing.onLeaveCount} teammate${data.staffing.onLeaveCount === 1 ? "" : "s"} already on leave on these dates${data.staffing.names.length > 0 ? `: ${data.staffing.names.join(", ")}` : ""}.`}
+          </p>
+        ) : null
+      )}
     </div>
   );
 }

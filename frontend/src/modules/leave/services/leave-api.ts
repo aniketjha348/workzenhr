@@ -52,7 +52,76 @@ export interface LeaveRequestInput {
   endDate: string;
   reason: string;
   halfDay?: boolean;
+  /** V64: AM/PM for a half-day request (descriptive; debit is 0.5 either way). */
+  halfDaySession?: "AM" | "PM";
+  /** V64: supporting-document reference when the type requires one. */
+  documentNote?: string;
 }
+
+// ---------- eligibility preview (read-only mirror of the create gates) ----------
+
+export interface LeavePreviewSegment {
+  year: number;
+  startDate: string;
+  endDate: string;
+  days: number;
+  entitled: number;
+  carriedForward: number;
+  used: number;
+  pending: number;
+  available: number;
+  remainingAfter: number;
+}
+
+export interface LeavePreviewBlackout {
+  dateFrom: string;
+  dateTo: string;
+  reason: string | null;
+}
+
+export interface LeavePreviewStaffing {
+  onLeaveCount: number;
+  names: string[];
+}
+
+/** `exceedBalance`: WITHIN | NEGATIVE_ALLOWED | UNPAID_LOP | BLOCKED. */
+export interface LeavePreviewResponse {
+  leaveTypeId: string;
+  employeeId: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  baseWorkingDays: number;
+  halfDay: boolean;
+  halfDaySession: "AM" | "PM" | null;
+  segments: LeavePreviewSegment[];
+  exceedBalance: "WITHIN" | "NEGATIVE_ALLOWED" | "UNPAID_LOP" | "BLOCKED";
+  blockingReasons: string[];
+  warnings: string[];
+  blackouts: LeavePreviewBlackout[];
+  overlapsExistingRequest: boolean;
+  weeklyOffDaysInRange: number;
+  holidayDatesInRange: string[];
+  sandwichPolicy: string;
+  documentRequired: boolean;
+  documentRequiredAfterDays: number | null;
+  documentProvided: boolean;
+  eligibilityRestricted: boolean;
+  eligible: boolean | null;
+  staffing: LeavePreviewStaffing;
+}
+
+export interface LeavePreviewInput {
+  leaveTypeId: string;
+  startDate: string;
+  endDate: string;
+  halfDay?: boolean;
+  halfDaySession?: "AM" | "PM";
+  documentNote?: string;
+  /** Optional target employee (approver/HR contexts); omitted = caller. */
+  employeeId?: string;
+}
+
 
 export type LeaveReviewAction = "approve" | "reject" | "cancel";
 
@@ -87,6 +156,7 @@ export interface LeaveTypeWriteBody {
   encashmentMaxDays: number | null;
   carryForwardExpiryMonths: number | null;
   allowNegativeBalance: boolean;
+  documentRequiredAfterDays: number | null;
 }
 
 // ---------- reads ----------
@@ -145,6 +215,10 @@ export function fetchOrganizationOptions() {
 
 export function createLeaveRequest(body: LeaveRequestInput) {
   return api.post("/api/v1/tenant/leave/requests", body);
+}
+
+export function previewLeaveRequest(body: LeavePreviewInput) {
+  return api.post<LeavePreviewResponse>("/api/v1/tenant/leave/requests/preview", body);
 }
 
 export function cancelLeaveRequest(id: string) {

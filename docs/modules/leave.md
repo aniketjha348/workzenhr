@@ -136,6 +136,46 @@ LeaveCalendarQuery`; calculator records `LeaveAccrualInput`, `CarryForwardChainR
    and multi-year balance consumers in employee detail/ESS/F&F encashment rely on
    `carryForwardDays` with the **computed** (chain-folded) CF precondition.
 
+## Apply depth (#110) — preview, document rule, half-day session
+
+Java-only additions on top of the TS port (the TS module has no counterpart;
+the UI gap audit §3.6 asked for policy transparency before submit).
+
+- **Eligibility preview**: `POST /api/v1/tenant/leave/requests/preview`
+  (`LeaveRequestController.preview` → `LeaveRequestService.previewLeaveRequest`,
+  DTOs `LeavePreviewRequest/Response/SegmentDTO/BlackoutDTO/StaffingDTO`).
+  Read-only mirror of the create gates: sandwich-aware day count + base working
+  days, per-leave-year balance context (lazy row projected with the type quota,
+  computed carry-forward), `exceedBalance` (`WITHIN | NEGATIVE_ALLOWED |
+  UNPAID_LOP | BLOCKED`), blocking reasons vs warnings, blackout rows, overlap,
+  weekly-off/holiday days in range, document rule, eligibility and department
+  staffing. Caller-scoped by default; previewing another employee (approval
+  staffing) requires `leave:read_all` or `leave:approve`. Create stays
+  authoritative; the preview reserves nothing.
+- **Supporting-document rule** (`V64__leave_apply_depth.sql`):
+  `leave_type.document_required_after_days` (null = no rule) and
+  `leave_request.document_note`. Create rejects a request longer than the
+  threshold without a reference (`LeaveRequestValidator.requireDocumentForLongRequest`);
+  the type dialog configures the threshold and the apply dialog prompts for the
+  reference. A real file attachment is deferred until the documents module
+  exposes leave-linked uploads (documents are employee-scoped with a category
+  today) — the note is the honest reference field, not a fake upload.
+- **Half-day session**: `leave_request.half_day_session` (AM/PM, descriptive;
+  the debit stays 0.5). Optional on the wire for backwards compatibility, only
+  allowed on a half-day request. The apply dialog offers the session picker.
+- **Team staffing**: the preview's `staffing` block counts APPROVED overlapping
+  leave of same-department colleagues (`LeaveEmployeeFacts.departmentId`,
+  target employee excluded). The approval card loads it on demand
+  ("Check team availability").
+- **ESS inline apply**: the ESS leave-balances card deep-links to
+  `/app/leave?action=new&type=<leaveTypeId>`; `MyLeaveTab` passes the type to
+  the apply dialog. The ESS requests card keeps its own lighter dialog.
+
+Still open from #110 (documented, not faked): comp-off earn/expiry/apply,
+a real encashment *request* flow (only the eligibility preview exists; the
+legacy FNF port is unchanged), hourly leave and per-day half-day ranges
+(AM/PM single-day only here), and a true document upload linkage.
+
 ## Risks (balance accrual rules port notes)
 
 **Table/column naming vs existing DB (load-bearing).** Prisma tables are PascalCase

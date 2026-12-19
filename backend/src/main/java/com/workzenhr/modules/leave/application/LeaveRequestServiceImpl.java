@@ -231,6 +231,272 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     // ------------------------------------------------------------------
+    // Preview (read-only mirror of the create gates)
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public LeavePreviewResponse previewLeaveRequest(
+            LeaveActorContext ctx, String callerEmployeeId, LeavePreviewRequest body) {
+        String tenantId = LeaveTypeServiceImpl.requireTenant(ctx);
+        if (body == null) {
+            throw new BusinessException("Leave request dates are required.");
+        }
+        String targetEmployeeId = body.employeeId() == null || body.employeeId().isBlank()
+                ? callerEmployeeId : body.employeeId().trim();
+        boolean crossUser = callerEmployeeId == null || !targetEmployeeId.equals(callerEmployeeId);
+        if (crossUser && !LeaveBalanceServiceImpl.hasPermission(ctx, "leave:read_all")
+                && !LeaveBalanceServiceImpl.hasPermission(ctx, "leave:approve")) {
+            throw new BusinessException(com.workzenhr.common.ErrorCodes.FORBIDDEN, 403,
+                    "You do not have permission to preview leave for another employee.");
+        }
+        if (targetEmployeeId == null || targetEmployeeId.isBlank()) {
+            throw new BusinessException("Your account is not linked to an employee profile.");
+        }
+        LeaveType leaveType = leaveTypeRepository
+                .findByIdAndTenantIdAndDeletedAtIsNull(body.leaveTypeId(), tenantId)
+                .orElseThrow(() -> new BusinessException("Leave type not found."));
+
+        java.time.LocalDate start = LeaveAccrualServiceImpl.parseOrNull(body.startDate());
+        java.time.LocalDate end = LeaveAccrualServiceImpl.parseOrNull(body.endDate());
+        if (start == null || end == null || start.isAfter(end)) {
+            throw new BusinessException(
+                    "startDate and endDate must be real calendar dates, startDate not after endDate.");
+        }
+
+        List<String> blocking = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        java.time.LocalDate today = LeaveBalanceServiceImpl.todayInZone(ctx.timezone());
+        if (start.isBefore(today.minusDays(365)) || end.isAfter(today.plusDays(730))) {
+            blocking.add("Leave dates must be within the last 12 months and the next 24 months.");
+        }
+        boolean halfDay = Boolean.TRUE.equals(body.halfDay());
+        String halfDaySession = null;
+        try {
+            halfDaySession = LeaveRequestValidator.normalizeHalfDaySession(halfDay, body.halfDaySession());
+        } catch (BusinessException ex) {
+            blocking.add(ex.getMessage());
+        }
+        if (halfDay && !start.equals(end)) {
+            blocking.add("Half-day leave can only be applied for a single day.");
+        }
+
+        // Eligibility as of the requested start date (same gate as create).
+        LeaveEmployeeFacts facts = null;
+        if (employeeFactsReader != null) {
+            Map<String, LeaveEmployeeFacts> byId =
+                    employeeFactsReader.findByIds(tenantId, List.of(targetEmployeeId));
+            facts = byId == null ? null : byId.get(targetEmployeeId);
+        }
+        LeaveEligibilityPolicy eligibility = LeaveEligibilityPolicy.parseLenient(leaveType.getEligibilityJson());
+        boolean eligibilityRestricted = !eligibility.isUnrestricted();
+        Boolean eligible = null;
+        if (eligibilityRestricted) {
+            if (facts != null) {
+                eligible = eligibility.isEligible(facts, start);
+                if (!eligible) {
+                    blocking.add("You are not eligible for this leave type.");
+                }
+            } else {
+                warnings.add("Eligibility for this leave type could not be checked (no employee facts found).");
+            }
+        } else {
+            eligible = true;
+        }
+
+        // Blackout ranges (same repository gate as create).
+        List<LeaveBlackout> overlappingBlackouts = blackoutRepository == null ? List.of()
+                : blackoutRepository.findOverlapping(tenantId, leaveType.getId(), body.startDate(), body.endDate());
+        List<LeavePreviewBlackoutDTO> blackouts = new ArrayList<>();
+        if (overlappingBlackouts != null) {
+            for (LeaveBlackout blackout : overlappingBlackouts) {
+                if (blackout == null) {
+                    continue;
+                }
+                blackouts.add(new LeavePreviewBlackoutDTO(
+                        blackout.getDateFrom(), blackout.getDateTo(), blackout.getReason()));
+                String suffix = blackout.getReason() == null || blackout.getReason().isBlank()
+                        ? "" : " (" + blackout.getReason().trim() + ")";
+                blocking.add("A blackout from " + blackout.getDateFrom() + " to " + blackout.getDateTo()
+                        + " blocks these dates" + suffix + ".");
+            }
+        }
+
+        // Per-leave-year split + cross-year policy.
+        List<LeaveYearSegmentRange> segmentRanges = leaveAccrualService.splitDateRangeByLeaveYear(
+                body.startDate(), body.endDate(), ctx.leaveYearType(), ctx.leaveYearStartMonth());
+        if (segmentRanges.size() > 1 && !Boolean.TRUE.equals(ctx.allowCrossYearLeave())) {
+            blocking.add("This request spans two leave years and your organisation does not allow "
+                    + "cross-year leave. Please apply separately for each leave year.");
+        }
+
+        List<Integer> weeklyOffDays = LeaveSegmentBuilder.normalizeWeeklyOffDays(ctx.weeklyOffDays());
+        String sandwichPolicy = LeaveSegmentBuilder.sandwichPolicyOf(leaveType);
+        boolean sandwichOn = !"NONE".equalsIgnoreCase(sandwichPolicy);
+        List<String> holidaysInRange = List.of();
+        if (holidayDatesReader != null) {
+            List<String> found = holidayDatesReader.holidayDates(tenantId, body.startDate(), body.endDate());
+            if (found != null) {
+                holidaysInRange = found;
+            }
+        }
+        // Same counting input as create: holidays are only known to the counter
+        // for a non-NONE sandwich policy (pre-V16 NONE semantics preserved).
+        List<String> holidaysForCounting = sandwichOn ? holidaysInRange : List.of();
+        LeaveSegmentBuilder.PlannedLeave plannedLeave = LeaveSegmentBuilder.plan(segmentRanges,
+                leaveAccrualService, holidaysForCounting, weeklyOffDays, sandwichPolicy,
+                leaveType.getSandwichMaxDays(), halfDay);
+        List<LeaveSegmentBuilder.PlannedSegment> planned = plannedLeave.segments();
+        BigDecimal totalDays = plannedLeave.totalDays();
+        if (totalDays.signum() == 0) {
+            blocking.add("The selected range contains no working days "
+                    + "(weekly off days and holidays are excluded).");
+        }
+
+        // Overlap guard.
+        var overlap = leaveRequestRepository.findOverlappingRequest(
+                tenantId, targetEmployeeId, List.of("PENDING", "APPROVED"), body.startDate(), body.endDate());
+        boolean overlapsExistingRequest = overlap != null && overlap.isPresent();
+        if (overlapsExistingRequest) {
+            blocking.add("You already have a pending or approved leave request overlapping these dates.");
+        }
+
+        // Balance context per segment + exceed-balance behaviour.
+        List<LeavePreviewSegmentDTO> segmentDtos = new ArrayList<>();
+        String exceedBalance = "WITHIN";
+        for (LeaveSegmentBuilder.PlannedSegment segment : planned) {
+            LeaveBalance balance = leaveBalanceRepository
+                    .findByTenantIdAndEmployeeIdAndLeaveTypeIdAndYear(
+                            tenantId, targetEmployeeId, leaveType.getId(), segment.year())
+                    .orElse(null);
+            BigDecimal entitled = balance == null
+                    ? BigDecimal.valueOf(leaveType.getAnnualQuota() == null ? 0 : leaveType.getAnnualQuota())
+                    : (balance.getEntitled() == null ? BigDecimal.ZERO : balance.getEntitled());
+            BigDecimal carriedForward = carriedForwardAllowance(tenantId, targetEmployeeId, leaveType, segment.year());
+            BigDecimal used = balance == null || balance.getUsed() == null ? BigDecimal.ZERO : balance.getUsed();
+            BigDecimal pending = balance == null || balance.getPending() == null ? BigDecimal.ZERO : balance.getPending();
+            BigDecimal available = entitled.add(carriedForward).subtract(used).subtract(pending);
+            BigDecimal remainingAfter = available.subtract(segment.days());
+            segmentDtos.add(new LeavePreviewSegmentDTO(segment.year(), segment.startDate(), segment.endDate(),
+                    segment.days(), entitled, carriedForward, used, pending, available, remainingAfter));
+            if (remainingAfter.signum() < 0) {
+                String requested = plain(segment.days());
+                String availableLabel = plain(available.max(BigDecimal.ZERO));
+                if (!Boolean.TRUE.equals(leaveType.getIsPaid())) {
+                    if (!"BLOCKED".equals(exceedBalance)) {
+                        exceedBalance = "UNPAID_LOP";
+                    }
+                    warnings.add("Unpaid leave: " + plain(segment.days().subtract(available.max(BigDecimal.ZERO)))
+                            + " day(s) beyond your balance become loss of pay for " + segment.year() + ".");
+                } else if (Boolean.TRUE.equals(leaveType.getAllowNegativeBalance())) {
+                    if ("WITHIN".equals(exceedBalance)) {
+                        exceedBalance = "NEGATIVE_ALLOWED";
+                    }
+                    warnings.add("This type allows a negative balance: " + segment.year()
+                            + " will go to " + plain(remainingAfter) + " day(s).");
+                } else {
+                    exceedBalance = "BLOCKED";
+                    blocking.add("Not enough leave balance for " + segment.year() + ": " + requested
+                            + " day(s) requested but only " + availableLabel + " available ("
+                            + plain(used) + " used, " + plain(pending) + " pending of "
+                            + plain(entitled.add(carriedForward)) + " entitled).");
+                }
+            }
+        }
+
+        // V64 document rule.
+        Integer documentThreshold = leaveType.getDocumentRequiredAfterDays();
+        boolean documentRequired = documentThreshold != null
+                && totalDays.compareTo(BigDecimal.valueOf(documentThreshold)) > 0;
+        boolean documentProvided = body.documentNote() != null && !body.documentNote().isBlank();
+        if (documentRequired && !documentProvided) {
+            blocking.add("A supporting document is required for requests longer than "
+                    + documentThreshold + " days.");
+        }
+
+        // Day classification for the inline holiday/sandwich note.
+        Set<Integer> weeklyOffSet = new HashSet<>(weeklyOffDays);
+        Set<String> holidaySet = new HashSet<>(holidaysInRange);
+        Set<String> countingHolidaySet = new HashSet<>(holidaysForCounting);
+        int weeklyOffDaysInRange = 0;
+        int baseWorkingDays = 0;
+        for (java.time.LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            int dow = d.getDayOfWeek().getValue() % 7;
+            boolean weeklyOff = weeklyOffSet.contains(dow);
+            if (weeklyOff) {
+                weeklyOffDaysInRange++;
+            }
+            if (!weeklyOff && !countingHolidaySet.contains(d.toString())) {
+                baseWorkingDays++;
+            }
+        }
+
+        return new LeavePreviewResponse(
+                leaveType.getId(), targetEmployeeId, body.startDate(), body.endDate(), totalDays,
+                baseWorkingDays, halfDay, halfDaySession, segmentDtos, exceedBalance,
+                blocking, warnings, blackouts, overlapsExistingRequest, weeklyOffDaysInRange,
+                holidaysInRange, sandwichPolicy, documentRequired, documentThreshold, documentProvided,
+                eligibilityRestricted, eligible,
+                staffingPreview(tenantId, targetEmployeeId, facts, body.startDate(), body.endDate()));
+    }
+
+    /** Two-decimal plain label without trailing zeros (messages only). */
+    private static String plain(BigDecimal value) {
+        BigDecimal v = value == null ? BigDecimal.ZERO : value;
+        return v.stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * Department staffing for the previewed range: APPROVED leave overlapping
+     * [start, end] held by employees of the same department (target employee
+     * excluded). Empty when the target's department is unknown.
+     */
+    private LeavePreviewStaffingDTO staffingPreview(String tenantId, String employeeId,
+                                                    LeaveEmployeeFacts facts, String startDate, String endDate) {
+        if (employeeFactsReader == null || facts == null || facts.departmentId() == null) {
+            return new LeavePreviewStaffingDTO(0, List.of());
+        }
+        List<LeaveRequest> approved = leaveRequestRepository.findApprovedInRange(
+                tenantId, "APPROVED", startDate, endDate);
+        if (approved == null || approved.isEmpty()) {
+            return new LeavePreviewStaffingDTO(0, List.of());
+        }
+        Set<String> otherIds = new HashSet<>();
+        for (LeaveRequest request : approved) {
+            if (request != null && request.getEmployeeId() != null
+                    && !request.getEmployeeId().equals(employeeId)) {
+                otherIds.add(request.getEmployeeId());
+            }
+        }
+        if (otherIds.isEmpty()) {
+            return new LeavePreviewStaffingDTO(0, List.of());
+        }
+        Map<String, LeaveEmployeeFacts> factsById = employeeFactsReader.findByIds(tenantId, otherIds);
+        if (factsById == null) {
+            factsById = Map.of();
+        }
+        List<String> departmentIds = new ArrayList<>();
+        for (String id : otherIds) {
+            LeaveEmployeeFacts otherFacts = factsById.get(id);
+            if (otherFacts != null && facts.departmentId().equals(otherFacts.departmentId())) {
+                departmentIds.add(id);
+            }
+        }
+        if (departmentIds.isEmpty()) {
+            return new LeavePreviewStaffingDTO(0, List.of());
+        }
+        Map<String, EmployeeProfilePort.EmployeeProfile> profiles = profilesById(tenantId, departmentIds);
+        List<String> names = new ArrayList<>();
+        for (String id : departmentIds) {
+            EmployeeProfilePort.EmployeeProfile profile = profiles.get(id);
+            if (profile != null && profile.displayName() != null && !profile.displayName().isBlank()) {
+                names.add(profile.displayName());
+            }
+        }
+        return new LeavePreviewStaffingDTO(departmentIds.size(), names);
+    }
+
+    // ------------------------------------------------------------------
     // Create (reserve pending)
     // ------------------------------------------------------------------
 
@@ -261,6 +527,8 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
 
         boolean halfDay = Boolean.TRUE.equals(body.halfDay());
         LeaveRequestValidator.requireSingleDayForHalfDay(halfDay, inputs.start(), inputs.end());
+        // V64: AM/PM is optional metadata on a half-day (legacy clients send none).
+        String halfDaySession = LeaveRequestValidator.normalizeHalfDaySession(halfDay, body.halfDaySession());
 
         List<LeaveYearSegmentRange> segmentRanges = leaveAccrualService.splitDateRangeByLeaveYear(
                 body.startDate(), body.endDate(), ctx.leaveYearType(), ctx.leaveYearStartMonth());
@@ -283,6 +551,8 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         List<LeaveSegmentBuilder.PlannedSegment> planned = plannedLeave.segments();
         BigDecimal totalDays = plannedLeave.totalDays();
         LeaveRequestValidator.requireNonZeroTotalDays(totalDays);
+        // V64: long requests need a supporting-document reference when the type asks for one.
+        LeaveRequestValidator.requireDocumentForLongRequest(leaveType, totalDays, body.documentNote());
 
         var overlap = leaveRequestRepository.findOverlappingRequest(
                 tenantId, employeeId, List.of("PENDING", "APPROVED"), body.startDate(), body.endDate());
@@ -324,6 +594,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
 
         LeaveRequest request = LeaveSegmentBuilder.newPendingRequest(tenantId, employeeId, leaveType,
                 body.startDate(), body.endDate(), totalDays, halfDay, inputs.reason());
+        request.setHalfDaySession(halfDaySession);
+        request.setDocumentNote(body.documentNote() == null || body.documentNote().isBlank()
+                ? null : body.documentNote().trim());
         LeaveRequest savedRequest = leaveRequestRepository.save(request);
         if (savedRequest != null) {
             request = savedRequest;

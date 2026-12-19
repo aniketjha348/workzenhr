@@ -101,6 +101,7 @@ public class LeaveTypeServiceImpl implements LeaveTypeService {
         entity.setCarryForwardExpiryMonths(body.carryForwardExpiryMonths());
         entity.setAllowNegativeBalance(body.allowNegativeBalance() != null ? body.allowNegativeBalance() : Boolean.FALSE);
         entity.setFutureAccrualAdjust(body.futureAccrualAdjust() != null ? body.futureAccrualAdjust() : Boolean.FALSE);
+        entity.setDocumentRequiredAfterDays(body.documentRequiredAfterDays());
 
         LeaveType saved = leaveTypeRepository.save(entity);
         return new LeaveTypeResponse(toDTO(saved != null ? saved : entity));
@@ -183,6 +184,9 @@ public class LeaveTypeServiceImpl implements LeaveTypeService {
             if (body.futureAccrualAdjust() != null) {
                 existing.setFutureAccrualAdjust(body.futureAccrualAdjust());
             }
+            if (body.documentRequiredAfterDays() != null) {
+                existing.setDocumentRequiredAfterDays(body.documentRequiredAfterDays());
+            }
         }
         LeaveType saved = leaveTypeRepository.save(existing);
         return new LeaveTypeResponse(toDTO(saved != null ? saved : existing));
@@ -248,7 +252,8 @@ public class LeaveTypeServiceImpl implements LeaveTypeService {
                 t.getEncashmentMaxDays(),
                 t.getCarryForwardExpiryMonths(),
                 t.getAllowNegativeBalance(),
-                t.getFutureAccrualAdjust());
+                t.getFutureAccrualAdjust(),
+                t.getDocumentRequiredAfterDays());
     }
 
     /** NONE | INCLUDE_WEEKENDS | INCLUDE_HOLIDAYS | INCLUDE_BOTH; null = NONE. Invalid -> 400. */

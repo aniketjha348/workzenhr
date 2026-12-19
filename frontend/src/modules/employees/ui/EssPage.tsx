@@ -172,7 +172,7 @@ export default function EssPage() {
           {/* 3. Leave balances + payslips; my requests below lists the next pending request. */}
           <div className={cn("grid gap-4", leaveOn ? "md:grid-cols-2" : "grid-cols-1")}>
             {leaveOn && (
-              <div>{data ? <BalancesCard balances={data.balances} /> : <CardSkeleton />}</div>
+              <div>{data ? <BalancesCard balances={data.balances} canApply={hasPerm(permissions, "leave:request")} /> : <CardSkeleton />}</div>
             )}
             {data ? <PayslipsCard payslips={data.payslips} /> : <CardSkeleton />}
           </div>

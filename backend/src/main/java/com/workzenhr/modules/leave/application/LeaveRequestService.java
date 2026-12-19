@@ -41,6 +41,20 @@ public interface LeaveRequestService {
     CreateLeaveRequestResponse createLeaveRequest(
             LeaveActorContext ctx, String employeeId, CreateLeaveRequestRequest body);
 
+    /**
+     * POST /leave/requests/preview - read-only mirror of the create gates
+     * (day count, balance/exceed behaviour, eligibility, blackout, overlap,
+     * document rule, team staffing) so the dialog can explain a rejection
+     * before it happens. Writes nothing; create remains authoritative.
+     *
+     * @param callerEmployeeId the caller's own employee id (null when the
+     *                         session has no employee profile); a preview
+     *                         for another employee requires
+     *                         {@code leave:read_all} or {@code leave:approve}
+     */
+    LeavePreviewResponse previewLeaveRequest(
+            LeaveActorContext ctx, String callerEmployeeId, LeavePreviewRequest body);
+
     /** PATCH /leave/requests/[id] - approve / reject / cancel. */
     LeaveRequestDecisionResponse decideLeaveRequest(
             LeaveActorContext ctx, String id, LeaveRequestActionRequest body);

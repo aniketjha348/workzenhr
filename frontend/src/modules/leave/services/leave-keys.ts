@@ -14,6 +14,7 @@ export const leaveKeys = {
   allRequests: (status: string) => [...leaveKeys.requests(), "all", status] as const,
   calendar: (month: string) => [...leaveKeys.all, "calendar", month] as const,
   blackouts: () => [...leaveKeys.all, "blackouts"] as const,
+  preview: (input: unknown) => [...leaveKeys.requests(), "preview", input] as const,
 } as const;
 
 // Keys owned by other modules that leave screens read. Kept byte-identical to

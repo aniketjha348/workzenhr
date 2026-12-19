@@ -11,6 +11,8 @@ import com.workzenhr.modules.leave.application.LeaveRequestDecisionResponse;
 import com.workzenhr.modules.leave.application.LeaveRequestListQuery;
 import com.workzenhr.modules.leave.application.LeaveRequestListResponse;
 import com.workzenhr.modules.leave.application.LeaveRequestService;
+import com.workzenhr.modules.leave.application.LeavePreviewRequest;
+import com.workzenhr.modules.leave.application.LeavePreviewResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -82,6 +84,13 @@ public class LeaveRequestController {
             throw new BusinessException("Your account is not linked to an employee profile.");
         }
         return ApiResponse.ok(leaveRequestService.createLeaveRequest(ctx, ctx.employeeId(), body));
+    }
+
+    /** POST /api/v1/tenant/leave/requests/preview - read-only eligibility preview. */
+    @PostMapping("/preview")
+    public ApiResponse<LeavePreviewResponse> preview(@Valid @RequestBody LeavePreviewRequest body) {
+        LeaveActorContext ctx = actorContextSupport.fromSession();
+        return ApiResponse.ok(leaveRequestService.previewLeaveRequest(ctx, ctx.employeeId(), body));
     }
 
     /** PATCH /api/v1/tenant/leave/requests/{id} - approve / reject / cancel */

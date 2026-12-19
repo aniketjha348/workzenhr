@@ -35,5 +35,8 @@ public record LeaveTypeDTO(
         java.math.BigDecimal encashmentMaxDays,
         Integer carryForwardExpiryMonths,
         Boolean allowNegativeBalance,
-        Boolean futureAccrualAdjust) {
+        Boolean futureAccrualAdjust,
+        // V64: requests longer than this many counted days need a
+        // supporting-document reference; null = no rule.
+        Integer documentRequiredAfterDays) {
 }

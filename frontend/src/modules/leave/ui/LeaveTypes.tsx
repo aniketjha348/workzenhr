@@ -70,6 +70,9 @@ export function LeaveTypesTab() {
           ? Math.max(0, Math.trunc(Number(form.carryForwardExpiryMonths)) || 0)
           : null,
         allowNegativeBalance: form.allowNegativeBalance,
+        documentRequiredAfterDays: form.documentRequiredAfterDays.trim()
+          ? Math.max(0, Math.trunc(Number(form.documentRequiredAfterDays)) || 0)
+          : null,
       };
       save.mutate({ id: editing?.id ?? null, body });
   }
@@ -99,6 +102,7 @@ export function LeaveTypesTab() {
         if (t.encashmentEligible) badges.push("Encashable");
         if (t.sandwichPolicy && t.sandwichPolicy !== "NONE") badges.push("Sandwich rule");
         if (t.allowNegativeBalance) badges.push("Negative allowed");
+        if (t.documentRequiredAfterDays != null) badges.push(`Document after ${t.documentRequiredAfterDays}d`);
         return badges.length ? (
           <span className="flex flex-wrap gap-1">
             {badges.map((b) => (

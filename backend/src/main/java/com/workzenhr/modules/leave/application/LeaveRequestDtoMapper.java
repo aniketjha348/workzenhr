@@ -53,7 +53,7 @@ final class LeaveRequestDtoMapper {
         return new LeaveRequestDTO(b.id(), b.employeeId(), name, profile.employeeCode(),
                 b.leaveTypeId(), b.leaveTypeName(), b.colorKey(), b.startDate(), b.endDate(),
                 b.days(), b.reason(), b.status(), b.reviewerEmail(), b.reviewNote(),
-                b.reviewedAt(), b.createdAt(), b.halfDay());
+                b.reviewedAt(), b.createdAt(), b.halfDay(), b.halfDaySession(), b.documentNote());
     }
 
     static LeaveRequestDTO toDTO(LeaveRequest r) {
@@ -75,6 +75,8 @@ final class LeaveRequestDtoMapper {
                 r.getReviewNote(),
                 r.getReviewedAt(),
                 r.getCreatedAt(),
-                r.getHalfDay());
+                r.getHalfDay(),
+                r.getHalfDaySession(),
+                r.getDocumentNote());
     }
 }
