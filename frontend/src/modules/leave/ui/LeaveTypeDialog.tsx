@@ -77,6 +77,8 @@ export function TypeDialog({
               carryForwardExpiryMonths:
                 type.carryForwardExpiryMonths == null ? "" : String(type.carryForwardExpiryMonths),
               allowNegativeBalance: type.allowNegativeBalance ?? false,
+              documentRequiredAfterDays:
+                type.documentRequiredAfterDays == null ? "" : String(type.documentRequiredAfterDays),
             }
           : EMPTY_TYPE_FORM;
       setForm(next);
@@ -90,6 +92,7 @@ export function TypeDialog({
     isBlankOrIntInRange(form.eligibility.minTenureMonths, 0, 600) &&
     isBlankOrIntInRange(form.sandwichMaxDays, 0, 366) &&
     isBlankOrIntInRange(form.carryForwardExpiryMonths, 0, 120) &&
+    isBlankOrIntInRange(form.documentRequiredAfterDays, 0, 366) &&
     isBlankOrNonNegative(form.encashmentMinBalanceDays) &&
     isBlankOrNonNegative(form.encashmentMaxDays);
 
@@ -414,6 +417,26 @@ export function TypeDialog({
                 <span className="text-sm">Allow negative balance</span>
                 <Switch checked={form.allowNegativeBalance} aria-label="Allow negative balance" onCheckedChange={(v) => setForm({ ...form, allowNegativeBalance: v })} />
               </label>
+            </div>
+          </div>
+          <div className="space-y-3 border-t pt-4">
+            <div>
+              <h3 className="text-sm font-semibold">Supporting document</h3>
+              <p className="text-xs text-muted-foreground">
+                Longer requests can be required to carry a document reference. Blank = never.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lt-document-after">Required after (days)</Label>
+              <Input
+                id="lt-document-after"
+                type="number"
+                min={0}
+                max={366}
+                value={form.documentRequiredAfterDays}
+                onChange={(e) => setForm({ ...form, documentRequiredAfterDays: e.target.value })}
+                placeholder="No document rule"
+              />
             </div>
           </div>
         </div>

@@ -73,6 +73,14 @@ public class LeaveRequest {
     @Column(name = "half_day", nullable = false)
     private Boolean halfDay = false;
 
+    /** V64: AM | PM for a half-day request (descriptive; null on legacy/whole-day rows). */
+    @Column(name = "half_day_session")
+    private String halfDaySession;
+
+    /** V64: supporting-document reference/description (required past the type threshold). */
+    @Column(name = "document_note", columnDefinition = "text")
+    private String documentNote;
+
     @Column(name = "reason", nullable = false, columnDefinition = "text")
     private String reason;
 
@@ -176,6 +184,22 @@ public class LeaveRequest {
 
     public void setHalfDay(Boolean halfDay) {
         this.halfDay = halfDay;
+    }
+
+    public String getHalfDaySession() {
+        return halfDaySession;
+    }
+
+    public void setHalfDaySession(String halfDaySession) {
+        this.halfDaySession = halfDaySession;
+    }
+
+    public String getDocumentNote() {
+        return documentNote;
+    }
+
+    public void setDocumentNote(String documentNote) {
+        this.documentNote = documentNote;
     }
 
     public String getReason() {

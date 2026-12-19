@@ -210,6 +210,7 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
       <ApplyLeaveDialog
         open={effectiveApplyOpen}
         onOpenChange={handleApplyOpenChange}
+        initialTypeId={route.query.type}
         onApplied={() => {
           handleApplyOpenChange(false);
           qc.invalidateQueries({ queryKey: leaveKeys.all });

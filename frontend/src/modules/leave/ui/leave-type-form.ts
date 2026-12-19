@@ -145,6 +145,8 @@ export interface TypeForm {
   encashmentMaxDays: string;
   carryForwardExpiryMonths: string;
   allowNegativeBalance: boolean;
+  // V64: requests longer than N days need a supporting document ("" = no rule).
+  documentRequiredAfterDays: string;
 }
 
 export const EMPTY_TYPE_FORM: TypeForm = {
@@ -166,4 +168,5 @@ export const EMPTY_TYPE_FORM: TypeForm = {
   encashmentMaxDays: "",
   carryForwardExpiryMonths: "",
   allowNegativeBalance: false,
+  documentRequiredAfterDays: "",
 };

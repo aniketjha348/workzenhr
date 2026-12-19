@@ -220,14 +220,14 @@ class LeavePolicyV16Test {
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.createLeaveType(employeeCtx(),
                 new CreateLeaveTypeRequest("Casual", null, null, null, null, null, null, null, null, null, null, null,
-                        "{\"bogus\":1}", null, null, null, null, null, null, null, null)));
+                        "{\"bogus\":1}", null, null, null, null, null, null, null, null, null)));
         assertEquals(400, ex.status());
         verify(typeRepository, never()).save(any());
 
         service.createLeaveType(employeeCtx(),
                 new CreateLeaveTypeRequest("Casual", null, null, null, null, null, null, null, null, null, null, null,
                         "{\"departmentIds\":[\"d1\"],\"minTenureMonths\":6}", "INCLUDE_BOTH", 2,
-                        true, new BigDecimal("5"), new BigDecimal("10"), 3, true, false));
+                        true, new BigDecimal("5"), new BigDecimal("10"), 3, true, false, 5));
         ArgumentCaptor<LeaveType> captor = ArgumentCaptor.forClass(LeaveType.class);
         verify(typeRepository).save(captor.capture());
         LeaveType saved = captor.getValue();

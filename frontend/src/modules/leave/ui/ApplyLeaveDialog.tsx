@@ -17,27 +17,35 @@ import { leaveColor } from "./leave-colors";
 import {
   useLeaveBalances,
   useLeaveHolidays,
+  useLeavePreview,
   useLeaveTypes,
   useSubmitLeaveRequest,
   useTenantSettings,
 } from "@/modules/leave/services/leave-queries";
+import type { LeavePreviewInput } from "@/modules/leave/services/leave-api";
 
 export function ApplyLeaveDialog({
   open,
   onOpenChange,
   onApplied,
+  initialTypeId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onApplied: () => void;
+  /** Optional type preselected by the caller (e.g. ESS balance-card Apply). */
+  initialTypeId?: string;
 }) {
   const [typeId, setTypeId] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
-  // V16 half-day: plain boolean on the wire (no AM/PM distinction in the
-  // backend DTO) — a single working day debited 0.5.
+  // V16 half-day: plain boolean on the wire; V64 adds the AM/PM session
+  // (descriptive metadata — a half day debits 0.5 either way).
   const [halfDay, setHalfDay] = useState(false);
+  const [halfDaySession, setHalfDaySession] = useState<"AM" | "PM">("AM");
+  // V64: supporting-document reference, required past the type's threshold.
+  const [documentNote, setDocumentNote] = useState("");
 
   const { data: types, isLoading: typesLoading, isError: typesIsError, error: typesError, refetch: refetchTypes } = useLeaveTypes({ enabled: open });
   // Cached alongside My Leave's balance cards; the server stays authoritative
@@ -50,11 +58,13 @@ export function ApplyLeaveDialog({
   if (seedKey !== seeded) {
     setSeeded(seedKey);
     if (seedKey !== null) {
-      setTypeId("");
+      setTypeId(initialTypeId ?? "");
       setStart("");
       setEnd("");
       setReason("");
       setHalfDay(false);
+      setHalfDaySession("AM");
+      setDocumentNote("");
     }
   }
 
@@ -83,6 +93,24 @@ export function ApplyLeaveDialog({
   // Debited days mirror the server: a half-day on a working day debits 0.5.
   const effectiveDays = halfDay ? (workingDays > 0 ? 0.5 : 0) : workingDays;
 
+  // Eligibility preview: the server mirrors every create gate (balance and
+  // exceed behaviour, blackout, overlap, document rule, holiday/sandwich
+  // context, department staffing) so a rejection is explained before submit.
+  const previewInput: LeavePreviewInput | null =
+    typeId && start && effectiveEnd && start <= effectiveEnd
+      ? {
+          leaveTypeId: typeId,
+          startDate: start,
+          endDate: effectiveEnd,
+          ...(halfDay ? { halfDay: true, halfDaySession } : {}),
+          ...(documentNote.trim() ? { documentNote: documentNote.trim() } : {}),
+        }
+      : null;
+  const { data: preview } = useLeavePreview(previewInput, { enabled: open });
+  const blockingReasons = preview?.blockingReasons ?? [];
+  const blocked = blockingReasons.length > 0;
+  const documentMissing = !!preview?.documentRequired && documentNote.trim().length === 0;
+
   const mutation = useSubmitLeaveRequest({ onSuccess: onApplied });
 
   const typeRows = types?.rows ?? [];
@@ -91,7 +119,9 @@ export function ApplyLeaveDialog({
   const selectedBalance = balanceRows.find((b) => b.leaveTypeId === typeId) ?? null;
   const overBalance =
     !!selectedBalance && effectiveDays > 0 && effectiveDays > Number(selectedBalance.available);
-  const valid = !!typeId && !!start && !!effectiveEnd && start <= effectiveEnd && reason.trim().length >= 3 && effectiveDays > 0;
+  const valid =
+    !!typeId && !!start && !!effectiveEnd && start <= effectiveEnd
+    && reason.trim().length >= 3 && effectiveDays > 0 && !blocked && !documentMissing;
 
   function submit() {
     if (!valid || mutation.isPending) return;
@@ -101,7 +131,8 @@ export function ApplyLeaveDialog({
         startDate: start,
         endDate: effectiveEnd,
         reason: reason.trim(),
-        ...(halfDay ? { halfDay: true } : {}),
+        ...(halfDay ? { halfDay: true, halfDaySession } : {}),
+        ...(documentNote.trim() ? { documentNote: documentNote.trim() } : {}),
       },
       daysLabel: leaveDaysLabel(effectiveDays),
     });
@@ -211,16 +242,104 @@ export function ApplyLeaveDialog({
             Half day
             <span className="text-xs text-muted-foreground">(single working day, debits ½ day)</span>
           </label>
+          {halfDay && (
+            <div className="flex items-center gap-2">
+              <Label htmlFor="leave-half-session" className="text-sm">Session</Label>
+              <Select value={halfDaySession} onValueChange={(v) => setHalfDaySession(v as "AM" | "PM")}>
+                <SelectTrigger id="leave-half-session" className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="AM">Morning (AM)</SelectItem>
+                  <SelectItem value="PM">Afternoon (PM)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           {start && effectiveEnd && (
             <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
               <span className="font-semibold tabular-nums">{formatLeaveDays(effectiveDays)}</span>{" "}
-              {halfDay ? "working day (half-day leave)" : `working day${workingDays === 1 ? "" : "s"}`} (excluding weekly offs &amp; holidays)
+              {halfDay ? "working day (half-day leave)" : `working day${workingDays === 1 ? "" : "s"}`} counted
+              (weekly offs excluded; holidays follow the type&apos;s sandwich rule)
               {start <= effectiveEnd && effectiveDays === 0 && (
                 <span className="text-muted-foreground">
                   {halfDay ? " — pick a working day." : " — pick a range with working days."}
                 </span>
               )}
             </p>
+          )}
+          {preview && (
+            <div className="space-y-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+              <p className="font-medium text-foreground">What will happen</p>
+              {preview.segments.map((s) => (
+                <p key={s.year} className="text-muted-foreground">
+                  <span className="font-medium text-foreground">{s.year}</span>:{" "}
+                  <span className="tabular-nums">{formatLeaveDays(s.available)} available</span>{" "}
+                  of {formatLeaveDays(Number(s.entitled) + Number(s.carriedForward))} entitled ·{" "}
+                  {formatLeaveDays(s.used)} used · {formatLeaveDays(s.pending)} pending →{" "}
+                  <span
+                    className={
+                      Number(s.remainingAfter) < 0
+                        ? "font-medium text-warning-foreground dark:text-warning"
+                        : "font-medium text-foreground"
+                    }
+                  >
+                    {formatLeaveDays(s.remainingAfter)} left after this request
+                  </span>
+                </p>
+              ))}
+              {(preview.weeklyOffDaysInRange > 0 || preview.holidayDatesInRange.length > 0) && (
+                <p className="text-muted-foreground">
+                  {preview.weeklyOffDaysInRange > 0 && (
+                    <>
+                      {preview.weeklyOffDaysInRange} weekly-off day
+                      {preview.weeklyOffDaysInRange === 1 ? "" : "s"}
+                    </>
+                  )}
+                  {preview.weeklyOffDaysInRange > 0 && preview.holidayDatesInRange.length > 0 && " and "}
+                  {preview.holidayDatesInRange.length > 0 && (
+                    <>
+                      {preview.holidayDatesInRange.length} holiday
+                      {preview.holidayDatesInRange.length === 1 ? "" : "s"} (
+                      {preview.holidayDatesInRange.join(", ")})
+                    </>
+                  )}{" "}
+                  fall inside this range.{" "}
+                  {preview.sandwichPolicy === "NONE"
+                    ? "Weekly offs are excluded; holidays count as leave days unless the type has a sandwich rule."
+                    : `The sandwich rule (${preview.sandwichPolicy.replace(/_/g, " ").toLowerCase()}) decides which of them count.`}
+                </p>
+              )}
+              {preview.staffing.onLeaveCount > 0 && (
+                <p className="text-muted-foreground">
+                  {preview.staffing.onLeaveCount} teammate
+                  {preview.staffing.onLeaveCount === 1 ? "" : "s"} already on leave on these dates
+                  {preview.staffing.names.length > 0 ? `: ${preview.staffing.names.join(", ")}` : ""}.
+                </p>
+              )}
+              {preview.warnings.map((warning) => (
+                <p
+                  key={warning}
+                  className="flex items-start gap-2 text-warning-foreground dark:text-warning"
+                >
+                  <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{warning}</span>
+                </p>
+              ))}
+            </div>
+          )}
+          {blocked && (
+            <div
+              role="alert"
+              className="rounded-md border border-danger/40 bg-danger-subtle px-3 py-2 text-xs text-danger"
+            >
+              <p className="font-medium">This request cannot be submitted as entered:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {blockingReasons.map((blockingReason) => (
+                  <li key={blockingReason}>{blockingReason}</li>
+                ))}
+              </ul>
+            </div>
           )}
           {overBalance && selectedBalance && (
             <p
@@ -233,6 +352,24 @@ export function ApplyLeaveDialog({
                 {leaveDaysLabel(selectedBalance.available)} available. It may be rejected or leave a negative balance.
               </span>
             </p>
+          )}
+          {preview?.documentRequired && (
+            <div className="space-y-1.5">
+              <Label htmlFor="leave-document">Supporting document reference</Label>
+              <Input
+                id="leave-document"
+                value={documentNote}
+                maxLength={500}
+                onChange={(e) => setDocumentNote(e.target.value)}
+                placeholder="e.g. Medical certificate MC-2026-04 (uploaded under Documents)"
+                aria-invalid={documentMissing || undefined}
+                aria-describedby="leave-document-hint"
+              />
+              <p id="leave-document-hint" className="text-xs text-muted-foreground">
+                Requests longer than {preview.documentRequiredAfterDays} days need a supporting document.
+                Upload it under Documents, then reference it here.
+              </p>
+            </div>
           )}
           <div className="space-y-1.5">
             <Label htmlFor="leave-reason">Reason</Label>

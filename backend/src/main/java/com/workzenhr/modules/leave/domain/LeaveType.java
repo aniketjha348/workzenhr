@@ -132,6 +132,14 @@ public class LeaveType {
     @Column(name = "future_accrual_adjust", nullable = false)
     private Boolean futureAccrualAdjust = false;
 
+    /**
+     * V64: requests longer than this many counted days must carry a
+     * supporting-document reference ({@code LeaveRequest.documentNote}).
+     * Null = no document rule.
+     */
+    @Column(name = "document_required_after_days")
+    private Integer documentRequiredAfterDays;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -345,6 +353,14 @@ public class LeaveType {
 
     public void setFutureAccrualAdjust(Boolean futureAccrualAdjust) {
         this.futureAccrualAdjust = futureAccrualAdjust;
+    }
+
+    public Integer getDocumentRequiredAfterDays() {
+        return documentRequiredAfterDays;
+    }
+
+    public void setDocumentRequiredAfterDays(Integer documentRequiredAfterDays) {
+        this.documentRequiredAfterDays = documentRequiredAfterDays;
     }
 
     public Instant getCreatedAt() {

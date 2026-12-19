@@ -97,6 +97,41 @@ final class LeaveRequestValidator {
         }
     }
 
+    /**
+     * V64 half-day session (AM/PM): optional (legacy clients send none), but
+     * when present it must be AM or PM and only on a half-day request.
+     * Returns the normalized session or null.
+     */
+    static String normalizeHalfDaySession(boolean halfDay, String session) {
+        if (session == null || session.isBlank()) {
+            return null;
+        }
+        String normalized = session.trim().toUpperCase();
+        if (!normalized.equals("AM") && !normalized.equals("PM")) {
+            throw new BusinessException("Half-day session must be AM or PM.");
+        }
+        if (!halfDay) {
+            throw new BusinessException("A half-day session (AM/PM) can only be set on a half-day request.");
+        }
+        return normalized;
+    }
+
+    /**
+     * V64 supporting-document rule: when the leave type sets a threshold and
+     * the request is longer than it, a document reference is mandatory.
+     */
+    static void requireDocumentForLongRequest(LeaveType leaveType, BigDecimal totalDays, String documentNote) {
+        Integer threshold = leaveType == null ? null : leaveType.getDocumentRequiredAfterDays();
+        if (threshold == null || totalDays == null
+                || totalDays.compareTo(BigDecimal.valueOf(threshold)) <= 0) {
+            return;
+        }
+        if (documentNote == null || documentNote.isBlank()) {
+            throw new BusinessException(
+                    "A supporting document is required for requests longer than " + threshold + " days.");
+        }
+    }
+
     /** Cross-leave-year gate: spanning requests need the tenant policy to allow them. */
     static void requireCrossYearAllowed(int segmentRangeCount, Boolean allowCrossYearLeave) {
         if (segmentRangeCount > 1 && !Boolean.TRUE.equals(allowCrossYearLeave)) {

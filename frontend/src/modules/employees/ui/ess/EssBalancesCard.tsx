@@ -5,12 +5,14 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Link } from "@/components/layout/router.client";
+import { CalendarPlus } from "lucide-react";
 import { leaveHex } from "@/modules/leave/ui/LeaveTypePill";
 import { cn } from "@/shared/utils/cn";
 import type { LeaveBalanceDTO } from "@/modules/leave/types";
 
 
-export function BalancesCard({ balances, className }: { balances: LeaveBalanceDTO[]; className?: string }) {
+export function BalancesCard({ balances, className, canApply = false }: { balances: LeaveBalanceDTO[]; className?: string; canApply?: boolean }) {
   return (
     <Card className={cn("shadow-xs", className)}>
       <CardHeader className="pb-3">
@@ -27,7 +29,23 @@ export function BalancesCard({ balances, className }: { balances: LeaveBalanceDT
               <div key={b.leaveTypeId}>
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate font-medium">{b.leaveTypeName}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">available {b.available}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                    available {b.available}
+                    {/* Inline apply (#110): the balance card is no longer
+                        read-only - it deep-links into the Leave page with the
+                        type preselected, so the ESS journey needs no re-entry.
+                        Rendered only for callers holding leave:request. */}
+                    {canApply && (
+                      <Link
+                        to={`/app/leave?action=new&type=${encodeURIComponent(b.leaveTypeId)}`}
+                        className="inline-flex items-center gap-0.5 rounded font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        aria-label={`Apply for ${b.leaveTypeName} leave`}
+                      >
+                        <CalendarPlus className="h-3 w-3" aria-hidden="true" />
+                        Apply
+                      </Link>
+                    )}
+                  </span>
                 </div>
                 <div
                   className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-muted"

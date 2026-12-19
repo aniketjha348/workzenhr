@@ -38,7 +38,9 @@ public record CreateLeaveTypeRequest(
         @DecimalMin("0") BigDecimal encashmentMaxDays,
         @Min(0) @Max(120) Integer carryForwardExpiryMonths,
         Boolean allowNegativeBalance,
-        Boolean futureAccrualAdjust) {
+        Boolean futureAccrualAdjust,
+        // V64: document-required-after-N-days rule (null = no rule).
+        @Min(0) @Max(366) Integer documentRequiredAfterDays) {
 
     /** Pre-V16 12-field construction (existing callers/tests): V16 fields default. */
     public CreateLeaveTypeRequest(String name, String code, Integer annualQuota, Boolean isPaid,
@@ -47,6 +49,6 @@ public record CreateLeaveTypeRequest(
                                   String colorKey, String description) {
         this(name, code, annualQuota, isPaid, requiresApproval, carryForward, carryForwardCap,
                 accrualModel, accrualAmount, accrualCeiling, colorKey, description,
-                null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
     }
 }

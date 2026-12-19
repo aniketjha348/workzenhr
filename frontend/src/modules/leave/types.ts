@@ -24,6 +24,9 @@ export interface LeaveTypeDTO {
   encashmentMaxDays?: number | string | null;
   carryForwardExpiryMonths?: number | null;
   allowNegativeBalance?: boolean | null;
+  // V64: requests longer than this many counted days need a supporting
+  // document reference (null = no rule).
+  documentRequiredAfterDays?: number | null;
 }
 
 /**
@@ -79,6 +82,10 @@ export interface LeaveRequestDTO {
   // V16 half-day flag (no AM/PM on the wire): true = single-day request
   // debited 0.5 days. Null on legacy rows.
   halfDay?: boolean | null;
+  // V64 AM/PM session (descriptive; null on legacy/whole-day rows).
+  halfDaySession?: "AM" | "PM" | null;
+  // V64 supporting-document reference (required past the type threshold).
+  documentNote?: string | null;
 }
 
 /** V16 blackout row (backend LeaveBlackoutDTO); null leaveTypeId = all types. */

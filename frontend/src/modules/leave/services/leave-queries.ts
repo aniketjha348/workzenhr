@@ -12,7 +12,7 @@ import { ApiClientError } from "@/shared/middleware/client-api.client";
 import type { LeaveTypeRow } from "@/modules/leave/types";
 import { leaveKeys, leaveSharedKeys } from "./leave-keys";
 import * as leaveApi from "./leave-api";
-import type { LeaveRequestInput, LeaveReviewAction, LeaveTypeWriteBody } from "./leave-api";
+import type { LeavePreviewInput, LeaveRequestInput, LeaveReviewAction, LeaveTypeWriteBody } from "./leave-api";
 
 // ---------- queries ----------
 
@@ -65,6 +65,23 @@ export function useLeaveBlackouts() {
   return useQuery({
     queryKey: leaveKeys.blackouts(),
     queryFn: leaveApi.fetchLeaveBlackouts,
+  });
+}
+
+/**
+ * Read-only eligibility preview for the apply dialog / approval staffing:
+ * every policy rejection reason is computed server-side before submit.
+ * `enabled` is false until the form is complete enough to be meaningful.
+ */
+export function useLeavePreview(input: LeavePreviewInput | null, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: leaveKeys.preview(input),
+    queryFn: () => leaveApi.previewLeaveRequest(input as LeavePreviewInput),
+    enabled: enabled && input !== null,
+    // A preview is cheap and advisory: keep the last answer while the user
+    // edits dates instead of flashing an empty panel.
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 }
 
