@@ -43,6 +43,10 @@ public class AttendanceCorrection {
     @Column(name = "reason", nullable = false)
     private String reason;
 
+    /** Optional http(s) link to supporting evidence (binary upload is deferred). */
+    @Column(name = "evidence_url")
+    private String evidenceUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private CorrectionStatus status = CorrectionStatus.PENDING;
@@ -124,6 +128,14 @@ public class AttendanceCorrection {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public String getEvidenceUrl() {
+        return evidenceUrl;
+    }
+
+    public void setEvidenceUrl(String evidenceUrl) {
+        this.evidenceUrl = evidenceUrl;
     }
 
     public CorrectionStatus getStatus() {

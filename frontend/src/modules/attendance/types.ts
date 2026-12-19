@@ -114,6 +114,8 @@ export interface AttendanceCorrectionDTO {
   pendingApproval?: boolean | null;
   /** Level still owed a decision when the request stayed PENDING. */
   nextLevel?: number | null;
+  /** Optional http(s) evidence link attached to the request. */
+  evidenceUrl?: string | null;
 }
 
 // ---------- List row types (endpoint supersets of the DTOs) ----------

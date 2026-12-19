@@ -213,6 +213,8 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
         if (request.requestedCheckIn() == null && request.requestedCheckOut() == null) {
             throw new BusinessException("At least one of requestedCheckIn or requestedCheckOut is required.");
         }
+        // Pure request validation first: an invalid evidence link never reaches the DB.
+        String evidenceUrl = normalizeEvidenceUrl(request.evidenceUrl());
 
         // Only the caller's OWN record — tenant- and employee-scoped.
         AttendanceRecord record = attendanceRecordRepository
@@ -221,13 +223,101 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
 
         Shift shift = AttendanceShiftCalculator.resolveShift(shiftRepository, tenantId);
         LocalDateTime now = LocalDateTime.now(clock);
+        EffectivePair pair = validateEffectivePair(record, request.requestedCheckIn(), request.requestedCheckOut(), shift, now);
         LocalDateTime requestedIn = request.requestedCheckIn();
         LocalDateTime requestedOutRaw = request.requestedCheckOut();
+        LocalDateTime effectiveOut = pair.checkOut();
+
+        boolean pendingExists = correctionRepository
+                .findFirstByTenantIdAndAttendanceIdAndStatus(tenantId, record.getId(), CorrectionStatus.PENDING)
+                .isPresent();
+        if (pendingExists) {
+            throw new BusinessException("A correction request for this record is already awaiting review.");
+        }
+
+        int claimed = attendanceRecordRepository.claimCorrectionPending(
+                record.getId(), tenantId, CorrectionStatus.PENDING, CorrectionStatus.PENDING, now);
+        if (claimed != 1) {
+            throw new BusinessException("A correction request for this record is already awaiting review.");
+        }
+
+        AttendanceCorrection correction = new AttendanceCorrection(tenantId, record.getId(), employeeId, request.reason());
+        correction.setRequestedCheckIn(requestedIn);
+        // Store the overnight-normalized check-out (next day for night shifts), as in TS.
+        correction.setRequestedCheckOut(requestedOutRaw != null ? effectiveOut : null);
+        correction.setEvidenceUrl(evidenceUrl);
+        correction.setStatus(CorrectionStatus.PENDING);
+        correction.setCreatedAt(now);
+        correction = correctionRepository.save(correction);
+        // Workflow producer (Wave U4): clean single hook — the correction
+        // row is persisted above, still inside this transaction, so the
+        // durable queue row commits/rolls back with the create.
+        fireCorrectionRequested(tenantId, correction, record.getDate());
+        // Approval chain (only when the tenant configured one for
+        // ATTENDANCE_CORRECTION): the request is PENDING and the inbox owes a
+        // decision. No workflow = no rows and unchanged behaviour.
+        startApprovalChainIfConfigured(tenantId, correction);
+        AttendanceCorrectionDTO created = AttendanceShiftCalculator.toCorrectionDTO(correction, record.getDate(),
+                null, null, profileName(profile(tenantId, correction.getEmployeeId())));
+        return created;
+    }
+
+    @Override
+    public CorrectionPreviewResponse previewCorrection(
+            CorrectionActorContext context, CorrectionPreviewRequest request) {
+        String tenantId = AttendanceShiftCalculator.requireTenantId(context.tenantId());
+        String employeeId = AttendanceShiftCalculator.requireEmployeeId(context.employeeId());
+        AttendanceRecord record = attendanceRecordRepository
+                .findByIdAndTenantIdAndEmployeeId(request.attendanceId(), tenantId, employeeId)
+                .orElseThrow(() -> new BusinessException("Attendance record not found."));
+
+        Shift shift = AttendanceShiftCalculator.resolveShift(shiftRepository, tenantId);
+        EffectivePair pair = validateEffectivePair(
+                record, request.requestedCheckIn(), request.requestedCheckOut(),
+                shift, LocalDateTime.now(clock));
+        AttendanceShiftCalculator.Facts facts =
+                AttendanceShiftCalculator.attendanceFromShift(shift, pair.checkIn(), pair.checkOut());
+        int expectedMinutes = expectedMinutes(shift);
+        java.math.BigDecimal currentLop = lopDays(record.getStatus());
+        java.math.BigDecimal newLop = lopDays(facts.status());
+        int shortfall = facts.workedMinutes() == null
+                ? 0 : Math.max(0, expectedMinutes - facts.workedMinutes());
+        return new CorrectionPreviewResponse(
+                record.getId(),
+                record.getDate(),
+                record.getStatus() == null ? null : record.getStatus().name(),
+                record.getWorkedMinutes(),
+                facts.status().name(),
+                facts.workedMinutes(),
+                facts.lateMinutes(),
+                facts.overtimeMinutes(),
+                expectedMinutes,
+                currentLop,
+                newLop,
+                newLop.subtract(currentLop),
+                shortfall);
+    }
+
+    /** Effective punch pair after overnight normalization, shared by create and preview. */
+    private record EffectivePair(LocalDateTime checkIn, LocalDateTime checkOut) {
+    }
+
+    /**
+     * Validates the punch pair the correction would leave on the record
+     * (requested values overlaid on the record): no future punches, a
+     * check-in must exist, check-out strictly after check-in after overnight
+     * normalization, and both punches inside date−1d .. date+2d.
+     */
+    private EffectivePair validateEffectivePair(
+            AttendanceRecord record,
+            LocalDateTime requestedIn,
+            LocalDateTime requestedOutRaw,
+            Shift shift,
+            LocalDateTime now) {
         if ((requestedIn != null && requestedIn.isAfter(now))
                 || (requestedOutRaw != null && requestedOutRaw.isAfter(now))) {
             throw new BusinessException("Requested punch times cannot be in the future.");
         }
-
         LocalDateTime effectiveIn = requestedIn != null ? requestedIn : record.getCheckIn();
         if (effectiveIn == null) {
             throw new BusinessException(
@@ -256,38 +346,40 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
                         && (effectiveOut.isBefore(windowStart) || effectiveOut.isAfter(windowEnd)))) {
             throw new BusinessException("The corrected punch times do not belong to this attendance date.");
         }
+        return new EffectivePair(effectiveIn, effectiveOut);
+    }
 
-        boolean pendingExists = correctionRepository
-                .findFirstByTenantIdAndAttendanceIdAndStatus(tenantId, record.getId(), CorrectionStatus.PENDING)
-                .isPresent();
-        if (pendingExists) {
-            throw new BusinessException("A correction request for this record is already awaiting review.");
+    /** HTTP(S)-only evidence link; binary upload is deferred (see docs/modules/attendance.md). */
+    private static String normalizeEvidenceUrl(String evidenceUrl) {
+        if (evidenceUrl == null || evidenceUrl.isBlank()) {
+            return null;
         }
-
-        int claimed = attendanceRecordRepository.claimCorrectionPending(
-                record.getId(), tenantId, CorrectionStatus.PENDING, CorrectionStatus.PENDING, now);
-        if (claimed != 1) {
-            throw new BusinessException("A correction request for this record is already awaiting review.");
+        String trimmed = evidenceUrl.trim();
+        if (trimmed.length() > 500 || !trimmed.matches("^https?://\\S+$")) {
+            throw new BusinessException("Evidence must be an http(s) link of at most 500 characters.");
         }
+        return trimmed;
+    }
 
-        AttendanceCorrection correction = new AttendanceCorrection(tenantId, record.getId(), employeeId, request.reason());
-        correction.setRequestedCheckIn(requestedIn);
-        // Store the overnight-normalized check-out (next day for night shifts), as in TS.
-        correction.setRequestedCheckOut(requestedOutRaw != null ? effectiveOut : null);
-        correction.setStatus(CorrectionStatus.PENDING);
-        correction.setCreatedAt(now);
-        correction = correctionRepository.save(correction);
-        // Workflow producer (Wave U4): clean single hook — the correction
-        // row is persisted above, still inside this transaction, so the
-        // durable queue row commits/rolls back with the create.
-        fireCorrectionRequested(tenantId, correction, record.getDate());
-        // Approval chain (only when the tenant configured one for
-        // ATTENDANCE_CORRECTION): the request is PENDING and the inbox owes a
-        // decision. No workflow = no rows and unchanged behaviour.
-        startApprovalChainIfConfigured(tenantId, correction);
-        AttendanceCorrectionDTO created = AttendanceShiftCalculator.toCorrectionDTO(correction, record.getDate(),
-                null, null, profileName(profile(tenantId, correction.getEmployeeId())));
-        return created;
+    /** Expected shift minutes: explicit management value, else scheduled length minus break. */
+    private static int expectedMinutes(Shift shift) {
+        if (shift.getExpectedHoursMinutes() != null) {
+            return shift.getExpectedHoursMinutes();
+        }
+        int breakMinutes = shift.getBreakMinutes() != null ? shift.getBreakMinutes() : 60;
+        return Math.max(0, AttendanceShiftCalculator.shiftDurationMinutes(shift) - breakMinutes);
+    }
+
+    /** Same LOP mapping as the payroll LOP port: ABSENT 1.0, HALF_DAY 0.5, else 0. */
+    private static java.math.BigDecimal lopDays(com.workzenhr.modules.attendance.domain.AttendanceStatus status) {
+        if (status == null) {
+            return java.math.BigDecimal.ZERO;
+        }
+        return switch (status) {
+            case ABSENT -> java.math.BigDecimal.ONE;
+            case HALF_DAY -> new java.math.BigDecimal("0.5");
+            default -> java.math.BigDecimal.ZERO;
+        };
     }
 
     @Override

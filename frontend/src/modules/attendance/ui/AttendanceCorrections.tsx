@@ -14,6 +14,7 @@ import type { AttendanceCorrectionDTO } from "@/modules/attendance/types";
 import { attendanceKeys } from "@/modules/attendance/services/att-keys";
 import { reviewCorrection } from "@/modules/attendance/services/att-api";
 import { useCorrections, useReviewCorrection } from "@/modules/attendance/services/att-queries";
+import { isResubmittable, safeEvidenceUrl } from "@/modules/attendance/ui/attendance-insights";
 import { buildQueryString } from "@/shared/utils/use-url-state.client";
 import { navigate, useRoute } from "@/components/layout/router.client";
 import { fmtDate, fmtTime, timeAgo } from "@/shared/utils/format";
@@ -44,13 +45,16 @@ export function CorrectionsTab() {
   const [status, setStatus] = useState("ALL");
   const [page, setPage] = useState(1);
   const [requestOpen, setRequestOpen] = useState(false);
+  // Resubmission: a rejected request re-opens the dialog pre-filled.
+  const [resubmit, setResubmit] = useState<AttendanceCorrectionDTO | null>(null);
   // Deep link from the ESS quick action: ?action=new opens the correction dialog.
   const route = useRoute();
   const actionParam = route.query.action;
-  const effectiveRequestOpen = requestOpen || actionParam === "new";
+  const effectiveRequestOpen = requestOpen || actionParam === "new" || !!resubmit;
   const handleRequestOpenChange = useCallback(
     (next: boolean) => {
       setRequestOpen(next);
+      if (!next) setResubmit(null);
       if (!next && actionParam === "new") {
         navigate(`${route.path}${buildQueryString(route.query, { action: undefined })}`, { replace: true });
       }
@@ -208,6 +212,32 @@ export function CorrectionsTab() {
                   </p>
                 )}
 
+                {c.evidenceUrl && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    <span className="font-medium">Evidence:</span>{" "}
+                    {safeEvidenceUrl(c.evidenceUrl) ? (
+                      <a
+                        href={safeEvidenceUrl(c.evidenceUrl)!}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2 hover:text-foreground"
+                      >
+                        Open attached link
+                      </a>
+                    ) : (
+                      "link is not a valid http(s) URL"
+                    )}
+                  </p>
+                )}
+
+                {isResubmittable(c) && (
+                  <div className="mt-3">
+                    <Button variant="outline" size="sm" onClick={() => setResubmit(c)}>
+                      Request again
+                    </Button>
+                  </div>
+                )}
+
                 {c.status === "PENDING" && canApprove && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Input
@@ -286,7 +316,23 @@ export function CorrectionsTab() {
         </Button>
       </BulkActionBar>
 
-      <CorrectionDialog open={effectiveRequestOpen} onOpenChange={handleRequestOpenChange} record={null} />
+      <CorrectionDialog
+        open={effectiveRequestOpen}
+        onOpenChange={handleRequestOpenChange}
+        record={null}
+        seed={
+          resubmit
+            ? {
+                attendanceId: resubmit.attendanceId,
+                date: resubmit.date,
+                checkIn: resubmit.requestedCheckIn,
+                checkOut: resubmit.requestedCheckOut,
+                reason: resubmit.reason,
+                evidenceUrl: resubmit.evidenceUrl ?? null,
+              }
+            : null
+        }
+      />
     </div>
   );
 }

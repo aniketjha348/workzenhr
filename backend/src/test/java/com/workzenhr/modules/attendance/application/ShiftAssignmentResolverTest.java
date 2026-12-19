@@ -1,6 +1,7 @@
 package com.workzenhr.modules.attendance.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 
@@ -182,5 +183,29 @@ class ShiftAssignmentResolverTest {
         assertThat(fallback.source()).isEqualTo(ShiftAssignmentResolver.SOURCE_FALLBACK_SHIFT);
         assertThat(fallback.shift().getId()).isNull();
         assertThat(fallback.shift().getStartTime()).isEqualTo("09:00");
+    }
+
+    @Test
+    void resolveRangeKeepsAssignmentWhileEffectiveAndFallsBackAfterItEnds() {
+        liveShifts.put("shift-dept", shift("shift-dept"));
+        assignment("a-dept", ShiftAssignmentSourceType.DEPARTMENT, "dept-1", "shift-dept",
+                DATE, DATE.plusDays(2));
+
+        Map<LocalDate, ShiftAssignmentResolver.Resolution> range =
+                resolver.resolveRange(TENANT, fullContext(), DATE, DATE.plusDays(3));
+
+        assertThat(range).hasSize(4);
+        assertThat(range.get(DATE).shift().getId()).isEqualTo("shift-dept");
+        assertThat(range.get(DATE.plusDays(2)).source())
+                .isEqualTo(ShiftAssignmentResolver.SOURCE_DEPARTMENT_ASSIGNMENT);
+        assertThat(range.get(DATE.plusDays(3)).source())
+                .isEqualTo(ShiftAssignmentResolver.SOURCE_FALLBACK_SHIFT);
+    }
+
+    @Test
+    void resolveRangeRejectsInvertedWindow() {
+        assertThatThrownBy(() -> resolver.resolveRange(TENANT, fullContext(), DATE, DATE.minusDays(1)))
+                .isInstanceOf(com.workzenhr.common.BusinessException.class)
+                .hasMessageContaining("must not be after");
     }
 }

@@ -128,6 +128,42 @@ describe("attendance endpoint URL + body contracts", () => {
       { action: "reject", note: "busy" },
     ]);
   });
+
+  test("assignment history forwards the server filters", async () => {
+    const get = spyOnMethod("get", () => Promise.resolve({ rows: [] }));
+    await attApi.fetchShiftAssignments({
+      page: 2,
+      sourceType: "EMPLOYEE",
+      sourceId: "emp-1",
+      shiftId: "s1",
+    });
+    expect(get.mock.calls[0][0]).toBe(
+      "/api/v1/tenant/attendance/shifts/assignments?page=2&pageSize=15&sourceType=EMPLOYEE&sourceId=emp-1&shiftId=s1"
+    );
+  });
+
+  test("roster board, period locks and correction preview target the depth endpoints", async () => {
+    const get = spyOnMethod("get", () => Promise.resolve({}));
+    const post = spyOnMethod("post", () => Promise.resolve({}));
+    await attApi.fetchShiftRosterBoard("2026-06-15", "2026-06-21");
+    await attApi.fetchAttendancePeriodLocks("2026-06-01", "2026-06-30");
+    const preview = {
+      attendanceId: "rec-1",
+      requestedCheckIn: "2026-06-15T03:30:00.000Z",
+      requestedCheckOut: "2026-06-15T13:00:00.000Z",
+    };
+    await attApi.previewCorrection(preview);
+    expect(get.mock.calls[0][0]).toBe(
+      "/api/v1/tenant/attendance/shifts/assignments/roster?from=2026-06-15&to=2026-06-21"
+    );
+    expect(get.mock.calls[1][0]).toBe(
+      "/api/v1/tenant/attendance/period-locks?from=2026-06-01&to=2026-06-30"
+    );
+    expect(post.mock.calls[0]).toEqual([
+      "/api/v1/tenant/attendance/corrections/preview",
+      preview,
+    ]);
+  });
 });
 
 describe("biometric endpoint contracts", () => {

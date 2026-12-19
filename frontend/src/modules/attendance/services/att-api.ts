@@ -108,6 +108,91 @@ export interface ShiftAssignmentWriteBody {
   effectiveTo: string | null;
 }
 
+export interface ShiftAssignmentsQuery {
+  page: number;
+  sourceType?: string;
+  sourceId?: string;
+  shiftId?: string;
+}
+
+/** One employee × day cell of the roster board (backend ShiftRosterCellDTO). */
+export interface ShiftRosterBoardCell {
+  date: string;
+  state: "SHIFT" | "WEEKLY_OFF" | "HOLIDAY" | "UNASSIGNED";
+  shiftId: string | null;
+  shiftName: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  overnight: boolean;
+  holidayName: string | null;
+  source: string | null;
+  assignmentId: string | null;
+}
+
+export interface ShiftRosterBoardDay {
+  date: string;
+  dayOfWeek: string;
+  holidayName: string | null;
+  holidayType: string | null;
+}
+
+export interface ShiftRosterBoardEmployee {
+  employeeId: string;
+  name: string;
+  employeeCode: string;
+  departmentName: string | null;
+  days: ShiftRosterBoardCell[];
+}
+
+export interface ShiftRosterBoardResponse {
+  from: string;
+  to: string;
+  timezone: string;
+  today: string;
+  days: ShiftRosterBoardDay[];
+  employees: ShiftRosterBoardEmployee[];
+  /** Full live-employee count; employees is capped at 200. */
+  total: number;
+}
+
+/** Finalized payroll period locking attendance edits (backend AttendancePeriodLockDTO). */
+export interface AttendancePeriodLockDTO {
+  periodMonth: number;
+  periodYear: number;
+  status: string;
+  lockedAt: string | null;
+  payGroupId: string | null;
+}
+
+export interface AttendancePeriodLockResponse {
+  from: string;
+  to: string;
+  locks: AttendancePeriodLockDTO[];
+}
+
+export interface CorrectionPreviewBody {
+  attendanceId: string;
+  requestedCheckIn?: string;
+  requestedCheckOut?: string;
+}
+
+/** Dry-run payroll impact of a correction (backend CorrectionPreviewResponse). */
+export interface CorrectionPreviewResponse {
+  attendanceId: string;
+  date: string;
+  currentStatus: string | null;
+  currentWorkedMinutes: number | null;
+  newStatus: string;
+  newWorkedMinutes: number | null;
+  lateMinutes: number;
+  overtimeMinutes: number;
+  expectedMinutes: number;
+  currentLopDays: number;
+  newLopDays: number;
+  lopDelta: number;
+  shortfallMinutes: number;
+}
+
 export interface ShiftSwapWriteBody {
   targetEmployeeId: string | null;
   requestedShiftId: string | null;
@@ -170,9 +255,39 @@ export function fetchShifts() {
   return api.get<ShiftsResponse>("/api/v1/tenant/attendance/shifts");
 }
 
-export function fetchShiftAssignments(page: number) {
+export function fetchShiftAssignments(q: ShiftAssignmentsQuery) {
+  const params = new URLSearchParams({ page: String(q.page), pageSize: "15" });
+  if (q.sourceType) params.set("sourceType", q.sourceType);
+  if (q.sourceId) params.set("sourceId", q.sourceId);
+  if (q.shiftId) params.set("shiftId", q.shiftId);
   return api.get<ListResponse<EffectiveShiftAssignmentDTO>>(
-    `/api/v1/tenant/attendance/shifts/assignments?page=${page}&pageSize=15`
+    `/api/v1/tenant/attendance/shifts/assignments?${params.toString()}`
+  );
+}
+
+/** Weekly/monthly roster board: employees × days with resolved shifts + overlays. */
+export function fetchShiftRosterBoard(from: string, to: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ from, to });
+  return api.get<ShiftRosterBoardResponse>(
+    `/api/v1/tenant/attendance/shifts/assignments/roster?${params.toString()}`,
+    signal
+  );
+}
+
+/** Finalized payroll periods overlapping [from, to] (period-lock indicator). */
+export function fetchAttendancePeriodLocks(from: string, to: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ from, to });
+  return api.get<AttendancePeriodLockResponse>(
+    `/api/v1/tenant/attendance/period-locks?${params.toString()}`,
+    signal
+  );
+}
+
+/** Dry-run a correction: same validation as submit plus the payroll-impact numbers. */
+export function previewCorrection(body: CorrectionPreviewBody) {
+  return api.post<CorrectionPreviewResponse>(
+    "/api/v1/tenant/attendance/corrections/preview",
+    body
   );
 }
 

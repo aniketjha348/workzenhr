@@ -68,7 +68,10 @@ public class EmployeeRosterPortAdapter implements EmployeeRosterPort {
                     (first + " " + last).trim(),
                     employee.getEmployeeCode(),
                     employee.getDepartmentId() == null ? null : departmentNames.get(employee.getDepartmentId()),
-                    employee.getShiftId()));
+                    employee.getShiftId(),
+                    employee.getDepartmentId(),
+                    employee.getLocationId(),
+                    employee.getDesignationId()));
         }
         return rows;
     }

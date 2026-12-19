@@ -29,6 +29,8 @@ export const attendanceKeys = {
   // Corrections
   corrections: (status: string, page: number) =>
     [...attendanceKeys.all, "corrections", status, page] as const,
+  correctionPreview: (attendanceId: string, checkIn: string, checkOut: string) =>
+    [...attendanceKeys.all, "corrections", "preview", attendanceId, checkIn, checkOut] as const,
 
   // Work from home
   wfhRoot: () => [...attendanceKeys.all, "wfh"] as const,
@@ -40,16 +42,22 @@ export const attendanceKeys = {
   holidaysRoot: () => [...attendanceKeys.all, "holidays"] as const,
   holidays: (year: string) => [...attendanceKeys.all, "holidays", year] as const,
 
+  // Payroll period locks (attendance edits after cut-off)
+  periodLocks: (from: string, to: string) =>
+    [...attendanceKeys.all, "period-locks", from, to] as const,
+
   // Shifts, assignments, swaps
   shifts: () => [...attendanceKeys.all, "shifts"] as const,
   myScheduleRoot: () => [...attendanceKeys.all, "my-schedule"] as const,
   mySchedule: (from: string | null, to: string | null) =>
     [...attendanceKeys.all, "my-schedule", from ?? "today", to ?? "default"] as const,
   shiftAssignmentsRoot: () => [...attendanceKeys.all, "shift-assignments"] as const,
-  shiftAssignments: (page?: number) =>
+  shiftAssignments: (page?: number, filters = "all") =>
     page === undefined
       ? attendanceKeys.shiftAssignmentsRoot()
-      : ([...attendanceKeys.all, "shift-assignments", page] as const),
+      : ([...attendanceKeys.all, "shift-assignments", page, filters] as const),
+  shiftRoster: (from: string, to: string) =>
+    [...attendanceKeys.all, "shift-roster", from, to] as const,
   shiftSwapsRoot: () => [...attendanceKeys.all, "shift-swaps"] as const,
   shiftSwaps: (status: string, page: number) =>
     [...attendanceKeys.all, "shift-swaps", status, page] as const,

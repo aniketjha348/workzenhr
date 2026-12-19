@@ -10,6 +10,8 @@ import com.workzenhr.modules.attendance.application.EmployeeAssignmentContext;
 import com.workzenhr.modules.attendance.application.ShiftActorContext;
 import com.workzenhr.modules.attendance.application.ShiftAssignmentService;
 import com.workzenhr.modules.attendance.application.ShiftResolutionResponse;
+import com.workzenhr.modules.attendance.application.ShiftRosterBoardResponse;
+import com.workzenhr.modules.attendance.application.ShiftRosterBoardService;
 import com.workzenhr.modules.attendance.domain.ShiftAssignmentSourceType;
 import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
@@ -44,11 +46,14 @@ public class ShiftAssignmentController {
     private static final String MANAGE = "attendance:manage_shifts";
 
     private final ShiftAssignmentService shiftAssignmentService;
+    private final ShiftRosterBoardService shiftRosterBoardService;
     private final CurrentUserProvider currentUserProvider;
 
     public ShiftAssignmentController(ShiftAssignmentService shiftAssignmentService,
+                                     ShiftRosterBoardService shiftRosterBoardService,
                                      CurrentUserProvider currentUserProvider) {
         this.shiftAssignmentService = shiftAssignmentService;
+        this.shiftRosterBoardService = shiftRosterBoardService;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -93,6 +98,20 @@ public class ShiftAssignmentController {
                 employeeId, departmentId, teamId, locationId, designationId, legacyShiftId);
         return ApiResponse.ok(new ShiftResolutionResponse(
                 shiftAssignmentService.resolvePreview(context, employee, date)));
+    }
+
+    /**
+     * Weekly/monthly roster board: employees × days with resolved shifts plus
+     * holiday and weekly-off overlays. Same manage_shifts gate as the rest of
+     * this controller; the window defaults to the current week and is capped
+     * at 62 days server-side.
+     */
+    @GetMapping("/roster")
+    public ApiResponse<ShiftRosterBoardResponse> rosterBoard(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        ShiftActorContext context = context(currentUserProvider.requireTenantUser(MANAGE));
+        return ApiResponse.ok(shiftRosterBoardService.rosterBoard(context, from, to));
     }
 
     private static ShiftActorContext context(CurrentUser user) {

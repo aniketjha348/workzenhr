@@ -2,6 +2,8 @@ package com.workzenhr.modules.attendance.api;
 
 import com.workzenhr.common.ApiResponse;
 import com.workzenhr.modules.attendance.application.AttendanceMeQuery;
+import com.workzenhr.modules.attendance.application.AttendancePeriodLockResponse;
+import com.workzenhr.modules.attendance.application.AttendancePeriodLockService;
 import com.workzenhr.modules.attendance.application.AttendanceRecordActorContext;
 import com.workzenhr.modules.attendance.application.AttendanceRecordListQuery;
 import com.workzenhr.modules.attendance.application.AttendanceRecordListResponse;
@@ -35,11 +37,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class AttendanceController {
 
     private final AttendanceRecordService attendanceRecordService;
+    private final AttendancePeriodLockService attendancePeriodLockService;
     private final CurrentUserProvider currentUserProvider;
 
     public AttendanceController(AttendanceRecordService attendanceRecordService,
+                                AttendancePeriodLockService attendancePeriodLockService,
                                 CurrentUserProvider currentUserProvider) {
         this.attendanceRecordService = attendanceRecordService;
+        this.attendancePeriodLockService = attendancePeriodLockService;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -73,6 +78,14 @@ public class AttendanceController {
         AttendanceRecordActorContext context = context(currentUserProvider.requireTenantUser());
         return ApiResponse.ok(attendanceRecordService.getAttendanceSummary(
                 context, new AttendanceSummaryQuery(from, to)));
+    }
+
+    @GetMapping("/period-locks")
+    public ApiResponse<AttendancePeriodLockResponse> getPeriodLocks(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        CurrentUser user = currentUserProvider.requireTenantUser();
+        return ApiResponse.ok(attendancePeriodLockService.periodLocks(user.tenantId(), from, to));
     }
 
     private static AttendanceRecordActorContext context(CurrentUser user) {

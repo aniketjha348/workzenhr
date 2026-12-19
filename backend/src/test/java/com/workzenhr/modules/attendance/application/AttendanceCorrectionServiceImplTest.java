@@ -412,4 +412,88 @@ class AttendanceCorrectionServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("already been reviewed");
     }
+
+    @Test
+    void previewComputesLopDeltaAndWorkedMinutesWithoutWriting() {
+        AttendanceRecord existing = record(LocalDateTime.of(2026, 6, 15, 9, 0), null);
+        existing.setStatus(AttendanceStatus.ABSENT);
+        when(attendanceRecordRepository.findByIdAndTenantIdAndEmployeeId("rec-1", TENANT, EMPLOYEE))
+                .thenReturn(Optional.of(existing));
+
+        CorrectionPreviewResponse preview = service.previewCorrection(
+                employeeCtx(),
+                new CorrectionPreviewRequest(
+                        "rec-1", null, LocalDateTime.of(2026, 6, 15, 18, 30)));
+
+        assertThat(preview.currentStatus()).isEqualTo("ABSENT");
+        assertThat(preview.newStatus()).isEqualTo("PRESENT");
+        // 09:00–18:30 = 570 raw minutes minus 60 break.
+        assertThat(preview.newWorkedMinutes()).isEqualTo(510);
+        assertThat(preview.expectedMinutes()).isEqualTo(480);
+        assertThat(preview.currentLopDays()).isEqualByComparingTo("1.0");
+        assertThat(preview.newLopDays()).isEqualByComparingTo("0");
+        assertThat(preview.lopDelta()).isEqualByComparingTo("-1.0");
+        assertThat(preview.shortfallMinutes()).isZero();
+        verify(correctionRepository, never()).save(any());
+        verify(attendanceRecordRepository, never()).claimCorrectionPending(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void previewRejectsFuturePunchAndCheckOutBeforeCheckIn() {
+        AttendanceRecord existing = record(LocalDateTime.of(2026, 6, 15, 9, 0), null);
+        when(attendanceRecordRepository.findByIdAndTenantIdAndEmployeeId("rec-1", TENANT, EMPLOYEE))
+                .thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> service.previewCorrection(
+                        employeeCtx(),
+                        new CorrectionPreviewRequest(
+                                "rec-1", null, LocalDateTime.of(2026, 6, 17, 10, 0))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("future");
+
+        assertThatThrownBy(() -> service.previewCorrection(
+                        employeeCtx(),
+                        new CorrectionPreviewRequest(
+                                "rec-1", LocalDateTime.of(2026, 6, 15, 18, 0),
+                                LocalDateTime.of(2026, 6, 15, 10, 0))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("must be after the check-in");
+    }
+
+    @Test
+    void createCorrectionStoresEvidenceLink() {
+        AttendanceRecord existing = record(LocalDateTime.of(2026, 6, 15, 9, 30), null);
+        when(attendanceRecordRepository.findByIdAndTenantIdAndEmployeeId("rec-1", TENANT, EMPLOYEE))
+                .thenReturn(Optional.of(existing));
+        when(correctionRepository.findFirstByTenantIdAndAttendanceIdAndStatus(
+                        TENANT, "rec-1", CorrectionStatus.PENDING))
+                .thenReturn(Optional.empty());
+        when(attendanceRecordRepository.claimCorrectionPending(
+                        eq("rec-1"), eq(TENANT), eq(CorrectionStatus.PENDING), any(), any()))
+                .thenReturn(1);
+
+        AttendanceCorrectionDTO dto = service.createCorrection(
+                employeeCtx(),
+                new CorrectionCreateRequest(
+                        "rec-1", null, LocalDateTime.of(2026, 6, 15, 18, 30), "Forgot to punch out",
+                        "https://files.example.com/evidence/rec-1.png"));
+
+        ArgumentCaptor<AttendanceCorrection> saved = ArgumentCaptor.forClass(AttendanceCorrection.class);
+        verify(correctionRepository).save(saved.capture());
+        assertThat(saved.getValue().getEvidenceUrl())
+                .isEqualTo("https://files.example.com/evidence/rec-1.png");
+        assertThat(dto.evidenceUrl()).isEqualTo("https://files.example.com/evidence/rec-1.png");
+    }
+
+    @Test
+    void createCorrectionRejectsNonHttpEvidence() {
+        assertThatThrownBy(() -> service.createCorrection(
+                        employeeCtx(),
+                        new CorrectionCreateRequest(
+                                "rec-1", null, LocalDateTime.of(2026, 6, 15, 18, 30), "Forgot to punch out",
+                                "javascript:alert(1)")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Evidence must be an http(s) link");
+        verify(correctionRepository, never()).save(any());
+    }
 }

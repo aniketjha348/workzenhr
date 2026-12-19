@@ -60,6 +60,7 @@ class EmployeeRosterPortAdapterTest {
         assertEquals("E-101", roster.get(0).employeeCode());
         assertEquals("Engineering", roster.get(0).departmentName());
         assertEquals("shift-1", roster.get(0).shiftId());
+        assertEquals("dept-1", roster.get(0).departmentId());
         assertEquals("Vikram Shah", roster.get(1).name());
         assertEquals(null, roster.get(1).departmentName());
         assertEquals(null, roster.get(1).shiftId());

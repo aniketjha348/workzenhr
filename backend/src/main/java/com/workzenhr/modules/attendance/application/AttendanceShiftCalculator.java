@@ -419,7 +419,8 @@ public final class AttendanceShiftCalculator {
                 correction.getReviewNote(),
                 correction.getCreatedAt(),
                 pendingApproval,
-                nextLevel);
+                nextLevel,
+                correction.getEvidenceUrl());
     }
 
     static ShiftDTO toShiftDTO(Shift shift, Integer assignedCount) {
