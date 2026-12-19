@@ -34,7 +34,7 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, Stri
                         where t.ownerType = 'ANNOUNCEMENT' and t.ownerId = a.id
                           and ((t.targetType = 'DEPARTMENT' and t.targetId = :departmentId)
                             or (t.targetType = 'LOCATION' and t.targetId = :locationId)
-                            or (t.targetType = 'DESIGNATION' and t.targetId = :designationId))))
+                            or (t.targetType = 'DESIGNATION' and t.targetId = :designationId)))))
             order by a.pinned desc, a.publishedAt desc
             """)
     Page<Announcement> findVisibleAnnouncements(@Param("tenantId") String tenantId,
