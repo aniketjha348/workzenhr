@@ -37,6 +37,16 @@ interface PublicPreboardingView {
   status: string | null;
   inviteExpiresAt: string | null;
   submittedAt: string | null;
+  /** HR field-review correction requests — OPEN first (B10 correction loop). */
+  reviews?: PublicPreboardingReview[] | null;
+}
+
+interface PublicPreboardingReview {
+  fieldName: string;
+  /** HR's correction instruction — candidate-facing by design. */
+  comment: string;
+  /** OPEN | RESOLVED */
+  status: string;
 }
 
 interface ApiEnvelope<T> {
@@ -73,6 +83,18 @@ const TEXT_FIELDS: { key: string; label: string; type?: string; autoComplete?: s
   { key: "ifscCode", label: "IFSC code" },
 ];
 
+const FIELD_LABELS: Record<string, string> = {
+  firstName: "First name", lastName: "Last name", email: "Email", phone: "Phone",
+  dateOfBirth: "Date of birth", gender: "Gender", address: "Address", city: "City",
+  state: "State", pincode: "PIN code", emergencyContactName: "Emergency contact name",
+  emergencyContactPhone: "Emergency contact phone", employmentType: "Employment type",
+  joiningDate: "Joining date", salaryMonthly: "Salary (monthly)", departmentId: "Department",
+  designationId: "Designation", managerId: "Manager", locationId: "Work location",
+  bankName: "Bank name", bankAccountNumber: "Bank account number", ifscCode: "IFSC code",
+  pan: "PAN", uan: "UAN", esiNumber: "ESI number", pfNumber: "PF number",
+  bgvStatus: "Background verification",
+};
+
 export default function PublicPreboardingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [token, setToken] = useState("");
@@ -83,6 +105,15 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [hrNote, setHrNote] = useState("");
+  // B10 correction loop: HR-flagged fields surface here; the candidate's
+  // edits + note ride the submit payload as updatedFields/candidateResponse.
+  const openReviews = (view?.reviews ?? []).filter((r) => r.status === "OPEN");
+  const originalValue = (fieldName: string): string => {
+    if (!view) return "";
+    const raw = (view as unknown as Record<string, unknown>)[fieldName];
+    return raw == null ? "" : String(raw);
+  };
 
   useEffect(() => {
     // The token lives in the URL, which only exists in the browser. Reading it
@@ -157,11 +188,19 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
     e.preventDefault();
     setSubmitting(true);
     setError(null);
-    const payload: Record<string, string> = {};
+    const payload: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(values)) {
       const trimmed = value.trim();
       if (trimmed) payload[key] = trimmed;
     }
+    // Name the HR-flagged fields the candidate actually changed so the
+    // backend resolves those OPEN reviews; the note rides along.
+    const correctedFields = openReviews
+      .filter((review) => review.fieldName in values)
+      .filter((review) => (values[review.fieldName] ?? "") !== originalValue(review.fieldName))
+      .map((review) => review.fieldName);
+    if (correctedFields.length > 0) payload.updatedFields = correctedFields;
+    if (hrNote.trim() !== "") payload.candidateResponse = hrNote.trim();
     try {
       const data = await publicFetch<PublicPreboardingView>(
         `/api/v1/public/preboarding/${encodeURIComponent(id)}/submit`,
@@ -172,6 +211,7 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
         }
       );
       applyView(data);
+      setHrNote("");
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.");
@@ -253,6 +293,36 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+            )}
+
+            {openReviews.length > 0 && (
+              <section aria-labelledby="pb-corrections" className="space-y-3 rounded-lg border border-warning/40 bg-warning-subtle p-4">
+                <h2 id="pb-corrections" className="text-sm font-semibold">
+                  HR requested {openReviews.length === 1 ? "a correction" : "corrections"} ({openReviews.length})
+                </h2>
+                <ul className="list-disc space-y-1.5 pl-5 text-sm">
+                  {openReviews.map((review, index) => (
+                    <li key={`${review.fieldName}-${index}`}>
+                      <span className="font-medium">{FIELD_LABELS[review.fieldName] ?? review.fieldName}</span>
+                      {review.comment ? ` — ${review.comment}` : ""}
+                      {!(review.fieldName in values) && (
+                        <span className="text-muted-foreground"> — not editable here, reply to HR</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <Field label="Note for HR (optional)" htmlFor="pb-hr-note">
+                  <textarea
+                    id="pb-hr-note"
+                    rows={2}
+                    disabled={closed}
+                    value={hrNote}
+                    onChange={(e) => setHrNote(e.target.value)}
+                    placeholder="Tell HR what you changed, or ask a question…"
+                    className={inputClass}
+                  />
+                </Field>
+              </section>
             )}
 
             <section className="space-y-4">

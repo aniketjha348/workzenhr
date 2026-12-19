@@ -112,7 +112,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
           ) : null,
       },
     ],
-    [retryingId, retryMutate]
+    [retryingId, retryMutate, canOperate]
   );
   const paymentPreviewColumns = useMemo(
     () => paymentColumns.filter((c) => c.key !== "actions"),

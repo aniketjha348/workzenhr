@@ -240,7 +240,7 @@ public class PreboardingServiceImpl implements PreboardingService {
         // Credential verified: every subsequent query/write is RLS-restricted to the record's tenant.
         bindTenantRls(record.getTenantId());
         submitOnRecord(record, record.getTenantId(), viewSupport.withInviteToken(body, rawToken));
-        return viewSupport.toPublicView(record);
+        return viewSupport.toPublicView(record, publicReviews(record));
     }
 
     /**
@@ -255,7 +255,16 @@ public class PreboardingServiceImpl implements PreboardingService {
         PreboardingRecord record = findByIdUnscoped(id);
         viewSupport.verifyRequiredInviteToken(record, rawToken);
         bindTenantRls(record.getTenantId());
-        return viewSupport.toPublicView(record);
+        return viewSupport.toPublicView(record, publicReviews(record));
+    }
+
+    /** Field reviews for the candidate-facing public view (never null). */
+    private List<PreboardingFieldReview> publicReviews(PreboardingRecord record) {
+        if (reviewRepository == null) {
+            return List.of();
+        }
+        return reviewRepository.findByTenantIdAndPreboardingIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                record.getTenantId(), record.getId());
     }
 
     /** Switches the open transaction to the tenant's RLS scope (no-op without a binder in unit tests). */
@@ -289,7 +298,8 @@ public class PreboardingServiceImpl implements PreboardingService {
             String panLast4,
             String status,
             Instant inviteExpiresAt,
-            Instant submittedAt) {
+            Instant submittedAt,
+            List<PublicFieldReviewDto> reviews) {
     }
 
     @Override

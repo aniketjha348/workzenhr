@@ -5,6 +5,8 @@ import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.lifecycle.domain.PreboardingFieldReview;
 import com.workzenhr.modules.lifecycle.domain.PreboardingRecord;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * View/masking decisions for {@link PreboardingServiceImpl} (plain helper,
@@ -51,6 +53,19 @@ final class PreboardingViewSupport {
     }
 
     PreboardingServiceImpl.PublicPreboardingView toPublicView(PreboardingRecord record) {
+        return toPublicView(record, List.of());
+    }
+
+    PreboardingServiceImpl.PublicPreboardingView toPublicView(PreboardingRecord record, List<PreboardingFieldReview> reviews) {
+        List<PublicFieldReviewDto> reviewDtos = new ArrayList<>();
+        if (reviews != null) {
+            for (PreboardingFieldReview review : reviews) {
+                if (review != null) {
+                    reviewDtos.add(new PublicFieldReviewDto(
+                            review.getFieldName(), review.getComment(), review.getStatus()));
+                }
+            }
+        }
         return new PreboardingServiceImpl.PublicPreboardingView(
                 record.getFirstName(), record.getLastName(), record.getEmail(), record.getPhone(),
                 record.getDateOfBirth(), record.getGender(), record.getAddress(), record.getCity(),
@@ -59,7 +74,8 @@ final class PreboardingViewSupport {
                 record.getEmploymentType(), record.getJoiningDate(), record.getSalaryMonthly(),
                 record.getBankName(), record.getBankAccountLast4(), record.getIfscCode(),
                 record.getPanLast4(),
-                effectiveStatus(record, Instant.now()), record.getInviteExpiresAt(), record.getSubmittedAt());
+                effectiveStatus(record, Instant.now()), record.getInviteExpiresAt(), record.getSubmittedAt(),
+                reviewDtos);
     }
 
     String last4(String value) {
