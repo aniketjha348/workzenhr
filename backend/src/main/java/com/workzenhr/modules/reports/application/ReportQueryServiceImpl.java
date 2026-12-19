@@ -32,10 +32,11 @@ import java.util.Map;
  * while {@code byMonth} counts APPROVED only, and payroll reads APPROVED/PAID
  * runs only.
  *
- * <p>Deferred: the {@code payroll:read_all | employees:read_salary} double gate
- * and {@code reports.exported} audit write live at the route/audit layer that
- * does not exist yet; {@code exportReport} returns CSV text (no attachment
- * framing). Rows are always tenant-scoped from the server-side tenant context.
+ * <p>The payroll double gate and the {@code reports.exported} audit write live
+ * in the controllers ({@code ReportsController} and {@code ReportLibraryController});
+ * {@code exportReport} returns CSV text and the controller adds the
+ * {@code text/csv} attachment framing. Rows are always tenant-scoped from the
+ * server-side tenant context.
  */
 @Service
 @Transactional(readOnly = true)
@@ -55,7 +56,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
     @Override
     public HeadcountReportDto getHeadcountReport(ReportQuery query) {
         String tenantId = ReportTenant.tenantId();
-        List<EmployeeRow> employees = employees(tenantId);
+        List<EmployeeRow> employees = employees(tenantId, query);
         Map<String, String> departments = departments(tenantId);
 
         java.time.LocalDate today = com.workzenhr.platform.tenant.TenantDates.today(tenantId);
@@ -105,7 +106,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
     @Override
     public AttritionReportDto getAttritionReport(ReportQuery query) {
         String tenantId = ReportTenant.tenantId();
-        List<EmployeeRow> employees = employees(tenantId);
+        List<EmployeeRow> employees = employees(tenantId, query);
         Map<String, String> departments = departments(tenantId);
 
         YearMonth now = YearMonth.now(com.workzenhr.platform.tenant.TenantDates.zoneFor(tenantId, null));
@@ -148,17 +149,23 @@ public class ReportQueryServiceImpl implements ReportQueryService {
     public AttendanceReportDto getAttendanceReport(ReportQuery query) {
         String tenantId = ReportTenant.tenantId();
         LocalDate[] window = window(query, tenantId);
-        List<AttendanceRow> rows = jdbc.query("""
+        List<Object> args = new ArrayList<>();
+        args.add(tenantId);
+        args.add(window[0]);
+        args.add(window[1]);
+        String sql = """
                 select a.date, a.status, a.employee_id, a.overtime_minutes, e.first_name, e.last_name
                   from attendance_record a
                   join employee e on e.id = a.employee_id and e.tenant_id = a.tenant_id
                  where a.tenant_id = ? and e.deleted_at is null
-                   and a.date between ? and ?
-                 order by a.date""",
+                   and a.date between ? and ?"""
+                + populationClause("e", query, args)
+                + " order by a.date";
+        List<AttendanceRow> rows = jdbc.query(sql,
                 (rs, i) -> new AttendanceRow(
                         rs.getObject(1, LocalDate.class), rs.getString(2), rs.getString(3),
                         rs.getInt(4), name(rs.getString(5), rs.getString(6))),
-                tenantId, window[0], window[1]);
+                args.toArray());
 
         Map<LocalDate, long[]> perDay = new LinkedHashMap<>();
         Map<String, long[]> perEmployee = new LinkedHashMap<>();
@@ -232,12 +239,19 @@ public class ReportQueryServiceImpl implements ReportQueryService {
                     types.put(rs.getString(1), rs.getString(2));
                 }, tenantId);
 
+        List<Object> leaveArgs = new ArrayList<>();
+        leaveArgs.add(tenantId);
+        leaveArgs.add(year + "%");
+        String population = populationClause("e", query, leaveArgs);
         List<LeaveRow> rows = jdbc.query("""
-                select leave_type_id, days, status, start_date from leave_request
-                 where tenant_id = ? and start_date like ?""",
+                select lr.leave_type_id, lr.days, lr.status, lr.start_date
+                  from leave_request lr
+                  left join employee e on e.id = lr.employee_id and e.tenant_id = lr.tenant_id
+                 where lr.tenant_id = ? and lr.start_date like ?"""
+                        + population,
                 (rs, i) -> new LeaveRow(rs.getString(1), rs.getBigDecimal(2), rs.getString(3),
                         rs.getString(4)),
-                tenantId, year + "%");
+                leaveArgs.toArray());
 
         Map<String, long[]> byType = new LinkedHashMap<>();
         for (LeaveRow row : rows) {
@@ -401,13 +415,43 @@ public class ReportQueryServiceImpl implements ReportQueryService {
 
     // -- helpers -----------------------------------------------------------
 
-    private List<EmployeeRow> employees(String tenantId) {
-        return jdbc.query("""
-                select department_id, joining_date, exit_date from employee
-                 where tenant_id = ? and deleted_at is null""",
+    private List<EmployeeRow> employees(String tenantId, ReportQuery query) {
+        List<Object> args = new ArrayList<>();
+        args.add(tenantId);
+        String sql = """
+                select e.department_id, e.joining_date, e.exit_date from employee e
+                 where e.tenant_id = ? and e.deleted_at is null"""
+                + populationClause("e", query, args);
+        return jdbc.query(sql,
                 (rs, i) -> new EmployeeRow(rs.getString(1), parseDate(rs.getString(2)),
                         parseDate(rs.getString(3))),
-                tenantId);
+                args.toArray());
+    }
+
+    /**
+     * Shared population filters (issue #114): department, office location and
+     * employment type, appended as parameterized predicates on the employee
+     * join. Reports whose catalog entry does not declare {@code population}
+     * simply never pass a query with these set.
+     */
+    private static String populationClause(String alias, ReportQuery query, List<Object> args) {
+        if (query == null) {
+            return "";
+        }
+        StringBuilder sql = new StringBuilder();
+        if (query.departmentId() != null && !query.departmentId().isBlank()) {
+            sql.append(" and ").append(alias).append(".department_id = ?");
+            args.add(query.departmentId().trim());
+        }
+        if (query.locationId() != null && !query.locationId().isBlank()) {
+            sql.append(" and ").append(alias).append(".location_id = ?");
+            args.add(query.locationId().trim());
+        }
+        if (query.employmentType() != null && !query.employmentType().isBlank()) {
+            sql.append(" and ").append(alias).append(".employment_type = ?");
+            args.add(query.employmentType().trim());
+        }
+        return sql.toString();
     }
 
     private Map<String, String> departments(String tenantId) {

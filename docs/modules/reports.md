@@ -1,12 +1,11 @@
 # reports — MODULE.md
 
-Aggregation-only module. There is **no report-owned persisted entity** and no
-repository layer (TS `index.ts` states this by design; `prisma/schema.prisma`
-has no Report model — every model the reports read belongs to another module).
-This Java port therefore ships DTO records + service interfaces + controllers
-only. Implementations come later as `infrastructure` adapters over the owning
-modules' read contracts (TODO contracts below — nothing is imported across
-module boundaries).
+Aggregation-first module: fixed report packs, a custom builder and saved
+reports. The fixed reports own no persisted entity (every model they read
+belongs to another module and is read through a tenant-scoped JDBC
+projection). Issue #114 added the one report-owned table, `saved_report`
+(V67), which stores named builder definitions only — never a copy of the
+underlying HR data.
 
 ## Source files (READ ONLY: `D:\hrms`)
 
@@ -52,7 +51,7 @@ available, keeping fields identical.
 |---|---|---|---|
 | `GET /api/v1/tenant/overview` | `api/overview/route.ts` | `employees:read` (+section gates above) | `OverviewDto` |
 | `GET /api/v1/tenant/reports/{report}` | `api/reports/[report]/route.ts` | `reports:read` (payroll: extra gate) | per-report DTO by key; unknown key → `BusinessException("Unknown report.")` checked first (TS 404 gate order) |
-| `GET /api/v1/tenant/reports/{report}?format=csv[&from&to&year]` | same | same + `reports.exported` audit (TODO) | `ApiResponse<String>` CSV text — TODO: frame as `text/csv` attachment like TS |
+| `GET /api/v1/tenant/reports/{report}?format=csv[&from&to&year&departmentId&locationId&employmentType]` | same | same + `reports.exported` audit (written by the controller) | `text/csv` attachment (see `ReportLibraryController` for builder/saved exports) |
 | `GET /api/v1/tenant/search?q=` | `api/search/route.ts` | per-section (see table above) | `GlobalSearchResultDto` |
 
 Report keys: `headcount`, `attendance`, `leave`, `payroll`, `attrition`,
@@ -80,6 +79,58 @@ activity, who's-out, holiday, recruitment-snapshot projections).
 Cross-cutting impl rules from TS: tenant is session-resolved
 (`ctx.tenant.id`), never client-supplied; tenant timezone drives "today",
 14-day trend, celebrations. No `infrastructure` classes yet — no fake queries.
+
+## Report library, builder and saved reports (issue #114)
+
+The library is catalog-driven: `ReportCatalogServiceImpl` lists the fixed
+reports that really exist, each with the parameters it honours
+(`period`, `year`, `population` = department/location/employment type). The
+frontend renders one shared parameter bar from that declaration, so a report
+never shows a filter its backend ignores. Population filters are applied to
+headcount, attrition, attendance and leave; payroll runs are tenant-wide and
+recruitment rows are candidates, so those declare no population parameter.
+
+The builder is an allowlist, not a SQL surface: `CustomReportServiceImpl`
+owns the entity/field/operator/aggregate vocabulary (EMPLOYEE,
+LEAVE_REQUEST, ATTENDANCE_RECORD, CANDIDATE), builds SQL only from
+server-defined fragments and binds every user value as a JDBC parameter. The
+tenant predicate is always the first argument, from `ReportTenant`.
+Sensitive employee fields (salary, bank, PAN, ...) are deliberately not in
+the allowlist.
+
+| Method & path | Permission | Response |
+|---|---|---|
+| `GET /api/v1/tenant/reports/catalog` | `reports:read` | `ReportCatalogResponse` |
+| `GET /api/v1/tenant/reports/builder/entities` | `reports:read` | `ReportBuilderMetadataResponse` |
+| `POST /api/v1/tenant/reports/builder/run[?format=csv]` | `reports:read` | `CustomReportResultDto`, or `text/csv` attachment + `reports.exported` audit |
+| `GET /api/v1/tenant/reports/saved` | `reports:read` | `SavedReportListResponse` |
+| `POST /api/v1/tenant/reports/saved` | `reports:read` | `SavedReportRowDto` (201) |
+| `PATCH /api/v1/tenant/reports/saved/{id}` | `reports:read` | `SavedReportRowDto` |
+| `DELETE /api/v1/tenant/reports/saved/{id}` | `reports:read` | `SavedReportDeleteResponse` |
+| `POST /api/v1/tenant/reports/saved/{id}/run` | `reports:read` | `CustomReportResultDto` |
+| `GET /api/v1/tenant/reports/saved/{id}/export` | `reports:read` | `text/csv` attachment + `reports.exported` audit |
+
+Saved reports (`saved_report`, V67, RLS by `tenant_id`) store a validated
+definition, a name, role sharing and a pin flag. Visibility is creator,
+shared role or owner; only the creator/owner may edit, delete or pin.
+Sharing is by role code and custom-role users all carry `CUSTOM`, so
+"Custom roles" means any custom role (there is no per-custom-role targeting
+yet).
+
+Privacy and export contract:
+- grouped aggregates with fewer than 5 records are collapsed into one hidden
+  row with a notice (`MIN_COHORT_SIZE`);
+- results are capped at 5000 rows and flagged `truncated`; CSV export refuses
+  a truncated result rather than exporting partial data;
+- exports write `reports.exported` to the settings-owned `tenant_audit_log`
+  (best-effort after a successful export), visible to `audit:read` admins in
+  the reports Export audit tab and in Settings → Audit log.
+
+Honest limits (not faked in the UI): scheduled delivery is **not**
+implemented — there is no scheduler, no email delivery and no persisted
+schedule; the Saved tab's Schedule dialog says so and offers a copyable deep
+link plus pinning instead. PDF/Excel exports are still client-side only for
+the fixed reports; the builder/saved exports are server CSV.
 
 ## Risks (cross-module aggregation = #1 extraction risk)
 

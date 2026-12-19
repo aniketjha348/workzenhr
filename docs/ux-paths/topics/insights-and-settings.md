@@ -18,7 +18,7 @@ Surface: `/app/reports`, `/app/dashboard`, global search, command palette, `/app
 3. Export -> CSV text download of the current view.
 
 ### Edge Cases
-- Export is CSV text only (no XLSX/PDF, no attachment, no export audit row).
+- Export is CSV from the server (attachment framing + `reports.exported` audit row); XLSX/PDF are still client-side/print only.
 - Date range outside data: empty chart, no explicit "no data in range" message.
 
 ---
@@ -39,7 +39,7 @@ Surface: `/app/reports`, `/app/dashboard`, global search, command palette, `/app
 3. Note the formula in the code (no on-screen formula disclosure — spec asks for documented metrics).
 
 ### Edge Cases
-- Small cohorts: no minimum-cohort masking, so a 2-person department's attrition is inferable (spec gap).
+- Small cohorts: grouped custom reports suppress groups under 5 records with a notice; the fixed report charts are not cohort-masked yet.
 
 ---
 
