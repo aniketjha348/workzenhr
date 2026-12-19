@@ -39,7 +39,7 @@ export function ProfileCompletenessCard({
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center justify-between gap-3 text-sm font-medium">
+        <CardTitle as="h3" className="flex items-center justify-between gap-3 text-sm font-medium">
           <span>Profile completeness</span>
           {query.data && (
             <span className="text-sm font-semibold tabular-nums">{query.data.percent}%</span>
@@ -80,7 +80,7 @@ export function ProfileCompletenessCard({
 
             {groups.length === 0 ? (
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
                 All required profile details are complete.
               </p>
             ) : (
