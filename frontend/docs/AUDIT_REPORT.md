@@ -34,7 +34,17 @@ drift and fixing one systemic accessibility defect**, not rebuilding the system.
    that could not export `metadata`, inheriting the site-wide title and leaving
    candidate-PII pages indexable. Fixed with server `layout.tsx` files carrying
    titles plus `noindex, nofollow`.
-4. **Six ad-hoc `text-[10px]`/`text-[11px]` sizes** folded onto the `text-2xs` step.
+4. **All remaining ad-hoc `text-[10px]`/`text-[11px]` sizes** folded onto the `text-2xs` step; zero arbitrary micro-text sizes remain in `src`.
+5. **Conflict between robots.txt and noindex (SEO).** Public noindex routes
+   (`/login`, `/signup`, `/resources` and legacy marketing anchors) were
+   disallowed, which stops Google from reading their `noindex` directive.
+   `robots.ts` now disallows only genuinely private/internal paths, and a test
+   (`tests/seo/robots-policy.test.ts`) locks the policy.
+6. **Tenant subdomain deep-link gap.** `TENANT_SEGMENTS` omitted `feed`,
+   `surveys` and `inbox`, so stripped subdomain refresh URLs could 404. Added,
+   with matching browser tab titles (`Team feed`, `Surveys`, `Inbox`, `Account`).
+7. **Shared landing/guide shell skip link.** `LandingShell` lacked a skip link and
+   `main#main-content`, unlike the home, workspace and platform shells. Added.
 
 **What was checked and found sound** is listed under *Verified, not an issue*.
 
@@ -63,9 +73,12 @@ Status column reflects this branch.
 |---|---|---|---|---|---|---|---|---|
 | A11Y-01 | P1 | Semantics | `src/components/ui/card.tsx:35` | `CardTitle` defaulted to `h3`; 47 top-level cards skips `h1 → h3` | Invalid heading outline for AT users; WCAG 1.3.1/2.4.6 | Default `h2`, explicit `h3` for subsections | M | **Fixed** |
 | SEO-01 | P1 | SEO/privacy | `src/app/contractor/page.tsx:1`, `offers/[id]/page.tsx:1`, `preboarding/[id]/page.tsx:1` | Client pages cannot export `metadata`; inherited site title, indexable with PII | Wrong tab/social titles; candidate PII eligible for indexing | Server `layout.tsx` with title + `robots: noindex` | S | **Fixed** |
+| SEO-02 | P1 | SEO | `src/app/robots.ts:9` vs `src/app/spa/page.tsx:10` | `robots.txt` disallowed public pages that serve the `noindex` SPA shell (`/login`, `/signup`, `/resources`, legacy anchors) | Google cannot read a noindex directive on a blocked URL; URLs can still be indexed | Disallow only `/api/`, `/spa`, `/admin`, `/app`; let public noindex shells be crawled | S | **Fixed** |
+| ROUTE-01 | P1 | Routing/IA | `src/shared/constants/spa-routes.ts:40`, `src/components/layout/router-history.client.ts:23` | `TENANT_SEGMENTS` missed `feed`, `surveys`, `inbox`; tab title map missed the new sections | Direct refresh of stripped tenant URLs could 404; tabs lacked meaningful titles | Add the three segments and `SECTION_TITLES` entries | S | **Fixed** |
 | DS-01 | P2 | Design system | `attendance/ui/ShiftRosterBoard.tsx:64` | Raw `violet-500`/`rose-500` chips with `dark:` twins | Breaks tenant branding + dark-mode token discipline | Map to semantic tone ladder | S | **Fixed** |
 | DS-02 | P2 | Design system | `employees/ui/EmployeeLifecycleStrip.tsx:72`, `ProfileCompletenessCard.tsx:83` | Emerald literals for "done"/"complete" | Same green as `--success`, two sources of truth | Use `success`/`success-subtle` | S | **Fixed** |
-| DS-03 | P2 | Type scale | 6 sites (attendance, communications, payroll) | `text-[10px]` / `text-[11px]` one-offs | Violates the documented scale; drifts silently | `text-2xs` (11 px) | S | **Fixed** |
+| DS-03 | P2 | Type scale | attendance, communications, payroll, MobileTabBar, Integrations | `text-[10px]` / `text-[11px]` one-offs | Violates the documented scale; drifts silently | `text-2xs` (11 px); zero arbitrary micro sizes remain in `src` | S | **Fixed** |
+| A11Y-03 | P2 | Accessibility | `src/modules/marketing/ui/landing/LandingSections.tsx:72` | `LandingShell` had no skip link and `<main>` had no `#main-content` id | Keyboard users had to tab through full header/footer on every landing and guide page | Add first-focusable `Skip to content` link and `main#main-content` | S | **Fixed** |
 | DS-04 | P3 | Type scale | `marketing/ui/sections/*` | Raw `emerald/teal/amber` utilities and design-tool px values in preview mock-ups | Decorative preview must show a *plausible* product; binding it to `--success` would render darker than the real accent | Document as an intentional illustration palette (see DESIGN_SYSTEM §6) | — | Accepted |
 | UX-01 | P2 | Responsive | `leave/ui/LeaveTypeDialog.tsx:286,330,371,402`, `attendance/ui/ShiftDialog.tsx:221`, `ApplyLeaveDialog.tsx:206` | `grid-cols-2/3` without a `sm:` prefix inside dialogs | At 375 px, fields compress to ~95 px each; date/time/number inputs become cramped but remain usable | `grid-cols-1 sm:grid-cols-2/3` | S | Open |
 | UX-02 | P2 | Responsive | `leave/ui/ApplyLeaveDialog.tsx:233` | Start/end date pair rendered side by side on phones | Date inputs are the most space-hungry control in the app | Stack below `sm` | S | Open |
@@ -130,7 +143,7 @@ marketing so product mock-ups read as the real product.
 
 ### Roadmap
 
-1. *(done)* Heading hierarchy, token drift, public-page metadata.
+1. *(done)* Heading hierarchy, token drift, public-page metadata, robots/noindex policy, SPA deep-link allowlist, landing-shell skip link.
 2. Dialog grid responsiveness (UX-01/02) + contractor fallback semantics.
 3. Extract the shared public-surface shell and `publicFetch` (JS-01).
 4. Add the design-token ESLint guard; baseline the exceptions in one file.

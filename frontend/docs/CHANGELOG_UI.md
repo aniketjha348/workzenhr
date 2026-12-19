@@ -65,8 +65,8 @@ twins; status colour has one source (`STATUS_TONES`); micro-text uses the
 documented 11 px step. A 10 px badge gains 1 px — the intended functional floor.
 
 **Deliberately not changed:** marketing section preview colours (illustration
-palette, see DESIGN_SYSTEM §6) and the `text-[10px]` count bubble in
-`MobileTabBar` (a numeral inside a 16 px dot — 11 px would not fit).
+palette, see DESIGN_SYSTEM §6). The `MobileTabBar` count bubble was later moved
+to `text-2xs` in Commit 4 (`leading-none` inside the 16 px dot keeps it fitting).
 
 ---
 
@@ -90,10 +90,32 @@ rather than relying on `robots.txt` discovery.
 
 ---
 
-## Docs added
+## Commit 4 — `fix(seo): align robots policy with noindex and tenant deep links`
 
-- `docs/UI_AUDIT_REPORT.md` — scored audit, findings table, roadmap, assumptions.
+| File | Before | After |
+|---|---|---|
+| `src/app/robots.ts` | Disallowed `/login`, `/signup`, `/features`, `/product`, `/faq`, `/resources`, `/solutions`, hiding their `noindex` shell from crawlers. | Disallows only `/api/`, `/spa`, `/admin`, `/app`; public noindex routes are crawlable so Google can read `noindex`. Same policy is repeated for the AI user-agent groups. |
+| `src/shared/constants/spa-routes.ts` | `TENANT_SEGMENTS` missed `feed`, `surveys`, `inbox`. | Added all three; comment kept in sync with `TenantRoutes`. |
+| `src/components/layout/router-history.client.ts` | `SECTION_TITLES` had no Team feed, Surveys, Inbox, Account. | Added titles (`Team feed`, `Surveys`, `Inbox`, `Account`). |
+| `src/modules/marketing/ui/landing/LandingSections.tsx` | Shared landing/guide shell had no skip link and no `main#main-content`. | Added first-focusable `Skip to content` link and `main#main-content` with `tabIndex={-1}`. |
+| `src/modules/communications/ui/FeedPage.tsx` | `text-[10px]` Today badge. | `text-2xs`. |
+| `src/modules/tenant-workspace/ui/MobileTabBar.tsx` | `text-[10px]` badge count. | `text-2xs` (keeps `leading-none` inside the 16 px dot). |
+| `src/modules/marketing/ui/sections/Integrations.tsx` | `text-[10px]` + raw emerald status pill. | `text-2xs` + `success`/`success-subtle` semantic pill. |
+| `src/components/ui/card.tsx` | Stray extra spacing in `CardContent` `cn(...)`. | Clean `cn("px-5", className)`. |
+| `tests/seo/site-origin.test.ts` | Asserted `/resources` was disallowed. | Asserts private paths are disallowed and public noindex routes (`/login`, `/signup`, `/resources`) are not. |
+| `tests/seo/robots-policy.test.ts` (new) | — | Regression tests for robots policy, `/spa` noindex metadata, and SPA allowlist coverage of every sidebar `/app/*` destination. |
+
+**Verification:** `bunx tsc --noEmit` clean, `npx eslint .` clean, `bun test`
+1275 pass / 1 skip / 0 fail (121 files), `next build` OK and
+`verify-seo-build: OK (https://workzenhr.in, 24 sitemap URLs)`.
+
+---
+
+## Docs
+
+- `docs/AUDIT_REPORT.md` — scored audit, findings table, roadmap, assumptions.
 - `docs/DESIGN_SYSTEM.md` — tokens, component contracts, usage rules, anti-patterns.
+- `docs/CHANGELOG_UI.md` — this file-by-file record.
 
 ---
 
@@ -106,4 +128,14 @@ rather than relying on `robots.txt` discovery.
 | 114 raw `<button>` elements | Most are chips, drag handles and inline text actions where `Button` would add wrong semantics; spot checks found labels and states present. |
 | `publicFetch` / `Field` duplication in public pages | Real cleanup, but touches security-sensitive token handling; left for a dedicated PR (roadmap item 3). |
 | Dialog grid responsiveness | Enumerated in the report and roadmap; each change is local but needs eyeball verification on a device, which this environment cannot provide. |
-| Lighthouse / axe run | Cannot run a browser in this environment; all a11y findings are source-verified and the production build is green. See the verification note in the final summary. |
+| Lighthouse / axe run | Not captured in this environment. The production build passed, but the local server failed on the machine's Node v27 alpha (`headers.hasOwnProperty is not a function` inside Next.js middleware). Re-run on a supported Node 20–24 runtime. |
+
+---
+
+## Final verification summary
+
+- `bunx tsc --noEmit` — passed (exit 0).
+- `npx eslint .` — passed (exit 0).
+- `bun test` — 1275 passed, 1 skipped, 0 failed across 121 files.
+- `NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in NEXT_PUBLIC_SITE_ORIGIN=https://workzenhr.in bun run build` — passed; SEO build verification reported 24 sitemap URLs.
+- Browser, Lighthouse and axe checks — not run because the local Next server could not start under Node v27 alpha; see the table row above.

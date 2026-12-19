@@ -168,8 +168,9 @@ columns, breadcrumbs) · `lg 1024` (sidebar visible) · `xl 1280` · `2xl 1536`.
   opt out with `data-compact`.
 - No heading level skips; one `h1` per page; `CardTitle` defaults to `h2`.
 - Live regions: `role="status"` for async success, `role="alert"` for errors.
-- Skip link to `#main-content` in every shell; route changes move focus to `main`.
+- Skip link to `#main-content` in every shell (home, landing/guide shell, tenant workspace, platform admin); route changes move focus to `main`.
 - Icon-only controls need `aria-label` or `sr-only` text.
+- Public pages that serve the `noindex` SPA shell must stay crawlable in `robots.txt`; only genuinely private/internal paths (`/api/`, `/spa`, `/admin`, `/app`) are disallowed.
 - Tables: `<th scope="col">`, `aria-sort` on sortable headers.
 
 ---
