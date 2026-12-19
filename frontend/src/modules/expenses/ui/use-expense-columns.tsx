@@ -3,7 +3,7 @@
 // Expenses claims tab — memoized table columns. Split from
 // ExpensesPage.tsx (behavior-preserving).
 import { useMemo, type Dispatch, type SetStateAction } from "react";
-import { Banknote, Check, Send, Trash2, X } from "lucide-react";
+import { Banknote, Check, Paperclip, Send, Trash2, X } from "lucide-react";
 import type { ExpenseClaimDTO } from "@/modules/expenses/types";
 import { fmtDate, inr } from "@/shared/utils/format";
 import type { Column } from "@/components/shared/DataTable";
@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { categoryLabel } from "./expenses-constants";
+import { ClaimStageBadge } from "./ClaimTimeline";
 
 // Tier A: the employee column captures nothing from any component.
 const EMPLOYEE_COLUMN: Column<ExpenseClaimDTO> = {
@@ -128,7 +129,10 @@ export function useExpenseColumns({
           header: "Claim",
           render: (c) => (
             <div className="min-w-0 max-w-56">
-              <p className="truncate font-medium">{c.title}</p>
+              <p className="flex items-center gap-1 truncate font-medium">
+                {c.title}
+                {c.hasReceipt && <Paperclip className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Receipt attached" />}
+              </p>
               <p className="text-xs text-muted-foreground">{fmtDate(c.expenseDate)}</p>
             </div>
           ),
@@ -145,7 +149,16 @@ export function useExpenseColumns({
             ),
         },
         { key: "amount", header: "Amount", className: "text-right", render: (c) => <span className="tabular-nums">{inr(c.amount, { decimals: 2 })}</span> },
-        { key: "status", header: "Status", render: (c) => <StatusBadge value={c.status} /> },
+        {
+          key: "status",
+          header: "Status",
+          render: (c) => (
+            <div className="space-y-1">
+              <StatusBadge value={c.status} />
+              <ClaimStageBadge claim={c} />
+            </div>
+          ),
+        },
         {
           key: "reviewNote",
           header: "Reviewer note",

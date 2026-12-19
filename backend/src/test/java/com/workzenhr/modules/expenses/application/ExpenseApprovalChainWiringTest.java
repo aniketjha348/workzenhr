@@ -59,6 +59,7 @@ class ExpenseApprovalChainWiringTest {
         });
         when(repository.transitionStatus(anyString(), anyString(), anyString(), anyString(),
                 any(), any(), any(), any())).thenReturn(1);
+        when(repository.markSubmitted(anyString(), anyString(), any(Instant.class))).thenReturn(1);
     }
 
     private static ExpenseActorContext employeeCtx() {

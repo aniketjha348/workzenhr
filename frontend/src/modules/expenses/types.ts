@@ -23,6 +23,37 @@ export interface ExpenseClaimDTO {
   pendingApproval?: boolean | null;
   /** Level still owed a decision when the claim stayed SUBMITTED. */
   nextLevel?: number | null;
+  /** First entry into the workflow (issue #115 timeline). */
+  submittedAt?: string | null;
+  /** True when a receipt file is stored (receiptName alone may be typed text). */
+  hasReceipt?: boolean;
+  /** Sniffed media type of the stored receipt (PDF/PNG/JPEG/WebP). */
+  receiptMime?: string | null;
+  receiptSize?: number | null;
+  /** Finance hand-off: the payout rides the payroll run for payrollMonth (YYYY-MM). */
+  includeInPayroll?: boolean;
+  payrollMonth?: string | null;
+}
+
+/** Per-category reimbursement policy (tenant-wide; grade scoping not modelled yet). */
+export interface ExpensePolicyDTO {
+  category: string;
+  monthlyLimit: number | null;
+  annualLimit: number | null;
+  receiptRequired: boolean;
+  /** False when the category has no stored row (limits unset, receipt optional). */
+  configured: boolean;
+}
+
+/** Entry-time policy facts for a prospective claim. */
+export interface ExpensePolicyCheckDTO {
+  category: string;
+  amount: number;
+  monthlyLimit: number | null;
+  monthlySpent: number;
+  annualLimit: number | null;
+  annualSpent: number;
+  receiptRequired: boolean;
 }
 
 export interface ExpenseStats {

@@ -45,6 +45,53 @@ public interface ExpenseClaimRepository extends JpaRepository<ExpenseClaim, Stri
     Page<ExpenseClaim> findByTenantIdAndStatusNotAndDeletedAtIsNull(
             String tenantId, String status, Pageable pageable);
 
+    /** Approve-only queue narrowed to one employee (same DRAFT exclusion). */
+    Page<ExpenseClaim> findByTenantIdAndEmployeeIdAndStatusNotAndDeletedAtIsNull(
+            String tenantId, String employeeId, String status, Pageable pageable);
+
+    /**
+     * Committed spend for one employee/category in a period (month or year
+     * prefix of the stored {@code YYYY-MM-DD} expense date). Only claims that
+     * entered the workflow count: DRAFT and REJECTED rows never consume a
+     * policy limit.
+     */
+    @Query("select coalesce(sum(e.amount), 0) from ExpenseClaim e "
+            + "where e.tenantId = :tenantId and e.employeeId = :employeeId "
+            + "and e.category = :category and e.status in :statuses "
+            + "and e.deletedAt is null and e.expenseDate like :prefix")
+    BigDecimal sumCommittedAmountForPeriod(
+            @Param("tenantId") String tenantId,
+            @Param("employeeId") String employeeId,
+            @Param("category") String category,
+            @Param("statuses") Collection<String> statuses,
+            @Param("prefix") String prefix);
+
+    /** Records the first entry into the workflow (guarded on the SUBMITTED status). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update ExpenseClaim e set e.submittedAt = :submittedAt "
+            + "where e.id = :id and e.tenantId = :tenantId "
+            + "and e.deletedAt is null and e.status = 'SUBMITTED'")
+    int markSubmitted(
+            @Param("id") String id,
+            @Param("tenantId") String tenantId,
+            @Param("submittedAt") Instant submittedAt);
+
+    /**
+     * Finance hand-off recorded after the reimbursement transition: whether
+     * the payout rides the payroll run and for which month. Guarded on the
+     * REIMBURSED status so a concurrent change rolls the whole action back.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update ExpenseClaim e set e.includeInPayroll = :includeInPayroll, "
+            + "e.payrollMonth = :payrollMonth "
+            + "where e.id = :id and e.tenantId = :tenantId "
+            + "and e.deletedAt is null and e.status = 'REIMBURSED'")
+    int updatePayrollInclusion(
+            @Param("id") String id,
+            @Param("tenantId") String tenantId,
+            @Param("includeInPayroll") boolean includeInPayroll,
+            @Param("payrollMonth") String payrollMonth);
+
     long countByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNull(
             String tenantId, String employeeId, String status);
 

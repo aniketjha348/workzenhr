@@ -49,6 +49,10 @@ public class ExpenseClaim {
 
     public static final String CATEGORY_OTHER = "OTHER";
 
+    /** Canonical category order shared by validation, policies and the UI. */
+    public static final java.util.List<String> CATEGORIES = java.util.List.of(
+            "TRAVEL", "LOCAL_TRAVEL", "FOOD", "STATIONERY", "TRAINING", "TEAM", "OTHER");
+
     /** Prisma id is {@code String @id @default(cuid())}. */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -81,8 +85,31 @@ public class ExpenseClaim {
     @Column(name = "receipt_name", length = 200)
     private String receiptName;
 
+    /** Object-storage key of the uploaded receipt (null when only a name was typed). */
+    @Column(name = "receipt_key", length = 512)
+    private String receiptKey;
+
+    /** Sniffed media type of the stored receipt (never the client-claimed one). */
+    @Column(name = "receipt_mime", length = 128)
+    private String receiptMime;
+
+    @Column(name = "receipt_size")
+    private Long receiptSize;
+
     @Column(name = "status", nullable = false)
     private String status = STATUS_DRAFT;
+
+    /** First time the claim entered the workflow (submit / create-as-submitted). */
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    /** Finance hand-off: reimburse through the payroll run instead of a direct payout. */
+    @Column(name = "include_in_payroll", nullable = false)
+    private boolean includeInPayroll;
+
+    /** Payroll month ({@code YYYY-MM}) the reimbursement belongs to, when payroll-included. */
+    @Column(name = "payroll_month", length = 7)
+    private String payrollMonth;
 
     @Column(name = "approver_email")
     private String approverEmail;
@@ -192,6 +219,54 @@ public class ExpenseClaim {
 
     public void setReceiptName(String receiptName) {
         this.receiptName = receiptName;
+    }
+
+    public String getReceiptKey() {
+        return receiptKey;
+    }
+
+    public void setReceiptKey(String receiptKey) {
+        this.receiptKey = receiptKey;
+    }
+
+    public String getReceiptMime() {
+        return receiptMime;
+    }
+
+    public void setReceiptMime(String receiptMime) {
+        this.receiptMime = receiptMime;
+    }
+
+    public Long getReceiptSize() {
+        return receiptSize;
+    }
+
+    public void setReceiptSize(Long receiptSize) {
+        this.receiptSize = receiptSize;
+    }
+
+    public Instant getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(Instant submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public boolean isIncludeInPayroll() {
+        return includeInPayroll;
+    }
+
+    public void setIncludeInPayroll(boolean includeInPayroll) {
+        this.includeInPayroll = includeInPayroll;
+    }
+
+    public String getPayrollMonth() {
+        return payrollMonth;
+    }
+
+    public void setPayrollMonth(String payrollMonth) {
+        this.payrollMonth = payrollMonth;
     }
 
     public String getStatus() {

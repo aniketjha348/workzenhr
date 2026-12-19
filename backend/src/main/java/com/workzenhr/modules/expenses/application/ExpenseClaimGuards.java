@@ -25,8 +25,7 @@ import java.util.Set;
  */
 final class ExpenseClaimGuards {
 
-    private static final Set<String> CATEGORIES = Set.of(
-            "TRAVEL", "LOCAL_TRAVEL", "FOOD", "STATIONERY", "TRAINING", "TEAM", "OTHER");
+    private static final Set<String> CATEGORIES = Set.copyOf(ExpenseClaim.CATEGORIES);
 
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000");
     private static final DateTimeFormatter DATE_FORMAT =
@@ -203,6 +202,16 @@ final class ExpenseClaimGuards {
                 ctx.actorEmail(),
                 body.reviewNote() == null ? null : body.reviewNote().trim(),
                 Instant.now(), claim.getReimbursedAt());
+    }
+
+    /** Finance hand-off month: required when the claim is included in payroll. */
+    static String requirePayrollMonth(String value) {
+        String month = blankToNull(value);
+        if (month == null || !month.matches("^\\d{4}-(0[1-9]|1[0-2])$")) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "A payroll month (YYYY-MM) is required when including the claim in payroll.");
+        }
+        return month;
     }
 
     /** Delete guards: owner-only, draft-only (the guarded write re-checks). */

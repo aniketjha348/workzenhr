@@ -62,13 +62,14 @@ public class ExpenseClaimController {
     public ApiResponse<ExpenseClaimListResponse> listExpenseClaims(
             @RequestParam(required = false) String scope,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String employeeId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer pageSize) {
         ExpenseActorContext ctx = context(
                 currentUserProvider.requireTenantUser(),
                 "expenses:request", "expenses:read_all", "expenses:approve");
         return ApiResponse.ok(expenseClaimService.listExpenseClaims(
-                ctx, new ExpenseListQuery(scope, status, page, pageSize)));
+                ctx, new ExpenseListQuery(scope, status, employeeId, page, pageSize)));
     }
 
     /** POST /api/v1/tenant/expenses — create a claim ({@code submit=false} keeps a draft). */
@@ -108,7 +109,7 @@ public class ExpenseClaimController {
         return ApiResponse.ok(new DeleteExpenseClaimResponse(true));
     }
 
-    private static ExpenseActorContext context(CurrentUser user, String... anyOfPermissions) {
+    static ExpenseActorContext context(CurrentUser user, String... anyOfPermissions) {
         if (anyOfPermissions.length > 0 && !holdsAny(user, anyOfPermissions)) {
             throw new BusinessException(
                     ErrorCodes.FORBIDDEN, 403, "You do not have permission to perform this action.");
@@ -116,7 +117,7 @@ public class ExpenseClaimController {
         return context(user);
     }
 
-    private static ExpenseActorContext context(CurrentUser user) {
+    static ExpenseActorContext context(CurrentUser user) {
         return new ExpenseActorContext(
                 user.tenantId(),
                 user.email(),

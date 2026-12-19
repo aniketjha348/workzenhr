@@ -24,6 +24,8 @@ Read from `D:\hrms` (read-only):
 | `src/modules/expenses/api/expenses/[id]/route.ts` | `GET`/`PATCH`/`DELETE` handlers |
 | `src/app/api/v1/tenant/expenses/route.ts`, `.../expenses/[id]/route.ts` | thin stubs re-exporting the module routes above |
 | `src/modules/expenses/ui/*` (`ExpensesPage.tsx`, `use-claims-tab.ts`, `expenses-constants.ts`, `NewClaimDialog.tsx`, `ClaimDetailDialog.tsx`, `ClaimsTab.tsx`, `use-expense-columns.tsx`) | UI call sites; confirm the wire contract below |
+| `src/modules/expenses/ui/*` (`ExpensePoliciesTab.tsx`, `ClaimTimeline.tsx`, `ReceiptPreview.tsx`, `ReimburseDialog.tsx`) | issue #115 additions: policy admin, status timeline, inline receipt, finance hand-off |
+| `src/modules/expenses/services/*` (`expense-policy.ts`, `expense-timeline.ts`, `receipt.ts` + tests) | issue #115 pure helpers (policy warnings, timeline derivation, receipt preview classification) |
 | `prisma/schema.prisma` (`model ExpenseClaim`, ~line 1418) | the only Prisma model owned by this module |
 
 ## Models → entities
@@ -52,6 +54,20 @@ and `@@index([tenantId, employeeId])`.
 | `createdAt DateTime @default(now())` | `Instant createdAt` | set in `@PrePersist` |
 | `updatedAt DateTime @updatedAt` | `Instant updatedAt` | maintained in `@PrePersist`/`@PreUpdate` |
 | `deletedAt DateTime?` | `Instant deletedAt` | soft delete; all repository queries filter it out |
+| — (V68, issue #115) | `String receiptKey` (`receipt_key`, 512) | object-storage key of the uploaded receipt; `receiptName` stays the display name |
+| — (V68) | `String receiptMime` (`receipt_mime`, 128) | sniffed media type (PDF/PNG/JPEG/WebP), never the client-claimed one |
+| — (V68) | `Long receiptSize` (`receipt_size`) | stored byte size |
+| — (V68) | `Instant submittedAt` (`submitted_at`) | first entry into the workflow (timeline) |
+| — (V68) | `boolean includeInPayroll` (`include_in_payroll`, not null) | finance hand-off flag |
+| — (V68) | `String payrollMonth` (`payroll_month`, 7) | `YYYY-MM` payroll month when included |
+
+A second expenses-owned model arrived with issue #115: `domain/ExpensePolicy.java`
+(`expense_policy`, repository `ExpensePolicyRepository`). One row per
+(tenant, category) with nullable `monthly_limit`/`annual_limit` and a
+`receipt_required` toggle; a missing row means "no limit, receipt optional".
+Policies are tenant-wide: grade/role-scoped limits are **not** modelled because
+the employee grade is only reachable through the employees module's
+designation and no foundation port exposes it.
 
 Repository: `infrastructure/ExpenseClaimRepository.java` (`JpaRepository<ExpenseClaim, String>`)
 ports every TS repository function: tenant-scoped find-by-id (active only), paginated
@@ -72,6 +88,11 @@ Controller: `api/ExpenseClaimController.java`. All responses use
 | `GET /api/v1/tenant/expenses/{id}` | `api/expenses/[id]/route.ts` `GET` | `getExpenseClaim` | path `id` | `ExpenseClaimResponse { claim }` | tenant context only; visibility decided in service (owner / read_all / approver-on-submitted-onwards) | `getExpenseClaim` |
 | `PATCH /api/v1/tenant/expenses/{id}` | `api/expenses/[id]/route.ts` `PATCH` | `applyExpenseClaimAction` | `ExpenseClaimActionRequest` (`action=submit\|approve\|reject\|reimburse`, `reviewNote?`) | `ExpenseClaimResponse { claim }` | `expenses:request` for `submit`, else `expenses:approve`; maintenance gate | `applyExpenseClaimAction` |
 | `DELETE /api/v1/tenant/expenses/{id}` | `api/expenses/[id]/route.ts` `DELETE` | `deleteExpenseClaim` | path `id` | `DeleteExpenseClaimResponse { ok: true }` | `expenses:request`; maintenance gate; service restricts to owner's DRAFTs | `deleteExpenseClaim` |
+| `GET /api/v1/tenant/expenses/policies` | `ExpensePolicyController` | `listPolicies` | — | `ExpensePolicyListResponse { rows }` | any of `expenses:request` / `read_all` / `approve` | `ExpensePolicyServiceImpl` |
+| `GET /api/v1/tenant/expenses/policies/check` | `ExpensePolicyController` | `checkPolicy` | query `category`, `amount` | `ExpensePolicyCheckResponse` (limits, committed spend, receipt rule) | any expense permission | `ExpensePolicyServiceImpl` |
+| `PUT /api/v1/tenant/expenses/policies/{category}` | `ExpensePolicyController` | `upsertPolicy` | `ExpensePolicyUpsertRequest` | `ExpensePolicyDTO` | `expenses:approve` or `settings:manage` | `ExpensePolicyServiceImpl` |
+| `POST /api/v1/tenant/expenses/{id}/receipt` | `ExpenseReceiptController` | `uploadReceipt` (multipart `file`) | ≤5 MB PDF/PNG/JPEG/WebP | `ExpenseClaimResponse { claim }` | `expenses:request`; owner + DRAFT/SUBMITTED/REJECTED in the service | `ExpenseReceiptServiceImpl` |
+| `GET /api/v1/tenant/expenses/{id}/receipt` | `ExpenseReceiptController` | `downloadReceipt` | path `id` | raw bytes, `inline`, `nosniff`, private no-store | claim read rules (owner / read_all / approver) | `ExpenseReceiptServiceImpl` |
 
 UI call sites confirming the contract: list + stats are both `GET` on this endpoint
 (`use-claims-tab.ts` issues a `pageSize=1` GET just for `stats`); create is `POST` with
@@ -110,6 +131,51 @@ Behavior the future implementation must preserve (from the TS services):
   submit must not lose the claim); tenant audit `expenses.deleted`.
 - **DTO mapping**: `employeeName` = `"first last".trim()`, `employeeCode` from the employee
   row (TS `toExpenseClaimDTO`); amounts are numbers in TS, `BigDecimal` here.
+
+## Issue #115 -- expense depth (implemented vs deferred)
+
+Implemented (backend + frontend, migration `V68__expense_policy_receipts_payroll.sql`; renumbered from V64 so it lands after the merged leave/performance/QA migrations):
+
+- **Claim wizard** (`NewClaimDialog`): details → receipt → review. The category
+  policy is queried inline (`GET /expenses/policies/check`) and over-limit
+  amounts render a warning, never a block -- matching acceptance criterion 1
+  ("warned at entry, not rejected at approval").
+- **Policy admin** (`ExpensePoliciesTab`, approver-only tab): per-category
+  monthly/annual limits + receipt-mandatory toggle, upserted through
+  `PUT /expenses/policies/{category}`.
+- **Receipt capture + inline preview**: uploads go through the foundation
+  `ObjectStoragePort` (driven by the documents module) with magic-byte
+  sniffing; approvers/finance read the bytes inline (`GET .../receipt`) in the
+  claim detail and review dialogs.
+- **Approval stage**: `ApprovalProgress` (the existing approvals chain view)
+  is shown on the claim card next to the claim timeline.
+- **Status timeline** (`ClaimTimeline`): submitted → approved → finance → paid,
+  derived purely from the claim row (`submittedAt`, `decidedAt`,
+  `reimbursedAt`, payroll fields); the approvals levels stay in
+  `ApprovalProgress`.
+- **Finance hand-off** (`ReimburseDialog`): marking a claim reimbursed can set
+  `includeInPayroll` + a `YYYY-MM` payroll month, stored on the claim.
+- **Bulk actions + filter chips** for approvers: row selection on SUBMITTED
+  claims with bulk approve/reject (client-side fan-out over the existing PATCH,
+  so each claim's chain and self-approval guard still apply) and status/
+  category/employee filter chips (employee filter is server-side).
+- **Tests**: `ExpensePolicyServiceImplTest`, `ExpenseReceiptServiceImplTest`,
+  `ExpenseReceiptsTest`, extra `ExpenseClaimServiceImplTest` cases, and the
+  frontend `expense-policy` / `expense-timeline` / `receipt` suites.
+
+Deferred deliberately (documented, not faked):
+
+- **Grade/role-scoped policy limits.** Policies are tenant-wide per category;
+  the employee grade is not exposed by any foundation port yet.
+- **A separate FINANCE_REVIEW status.** Finance review is the existing
+  `reimburse` action (gated by `expenses:approve`) carrying the payroll
+  hand-off; the status machine stays
+  `DRAFT → SUBMITTED → APPROVED/REJECTED → REIMBURSED`.
+- **Payroll run consumption of the inclusion flag.** The flag and month are
+  stored and shown, but the payroll engine does not read them yet -- the issue
+  itself scopes this to "once payroll inclusion backend lands".
+- **Server-side over-limit enforcement.** Intentionally absent: limits warn.
+- **A bulk API endpoint.** Bulk is a UI fan-out over per-claim PATCHes.
 
 ## Cross-module TODOs
 

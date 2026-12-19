@@ -1,10 +1,16 @@
 "use client";
 
-// Expenses page — expense claims & reimbursements. Anyone holding
+// Expenses page -- expense claims & reimbursements. Anyone holding
 // expenses:request can file claims ("My claims"); expenses:read_all holders
 // additionally see every claim in the workspace ("All claims") and, with
 // expenses:approve, move them through the workflow:
-// DRAFT → SUBMITTED → APPROVED / REJECTED → REIMBURSED.
+// DRAFT -> SUBMITTED -> APPROVED / REJECTED -> REIMBURSED.
+// expenses:approve also unlocks the policy tab (per-category limits and the
+// receipt-mandatory toggle).
+//
+// Issue #115: filing is a wizard (details -> receipt -> review) and the
+// create mutation is orchestrated as draft -> receipt upload -> submit, so a
+// mandatory receipt can be attached before the submit gate runs.
 
 import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -19,22 +25,26 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ExpenseClaimDTO } from "@/modules/expenses/types";
 import { EXPENSES_URL } from "./expenses-constants";
 import { ClaimsTab } from "./ClaimsTab";
+import { ExpensePoliciesTab } from "./ExpensePoliciesTab";
 import { NewClaimDialog, type ClaimForm } from "./NewClaimDialog";
 
 export default function ExpensesPage() {
   const permissions = usePermissions();
   const canRequest = hasPerm(permissions, "expenses:request");
   const readAll = hasPerm(permissions, "expenses:read_all");
-  // Approvers without read_all (DEPT_MANAGER) still need the queue tab —
+  // Approvers without read_all (DEPT_MANAGER) still need the queue tab --
   // the API scopes them to submitted-onwards claims only.
   const canApprove = hasPerm(permissions, "expenses:approve");
 
   // URL-backed tab (URL Batch 2): ?scope=all is stripped back to the
   // perm-aware default (mine when the user can request, else all). A seeded
   // scope the user cannot see clamps to that default WITHOUT write-back.
+  // ?scope=policies is only honoured for approvers (policy administrators).
   const [scopeParam, setScopeParam] = useUrlString("scope", canRequest ? "mine" : "all");
+  const policiesTab = scopeParam === "policies" && canApprove;
   const scope: "mine" | "all" =
     scopeParam === "all" && (readAll || canApprove) ? "all" : canRequest ? "mine" : "all";
 
@@ -55,22 +65,50 @@ export default function ExpensesPage() {
   );
 
   const create = useMutation({
-    mutationFn: (form: ClaimForm) =>
-      api.post(EXPENSES_URL, {
+    mutationFn: async (form: ClaimForm) => {
+      // Always create the draft first: the receipt endpoint is claim-scoped,
+      // and a mandatory receipt must be attached before the submit gate.
+      const created = await api.post<{ claim: ExpenseClaimDTO }>(EXPENSES_URL, {
         title: form.title.trim(),
         category: form.category,
         expenseDate: form.expenseDate,
         amount: Number(form.amount),
         description: form.description.trim() || null,
         receiptName: form.receiptName.trim() || null,
-        submit: form.submit,
-      }),
-    onSuccess: (_d, form) => {
+        submit: false,
+      });
+      const claim = created?.claim ?? (created as unknown as ExpenseClaimDTO);
+      if (form.receiptFile) {
+        try {
+          const fd = new FormData();
+          fd.append("file", form.receiptFile);
+          await api.postForm(`${EXPENSES_URL}/${claim.id}/receipt`, fd);
+        } catch (err) {
+          throw new Error(
+            `Draft saved, but the receipt upload failed: ${err instanceof Error ? err.message : "unknown error"}`
+          );
+        }
+      }
+      if (form.submit) {
+        try {
+          await api.patch(`${EXPENSES_URL}/${claim.id}`, { action: "submit" });
+        } catch (err) {
+          throw new Error(
+            `Draft saved, but submitting failed: ${err instanceof Error ? err.message : "unknown error"}`
+          );
+        }
+      }
+      return claim;
+    },
+    onSuccess: (_claim, form) => {
       toast.success(form.submit ? "Claim submitted for approval." : "Draft claim saved.");
       handleClaimOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["expenses"] });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => {
+      toast.error(err.message);
+      void qc.invalidateQueries({ queryKey: ["expenses"] });
+    },
   });
 
   // The list endpoint requires expenses:request / read_all / approve.
@@ -96,10 +134,11 @@ export default function ExpensesPage() {
           )
         }
       />
-      <Tabs value={scope} onValueChange={(v) => setScopeParam(v)}>
+      <Tabs value={policiesTab ? "policies" : scope} onValueChange={(v) => setScopeParam(v)}>
         <TabsList className="h-auto flex-wrap">
           {canRequest && <TabsTrigger value="mine">My claims</TabsTrigger>}
           {(readAll || canApprove) && <TabsTrigger value="all">All claims</TabsTrigger>}
+          {canApprove && <TabsTrigger value="policies">Policies</TabsTrigger>}
         </TabsList>
         {canRequest && (
           <TabsContent value="mine" className="mt-4">
@@ -111,9 +150,19 @@ export default function ExpensesPage() {
             <ClaimsTab scope="all" />
           </TabsContent>
         )}
+        {canApprove && (
+          <TabsContent value="policies" className="mt-4">
+            <ExpensePoliciesTab />
+          </TabsContent>
+        )}
       </Tabs>
 
-      <NewClaimDialog open={effectiveClaimOpen} onOpenChange={handleClaimOpenChange} loading={create.isPending} onSave={(form) => create.mutate(form)} />
+      <NewClaimDialog
+        open={effectiveClaimOpen}
+        onOpenChange={handleClaimOpenChange}
+        loading={create.isPending}
+        onSave={(form) => create.mutate(form)}
+      />
     </>
   );
 }

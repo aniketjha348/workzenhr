@@ -10,6 +10,11 @@ this file summarizes intent while the releases record exactly what shipped.
   templates, 360 feedback with anonymity thresholds, calibration/9-box with
   forced distribution, hike recommendations routed to Payroll, PIP tracker
   and goal alignment cascade (#113)
+- Expense depth: three-step claim wizard with inline policy warnings, receipt
+  upload with inline preview for approvers/finance, per-category
+  monthly/annual limits and a receipt-mandatory policy admin, claim status
+  timeline, approval-stage display, payroll-inclusion hand-off on
+  reimbursement, and bulk approve/reject with filter chips (#115)
 - First-run setup for new tenants: two-step signup (plan and company profile
   deferred to Billing / Settings), setup checklist extended to the
   shift/holiday calendar and salary structures, a two-step salary revision
