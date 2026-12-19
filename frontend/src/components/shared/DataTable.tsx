@@ -527,6 +527,7 @@ function DataTableInner<T>({
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 {selection && (
                   <TableHead className="w-10 pr-0">
+                    <span className="sr-only">Select</span>
                     <Checkbox
                       checked={allPageSelected}
                       disabled={selectableOnPage.length === 0}
@@ -545,6 +546,7 @@ function DataTableInner<T>({
                         ? "descending"
                         : "none"
                     : col.ariaSort;
+                  const hasHeader = col.header !== "" && col.header !== null && col.header !== undefined;
                   return (
                     <TableHead key={col.key} className={cn(col.className, "whitespace-nowrap")} aria-sort={ariaSort}>
                       {col.sortable ? (
@@ -562,8 +564,10 @@ function DataTableInner<T>({
                             <ArrowUpDown className="h-3.5 w-3.5 opacity-50" aria-hidden="true" />
                           )}
                         </button>
-                      ) : (
+                      ) : hasHeader ? (
                         col.header
+                      ) : (
+                        <span className="sr-only">{col.key === "actions" ? "Actions" : col.key.replace(/[-_]/g, " ")}</span>
                       )}
                     </TableHead>
                   );
@@ -606,7 +610,7 @@ function DataTableInner<T>({
               ) : processedRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="p-0">
-                    {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
+                    {emptyState ?? <EmptyState headingLevel={2} title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -654,7 +658,7 @@ function DataTableInner<T>({
             </div>
           ) : processedRows.length === 0 ? (
             <div className="p-2">
-              {emptyState ?? <EmptyState title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
+              {emptyState ?? <EmptyState headingLevel={2} title={effectiveEmptyTitle} description={emptyDescription} action={resolvedEmptyAction} className="border-0 bg-transparent" />}
             </div>
           ) : (
             <ul className="divide-y">

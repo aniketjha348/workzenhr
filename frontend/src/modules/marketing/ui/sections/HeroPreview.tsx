@@ -4,7 +4,7 @@
 // workspace rendered inside a browser window. It is purely decorative —
 // pointer events are disabled and the subtree is exposed to assistive
 // technology as a single labelled image.
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Bell,
   Briefcase,
@@ -78,11 +78,12 @@ const LINE_PATH =
 const AREA_PATH = `${LINE_PATH} L516 140 L0 140 Z`;
 
 export function HeroPreview() {
+  const reduceMotion = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, y: 28 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay: 0.4, ease: EASE }}
+      initial={reduceMotion ? false : { opacity: 0, y: 28 }}
+      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+      transition={reduceMotion ? undefined : { duration: 0.7, delay: 0.4, ease: EASE }}
       className="relative mx-auto mt-14 w-full max-w-5xl sm:mt-16"
     >
       {/* Soft depth beneath the window. */}
@@ -163,7 +164,7 @@ export function HeroPreview() {
                     <Bell className="h-3.5 w-3.5 text-zinc-400" />
                     <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   </span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-3xs font-semibold text-white dark:bg-emerald-500 dark:text-emerald-950">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700 text-3xs font-semibold text-white dark:bg-emerald-500 dark:text-emerald-950">
                     PS
                   </span>
                 </div>
@@ -182,7 +183,7 @@ export function HeroPreview() {
                       <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight">
                         {stat.value}
                       </p>
-                      <p className="text-3xs text-muted-foreground/80">{stat.hint}</p>
+                      <p className="text-3xs text-muted-foreground">{stat.hint}</p>
                     </div>
                   ))}
                 </div>

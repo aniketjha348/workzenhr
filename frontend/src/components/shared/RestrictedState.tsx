@@ -7,7 +7,7 @@ import { EmptyState, type EmptyStateHeadingLevel } from "./EmptyState";
 
 export function RestrictedState({
   what = "view this module",
-  headingLevel = 3,
+  headingLevel = 2,
 }: {
   what?: string;
   headingLevel?: EmptyStateHeadingLevel;

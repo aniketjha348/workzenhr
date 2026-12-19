@@ -44,6 +44,16 @@ A second audit pass was merged into this branch and then verified locally.
 | `ShiftRosterBoard.tsx`, `EmployeeLifecycleStrip.tsx`, `AnnouncementCard.tsx`, `FeedPage.tsx`, `MobileTabBar.tsx`, `Integrations.tsx`, payroll/ESS/account/reports cards | Raw palette chips and `text-[10px]`/`text-[11px]` one-offs. | Semantic status tokens and `text-2xs`; zero arbitrary micro sizes remain in `src`. |
 | `frontend/tests/seo/robots-policy.test.ts` (new), `site-origin.test.ts` | Only `/resources` disallow was asserted. | Tests lock the private-only disallow policy, `/spa` noindex, and SPA allowlist coverage. |
 
+## Browser verification pass
+
+Ran Playwright smoke checks against the production build on Node 24 (public and signed-in routes with API fixtures):
+
+- Public routes `/`, `/pricing`, `/login`, `/signup`, `/resources`, `/hrms-software` at 375/768/1024/1440 widths: no horizontal overflow.
+- Signed-in routes `/app/dashboard`, `/app/employees`, `/app/payroll`, `/app/feed`, `/app/surveys`, `/app/inbox` at 375 and 1440 widths: no horizontal overflow and no heading-level skips after the fixes below.
+- Pricing billing cycle now exposes a labelled `group` of `aria-pressed` buttons instead of tabs without panel content; the critical axe `aria-valid-attr-value` violation is gone (`/`, `/login`, `/resources`).
+- Empty/restricted states use `h2` at page level (payroll, surveys, restricted routes).
+- Axe follow-up: colour-contrast, `label-content-name-mismatch`, `svg-img-alt` and `empty-table-header` findings were then fixed. The production-build axe run now reports 0 violations on `/`, `/login`, `/resources`, `/pricing`, `/signup`, `/hrms-software` and `/app/dashboard`, `/app/employees`, `/app/payroll`, `/app/feed`, `/app/surveys`, `/app/inbox`.
+
 ## Verification status
 
 Verified locally after both passes were merged:
@@ -52,11 +62,29 @@ Verified locally after both passes were merged:
 - `npx eslint .` — passed (exit 0)
 - `bun test` — 1279 passed, 1 skipped, 0 failed across 122 files
 - `NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in NEXT_PUBLIC_SITE_ORIGIN=https://workzenhr.in bun run build` — passed; `verify-seo-build: OK (https://workzenhr.in, 24 sitemap URLs)`
+- Rebuilt with the CI E2E env (`NEXT_PUBLIC_BASE_DOMAIN="" NEXT_PUBLIC_SITE_ORIGIN=https://workzenhr.in`) and ran Playwright on temporary portable Node 24: `e2e/auth.e2e.ts`, `e2e/hr-admin.e2e.ts`, `e2e/manager-employee.e2e.ts`, `e2e/platform-admin.e2e.ts`, `e2e/marketing.e2e.ts` — 16 passed, 0 failed
+- Added regression tests for the pricing billing-cycle control and page-level DataTable/RestrictedState headings; `bun test` 1280 passed, 1 skipped, 0 failed across 123 files
+- Full visual/mobile snapshot suite was not verified on this Windows host: committed baselines are Linux-named (`-linux.png`); `e2e/visual.e2e.ts` and `e2e/mobile.e2e.ts` need the Linux CI runner (or freshly generated platform baselines) for screenshot comparison
 
 Still outstanding (not claimed as passed):
 
-- Playwright E2E / visual snapshots and the 320–1920 responsive matrix
-- Lighthouse / axe-core / real-browser light + dark checks — the local production server failed on this machine's Node v27 alpha (`headers.hasOwnProperty is not a function` inside Next.js middleware) before pages rendered; re-run on a supported Node 20–24 runtime
+- Visual/mobile snapshot comparison on Linux CI and the 320–1920 responsive matrix
+- Lighthouse / axe-core / real-browser light + dark checks — the local production server failed on the machine's default Node v27 alpha (`headers.hasOwnProperty is not a function` inside Next.js middleware); re-run on Node 24 with the CI E2E build
 - Safari / Firefox / Edge manual checks
 
-Recommended before merging to main: run `bun run e2e` on supported Node, then capture Lighthouse and axe on a production-like build at mobile and desktop in light and dark themes.
+Recommended before merging to main: let the Linux CI E2E job confirm snapshots, then capture Lighthouse and axe on a production-like Node 24 build at mobile and desktop in light and dark themes.
+
+## Axe follow-up pass
+
+Ran axe-core against the Node 24 production build after the browser verification pass:
+
+- `frontend/src/styles/tokens.css`: darkened light `--info` and `--danger` so their text clears AA on subtle backgrounds.
+- `frontend/src/modules/marketing/ui/sections/DashboardPreview.tsx`, `Footer.tsx`, `HeroPreview.tsx`: removed `text-muted-foreground/80` opacity modifiers.
+- `frontend/src/modules/marketing/ui/sections/Pricing.tsx`: removed `opacity-70` from the inactive billing-cycle option.
+- `frontend/src/modules/marketing/ui/sections/HeroPreview.tsx`: changed the `bg-emerald-600` badge to `bg-emerald-700`; hero preview now respects `useReducedMotion`.
+- `frontend/src/modules/tenant-workspace/ui/TenantApp.tsx`, `frontend/src/modules/platform-admin/ui/PlatformApp.tsx`: active sidebar label now uses `text-foreground` on the brand tint.
+- `frontend/src/modules/tenant-workspace/ui/ProfileMenu.tsx`: avatar initials now use `text-foreground`; trigger is no longer labelled with a mismatched aria-label.
+- `frontend/src/modules/tenant-workspace/ui/CommandPalette.tsx`: trigger accessible name now includes its visible text.
+- `frontend/src/modules/reports/ui/DashboardKpis.tsx`: clickable KPI tiles rely on their visible content for the accessible name.
+- `frontend/src/components/shared/DataTable.tsx`: empty column headers (including action columns) now get an accessible label.
+- Verification: axe-core reports 0 violations across the 12 tested public and authenticated routes; `bunx tsc --noEmit`, `npx eslint .`, `bun test` (1280 passed, 1 skipped, 0 failed across 123 files) and the production build all pass.
