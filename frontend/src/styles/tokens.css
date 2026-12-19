@@ -12,6 +12,17 @@
 
 :root {
   --radius: 0.5rem;
+  /* Shared motion and stacking conventions for new/touched surfaces. */
+  --motion-duration-fast: 120ms;
+  --motion-duration-standard: 180ms;
+  --motion-duration-slow: 240ms;
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --layer-sticky: 30;
+  --layer-navigation: 40;
+  --layer-overlay: 50;
+  --layer-modal: 60;
+  --layer-toast: 70;
+  --layer-system: 100;
   /* Marketing/auth/public pages keep a clean paper white; signed-in shells
      paint the cool-mineral canvas themselves so cards read as paper. */
   --background: oklch(1 0 0);
@@ -62,7 +73,7 @@
   --success: oklch(0.51 0.13 155);
   --success-foreground: oklch(0.985 0 0);
   --success-subtle: oklch(0.955 0.035 158);
-  --warning: oklch(0.66 0.15 72);
+  --warning: oklch(0.55 0.14 72); /* ~4.97:1 on white; ~4.6:1 on pale neutral */
   --warning-foreground: oklch(0.24 0.03 72);
   --warning-subtle: oklch(0.965 0.045 85);
   --info: oklch(0.54 0.12 240);
