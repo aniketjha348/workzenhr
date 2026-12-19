@@ -45,7 +45,7 @@ Do not add another styling framework or a competing token file.
 | Info | `--info` / `--info-subtle` / `--info-foreground` | Neutral informational status |
 | Neutral | `--neutral` / `--neutral-subtle` / `--neutral-foreground` | Inactive or non-semantic metadata |
 
-Light-mode `--warning` is deepened in this branch to reach approximately 4.97:1 against white and approximately 4.6:1 against a very light neutral surface in an OKLCH-to-sRGB contrast calculation. Dark mode retains a brighter warning value for dark surfaces. Use `text-warning-foreground` for text on warning-subtle surfaces when the background is amber-tinted; use `text-warning` for icons/text directly on light neutral surfaces.
+Light-mode `--warning` is deepened in this branch to reach approximately 5.18:1 against white and approximately 4.70:1 against a very light neutral surface in an OKLCH-to-sRGB contrast calculation. Dark mode retains a brighter warning value for dark surfaces. Use `text-warning-foreground` for text on warning-subtle surfaces when the background is amber-tinted; use `text-warning` for icons/text directly on light neutral surfaces.
 
 Never communicate state by colour alone. Pair status with a readable label or icon and preserve contrast in tenant themes.
 
