@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import {
   getCoreRowModel,
@@ -226,6 +226,7 @@ function MobileRowInner<T>({
   selected,
   onToggleSelected,
   selectionLabel,
+  idPrefix,
 }: {
   row: T;
   /** All non-action, non-hidden columns (used for the accessible name). */
@@ -239,6 +240,7 @@ function MobileRowInner<T>({
   selected?: boolean;
   onToggleSelected?: () => void;
   selectionLabel?: string;
+  idPrefix: string;
 }) {
   const cell = (col: Column<T>) =>
     col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—");
@@ -264,12 +266,12 @@ function MobileRowInner<T>({
       {onToggleSelected && (
         <div className="mb-2 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <Checkbox
-            id={`mobile-select-${index}`}
+            id={`${idPrefix}-mobile-select-${index}`}
             checked={!!selected}
             disabled={!selectable}
             onCheckedChange={() => onToggleSelected()}
           />
-          <label htmlFor={`mobile-select-${index}`} className="text-xs font-medium text-muted-foreground">
+          <label htmlFor={`${idPrefix}-mobile-select-${index}`} className="text-xs font-medium text-muted-foreground">
             {selectionLabel}
           </label>
         </div>
@@ -348,6 +350,7 @@ function DataTableInner<T>({
   selection,
 }: DataTableProps<T>) {
   const isDesktop = useIsDesktop();
+  const tableId = useId();
   const errorCopy = error
     ? resolveErrorCopy({
         error: typeof error === "boolean" ? undefined : error,
@@ -678,6 +681,7 @@ function DataTableInner<T>({
                     selected={selection?.selected.has(key)}
                     onToggleSelected={selection ? () => toggleRowSelection(key) : undefined}
                     selectionLabel={selection?.rowLabel ? selection.rowLabel(row, i) : `Row ${i + 1}`}
+                    idPrefix={tableId}
                   />
                 );
               })}

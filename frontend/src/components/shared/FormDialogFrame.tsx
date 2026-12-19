@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/shared/utils/cn";
@@ -103,8 +103,40 @@ export function FormDialogFrame({
   children,
 }: FormDialogFrameProps) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const keepEditingRef = useRef<HTMLButtonElement>(null);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open && confirmDiscard) {
+      setConfirmDiscard(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!open || !dirty || submitting) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [open, dirty, submitting]);
+
+  useEffect(() => {
+    if (confirmDiscard) {
+      keepEditingRef.current?.focus();
+    }
+  }, [confirmDiscard]);
+
   const handleOpenChange = (next: boolean) => {
     if (submitting) return;
+    if (!next && confirmDiscard) {
+      // Esc / overlay / X while already confirming discard returns to editing
+      // instead of trapping the user on the confirmation prompt.
+      setConfirmDiscard(false);
+      return;
+    }
     if (!next && dirty) {
       setConfirmDiscard(true);
       return;
@@ -154,7 +186,7 @@ export function FormDialogFrame({
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setConfirmDiscard(false)}>
+                <Button ref={keepEditingRef} type="button" variant="outline" onClick={() => setConfirmDiscard(false)}>
                   Keep editing
                 </Button>
                 <Button

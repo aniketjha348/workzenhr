@@ -4,18 +4,25 @@
 // `tenant/growth/growth-tabs.tsx` → `components/shared/SegmentedTabs.tsx`).
 // SegmentedTabs: underline-style tab bar (Recruitment / Performance / Reports / Settings).
 // Segmented: compact pill control (review scope, goal scope).
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { cn } from "@/shared/utils/cn";
 
 export function SegmentedTabs({
   tabs,
   active,
   onChange,
+  panelIdPrefix,
+  "aria-label": ariaLabel,
 }: {
   tabs: { key: string; label: string }[];
   active: string;
   onChange: (key: string) => void;
+  /** When set, links each tab to `${panelIdPrefix}-panel-${key}` via aria-controls. */
+  panelIdPrefix?: string;
+  "aria-label"?: string;
 }) {
+  const autoId = useId();
+  const idPrefix = panelIdPrefix ?? autoId;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // ARIA tabs pattern: one tabbable tab (the active one), Arrow/Home/End
@@ -40,6 +47,7 @@ export function SegmentedTabs({
     <div
       className="-mx-1 flex gap-1 overflow-x-auto border-b px-1 py-0.5 max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
       role="tablist"
+      aria-label={ariaLabel}
       aria-orientation="horizontal"
       onKeyDown={onKeyDown}
     >
@@ -48,6 +56,7 @@ export function SegmentedTabs({
         return (
           <button
             key={t.key}
+            id={`${idPrefix}-tab-${t.key}`}
             ref={(el) => {
               tabRefs.current[i] = el;
             }}
@@ -55,6 +64,7 @@ export function SegmentedTabs({
             role="tab"
             data-no-press=""
             aria-selected={isActive}
+            aria-controls={panelIdPrefix ? `${panelIdPrefix}-panel-${t.key}` : undefined}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(t.key)}
             className={cn(

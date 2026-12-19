@@ -268,7 +268,7 @@ function Router() {
         <VerifyEmailPage
           token={route.query.token ?? ""}
           email={me?.tenant?.user.email}
-          verified={me?.tenant?.user.emailVerified !== false}
+          verified={me?.tenant?.user.emailVerified === true}
         />
       </Suspense>
     );

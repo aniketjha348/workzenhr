@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,7 +52,6 @@ export function ConfirmDialog({
               type="button"
               variant={destructive ? "destructive" : "default"}
               loading={busy}
-              className={destructive ? buttonVariants({ variant: "destructive" }) : undefined}
               onClick={async (e) => {
                 e.preventDefault();
                 try {

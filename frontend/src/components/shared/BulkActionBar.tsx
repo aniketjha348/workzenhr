@@ -24,7 +24,7 @@ export function BulkActionBar({
     <div
       role="region"
       aria-label="Bulk actions"
-      className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-lg"
+      className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-lg lg:bottom-4"
     >
       <span className="text-sm font-medium tabular-nums" aria-live="polite">
         {count} {label}
