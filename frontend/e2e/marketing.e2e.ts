@@ -18,18 +18,16 @@ test.describe("marketing → pricing → signup → workspace", () => {
     await page.goto("/signup");
     await expect(page.getByRole("heading", { name: "Create your WorkZen HR workspace" })).toBeVisible();
 
-    // Step 0 (Plan): the free Starter plan is selected by default.
-    const continueButton = page.getByRole("button", { name: /Continue|Next/i }).first();
-    await continueButton.click();
-
-    // Step 1 (Workspace): organization name auto-suggests a slug, live check passes.
+    // Step 0 (Workspace): organization name auto-suggests a slug, live check passes.
+    // The old plan step is gone (#107): self-serve signup provisions the free
+    // Starter plan and plan choice lives in Billing.
     await page.getByLabel("Organization name").fill("Acme Labs");
     const slugInput = page.getByLabel("Workspace address");
     await expect(slugInput).toHaveValue("acme-labs");
     await expect(page.getByText(/Available at acme-labs/i)).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
 
-    // Step 2 (Your account): fill the owner account and provision the tenant.
+    // Step 1 (Your account): fill the owner account and provision the tenant.
     await page.getByLabel("Full name").fill("Aarav Sharma");
     await page.getByLabel(/Work email/i).fill("aarav@acmelabs.test");
     const passwordInputs = page.locator('input[autocomplete="new-password"]');
