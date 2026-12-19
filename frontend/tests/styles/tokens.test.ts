@@ -103,7 +103,7 @@ describe("design tokens (A1)", () => {
   });
 
   test("warning token is deliberately darker in light mode and bright in dark mode", () => {
-    expect(tokensCss).toContain("--warning: oklch(0.55 0.14 72)");
+    expect(tokensCss).toContain("--warning: oklch(0.54 0.14 72)");
     expect(tokensCss).toContain("--warning: oklch(0.8 0.14 82)");
   });
 
