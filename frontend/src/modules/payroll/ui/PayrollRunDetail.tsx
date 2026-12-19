@@ -409,13 +409,11 @@ export function RunDetail({
           onOpenChange={setApproveOpen}
           employeeNameById={employeeNameById}
           busy={action.isPending}
-          onConfirm={async () => {
-            // Backend PayrollRunController#approvePayrollRun accepts no request body
-            // yet, so negative-net consent is currently enforced as a UI gate only.
-            // Do not send unknown fields until the backend DTO accepts them.
+          onConfirm={async (negativeNetConsentEmployeeIds) => {
             await action.mutateAsync({
               path: `/api/v1/tenant/payroll/runs/${run.id}/approve`,
               label: "Run approved.",
+              body: { negativeNetConsentEmployeeIds },
             });
           }}
         />

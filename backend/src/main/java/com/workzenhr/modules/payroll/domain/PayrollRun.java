@@ -77,6 +77,10 @@ public class PayrollRun {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
+    /** JSON array of negative-net employee ids the approver consented to (audit P0 #5); null when none. */
+    @Column(name = "negative_net_consent")
+    private String negativeNetConsent;
+
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
@@ -175,6 +179,9 @@ public class PayrollRun {
 
     public LocalDateTime getApprovedAt() { return approvedAt; }
     public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
+
+    public String getNegativeNetConsent() { return negativeNetConsent; }
+    public void setNegativeNetConsent(String negativeNetConsent) { this.negativeNetConsent = negativeNetConsent; }
 
     public LocalDateTime getPaidAt() { return paidAt; }
     public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }

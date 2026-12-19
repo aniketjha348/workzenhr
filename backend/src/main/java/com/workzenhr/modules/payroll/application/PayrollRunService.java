@@ -33,6 +33,20 @@ public interface PayrollRunService {
         return approvePayrollRun(tenantId, actorEmail, runId);
     }
 
+    /**
+     * Audit P0 #5 negative-net consent: like the 4-arg approve, but
+     * {@code negativeNetConsentEmployeeIds} names the negative-net employees
+     * the approver explicitly consented to deduct. Every negative-net employee
+     * on the run must be covered or approval stays blocked by the NEGATIVE_NET
+     * validation error; the waived ids are persisted on the run. Null/empty
+     * behaves exactly like the 4-arg form (pre-consent behaviour), so existing
+     * callers stay source- and behaviour-compatible.
+     */
+    default PayrollRunResponse approvePayrollRun(String tenantId, String actorEmail, String runId,
+                                                String actorRole, List<String> negativeNetConsentEmployeeIds) {
+        return approvePayrollRun(tenantId, actorEmail, runId, actorRole);
+    }
+
     /** Wave R1: read-only pre-approval validation report (gated payroll:read_all by the controller). */
     PayrollRunValidationReportResponse getValidationReport(String tenantId, String runId);
 

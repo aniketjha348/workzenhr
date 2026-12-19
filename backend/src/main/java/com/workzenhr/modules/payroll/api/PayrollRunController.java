@@ -5,6 +5,7 @@ import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
 import com.workzenhr.modules.payroll.application.BankAdviceSummaryResponse;
 import com.workzenhr.modules.payroll.application.PageResponse;
+import com.workzenhr.modules.payroll.application.PayrollApproveRequest;
 import com.workzenhr.modules.payroll.application.PayrollRunCreateRequest;
 import com.workzenhr.modules.payroll.application.PayrollRunDetailResponse;
 import com.workzenhr.modules.payroll.application.PayrollRunRecalculateRequest;
@@ -83,12 +84,16 @@ public class PayrollRunController {
     }
 
     @PostMapping("/{id}/approve")
-    public ApiResponse<PayrollRunResponse> approvePayrollRun(@PathVariable String id) {
+    public ApiResponse<PayrollRunResponse> approvePayrollRun(
+            @PathVariable String id,
+            @RequestBody(required = false) PayrollApproveRequest body) {
         CurrentUser actor = currentUserProvider.requireTenantUser(APPROVE);
         // Wave R1 maker-checker: session role is threaded so only OWNER is
-        // exempt from the preparer-cannot-approve-own-run block.
+        // exempt from the preparer-cannot-approve-own-run block. Negative-net
+        // consent is validated + recorded server-side (audit P0 #5).
         return ApiResponse.ok(payrollRunService.approvePayrollRun(
-                actor.tenantId(), actor.email(), id, actor.role()));
+                actor.tenantId(), actor.email(), id, actor.role(),
+                body == null ? null : body.negativeNetConsentEmployeeIds()));
     }
 
     /** Wave R1: read-only validation report (same read gate as the run detail). */

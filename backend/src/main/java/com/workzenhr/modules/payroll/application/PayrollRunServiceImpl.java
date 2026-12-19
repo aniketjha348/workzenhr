@@ -353,15 +353,27 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     @Transactional
     public PayrollRunResponse approvePayrollRun(String tenantId, String actorEmail, String runId,
                                                 String actorRole) {
+        return approvePayrollRun(tenantId, actorEmail, runId, actorRole, null);
+    }
+
+    /** Audit P0 #5 negative-net consent: see {@link PayrollRunService#approvePayrollRun(String, String, String, String, List)}. */
+    @Override
+    @Transactional
+    public PayrollRunResponse approvePayrollRun(String tenantId, String actorEmail, String runId,
+                                                String actorRole, List<String> negativeNetConsentEmployeeIds) {
         PayrollRun run = findForUpdate(tenantId, runId);
         requireStatus(run, PENDING_APPROVAL, "Only a submitted run can be approved.");
         PayrollMapper.requireNotSelfApproval(run, actorEmail, actorRole);
         requireStatutoryAcknowledgmentIfPolicyOn(run);
         // PAY-05: blocker validation errors must stop approval server-side.
-        requireValidationPassed(run, PayrollMapper.tenant(tenantId));
+        // NEGATIVE_NET blockers are waived only for employees named in the
+        // approver's explicit consent list; the waived ids are persisted below.
+        Set<String> consented = normalizeConsentIds(negativeNetConsentEmployeeIds);
+        List<String> waivedNegativeNet = requireValidationPassed(run, PayrollMapper.tenant(tenantId), consented);
         run.setStatus(APPROVED);
         run.setApprovedBy(PayrollMapper.trimToNull(actorEmail));
         run.setApprovedAt(LocalDateTime.now());
+        run.setNegativeNetConsent(waivedNegativeNet.isEmpty() ? null : consentIdsJson(waivedNegativeNet));
         PayrollRun savedRun = runRepository.save(run);
         // Workflow producer (Wave U4): approval persisted above, still
         // inside this transaction, so the durable queue row commits/rolls
@@ -874,10 +886,14 @@ public class PayrollRunServiceImpl implements PayrollRunService {
      * row). An intentionally zero-pay row (zero gross with zero net) is
      * informational, not a blocker.
      */
-    private void requireValidationPassed(PayrollRun run, String tenant) {
+    /**
+     * Server-side approval gate. Returns the negative-net employee ids waived
+     * by explicit per-employee consent (empty when the run waived none).
+     */
+    private List<String> requireValidationPassed(PayrollRun run, String tenant, Set<String> consentedNegativeNet) {
         List<Payslip> payslips = payslipRepository.findByTenantIdAndPayrollRunId(tenant, run.getId());
         if (payslips == null || payslips.isEmpty()) {
-            return;
+            return List.of();
         }
         PayrollRunValidationReportResponse report = validationAssembler.build(run, payslips,
                 exportProfiles(tenant, payslips));
@@ -888,6 +904,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             }
         }
         List<String> blockers = new ArrayList<>();
+        Set<String> waived = new LinkedHashSet<>();
         for (PayrollRunValidationReportResponse.ValidationIssue issue : report.errors()) {
             if ("ZERO_GROSS".equals(issue.code())) {
                 Payslip payslip = issue.payslipId() == null ? null : byPayslipId.get(issue.payslipId());
@@ -896,12 +913,44 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     continue; // intentionally zero-pay row
                 }
             }
+            if ("NEGATIVE_NET".equals(issue.code()) && issue.employeeId() != null
+                    && consentedNegativeNet.contains(issue.employeeId())) {
+                waived.add(issue.employeeId());
+                continue; // explicit per-employee consent covers this blocker
+            }
             blockers.add(issue.code() + " (" + issue.employeeId() + ")");
         }
         if (!blockers.isEmpty()) {
             throw PayrollMapper.conflict("This run has blocking validation errors: "
                     + String.join(", ", blockers) + ". Resolve them or recalculate before approval.");
         }
+        return List.copyOf(waived);
+    }
+
+    /** Null-safe consent normalisation (trim, drop blanks, dedupe, keep order). */
+    private static Set<String> normalizeConsentIds(List<String> negativeNetConsentEmployeeIds) {
+        if (negativeNetConsentEmployeeIds == null || negativeNetConsentEmployeeIds.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> ids = new LinkedHashSet<>();
+        for (String id : negativeNetConsentEmployeeIds) {
+            if (id != null && !id.isBlank()) {
+                ids.add(id.trim());
+            }
+        }
+        return ids;
+    }
+
+    /** JSON array of waived employee ids persisted in payroll_runs.negative_net_consent. */
+    private static String consentIdsJson(List<String> ids) {
+        StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < ids.size(); i++) {
+            if (i > 0) {
+                json.append(',');
+            }
+            json.append(jsonString(ids.get(i)));
+        }
+        return json.append(']').toString();
     }
 
     /**
