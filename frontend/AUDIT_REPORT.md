@@ -1,6 +1,7 @@
 # WorkZenHR Frontend Audit Report
 
 **Audit snapshot:** 19 December 2026  
+**Audited baseline commit:** `6d140c59bd811c123ea1f4373e6de13762abbad0`  
 **Repository:** aniketjha348/workzenhr  
 **Scope:** `frontend/` — app routes, components, modules, design system, tests, E2E and frontend docs  
 **Branch:** `ui-audit-enhancement`
@@ -17,7 +18,7 @@ This branch implements four targeted fixes and documents a design-system baselin
 
 ### Repository inventory
 
-A recursive Git tree inspection of the current `main` branch found:
+A recursive Git tree inspection of the exact audit baseline commit `6d140c59bd811c123ea1f4373e6de13762abbad0` found:
 
 | Inventory | Count |
 |---|---:|
@@ -35,7 +36,7 @@ The 20 modules are approvals, assets, attendance, auth, billing, communications,
 
 The audit inventoried the tracked frontend tree, mapped application surfaces and navigation, inspected the shared shell/router/design tokens and representative high-risk flows, and rechecked previous frontend audits dated 16–17 December against the current source. Cross-cutting source searches covered warning colours, smooth scrolling, dialog patterns, route semantics and public-link token handling.
 
-This is a repository-level static audit. It does **not** claim that every one of the 848 files was read line-by-line or that every screen was exercised in a live browser. Findings distinguish source-verified observations from browser/runtime checks that remain outstanding.
+This is a repository-level static audit. It does **not** claim that every one of the 848 files was read line-by-line or that every screen was exercised in a live browser. The repository `main` branch advanced after this baseline was captured; review the current PR diff and re-run checks against the merged result before deployment. Findings distinguish source-verified observations from browser/runtime checks that remain outstanding.
 
 ## Stack and architecture
 
