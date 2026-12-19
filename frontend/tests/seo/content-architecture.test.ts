@@ -113,7 +113,7 @@ describe("guides architecture (#132)", () => {
     expect(views).toContain('"@type": "Article"');
     expect(views).toContain("datePublished: guide.published");
     expect(views).toContain("dateModified: guide.updated");
-    expect(views).toContain("author: { \"@id\": BRAND.orgId }");
+    expect(views).toContain("author: { \"@id\": BRAND.orgId, name: \"WorkZen HR editorial team\" }");
     expect(views).toContain("BreadcrumbJsonLd");
     expect(views).toContain("FaqJsonLd");
   });
