@@ -192,15 +192,15 @@ public class GoalServiceImpl implements GoalService {
             if (!isSelf && !hasPermission(ctx, PERM_READ_ALL) && !hasPermission(ctx, PERM_MANAGE_CYCLES)) {
                 throw forbidden("You can only create goals for yourself.");
             }
-            // Employee existence (TS: id + tenant + not deleted) is deferred
-            // to the employees contract — see class Javadoc.
-            employeeId = requestedEmployeeId;
+            // Re-validate the supplied employee id through the tenant-scoped
+            // directory (deleted, stale and cross-tenant ids are rejected).
+            employeeId = requireLiveEmployee(tenantId, requestedEmployeeId);
         } else {
             if (ctx.employeeId() == null || ctx.employeeId().isBlank()) {
                 throw new BusinessException("NO_EMPLOYEE_PROFILE", 400,
                         "Your account is not linked to an employee profile.");
             }
-            employeeId = ctx.employeeId();
+            employeeId = requireLiveEmployee(tenantId, ctx.employeeId());
         }
 
         int progress = computeProgress(currentValue, body.targetValue());
@@ -448,6 +448,17 @@ public class GoalServiceImpl implements GoalService {
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+
+    /**
+     * Supplied employee ids must resolve to a live employee of the tenant.
+     * Skipped when no directory port is wired (null in legacy unit tests).
+     */
+    private String requireLiveEmployee(String tenantId, String employeeId) {
+        if (directoryPort != null && !directoryPort.isLiveEmployee(tenantId, employeeId)) {
+            throw new BusinessException("EMPLOYEE_NOT_FOUND", 404, "Employee not found.");
+        }
+        return employeeId;
+    }
 
     private Goal findGoal(String id, String tenantId) {
         if (id == null || id.isBlank()) {

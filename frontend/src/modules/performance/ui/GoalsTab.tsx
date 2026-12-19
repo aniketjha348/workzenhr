@@ -2,9 +2,10 @@
 
 // Performance — Goals tab + goal card, split from PerformancePage.tsx.
 import { useMemo, useState } from "react";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { GitBranch, Plus, Target } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
+import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { fmtDate } from "@/shared/utils/format";
@@ -21,6 +22,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 import { ALIGNMENT_LEVEL_LABELS, recentQuarters } from "./performance-constants";
+import {
+  PERFORMANCE_GOALS_PAGE_SIZE,
+  flattenPerformanceGoalPages,
+  nextPerformanceGoalsPage,
+} from "./performance-pagination";
 import { UpdateGoalDialog } from "./UpdateGoalDialog";
 import { CreateGoalDialog } from "./CreateGoalDialog";
 // ---------- Goals ----------
@@ -30,20 +36,26 @@ export function GoalsTab() {
   const session = useTenantSession();
   const canReadAll = hasPerm(permissions, "performance:read_all");
   const quarters = useMemo(() => recentQuarters(4), []);
-  const [quarter, setQuarter] = useState(quarters[0]);
-  const [scope, setScope] = useState("mine");
-  const [view, setView] = useState<"list" | "tree">("list");
+  // PERF-03: quarter/scope/view are URL-backed so navigation keeps the filter.
+  const [quarterParam, setQuarter] = useUrlString("quarter", "");
+  const quarter = quarters.includes(quarterParam) ? quarterParam : quarters[0];
+  const [scopeParam, setScope] = useUrlString("scope", "mine");
+  const scope = scopeParam === "all" ? "all" : "mine";
+  const [viewParam, setViewParam] = useUrlString("view", "list");
+  const view: "list" | "tree" = viewParam === "tree" ? "tree" : "list";
   const [updateGoal, setUpdateGoal] = useState<GoalDTO | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
   const effectiveScope = scope === "all" && !canReadAll ? "mine" : scope;
 
-  const goalsQ = useQuery({
+  const goalsQ = useInfiniteQuery({
     queryKey: ["performance-goals", effectiveScope, quarter],
-    queryFn: () =>
+    queryFn: ({ pageParam }) =>
       api.get<ListResponse<GoalDTO>>(
-        `/api/v1/tenant/performance/goals?scope=${effectiveScope}&quarter=${encodeURIComponent(quarter)}&pageSize=100`
+        `/api/v1/tenant/performance/goals?scope=${effectiveScope}&quarter=${encodeURIComponent(quarter)}&page=${pageParam}&pageSize=${PERFORMANCE_GOALS_PAGE_SIZE}`
       ),
+    initialPageParam: 1,
+    getNextPageParam: nextPerformanceGoalsPage,
   });
   const treeQ = useQuery({
     queryKey: ["performance-goals-tree", quarter],
@@ -53,7 +65,8 @@ export function GoalsTab() {
       ),
     enabled: view === "tree",
   });
-  const goals = goalsQ.data?.rows ?? [];
+  const goals = flattenPerformanceGoalPages(goalsQ.data?.pages);
+  const total = goalsQ.data?.pages[0]?.total ?? goals.length;
   const myEmployeeId = session?.user.employeeId ?? null;
   const canUpdate = (g: GoalDTO) => canReadAll || (!!myEmployeeId && g.employeeId === myEmployeeId);
 
@@ -87,7 +100,7 @@ export function GoalsTab() {
               { value: "tree", label: "Alignment tree" },
             ]}
             value={view}
-            onChange={(v) => setView(v === "tree" ? "tree" : "list")}
+            onChange={(v) => setViewParam(v === "tree" ? "tree" : "list")}
           />
         </div>
         <Button onClick={() => setCreateOpen(true)}>
@@ -96,7 +109,7 @@ export function GoalsTab() {
       </div>
 
       {view === "tree" ? (
-        <GoalTree goalsQ={goalsQ} treeQ={treeQ} />
+        <GoalTree goalsLoading={goalsQ.isLoading} treeQ={treeQ} />
       ) : goalsQ.error ? (
         <InlineErrorMessage message={goalsQ.error.message} error={goalsQ.error} />
       ) : goalsQ.isLoading ? (
@@ -113,11 +126,24 @@ export function GoalsTab() {
           action={<Button onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" /> New goal</Button>}
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {goals.map((g) => (
-            <GoalCard key={g.id} goal={g} showOwner={effectiveScope === "all"} canUpdate={canUpdate(g)} onUpdate={() => setUpdateGoal(g)} />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {goals.map((g) => (
+              <GoalCard key={g.id} goal={g} showOwner={effectiveScope === "all"} canUpdate={canUpdate(g)} onUpdate={() => setUpdateGoal(g)} />
+            ))}
+          </div>
+          {goalsQ.hasNextPage && (
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                onClick={() => void goalsQ.fetchNextPage()}
+                disabled={goalsQ.isFetchingNextPage}
+              >
+                {goalsQ.isFetchingNextPage ? "Loading more…" : `Load more goals (${goals.length} of ${total})`}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {updateGoal && <UpdateGoalDialog goal={updateGoal} onClose={() => setUpdateGoal(null)} />}
@@ -130,12 +156,12 @@ export function GoalsTab() {
   );
 }
 
-function GoalTree({ goalsQ, treeQ }: {
-  goalsQ: UseQueryResult<ListResponse<GoalDTO>>;
+function GoalTree({ goalsLoading, treeQ }: {
+  goalsLoading: boolean;
   treeQ: UseQueryResult<GoalNodeDTO[]>;
 }) {
   if (treeQ.error) return <InlineErrorMessage message={treeQ.error.message} error={treeQ.error} onRetry={() => void treeQ.refetch()} />;
-  if (treeQ.isLoading || goalsQ.isLoading) return <Skeleton className="h-48 w-full rounded-lg" />;
+  if (treeQ.isLoading || goalsLoading) return <Skeleton className="h-48 w-full rounded-lg" />;
   const roots = treeQ.data ?? [];
   if (roots.length === 0) {
     return (

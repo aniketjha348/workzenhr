@@ -202,9 +202,12 @@ distribution, hike recommendations and a PIP tracker. Migration
 
 ### Honest limits
 
-Employee existence and reporting-line checks are not re-validated (the
-directory port enriches names and checks direct reports only where it can);
-notifications and tenant audit writes remain deferred as in the base module;
+Supplied employee/reviewer/rater ids are re-validated through the tenant
+`EmployeeDirectoryPort` on create (live, non-deleted employee; reviewer/rater
+active, i.e. not EXITED; cross-tenant ids rejected with
+`EMPLOYEE_NOT_FOUND`/`REVIEWER_NOT_FOUND` 404). Reporting-line checks are not
+re-validated; notifications and tenant audit writes remain deferred as in the
+base module;
 cycle listing loads participants per cycle (fine for tens, not thousands);
 there is no scheduled stage reminder job.
 

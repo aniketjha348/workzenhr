@@ -53,6 +53,25 @@ public class EmployeeDirectoryPortAdapter implements EmployeeDirectoryPort {
     }
 
     @Override
+    public boolean isLiveEmployee(String tenantId, String employeeId) {
+        if (tenantId == null || tenantId.isBlank() || employeeId == null || employeeId.isBlank()) {
+            return false;
+        }
+        return employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(employeeId, tenantId).isPresent();
+    }
+
+    @Override
+    public boolean isActiveEmployee(String tenantId, String employeeId) {
+        if (tenantId == null || tenantId.isBlank() || employeeId == null || employeeId.isBlank()) {
+            return false;
+        }
+        return employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(employeeId, tenantId)
+                .map(Employee::getEmploymentStatus)
+                .map(status -> !"EXITED".equals(status))
+                .orElse(false);
+    }
+
+    @Override
     public java.util.List<EmployeeSummary> listSummaries(String tenantId) {
         if (tenantId == null || tenantId.isBlank()) {
             return java.util.List.of();

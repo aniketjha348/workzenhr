@@ -19,6 +19,25 @@ public interface EmployeeDirectoryPort {
     Map<String, EmployeeSummary> summariesById(String tenantId, Iterable<String> employeeIds);
 
     /**
+     * True when {@code employeeId} belongs to a live (non-deleted) employee of
+     * the tenant. Used to re-validate supplied employee ids at write time
+     * (deleted, stale and cross-tenant ids are rejected).
+     */
+    default boolean isLiveEmployee(String tenantId, String employeeId) {
+        return employeeId != null && !employeeId.isBlank()
+                && summariesById(tenantId, java.util.List.of(employeeId)).containsKey(employeeId);
+    }
+
+    /**
+     * True when {@code employeeId} belongs to a live employee of the tenant who
+     * has not exited (employment status is not EXITED). Used to validate
+     * reviewers/raters at write time.
+     */
+    default boolean isActiveEmployee(String tenantId, String employeeId) {
+        return isLiveEmployee(tenantId, employeeId);
+    }
+
+    /**
      * Display facts for every live (non-deleted) employee of the tenant, in
      * directory order. Default empty for adapters that predate this lookup.
      */

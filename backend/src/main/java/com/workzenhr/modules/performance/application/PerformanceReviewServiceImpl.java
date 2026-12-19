@@ -65,14 +65,15 @@ import java.util.Set;
  * (403) and CONFLICT (409, invalid transitions) use {@link ErrorCodes};
  * TS-specific codes are preserved verbatim ({@code DUPLICATE_REVIEW} 409,
  * {@code REVIEWER_SAME_AS_EMPLOYEE} 422, {@code EMPTY_REVIEW} 422,
- * {@code NO_CHANGES} 400).
+ * {@code NO_CHANGES} 400, {@code EMPLOYEE_NOT_FOUND} 404,
+ * {@code REVIEWER_NOT_FOUND} 404). On create, the employee must be live
+ * (non-deleted) in the tenant and the reviewer (when set) must be an active
+ * employee of the tenant, resolved through the directory port.
  *
  * <p>Deferred (cross-module, documented — not faked):
  * {@code employeeName}/{@code employeeCode}/{@code reviewerName}
  * enrichment (employees-module join — DTO fields stay null, never
- * fabricated); employee/reviewer existence checks on create (employees
- * contract unavailable here — the reviewer≠employee, period and
- * duplicate-cycle guards above still apply); reviewee/reviewer
+ * fabricated); reviewee/reviewer
  * notifications; tenant audits
  * ({@code performance.review_created/submitted/acknowledged/updated});
  * and the TS route-level feature/maintenance gates plus the
@@ -161,8 +162,17 @@ public class PerformanceReviewServiceImpl implements PerformanceReviewService {
         PerformanceReviewValidation.ValidatedCreate validated = PerformanceReviewValidation.validateCreate(body);
         String employeeId = validated.employeeId();
         String cycleName = validated.cycleName();
-        // Employee/reviewer existence checks (TS: id + tenant + not
-        // deleted) are deferred to the employees contract — see Javadoc.
+        // Re-validate supplied employee/reviewer ids through the tenant-scoped
+        // directory (deleted, inactive, stale and cross-tenant ids are rejected).
+        if (directoryPort != null) {
+            if (!directoryPort.isLiveEmployee(tenantId, employeeId)) {
+                throw new BusinessException("EMPLOYEE_NOT_FOUND", 404, "Employee not found.");
+            }
+            if (validated.reviewerId() != null
+                    && !directoryPort.isActiveEmployee(tenantId, validated.reviewerId())) {
+                throw new BusinessException("REVIEWER_NOT_FOUND", 404, "Reviewer not found.");
+            }
+        }
 
         // One review per employee per cycle (TS duplicate-cycle guard).
         Optional<PerformanceReview> existing =

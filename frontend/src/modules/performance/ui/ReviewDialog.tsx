@@ -77,8 +77,10 @@ export function ReviewDialog({ review, onClose }: { review: PerformanceReviewDTO
   const draftPayload = () => ({
     ...(Object.keys(ratings).length ? { ratings } : {}),
     ...(overall.trim() ? { overallRating: Number(overall) } : {}),
-    ...(strengths.trim() ? { strengths: strengths.trim() } : {}),
-    ...(improvements.trim() ? { improvements: improvements.trim() } : {}),
+    // An omitted key means "unchanged" to the backend, so a field that was
+    // saved before and is now empty must be sent as an explicit empty string.
+    ...(strengths.trim() ? { strengths: strengths.trim() } : review.strengths ? { strengths: "" } : {}),
+    ...(improvements.trim() ? { improvements: improvements.trim() } : review.improvements ? { improvements: "" } : {}),
   });
 
   // Guard: FormDialog.Frame's submitting guard blocks close while a save is

@@ -47,8 +47,11 @@ import java.util.Set;
  * never the calibrated one or the potential rating. Calibration, forced
  * distribution and hike recommendations are HR-only.
  *
- * <p>Honest limits (documented in docs/modules/performance.md): employee
- * existence is not re-checked (the directory port enriches names only),
+ * <p>Supplied participant/reviewer ids are re-validated through the
+ * tenant-scoped directory port: every participant must be a live employee of
+ * the tenant and every reviewer (when set) an active employee.
+ *
+ * <p>Honest limits (documented in docs/modules/performance.md):
  * notifications and tenant audit writes are deferred, and cycle listing
  * loads participants per cycle (a tenant with hundreds of cycles would want
  * a projection query).
@@ -165,6 +168,7 @@ public class ReviewCycleServiceImpl implements ReviewCycleService {
             if (reviewerId != null && reviewerId.equals(employeeId)) {
                 throw PerformanceAccess.validation("A participant cannot be their own reviewer.");
             }
+            validateDirectory(tenantId, employeeId, reviewerId);
         }
 
         ReviewCycle cycle = new ReviewCycle();
@@ -215,6 +219,7 @@ public class ReviewCycleServiceImpl implements ReviewCycleService {
         if (reviewerId != null && reviewerId.equals(employeeId)) {
             throw PerformanceAccess.validation("A participant cannot be their own reviewer.");
         }
+        validateDirectory(tenantId, employeeId, reviewerId);
         Optional<CycleParticipant> existing =
                 participantRepository.findByTenantIdAndCycleIdAndEmployeeId(tenantId, cycle.getId(), employeeId);
         if (existing != null && existing.isPresent()) {
@@ -530,6 +535,19 @@ public class ReviewCycleServiceImpl implements ReviewCycleService {
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+
+    /** Live participant + active reviewer through the directory port (null-safe for legacy tests). */
+    private void validateDirectory(String tenantId, String employeeId, String reviewerId) {
+        if (directoryPort == null) {
+            return;
+        }
+        if (!directoryPort.isLiveEmployee(tenantId, employeeId)) {
+            throw new com.workzenhr.common.BusinessException("EMPLOYEE_NOT_FOUND", 404, "Employee not found.");
+        }
+        if (reviewerId != null && !directoryPort.isActiveEmployee(tenantId, reviewerId)) {
+            throw new com.workzenhr.common.BusinessException("REVIEWER_NOT_FOUND", 404, "Reviewer not found.");
+        }
+    }
 
     private ReviewCycle findCycle(String id, String tenantId) {
         if (id == null || id.isBlank()) {

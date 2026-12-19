@@ -142,6 +142,51 @@ class GoalServiceImplTest {
     }
 
     // ------------------------------------------------------------------
+    // PERF-01: employee id re-validation through the tenant directory
+    // ------------------------------------------------------------------
+
+    private static com.workzenhr.platform.tenant.EmployeeDirectoryPort directory(boolean live) {
+        com.workzenhr.platform.tenant.EmployeeDirectoryPort port =
+                mock(com.workzenhr.platform.tenant.EmployeeDirectoryPort.class);
+        when(port.isLiveEmployee(eq("tenant-1"), any())).thenReturn(live);
+        when(port.summariesById(eq("tenant-1"), any())).thenReturn(java.util.Map.of());
+        return port;
+    }
+
+    @Test
+    void createRejectsEmployeeOutsideTheTenantDirectory() {
+        GoalServiceImpl withDirectory = new GoalServiceImpl(repository, directory(false));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> withDirectory.createGoal(privilegedCtx(), createBody("emp-2", 100d, 0d)));
+
+        assertEquals("EMPLOYEE_NOT_FOUND", ex.errorCode());
+        assertEquals(404, ex.status());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsDeletedOrInactiveSelfProfile() {
+        GoalServiceImpl withDirectory = new GoalServiceImpl(repository, directory(false));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> withDirectory.createGoal(employeeCtx(), createBody(null, 100d, 0d)));
+
+        assertEquals("EMPLOYEE_NOT_FOUND", ex.errorCode());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createAcceptsLiveEmployeeFromTheDirectory() {
+        GoalServiceImpl withDirectory = new GoalServiceImpl(repository, directory(true));
+
+        GoalDTO dto = withDirectory.createGoal(privilegedCtx(), createBody("emp-2", 100d, 50d));
+
+        assertEquals("emp-2", dto.employeeId());
+        assertEquals(50, dto.progress());
+    }
+
+    // ------------------------------------------------------------------
     // List
     // ------------------------------------------------------------------
 

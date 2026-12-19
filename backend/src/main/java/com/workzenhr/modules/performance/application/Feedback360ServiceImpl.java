@@ -146,6 +146,9 @@ public class Feedback360ServiceImpl implements Feedback360Service {
             if (!seen.add(raterId)) {
                 throw PerformanceAccess.conflict("The same rater is selected twice.");
             }
+            if (directoryPort != null && !directoryPort.isLiveEmployee(tenantId, raterId)) {
+                throw new com.workzenhr.common.BusinessException("EMPLOYEE_NOT_FOUND", 404, "Rater not found.");
+            }
             Optional<Feedback360> existing = feedbackRepository
                     .findByTenantIdAndParticipantIdAndRaterEmployeeId(tenantId, participant.getId(), raterId);
             if (existing != null && existing.isPresent()) {

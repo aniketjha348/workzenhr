@@ -426,6 +426,32 @@ class ReviewCycleServiceImplTest {
     }
 
     @Test
+    void createRejectsParticipantOutsideTheTenantDirectory() {
+        com.workzenhr.modules.performance.domain.AppraisalTemplate template =
+                new com.workzenhr.modules.performance.domain.AppraisalTemplate();
+        template.setId("template-1");
+        template.setTenantId("tenant-1");
+        template.setName("Annual");
+        template.setStatus("ACTIVE");
+        when(templateRepository.findByIdAndTenantId("template-1", "tenant-1")).thenReturn(Optional.of(template));
+        com.workzenhr.platform.tenant.EmployeeDirectoryPort directory =
+                mock(com.workzenhr.platform.tenant.EmployeeDirectoryPort.class);
+        when(directory.isLiveEmployee("tenant-1", "emp-ghost")).thenReturn(false);
+        ReviewCycleServiceImpl withDirectory = new ReviewCycleServiceImpl(cycleRepository,
+                participantRepository, templateRepository, feedbackRepository, directory);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> withDirectory.createCycle(hr(), new ReviewCycleCreateRequestDTO(
+                        "FY26", "template-1", "2026-01-01", "2026-12-31",
+                        List.of(new CycleParticipantInputDTO("emp-ghost", null)),
+                        null, null, null, null, null)));
+
+        assertEquals("EMPLOYEE_NOT_FOUND", ex.errorCode());
+        assertEquals(404, ex.status());
+        verify(cycleRepository, never()).save(any());
+    }
+
+    @Test
     void employeeCannotLaunchCycles() {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.createCycle(employee("emp-1"), new ReviewCycleCreateRequestDTO(
