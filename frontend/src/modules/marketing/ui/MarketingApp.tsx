@@ -16,6 +16,7 @@ import { consumePendingScroll, type RouteInfo } from "@/components/layout/router
 import { loadMarketingCareers, loadMarketingDemo } from "@/components/layout/marketing-subpages";
 import { isMarketingAnchor } from "@/shared/constants/spa-routes";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
+import { preferredScrollBehavior } from "@/shared/utils/scroll";
 
 import { Navbar } from "./sections/Navbar";
 import { Hero } from "./sections/Hero";
@@ -51,7 +52,7 @@ export default function MarketingApp({ route }: { route: RouteInfo }) {
   useEffect(() => {
     const id = consumePendingScroll();
     if (!id) return;
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: preferredScrollBehavior() }));
   }, [route]);
 
   if (route.segments[0] === "demo") {
@@ -116,7 +117,7 @@ function MarketingHome({ anchor }: { anchor: string | null }) {
       if (cancelled) return;
       const el = document.getElementById(anchor);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        el.scrollIntoView({ behavior: preferredScrollBehavior(), block: "start" });
         return;
       }
       if (++tries < 20) window.setTimeout(tryScroll, 150);
