@@ -28,6 +28,9 @@ const COMPANY_LINKS: FooterLinkItem[] = [
 const RESOURCE_LINKS: FooterLinkItem[] = [
   { kind: "route", label: "HRMS software", to: "/hrms-software" },
   { kind: "route", label: "Payroll software in India", to: "/payroll-software-india" },
+  { kind: "external", label: "Guides", href: "/guides" },
+  { kind: "external", label: "Free HRMS software", href: "/free-hrms-software-india" },
+  { kind: "external", label: "Biometric attendance", href: "/biometric-attendance-software" },
   { kind: "route", label: "Product evidence", to: "/evidence" },
   { kind: "route", label: "Pricing", to: "/pricing" },
 ];

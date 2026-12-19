@@ -12,6 +12,7 @@ import { LogoMark } from "@/components/shared/Logo";
 const NAV = [
   { label: "HRMS software", href: "/hrms-software" },
   { label: "Payroll software", href: "/payroll-software-india" },
+  { label: "Guides", href: "/guides" },
   { label: "Product evidence", href: "/evidence" },
   { label: "Pricing", href: "/pricing" },
 ];
@@ -24,6 +25,26 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string }[] }[]
       { label: "Payroll software in India", href: "/payroll-software-india" },
       { label: "Pricing", href: "/pricing" },
       { label: "Home", href: "/" },
+    ],
+  },
+  {
+    title: "Solutions",
+    links: [
+      { label: "Free HRMS software", href: "/free-hrms-software-india" },
+      { label: "Biometric attendance", href: "/biometric-attendance-software" },
+      { label: "Employee self-service", href: "/employee-self-service-software" },
+      { label: "Small-business payroll", href: "/payroll-software-for-small-business-india" },
+      { label: "Leave management", href: "/leave-management-software" },
+      { label: "HRMS for small business", href: "/hrms-for-small-business-india" },
+    ],
+  },
+  {
+    title: "Guides",
+    links: [
+      { label: "All guides", href: "/guides" },
+      { label: "HRMS vs spreadsheets", href: "/guides/hrms-vs-spreadsheets-indian-companies" },
+      { label: "Monthly payroll checklist", href: "/guides/monthly-indian-payroll-processing-checklist" },
+      { label: "PF, ESI, PT and TDS", href: "/guides/pf-esi-professional-tax-tds-explained" },
     ],
   },
   {
@@ -81,7 +102,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
       <main className="flex-1">{children}</main>
 
       <footer className="border-t">
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-6 lg:px-8">
           <div>
             <a href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight" aria-label="WorkZen HR home">
               <LogoMark />
@@ -206,6 +227,26 @@ export function CtaBand({ title, text }: { title: string; text: string }) {
         </a>
       </div>
     </section>
+  );
+}
+
+export function FaqJsonLd({ faqs }: { faqs: readonly { q: string; a: string }[] }) {
+  if (faqs.length === 0) return null;
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqs.map((faq) => ({
+            "@type": "Question",
+            name: faq.q,
+            acceptedAnswer: { "@type": "Answer", text: faq.a },
+          })),
+        }),
+      }}
+    />
   );
 }
 

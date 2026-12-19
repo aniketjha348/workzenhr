@@ -10,6 +10,7 @@ import {
 import {
   BreadcrumbJsonLd,
   CtaBand,
+  FaqJsonLd,
   FaqList,
   LandingSection,
   LandingShell,
@@ -135,6 +136,7 @@ export default async function PricingPage() {
           </p>
         </LandingSection>
 
+        <FaqJsonLd faqs={faqs} />
         <LandingSection id="faq" title="Pricing questions">
           <FaqList faqs={faqs} />
         </LandingSection>

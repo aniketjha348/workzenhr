@@ -5,6 +5,7 @@ import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import {
   BreadcrumbJsonLd,
   CtaBand,
+  FaqJsonLd,
   FaqList,
   FeatureGrid,
   LandingSection,
@@ -165,6 +166,7 @@ export default function HrmsSoftwarePage() {
           </p>
         </LandingSection>
 
+        <FaqJsonLd faqs={MARKETING_FAQS} />
         <LandingSection id="faq" title="HRMS software — frequently asked questions">
           <FaqList faqs={MARKETING_FAQS} />
         </LandingSection>

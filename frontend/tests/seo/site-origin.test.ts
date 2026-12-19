@@ -195,9 +195,23 @@ describe("production config module (actual module evaluation)", () => {
     expect(parsed.robots.sitemap).toBe(`${ORIGIN}/sitemap.xml`);
     expect(parsed.robots.host).toBe(ORIGIN);
     for (const rule of parsed.robots.rules) {
-      expect(rule.allow).toEqual(["/", "/hrms-software", "/payroll-software-india", "/pricing"]);
+      expect(rule.allow).toEqual([
+        "/",
+        "/hrms-software",
+        "/payroll-software-india",
+        "/pricing",
+        "/free-hrms-software-india",
+        "/biometric-attendance-software",
+        "/employee-self-service-software",
+        "/payroll-software-for-small-business-india",
+        "/leave-management-software",
+        "/hrms-for-small-business-india",
+        "/guides",
+      ]);
       expect(rule.disallow).toContain("/api/");
       expect(rule.disallow).toContain("/app");
+      expect(rule.disallow).toContain("/resources");
+      expect(rule.disallow).not.toContain("/guides");
     }
 
     expect(parsed.sitemap.length).toBe(SITEMAP_ENTRY_DEFINITIONS.length);
@@ -209,6 +223,19 @@ describe("production config module (actual module evaluation)", () => {
       `${ORIGIN}/hrms-software`,
       `${ORIGIN}/payroll-software-india`,
       `${ORIGIN}/pricing`,
+      `${ORIGIN}/free-hrms-software-india`,
+      `${ORIGIN}/biometric-attendance-software`,
+      `${ORIGIN}/employee-self-service-software`,
+      `${ORIGIN}/payroll-software-for-small-business-india`,
+      `${ORIGIN}/leave-management-software`,
+      `${ORIGIN}/hrms-for-small-business-india`,
+      `${ORIGIN}/guides`,
+      `${ORIGIN}/guides/hrms-vs-spreadsheets-indian-companies`,
+      `${ORIGIN}/guides/choosing-hrms-10-100-employees`,
+      `${ORIGIN}/guides/biometric-attendance-integration-guide`,
+      `${ORIGIN}/guides/monthly-indian-payroll-processing-checklist`,
+      `${ORIGIN}/guides/pf-esi-professional-tax-tds-explained`,
+      `${ORIGIN}/guides/hrms-pricing-total-cost-calculator`,
       `${ORIGIN}/about`,
       `${ORIGIN}/contact`,
       `${ORIGIN}/evidence`,

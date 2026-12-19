@@ -100,6 +100,19 @@ const nextConfig: NextConfig = {
     }
     return entries;
   },
+  async redirects() {
+    // Canonical host: www.workzenhr.in duplicates the apex host with the same
+    // HTML and canonical tag. Redirect it at the app layer so crawlers see a
+    // single host. (Caddy :80 forwards the Host header unchanged.)
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.workzenhr.in" }],
+        destination: "https://workzenhr.in/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     // Direct-port proxy (Wave E wiring): when BACKEND_URL was present at
     // BUILD time (rewrites are baked into routes-manifest for standalone —

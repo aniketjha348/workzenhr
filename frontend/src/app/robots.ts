@@ -18,12 +18,28 @@ const PRIVATE_AND_SPA_PATHS = [
   "/solutions",
 ];
 
+// Public landing pages and the dedicated /guides editorial section are
+// crawlable. /resources remains the SPA FAQ anchor and stays disallowed.
+const PUBLIC_ALLOW_PATHS = [
+  "/",
+  "/hrms-software",
+  "/payroll-software-india",
+  "/pricing",
+  "/free-hrms-software-india",
+  "/biometric-attendance-software",
+  "/employee-self-service-software",
+  "/payroll-software-for-small-business-india",
+  "/leave-management-software",
+  "/hrms-for-small-business-india",
+  "/guides",
+];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/hrms-software", "/payroll-software-india", "/pricing"],
+        allow: PUBLIC_ALLOW_PATHS,
         disallow: PRIVATE_AND_SPA_PATHS,
       },
       // Specific user-agent groups must repeat disallows: once a crawler has
@@ -38,7 +54,7 @@ export default function robots(): MetadataRoute.Robots {
           "Google-Extended",
           "Applebot-Extended",
         ],
-        allow: ["/", "/hrms-software", "/payroll-software-india", "/pricing"],
+        allow: PUBLIC_ALLOW_PATHS,
         disallow: PRIVATE_AND_SPA_PATHS,
       },
     ],

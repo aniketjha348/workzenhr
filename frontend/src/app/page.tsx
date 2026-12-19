@@ -3,6 +3,8 @@ import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "next-themes";
 import { SITE_URL } from "@/config/app";
 import { SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
+import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
+import { FaqJsonLd } from "@/modules/marketing/ui/landing/LandingSections";
 import {
   FALLBACK_PLANS,
   normalizePlan,
@@ -70,6 +72,7 @@ export default async function Home() {
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
       <MotionConfig reducedMotion="user">
+        <FaqJsonLd faqs={MARKETING_FAQS} />
         <HomeSpaBridge />
         <div className="flex min-h-screen flex-col bg-background text-foreground">
           <a

@@ -28,6 +28,37 @@ const INDEXABLE_PAGES: Array<{ file: string; path: string; hasOpenGraph: boolean
     hasOpenGraph: true,
   },
   { file: "src/app/pricing/page.tsx", path: "/pricing", hasOpenGraph: true },
+  {
+    file: "src/app/free-hrms-software-india/page.tsx",
+    path: "/free-hrms-software-india",
+    hasOpenGraph: true,
+  },
+  {
+    file: "src/app/biometric-attendance-software/page.tsx",
+    path: "/biometric-attendance-software",
+    hasOpenGraph: true,
+  },
+  {
+    file: "src/app/employee-self-service-software/page.tsx",
+    path: "/employee-self-service-software",
+    hasOpenGraph: true,
+  },
+  {
+    file: "src/app/payroll-software-for-small-business-india/page.tsx",
+    path: "/payroll-software-for-small-business-india",
+    hasOpenGraph: true,
+  },
+  {
+    file: "src/app/leave-management-software/page.tsx",
+    path: "/leave-management-software",
+    hasOpenGraph: true,
+  },
+  {
+    file: "src/app/hrms-for-small-business-india/page.tsx",
+    path: "/hrms-for-small-business-india",
+    hasOpenGraph: true,
+  },
+  { file: "src/app/guides/page.tsx", path: "/guides", hasOpenGraph: true },
   { file: "src/app/about/page.tsx", path: "/about", hasOpenGraph: true },
   { file: "src/app/contact/page.tsx", path: "/contact", hasOpenGraph: true },
   { file: "src/app/evidence/page.tsx", path: "/evidence", hasOpenGraph: true },

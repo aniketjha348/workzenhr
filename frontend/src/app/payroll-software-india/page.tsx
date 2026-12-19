@@ -5,6 +5,7 @@ import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
 import {
   BreadcrumbJsonLd,
   CtaBand,
+  FaqJsonLd,
   FaqList,
   FeatureGrid,
   LandingSection,
@@ -164,6 +165,7 @@ export default function PayrollSoftwareIndiaPage() {
           />
         </LandingSection>
 
+        <FaqJsonLd faqs={faqs} />
         <LandingSection id="faq" title="Payroll questions, answered">
           <FaqList faqs={faqs} />
         </LandingSection>
