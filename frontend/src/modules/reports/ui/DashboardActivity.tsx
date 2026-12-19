@@ -24,7 +24,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
     <div className="grid gap-4 md:grid-cols-2">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle className="text-sm font-semibold">Recent activity</CardTitle>
+          <CardTitle as="h3" className="text-sm font-semibold">Recent activity</CardTitle>
           {items.length > 0 && (
             <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
               latest {items.length}
@@ -57,7 +57,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle className="text-sm font-semibold">Recruitment snapshot</CardTitle>
+          <CardTitle as="h3" className="text-sm font-semibold">Recruitment snapshot</CardTitle>
           {canViewRecruitment && (
             <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/recruitment")}>
               Open recruitment

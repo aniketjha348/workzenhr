@@ -151,7 +151,7 @@ export function PayrollRunActions({
 function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="px-2 pt-1 pb-0.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
         {title}
       </p>
       {children}

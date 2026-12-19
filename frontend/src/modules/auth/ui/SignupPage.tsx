@@ -6,7 +6,7 @@
 // Deferred-decision pattern (issue #107): the old first step asked for a plan
 // before the user had seen the product; plan choice now happens after signup
 // (Billing), and industry/company size moved to Settings → Organization.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft } from "lucide-react";
@@ -33,6 +33,18 @@ import { tenantSubdomainLoginUrl } from "./signup/tenant-subdomain";
 
 export default function SignupPage({ route }: { route: RouteInfo }) {
   const [step, setStep] = useState(0); // 0 Workspace · 1 Your account
+  const previousStep = useRef(step);
+
+  // Move focus to the new step context after the previous step is replaced.
+  // Skip the initial mount so entering signup does not steal focus.
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("signup-step-heading")?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step]);
   const [submitting, setSubmitting] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);

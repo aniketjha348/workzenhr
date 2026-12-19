@@ -56,8 +56,8 @@ export function Integrations() {
                 <span
                   className={
                     integration.available
-                      ? "ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-                      : "ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                      ? "ml-auto shrink-0 rounded-full border border-success/25 bg-success-subtle px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide text-success"
+                      : "ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground"
                   }
                 >
                   {integration.available ? "Available" : "Roadmap"}

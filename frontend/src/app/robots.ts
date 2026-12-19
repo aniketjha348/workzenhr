@@ -1,25 +1,21 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/config/app";
 
-// Public marketing pages are crawlable. The product, auth and legacy SPA
-// routes resolve through the client-router rewrite and are not independent
-// indexable documents, so keep them out of crawler discovery.
-const PRIVATE_AND_SPA_PATHS = [
+// Only genuinely private/internal paths are disallowed. Publicly reachable
+// SPA routes (/login, /signup, the legacy marketing anchors) serve the /spa
+// shell with `robots: { index: false, follow: false }`. Google can read that
+// noindex directive only when crawling is allowed, so blocking them here
+// would make noindex ineffective and let the URL appear in search.
+const PRIVATE_INTERNAL_PATHS = [
   "/api/",
   "/spa",
   "/admin",
   "/app",
-  "/login",
-  "/signup",
-  "/features",
-  "/product",
-  "/faq",
-  "/resources",
-  "/solutions",
 ];
 
 // Public landing pages and the dedicated /guides editorial section are
-// crawlable. /resources remains the SPA FAQ anchor and stays disallowed.
+// crawlable. Legacy marketing anchors stay crawlable so their noindex shell
+// is visible to crawlers that honour the directive.
 const PUBLIC_ALLOW_PATHS = [
   "/",
   "/hrms-software",
@@ -40,7 +36,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: PUBLIC_ALLOW_PATHS,
-        disallow: PRIVATE_AND_SPA_PATHS,
+        disallow: PRIVATE_INTERNAL_PATHS,
       },
       // Specific user-agent groups must repeat disallows: once a crawler has
       // its own group, it must not rely on the wildcard group's restrictions.
@@ -55,7 +51,7 @@ export default function robots(): MetadataRoute.Robots {
           "Applebot-Extended",
         ],
         allow: PUBLIC_ALLOW_PATHS,
-        disallow: PRIVATE_AND_SPA_PATHS,
+        disallow: PRIVATE_INTERNAL_PATHS,
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

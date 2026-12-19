@@ -210,7 +210,12 @@ describe("production config module (actual module evaluation)", () => {
       ]);
       expect(rule.disallow).toContain("/api/");
       expect(rule.disallow).toContain("/app");
-      expect(rule.disallow).toContain("/resources");
+      expect(rule.disallow).toContain("/admin");
+      // Public noindex SPA routes must stay crawlable so Google can read the
+      // noindex directive served by /spa (robots.txt disallow would hide it).
+      for (const publicNoindexPath of ["/login", "/signup", "/resources"]) {
+        expect(rule.disallow).not.toContain(publicNoindexPath);
+      }
       expect(rule.disallow).not.toContain("/guides");
     }
 

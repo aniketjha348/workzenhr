@@ -16,9 +16,9 @@
 //             `industries` and `integrations` are nested inside the mounted
 //             Solutions section (id="solutions"), so paths to them still
 //             404 for real.
-//   tenant:   the 23 stripped workspace sections (acme.example.com/employees
+//   tenant:   the 26 stripped workspace sections (acme.example.com/employees
 //             reaches us with NO /app prefix — excluding these would 404
-//             every subdomain deep link).
+//             every subdomain deep link). Keep in sync with TenantRoutes.
 //   platform: 7 platform-only sections (dashboard/settings are shared with
 //             the tenant list above).
 // Keep this in sync with: tenant-app.tsx TenantRoutes cases, platform-app.tsx
@@ -50,6 +50,9 @@ export const TENANT_SEGMENTS = [
   "recruitment",
   "performance",
   "announcements",
+  "feed",
+  "surveys",
+  "inbox",
   "documents",
   "assets",
   "letters",

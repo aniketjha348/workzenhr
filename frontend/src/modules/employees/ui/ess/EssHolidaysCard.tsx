@@ -21,7 +21,7 @@ export function HolidaysCard({ holidays }: { holidays: HolidayDTO[] }) {
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">Upcoming holidays</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">Upcoming holidays</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">Next dates on the company calendar</p>
       </CardHeader>
       <CardContent>

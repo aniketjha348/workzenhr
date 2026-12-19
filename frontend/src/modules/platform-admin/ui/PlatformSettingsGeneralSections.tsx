@@ -37,7 +37,7 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
     <TabsContent value="branding" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-medium">Branding & general</CardTitle>
+          <CardTitle as="h3" className="text-sm font-medium">Branding & general</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -97,7 +97,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
     <TabsContent value="email" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-medium">Email delivery</CardTitle>
+          <CardTitle as="h3" className="text-sm font-medium">Email delivery</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -175,7 +175,7 @@ export function NotificationsSettingsSection({ settings, update, pendingTab, onS
     <TabsContent value="notifications" className="mt-4">
       <Card className="shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-medium">Notifications</CardTitle>
+          <CardTitle as="h3" className="text-sm font-medium">Notifications</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {(

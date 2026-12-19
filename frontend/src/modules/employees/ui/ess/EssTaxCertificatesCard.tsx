@@ -26,7 +26,7 @@ export function TaxCertificatesCard({ enabled = true }: { enabled?: boolean }) {
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">My tax certificates</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">My tax certificates</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
           Official Form 16 / Form 130 issued by your employer from TRACES, published here once authenticated.
         </p>

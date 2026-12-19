@@ -163,7 +163,7 @@ function QuestionControl({
             );
           })}
         </div>
-        <div className="flex justify-between text-[11px] text-muted-foreground">
+        <div className="flex justify-between text-2xs text-muted-foreground">
           <span>Not likely</span>
           <span>Very likely</span>
         </div>

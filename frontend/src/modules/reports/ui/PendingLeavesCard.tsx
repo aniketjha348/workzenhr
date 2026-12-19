@@ -34,7 +34,7 @@ export function PendingLeavesCard({
     <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle className="text-sm font-semibold">Pending leave requests</CardTitle>
+          <CardTitle as="h3" className="text-sm font-semibold">Pending leave requests</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Awaiting a decision in your Inbox</p>
         </div>
         {canApprove && (

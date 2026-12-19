@@ -41,7 +41,7 @@ export function EssDocumentsCard() {
   return (
     <Card className="shadow-xs">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
+        <CardTitle as="h3" className="flex items-center gap-2 text-sm">
           <FolderLock className="h-4 w-4" aria-hidden /> My documents
         </CardTitle>
         <Link to="/app/documents?view=vault" className="text-xs font-medium text-primary underline-offset-2 hover:underline">

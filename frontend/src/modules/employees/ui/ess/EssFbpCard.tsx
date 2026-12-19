@@ -250,7 +250,7 @@ export function FbpCard({ employeeId, employeeIdKnown = true }: { employeeId: st
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">My FBP allocations</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">My FBP allocations</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
           FY {financialYear} · choose the monthly amount for each flexible benefit head. Amounts are validated
           against the plan limits when you save.

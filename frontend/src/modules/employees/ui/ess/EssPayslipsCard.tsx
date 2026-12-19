@@ -25,7 +25,7 @@ export function PayslipsCard({ payslips }: { payslips: PayslipDTO[] }) {
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">My payslips</CardTitle>
+        <CardTitle as="h3" className="text-sm font-medium">My payslips</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">Latest payroll periods</p>
       </CardHeader>
       <CardContent>

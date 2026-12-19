@@ -29,7 +29,9 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardTitle({
-  as: Tag = "h3",
+  // Default to h2: a card titled directly under a page <h1> must not skip to
+  // h3 (WCAG 1.3.1 / 2.4.6). Cards nested inside a sectioned h2 pass `as="h3"`.
+  as: Tag = "h2",
   className,
   ...props
 }: React.HTMLAttributes<HTMLElement> & { as?: "h2" | "h3" | "h4" | "div" }) {
@@ -69,7 +71,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn(        "px-5", className)}
+      className={cn("px-5", className)}
       {...props}
     />
   )
