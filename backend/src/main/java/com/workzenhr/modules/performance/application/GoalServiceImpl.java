@@ -176,6 +176,14 @@ public class GoalServiceImpl implements GoalService {
         if (dueDate != null && !dueDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
             throw validation("dueDate must be YYYY-MM-DD");
         }
+        String parentGoalId = blankToNull(body.parentGoalId());
+        validateAlignment(tenantId, parentGoalId, quarter, null);
+        int weight = body.weight() == null ? 100 : body.weight();
+        if (weight < 1 || weight > 100) {
+            throw validation("Weight must be between 1 and 100.");
+        }
+        String alignmentLevel = normalizeAlignmentLevel(body.alignmentLevel(),
+                parentGoalId == null ? "INDIVIDUAL" : derivedAlignmentLevel(tenantId, parentGoalId));
 
         String employeeId;
         String requestedEmployeeId = blankToNull(body.employeeId());
@@ -210,6 +218,9 @@ public class GoalServiceImpl implements GoalService {
         goal.setStatus(progress >= 100 ? STATUS_COMPLETED : STATUS_ON_TRACK);
         goal.setQuarter(quarter);
         goal.setDueDate(dueDate);
+        goal.setParentGoalId(parentGoalId);
+        goal.setWeight(weight);
+        goal.setAlignmentLevel(alignmentLevel);
 
         Goal saved = goalRepository.save(goal);
         return toDTOWithNames(saved != null ? saved : goal);
@@ -241,7 +252,9 @@ public class GoalServiceImpl implements GoalService {
         }
 
         boolean hasCurrentValue = body.currentValue() != null;
-        if (!hasCurrentValue && requestedStatus == null) {
+        boolean hasAlignment = body.parentGoalId() != null || body.weight() != null
+                || body.alignmentLevel() != null;
+        if (!hasCurrentValue && requestedStatus == null && !hasAlignment) {
             // TS: an empty data object is NO_CHANGES.
             throw new BusinessException("NO_CHANGES", 400, "Nothing to update.");
         }
@@ -267,9 +280,169 @@ public class GoalServiceImpl implements GoalService {
             goal.setProgress(newProgress);
         }
         goal.setStatus(newStatus);
+        if (body.parentGoalId() != null) {
+            String parentGoalId = blankToNull(body.parentGoalId());
+            validateAlignment(tenantId, parentGoalId, goal.getQuarter(), goal.getId());
+            goal.setParentGoalId(parentGoalId);
+        }
+        if (body.weight() != null) {
+            if (body.weight() < 1 || body.weight() > 100) {
+                throw validation("Weight must be between 1 and 100.");
+            }
+            goal.setWeight(body.weight());
+        }
+        if (body.alignmentLevel() != null) {
+            goal.setAlignmentLevel(normalizeAlignmentLevel(body.alignmentLevel(), goal.getAlignmentLevel()));
+        }
 
         Goal saved = goalRepository.save(goal);
         return toDTOWithNames(saved != null ? saved : goal);
+    }
+
+    // ------------------------------------------------------------------
+    // Alignment tree (issue #113)
+    // ------------------------------------------------------------------
+
+    @Override
+    public List<GoalNodeDTO> goalTree(GoalActorContext ctx, String quarter) {
+        String tenantId = requireTenant(ctx);
+        String q = blankToNull(quarter);
+        if (q != null && !q.matches("^Q[1-4] \\d{4}$")) {
+            throw validation("quarter must look like 'Q1 2026'");
+        }
+        List<Goal> goals;
+        if (hasPermission(ctx, PERM_READ_ALL) || hasPermission(ctx, PERM_MANAGE_CYCLES)) {
+            goals = q != null ? goalRepository.findByTenantIdAndQuarter(tenantId, q)
+                    : goalRepository.findByTenantId(tenantId);
+        } else {
+            if (ctx.employeeId() == null || ctx.employeeId().isBlank()) {
+                return List.of();
+            }
+            goals = q != null
+                    ? goalRepository.findByTenantIdAndEmployeeIdAndQuarter(tenantId, ctx.employeeId(), q)
+                    : goalRepository.findByTenantIdAndEmployeeId(tenantId, ctx.employeeId());
+        }
+        if (goals == null) {
+            goals = List.of();
+        }
+        java.util.Map<String, Goal> byId = new java.util.LinkedHashMap<>();
+        for (Goal goal : goals) {
+            if (goal != null && goal.getId() != null) {
+                byId.put(goal.getId(), goal);
+            }
+        }
+        java.util.Map<String, List<Goal>> childrenByParent = new java.util.HashMap<>();
+        List<Goal> roots = new ArrayList<>();
+        for (Goal goal : byId.values()) {
+            String parentId = goal.getParentGoalId();
+            if (parentId != null && byId.containsKey(parentId)) {
+                childrenByParent.computeIfAbsent(parentId, k -> new ArrayList<>()).add(goal);
+            } else {
+                roots.add(goal);
+            }
+        }
+        java.util.Comparator<Goal> order = java.util.Comparator
+                .comparingInt((Goal g) -> alignmentRank(g.getAlignmentLevel()))
+                .thenComparing(g -> g.getTitle() == null ? "" : g.getTitle())
+                .thenComparing(Goal::getId);
+        roots.sort(order);
+        childrenByParent.values().forEach(children -> children.sort(order));
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        if (directoryPort != null) {
+            java.util.List<String> employeeIds = byId.values().stream()
+                    .map(Goal::getEmployeeId).filter(java.util.Objects::nonNull).distinct().toList();
+            if (!employeeIds.isEmpty()) {
+                var summaries = directoryPort.summariesById(tenantId, employeeIds);
+                if (summaries != null) {
+                    summaries.forEach((id, summary) -> {
+                        if (summary != null && summary.displayName() != null) {
+                            names.put(id, summary.displayName());
+                        }
+                    });
+                }
+            }
+        }
+        List<GoalNodeDTO> out = new ArrayList<>();
+        for (Goal root : roots) {
+            out.add(toNode(root, childrenByParent, names, new java.util.HashSet<>(), 0));
+        }
+        return out;
+    }
+
+    private GoalNodeDTO toNode(Goal goal, java.util.Map<String, List<Goal>> childrenByParent,
+                               java.util.Map<String, String> names, java.util.Set<String> visited, int depth) {
+        List<GoalNodeDTO> children = new ArrayList<>();
+        // Guard against legacy cycles: a repeated id or a 20-level depth cap
+        // simply stops the recursion instead of overflowing the stack.
+        if (depth < 20 && visited.add(goal.getId())) {
+            for (Goal child : childrenByParent.getOrDefault(goal.getId(), List.of())) {
+                children.add(toNode(child, childrenByParent, names, visited, depth + 1));
+            }
+        }
+        return new GoalNodeDTO(toDTO(goal, names.get(goal.getEmployeeId())), children);
+    }
+
+    private static int alignmentRank(String level) {
+        if ("COMPANY".equals(level)) {
+            return 0;
+        }
+        if ("DEPARTMENT".equals(level)) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private static String normalizeAlignmentLevel(String level, String fallback) {
+        String normalized = level == null ? fallback : level.trim().toUpperCase();
+        if (normalized == null || normalized.isBlank()) {
+            normalized = "INDIVIDUAL";
+        }
+        if (!Set.of("COMPANY", "DEPARTMENT", "INDIVIDUAL").contains(normalized)) {
+            throw validation("alignmentLevel must be COMPANY, DEPARTMENT or INDIVIDUAL.");
+        }
+        return normalized;
+    }
+
+    private String derivedAlignmentLevel(String tenantId, String parentGoalId) {
+        Optional<Goal> parent = goalRepository.findByIdAndTenantId(parentGoalId, tenantId);
+        String parentLevel = parent == null || parent.isEmpty() ? null : parent.get().getAlignmentLevel();
+        if ("COMPANY".equals(parentLevel)) {
+            return "DEPARTMENT";
+        }
+        return "INDIVIDUAL";
+    }
+
+    /**
+     * Parent must exist in the tenant, sit in the same quarter and never form
+     * a cycle (walk up from the proposed parent; depth-capped).
+     */
+    private void validateAlignment(String tenantId, String parentGoalId, String quarter, String selfId) {
+        if (parentGoalId == null) {
+            return;
+        }
+        if (parentGoalId.equals(selfId)) {
+            throw validation("A goal cannot be its own parent.");
+        }
+        Optional<Goal> parent = goalRepository.findByIdAndTenantId(parentGoalId, tenantId);
+        if (parent == null || parent.isEmpty()) {
+            throw validation("Parent goal not found.");
+        }
+        if (quarter != null && !quarter.equals(parent.get().getQuarter())) {
+            throw validation("Parent goal must be in the same quarter.");
+        }
+        String cursor = parentGoalId;
+        int depth = 0;
+        while (cursor != null && depth++ < 50) {
+            Optional<Goal> current = goalRepository.findByIdAndTenantId(cursor, tenantId);
+            if (current == null || current.isEmpty()) {
+                break;
+            }
+            String next = current.get().getParentGoalId();
+            if (selfId != null && selfId.equals(next)) {
+                throw validation("That parent would create a goal alignment cycle.");
+            }
+            cursor = next;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -373,7 +546,10 @@ public class GoalServiceImpl implements GoalService {
                 g.getProgress(),
                 g.getStatus(),
                 g.getQuarter(),
-                g.getDueDate());
+                g.getDueDate(),
+                g.getParentGoalId(),
+                g.getWeight(),
+                g.getAlignmentLevel());
     }
 
 

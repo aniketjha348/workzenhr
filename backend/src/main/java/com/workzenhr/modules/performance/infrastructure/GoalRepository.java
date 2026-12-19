@@ -24,4 +24,16 @@ public interface GoalRepository extends JpaRepository<Goal, String> {
 
     /** Overview "my goals" — every goal assigned to the caller, newest first. */
     List<Goal> findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(String tenantId, String employeeId);
+
+    /** Alignment tree: every goal of the tenant for one quarter. */
+    List<Goal> findByTenantIdAndQuarter(String tenantId, String quarter);
+
+    /** Alignment tree: every goal of the tenant. */
+    List<Goal> findByTenantId(String tenantId);
+
+    /** Alignment tree: one employee's goals for one quarter. */
+    List<Goal> findByTenantIdAndEmployeeIdAndQuarter(String tenantId, String employeeId, String quarter);
+
+    /** Alignment tree: one employee's goals. */
+    List<Goal> findByTenantIdAndEmployeeId(String tenantId, String employeeId);
 }

@@ -93,6 +93,9 @@ const goal: GoalDTO = {
   status: "ON_TRACK",
   quarter: "2026-Q4",
   dueDate: null,
+  parentGoalId: null,
+  weight: 100,
+  alignmentLevel: "INDIVIDUAL",
 };
 
 const review: PerformanceReviewDTO = {
@@ -121,6 +124,9 @@ describe("P01 (High) — CyclesTab progressbar accessible name", () => {
     mockGet((url) => {
       if (url.includes("/performance/overview"))
         return { cycles: [{ cycleName: "H1 2026", total: 10, submitted: 3, acknowledged: 1 }], myGoals: [], myReviews: [] };
+      if (url.includes("/performance/cycles")) return [];
+      if (url.includes("/performance/templates")) return [];
+      if (url.includes("/feedback/mine")) return [];
       throw new Error(`unexpected GET ${url}`);
     });
     render(<CyclesTab />, { wrapper: makeWrapper() });
@@ -132,6 +138,9 @@ describe("P01 (High) — CyclesTab progressbar accessible name", () => {
     mockGet((url) => {
       if (url.includes("/performance/overview"))
         return { cycles: [{ cycleName: "H1 2026", total: 10, submitted: 3, acknowledged: 1 }], myGoals: [], myReviews: [] };
+      if (url.includes("/performance/cycles")) return [];
+      if (url.includes("/performance/templates")) return [];
+      if (url.includes("/feedback/mine")) return [];
       throw new Error(`unexpected GET ${url}`);
     });
     render(<CyclesTab />, { wrapper: makeWrapper() });

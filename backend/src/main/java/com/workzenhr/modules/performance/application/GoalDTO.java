@@ -14,6 +14,9 @@ public record GoalDTO(
         Integer progress,
         String status,
         String quarter,
-        String dueDate
+        String dueDate,
+        String parentGoalId,
+        Integer weight,
+        String alignmentLevel
 ) {
 }

@@ -2,14 +2,14 @@
 
 // Performance — Goals tab + goal card, split from PerformancePage.tsx.
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Target } from "lucide-react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { GitBranch, Plus, Target } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { fmtDate } from "@/shared/utils/format";
 import type { ListResponse } from "@/shared/types/common.types";
-import type { GoalDTO } from "@/modules/performance/types";
+import type { GoalDTO, GoalNodeDTO } from "@/modules/performance/types";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -20,7 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
-import { recentQuarters } from "./performance-constants";
+import { ALIGNMENT_LEVEL_LABELS, recentQuarters } from "./performance-constants";
 import { UpdateGoalDialog } from "./UpdateGoalDialog";
 import { CreateGoalDialog } from "./CreateGoalDialog";
 // ---------- Goals ----------
@@ -32,6 +32,7 @@ export function GoalsTab() {
   const quarters = useMemo(() => recentQuarters(4), []);
   const [quarter, setQuarter] = useState(quarters[0]);
   const [scope, setScope] = useState("mine");
+  const [view, setView] = useState<"list" | "tree">("list");
   const [updateGoal, setUpdateGoal] = useState<GoalDTO | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -43,6 +44,14 @@ export function GoalsTab() {
       api.get<ListResponse<GoalDTO>>(
         `/api/v1/tenant/performance/goals?scope=${effectiveScope}&quarter=${encodeURIComponent(quarter)}&pageSize=100`
       ),
+  });
+  const treeQ = useQuery({
+    queryKey: ["performance-goals-tree", quarter],
+    queryFn: () =>
+      api.get<GoalNodeDTO[]>(
+        `/api/v1/tenant/performance/goals/tree?quarter=${encodeURIComponent(quarter)}`
+      ),
+    enabled: view === "tree",
   });
   const goals = goalsQ.data?.rows ?? [];
   const myEmployeeId = session?.user.employeeId ?? null;
@@ -72,13 +81,23 @@ export function GoalsTab() {
               onChange={setScope}
             />
           )}
+          <Segmented
+            options={[
+              { value: "list", label: "List" },
+              { value: "tree", label: "Alignment tree" },
+            ]}
+            value={view}
+            onChange={(v) => setView(v === "tree" ? "tree" : "list")}
+          />
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-1.5 h-4 w-4" /> New goal
         </Button>
       </div>
 
-      {goalsQ.error ? (
+      {view === "tree" ? (
+        <GoalTree goalsQ={goalsQ} treeQ={treeQ} />
+      ) : goalsQ.error ? (
         <InlineErrorMessage message={goalsQ.error.message} error={goalsQ.error} />
       ) : goalsQ.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -105,9 +124,59 @@ export function GoalsTab() {
       {/* Conditional-mount (Phase 1 dialog P1 fix): fresh form per open; the
           defaultQuarter=quarters[0] quirk is preserved (mount-time capture). */}
       {createOpen && (
-        <CreateGoalDialog open onOpenChange={setCreateOpen} defaultQuarter={quarters[0]} canAssign={canReadAll} />
+        <CreateGoalDialog open onOpenChange={setCreateOpen} defaultQuarter={quarters[0]} canAssign={canReadAll} parentOptions={goals} />
       )}
     </div>
+  );
+}
+
+function GoalTree({ goalsQ, treeQ }: {
+  goalsQ: UseQueryResult<ListResponse<GoalDTO>>;
+  treeQ: UseQueryResult<GoalNodeDTO[]>;
+}) {
+  if (treeQ.error) return <InlineErrorMessage message={treeQ.error.message} error={treeQ.error} onRetry={() => void treeQ.refetch()} />;
+  if (treeQ.isLoading || goalsQ.isLoading) return <Skeleton className="h-48 w-full rounded-lg" />;
+  const roots = treeQ.data ?? [];
+  if (roots.length === 0) {
+    return (
+      <EmptyState
+        icon={GitBranch}
+        title="No goals to align yet"
+        description="Link goals with a parent goal to build the company → department → individual cascade."
+      />
+    );
+  }
+  return (
+    <Card className="shadow-xs">
+      <CardContent className="p-4">
+        <ul className="space-y-2">
+          {roots.map((node) => <GoalTreeNode key={node.goal.id} node={node} />)}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+function GoalTreeNode({ node }: { node: GoalNodeDTO }) {
+  const goal = node.goal;
+  return (
+    <li>
+      <div className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
+        <Badge variant="outline" className="text-2xs">
+          {ALIGNMENT_LEVEL_LABELS[goal.alignmentLevel ?? "INDIVIDUAL"] ?? goal.alignmentLevel}
+        </Badge>
+        <span className="text-sm font-medium">{goal.title}</span>
+        <span className="text-xs text-muted-foreground">
+          {goal.employeeName ?? goal.employeeId} · {goal.progress}% · weight {goal.weight ?? 100}%
+        </span>
+        <StatusBadge value={goal.status} />
+      </div>
+      {node.children.length > 0 && (
+        <ul className="mt-2 space-y-2 border-l pl-3">
+          {node.children.map((child) => <GoalTreeNode key={child.goal.id} node={child} />)}
+        </ul>
+      )}
+    </li>
   );
 }
 
@@ -173,6 +242,12 @@ function GoalCard({
         <div className="mt-auto flex items-center justify-between border-t pt-3">
           <div className="flex flex-wrap gap-1.5">
             <Badge variant="outline" className="text-xs">{goal.quarter}</Badge>
+            {goal.alignmentLevel && (
+              <Badge variant="outline" className="text-xs">
+                {ALIGNMENT_LEVEL_LABELS[goal.alignmentLevel] ?? goal.alignmentLevel}
+              </Badge>
+            )}
+            {goal.weight != null && <Badge variant="outline" className="text-xs">Weight {goal.weight}%</Badge>}
             {goal.dueDate && <Badge variant="outline" className="text-xs">Due {fmtDate(goal.dueDate)}</Badge>}
           </div>
           {canUpdate && (

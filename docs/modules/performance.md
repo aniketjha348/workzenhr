@@ -136,3 +136,75 @@ resolution exists.
 - **Float precision**: Prisma `Float` → `Double` here; progress rounding
   (`Math.round(current/target*100)`, clamped 0–100) must be reproduced
   exactly in the implementation to match TS behaviour.
+
+## Review cycle engine (issue #113)
+
+Adds the enterprise appraisal depth on top of the ported goal/review CRUD:
+templates, stage-based cycles, 360 feedback, calibration/9-box, forced
+distribution, hike recommendations and a PIP tracker. Migration
+`V65__performance_cycle_engine.sql` (additive; `goal` gains
+`parent_goal_id`, `weight`, `alignment_level`).
+
+### Tables
+
+| Table | Entity | Purpose |
+|---|---|---|
+| `performance_appraisal_template` | `domain/AppraisalTemplate.java` | Question set (`questions_json`), rating scale, per-question weights, ACTIVE/ARCHIVED |
+| `performance_review_cycle` | `domain/ReviewCycle.java` | Period, template, stage (`SELF→MANAGER→CALIBRATION→SHARE→ACKNOWLEDGE→CLOSED`), per-stage due dates |
+| `performance_cycle_participant` | `domain/CycleParticipant.java` | Employee + reviewer inside a cycle; self/manager/calibrated/final ratings, potential rating, share/ack stamps |
+| `performance_feedback_360` | `domain/Feedback360.java` | One rater per participant: relation, anonymity flag, PENDING/SUBMITTED, ratings JSON + comment |
+| `performance_pip_plan` | `domain/PipPlan.java` | Objectives, check-in schedule, outcome state |
+
+### Endpoints
+
+| Method | Path | Rules |
+|---|---|---|
+| GET/POST/PATCH | `/api/v1/tenant/performance/templates[/{id}]` | Read with any performance permission; writes need `performance:manage_cycles` |
+| GET/POST | `/api/v1/tenant/performance/cycles` | Launch from an ACTIVE template; unique participants; reviewer ≠ employee |
+| GET | `/api/v1/tenant/performance/cycles/{id}` | Participant masking (below) |
+| POST | `/api/v1/tenant/performance/cycles/{id}/participants` | HR only, SELF stage only |
+| POST | `/api/v1/tenant/performance/cycles/{id}/advance` | HR only; blocked until the stage's submissions are complete |
+| PATCH | `/api/v1/tenant/performance/cycles/{id}/stage` | `submit_self`, `submit_manager`, `calibrate`, `share`, `acknowledge` |
+| GET | `/api/v1/tenant/performance/cycles/{id}/calibration` | HR only (`manage_cycles`): rows + distribution + 9-box |
+| POST | `/api/v1/tenant/performance/cycles/{id}/calibration/preview` | HR only; forced-distribution preview (never persisted) |
+| GET | `/api/v1/tenant/performance/cycles/{id}/hike-recommendations` | HR only; rating → hike band |
+| GET | `/api/v1/tenant/performance/feedback/mine` | Pending 360 requests for the caller (with template RATING questions) |
+| PATCH | `/api/v1/tenant/performance/feedback/{id}` | Assigned rater only, PENDING only |
+| POST | `/api/v1/tenant/performance/cycles/{cycleId}/participants/{participantId}/feedback-requests` | Reviewer or HR; anonymous defaults true |
+| GET | `/api/v1/tenant/performance/cycles/{cycleId}/participants/{participantId}/feedback-aggregate` | HR, or reviewee after sharing |
+| GET/POST/PATCH | `/api/v1/tenant/performance/pips[/{id}]` | Own/manager rows; outcome HR-only |
+
+### Rules
+
+- **Stage lock (acceptance 1).** The cycle stage gates every action: self
+  assessment in SELF, manager review in MANAGER, calibration in CALIBRATION,
+  sharing in SHARE, acknowledgement in ACKNOWLEDGE. Advancing requires the
+  stage to be complete (all self ratings, all manager ratings, all shared,
+  all acknowledged). Entering SHARE stamps `finalRating = calibratedRating ??
+  managerRating`.
+- **Masking (acceptance 3).** The employee sees their self assessment, but
+  the manager rating/comment and the final rating only after `sharedAt` is
+  stamped; calibrated and potential ratings stay HR-only. Reviewers see
+  their own rows; HR sees everything.
+- **360 anonymity (acceptance 2).** Aggregates are returned only from
+  `ANONYMITY_THRESHOLD = 3` submitted responses; below it, only counts.
+  Per-relation averages need two responses in that relation. Anonymous
+  responses never carry a rater identity, even to HR.
+- **Calibration/9-box.** Performance box from the effective rating
+  (final → calibrated → manager → self), potential box from the HR 1–3
+  rating. Forced distribution ranks by effective rating and assigns band
+  quotas with largest remainders; HR applies each suggestion through the
+  calibrate action.
+- **Hike routing.** The band (`15/10/7/4/0%`) is computed here; the UI
+  prefills the Payroll salary-structure revision when the user holds
+  `payroll:process`, otherwise it is an explicit routing stub. The
+  performance module never writes compensation.
+
+### Honest limits
+
+Employee existence and reporting-line checks are not re-validated (the
+directory port enriches names and checks direct reports only where it can);
+notifications and tenant audit writes remain deferred as in the base module;
+cycle listing loads participants per cycle (fine for tens, not thousands);
+there is no scheduled stage reminder job.
+
