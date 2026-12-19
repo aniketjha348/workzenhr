@@ -36,8 +36,9 @@ import { UploadDialog } from "./UploadDialog";
 
 export default function DocumentsPage() {
   const session = useTenantSession();
+  const planModules = session?.planModules;
 
-  if (session?.tenant.features?.documents === false) {
+  if (session?.tenant.features?.documents === false || (planModules && !planModules.includes("documents"))) {
     return (
       <>
         <PageHeader title="Documents" description="Policies, contracts and employee paperwork." />

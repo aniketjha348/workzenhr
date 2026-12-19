@@ -112,44 +112,44 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
       {componentRows.length > 0 && (
         <div className="mt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Component changes by past period</p>
-          <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="py-1.5 font-medium">Period</th>
-                <th className="py-1.5 font-medium">Component</th>
-                <th className="py-1.5 font-medium">Finalized → Revised</th>
-                <th className="py-1.5 text-right font-medium">Arrears delta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {componentRows.map((line) => (
-                <tr key={line.id} className="border-b border-dashed last:border-0">
-                  <td className="py-1.5 whitespace-nowrap">
-                    {periodLabel(line.periodMonth, line.periodYear)}
-                    {line.kind === "NEW_JOINEE" && (
-                      <span className="block text-xs text-muted-foreground">New joinee arrears</span>
-                    )}
-                  </td>
-                  <td className="py-1.5">{componentLabel(line.componentKey)}</td>
-                  <td className="py-1.5 whitespace-nowrap tabular-nums">
-                    {inr(line.finalizedAmount)} → {inr(line.revisedAmount)}
-                  </td>
-                  <td
-                    className={`py-1.5 text-right font-medium tabular-nums ${
-                      (line.deltaAmount ?? 0) > 0
-                        ? "text-success dark:text-success"
-                        : (line.deltaAmount ?? 0) < 0
-                          ? "text-danger dark:text-danger"
-                          : "text-muted-foreground"
-                    }`}
-                  >
-                    {signedInr(line.deltaAmount)}
-                  </td>
+          <div className="overflow-x-auto rounded-lg border border-border/80">
+            <table className="w-full text-sm">
+              <thead className="border-b bg-surface-sunken text-2xs uppercase tracking-wider text-muted-foreground">
+                <tr className="text-left">
+                  <th className="px-3 py-2 font-semibold">Period</th>
+                  <th className="px-3 py-2 font-semibold">Component</th>
+                  <th className="px-3 py-2 font-semibold">Finalized → Revised</th>
+                  <th className="px-3 py-2 text-right font-semibold">Arrears delta</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {componentRows.map((line) => (
+                  <tr key={line.id} className="transition-colors duration-(--motion-duration-fast) hover:bg-muted/25">
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {periodLabel(line.periodMonth, line.periodYear)}
+                      {line.kind === "NEW_JOINEE" && (
+                        <span className="block text-xs text-muted-foreground">New joinee arrears</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 font-medium text-foreground">{componentLabel(line.componentKey)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted-foreground">
+                      {inr(line.finalizedAmount)} → <span className="font-medium text-foreground">{inr(line.revisedAmount)}</span>
+                    </td>
+                    <td
+                      className={`px-3 py-2 text-right font-medium tabular-nums ${
+                        (line.deltaAmount ?? 0) > 0
+                          ? "text-success"
+                          : (line.deltaAmount ?? 0) < 0
+                            ? "text-danger"
+                            : "text-muted-foreground"
+                      }`}
+                    >
+                      {signedInr(line.deltaAmount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -157,35 +157,35 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
       {statutoryTotals && (
         <div className="mt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Statutory arrears</p>
-          <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <tbody>
-              {STATUTORY_ROWS.map(({ key, label }) => {
-                const value = statutoryTotals[key] ?? 0;
-                const isNet = key === "deltaNet";
-                return (
-                  <tr key={key} className={isNet ? "border-t" : undefined}>
-                    <td className={`py-1.5 ${isNet ? "font-semibold" : "text-muted-foreground"}`}>
-                      {isNet ? "Arrears — net pay" : label}
-                    </td>
-                    <td
-                      className={`py-1.5 text-right tabular-nums ${
-                        isNet
-                          ? "font-semibold text-primary"
-                          : value > 0
-                            ? "text-success dark:text-success"
-                            : value < 0
-                              ? "text-danger dark:text-danger"
-                              : "text-muted-foreground"
-                      }`}
-                    >
-                      {signedInr(value)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto rounded-lg border border-border/80">
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-border/70">
+                {STATUTORY_ROWS.map(({ key, label }) => {
+                  const value = statutoryTotals[key] ?? 0;
+                  const isNet = key === "deltaNet";
+                  return (
+                    <tr key={key} className={isNet ? "bg-muted/30" : undefined}>
+                      <td className={`px-3 py-2 ${isNet ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                        {isNet ? "Arrears — net pay" : label}
+                      </td>
+                      <td
+                        className={`px-3 py-2 text-right tabular-nums ${
+                          isNet
+                            ? "font-semibold text-primary"
+                            : value > 0
+                              ? "font-medium text-success"
+                              : value < 0
+                                ? "font-medium text-danger"
+                                : "text-muted-foreground"
+                        }`}
+                      >
+                        {signedInr(value)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

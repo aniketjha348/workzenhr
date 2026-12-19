@@ -158,6 +158,7 @@ export function ShiftDialog({
       className="max-h-[90vh] overflow-y-auto"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}

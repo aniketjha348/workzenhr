@@ -99,7 +99,7 @@ export function useExpenseColumns({
               className: "text-right",
               render: (c) =>
                 c.status === "DRAFT" ? (
-                  <div className="flex justify-end gap-2">
+                  <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                     <MutButton
                       size="sm"
                       loading={submitIsPending && submitVariables === c.id}

@@ -80,7 +80,7 @@ class PayslipControllerTest {
         PayslipController controller = controllerFor(actor(null, List.of("ess:access")));
         stubUnlinkedRequireEmployeeId();
 
-        assertThatThrownBy(() -> controller.listPayslips(null, "all", 1, 100))
+        assertThatThrownBy(() -> controller.listPayslips(null, "all", null, 1, 100))
                 .isInstanceOfSatisfying(BusinessException.class, ex -> {
                     assertThat(ex.status()).isEqualTo(400);
                     assertThat(ex.getMessage()).contains("not linked to an employee profile");
@@ -93,7 +93,7 @@ class PayslipControllerTest {
         PayslipController controller = controllerFor(actor(null, List.of("ess:access")));
         stubUnlinkedRequireEmployeeId();
 
-        assertThatThrownBy(() -> controller.listPayslips(RUN_ID, null, 1, 100))
+        assertThatThrownBy(() -> controller.listPayslips(RUN_ID, null, null, 1, 100))
                 .isInstanceOf(BusinessException.class);
         verifyNoInteractions(service);
     }
@@ -121,7 +121,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(TENANT, SELF, null, "ALL", 1, 100))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(null, "ALL", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, "ALL", null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(TENANT, SELF, null, "ALL", 1, 100);
         verify(service, never()).listPayslipsForActor(eq(TENANT), isNull(), any(), any(), any(), any());
@@ -133,7 +133,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(TENANT, SELF, RUN_ID, null, 1, 100))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(RUN_ID, null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(RUN_ID, null, null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(TENANT, SELF, RUN_ID, null, 1, 100);
     }
@@ -170,10 +170,43 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(TENANT, null, null, "all", 1, 100))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(null, "all", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, "all", null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq("all"), eq(1), eq(100));
         verify(service, never()).listPayslipsForActor(eq(TENANT), eq(HR), any(), any(), any(), any());
+    }
+
+    @Test
+    void readAllExplicitEmployeeIdNarrowsListToThatEmployee() {
+        PayslipController controller = controllerFor(actor(HR, List.of("payroll:read_all")));
+        when(service.listPayslipsForActor(TENANT, "emp-9", null, "all", 1, 100))
+                .thenReturn(EMPTY_PAGE);
+
+        assertThat(controller.listPayslips(null, "all", " emp-9 ", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+
+        verify(service).listPayslipsForActor(TENANT, "emp-9", null, "all", 1, 100);
+    }
+
+    @Test
+    void nonPrivilegedEmployeeIdParamIsIgnoredAndBoundToSelf() {
+        PayslipController controller = controllerFor(actor(SELF, List.of("ess:access")));
+        when(service.listPayslipsForActor(TENANT, SELF, null, "all", 1, 100))
+                .thenReturn(EMPTY_PAGE);
+
+        assertThat(controller.listPayslips(null, "all", "emp-9", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+
+        verify(service).listPayslipsForActor(TENANT, SELF, null, "all", 1, 100);
+    }
+
+    @Test
+    void readAllMineScopeIgnoresEmployeeIdParam() {
+        PayslipController controller = controllerFor(actor(SELF, List.of("payroll:read_all")));
+        when(service.listPayslipsForActor(TENANT, SELF, null, "mine", 1, 100))
+                .thenReturn(EMPTY_PAGE);
+
+        assertThat(controller.listPayslips(null, "mine", "emp-9", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+
+        verify(service).listPayslipsForActor(TENANT, SELF, null, "mine", 1, 100);
     }
 
     @Test
@@ -182,7 +215,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq("ALL"), eq(1), eq(100)))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(null, "ALL", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, "ALL", null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq("ALL"), eq(1), eq(100));
     }
@@ -193,7 +226,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq(null), eq(1), eq(100)))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(null, null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, null, null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq(null), eq(1), eq(100));
     }
@@ -204,7 +237,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(eq(TENANT), isNull(), eq(RUN_ID), eq(null), eq(1), eq(100)))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(RUN_ID, null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(RUN_ID, null, null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(eq(TENANT), isNull(), eq(RUN_ID), eq(null), eq(1), eq(100));
     }
@@ -215,7 +248,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(TENANT, SELF, null, "mine", 1, 100))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(null, "mine", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, "mine", null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(TENANT, SELF, null, "mine", 1, 100);
         verify(service, never()).listPayslipsForActor(eq(TENANT), isNull(), any(), any(), any(), any());
@@ -227,7 +260,7 @@ class PayslipControllerTest {
         when(service.listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq("mine"), eq(1), eq(100)))
                 .thenReturn(EMPTY_PAGE);
 
-        assertThat(controller.listPayslips(null, "mine", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, "mine", null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
 
         verify(service).listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq("mine"), eq(1), eq(100));
     }
@@ -261,7 +294,7 @@ class PayslipControllerTest {
                 .thenReturn(EMPTY_PAGE);
         when(service.getPayslipForActor(eq(TENANT), isNull(), eq(PAYSLIP_ID))).thenReturn(SAMPLE);
 
-        assertThat(controller.listPayslips(null, "all", 1, 100).data()).isEqualTo(EMPTY_PAGE);
+        assertThat(controller.listPayslips(null, "all", null, 1, 100).data()).isEqualTo(EMPTY_PAGE);
         assertThat(controller.getPayslip(PAYSLIP_ID).data()).isSameAs(SAMPLE);
 
         verify(service).listPayslipsForActor(eq(TENANT), isNull(), eq(null), eq("all"), eq(1), eq(100));

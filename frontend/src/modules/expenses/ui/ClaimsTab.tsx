@@ -70,6 +70,7 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
   }));
   const employeeLabel = employeeOptions.find((o) => o.value === employeeId)?.label ?? employeeId ?? "";
   const [bulkNote, setBulkNote] = useState("");
+  const [confirmBulkReject, setConfirmBulkReject] = useState(false);
   const myEmployeeId = useTenantSession()?.user.employeeId ?? null;
 
   const selectedIds = [...selected];
@@ -187,9 +188,7 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
             variant="outline"
             className="text-danger hover:bg-danger-subtle hover:text-danger dark:text-danger dark:hover:bg-danger-subtle"
             disabled={bulk.isPending}
-            onClick={() =>
-              bulk.mutate({ ids: selectedIds, action: "reject", reviewNote: bulkNote.trim() || undefined })
-            }
+            onClick={() => setConfirmBulkReject(true)}
           >
             Reject selected
           </Button>
@@ -254,6 +253,22 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
         onReceiptAttached={(updated) => {
           setViewing(updated);
           void list.refetch();
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmBulkReject}
+        onOpenChange={setConfirmBulkReject}
+        title={`Reject ${selectedIds.length} selected claim${selectedIds.length === 1 ? "" : "s"}?`}
+        description={
+          bulkNote.trim()
+            ? `Shared note: "${bulkNote.trim()}". Each selected claim that can still be decided will be rejected.`
+            : "Each selected claim that can still be decided will be rejected."
+        }
+        confirmLabel="Reject selected"
+        destructive
+        onConfirm={async () => {
+          await bulk.mutateAsync({ ids: selectedIds, action: "reject", reviewNote: bulkNote.trim() || undefined });
         }}
       />
 

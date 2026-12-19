@@ -62,9 +62,10 @@ public class AssetController {
             @RequestParam(required = false) AssetCategory category,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer pageSize) {
+            @RequestParam(required = false) Integer pageSize,
+            @RequestParam(required = false) String employeeId) {
         CurrentUser actor = currentUserProvider.requireTenantUser(READ);
-        AssetListQuery query = new AssetListQuery(status, category, q, page, pageSize);
+        AssetListQuery query = new AssetListQuery(status, category, q, page, pageSize, employeeId);
         return ApiResponse.ok(assetService.listAssets(actorContext(actor), query));
     }
 

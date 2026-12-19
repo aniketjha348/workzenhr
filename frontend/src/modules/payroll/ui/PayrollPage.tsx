@@ -187,11 +187,20 @@ export default function PayrollPage() {
     : "runs";
   const activeGroup = payrollGroupForTab(tab);
 
-  if (session?.tenant.features.payroll === false) {
+  const planModules = session?.planModules ?? [];
+  const featureDisabled = session?.tenant.features.payroll === false;
+  const planDisabled = Boolean(session) && !planModules.includes("payroll");
+  if (featureDisabled || planDisabled) {
     return (
       <>
         <PageHeader title="Payroll" description="Runs, payslips, structures and statutory rules." />
-        <RestrictedState what="the payroll module (disabled for this workspace)" />
+        <RestrictedState
+          what={
+            featureDisabled
+              ? "the payroll module (disabled for this workspace)"
+              : "the payroll module (not included in your current plan)"
+          }
+        />
       </>
     );
   }

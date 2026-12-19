@@ -36,7 +36,7 @@ export function PayrollApproveDialog({
   onOpenChange: (open: boolean) => void;
   employeeNameById?: ReadonlyMap<string, string>;
   busy: boolean;
-  onConfirm: () => Promise<void>;
+  onConfirm: (negativeNetConsentEmployeeIds: string[]) => Promise<void>;
 }) {
   const [consented, setConsented] = useState<Set<string>>(new Set());
   const [reviewed, setReviewed] = useState(false);
@@ -99,7 +99,7 @@ export function PayrollApproveDialog({
         </FormDialog.Footer>
       }
       onSubmit={async () => {
-        await onConfirm();
+        await onConfirm(negativeNetIds.filter((employeeId) => consented.has(employeeId)));
         onOpenChange(false);
       }}
     >

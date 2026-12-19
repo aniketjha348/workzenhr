@@ -29,6 +29,7 @@ import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
 import { NAV } from "@/modules/tenant-workspace/services/navigation";
 import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { brandOnLight } from "@/shared/utils/brand-color";
 import { cn } from "@/shared/utils/cn";
 import { PAGE_LOADERS, preloadPage } from "@/modules/tenant-workspace/ui/page-loaders";
@@ -139,7 +140,7 @@ export default function TenantApp() {
 
   const content = (
     <Suspense fallback={<PageLoading variant={skeletonVariantFor(effectivePath)} />}>
-      <TenantRoutes path={effectivePath} />
+      <TenantRoutes path={effectivePath} permissions={permissions} />
     </Suspense>
   );
 
@@ -167,7 +168,7 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+          <header className="sticky top-0 z-(--layer-sticky) flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -263,26 +264,41 @@ export default function TenantApp() {
             <DialogTitle>Help & keyboard shortcuts</DialogTitle>
             <DialogDescription>Quick ways to move around the workspace.</DialogDescription>
           </DialogHeader>
-          <ul className="space-y-2 text-sm">
-            <li className="flex items-center justify-between gap-3">
+          <ul className="divide-y divide-border/60 text-sm">
+            <li className="flex items-center justify-between gap-3 py-2">
               <span>Open search / command palette</span>
-              <kbd className="rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-2xs">Ctrl / ⌘ + K</kbd>
+              <span className="flex items-center gap-1">
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Ctrl / ⌘</kbd>
+                <span className="text-xs text-muted-foreground">+</span>
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">K</kbd>
+              </span>
             </li>
-            <li className="flex items-center justify-between gap-3">
+            <li className="flex items-center justify-between gap-3 py-2">
               <span>Navigate sidebar items</span>
-              <span className="text-muted-foreground">Tab / Shift+Tab</span>
+              <span className="flex items-center gap-1">
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Tab</kbd>
+                <span className="text-xs text-muted-foreground">/</span>
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Shift + Tab</kbd>
+              </span>
             </li>
-            <li className="flex items-center justify-between gap-3">
+            <li className="flex items-center justify-between gap-3 py-2">
               <span>Open a row / activate a button</span>
-              <span className="text-muted-foreground">Enter / Space</span>
+              <span className="flex items-center gap-1">
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Enter</kbd>
+                <span className="text-xs text-muted-foreground">/</span>
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Space</kbd>
+              </span>
             </li>
-            <li className="flex items-center justify-between gap-3">
+            <li className="flex items-center justify-between gap-3 py-2">
               <span>Close dialogs and drawers</span>
-              <span className="text-muted-foreground">Esc</span>
+              <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Esc</kbd>
             </li>
-            <li className="flex items-center justify-between gap-3">
+            <li className="flex items-center justify-between gap-3 py-2">
               <span>Skip to main content</span>
-              <span className="text-muted-foreground">Tab from top of page</span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <kbd className="rounded border bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground shadow-2xs">Tab</kbd>
+                <span>from top</span>
+              </span>
             </li>
           </ul>
           <p className="text-xs text-muted-foreground">
@@ -315,10 +331,11 @@ function skeletonVariantFor(path: string): PageLoadingVariant {
   return "table";
 }
 
-function TenantRoutes({ path }: { path: string }) {
+function TenantRoutes({ path, permissions }: { path: string; permissions: string[] }) {
   const segments = path.replace(/^\//, "").split("/").filter(Boolean); // ['app', ...]
   const section = segments[1] ?? "";
   const param = segments[2];
+  const defaultHome = defaultRouteFor(permissions);
 
   switch (section) {
     case "dashboard":
@@ -374,7 +391,13 @@ function TenantRoutes({ path }: { path: string }) {
     case "integrations":
       return <IntegrationsPage />;
     default:
-      return <NotFoundPage fullScreen={false} homeTo="/app/dashboard" homeLabel="Back to dashboard" />;
+      return (
+        <NotFoundPage
+          fullScreen={false}
+          homeTo={defaultHome}
+          homeLabel={defaultHome === "/app/dashboard" ? "Back to dashboard" : "Back to my workspace"}
+        />
+      );
   }
 }
 
@@ -396,23 +419,28 @@ function SidebarContent({
   const tenant = session?.tenant;
   const effectivePath = path === "/app" || path === "/app/" ? defaultRouteFor(session?.permissions ?? EMPTY_PERMISSIONS) : path;
   const isTrial = tenant?.status === "TRIAL" || Boolean(tenant?.trialEndsAt);
+  const badgeBg = brandOnLight(tenant?.brandColor ?? "");
   return (
     <div className="flex h-full flex-col">
       {/* pr-10 (no toggle) keeps the name clear of the mobile drawer's close
           button; desktop renders the collapse toggle at the top-right here. */}
       <div
         className={cn(
-          "flex h-[60px] items-center gap-3 border-b pl-4",
-          onToggle ? "pr-2" : "pr-10",
-          collapsed && "justify-center gap-1 px-1",
+          "flex h-[60px] items-center gap-3 border-b",
+          collapsed
+            ? "h-auto flex-col justify-center gap-1.5 px-0 py-2.5"
+            : onToggle
+              ? "pl-4 pr-2"
+              : "pl-4 pr-10",
         )}
       >
         <div
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-xs ring-1 ring-black/10",
+            badgeBg ? "text-white" : "bg-primary text-primary-foreground",
             collapsed && "h-8 w-8 text-xs",
           )}
-          style={{ backgroundColor: brandOnLight(tenant?.brandColor ?? "") ?? "#0b6b50" }}
+          style={badgeBg ? { backgroundColor: badgeBg } : undefined}
         >
           {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
         </div>
@@ -434,10 +462,10 @@ function SidebarContent({
             type="button"
             onClick={onToggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              collapsed ? "h-7 w-7" : "h-8 w-8",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
             )}
           >
             {collapsed ? (
@@ -449,49 +477,61 @@ function SidebarContent({
         )}
       </div>
 
-      <nav className="flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5" role="navigation" aria-label="Workspace navigation">
-        {nav.map((group) => (
-          <div key={group.group}>
-            {!collapsed && (
-              <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">
-                {group.group}
-              </p>
-            )}
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = effectivePath === item.to || (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`));
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => onNavigate?.()}
-                    onMouseEnter={() => preloadPage(item.to)}
-                    onFocus={() => preloadPage(item.to)}
-                    title={collapsed ? item.label : undefined}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
-                      active
-                        ? "bg-sidebar-primary/10 font-semibold text-foreground"
-                        : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                      collapsed && "justify-center px-0"
-                    )}
-                  >
-                    {active && !collapsed && (
-                      <span
-                        className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <item.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                    {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
-                  </Link>
-                );
-              })}
+      <TooltipProvider delayDuration={150}>
+        <nav className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3" role="navigation" aria-label="Workspace navigation">
+          {nav.map((group, groupIndex) => (
+            <div key={group.group}>
+              {!collapsed ? (
+                <p className="px-2.5 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+                  {group.group}
+                </p>
+              ) : groupIndex > 0 ? (
+                <div className="mx-2 mb-2 h-px bg-sidebar-border" aria-hidden="true" />
+              ) : null}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = effectivePath === item.to || (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`));
+                  const link = (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => onNavigate?.()}
+                      onMouseEnter={() => preloadPage(item.to)}
+                      onFocus={() => preloadPage(item.to)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                        active
+                          ? "bg-sidebar-primary/10 font-semibold text-foreground shadow-2xs"
+                          : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                        collapsed && "justify-center px-0"
+                      )}
+                    >
+                      {active && !collapsed && (
+                        <span
+                          className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active && "text-sidebar-primary")} />
+                      {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
+                    </Link>
+                  );
+                  if (!collapsed) return link;
+                  return (
+                    <Tooltip key={item.to}>
+                      <TooltipTrigger asChild>{link}</TooltipTrigger>
+                      <TooltipContent side="right" sideOffset={8}>
+                        {item.label}
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
-      </nav>
+          ))}
+        </nav>
+      </TooltipProvider>
 
     </div>
   );

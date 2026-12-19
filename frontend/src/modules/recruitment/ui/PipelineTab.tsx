@@ -653,41 +653,45 @@ function CandidateList({
   onMove: (candidate: CandidateDTO, stage: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border" aria-busy={moving || undefined}>
+    <div className="overflow-x-auto rounded-lg border border-border/80" aria-busy={moving || undefined}>
       <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <thead className="border-b bg-surface-sunken text-left text-2xs uppercase tracking-wider text-muted-foreground">
           <tr>
-            <th scope="col" className="px-3 py-2 font-semibold">Candidate</th>
-            <th scope="col" className="px-3 py-2 font-semibold">Opening</th>
-            <th scope="col" className="px-3 py-2 font-semibold">Stage</th>
-            <th scope="col" className="px-3 py-2 font-semibold">Tags</th>
-            <th scope="col" className="px-3 py-2 font-semibold">Offer</th>
-            <th scope="col" className="px-3 py-2 font-semibold">Rating</th>
-            <th scope="col" className="px-3 py-2 font-semibold">Applied</th>
-            <th scope="col" className="px-3 py-2" />
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Candidate</th>
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Opening</th>
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Stage</th>
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Tags</th>
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Offer</th>
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Rating</th>
+            <th scope="col" className="px-3.5 py-2.5 font-semibold">Applied</th>
+            <th scope="col" className="px-3.5 py-2.5 text-right font-semibold"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border/70">
           {rows.map((candidate) => {
             const offer = offerByCandidate.get(candidate.id);
             return (
-              <tr key={candidate.id} className="border-t">
-                <td className="px-3 py-2">
+              <tr key={candidate.id} className="transition-colors duration-(--motion-duration-fast) hover:bg-muted/35">
+                <td className="px-3.5 py-2.5">
                   <button
                     type="button"
-                    className="flex items-center gap-2 text-left font-medium hover:underline"
+                    className="flex items-center gap-2.5 text-left font-medium hover:underline"
                     onClick={() => onOpen(candidate.id)}
                   >
                     <UserAvatar name={candidate.name} className="h-6 w-6" />
                     <span className="min-w-0">
-                      <span className="block truncate">{candidate.name}</span>
+                      <span className="block truncate text-foreground">{candidate.name}</span>
                       <span className="block truncate text-xs font-normal text-muted-foreground">{candidate.email}</span>
                     </span>
                   </button>
                 </td>
-                <td className="px-3 py-2 text-muted-foreground">{candidate.jobTitle}</td>
-                <td className="px-3 py-2"><Badge variant="outline">{statusLabel(candidate.stage)}</Badge></td>
-                <td className="px-3 py-2">
+                <td className="px-3.5 py-2.5 text-muted-foreground">{candidate.jobTitle}</td>
+                <td className="px-3.5 py-2.5">
+                  <Badge variant="outline" className={statusStyle(candidate.stage)}>
+                    {statusLabel(candidate.stage)}
+                  </Badge>
+                </td>
+                <td className="px-3.5 py-2.5">
                   <div className="flex flex-wrap gap-1">
                     {candidate.talentPool && <Badge variant="secondary" className="text-xs">Pool</Badge>}
                     {(candidate.tags ?? "").split(",").map((tag) => tag.trim()).filter(Boolean).map((tag) => (
@@ -695,7 +699,7 @@ function CandidateList({
                     ))}
                   </div>
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3.5 py-2.5">
                   {offer ? (
                     <Badge variant="outline" className={statusStyle(effectiveOfferStatus(offer))}>
                       {statusLabel(effectiveOfferStatus(offer))}
@@ -704,9 +708,9 @@ function CandidateList({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </td>
-                <td className="px-3 py-2"><StarRating value={candidate.rating} /></td>
-                <td className="px-3 py-2 text-muted-foreground">{timeAgo(candidate.appliedAt)}</td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3.5 py-2.5"><StarRating value={candidate.rating} /></td>
+                <td className="px-3.5 py-2.5 whitespace-nowrap tabular-nums text-muted-foreground">{timeAgo(candidate.appliedAt)}</td>
+                <td className="px-3.5 py-2.5 text-right">
                   {canWrite && <MoveMenu candidate={candidate} onMove={onMove} />}
                 </td>
               </tr>

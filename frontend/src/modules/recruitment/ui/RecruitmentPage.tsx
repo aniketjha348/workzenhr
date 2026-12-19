@@ -35,8 +35,9 @@ type TabKey = "pipeline" | "openings" | "requisitions" | "interviews" | "analyti
 
 export default function RecruitmentPage() {
   const session = useTenantSession();
+  const planModules = session?.planModules ?? [];
 
-  if (session?.tenant.features?.recruitment === false) {
+  if (session?.tenant.features?.recruitment === false || !planModules.includes("recruitment")) {
     return (
       <>
         <PageHeader title="Recruitment" description="Track job openings, candidates and interviews." />

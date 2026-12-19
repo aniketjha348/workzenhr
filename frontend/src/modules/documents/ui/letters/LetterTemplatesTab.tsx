@@ -165,8 +165,8 @@ export function LetterTemplatesTab() {
         description="Templates referenced by existing letter requests cannot be deleted."
         confirmLabel="Delete template"
         destructive
-        onConfirm={() => {
-          if (deleting) remove.mutate(deleting.id);
+        onConfirm={async () => {
+          if (deleting) await remove.mutateAsync(deleting.id);
         }}
       />
     </div>

@@ -2,6 +2,7 @@
 
 // Loans - new loan / advance dialog. Split from LoansTab.tsx
 // (behavior-preserving): employee picker and loan terms fields.
+import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
 import { FormDialog } from "@/components/shared/FormDialog";
@@ -10,7 +11,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { KIND_OPTIONS } from "./LoanShared";
+import { KIND_OPTIONS, emptyForm } from "./LoanShared";
 import type { LoanForm } from "./LoanShared";
 
 export function LoanCreateDialog({
@@ -40,12 +41,16 @@ export function LoanCreateDialog({
   form: LoanForm;
   setForm: Dispatch<SetStateAction<LoanForm>>;
 }) {
+  const [emptyBaseline] = useState(() => JSON.stringify(emptyForm()));
+  const dirty = JSON.stringify(form) !== emptyBaseline;
+
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
       submitting={submitting}
+      dirty={dirty}
       title="New loan / advance"
       description="The EMI schedule is generated immediately; recovery starts once approved and the loan is active."
       submitLabel="Create loan"

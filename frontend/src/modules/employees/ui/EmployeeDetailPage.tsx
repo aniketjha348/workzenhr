@@ -22,6 +22,13 @@ import { MetaChip, StatusMenu } from "./EmployeeDetailBits";
 import { EmployeeLifecycleStrip } from "./EmployeeLifecycleStrip";
 import { DocumentsTab, HistoryTab, ProfileTab } from "./EmployeeDetailTabs";
 import { JobTab } from "./EmployeeDetailJobTab";
+import {
+  Assets360Tab,
+  Attendance360Tab,
+  Expenses360Tab,
+  Leave360Tab,
+  Payslips360Tab,
+} from "./EmployeeDetail360Tabs";
 import { RehireDialog } from "./RehireDialog";
 import { SalaryRevisionDialog } from "./SalaryRevisionDialog";
 import { UploadDocumentDialog } from "./UploadDocumentDialog";
@@ -31,11 +38,30 @@ import { fmtDate } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
-import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 
 export default function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
   const permissions = usePermissions();
+  const session = useTenantSession();
   const canRead = hasPerm(permissions, "employees:read");
+  // Employee 360° tabs: each mirrors the permission + plan/feature gate of
+  // its own module page so a tab never links into a RestrictedState.
+  const planModules = session?.planModules ?? [];
+  const features = session?.tenant.features;
+  const canView360Attendance =
+    hasPerm(permissions, "attendance:read_all") &&
+    features?.attendance !== false &&
+    planModules.includes("attendance");
+  const canView360Leave =
+    hasPerm(permissions, "leave:read_all") &&
+    features?.leave !== false &&
+    planModules.includes("leave");
+  const canView360Payslips =
+    hasPerm(permissions, "payroll:read_all") &&
+    features?.payroll !== false &&
+    planModules.includes("payroll");
+  const canView360Expenses = hasPerm(permissions, "expenses:read_all");
+  const canView360Assets = hasPerm(permissions, "assets:read");
   const canWrite = hasPerm(permissions, "employees:write");
   const canReadSalary = hasPerm(permissions, "employees:read_salary");
   const canUploadDocs = hasPerm(permissions, "documents:write");
@@ -53,7 +79,17 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
   // gate lives inside the job pane), so no perm fallback applies here.
   const [tabParam, setTabParam] = useUrlString("tab", "profile");
   const detailTab =
-    tabParam === "job" || tabParam === "documents" || tabParam === "history" ? tabParam : "profile";
+    tabParam === "profile" ||
+    tabParam === "job" ||
+    tabParam === "documents" ||
+    tabParam === "history" ||
+    (tabParam === "attendance" && canView360Attendance) ||
+    (tabParam === "leave" && canView360Leave) ||
+    (tabParam === "payslips" && canView360Payslips) ||
+    (tabParam === "expenses" && canView360Expenses) ||
+    (tabParam === "assets" && canView360Assets)
+      ? tabParam
+      : "profile";
 
   const query = useEmployeeDetail(employeeId, { enabled: canRead });
   const refetchQuery = query.refetch;
@@ -122,7 +158,9 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
                 {employee.employmentStatus === "EXITED" && (
                   <Button variant="outline" onClick={() => setRehireOpen(true)}>Rehire</Button>
                 )}
-                <Button variant="outline" onClick={() => setResetOpen(true)}>Reset password</Button>
+                {employee.hasLogin && (
+                  <Button variant="outline" onClick={() => setResetOpen(true)}>Reset password</Button>
+                )}
                 <StatusMenu
                   employmentStatus={employee.employmentStatus}
                   onAction={setStatusAction}
@@ -165,7 +203,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
               {manager ? (
                 <>
                   Reports to{" "}
-                  <button onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-foreground hover:text-primary hover:underline">
+                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-foreground hover:text-primary hover:underline">
                     {manager.name}
                   </button>{" "}
                   ·{" "}
@@ -179,9 +217,14 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
       </Card>
 
       <Tabs value={detailTab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="job">Job &amp; salary</TabsTrigger>
+          {canView360Attendance && <TabsTrigger value="attendance">Attendance</TabsTrigger>}
+          {canView360Leave && <TabsTrigger value="leave">Leave</TabsTrigger>}
+          {canView360Payslips && <TabsTrigger value="payslips">Payslips</TabsTrigger>}
+          {canView360Expenses && <TabsTrigger value="expenses">Expenses</TabsTrigger>}
+          {canView360Assets && <TabsTrigger value="assets">Assets</TabsTrigger>}
           <TabsTrigger value="documents">Documents ({documents.length})</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
@@ -199,6 +242,11 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
         />
         <DocumentsTab documents={documents} canUploadDocs={canUploadDocs} onUploadDocument={() => setUploadOpen(true)} />
         <HistoryTab events={events} employeeId={employee.id} />
+        {canView360Attendance && <Attendance360Tab employeeId={employee.id} />}
+        {canView360Leave && <Leave360Tab employeeId={employee.id} />}
+        {canView360Payslips && <Payslips360Tab employeeId={employee.id} />}
+        {canView360Expenses && <Expenses360Tab employeeId={employee.id} />}
+        {canView360Assets && <Assets360Tab employeeId={employee.id} />}
       </Tabs>
 
       <EmployeeFormDialog open={editOpen} onOpenChange={setEditOpen} employee={employee} />

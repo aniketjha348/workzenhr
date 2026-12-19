@@ -88,7 +88,7 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
   }
 
   return (
-    <Card className="h-full rounded-2xl border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] shadow-xs">
+    <Card className="h-full rounded-lg border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] shadow-card">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <div>
           <CardTitle as="h2" className="text-sm font-semibold">Today at work</CardTitle>
@@ -116,11 +116,17 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
         ) : record.checkIn && !record.checkOut ? (
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs text-muted-foreground">Checked in at {fmtTime(record.checkIn)} · working</p>
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/75 motion-reduce:animate-none" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+                </span>
+                <span className="tabular-nums">Checked in at {fmtTime(record.checkIn)} · working</span>
+              </p>
               {record.source && record.source !== "WEB" && (
                 <p className="mt-0.5 text-xs text-muted-foreground">Punch source: {statusLabel(record.source)}</p>
               )}
-              <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">{fmtMinutes(elapsedMinutes)}</p>
+              <p className="mt-1.5 font-display text-3xl font-semibold tabular-nums tracking-tight">{fmtMinutes(elapsedMinutes)}</p>
               <PunchGeoLine
                 label="Check-in location"
                 latitude={record.checkInLatitude}
@@ -134,15 +140,15 @@ export function CheckInCard({ record }: { record: AttendanceRecordDTO | null }) 
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <div className="rounded-lg border bg-muted/40 px-4 py-2.5">
-              <p className="text-xs text-muted-foreground">Worked today</p>
-              <p className="text-xl font-semibold tabular-nums">{fmtMinutes(record.workedMinutes)}</p>
+            <div className="rounded-lg border border-border/80 bg-surface-sunken/50 px-4 py-2.5">
+              <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Worked today</p>
+              <p className="mt-0.5 font-display text-xl font-semibold tabular-nums tracking-tight">{fmtMinutes(record.workedMinutes)}</p>
             </div>
-            <div className="text-sm text-muted-foreground">
-              <p>In {fmtTime(record.checkIn)}</p>
-              <p>Out {fmtTime(record.checkOut)}</p>
+            <div className="space-y-0.5 text-sm text-muted-foreground tabular-nums">
+              <p>In <span className="font-medium text-foreground">{fmtTime(record.checkIn)}</span></p>
+              <p>Out <span className="font-medium text-foreground">{fmtTime(record.checkOut)}</span></p>
             </div>
-            <div className="flex flex-col gap-1 text-xs">
+            <div className="flex flex-col gap-1 text-xs tabular-nums">
               {record.lateMinutes > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 font-medium text-warning-foreground dark:text-warning">Late by {record.lateMinutes}m</span>}
               {record.overtimeMinutes > 0 && <span className="rounded-full bg-success-subtle px-2 py-0.5 font-medium text-success">Overtime {record.overtimeMinutes}m</span>}
             </div>

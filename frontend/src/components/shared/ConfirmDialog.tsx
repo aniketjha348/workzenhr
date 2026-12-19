@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,13 +52,15 @@ export function ConfirmDialog({
               type="button"
               variant={destructive ? "destructive" : "default"}
               loading={busy}
-              className={destructive ? buttonVariants({ variant: "destructive" }) : undefined}
               onClick={async (e) => {
                 e.preventDefault();
                 try {
                   setBusy(true);
                   await onConfirm();
                   onOpenChange(false);
+                } catch {
+                  // Keep the dialog open so the user can retry; mutation
+                  // hooks surface their own error toasts.
                 } finally {
                   setBusy(false);
                 }

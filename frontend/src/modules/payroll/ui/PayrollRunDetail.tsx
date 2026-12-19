@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { periodLabel } from "@/shared/utils/date-utils";
 import { PayslipModal } from "./PayslipModal";
 import { ArrearsBadge } from "./PayslipArrears";
@@ -50,7 +51,7 @@ const payslipRowKey = (p: PayslipDTO) => p.id;
 // other render references only module imports (UserAvatar, inr, Button).
 function buildPayslipColumns(onView: (p: PayslipDTO) => void): Column<PayslipDTO>[] {
   return [
-    { key: "code", header: "Code", render: (p) => <span className="text-muted-foreground">{p.employeeCode}</span> },
+    { key: "code", header: "Code", render: (p) => <span className="font-mono text-xs text-muted-foreground">{p.employeeCode}</span> },
     {
       key: "employee",
       header: "Employee",
@@ -64,10 +65,10 @@ function buildPayslipColumns(onView: (p: PayslipDTO) => void): Column<PayslipDTO
         </div>
       ),
     },
-    { key: "paidDays", header: "Paid days", render: (p) => <span className="tabular-nums">{p.paidDays}/{p.workingDays}{p.lopDays > 0 && <span className="ml-1 text-danger dark:text-danger">(-{p.lopDays})</span>}</span> },
-    { key: "gross", header: "Gross", render: (p) => inr(p.gross) },
-    { key: "deductions", header: "Deductions", render: (p) => inr(p.totalDeductions) },
-    { key: "net", header: "Net", render: (p) => <span className="font-semibold tabular-nums">{inr(p.net)}</span> },
+    { key: "paidDays", header: "Paid days", render: (p) => <span className="tabular-nums">{p.paidDays}/{p.workingDays}{p.lopDays > 0 && <span className="ml-1 font-medium text-danger">(-{p.lopDays})</span>}</span> },
+    { key: "gross", header: "Gross", className: "text-right", render: (p) => <span className="tabular-nums">{inr(p.gross)}</span> },
+    { key: "deductions", header: "Deductions", className: "text-right", render: (p) => <span className="tabular-nums text-muted-foreground">{inr(p.totalDeductions)}</span> },
+    { key: "net", header: "Net", className: "text-right", render: (p) => <span className={`font-semibold tabular-nums ${p.net < 0 ? "text-danger" : "text-foreground"}`}>{inr(p.net)}</span> },
     {
       key: "payment",
       header: "Payment",
@@ -125,6 +126,8 @@ export function RunDetail({
   const [allowNegativeNet, setAllowNegativeNet] = useState(false);
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
   const [approveOpen, setApproveOpen] = useState(false);
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reverseReason, setReverseReason] = useState("");
   const [recalculateLop, setRecalculateLop] = useState<LopEntry[]>([]);
   const [confirmAction, setConfirmAction] = useState<{
     path: string;
@@ -220,7 +223,7 @@ export function RunDetail({
   const reviewPayslip = (payslipId: string) => {
     const target = payslips.find((p) => p.id === payslipId);
     if (target) setPayslip(target);
-    else toast.error("That payslip is not on the loaded page; refresh the run and try again.");
+    else toast.error("That payslip is on another page of this run. Navigate to its page in the table below to open it.");
   };
 
   const confirmMarkPaid = () => {
@@ -247,20 +250,14 @@ export function RunDetail({
 
   const confirmReverse = () => {
     if (!run) return;
-    setConfirmAction({
-      path: `/api/v1/tenant/payroll/runs/${run.id}/reverse`,
-      label: "Run reversed — loan recoveries rolled back; payslips kept as history.",
-      title: `Reverse the ${periodLabel(run.periodMonth, run.periodYear)} payroll run?`,
-      description: "The run is marked REVERSED, its loan recoveries are rolled back to PENDING, and it drops out of later YTD projections. Payslips remain as immutable payment history. A LOCKED run cannot be reversed.",
-      confirmLabel: "Reverse run",
-      body: { reason: "Reversed from payroll run detail" },
-    });
+    setReverseReason("");
+    setReverseOpen(true);
   };
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button onClick={onBack} className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
+        <button type="button" onClick={onBack} className="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors duration-(--motion-duration-fast) hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
           <ChevronLeft className="h-4 w-4" /> All runs
         </button>
         {run && (
@@ -351,7 +348,7 @@ export function RunDetail({
             <DialogDescription>Recomputes payslips from current salary structures and rules. Optionally override per-employee LOP days below.</DialogDescription>
           </DialogHeader>
           <LopInputs entries={recalculateLop} onChange={setRecalculateLop} />
-          <div className="flex items-start gap-2.5 rounded-lg border p-3">
+          <div className={`flex items-start gap-2.5 rounded-lg border p-3 transition-colors duration-(--motion-duration-fast) ${allowNegativeNet ? "border-warning/40 bg-warning-subtle/50" : "border-border/80 bg-surface-sunken/30"}`}>
             <Checkbox
               id="allow-negative-net"
               checked={allowNegativeNet}
@@ -412,10 +409,11 @@ export function RunDetail({
           onOpenChange={setApproveOpen}
           employeeNameById={employeeNameById}
           busy={action.isPending}
-          onConfirm={async () => {
+          onConfirm={async (negativeNetConsentEmployeeIds) => {
             await action.mutateAsync({
               path: `/api/v1/tenant/payroll/runs/${run.id}/approve`,
               label: "Run approved.",
+              body: { negativeNetConsentEmployeeIds },
             });
           }}
         />
@@ -432,6 +430,56 @@ export function RunDetail({
         destructive
         onConfirm={onConfirmCancel}
       />
+
+      <Dialog
+        open={reverseOpen}
+        onOpenChange={(next) => {
+          setReverseOpen(next);
+          if (!next) setReverseReason("");
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Reverse the {periodLabel(run?.periodMonth, run?.periodYear)} payroll run?
+            </DialogTitle>
+            <DialogDescription>
+              The run is marked REVERSED, its loan recoveries are rolled back to PENDING, and it drops out of later YTD projections. Payslips remain as immutable payment history. A LOCKED run cannot be reversed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="reverse-run-reason">Reason for reversal</Label>
+            <Textarea
+              id="reverse-run-reason"
+              rows={3}
+              maxLength={500}
+              value={reverseReason}
+              onChange={(e) => setReverseReason(e.target.value)}
+              placeholder="Explain why this paid run is being reversed…"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReverseOpen(false)}>Cancel</Button>
+            <MutButton
+              variant="destructive"
+              disabled={!run || !reverseReason.trim()}
+              loading={action.isPending && action.variables?.path.endsWith("/reverse")}
+              onClick={async () => {
+                if (!run || !reverseReason.trim()) return;
+                await action.mutateAsync({
+                  path: `/api/v1/tenant/payroll/runs/${run.id}/reverse`,
+                  label: "Run reversed — loan recoveries rolled back; payslips kept as history.",
+                  body: { reason: reverseReason.trim() },
+                });
+                setReverseReason("");
+                setReverseOpen(false);
+              }}
+            >
+              Reverse run
+            </MutButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={!!confirmAction}

@@ -23,9 +23,9 @@ import type { EmployeeDetailDTO } from "./employee-detail-types";
 // DataTable, so a module const cannot strand gated columns.
 const SALARY_REVISION_COLUMNS: Column<SalaryStructureDTO>[] = [
   { key: "effectiveFrom", header: "Effective from", render: (s) => fmtDate(s.effectiveFrom) },
-  { key: "basic", header: "Basic", render: (s) => inr(s.basicMonthly), className: "text-right" },
-  { key: "hra", header: "HRA", render: (s) => inr(s.hraMonthly), className: "text-right" },
-  { key: "allowances", header: "Allowances", render: (s) => inr(s.otherAllowancesMonthly), className: "text-right" },
+  { key: "basic", header: "Basic", render: (s) => <span className="tabular-nums">{inr(s.basicMonthly)}</span>, className: "text-right" },
+  { key: "hra", header: "HRA", render: (s) => <span className="tabular-nums">{inr(s.hraMonthly)}</span>, className: "text-right" },
+  { key: "allowances", header: "Allowances", render: (s) => <span className="tabular-nums">{inr(s.otherAllowancesMonthly)}</span>, className: "text-right" },
   { key: "note", header: "Note", render: (s) => s.note ?? "—" },
 ];
 
@@ -53,7 +53,7 @@ export function JobTab({
             <dl>
               <DefRow label="Department">
                 {department ? (
-                  <button onClick={() => navigate("/app/organization")} className="font-medium text-primary hover:underline">
+                  <button type="button" onClick={() => navigate("/app/organization")} className="font-medium text-primary hover:underline">
                     {department.name}
                   </button>
                 ) : "—"}
@@ -61,7 +61,7 @@ export function JobTab({
               <DefRow label="Designation">{designation?.title ?? "—"}</DefRow>
               <DefRow label="Reporting manager">
                 {manager ? (
-                  <button onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-primary hover:underline">
+                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-primary hover:underline">
                     {manager.name}
                   </button>
                 ) : "—"}
@@ -83,22 +83,22 @@ export function JobTab({
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
               <div>
-                <p className="text-xs text-muted-foreground">Monthly salary (CTC basis)</p>
-                <p className="text-2xl font-semibold tabular-nums">{employee.salaryMonthly != null ? inr(employee.salaryMonthly) : "Not set"}</p>
+                <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Monthly salary (CTC basis)</p>
+                <p className="mt-0.5 font-display text-2xl font-semibold tracking-tight tabular-nums text-foreground">{employee.salaryMonthly != null ? inr(employee.salaryMonthly) : "Not set"}</p>
               </div>
               {salaryStructures[0] ? (
-                <div className="overflow-x-auto rounded-lg border">
+                <div className="overflow-x-auto rounded-lg border border-border/80">
                   <table className="w-full text-sm">
-                    <tbody>
+                    <tbody className="divide-y divide-border/60">
                       <StructureRow label="Basic" value={salaryStructures[0].basicMonthly} />
                       <StructureRow label="HRA" value={salaryStructures[0].hraMonthly} />
                       <StructureRow label="Other allowances" value={salaryStructures[0].otherAllowancesMonthly} />
                       {salaryStructures[0].variablePayMonthly > 0 && (
                         <StructureRow label="Variable pay" value={salaryStructures[0].variablePayMonthly} />
                       )}
-                      <tr className="border-t">
-                        <td className="px-3 py-2 font-semibold">Monthly gross</td>
-                        <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                      <tr className="border-t border-border bg-muted/35">
+                        <td className="px-3 py-2 font-semibold text-foreground">Monthly gross</td>
+                        <td className="px-3 py-2 text-right font-semibold tabular-nums text-foreground">
                           {inr(
                             salaryStructures[0].basicMonthly +
                               salaryStructures[0].hraMonthly +
@@ -109,7 +109,7 @@ export function JobTab({
                       </tr>
                     </tbody>
                   </table>
-                  <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                  <p className="border-t border-border/80 bg-surface-sunken/60 px-3 py-2 text-xs text-muted-foreground">
                     Effective from {fmtDate(salaryStructures[0].effectiveFrom)}
                   </p>
                 </div>

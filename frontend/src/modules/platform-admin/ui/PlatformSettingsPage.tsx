@@ -6,6 +6,8 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +27,8 @@ import {
 
 export default function PlatformSettingsPage() {
   const queryClient = useQueryClient();
+  const session = usePlatformSession();
+  const canEdit = hasPlatformRank(session?.user.role, "SUPER_ADMIN");
   // Local draft layered over server settings — null until the first edit,
   // so background refetches never clobber the form mid-edit.
   const [draft, setDraft] = useState<PlatformSettingsShape | null>(null);
@@ -43,7 +47,9 @@ export default function PlatformSettingsPage() {
   const saveMutation = useMutation({
     mutationFn: ({ settings }: { tab: string; settings: Record<string, unknown> }) =>
       api.patch<{ settings: PlatformSettingsShape }>("/api/v1/platform/settings", { settings }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      queryClient.setQueryData(["platform", "settings"], res);
+      setDraft(null);
       toast.success("Settings saved.");
       queryClient.invalidateQueries({ queryKey: ["platform", "settings"] });
     },
@@ -77,8 +83,8 @@ export default function PlatformSettingsPage() {
 
   const pendingTab = saveMutation.isPending ? saveMutation.variables?.tab : undefined;
   const onSave = (tab: string, savedSettings: Record<string, unknown>) =>
-    saveMutation.mutate({ tab, settings: savedSettings });
-  const sectionProps = { settings, update, pendingTab, onSave };
+    saveMutation.mutateAsync({ tab, settings: savedSettings });
+  const sectionProps = { settings, update, pendingTab, onSave, canEdit };
 
   return (
     <>
@@ -86,6 +92,12 @@ export default function PlatformSettingsPage() {
         title="Platform settings"
         description="Global configuration for the WorkZen HR platform. Changes apply to every workspace."
       />
+
+      {!canEdit && (
+        <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          Read-only view — only Super Admins can modify platform settings.
+        </p>
+      )}
 
       <Tabs defaultValue="branding">
         <TabsList className="flex-wrap">

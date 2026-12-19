@@ -89,6 +89,7 @@ export function AddChallanDialog({
       maxWidth="lg"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => mutation.mutate()}
     >
       <div className="grid gap-3 sm:grid-cols-2">

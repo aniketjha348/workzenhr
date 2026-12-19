@@ -31,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@/components/layout/router.client";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
-import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { BIOMETRIC_BASE, type DashboardDto } from "@/modules/attendance/ui/biometric-types";
 
 const WEBHOOKS_TAB = "/app/notifications?tab=webhooks";
@@ -91,10 +91,15 @@ function SectionHeading({ title, description }: { title: string; description: st
 }
 
 function BiometricCard({ canManage }: { canManage: boolean }) {
+  const session = useTenantSession();
+  // Mirror AttendancePage's module gate so the card never links into the
+  // attendance RestrictedState when the plan/feature is off.
+  const attendanceEnabled =
+    !session || (session.tenant.features.attendance !== false && session.planModules.includes("attendance"));
   const dashboard = useQuery({
     queryKey: ["attendance", "biometric", "dashboard"],
     queryFn: () => api.get<DashboardDto>(`${BIOMETRIC_BASE}/dashboard`),
-    enabled: canManage,
+    enabled: canManage && attendanceEnabled,
   });
 
   return (
@@ -104,7 +109,11 @@ function BiometricCard({ canManage }: { canManage: boolean }) {
       description="Pull punches from on-premise biometric devices through the connector, map device codes to employees and watch sync health."
       status={<Badge variant="success">Available</Badge>}
     >
-      {!canManage ? (
+      {!attendanceEnabled ? (
+        <p className="text-xs text-muted-foreground">
+          Attendance is disabled for this workspace - enable it under billing to connect devices.
+        </p>
+      ) : !canManage ? (
         <p className="text-xs text-muted-foreground">
           Needs the device-management permission - ask your workspace admin.
         </p>
@@ -125,7 +134,7 @@ function BiometricCard({ canManage }: { canManage: boolean }) {
             {dashboard.data.totalConnectors} connector(s) · last sync {relativeTime(dashboard.data.lastSyncAt)}
           </p>
           {dashboard.data.failedEvents > 0 && (
-            <p className="text-xs text-warning-foreground">
+            <p className="text-xs text-warning-foreground dark:text-warning">
               {dashboard.data.failedEvents} failed punch event(s) need attention.
             </p>
           )}

@@ -99,15 +99,27 @@ const MAX_MIDDLE = 3;
 /** Hard cap on visible destinations, excluding the More button. */
 const MAX_TABS = 5;
 
+/** Static Tailwind grid-cols lookup so rendered columns match tabs + More. */
+const GRID_COLS_CLASS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+  6: "grid-cols-6",
+};
+
 export function mobileTabsFor(
   permissions: string[],
   features: Record<string, boolean>,
   planModules: string[],
 ): TabDef[] {
+  const canSeeApprovals =
+    hasPerm(permissions, "approvals:manage") || canApproveAny(permissions);
   const allowed = TABS.filter(
     (t) =>
       (!t.perm || hasPerm(permissions, t.perm)) &&
-      (!t.feature || (features[t.feature] !== false && planModules.includes(t.feature))),
+      (!t.feature || (features[t.feature] !== false && planModules.includes(t.feature))) &&
+      (t.key !== "approvals" || canSeeApprovals),
   );
   // Keep the first allowed destination (the user's home), always keep the
   // unified Inbox (#63) and Me/Profile hub (#62) at the trailing edge, and
@@ -190,9 +202,9 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-(--layer-navigation) border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-6">
+      <ul className={cn("mx-auto grid max-w-lg", GRID_COLS_CLASS[tabs.length + 1] ?? "grid-cols-6")}>
         {tabs.map((tab) => {
           const active = tab.match(path);
           const count = badgeCount(tab, unread.data ?? 0, waiting.data ?? 0);

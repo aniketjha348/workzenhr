@@ -17,6 +17,8 @@ import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 
 interface MonitoringPayload {
@@ -107,6 +109,10 @@ export default function MonitoringPage() {
     ],
     [baseDomain],
   );
+
+  // Demo-request triage is OPERATIONS+ on the backend
+  // (PlatformDemoRequestController); SUPPORT sees read-only status.
+  const canTriageDemoRequests = hasPlatformRank(usePlatformSession()?.user.role, "OPERATIONS");
 
   const demoStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
@@ -225,7 +231,7 @@ export default function MonitoringPage() {
                       <Select
                         value={d.status}
                         onValueChange={(status) => demoStatusMutation.mutate({ id: d.id, status })}
-                        disabled={demoStatusMutation.isPending && demoStatusMutation.variables?.id === d.id}
+                        disabled={!canTriageDemoRequests || (demoStatusMutation.isPending && demoStatusMutation.variables?.id === d.id)}
                       >
                         <SelectTrigger className="h-8 w-32 shrink-0" aria-label={`Status for ${d.name}`}>
                           <SelectValue />

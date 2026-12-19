@@ -102,6 +102,7 @@ export function ShiftAssignmentDialog({
       maxWidth="lg"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => {
         if (valid && !mutation.isPending)
           mutation.mutate({

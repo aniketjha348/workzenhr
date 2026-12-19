@@ -21,7 +21,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { Skeleton } from "@/components/ui/skeleton";
 import { fmtDateTime } from "@/shared/utils/format";
 import {
   useApprovalDelegationOptions,
@@ -102,6 +104,7 @@ function DelegationList({
 
 export function ApprovalDelegationPanel() {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const delegationsQ = useApprovalDelegations();
   const revoke = useRevokeApprovalDelegation();
 
@@ -123,7 +126,18 @@ export function ApprovalDelegationPanel() {
         </Button>
       </div>
 
-      {delegationsQ.isError ? (
+      {delegationsQ.isLoading ? (
+        <div className="space-y-4" role="status" aria-label="Loading delegations">
+          <div className="space-y-2">
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-16 w-full rounded-lg" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-16 w-full rounded-lg" />
+          </div>
+        </div>
+      ) : delegationsQ.isError ? (
         <InlineErrorMessage
           message={delegationsQ.error instanceof Error ? delegationsQ.error.message : "Could not load delegations."}
           error={delegationsQ.error}
@@ -139,7 +153,7 @@ export function ApprovalDelegationPanel() {
               rows={outgoing}
               direction="outgoing"
               revoking={revoke.isPending}
-              onRevoke={(id) => revoke.mutate(id)}
+              onRevoke={(id) => setRevokingId(id)}
             />
           </section>
           <section aria-labelledby="delegation-incoming" className="space-y-2">
@@ -150,6 +164,18 @@ export function ApprovalDelegationPanel() {
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={revokingId !== null}
+        onOpenChange={(open) => { if (!open) setRevokingId(null); }}
+        title="Revoke this delegation?"
+        description="Your delegate will immediately lose access to your pending approvals. Any decisions already recorded stay in the audit trail."
+        confirmLabel="Revoke"
+        destructive
+        onConfirm={async () => {
+          if (revokingId) await revoke.mutateAsync(revokingId);
+        }}
+      />
 
       <DelegationDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </div>
@@ -220,9 +246,9 @@ function DelegationForm({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Delegate</Label>
+            <Label htmlFor="delegation-delegate" id="delegation-delegate-label">Delegate</Label>
             <Select value={delegateUserId} onValueChange={setDelegateUserId}>
-              <SelectTrigger className="w-full" aria-label="Delegate">
+              <SelectTrigger id="delegation-delegate" className="w-full" aria-labelledby="delegation-delegate-label">
                 <SelectValue placeholder={optionsQ.isLoading ? "Loading users…" : "Choose a colleague"} />
               </SelectTrigger>
               <SelectContent>
@@ -247,9 +273,9 @@ function DelegationForm({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label>Applies to</Label>
+            <Label htmlFor="delegation-module" id="delegation-module-label">Applies to</Label>
             <Select value={module} onValueChange={setModule}>
-              <SelectTrigger className="w-full" aria-label="Applies to">
+              <SelectTrigger id="delegation-module" className="w-full" aria-labelledby="delegation-module-label">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

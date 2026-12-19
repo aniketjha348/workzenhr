@@ -177,7 +177,16 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
                 <Button size="sm" variant="outline" onClick={() => setPending({ row, action: "reject" })}>Reject</Button>
               </>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => navigate(row.link)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const target = row.link.startsWith("#") ? row.link.slice(1) : row.link;
+                  if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\")) {
+                    navigate(target);
+                  }
+                }}
+              >
                 Review <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             )}

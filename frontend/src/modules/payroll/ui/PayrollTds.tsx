@@ -2,9 +2,9 @@
 
 // Payroll → TDS tab: quarterly TDS challans and the Annexure I reconciliation.
 // The structured CSV export is what a CA uses to prepare Form 24Q/138; FVU/RPU
-// text files are deliberately not generated here. F20: the Form 24Q (.txt)
-// download button renders disabled until the W2 backend endpoint lands
-// (verified absent in TdsReturnController at implementation time).
+// text files are deliberately not generated here. The Form 24Q (.txt) button
+// downloads WorkZenHR's 24Q-shaped text export from `/tds/24q.txt` for CA
+// transformation and validation prior to filing.
 
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { StatCard } from "@/components/shared/StatCard";
 import { currentFinancialYear, currentQuarter } from "@/modules/payroll/calculators/financial-year";
+import { inr } from "@/shared/utils/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,8 +44,6 @@ interface ChallansResponse { rows: ChallanRow[]; totals: { tds: number; interest
 interface ReturnResponse {
   reconciliation: { deducteeTds: number; challanTds: number; difference: number; missingPanCount: number; deductedRows: number };
 }
-
-const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 const EMPTY_CHALLAN_ROWS: ChallanRow[] = [];
 const challanRowKey = (r: ChallanRow) => r.id;

@@ -23,7 +23,7 @@ const MODULES: { key: string; label: string; description: string }[] = [
   { key: "reports", label: "Reports", description: "Analytics and exports" },
 ];
 
-export function ModulesSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+export function ModulesSettingsSection({ settings, update, pendingTab, onSave, canEdit }: PlatformSettingsSectionProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const disabledNames = MODULES.filter((m) => settings.features[m.key] === false).map((m) => m.label);
   return (
@@ -48,6 +48,7 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
                   checked={settings.features[m.key] ?? false}
                   onCheckedChange={(checked) => update({ features: { ...settings.features, [m.key]: checked } })}
                   aria-label={m.label}
+                  disabled={!canEdit}
                 />
               </div>
             ))}
@@ -66,10 +67,12 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
                 update({ features: { ...settings.features, emailOtpLogin: checked } })
               }
               aria-label="Email OTP sign-in"
+              disabled={!canEdit}
             />
           </div>
           <div className="flex justify-end border-t pt-4">
             <MutButton
+              disabled={!canEdit}
               loading={pendingTab === "modules"}
               onClick={() => (disabledNames.length > 0 ? setConfirmOpen(true) : onSave("modules", { features: settings.features }))}
             >
@@ -92,7 +95,7 @@ export function ModulesSettingsSection({ settings, update, pendingTab, onSave }:
   );
 }
 
-export function RetentionSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+export function RetentionSettingsSection({ settings, update, pendingTab, onSave, canEdit }: PlatformSettingsSectionProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   return (
     <>
@@ -116,6 +119,7 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
               checked={settings.demoRetention.enabled}
               onCheckedChange={(enabled) => update({ demoRetention: { ...settings.demoRetention, enabled } })}
               aria-label="Enable demo request retention"
+              disabled={!canEdit}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -130,6 +134,7 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
                 onChange={(e) =>
                   update({ demoRetention: { ...settings.demoRetention, retentionDays: Number(e.target.value) || 0 } })
                 }
+                disabled={!canEdit}
               />
             </div>
             <div className="grid gap-1.5">
@@ -139,6 +144,7 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
                 onValueChange={(mode) =>
                   update({ demoRetention: { ...settings.demoRetention, mode: mode as "ANONYMIZE" | "DELETE" } })
                 }
+                disabled={!canEdit}
               >
                 <SelectTrigger aria-labelledby="set-retention-mode-label">
                   <SelectValue />
@@ -152,6 +158,7 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
           </div>
           <div className="flex justify-end border-t pt-4">
             <MutButton
+              disabled={!canEdit}
               loading={pendingTab === "retention"}
               onClick={() =>
                 settings.demoRetention.mode === "DELETE"
@@ -178,7 +185,7 @@ export function RetentionSettingsSection({ settings, update, pendingTab, onSave 
   );
 }
 
-export function MaintenanceSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+export function MaintenanceSettingsSection({ settings, update, pendingTab, onSave, canEdit }: PlatformSettingsSectionProps) {
   const [confirmEnable, setConfirmEnable] = useState(false);
   return (
     <>
@@ -200,6 +207,7 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
               checked={settings.maintenance.enabled}
               onCheckedChange={(enabled) => update({ maintenance: { ...settings.maintenance, enabled } })}
               aria-label="Enable maintenance mode"
+              disabled={!canEdit}
             />
           </div>
           <div className="grid gap-1.5">
@@ -208,6 +216,7 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
               id="set-maintenance-message"
               value={settings.maintenance.message}
               onChange={(e) => update({ maintenance: { ...settings.maintenance, message: e.target.value } })}
+              disabled={!canEdit}
               rows={3}
               className="flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
             />
@@ -215,6 +224,7 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
           <div className="flex justify-end border-t border-danger/25 pt-4 dark:border-danger/25">
             <MutButton
               variant="destructive"
+              disabled={!canEdit}
               loading={pendingTab === "maintenance"}
               onClick={() =>
                 settings.maintenance.enabled

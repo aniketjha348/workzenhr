@@ -9,6 +9,7 @@ import { PERMISSION_GROUPS, PERMISSION_CATALOG } from "@/shared/permissions/perm
 import { cn } from "@/shared/utils/cn";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -32,12 +33,14 @@ export function RoleDialog({
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const [selected, setSelected] = useState<Set<string>>(new Set(role?.permissions ?? []));
+  const [touched, setTouched] = useState(false);
   const canGrantAll = heldPermissions.includes("*");
   const grantable = (key: string) => canGrantAll || heldPermissions.includes(key);
 
   const toggle = (key: string) => {
     // Non-grantable permissions may be removed (uncheck) but never added.
     if (!grantable(key) && !selected.has(key)) return;
+    setTouched(true);
     setSelected((s) => {
       const next = new Set(s);
       if (next.has(key)) next.delete(key);
@@ -75,7 +78,7 @@ export function RoleDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="custom-role-name">Role name</Label>
-              <Input id="custom-role-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Payroll Viewer" aria-describedby="custom-role-validity-hint" />
+              <Input id="custom-role-name" value={name} onChange={(e) => { setTouched(true); setName(e.target.value); }} onBlur={() => setTouched(true)} placeholder="e.g. Payroll Viewer" aria-describedby="custom-role-validity-hint" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="custom-role-description">Description (optional)</Label>
@@ -89,7 +92,7 @@ export function RoleDialog({
               <button
                 type="button"
                 className="text-xs font-medium text-primary hover:underline"
-                onClick={() => setSelected((s) => (s.size > 0 ? new Set() : new Set(Object.keys(PERMISSION_CATALOG).filter(grantable))))}
+                onClick={() => { setTouched(true); setSelected((s) => (s.size > 0 ? new Set() : new Set(Object.keys(PERMISSION_CATALOG).filter(grantable)))); }}
               >
                 {selected.size > 0 ? "Clear all" : "Select all"}
               </button>
@@ -103,12 +106,11 @@ export function RoleDialog({
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.group}</p>
                   {group.permissions.map((p) => (
                     <label key={p.key} className={cn("flex items-start gap-2 text-sm", grantable(p.key) || selected.has(p.key) ? "cursor-pointer" : "cursor-not-allowed opacity-50")}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selected.has(p.key)}
                         disabled={!grantable(p.key) && !selected.has(p.key)}
-                        onChange={() => toggle(p.key)}
-                        className="mt-0.5 h-4 w-4 accent-primary"
+                        onCheckedChange={() => toggle(p.key)}
+                        className="mt-0.5"
                       />
                       <span>
                         {p.label}
@@ -122,7 +124,7 @@ export function RoleDialog({
           </div>
         </div>
 
-        <p id="custom-role-validity-hint" className={valid ? "text-xs text-muted-foreground" : "text-xs text-danger"}>
+        <p id="custom-role-validity-hint" className={!valid && touched ? "text-xs text-danger" : "text-xs text-muted-foreground"}>
           Name needs 2+ characters · pick at least one permission
         </p>
 

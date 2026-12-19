@@ -607,7 +607,7 @@ export function FbpTab() {
           onRetry={proofQueue.refetch}
           canProcess={canProcess}
           submitting={proofQueue.reviewing}
-          onReview={(input) => proofQueue.review(input)}
+          onReview={(input, onSuccess) => proofQueue.review(input, onSuccess)}
           employeeLabel={(id) => employeeLabelById.get(id)}
         />
       </div>

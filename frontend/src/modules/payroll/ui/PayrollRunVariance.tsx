@@ -31,6 +31,13 @@ const CHANGE_LABELS: Record<string, string> = {
   UNCHANGED: "Unchanged",
 };
 
+const CHANGE_BADGE_CLASS: Record<string, string> = {
+  NEW: "border-success/30 bg-success-subtle text-success",
+  LEFT: "border-danger/30 bg-danger-subtle text-danger",
+  CHANGED: "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning",
+  UNCHANGED: "border-border bg-muted/50 text-muted-foreground",
+};
+
 export function RunVariancePanel({
   runId,
   employeeNameById,
@@ -51,7 +58,7 @@ export function RunVariancePanel({
   const hasPrevious = !!data?.previousRunId;
 
   return (
-    <Card className="overflow-hidden rounded-2xl shadow-xs">
+    <Card className="overflow-hidden rounded-lg shadow-card">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0 pb-3">
         <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
           <TrendingUp className="h-4 w-4 text-primary" />
@@ -106,29 +113,31 @@ export function RunVariancePanel({
                     </Button>
                   )}
                 </div>
-                <div className="overflow-x-auto rounded-lg border">
+                <div className="overflow-x-auto rounded-lg border border-border/80">
                   <table className="w-full min-w-[560px] text-sm">
-                    <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                    <thead className="border-b bg-surface-sunken text-2xs uppercase tracking-wider text-muted-foreground">
                       <tr>
-                        <th className="px-3 py-2 text-left font-medium">Employee</th>
-                        <th className="px-3 py-2 text-left font-medium">Change</th>
-                        <th className="px-3 py-2 text-right font-medium">Gross</th>
-                        <th className="px-3 py-2 text-right font-medium">Net</th>
+                        <th className="px-3.5 py-2.5 text-left font-semibold">Employee</th>
+                        <th className="px-3.5 py-2.5 text-left font-semibold">Change</th>
+                        <th className="px-3.5 py-2.5 text-right font-semibold">Gross</th>
+                        <th className="px-3.5 py-2.5 text-right font-semibold">Net</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody className="divide-y divide-border/70">
                       {visibleRows.map((row) => (
-                        <tr key={row.employeeId}>
-                          <td className="px-3 py-2">
+                        <tr key={row.employeeId} className="transition-colors duration-(--motion-duration-fast) hover:bg-muted/35">
+                          <td className="px-3.5 py-2.5 font-medium text-foreground">
                             {employeeNameById?.get(row.employeeId) ?? row.employeeId}
                           </td>
-                          <td className="px-3 py-2">
-                            <Badge variant="outline">{CHANGE_LABELS[row.change ?? ""] ?? row.change ?? "—"}</Badge>
+                          <td className="px-3.5 py-2.5">
+                            <Badge variant="outline" className={CHANGE_BADGE_CLASS[row.change ?? ""] ?? undefined}>
+                              {CHANGE_LABELS[row.change ?? ""] ?? row.change ?? "—"}
+                            </Badge>
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
+                          <td className="px-3.5 py-2.5 text-right tabular-nums">
                             <DeltaValue value={row.grossDelta} />
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
+                          <td className="px-3.5 py-2.5 text-right tabular-nums">
                             <DeltaValue value={row.netDelta} />
                           </td>
                         </tr>
@@ -159,21 +168,29 @@ function MetricCell({
   format?: (value: number) => string;
 }) {
   const currentValue = current ?? 0;
+  const deltaTone =
+    delta == null || delta === 0
+      ? "text-muted-foreground"
+      : delta > 0
+        ? "text-success"
+        : "text-danger";
   return (
-    <div className="rounded-lg border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-base font-semibold tabular-nums">{format(currentValue)}</p>
+    <div className="rounded-lg border border-border/80 bg-surface-sunken/40 p-3.5">
+      <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="mt-1 font-display text-lg font-semibold tracking-tight tabular-nums text-foreground">
+        {format(currentValue)}
+      </p>
       {delta != null ? (
-        <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-          <DeltaIcon value={delta} />
-          <span className="tabular-nums">
+        <p className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+          <span className={`inline-flex items-center gap-0.5 font-medium tabular-nums ${deltaTone}`}>
+            <DeltaIcon value={delta} />
             {delta > 0 ? "+" : delta < 0 ? "−" : ""}
             {format(Math.abs(delta))}
           </span>
-          {previous != null && <span>vs {format(previous)}</span>}
+          {previous != null && <span className="text-muted-foreground tabular-nums">vs {format(previous)}</span>}
         </p>
       ) : (
-        <p className="mt-0.5 text-xs text-muted-foreground">no earlier run</p>
+        <p className="mt-1 text-xs text-muted-foreground">no earlier run</p>
       )}
     </div>
   );
@@ -187,8 +204,9 @@ function DeltaIcon({ value }: { value: number }) {
 
 function DeltaValue({ value }: { value: number | null }) {
   if (value == null) return <span className="text-muted-foreground">—</span>;
+  const tone = value > 0 ? "text-success font-medium" : value < 0 ? "text-danger font-medium" : "text-muted-foreground";
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className={`inline-flex items-center justify-end gap-0.5 ${tone}`}>
       <DeltaIcon value={value} />
       {value > 0 ? "+" : value < 0 ? "−" : ""}
       {inr(Math.abs(value))}

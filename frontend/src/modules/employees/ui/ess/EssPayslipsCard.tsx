@@ -23,9 +23,9 @@ export function PayslipsCard({ payslips }: { payslips: PayslipDTO[] }) {
   const [viewing, setViewing] = useState<PayslipDTO | null>(null);
 
   return (
-    <Card className="shadow-xs">
+    <Card className="shadow-card">
       <CardHeader className="pb-3">
-        <CardTitle as="h3" className="text-sm font-medium">My payslips</CardTitle>
+        <CardTitle as="h3" className="text-sm font-semibold">My payslips</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">Latest payroll periods</p>
       </CardHeader>
       <CardContent>
@@ -34,14 +34,19 @@ export function PayslipsCard({ payslips }: { payslips: PayslipDTO[] }) {
         ) : (
           <ul className="divide-y">
             {payslips.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+              <li
+                key={p.id}
+                className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors duration-(--motion-duration-fast) first:pt-1 last:pb-1 hover:bg-muted/40"
+              >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{periodLabel(p.periodMonth, p.periodYear)}</p>
-                  <p className="text-xs text-muted-foreground">Net {inr(p.net)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Net <span className="font-medium tabular-nums text-foreground">{inr(p.net)}</span>
+                  </p>
                 </div>
                 <StatusBadge value={p.runStatus ?? undefined} />
                 <Button size="sm" variant="outline" aria-label={`View payslip ${periodLabel(p.periodMonth, p.periodYear)}`} onClick={() => setViewing(p)}>
-                  <Eye className="mr-1.5 h-3.5 w-3.5" /> View
+                  <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> View
                 </Button>
               </li>
             ))}

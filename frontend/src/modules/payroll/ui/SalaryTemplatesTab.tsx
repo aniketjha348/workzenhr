@@ -136,7 +136,7 @@ export function TemplatesTab() {
     mutationFn: ({ id, form }: { id: string; form: TemplateForm }) =>
       api.patch(`/api/v1/tenant/payroll/salary-templates/${id}`, {
         name: form.name.trim(),
-        description: form.description.trim(),
+        description: form.description.trim() || null,
         isDefault: form.isDefault,
         effectiveFrom: form.effectiveFrom || undefined,
         components: toTemplateInputs(form.lines),
@@ -355,12 +355,15 @@ function TemplateDialog({
   const dirty = baseline !== "" && JSON.stringify(form) !== baseline;
 
   const takenIds = new Set(form.lines.map((l) => l.componentId).filter(Boolean));
+  const balanceOfCtcCount = form.lines.filter((l) => l.kind === "BALANCE_OF_CTC").length;
   const linesValid =
     form.lines.length > 0 &&
+    balanceOfCtcCount <= 1 &&
     form.lines.every((l) => {
       if (!l.componentId) return false;
       if (l.kind === "FORMULA") return l.formula.trim().length > 0;
       if (l.kind === "BALANCE_OF_CTC") return true;
+      if (l.value.trim() === "") return false;
       const v = Number(l.value);
       if (!Number.isFinite(v) || v < 0) return false;
       if (PERCENT_KINDS.has(l.kind) && v > 100) return false;
@@ -393,6 +396,7 @@ function TemplateDialog({
       maxWidth="2xl"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}
@@ -548,6 +552,11 @@ function TemplateDialog({
                     </Button>
                   </div>
                 ))}
+                {balanceOfCtcCount > 1 && (
+                  <p role="alert" className="text-xs text-destructive">
+                    Only one &ldquo;Balance of CTC&rdquo; line is allowed per template.
+                  </p>
+                )}
               </>
             )}
           </div>

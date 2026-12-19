@@ -88,6 +88,7 @@ export function NewRunDialog({
       className={runType === "FINAL_SETTLEMENT" ? "max-h-[90vh] overflow-y-auto" : undefined}
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (!loading) {
           onCreate(

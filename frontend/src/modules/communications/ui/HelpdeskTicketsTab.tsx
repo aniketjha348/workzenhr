@@ -145,7 +145,7 @@ export function TicketsTab({ scope, onRaise }: { scope: "mine" | "all"; onRaise?
             value={stats.inProgress}
             hint="Being worked on"
             icon={Timer}
-            iconClassName="text-warning dark:text-warning"
+            iconClassName="text-warning-foreground dark:text-warning"
           />
           <StatCard
             label="Resolved this month"

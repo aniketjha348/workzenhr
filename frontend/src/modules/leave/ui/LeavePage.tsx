@@ -36,7 +36,7 @@ export default function LeavePage() {
     (tabParam === "types" && manageTypes);
   const tab = tabAllowed ? tabParam : "my";
 
-  if (session?.tenant.features.leave === false) {
+  if (session && (session.tenant.features.leave === false || !session.planModules.includes("leave"))) {
     return (
       <>
         <PageHeader title="Leave" description="Balances, requests and approvals." />

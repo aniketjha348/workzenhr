@@ -52,27 +52,26 @@ export function RuleVersionDialog({
   if (seedKey !== seeded) {
     setSeeded(seedKey);
     if (seedKey !== null) {
-      const seededValues = latest
-        ? {
-            name: `${latest.name} (update)`,
-            pfEnabled: latest.config.pf.enabled,
-            pfEmployee: String(latest.config.pf.employeeRate * 100),
-            pfEmployer: String(latest.config.pf.employerRate * 100),
-            pfCeiling: String(latest.config.pf.wageCeilingMonthly),
-            esiEnabled: latest.config.esi.enabled,
-            esiEmployee: String(latest.config.esi.employeeRate * 100),
-            esiEmployer: String(latest.config.esi.employerRate * 100),
-            esiThreshold: String(latest.config.esi.grossThresholdMonthly),
-            ptEnabled: latest.config.professionalTax.enabled,
-            ptSlabs: latest.config.professionalTax.slabs.map((s) => ({ upTo: String(s.upToGrossMonthly), value: String(s.amount) })),
-            ptFebruaryAmount: latest.config.professionalTax.februaryAmount != null ? String(latest.config.professionalTax.februaryAmount) : "",
-            ptAnnualCap: latest.config.professionalTax.annualCap != null ? String(latest.config.professionalTax.annualCap) : "",
-            tdsEnabled: latest.config.tds.enabled,
-            tdsStandard: String(latest.config.tds.standardDeductionAnnual),
-            tdsCess: String(latest.config.tds.cessRate * 100),
-            tdsSlabs: latest.config.tds.slabs.map((s) => ({ upTo: String(s.upToAnnualIncome), value: String(s.rate * 100) })),
-          }
-        : { name, pfEnabled, pfEmployee, pfEmployer, pfCeiling, esiEnabled, esiEmployee, esiEmployer, esiThreshold, ptEnabled, ptSlabs, ptFebruaryAmount, ptAnnualCap, tdsEnabled, tdsStandard, tdsCess, tdsSlabs };
+      const src = latest?.config ?? DEFAULT_PAYROLL_RULE_CONFIG;
+      const seededValues = {
+        name: latest ? `${latest.name} (update)` : "",
+        pfEnabled: src.pf.enabled,
+        pfEmployee: String(src.pf.employeeRate * 100),
+        pfEmployer: String(src.pf.employerRate * 100),
+        pfCeiling: String(src.pf.wageCeilingMonthly),
+        esiEnabled: src.esi.enabled,
+        esiEmployee: String(src.esi.employeeRate * 100),
+        esiEmployer: String(src.esi.employerRate * 100),
+        esiThreshold: String(src.esi.grossThresholdMonthly),
+        ptEnabled: src.professionalTax.enabled,
+        ptSlabs: src.professionalTax.slabs.map((s) => ({ upTo: String(s.upToGrossMonthly), value: String(s.amount) })),
+        ptFebruaryAmount: src.professionalTax.februaryAmount != null ? String(src.professionalTax.februaryAmount) : "",
+        ptAnnualCap: src.professionalTax.annualCap != null ? String(src.professionalTax.annualCap) : "",
+        tdsEnabled: src.tds.enabled,
+        tdsStandard: String(src.tds.standardDeductionAnnual),
+        tdsCess: String(src.tds.cessRate * 100),
+        tdsSlabs: src.tds.slabs.map((s) => ({ upTo: String(s.upToAnnualIncome), value: String(s.rate * 100) })),
+      };
       setName(seededValues.name);
       setPfEnabled(seededValues.pfEnabled);
       setPfEmployee(seededValues.pfEmployee);
@@ -127,6 +126,8 @@ export function RuleVersionDialog({
       slabs: tdsSlabs.map((s) => ({ upToAnnualIncome: num(s.upTo), rate: pct(s.value) })),
     },
     gratuity: latest?.config.gratuity ?? DEFAULT_PAYROLL_RULE_CONFIG.gratuity,
+    wages50: latest?.config.wages50 ?? DEFAULT_PAYROLL_RULE_CONFIG.wages50,
+    lwf: latest?.config.lwf ?? DEFAULT_PAYROLL_RULE_CONFIG.lwf,
     statutoryBonus: latest?.config.statutoryBonus ?? DEFAULT_PAYROLL_RULE_CONFIG.statutoryBonus,
   });
 
@@ -140,6 +141,7 @@ export function RuleVersionDialog({
       className="max-h-[90vh] overflow-y-auto"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(name.trim(), build());
       }}

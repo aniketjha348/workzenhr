@@ -127,8 +127,13 @@ export function LoansTab() {
   const columns = useMemo(() => buildLoanColumns(setDetailId), []);
 
   const submit = async () => {
+    const tenure = Number(form.tenureMonths);
     if (!form.employeeId || !form.startDate || !(Number(form.principal) > 0)) {
       toast.error("Employee, principal and start date are required.");
+      return;
+    }
+    if (!form.tenureMonths.trim() || !Number.isInteger(tenure) || tenure < 1 || tenure > 120) {
+      toast.error("Tenure must be a whole number of months between 1 and 120.");
       return;
     }
     try {
@@ -137,7 +142,7 @@ export function LoansTab() {
         kind: form.kind,
         principal: Number(form.principal),
         interestRate: Number(form.interestRate) || 0,
-        tenureMonths: Number(form.tenureMonths) || 12,
+        tenureMonths: tenure,
         emiAmount: form.emiAmount ? Number(form.emiAmount) : undefined,
         startDate: form.startDate,
         reason: form.reason.trim() || undefined,
@@ -195,7 +200,10 @@ export function LoansTab() {
 
       <LoanCreateDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(next) => {
+          setCreateOpen(next);
+          if (!next) setForm(emptyForm());
+        }}
         onSubmit={submit}
         submitting={create.isPending}
         employeeSearchInput={employeeSearchInput}

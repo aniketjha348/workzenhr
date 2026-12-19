@@ -54,6 +54,11 @@ final class LeaveRequestListSupport {
             if (!LeaveBalanceServiceImpl.hasPermission(ctx, "leave:read_all")) {
                 throw new BusinessException("You do not have permission to view other employees' leave requests.");
             }
+            // Employee 360°: read_all holders can narrow team/all to one employee.
+            String employeeFilter = query.employeeId() == null ? null : query.employeeId().trim();
+            if (employeeFilter != null && !employeeFilter.isEmpty()) {
+                return new Plan(scope, status, page, pageSize, employeeFilter, null);
+            }
             Collection<String> teamIds = null;
             if ("team".equals(scope) && ctx.employeeId() != null && !ctx.employeeId().isBlank()) {
                 // TS: the caller's own requests plus their direct reports

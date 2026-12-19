@@ -127,7 +127,18 @@ public class AssetServiceImpl implements AssetService {
                 : Math.min(MAX_PAGE_SIZE, Math.max(1, filters.pageSize()));
 
         Pageable pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Asset> found = assetRepository.findAll(listSpecification(tenantId, filters), pageable);
+        // Employee 360°: ?employeeId= narrows to assets currently held by that
+        // employee (open assignments). Null = no narrowing.
+        java.util.Set<String> employeeAssetIds = null;
+        String employeeIdFilter = trimToNull(filters.employeeId());
+        if (employeeIdFilter != null) {
+            employeeAssetIds = assetAssignmentRepository
+                    .findByTenantIdAndEmployeeIdAndReturnedAtIsNull(tenantId, employeeIdFilter).stream()
+                    .filter(a -> a != null && a.getAssetId() != null && !a.getAssetId().isBlank())
+                    .map(AssetAssignment::getAssetId)
+                    .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+        }
+        Page<Asset> found = assetRepository.findAll(listSpecification(tenantId, filters, employeeAssetIds), pageable);
 
         Map<String, AssetAssignment> openByAsset = openAssignments(
                 tenantId, found.getContent().stream().map(Asset::getId).toList());
@@ -368,7 +379,8 @@ public class AssetServiceImpl implements AssetService {
                 assetAssignmentRepository.countByTenantIdAndAssetId(tenantId, id));
     }
 
-    private Specification<Asset> listSpecification(String tenantId, AssetListQuery filters) {
+    private Specification<Asset> listSpecification(String tenantId, AssetListQuery filters,
+                                                   java.util.Set<String> employeeAssetIds) {
         String term = trimToNull(filters.q());
         String pattern = term == null ? null : "%" + term.toLowerCase(Locale.ROOT) + "%";
         return (root, cq, cb) -> {
@@ -380,6 +392,13 @@ public class AssetServiceImpl implements AssetService {
             }
             if (filters.category() != null) {
                 predicates.add(cb.equal(root.get("category"), filters.category()));
+            }
+            if (employeeAssetIds != null) {
+                if (employeeAssetIds.isEmpty()) {
+                    predicates.add(cb.disjunction());
+                } else {
+                    predicates.add(root.get("id").in(employeeAssetIds));
+                }
             }
             if (pattern != null) {
                 predicates.add(cb.or(

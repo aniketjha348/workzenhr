@@ -26,7 +26,7 @@ function wrapper() {
   };
 }
 
-function setSession(permissions: string[]) {
+function setSession(permissions: string[], planModules: string[] = ["attendance"]) {
   const me: MePayload = {
     userType: "tenant",
     platform: null,
@@ -55,7 +55,7 @@ function setSession(permissions: string[]) {
         maintenance: null,
       },
       permissions,
-      planModules: [],
+      planModules,
     },
   };
   useSessionStore.setState({ me, status: "ready" });
@@ -122,6 +122,16 @@ describe("Integrations directory", () => {
 
     expect(screen.getByText(/Needs the device-management permission/)).not.toBeNull();
     expect(screen.getByText(/Needs the webhook-management permission/)).not.toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage devices" })).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  test("attendance-disabled workspaces see a plan hint instead of the device link", () => {
+    setSession(["attendance:manage_devices"], []);
+    const spy = mockDashboard();
+    render(<IntegrationsPage />, { wrapper: wrapper() });
+
+    expect(screen.getByText(/Attendance is disabled for this workspace/)).not.toBeNull();
     expect(screen.queryByRole("link", { name: "Manage devices" })).toBeNull();
     expect(spy).not.toHaveBeenCalled();
   });

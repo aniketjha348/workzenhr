@@ -129,6 +129,55 @@ class PayrollRunServiceImplEnterpriseTest extends PayrollRunServiceImplTestBase 
                 .isEqualTo("APPROVED");
     }
 
+    @Test
+    void negativeNetApprovalSucceedsWithExplicitConsentAndPersistsIt() {
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles = Map.of(
+                "emp-1", profile("emp-1", true, null));
+        PayrollRunServiceImpl profiled = new PayrollRunServiceImpl(
+                runRepository, payslipRepository, ruleRepository, structureRepository,
+                taxProfileRepository, investmentProofRepository, loanRepository, installmentRepository,
+                templateRepository, templateLineRepository, componentRepository, attendanceLopPort,
+                (tenantId, employeeIds) -> profiles);
+        PayrollRun run = run("PENDING_APPROVAL");
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run));
+        when(runRepository.save(any(PayrollRun.class))).thenAnswer(inv -> inv.getArgument(0));
+        Payslip negative = payslip("emp-1", "-100.00");
+        negative.setGross(new BigDecimal("50000"));
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(negative));
+
+        assertThat(profiled.approvePayrollRun(TENANT, "cfo@acme.test", RUN_ID, null, List.of("emp-1")).status())
+                .isEqualTo("APPROVED");
+        assertThat(run.getNegativeNetConsent()).isEqualTo("[\"emp-1\"]");
+    }
+
+    @Test
+    void negativeNetConsentForDifferentEmployeeStillBlocksApproval() {
+        Map<String, EmployeePayrollProfilePort.EmployeePayrollProfile> profiles = Map.of(
+                "emp-1", profile("emp-1", true, null));
+        PayrollRunServiceImpl profiled = new PayrollRunServiceImpl(
+                runRepository, payslipRepository, ruleRepository, structureRepository,
+                taxProfileRepository, investmentProofRepository, loanRepository, installmentRepository,
+                templateRepository, templateLineRepository, componentRepository, attendanceLopPort,
+                (tenantId, employeeIds) -> profiles);
+        PayrollRun run = run("PENDING_APPROVAL");
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run));
+        Payslip negative = payslip("emp-1", "-100.00");
+        negative.setGross(new BigDecimal("50000"));
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(negative));
+
+        assertThatThrownBy(() -> profiled.approvePayrollRun(
+                TENANT, "cfo@acme.test", RUN_ID, null, List.of("emp-2")))
+                .isInstanceOfSatisfying(BusinessException.class, error -> {
+                    assertThat(error.status()).isEqualTo(409);
+                    assertThat(error.getMessage()).contains("NEGATIVE_NET");
+                });
+        assertThat(run.getStatus()).isEqualTo("PENDING_APPROVAL");
+        assertThat(run.getNegativeNetConsent()).isNull();
+        verify(runRepository, never()).save(any());
+    }
+
     // --- validation report --------------------------------------------------
 
     private static EmployeePayrollProfilePort.EmployeePayrollProfile profile(

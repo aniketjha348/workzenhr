@@ -96,6 +96,7 @@ export function ShiftSwapDialog({
       maxWidth="lg"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => {
         if (valid && !mutation.isPending)
           mutation.mutate({

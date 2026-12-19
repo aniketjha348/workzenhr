@@ -4,7 +4,9 @@
 // Split from ExitsTab.tsx (behavior-preserving refactor).
 
 import { useCallback, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Check, RotateCcw } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { ExitRecordDTO } from "@/modules/lifecycle/types";
 import { fmtDate, inr } from "@/shared/utils/format";
@@ -25,6 +27,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryChip } from "./CategoryChip";
 import { EXITS_URL, exitTypeLabel } from "./exit-constants";
 import type { ExitDetailResponse } from "./exit-types";
+import type { HrTaskV14 } from "./lifecycle-v14-types";
+
+const TASKS_URL = "/api/v1/tenant/lifecycle/tasks";
 
 function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -46,6 +51,7 @@ export function SettlementPreviewDialog({
   onOpenChange: (open: boolean) => void;
   onSettle: (exit: ExitRecordDTO) => void;
 }) {
+  const qc = useQueryClient();
   const exitId = exit?.id ?? null;
   const detail = useQuery({
     queryKey: ["lifecycle", "exits", "detail", exitId],
@@ -54,6 +60,15 @@ export function SettlementPreviewDialog({
       return api.get<ExitDetailResponse>(`${EXITS_URL}/${exitId}`);
     },
     enabled: open && Boolean(exitId),
+  });
+  const toggleTask = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "PENDING" | "DONE" }) =>
+      api.patch(`${TASKS_URL}/${id}`, { status }),
+    onSuccess: (_d, vars) => {
+      toast.success(vars.status === "DONE" ? "Exit task marked done." : "Exit task reopened.");
+      void qc.invalidateQueries({ queryKey: ["lifecycle"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
   const refetchDetail = detail.refetch;
   const handleRetry = useCallback(() => {
@@ -65,7 +80,7 @@ export function SettlementPreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Full & final settlement</DialogTitle>
           <DialogDescription>
@@ -90,22 +105,45 @@ export function SettlementPreviewDialog({
                   Offboarding checklist ({d.tasks.filter((t) => t.status === "DONE").length}/{d.tasks.length} done)
                 </p>
                 <ul className="mt-2 space-y-1.5">
-                  {d.tasks.map((t) => (
-                    <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
-                      <span className={cn("min-w-0 truncate", t.status === "DONE" && "text-muted-foreground line-through")}>
-                        {t.title}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <CategoryChip category={t.category} />
-                        {(t as { mandatory?: boolean | null }).mandatory && (
-                          <span className="inline-flex items-center rounded-md border border-warning/30 bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
-                            Mandatory
-                          </span>
-                        )}
-                        <StatusBadge value={t.status} />
-                      </span>
-                    </li>
-                  ))}
+                  {d.tasks.map((t) => {
+                    const v14 = t as HrTaskV14;
+                    const done = t.status === "DONE";
+                    const busy = toggleTask.isPending && toggleTask.variables?.id === t.id;
+                    return (
+                      <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className={cn("min-w-0 flex-1 truncate", done && "text-muted-foreground line-through")}>
+                          {t.title}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <CategoryChip category={t.category} />
+                          {v14.mandatory && (
+                            <span className="inline-flex items-center rounded-md border border-warning/30 bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
+                              Mandatory
+                            </span>
+                          )}
+                          <StatusBadge value={t.status} />
+                          {canSettle && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => toggleTask.mutate({ id: t.id, status: done ? "PENDING" : "DONE" })}
+                            >
+                              {done ? (
+                                <>
+                                  <RotateCcw className="mr-1 h-3 w-3" /> Reopen
+                                </>
+                              ) : (
+                                <>
+                                  <Check className="mr-1 h-3 w-3" /> Done
+                                </>
+                              )}
+                            </Button>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

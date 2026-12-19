@@ -23,7 +23,7 @@ export function LeaveCalendarTab() {
   const [monthParam, setMonth] = useUrlString("month", currentMonth);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : currentMonth;
 
-  const { data, isLoading, isError, error, refetch } = useLeaveCalendar(month);
+  const { data, isLoading, isFetching, isError, error, refetch } = useLeaveCalendar(month);
 
   // Tenant weekly-off days (shared cache key with the settings page) —
   // cosmetic shading only; defaults to Sunday until settings resolve.
@@ -45,85 +45,92 @@ export function LeaveCalendarTab() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <p className="text-sm font-semibold">{monthLabel(month)}</p>
+        <p className="text-sm font-semibold">
+          {monthLabel(month)}
+          {isFetching && !isLoading && (
+            <span className="ml-2 text-xs font-normal text-muted-foreground" role="status">Updating…</span>
+          )}
+        </p>
         <Button variant="ghost" size="sm" onClick={() => setMonth(toMonthStr())}>
           Today
         </Button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border bg-card p-3 shadow-xs sm:p-4">
-        <div className="grid min-w-[640px] grid-cols-7 gap-1.5">
-          {WEEKDAYS_MON.map((d) => (
-            <div key={d} className="pb-1 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {d}
-            </div>
-          ))}
-          {cells.map((date, i) => {
-            if (!date) return <div key={`blank-${i}`} className="min-h-[88px] rounded-md bg-muted/20" />;
-            const day = byDate.get(date);
-            const leaves = day?.leaves ?? [];
-            const holidays = day?.holidays ?? [];
-            const isToday = date === today;
-            const isWeeklyOff = weeklyOffDays.has(new Date(`${date}T00:00:00`).getDay());
-            return (
-              <div
-                key={date}
-                className={cn(
-                  "min-h-[88px] rounded-md border p-1.5",
-                  isToday ? "border-primary ring-2 ring-primary/30" : "border-border",
-                  isWeeklyOff && !holidays.length && "bg-muted/30"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={cn("text-xs font-semibold tabular-nums", isToday ? "text-primary" : isWeeklyOff && "text-muted-foreground")}>
-                    {Number(date.slice(8, 10))}
-                  </span>
-                  {holidays.length > 0 && (
-                    <span className="h-2 w-2 rounded-full bg-info" aria-hidden="true" title={holidays.map((h) => h.name).join(", ")} />
-                  )}
-                </div>
-                {holidays.map((h) => (
-                  <p key={h.name} className="mt-0.5 truncate text-xs font-medium text-info dark:text-info">
-                    {h.name}
-                  </p>
-                ))}
-                <div className="mt-1 space-y-1">
-                  {leaves.slice(0, 3).map((l, idx) => (
-                    <span
-                      key={`${date}-${l.employeeName}-${idx}`}
-                      title={`${l.employeeName} — ${l.leaveTypeName}${l.halfDay ? " (half day)" : ""}`}
-                      className="inline-flex max-w-full items-center rounded px-1.5 py-0.5 text-xs font-semibold text-white"
-                      style={{ backgroundColor: leaveColorText(l.colorKey) }}
-                    >
-                      <span className="truncate" aria-hidden="true">{initials(l.employeeName)}</span>
-                      {l.halfDay && <span className="ml-0.5 shrink-0" aria-hidden="true">½</span>}
-                      <span className="sr-only">{l.employeeName} — {l.leaveTypeName}{l.halfDay ? " (half day)" : ""}</span>
-                    </span>
-                  ))}
-                  {leaves.length > 3 && (
-                    <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                      +{leaves.length - 3}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {isError ? (
         <InlineErrorMessage message={error?.message ?? "Couldn't load the calendar."} error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <>
-          <p className="sr-only" role="status">Loading calendar…</p>
-          <div className="grid gap-1.5 sm:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-24" />
+        <div className="rounded-lg border bg-card p-3 shadow-xs sm:p-4" role="status" aria-label="Loading calendar">
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={`hdr-${i}`} className="h-4" />
+            ))}
+            {Array.from({ length: 35 }).map((_, i) => (
+              <Skeleton key={`cell-${i}`} className="min-h-[88px] rounded-md" />
             ))}
           </div>
-        </>
-      ) : null}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border bg-card p-3 shadow-xs sm:p-4">
+          <div className="grid min-w-[640px] grid-cols-7 gap-1.5">
+            {WEEKDAYS_MON.map((d) => (
+              <div key={d} className="pb-1 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {d}
+              </div>
+            ))}
+            {cells.map((date, i) => {
+              if (!date) return <div key={`blank-${i}`} className="min-h-[88px] rounded-md bg-muted/20" />;
+              const day = byDate.get(date);
+              const leaves = day?.leaves ?? [];
+              const holidays = day?.holidays ?? [];
+              const isToday = date === today;
+              const isWeeklyOff = weeklyOffDays.has(new Date(`${date}T00:00:00`).getDay());
+              return (
+                <div
+                  key={date}
+                  className={cn(
+                    "min-h-[88px] rounded-md border p-1.5",
+                    isToday ? "border-primary ring-2 ring-primary/30" : "border-border",
+                    isWeeklyOff && !holidays.length && "bg-muted/30"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={cn("text-xs font-semibold tabular-nums", isToday ? "text-primary" : isWeeklyOff && "text-muted-foreground")}>
+                      {Number(date.slice(8, 10))}
+                    </span>
+                    {holidays.length > 0 && (
+                      <span className="h-2 w-2 rounded-full bg-info" aria-hidden="true" title={holidays.map((h) => h.name).join(", ")} />
+                    )}
+                  </div>
+                  {holidays.map((h) => (
+                    <p key={h.name} className="mt-0.5 truncate text-xs font-medium text-info dark:text-info">
+                      {h.name}
+                    </p>
+                  ))}
+                  <div className="mt-1 space-y-1">
+                    {leaves.slice(0, 3).map((l, idx) => (
+                      <span
+                        key={`${date}-${l.employeeName}-${idx}`}
+                        title={`${l.employeeName} — ${l.leaveTypeName}${l.halfDay ? " (half day)" : ""}`}
+                        className="inline-flex max-w-full items-center rounded px-1.5 py-0.5 text-xs font-semibold text-white"
+                        style={{ backgroundColor: leaveColorText(l.colorKey) }}
+                      >
+                        <span className="truncate" aria-hidden="true">{initials(l.employeeName)}</span>
+                        {l.halfDay && <span className="ml-0.5 shrink-0" aria-hidden="true">½</span>}
+                        <span className="sr-only">{l.employeeName} — {l.leaveTypeName}{l.halfDay ? " (half day)" : ""}</span>
+                      </span>
+                    ))}
+                    {leaves.length > 3 && (
+                      <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                        +{leaves.length - 3}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <p className="px-1 text-xs text-muted-foreground">
         Approved leaves only — colored chips carry the requester&apos;s initials in their leave-type color. Teal dots mark holidays.

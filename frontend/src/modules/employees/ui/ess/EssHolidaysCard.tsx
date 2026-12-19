@@ -19,9 +19,9 @@ export function HolidaysCard({ holidays }: { holidays: HolidayDTO[] }) {
     return `in ${d} days`;
   };
   return (
-    <Card className="shadow-xs">
+    <Card className="shadow-card">
       <CardHeader className="pb-3">
-        <CardTitle as="h3" className="text-sm font-medium">Upcoming holidays</CardTitle>
+        <CardTitle as="h3" className="text-sm font-semibold">Upcoming holidays</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">Next dates on the company calendar</p>
       </CardHeader>
       <CardContent>
@@ -29,18 +29,28 @@ export function HolidaysCard({ holidays }: { holidays: HolidayDTO[] }) {
           <EmptyState title="No upcoming holidays scheduled." className="py-6" />
         ) : (
           <ul className="divide-y">
-            {holidays.map((h) => (
-              <li key={h.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40">
-                  <CalendarDays className="h-4 w-4 text-primary" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{h.name}</p>
-                  <p className="text-xs text-muted-foreground">{fmtDate(h.date)}</p>
-                </div>
-                <span className="shrink-0 text-xs font-medium text-primary">{until(h.date)}</span>
-              </li>
-            ))}
+            {holidays.map((h) => {
+              const countdown = until(h.date);
+              return (
+                <li
+                  key={h.id}
+                  className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors duration-(--motion-duration-fast) first:pt-1 last:pb-1 hover:bg-muted/40"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10">
+                    <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{h.name}</p>
+                    <p className="text-xs text-muted-foreground">{fmtDate(h.date)}</p>
+                  </div>
+                  {countdown && (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-2xs font-medium tabular-nums text-primary">
+                      {countdown}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </CardContent>

@@ -88,14 +88,14 @@ export function PipDialog({ open, onOpenChange, pip, readOnly = false }: {
       title={pip ? `Update PIP · ${pip.title}` : "New performance improvement plan"}
       description={pip ? `${pip.employeeName ?? pip.employeeId} · ${pip.startDate} – ${pip.endDate}` : "Objectives, check-in schedule and outcome state."}
       maxWidth="xl"
-      dirty={dirty}
+      dirty={!readOnly && dirty}
       submitting={mutation.isPending}
       onSubmit={readOnly ? undefined : () => { if (valid) mutation.mutate(); }}
       footer={readOnly ? (
         <FormDialog.Footer>
           <FormDialog.Cancel>Close</FormDialog.Cancel>
         </FormDialog.Footer>
-      ) : undefined}
+      ) : null}
     >
       <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-4 border-0 p-0">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -113,11 +113,11 @@ export function PipDialog({ open, onOpenChange, pip, readOnly = false }: {
         )}
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="pip-title">Title</Label>
-          <Input id="pip-title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Delivery consistency plan" />
+          <Input id="pip-title" value={form.title} disabled={!!pip} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Delivery consistency plan" />
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="pip-reason">Reason (optional)</Label>
-          <Textarea id="pip-reason" rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} />
+          <Textarea id="pip-reason" rows={2} value={form.reason} disabled={!!pip} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="pip-start">Start date</Label>

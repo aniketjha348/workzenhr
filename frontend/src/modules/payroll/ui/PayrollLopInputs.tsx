@@ -317,7 +317,7 @@ export function toLopMap(entries: LopEntry[]): Record<string, number> | undefine
   const map: Record<string, number> = {};
   for (const entry of entries) {
     const value = Number(entry.days);
-    if (entry.employeeId && !Number.isNaN(value) && value > 0) {
+    if (entry.employeeId && entry.days.trim() !== "" && Number.isFinite(value) && value >= 0) {
       map[entry.employeeId] = value;
     }
   }

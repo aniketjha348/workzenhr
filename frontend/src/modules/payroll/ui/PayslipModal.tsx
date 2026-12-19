@@ -27,18 +27,18 @@ function periodLabel(month?: number, year?: number): string {
 
 function Row({ label, value }: { label: string; value: number }) {
   return (
-    <tr>
+    <tr className="border-b border-dashed border-border/70 last:border-0">
       <td className="py-1.5 text-muted-foreground">{label}</td>
-      <td className="py-1.5 text-right tabular-nums">{inr(value)}</td>
+      <td className="py-1.5 text-right font-medium tabular-nums text-foreground">{inr(value)}</td>
     </tr>
   );
 }
 
 function TotalRow({ label, value }: { label: string; value: number }) {
   return (
-    <tr className="border-t">
-      <td className="py-1.5 font-semibold">{label}</td>
-      <td className="py-1.5 text-right font-semibold tabular-nums">{inr(value)}</td>
+    <tr className="border-t border-border">
+      <td className="pt-2.5 pb-1 font-semibold text-foreground">{label}</td>
+      <td className="pt-2.5 pb-1 text-right font-semibold tabular-nums text-foreground">{inr(value)}</td>
     </tr>
   );
 }
@@ -282,38 +282,40 @@ export function PayslipFbpBreakup({ fbp }: { fbp: PayslipFbpSnapshot | null | un
 
       {fbp.lines.length > 0 && (
         <div className="mt-3">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="py-1.5 font-medium">Plan head</th>
-                <th className="py-1.5 font-medium">Allocated → Effective</th>
-                {showProrated && <th className="py-1.5 text-right font-medium">This period</th>}
-                <th className="py-1.5 text-right font-medium">Tax</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fbp.lines.map((line, i) => (
-                <tr key={`${line.key}:${i}`} className="border-b border-dashed last:border-0">
-                  <td className="py-1.5">{line.label}</td>
-                  <td className="py-1.5 whitespace-nowrap tabular-nums">
-                    {fbpAmount(line.allocatedMonthly)} → {fbpAmount(line.effectiveMonthly)}
-                  </td>
-                  {showProrated && (
-                    <td className="py-1.5 text-right tabular-nums">{fbpAmount(line.proratedMonthly)}</td>
-                  )}
-                  <td
-                    className={`py-1.5 text-right ${
-                      line.exempt === true
-                        ? "text-success dark:text-success"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {line.exempt === true ? "Exempt" : line.exempt === false ? "Taxable" : "—"}
-                  </td>
+          <div className="overflow-x-auto rounded-lg border border-border/80">
+            <table className="w-full text-sm">
+              <thead className="border-b bg-surface-sunken text-2xs uppercase tracking-wider text-muted-foreground">
+                <tr className="text-left">
+                  <th className="px-3 py-2 font-semibold">Plan head</th>
+                  <th className="px-3 py-2 font-semibold">Allocated → Effective</th>
+                  {showProrated && <th className="px-3 py-2 text-right font-semibold">This period</th>}
+                  <th className="px-3 py-2 text-right font-semibold">Tax</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {fbp.lines.map((line, i) => (
+                  <tr key={`${line.key}:${i}`} className="transition-colors duration-(--motion-duration-fast) hover:bg-muted/25">
+                    <td className="px-3 py-2 font-medium text-foreground">{line.label}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted-foreground">
+                      {fbpAmount(line.allocatedMonthly)} → <span className="font-medium text-foreground">{fbpAmount(line.effectiveMonthly)}</span>
+                    </td>
+                    {showProrated && (
+                      <td className="px-3 py-2 text-right font-medium tabular-nums">{fbpAmount(line.proratedMonthly)}</td>
+                    )}
+                    <td
+                      className={`px-3 py-2 text-right font-medium ${
+                        line.exempt === true
+                          ? "text-success"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {line.exempt === true ? "Exempt" : line.exempt === false ? "Taxable" : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Allocated/effective are full-month amounts (effective is capped at the head limit);
             this-period amounts are after paid-days proration. Exempt totals reflect approved
@@ -349,8 +351,8 @@ export function PayslipFbpBreakup({ fbp }: { fbp: PayslipFbpSnapshot | null | un
 function PayslipDocument({
   payslip,
   tenantName,
-  brandColor = "#059669",
-  logoText = "M",
+  brandColor,
+  logoText = "W",
   arrears,
   fbpSnapshot,
 }: {
@@ -365,14 +367,14 @@ function PayslipDocument({
   // PayslipModal; null/absent (no fbp key) = no section.
   fbpSnapshot?: PayslipFbpSnapshot | null;
 }) {
-  const chipColor = brandOnLight(brandColor) ?? brandColor;
+  const chipColor = brandColor ? (brandOnLight(brandColor) ?? undefined) : undefined;
   return (
     <div className="print-root rounded-lg border bg-card p-6 text-sm">
       <div className="flex items-start justify-between border-b pb-4">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold text-white"
-            style={{ backgroundColor: chipColor }}
+            className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground"
+            style={chipColor ? { backgroundColor: chipColor } : undefined}
           >
             {logoText.slice(0, 2)}
           </div>
@@ -382,17 +384,17 @@ function PayslipDocument({
           </div>
         </div>
         <div className="text-right text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">{payslip.employeeName}</p>
-          <p>{payslip.employeeCode}</p>
-          <p>
+          <p className="font-semibold text-foreground">{payslip.employeeName}</p>
+          <p className="font-mono text-2xs">{payslip.employeeCode}</p>
+          <p className="tabular-nums">
             {payslip.paidDays} paid · {payslip.lopDays} LOP of {payslip.workingDays} days
           </p>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-6 sm:grid-cols-2">
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Earnings</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-lg border border-border/80 bg-surface-sunken/35 p-3.5 print:border-border print:bg-transparent">
+          <p className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Earnings</p>
           <table className="w-full">
             <tbody>
               <Row label="Basic" value={payslip.basic} />
@@ -403,8 +405,8 @@ function PayslipDocument({
             </tbody>
           </table>
         </div>
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Deductions</p>
+        <div className="rounded-lg border border-border/80 bg-surface-sunken/35 p-3.5 print:border-border print:bg-transparent">
+          <p className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Deductions</p>
           <table className="w-full">
             <tbody>
               <Row label="Provident fund (PF)" value={payslip.pfEmployee} />
@@ -421,9 +423,26 @@ function PayslipDocument({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between rounded-lg bg-primary/10 px-4 py-3">
-        <p className="text-sm font-semibold">Net pay</p>
-        <p className="text-lg font-bold tabular-nums text-primary">{inr(payslip.net)}</p>
+      <div
+        className={`mt-4 flex items-center justify-between rounded-lg border px-4 py-3.5 ${
+          payslip.net < 0
+            ? "border-danger/30 bg-danger-subtle"
+            : "border-primary/25 bg-primary/8"
+        }`}
+      >
+        <div>
+          <p className="text-sm font-semibold text-foreground">Net pay</p>
+          <p className="text-2xs text-muted-foreground">
+            {payslip.net < 0 ? "Negative net — review deductions" : "Take-home credited for this period"}
+          </p>
+        </div>
+        <p
+          className={`font-display text-xl font-bold tracking-tight tabular-nums ${
+            payslip.net < 0 ? "text-danger" : "text-primary"
+          }`}
+        >
+          {inr(payslip.net)}
+        </p>
       </div>
 
       <PayslipArrearsBreakup arrears={arrears} />
@@ -488,8 +507,8 @@ export function PayslipModal({
   if (!payslip) return null;
 
   const resolvedTenantName = tenantName ?? tenant?.name ?? "Workspace";
-  const brandColor = tenant?.brandColor ?? "#059669";
-  const logoText = tenant?.logoText || resolvedTenantName[0] || "M";
+  const brandColor = tenant?.brandColor ?? undefined;
+  const logoText = tenant?.logoText || resolvedTenantName[0] || "W";
 
   return (
     <>

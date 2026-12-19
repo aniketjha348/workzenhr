@@ -68,6 +68,7 @@ export function CreateReviewDialog({ open, onOpenChange }: { open: boolean; onOp
       maxWidth="lg"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => {
         if (valid) mutation.mutate();
       }}

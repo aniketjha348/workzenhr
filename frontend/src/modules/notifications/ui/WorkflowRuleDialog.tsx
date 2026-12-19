@@ -76,11 +76,16 @@ export function WorkflowRuleDialog({
 }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<RuleForm>(() => seedForm(null));
+  const [baselineJson, setBaselineJson] = useState<string>(() => JSON.stringify(form));
   const seedKey = open ? (initial?.id ?? "new") : null;
   const [seeded, setSeeded] = useState<string | null>(null);
   if (seedKey !== seeded) {
     setSeeded(seedKey);
-    if (seedKey !== null) setForm(seedForm(initial));
+    if (seedKey !== null) {
+      const next = seedForm(initial);
+      setForm(next);
+      setBaselineJson(JSON.stringify(next));
+    }
   }
 
   const mutation = useMutation({
@@ -162,8 +167,7 @@ export function WorkflowRuleDialog({
     if (payload) mutation.mutate(payload);
   }
 
-  const baseline = seedForm(initial);
-  const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
+  const dirty = JSON.stringify(form) !== baselineJson;
   return (
     <FormDialog
       open={open}
@@ -175,6 +179,7 @@ export function WorkflowRuleDialog({
       dirty={dirty}
       submitting={mutation.isPending}
       onSubmit={submit}
+      footer={null}
     >
 
         <div className="space-y-4">
@@ -401,8 +406,8 @@ function ActionRowEditor({
               placeholder="Optional notification body, supports ${field}"
               onChange={(e) => onPatch({ body: e.target.value })} />
           </Field>
-          <Field label="Link" hint="Blank = #/app/ess" controlId={`wf-notify-link-${row.id}`}>
-            <Input id={`wf-notify-link-${row.id}`} value={row.link} placeholder="#/app/ess"
+          <Field label="Link" hint="Blank = /app/ess" controlId={`wf-notify-link-${row.id}`}>
+            <Input id={`wf-notify-link-${row.id}`} value={row.link} placeholder="/app/ess"
               onChange={(e) => onPatch({ link: e.target.value })} />
           </Field>
         </div>

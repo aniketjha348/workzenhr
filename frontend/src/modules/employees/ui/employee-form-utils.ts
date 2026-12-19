@@ -48,6 +48,10 @@ export function prefill(employee: EmployeeDTO): FormState {
     employmentStatus: employee.employmentStatus,
     joiningDate: employee.joiningDate,
     workLocation: employee.workLocation ?? "",
+    address: employee.address ?? "",
+    city: employee.city ?? "",
+    state: employee.state ?? "",
+    pincode: employee.pincode ?? "",
     // Keep the salary/bank/statutory section round-trippable on edit: the DTO
     // carries these only for salary-permitted callers, and submitting empty
     // strings as nulls would silently wipe stored data.

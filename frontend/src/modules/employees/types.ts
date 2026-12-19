@@ -90,6 +90,10 @@ export interface EmployeeDTO {
   probationMonths?: number | null;
   confirmedAt?: string | null;
   workLocation: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
   salaryMonthly?: number | null; // only included with employees:read_salary
   bankName?: string | null;
   bankAccountNumber?: string | null;

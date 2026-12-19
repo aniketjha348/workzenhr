@@ -99,13 +99,22 @@ export default function EmployeesPage() {
   const [importOpen, setImportOpen] = useState(false);
 
   const actionParam = route.query.action;
+  const [prevActionParam, setPrevActionParam] = useState(actionParam);
+  if (actionParam !== prevActionParam) {
+    setPrevActionParam(actionParam);
+    if (actionParam === "new" && canWrite) setEditing(null);
+  }
   const effectiveFormOpen = formOpen || (canWrite && actionParam === "new");
+  const effectiveEditing = !formOpen && canWrite && actionParam === "new" ? null : editing;
   const effectiveImportOpen = importOpen || (canWrite && actionParam === "import");
   const handleFormOpenChange = useCallback(
     (next: boolean) => {
       setFormOpen(next);
-      if (!next && actionParam === "new") {
-        writeParams({ action: undefined }, { replace: true });
+      if (!next) {
+        setEditing(null);
+        if (actionParam === "new") {
+          writeParams({ action: undefined }, { replace: true });
+        }
       }
     },
     [actionParam, writeParams],
@@ -264,7 +273,22 @@ export default function EmployeesPage() {
               : "Add your first employee to get started."
           }
           emptyAction={
-            canWrite && !(deferredSearch || departmentId !== "ALL" || status !== "ALL" || employmentType !== "ALL") ? (
+            deferredSearch || departmentId !== "ALL" || status !== "ALL" || employmentType !== "ALL" ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearchInput("");
+                  writeParams({
+                    departmentId: undefined,
+                    status: undefined,
+                    employmentType: undefined,
+                    page: undefined,
+                  });
+                }}
+              >
+                Clear filters
+              </Button>
+            ) : canWrite ? (
               <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
                 <UserPlus className="mr-1.5 h-4 w-4" /> Add employee
               </Button>
@@ -273,7 +297,7 @@ export default function EmployeesPage() {
         />
       )}
 
-      <EmployeeFormDialog open={effectiveFormOpen} onOpenChange={handleFormOpenChange} employee={editing} />
+      <EmployeeFormDialog open={effectiveFormOpen} onOpenChange={handleFormOpenChange} employee={effectiveEditing} />
 
       <ResetPasswordDialog
         employee={resetting ? { id: resetting.id, name: resetting.name ?? `${resetting.firstName} ${resetting.lastName}` } : null}

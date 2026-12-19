@@ -58,8 +58,9 @@ export function UpdateGoalDialog({ goal, onClose }: { goal: GoalDTO; onClose: ()
       maxWidth="md"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => {
-        if (currentValue !== "" && Number(currentValue) >= 0) mutation.mutate();
+        if (currentValue !== "" && Number(currentValue) >= 0 && !weightInvalid && weight.trim() !== "") mutation.mutate();
       }}
     >
         <div className="grid gap-3">

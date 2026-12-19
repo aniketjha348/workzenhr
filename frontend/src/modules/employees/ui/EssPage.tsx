@@ -57,8 +57,8 @@ export default function EssPage() {
   const permissions = usePermissions();
   const features = session?.tenant.features ?? EMPTY_FEATURES;
   const planModules = session?.planModules ?? EMPTY_MODULES;
-  const attendanceOn = features.attendance !== false;
-  const leaveOn = features.leave !== false;
+  const attendanceOn = features.attendance !== false && planModules.includes("attendance");
+  const leaveOn = features.leave !== false && planModules.includes("leave");
 
   const [sectionParam, setSectionParam] = useUrlString("section", "overview");
   const section: EssTab = essTabs.some((tab) => tab.key === sectionParam) ? (sectionParam as EssTab) : "overview";
@@ -178,7 +178,7 @@ export default function EssPage() {
             {data ? <PayslipsCard payslips={data.payslips} /> : <CardSkeleton />}
           </div>
           {leaveOn && (
-            <div>{data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} /> : <CardSkeleton />}</div>
+            <div>{data ? <MyRequestsCard requests={data.myRequests} balances={data.balances} canApply={hasPerm(permissions, "leave:request")} /> : <CardSkeleton />}</div>
           )}
 
           {/* 3b. Self-maintained profile details: edits become HR approval requests. */}

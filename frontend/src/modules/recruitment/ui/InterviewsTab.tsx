@@ -142,6 +142,20 @@ export function InterviewsTab({
               { key: "interviewer", header: "Interviewer" },
               { key: "rating", header: "Rating", render: (i) => (i.rating ? <StarRating value={i.rating} /> : <span className="text-muted-foreground">—</span>) },
               { key: "outcome", header: "Outcome", render: (i) => <StatusBadge value={i.outcome} /> },
+              ...(canWrite
+                ? [
+                    {
+                      key: "actions",
+                      header: "",
+                      className: "w-32 text-right",
+                      render: (i: InterviewDTO) => (
+                        <Button variant="outline" size="sm" onClick={() => onFeedback(i)}>
+                          {i.feedback || (i.outcome && i.outcome !== "PENDING") ? "Edit feedback" : "Add feedback"}
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
             rows={past}
             loading={loading}

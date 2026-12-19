@@ -8,6 +8,7 @@
 // gets a 14-day sparkline, absence a share-of-headcount meter. No new
 // endpoints — every value comes from OverviewDTO.
 import type { ReactNode } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { navigate } from "@/components/layout/router.client";
 import { formatNumber } from "@/shared/utils/format";
 import { MomentumSparkline } from "./MomentumSparkline";
@@ -34,15 +35,24 @@ function Tile({
   const body = (
     <span
       className={
-        "flex h-full min-h-[120px] flex-col gap-1 bg-card p-4 text-left transition-colors " +
+        "relative flex h-full min-h-[120px] flex-col gap-1 bg-card p-4 text-left transition-colors duration-(--motion-duration-fast) " +
         (emphasis ? "bg-primary/[0.04] " : "") +
-        (onClick ? "hover:bg-muted/50 " : "")
+        (onClick ? "group-hover:bg-muted/45 " : "")
       }
     >
-      <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-        {label}
+      {emphasis && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-primary/70" />}
+      <span className="flex items-center justify-between gap-1.5">
+        <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          {label}
+        </span>
+        {onClick && (
+          <ArrowUpRight
+            aria-hidden="true"
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 transition-all duration-(--motion-duration-fast) group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+          />
+        )}
       </span>
-      <span className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">{formattedValue}</span>
+      <span className="font-display text-2xl font-semibold leading-8 tracking-tight tabular-nums text-foreground">{formattedValue}</span>
       <span className="mt-auto truncate text-2xs text-muted-foreground">{hint}</span>
       <span className="mt-1 flex h-6 items-center">{footer ?? null}</span>
     </span>
@@ -51,7 +61,7 @@ function Tile({
   return onClick ? (
     <button
       type="button"
-      className="block h-full w-full bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="group block h-full w-full bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={onClick}
     >
       {body}
@@ -61,7 +71,21 @@ function Tile({
   );
 }
 
-export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data: OverviewDTO; canViewRecruitment: boolean; canViewLeave: boolean }) {
+export function DashboardKpis({
+  data,
+  canViewRecruitment,
+  canViewLeave,
+  canViewAttendance = false,
+  canViewEmployees = false,
+}: {
+  data: OverviewDTO;
+  canViewRecruitment: boolean;
+  canViewLeave: boolean;
+  /** attendance:read_all + attendance plan/feature enabled — unlocks the Today board. */
+  canViewAttendance?: boolean;
+  /** employees:read — unlocks the employee directory. */
+  canViewEmployees?: boolean;
+}) {
   const k = data.kpis;
   const attendanceRate = share(k.presentToday, k.totalEmployees);
   const absenceRate = share(k.absentToday, k.totalEmployees);
@@ -75,18 +99,36 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
           label="Present today"
           value={k.presentToday}
           hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
+          onClick={canViewAttendance ? () => navigate("/app/attendance?tab=today") : undefined}
           footer={
             <span className="block w-full text-success">
               <MomentumSparkline values={presentTrend} height={24} label="Present headcount, last 14 days" />
             </span>
           }
         />
-        <Tile label="Headcount" value={k.totalEmployees} hint="active employees" />
-        <Tile label="On leave" value={k.onLeaveToday} hint="approved today" />
+        <Tile
+          label="Headcount"
+          value={k.totalEmployees}
+          hint="active employees"
+          onClick={canViewEmployees ? () => navigate("/app/employees") : undefined}
+        />
+        <Tile
+          label="On leave"
+          value={k.onLeaveToday}
+          hint="approved today"
+          onClick={
+            canViewLeave
+              ? () => navigate("/app/leave?tab=calendar")
+              : canViewAttendance
+                ? () => navigate("/app/attendance?tab=today")
+                : undefined
+          }
+        />
         <Tile
           label="Absent"
           value={k.absentToday}
           hint="unmarked / no-show"
+          onClick={canViewAttendance ? () => navigate("/app/attendance?tab=today") : undefined}
           footer={
             <span
               role="meter"
@@ -104,7 +146,7 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
           label="Approvals pending"
           value={canViewLeave ? k.pendingApprovals : "—"}
           hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
-          onClick={canViewLeave ? () => navigate("/app/leave") : undefined}
+          onClick={canViewLeave ? () => navigate("/app/inbox?tab=needs-action&module=LEAVE") : undefined}
         />
         <Tile
           label="Open positions"

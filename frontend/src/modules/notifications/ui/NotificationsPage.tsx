@@ -27,7 +27,7 @@ import { WebhooksSection } from "./WebhooksSection";
 import { KIND_LABELS, NotificationPreferencesCard } from "./NotificationPreferencesCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -75,8 +75,10 @@ export default function NotificationsPage() {
   function openNotification(n: NotificationDTO) {
     if (!n.readAt) markRead.mutate(n.id);
     if (n.link) {
-      const target = n.link.replace(/^#/, "");
-      if (target.startsWith("/")) navigate(target);
+      const target = n.link.startsWith("#") ? n.link.slice(1) : n.link;
+      if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\")) {
+        navigate(target);
+      }
     }
   }
 
@@ -138,13 +140,16 @@ export default function NotificationsPage() {
             <Card
               key={n.id}
               className={cn(
-                "cursor-pointer transition-colors hover:bg-accent/50",
+                "overflow-hidden transition-colors",
                 !n.readAt && "border-primary/40 bg-primary/5"
               )}
-              onClick={() => openNotification(n)}
             >
-              <CardContent className="flex items-start gap-3 p-4">
-                <MailOpen className={cn("mt-0.5 h-4 w-4 shrink-0", n.readAt ? "text-muted-foreground" : "text-primary")} />
+              <button
+                type="button"
+                onClick={() => openNotification(n)}
+                className="flex w-full items-start gap-3 p-4 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <MailOpen className={cn("mt-0.5 h-4 w-4 shrink-0", n.readAt ? "text-muted-foreground" : "text-primary")} aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className={cn("text-sm", n.readAt ? "font-medium" : "font-semibold")}>{n.title}</p>
@@ -154,7 +159,7 @@ export default function NotificationsPage() {
                   <p className="mt-1 text-xs text-muted-foreground">{fmtDateTime(n.createdAt)}</p>
                 </div>
                 {!n.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
-              </CardContent>
+              </button>
             </Card>
           ))}
           {feed.hasNextPage && (

@@ -193,7 +193,7 @@ function Form16Document({
         <p className="text-muted-foreground">
           {[employer?.addressLine, employer?.city, employer?.state, employer?.pincode].filter(Boolean).join(", ") || "Registered address not configured"}
         </p>
-        <p className="text-muted-foreground">
+        <p className="font-mono text-2xs text-muted-foreground">
           PAN: {employer?.pan ?? "—"} · TAN: {employer?.tan ?? "—"}
         </p>
       </div>
@@ -206,14 +206,16 @@ function Form16Document({
         <p className="text-muted-foreground">Salary paid and tax deducted at source — supporting computation · FY {financialYear}</p>
       </div>
 
-      <table className="w-full">
-        <tbody>
-          <Row label="Employee name" value={row.employeeName} />
-          <Row label="Employee code" value={row.employeeCode} />
-          <Row label="PAN" value={row.pan ?? "Not provided"} />
-          <Row label="Tax regime" value={computation.regime === "NEW" ? "New regime (s.202)" : "Old regime (opt-out)"} />
-        </tbody>
-      </table>
+      <div className="overflow-hidden rounded-lg border border-border/80">
+        <table className="w-full">
+          <tbody>
+            <Row label="Employee name" value={row.employeeName} />
+            <Row label="Employee code" value={row.employeeCode} mono />
+            <Row label="PAN" value={row.pan ?? "Not provided"} mono />
+            <Row label="Tax regime" value={computation.regime === "NEW" ? "New regime (s.202)" : "Old regime (opt-out)"} />
+          </tbody>
+        </table>
+      </div>
 
       <Block title="1. Income from salary">
         <Row label="Gross salary" value={inr(computation.grossSalary)} />
@@ -225,7 +227,11 @@ function Form16Document({
 
       <Block title="2. Deductions from total income">
         {computation.chapterVIA.length === 0 ? (
-          <p className="text-muted-foreground">None declared{computation.regime === "NEW" ? " (not allowed in the new regime)" : ""}.</p>
+          <tr className="border-b border-dashed border-border/70">
+            <td colSpan={2} className="px-3 py-1.5 text-muted-foreground">
+              None declared{computation.regime === "NEW" ? " (not allowed in the new regime)" : ""}.
+            </td>
+          </tr>
         ) : (
           computation.chapterVIA.map((c) => <Row key={c.section} label={`Section ${c.section}`} value={inr(c.amount)} />)
         )}
@@ -263,18 +269,20 @@ function Form16Document({
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <p className="text-xs font-semibold uppercase tracking-wide">{title}</p>
+    <div className="overflow-hidden rounded-lg border border-border/80">
+      <div className="border-b bg-surface-sunken px-3 py-1.5">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</p>
+      </div>
       <table className="w-full"><tbody>{children}</tbody></table>
     </div>
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value, strong, mono }: { label: string; value: string; strong?: boolean; mono?: boolean }) {
   return (
-    <tr className="border-b border-dashed last:border-0">
-      <td className={`py-0.5 ${strong ? "font-semibold" : "text-muted-foreground"}`}>{label}</td>
-      <td className={`py-0.5 text-right tabular-nums ${strong ? "font-semibold" : ""}`}>{value}</td>
+    <tr className={`border-b border-dashed border-border/70 last:border-0 ${strong ? "bg-muted/30" : ""}`}>
+      <td className={`px-3 py-1.5 ${strong ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</td>
+      <td className={`px-3 py-1.5 text-right tabular-nums ${strong ? "font-semibold text-foreground" : ""} ${mono ? "font-mono" : ""}`}>{value}</td>
     </tr>
   );
 }

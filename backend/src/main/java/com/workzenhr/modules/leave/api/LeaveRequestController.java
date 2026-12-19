@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,16 +52,17 @@ public class LeaveRequestController {
         this.currentUserProvider = currentUserProvider;
     }
 
-    /** GET /api/v1/tenant/leave/requests?scope=&amp;status=&amp;page=&amp;pageSize= */
+    /** GET /api/v1/tenant/leave/requests?scope=&amp;status=&amp;employeeId=&amp;page=&amp;pageSize= */
     @GetMapping
     public ApiResponse<LeaveRequestListResponse> list(
             @RequestParam(required = false) @Pattern(regexp = "mine|team|all") String scope,
             @RequestParam(required = false)
                     @Pattern(regexp = "PENDING|APPROVED|REJECTED|CANCELLED") String status,
             @RequestParam(required = false) @Min(1) Integer page,
-            @RequestParam(required = false) @Min(1) @Max(100) Integer pageSize) {
+            @RequestParam(required = false) @Min(1) @Max(100) Integer pageSize,
+            @RequestParam(required = false) @Size(max = 64) String employeeId) {
         LeaveActorContext ctx = actorContextSupport.fromSession();
-        LeaveRequestListQuery query = new LeaveRequestListQuery(scope, status, page, pageSize);
+        LeaveRequestListQuery query = new LeaveRequestListQuery(scope, status, page, pageSize, employeeId);
         // TS route resolves requireEmployeeId(ctx) for scope=mine only.
         String effectiveScope = scope == null ? "mine" : scope;
         String mineEmployeeId = null;

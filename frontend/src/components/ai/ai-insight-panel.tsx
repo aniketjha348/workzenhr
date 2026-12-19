@@ -415,7 +415,10 @@ export function AIInsightPanel({
                 size="icon"
                 data-compact=""
                 aria-label="Dismiss insight"
-                onClick={() => setDismissed(true)}
+                onClick={() => {
+                  setDismissed(true);
+                  onDismiss?.();
+                }}
                 className="-mr-1 size-7"
               >
                 <X aria-hidden="true" />

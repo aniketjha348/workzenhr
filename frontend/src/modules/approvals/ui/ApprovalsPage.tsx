@@ -12,6 +12,7 @@ import {
 import { WIRED_APPROVAL_MODULES } from "../services/approval-chain";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatCard } from "@/components/shared/StatCard";
@@ -28,6 +29,9 @@ import type { ApproverOptions, InboxRow, WorkflowRow } from "../types";
 export default function ApprovalsPage() {
   const permissions = usePermissions();
   const canManage = hasPerm(permissions, "approvals:manage");
+  const [tabParam, setTabParam] = useUrlString("tab", "inbox");
+  const allowedTabs = canManage ? ["inbox", "delegation", "workflows"] : ["inbox", "delegation"];
+  const activeTab = allowedTabs.includes(tabParam) ? tabParam : "inbox";
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<WorkflowRow | null>(null);
 
@@ -63,7 +67,7 @@ export default function ApprovalsPage() {
       />
 
       {inboxQ.isLoading || (canManage && workflowsQ.isLoading) ? (
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+        <div className={canManage ? "mb-4 grid gap-4 sm:grid-cols-3" : "mb-4 grid gap-4 sm:max-w-xs"}>
           <KpiSkeleton />
           {canManage && (
             <>
@@ -73,7 +77,7 @@ export default function ApprovalsPage() {
           )}
         </div>
       ) : (
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+        <div className={canManage ? "mb-4 grid gap-4 sm:grid-cols-3" : "mb-4 grid gap-4 sm:max-w-xs"}>
           <StatCard label="Waiting on me" value={inbox.length} icon={Inbox} />
           {canManage ? (
             <>
@@ -84,7 +88,7 @@ export default function ApprovalsPage() {
         </div>
       )}
 
-      <Tabs defaultValue="inbox">
+      <Tabs value={activeTab} onValueChange={setTabParam}>
         <TabsList>
           <TabsTrigger value="inbox">My approvals</TabsTrigger>
           <TabsTrigger value="delegation">Delegation</TabsTrigger>

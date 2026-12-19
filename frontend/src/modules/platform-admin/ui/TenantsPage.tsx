@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreateTenantDialog } from "./CreateTenantDialog";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { TenantLogoChip } from "./TenantLogoChip";
 import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 
@@ -55,6 +57,9 @@ export default function TenantsPage() {
   const [pageParam, setPageUrl] = useUrlInt("page", 1);
   const page = Math.max(1, pageParam);
   const [createOpen, setCreateOpen] = useState(false);
+  // Create-tenant is OPERATIONS+ on the backend (PlatformTenantController);
+  // hide the entry for SUPPORT instead of letting them hit a 403.
+  const canCreateTenant = hasPlatformRank(usePlatformSession()?.user.role, "OPERATIONS");
   const actionParam = route.query.action;
   const effectiveCreateOpen = createOpen || actionParam === "new";
   const handleCreateOpenChange = useCallback(
@@ -139,9 +144,11 @@ export default function TenantsPage() {
         title="Organizations"
         description="Every tenant workspace on the platform — provision, inspect and control access."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New organization
-          </Button>
+          canCreateTenant ? (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New organization
+            </Button>
+          ) : undefined
         }
       />
 

@@ -85,6 +85,7 @@ export function CreateCycleDialog({ open, onOpenChange }: {
       maxWidth="xl"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => { if (valid) mutation.mutate(); }}
     >
       <div className="grid gap-3 sm:grid-cols-2">

@@ -155,7 +155,7 @@ export default function ReportsPage() {
       </>
     );
   }
-  if (session?.tenant.features?.reports === false) {
+  if (session?.tenant.features?.reports === false || !(session?.planModules ?? []).includes("reports")) {
     return (
       <>
         <PageHeader title="Reports" description="Workforce analytics across every module." />

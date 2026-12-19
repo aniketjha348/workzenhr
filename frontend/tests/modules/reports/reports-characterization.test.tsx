@@ -68,6 +68,13 @@ describe("DashboardKpis permission gating", () => {
     expect(text).not.toContain("requires leave:read_all");
   });
 
+  test("all six KPI tiles are navigable when their gates are open", () => {
+    const { getAllByRole } = render(
+      <DashboardKpis data={overview} canViewRecruitment canViewLeave canViewAttendance canViewEmployees />,
+    );
+    expect(getAllByRole("button").length).toBe(6);
+  });
+
   test("absence meter exposes role=meter with a named value", () => {
     const { container } = render(
       <DashboardKpis data={overview} canViewRecruitment canViewLeave />,
