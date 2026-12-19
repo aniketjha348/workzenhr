@@ -174,3 +174,22 @@ describe("public SEO assets and source hygiene", () => {
     expect(sitemap).toContain("buildSitemapEntries(SITE_URL");
   });
 });
+
+
+describe("llms.txt price consistency", () => {
+  test("llms.txt prices match the frontend plan catalog fallback", () => {
+    const llms = readFileSync(path.join(FRONTEND_ROOT, "public/llms.txt"), "utf8");
+    const fallback = readFileSync(
+      path.join(FRONTEND_ROOT, "src/modules/billing/calculators/plan-catalog-fallback.ts"),
+      "utf8",
+    );
+    const fallbackPrices = [...fallback.matchAll(/priceMonthly: (\d+)/g)]
+      .map((match) => Number(match[1]))
+      .filter((price) => price > 0);
+    const llmsMatch = llms.match(/Professional ₹(\d+), Business ₹(\d+), Enterprise ₹(\d+)/);
+    expect(llmsMatch).not.toBeNull();
+    expect([Number(llmsMatch![1]), Number(llmsMatch![2]), Number(llmsMatch![3])]).toEqual(
+      fallbackPrices,
+    );
+  });
+});
