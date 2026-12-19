@@ -58,6 +58,9 @@ export function ConfirmDialog({
                   setBusy(true);
                   await onConfirm();
                   onOpenChange(false);
+                } catch {
+                  // Keep the dialog open so the user can retry; mutation
+                  // hooks surface their own error toasts.
                 } finally {
                   setBusy(false);
                 }

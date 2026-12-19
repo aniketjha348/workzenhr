@@ -173,7 +173,7 @@ export function ApprovalDelegationPanel() {
         confirmLabel="Revoke"
         destructive
         onConfirm={async () => {
-          if (revokingId) await revoke.mutateAsync(revokingId).catch(() => undefined);
+          if (revokingId) await revoke.mutateAsync(revokingId);
         }}
       />
 
