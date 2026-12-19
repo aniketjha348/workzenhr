@@ -468,6 +468,9 @@ export async function installBackend(page: Page, options: BackendOptions = {}): 
       return ok(route, { organization: { weeklyOffDays: [0], name: "Acme Corp" } });
     }
     if (pathname === "/api/v1/tenant/ess") return ok(route, ESS_SUMMARY);
+    if (pathname === "/api/v1/tenant/documents/mine") {
+      return ok(route, { documents: [], signatureRequests: [], letters: [] });
+    }
     if (pathname === "/api/v1/tenant/ess/team") {
       return ok(route, {
         members: [],

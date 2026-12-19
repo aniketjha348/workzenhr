@@ -28,9 +28,14 @@ export function EssDocumentsCard() {
 
   if (!documentsOn || !vaultQ.data) return null;
   const vault = vaultQ.data;
-  const openSignatures = vault.signatureRequests.filter((s) => s.status === "SENT");
-  const latestDocuments = vault.documents.slice(0, 3);
-  const issuedLetters = vault.letters.filter((l) => l.status === "ISSUED").length;
+  // Defensive against partial payloads (a proxy/fixture returning {}): the
+  // ESS page must never crash because the vault response is incomplete.
+  const signatureRequests = vault.signatureRequests ?? [];
+  const documents = vault.documents ?? [];
+  const letters = vault.letters ?? [];
+  const openSignatures = signatureRequests.filter((s) => s.status === "SENT");
+  const latestDocuments = documents.slice(0, 3);
+  const issuedLetters = letters.filter((l) => l.status === "ISSUED").length;
   if (openSignatures.length === 0 && latestDocuments.length === 0 && issuedLetters === 0) return null;
 
   return (
