@@ -213,7 +213,7 @@ export function MobileTabBar({
                   {count > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-danger-foreground"
+                      className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-semibold leading-none text-danger-foreground"
                     >
                       {count > 99 ? "99+" : count}
                     </span>

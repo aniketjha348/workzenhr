@@ -147,7 +147,7 @@ function FeedModule() {
                         <p className="text-sm font-semibold">
                           {greeting.name}
                           {greeting.today && (
-                            <Badge variant="outline" className="ml-2 text-[10px]">
+                            <Badge variant="outline" className="ml-2 text-2xs">
                               Today
                             </Badge>
                           )}
