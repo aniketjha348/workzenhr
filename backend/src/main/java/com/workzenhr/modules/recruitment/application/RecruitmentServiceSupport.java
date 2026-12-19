@@ -124,7 +124,10 @@ final class RecruitmentServiceSupport {
                 candidate.getSummary(),
                 candidate.getNotes(),
                 iso(candidate.getAppliedAt()),
-                iso(candidate.getUpdatedAt()));
+                iso(candidate.getUpdatedAt()),
+                candidate.getTags(),
+                candidate.isTalentPool(),
+                candidate.getResumeDocumentId());
     }
 
     static InterviewDTO toInterviewDTO(Interview interview, String candidateName, String jobTitle) {

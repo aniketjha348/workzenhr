@@ -103,7 +103,13 @@ export function InterviewsTab({
                   </div>
                   <div className="space-y-1 text-xs text-muted-foreground">
                     <p className="font-medium text-foreground">{i.round}</p>
-                    <p>{fmtDateTime(i.scheduledAt)} · with {i.interviewer}</p>
+                    <p>{fmtDateTime(i.scheduledAt)}</p>
+                    <p className="flex flex-wrap items-center gap-1">
+                      Panel:
+                      {i.interviewer.split(",").map((n) => n.trim()).filter(Boolean).map((n) => (
+                        <Badge key={n} variant="secondary" className="text-xs">{n}</Badge>
+                      ))}
+                    </p>
                     {i.locationOrLink && (
                       <p className="truncate" title={i.locationOrLink}>
                         {i.locationOrLink}

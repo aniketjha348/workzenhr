@@ -16,10 +16,12 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString, useWriteUrlParams } from "@/shared/utils/use-url-state.client";
-import { PipelineTab } from "./PipelineTab";
+import { useOffers } from "./offer-trail";
+import { PipelineTab, type PipelineView } from "./PipelineTab";
 import { OpeningsTab } from "./OpeningsTab";
 import { InterviewsTab, FeedbackDialog } from "./InterviewsTab";
 import { AnalyticsTab } from "./AnalyticsTab";
+import { RequisitionsTab } from "./RequisitionsTab";
 import { CandidateDialog } from "./CandidateDialog";
 import { JobDialog } from "./JobDialog";
 import {
@@ -29,7 +31,7 @@ import {
   recruitmentTotal,
 } from "./recruitment-pagination";
 
-type TabKey = "pipeline" | "openings" | "interviews" | "analytics";
+type TabKey = "pipeline" | "openings" | "requisitions" | "interviews" | "analytics";
 
 export default function RecruitmentPage() {
   const session = useTenantSession();
@@ -49,14 +51,20 @@ export default function RecruitmentPage() {
 function RecruitmentModule() {
   const permissions = usePermissions();
   const canWrite = hasPerm(permissions, "recruitment:write");
+  const canManageOffers = hasPerm(permissions, "lifecycle:manage");
 
   // URL Batch 3: ?tab= (pipeline stripped) and ?jobFilter= (ALL stripped).
   // Garbage tabs narrow to "pipeline" WITHOUT write-back. pipelineSearch
   // stays local on purpose (free text / PII — Wave-C decision).
   const [tabParam, setTabParam] = useUrlString("tab", "pipeline");
   const tab: TabKey =
-    tabParam === "openings" || tabParam === "interviews" || tabParam === "analytics" ? tabParam : "pipeline";
+    tabParam === "openings" || tabParam === "requisitions" || tabParam === "interviews" || tabParam === "analytics"
+      ? tabParam
+      : "pipeline";
   const [jobFilter, setJobFilter] = useUrlString("jobFilter", "ALL");
+  // Board is the default; the list fallback is a URL-backed view choice.
+  const [viewParam, setViewParam] = useUrlString("view", "board");
+  const view: PipelineView = viewParam === "list" ? "list" : "board";
   const writeParams = useWriteUrlParams();
   // Lifted (Batch 3a): pipeline search survives tab switches now, like jobFilter.
   const [pipelineSearch, setPipelineSearch] = useState("");
@@ -66,7 +74,20 @@ function RecruitmentModule() {
   // non-empty (below), so a deep link resolves on non-pipeline tabs too;
   // unknown/filtered-out ids simply resolve to no dialog, silently.
   const [candidate, setCandidate] = useUrlString("candidate", "");
-  const openCandidate = useCallback((id: string) => setCandidate(id, { replace: true }), [setCandidate]);
+  // Stage intent from a board drop (e.g. HIRED opens the hire handoff); it is
+  // local, not URL state, because it is a one-shot dialog hint.
+  const [candidateStageIntent, setCandidateStageIntent] = useState<string | null>(null);
+  const openCandidate = useCallback(
+    (id: string, stageIntent?: string) => {
+      setCandidateStageIntent(stageIntent ?? null);
+      setCandidate(id, { replace: true });
+    },
+    [setCandidate]
+  );
+  const closeCandidate = useCallback(() => {
+    setCandidateStageIntent(null);
+    setCandidate("", { replace: true });
+  }, [setCandidate]);
   const [jobDialog, setJobDialog] = useState<{ open: boolean; job: JobOpeningDTO | null }>({ open: false, job: null });
   const [feedbackInterview, setFeedbackInterview] = useState<InterviewDTO | null>(null);
 
@@ -113,11 +134,17 @@ function RecruitmentModule() {
     queryFn: () => api.get<RecruitmentAnalytics>("/api/v1/tenant/recruitment/analytics"),
     enabled: tab === "analytics",
   });
+  // Offer trail (lifecycle-owned; gated lifecycle:manage). Only requested
+  // when the role can read it, so the board never renders a permission error.
+  const offersQ = useOffers(canManageOffers);
 
   const jobs = flattenRecruitmentPages(jobsQ.data?.pages);
   const candidates = flattenRecruitmentPages(candidatesQ.data?.pages);
   const interviews = flattenRecruitmentPages(interviewsQ.data?.pages);
   const selectedCandidate = candidates.find((c) => c.id === candidate) ?? null;
+  const selectedJob = selectedCandidate
+    ? jobs.find((j) => j.id === selectedCandidate.jobOpeningId) ?? null
+    : null;
 
   return (
     <>
@@ -129,6 +156,7 @@ function RecruitmentModule() {
         tabs={[
           { key: "pipeline", label: "Pipeline" },
           { key: "openings", label: "Openings" },
+          { key: "requisitions", label: "Requisitions" },
           { key: "interviews", label: "Interviews" },
           { key: "analytics", label: "Analytics" },
         ]}
@@ -152,6 +180,10 @@ function RecruitmentModule() {
           onSearch={setPipelineSearch}
           canWrite={canWrite}
           onOpenCandidate={openCandidate}
+          onHireIntent={(id) => openCandidate(id, "HIRED")}
+          offers={offersQ.data?.rows}
+          view={view}
+          onViewChange={setViewParam}
           onRetry={() => void candidatesQ.refetch()}
         />
       )}
@@ -176,6 +208,8 @@ function RecruitmentModule() {
           onRetry={() => void jobsQ.refetch()}
         />
       )}
+
+      {tab === "requisitions" && <RequisitionsTab canWrite={canWrite} />}
 
       {tab === "interviews" && (
         <InterviewsTab
@@ -204,8 +238,11 @@ function RecruitmentModule() {
       {selectedCandidate && (
         <CandidateDialog
           candidate={selectedCandidate}
+          job={selectedJob}
+          offers={offersQ.data?.rows}
+          initialStage={candidateStageIntent}
           canWrite={canWrite}
-          onClose={() => setCandidate("", { replace: true })}
+          onClose={closeCandidate}
         />
       )}
 

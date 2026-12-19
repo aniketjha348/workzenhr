@@ -14,4 +14,7 @@ public record CandidatePatchRequest(
         @Min(1) @Max(5) Integer rating,
         @Size(max = 4000) String notes,
         @Size(max = 2000) String summary,
-        Boolean createEmployee) {}
+        Boolean createEmployee,
+        @Size(max = 1000) String tags,
+        Boolean talentPool,
+        @Size(max = 255) String resumeDocumentId) {}

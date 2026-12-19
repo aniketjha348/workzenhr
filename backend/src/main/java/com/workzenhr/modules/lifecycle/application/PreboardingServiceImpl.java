@@ -152,7 +152,15 @@ public class PreboardingServiceImpl implements PreboardingService {
         record.setStatus("INVITED");
         record.setBgvStatus("NOT_STARTED");
         record.setCountry("India");
-        record.setEmploymentType("FULL_TIME");
+        // Org placement carried over from the hiring handoff (all optional):
+        // the candidate should not re-enter what the opening already knows.
+        record.setEmploymentType(body.employmentType() != null ? body.employmentType() : "FULL_TIME");
+        record.setDepartmentId(body.departmentId());
+        record.setDesignationId(body.designationId());
+        record.setManagerId(body.managerId());
+        record.setLocationId(body.locationId());
+        record.setJoiningDate(body.joiningDate());
+        record.setSalaryMonthly(body.salaryMonthly());
         record.setHrPartner(body.hrPartner() != null ? body.hrPartner() : ctx.actorEmail());
         String rawToken = PreboardingInviteTokens.generateRawToken();
         record.setInviteTokenHash(PreboardingInviteTokens.hash(rawToken));

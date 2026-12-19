@@ -11,4 +11,5 @@ public record CandidateCreateRequest(
         @NotBlank @Email @Size(max = 160) String email,
         @Size(max = 24) String phone,
         @Size(max = 40) String source,
-        @Size(max = 2000) String summary) {}
+        @Size(max = 2000) String summary,
+        @Size(max = 1000) String tags) {}

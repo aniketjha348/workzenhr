@@ -10,6 +10,10 @@ this file summarizes intent while the releases record exactly what shipped.
   deferred to Billing / Settings), setup checklist extended to the
   shift/holiday calendar and salary structures, a two-step salary revision
   wizard, and primary actions on first-run empty states (#107)
+- Recruitment pipeline depth: drag-and-drop kanban with audited stage moves,
+  list fallback, requisitions that feed openings on approval, offer trail in
+  the candidate dialog, multi-interviewer panels, candidate tags/talent pool/
+  resume link and a hire-to-preboarding handoff (#112)
 - Self-service forgot/reset password flow (tenant + platform console),
   single-use hashed tokens, session revocation on reset (#32)
 - My Account page: profile, sign-in security, per-user theme preference,
