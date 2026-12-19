@@ -176,7 +176,7 @@ tenant-scoped find).
   side-effects and RLS transactions (`withRlsTransaction`) have no Java
   counterpart yet — they belong to the impl slice.
 
-## Offer e-sign mirror (issue #116, V64)
+## Offer e-sign mirror (issue #116, V66)
 
 Offers keep their own esign_status (NOT_REQUESTED | PENDING | SENT | SIGNED |
 DECLINED | EXPIRED) plus esign_envelope_id and esign_signed_document_id.

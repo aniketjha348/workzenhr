@@ -69,7 +69,7 @@ public class Document {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** Latest {@link DocumentVersion#getVersionNumber()} (V64, issue #116). */
+    /** Latest {@link DocumentVersion#getVersionNumber()} (V66, issue #116). */
     @Column(name = "current_version", nullable = false)
     private Integer currentVersion = 1;
 

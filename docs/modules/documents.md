@@ -109,7 +109,7 @@ Repositories (`infrastructure/`): `DocumentRepository`, `DocumentAccessLogReposi
   references documents; not used by these routes.
 - **Client IP**: download access log uses `X-Forwarded-For` first hop (TS `clientIp(req)`).
 
-## Lifecycle additions (issue #116, V64)
+## Lifecycle additions (issue #116, V66)
 
 Document lifecycle UI depth: versions, expiry, e-sign status, ESS vault, category
 taxonomy and a tenant-wide access trail. All endpoints live under the existing

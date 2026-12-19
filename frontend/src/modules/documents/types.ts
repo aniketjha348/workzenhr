@@ -28,7 +28,7 @@ export interface DocumentAccessLogDTO {
   createdAt: string;
   /** Actor email stamped at write time (V41); null on legacy rows. */
   actorEmail?: string | null;
-  /** Version downloaded (V64); null for the document row or legacy rows. */
+  /** Version downloaded (V66); null for the document row or legacy rows. */
   documentVersionId?: string | null;
 }
 

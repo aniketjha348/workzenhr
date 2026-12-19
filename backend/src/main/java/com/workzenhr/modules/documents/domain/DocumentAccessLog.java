@@ -34,7 +34,7 @@ public class DocumentAccessLog {
     @Column(name = "document_id", nullable = false, length = 255)
     private String documentId;
 
-    /** Version downloaded (V64); null means the document row / a legacy entry. */
+    /** Version downloaded (V66); null means the document row / a legacy entry. */
     @Column(name = "document_version_id", length = 36)
     private String documentVersionId;
 

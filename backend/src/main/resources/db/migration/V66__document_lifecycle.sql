@@ -1,5 +1,5 @@
 -- =============================================================================
--- WorkZenHR -- V64: document lifecycle (issue #116)
+-- WorkZenHR -- V66: document lifecycle (issue #116)
 -- =============================================================================
 -- Additive only; V1__baseline.sql stays frozen, V2/V59 RLS conventions reused.
 --
@@ -43,7 +43,7 @@ CREATE TABLE document_version (
 CREATE INDEX idx_document_version_tenant_document
     ON document_version (tenant_id, document_id, version_number DESC);
 
--- Backfill version 1 for documents created before V64 so every row has a
+-- Backfill version 1 for documents created before V66 so every row has a
 -- chain. document_file is FORCE RLS, so the backfill runs per tenant with
 -- app.tenant_id bound (the V2 policy convention), before document_version
 -- itself gets RLS. The id is deterministic and fits varchar(36).
@@ -57,7 +57,7 @@ BEGIN
                                        storage_path, size_bytes, mime_type, uploaded_by, note, created_at)
         SELECT 'legacy-' || substr(md5(d.id), 1, 29), d.tenant_id, d.id, 1, d.name,
                d.storage_path, d.size_bytes, d.mime_type, d.uploaded_by,
-               'Backfilled from the register (V64)', d.created_at
+               'Backfilled from the register (V66)', d.created_at
         FROM document_file d
         WHERE d.tenant_id = t.tenant_id
           AND NOT EXISTS (

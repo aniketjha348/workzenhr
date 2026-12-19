@@ -98,11 +98,11 @@ public class OfferLetter {
     @Column(name = "esign_status", length = 32, nullable = false)
     private String esignStatus = "NOT_REQUESTED";
 
-    /** E-sign envelope id from the provider adapter (V64); null until requested. */
+    /** E-sign envelope id from the provider adapter (V66); null until requested. */
     @Column(name = "esign_envelope_id", length = 255)
     private String esignEnvelopeId;
 
-    /** Documents-register id of the returned signed PDF (V64); null until signed. */
+    /** Documents-register id of the returned signed PDF (V66); null until signed. */
     @Column(name = "esign_signed_document_id", length = 255)
     private String esignSignedDocumentId;
 
