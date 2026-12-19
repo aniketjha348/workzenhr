@@ -3,6 +3,8 @@ package com.workzenhr.modules.documents.application;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.documents.domain.LetterRequest;
 import com.workzenhr.modules.documents.domain.LetterTemplate;
+import com.workzenhr.modules.documents.domain.DocumentSignatureRequest;
+import com.workzenhr.modules.documents.infrastructure.DocumentSignatureRequestRepository;
 import com.workzenhr.modules.documents.infrastructure.LetterRequestRepository;
 import com.workzenhr.modules.documents.infrastructure.LetterTemplateRepository;
 import com.workzenhr.platform.tenant.EmployeeNotification;
@@ -72,22 +74,32 @@ public class LetterRequestServiceImpl implements LetterRequestService {
     private final LetterRequestRepository letterRequestRepository;
     private final LetterTemplateRepository letterTemplateRepository;
     private final EmployeeNotificationPort employeeNotificationPort;
+    private final DocumentSignatureRequestRepository signatureRequestRepository;
     /** Optional employees-module profile facts (names, designation, dates) for letter rendering. */
     private EmployeeProfilePort employeeProfilePort;
 
     /** Legacy/unit-test constructor: no notification sink. */
     public LetterRequestServiceImpl(LetterRequestRepository letterRequestRepository,
                                     LetterTemplateRepository letterTemplateRepository) {
-        this(letterRequestRepository, letterTemplateRepository, null);
+        this(letterRequestRepository, letterTemplateRepository, null, null);
+    }
+
+    /** Unit-test constructor: notification sink, no signature enrichment. */
+    public LetterRequestServiceImpl(LetterRequestRepository letterRequestRepository,
+                                    LetterTemplateRepository letterTemplateRepository,
+                                    EmployeeNotificationPort employeeNotificationPort) {
+        this(letterRequestRepository, letterTemplateRepository, employeeNotificationPort, null);
     }
 
     @Autowired
     public LetterRequestServiceImpl(LetterRequestRepository letterRequestRepository,
                                     LetterTemplateRepository letterTemplateRepository,
-                                    EmployeeNotificationPort employeeNotificationPort) {
+                                    EmployeeNotificationPort employeeNotificationPort,
+                                    DocumentSignatureRequestRepository signatureRequestRepository) {
         this.letterRequestRepository = letterRequestRepository;
         this.letterTemplateRepository = letterTemplateRepository;
         this.employeeNotificationPort = employeeNotificationPort;
+        this.signatureRequestRepository = signatureRequestRepository;
     }
 
     @Autowired(required = false)
@@ -162,10 +174,12 @@ public class LetterRequestServiceImpl implements LetterRequestService {
             }
             Map<String, EmployeeProfilePort.EmployeeProfile> profiles =
                     profilesById(tenantId, employeeIds);
+            Map<String, DocumentSignatureRequest> signatures = signaturesFor(tenantId, result.getContent());
             for (LetterRequest request : result.getContent()) {
                 if (request != null) {
                     rows.add(toDTO(tenantId, request,
-                            findTemplateQuietly(request.getTemplateId(), tenantId), profiles));
+                            findTemplateQuietly(request.getTemplateId(), tenantId), profiles,
+                            signatures.get(request.getId())));
                 }
             }
         }
@@ -213,7 +227,7 @@ public class LetterRequestServiceImpl implements LetterRequestService {
         if (saved != null) {
             request = saved;
         }
-        return toDTO(tenantId, request, template, profilesById(tenantId, List.of(employeeId)));
+        return toDTO(tenantId, request, template, profilesById(tenantId, List.of(employeeId)), null);
     }
 
     // ------------------------------------------------------------------
@@ -231,7 +245,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
             throw new BusinessException("FORBIDDEN", 403, "You can only view your own letter requests.");
         }
         return toDTO(tenantId, request, findTemplateQuietly(request.getTemplateId(), tenantId),
-                profilesById(tenantId, List.of(request.getEmployeeId() == null ? "" : request.getEmployeeId())));
+                profilesById(tenantId, List.of(request.getEmployeeId() == null ? "" : request.getEmployeeId())),
+                signatureFor(tenantId, request.getId()));
     }
 
     // ------------------------------------------------------------------
@@ -283,7 +298,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
                 ctx.actorEmail(), now, reviewNote);
         notifyRequester(ctx, updated, approved ? "APPROVED" : "REJECTED");
         return toDTO(tenantId, updated, findTemplateQuietly(updated.getTemplateId(), tenantId),
-                profilesById(tenantId, List.of(updated.getEmployeeId() == null ? "" : updated.getEmployeeId())));
+                profilesById(tenantId, List.of(updated.getEmployeeId() == null ? "" : updated.getEmployeeId())),
+                signatureFor(tenantId, updated.getId()));
     }
 
     /** Issue from PENDING (direct-issue templates) or APPROVED, with per-year serial (TS). */
@@ -338,7 +354,8 @@ public class LetterRequestServiceImpl implements LetterRequestService {
                 ctx.actorEmail(), effectiveReviewNote);
         notifyRequester(ctx, updated, "ISSUED");
         return toDTO(tenantId, updated, template,
-                profilesById(tenantId, List.of(updated.getEmployeeId() == null ? "" : updated.getEmployeeId())));
+                profilesById(tenantId, List.of(updated.getEmployeeId() == null ? "" : updated.getEmployeeId())),
+                signatureFor(tenantId, updated.getId()));
     }
 
     // ------------------------------------------------------------------
@@ -488,18 +505,20 @@ public class LetterRequestServiceImpl implements LetterRequestService {
     }
 
     static LetterRequestDTO toDTO(LetterRequest request, LetterTemplate template) {
-        return toDTO(request, template, null);
+        return toDTO(request, template, null, null);
     }
 
     private LetterRequestDTO toDTO(String tenantId, LetterRequest request, LetterTemplate template,
-                                   Map<String, EmployeeProfilePort.EmployeeProfile> profiles) {
+                                   Map<String, EmployeeProfilePort.EmployeeProfile> profiles,
+                                   DocumentSignatureRequest signature) {
         EmployeeProfilePort.EmployeeProfile profile = request == null || request.getEmployeeId() == null
                 ? null : profiles.get(request.getEmployeeId());
-        return toDTO(request, template, profile);
+        return toDTO(request, template, profile, signature);
     }
 
     private static LetterRequestDTO toDTO(LetterRequest request, LetterTemplate template,
-                                          EmployeeProfilePort.EmployeeProfile profile) {
+                                          EmployeeProfilePort.EmployeeProfile profile,
+                                          DocumentSignatureRequest signature) {
         return new LetterRequestDTO(
                 request.getId(),
                 request.getEmployeeId(),
@@ -518,6 +537,46 @@ public class LetterRequestServiceImpl implements LetterRequestService {
                 request.getLetterBody(),
                 request.getSerialNumber(),
                 request.getIssuedAt() == null ? null : request.getIssuedAt().toString(),
-                request.getCreatedAt() == null ? null : request.getCreatedAt().toString());
+                request.getCreatedAt() == null ? null : request.getCreatedAt().toString(),
+                signature == null ? null : signature.getStatus(),
+                signature == null ? null : signature.getId(),
+                signature == null ? null : signature.getEnvelopeId());
+    }
+
+    /** Signature enrichment is best-effort: a missing envelope repo or row yields null fields. */
+    private DocumentSignatureRequest signatureFor(String tenantId, String letterRequestId) {
+        if (signatureRequestRepository == null || tenantId == null || letterRequestId == null) {
+            return null;
+        }
+        try {
+            return signatureRequestRepository
+                    .findFirstByTenantIdAndLetterRequestIdOrderByCreatedAtDesc(tenantId, letterRequestId)
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private Map<String, DocumentSignatureRequest> signaturesFor(String tenantId, List<LetterRequest> requests) {
+        if (signatureRequestRepository == null || tenantId == null || requests == null || requests.isEmpty()) {
+            return Map.of();
+        }
+        List<String> ids = requests.stream()
+                .filter(request -> request != null && request.getId() != null)
+                .map(LetterRequest::getId)
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            Map<String, DocumentSignatureRequest> byLetter = new java.util.LinkedHashMap<>();
+            for (DocumentSignatureRequest signature : signatureRequestRepository
+                    .findByTenantIdAndLetterRequestIdInOrderByCreatedAtDesc(tenantId, ids)) {
+                byLetter.putIfAbsent(signature.getLetterRequestId(), signature);
+            }
+            return byLetter;
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
     }
 }

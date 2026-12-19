@@ -10,6 +10,7 @@ import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import type { EmployeeOptionDTO } from "@/modules/employees/types";
+import type { DocumentCategoryDTO } from "@/modules/documents/types";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,19 @@ export function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const [dragOver, setDragOver] = useState(false);
 
   const employeesQ = useEmployeeOptions({ status: "ACTIVE", enabled: open && hasPerm(permissions, "employees:read") });
+
+  // Taxonomy comes from the backend so the picker and the planned retention
+  // policy share one list; the local constants are an offline fallback.
+  const categoriesQ = useQuery({
+    queryKey: ["documents", "categories"],
+    queryFn: () => api.get<DocumentCategoryDTO[]>("/api/v1/tenant/documents/categories"),
+    enabled: open,
+    staleTime: 5 * 60_000,
+  });
+  const categoryOptions = categoriesQ.data?.length
+    ? categoriesQ.data.map((c) => ({ value: c.value, label: c.label }))
+    : CATEGORY_OPTIONS;
+  const selectedCategory = categoriesQ.data?.find((c) => c.value === form.category) ?? null;
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -147,11 +161,17 @@ export function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
                 <SelectTrigger id="doc-upload-category" aria-labelledby="doc-upload-category-label" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {CATEGORY_OPTIONS.map((c) => (
+                  {categoryOptions.map((c) => (
                     <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {selectedCategory && (
+                <p className="text-xs text-muted-foreground">
+                  {selectedCategory.description} Retained {selectedCategory.retentionMonths} months
+                  {selectedCategory.requiresExpiry ? " · an expiry date is expected for this category" : ""}.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label id="doc-upload-visibility-label">Visibility</Label>

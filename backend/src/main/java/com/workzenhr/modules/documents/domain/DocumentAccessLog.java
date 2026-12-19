@@ -34,6 +34,10 @@ public class DocumentAccessLog {
     @Column(name = "document_id", nullable = false, length = 255)
     private String documentId;
 
+    /** Version downloaded (V64); null means the document row / a legacy entry. */
+    @Column(name = "document_version_id", length = 36)
+    private String documentVersionId;
+
     @Column(name = "user_id", nullable = false, length = 64)
     private String userId;
 
@@ -75,6 +79,14 @@ public class DocumentAccessLog {
 
     public void setDocumentId(String documentId) {
         this.documentId = documentId;
+    }
+
+    public String getDocumentVersionId() {
+        return documentVersionId;
+    }
+
+    public void setDocumentVersionId(String documentVersionId) {
+        this.documentVersionId = documentVersionId;
     }
 
     public String getUserId() {

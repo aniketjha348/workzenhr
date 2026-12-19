@@ -3,8 +3,10 @@ package com.workzenhr.modules.documents.application;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.documents.domain.Document;
 import com.workzenhr.modules.documents.domain.DocumentAccessLog;
+import com.workzenhr.modules.documents.domain.DocumentVersion;
 import com.workzenhr.modules.documents.infrastructure.DocumentAccessLogRepository;
 import com.workzenhr.modules.documents.infrastructure.DocumentRepository;
+import com.workzenhr.modules.documents.infrastructure.DocumentVersionRepository;
 import com.workzenhr.platform.tenant.EmployeeProfilePort;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.nio.ByteBuffer;
@@ -77,8 +79,6 @@ public class DocumentServiceImpl implements DocumentService {
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final int EXPIRING_WINDOW_DAYS = 45;
 
-    private static final Set<String> CATEGORIES =
-            Set.of("OFFER_LETTER", "CONTRACT", "CERTIFICATE", "POLICY", "ID_PROOF", "OTHER");
     private static final Set<String> VISIBILITIES = Set.of("ALL", "HR", "PAYROLL", "MANAGERS");
 
     private static final Set<String> ZIP_OFFICE = Set.of(
@@ -90,6 +90,7 @@ public class DocumentServiceImpl implements DocumentService {
     private final DocumentRepository documentRepository;
     private final DocumentAccessLogRepository documentAccessLogRepository;
     private final DocumentStorageService documentStorageService;
+    private final DocumentVersionRepository documentVersionRepository;
     /** Optional employees-module profile facts: enriches DocumentDTO.employeeName. */
     private EmployeeProfilePort employeeProfilePort;
 
@@ -100,10 +101,12 @@ public class DocumentServiceImpl implements DocumentService {
 
     public DocumentServiceImpl(DocumentRepository documentRepository,
                                DocumentAccessLogRepository documentAccessLogRepository,
-                               DocumentStorageService documentStorageService) {
+                               DocumentStorageService documentStorageService,
+                               DocumentVersionRepository documentVersionRepository) {
         this.documentRepository = documentRepository;
         this.documentAccessLogRepository = documentAccessLogRepository;
         this.documentStorageService = documentStorageService;
+        this.documentVersionRepository = documentVersionRepository;
     }
 
     // ------------------------------------------------------------------
@@ -124,8 +127,10 @@ public class DocumentServiceImpl implements DocumentService {
         String search = query == null ? null : trimToNull(query.search());
         String searchLower = search == null ? null : search.toLowerCase(Locale.ROOT);
         boolean expiringOnly = query != null && "1".equals(query.expiring());
+        int expiringWindow = query == null || query.days() == null || query.days() < 1
+                ? EXPIRING_WINDOW_DAYS : Math.min(query.days(), 365);
         String expiringThrough = com.workzenhr.platform.tenant.TenantDates.today(tenantId)
-                .plusDays(EXPIRING_WINDOW_DAYS).toString();
+                .plusDays(expiringWindow).toString();
 
         Page<Document> result = documentRepository.findVisibleByFilters(
                 tenantId,
@@ -192,7 +197,7 @@ public class DocumentServiceImpl implements DocumentService {
             throw new BusinessException("Document name must be between 1 and 160 characters.");
         }
         String category = fields.category() == null ? "" : fields.category().trim();
-        if (!CATEGORIES.contains(category)) {
+        if (!DocumentTaxonomy.contains(category)) {
             throw new BusinessException("Unsupported document category: " + fields.category());
         }
         String visibility = fields.visibility() == null || fields.visibility().isBlank()
@@ -239,6 +244,7 @@ public class DocumentServiceImpl implements DocumentService {
         document.setExpiresAt(expiresAt);
         document.setUploadedBy(firstNonBlank(ctx.actorEmail(), ctx.userId(), "unknown"));
         document.setCreatedAt(Instant.now());
+        document.setCurrentVersion(1);
 
         Document saved;
         try {
@@ -254,6 +260,30 @@ public class DocumentServiceImpl implements DocumentService {
         }
         if (saved != null) {
             document = saved;
+        }
+
+        // Version 1 is part of the chain from day one (issue #116): the
+        // register row is a pointer, the version rows are the audit trail.
+        try {
+            DocumentVersion firstVersion = new DocumentVersion();
+            firstVersion.setTenantId(tenantId);
+            firstVersion.setDocumentId(document.getId());
+            firstVersion.setVersionNumber(1);
+            firstVersion.setName(document.getName());
+            firstVersion.setStoragePath(document.getStoragePath());
+            firstVersion.setSizeBytes(document.getSizeBytes());
+            firstVersion.setMimeType(document.getMimeType());
+            firstVersion.setUploadedBy(document.getUploadedBy());
+            firstVersion.setNote("Initial upload");
+            firstVersion.setCreatedAt(document.getCreatedAt());
+            documentVersionRepository.save(firstVersion);
+        } catch (RuntimeException e) {
+            try {
+                documentStorageService.delete(storagePath);
+            } catch (RuntimeException cleanupFailure) {
+                System.err.println("[documents] orphan cleanup failed: " + cleanupFailure.getMessage());
+            }
+            throw e;
         }
 
         EmployeeProfilePort.EmployeeProfile profile = employeeProfilePort == null
@@ -367,7 +397,7 @@ public class DocumentServiceImpl implements DocumentService {
                 if (row != null) {
                     dtos.add(new DocumentAccessLogDTO(row.getId(), row.getUserId(), row.getAction(), row.getIp(),
                             row.getCreatedAt() == null ? null : row.getCreatedAt().toString(),
-                            row.getActorEmail()));
+                            row.getActorEmail(), row.getDocumentVersionId()));
                 }
             }
         }
@@ -545,7 +575,7 @@ public class DocumentServiceImpl implements DocumentService {
         return toDTO(document, profile);
     }
 
-    private static DocumentDTO toDTO(Document document, EmployeeProfilePort.EmployeeProfile profile) {
+    static DocumentDTO toDTO(Document document, EmployeeProfilePort.EmployeeProfile profile) {
         return new DocumentDTO(
                 document.getId(),
                 document.getName(),

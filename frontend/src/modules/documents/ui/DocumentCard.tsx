@@ -19,11 +19,13 @@ import {
 import { cn } from "@/shared/utils/cn";
 import { CATEGORY_ICONS, VISIBILITY_OPTIONS, fmtBytes } from "./document-constants";
 import { AccessLogDialog } from "./AccessLogDialog";
+import { VersionHistoryDialog } from "./VersionHistoryDialog";
 
 export function DocumentCard({ document: d, canWrite, canAudit }: { document: DocumentDTO; canWrite: boolean; canAudit: boolean }) {
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [accessLogOpen, setAccessLogOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const Icon = CATEGORY_ICONS[d.category] ?? FileText;
   const expiresIn = daysUntil(d.expiresAt);
@@ -65,6 +67,9 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem onClick={handleDownload} disabled={downloading} aria-busy={downloading} aria-label={`Download ${d.name}`}>
                   <Download className="mr-2 h-4 w-4" /> Download
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setVersionsOpen(true)}>
+                  <History className="mr-2 h-4 w-4" /> Version history
                 </DropdownMenuItem>
                 {canAudit && (
                   <DropdownMenuItem onClick={() => setAccessLogOpen(true)}>
@@ -118,6 +123,13 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
         document={{ id: d.id, name: d.name }}
         open={accessLogOpen}
         onOpenChange={setAccessLogOpen}
+      />
+
+      <VersionHistoryDialog
+        document={d}
+        open={versionsOpen}
+        onOpenChange={setVersionsOpen}
+        canWrite={canWrite}
       />
 
       <ConfirmDialog

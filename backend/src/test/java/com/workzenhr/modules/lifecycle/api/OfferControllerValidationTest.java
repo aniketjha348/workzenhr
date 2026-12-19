@@ -62,7 +62,7 @@ class OfferControllerValidationTest {
     private static OfferResponseDto stubOffer() {
         return new OfferResponseDto(new com.workzenhr.modules.lifecycle.application.OfferDto(
                 "offer-1", null, null, "Asha Rao", null, "Engineer", null, null, null,
-                null, null, "MONTHLY", null, "INR", null, "DRAFT", "NOT_REQUESTED",
+                null, null, "MONTHLY", null, "INR", null, "DRAFT", "NOT_REQUESTED", null, null,
                 null, null, null, null, null, "hr@acme.test", null, null));
     }
 

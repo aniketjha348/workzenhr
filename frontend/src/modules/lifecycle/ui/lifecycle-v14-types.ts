@@ -31,6 +31,10 @@ export interface OfferDto {
   joiningDate: string | null;
   status: string; // DRAFT | SENT | ACCEPTED | DECLINED | WITHDRAWN | EXPIRED (lazy)
   esignStatus: string | null;
+  /** Envelope id mirrored from the documents-owned e-sign flow (V64). */
+  esignEnvelopeId?: string | null;
+  /** Documents-register id of the returned signed PDF (V64). */
+  esignSignedDocumentId?: string | null;
   expiresAt: string | null;
   respondedAt: string | null;
   respondedBy: string | null;

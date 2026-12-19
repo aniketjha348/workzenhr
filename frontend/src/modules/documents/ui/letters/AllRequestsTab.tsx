@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, FileText, Stamp, X } from "lucide-react";
+import { Check, FileSignature, FileText, Stamp, X } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { LetterRequestDTO } from "@/modules/documents/types";
 import type { ListResponse } from "@/shared/types/common.types";
@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { LetterKindBadge } from "./LetterKindBadge";
 import { LetterModal } from "./LetterModal";
 import { ActionDialog } from "./ActionDialog";
+import { SignatureDialog } from "../SignatureDialog";
+import { signatureStatusLabel } from "../document-lifecycle";
 import { EMPTY_LETTER_ROWS, letterRequestRowKey, type LetterAction } from "./letter-request-shared";
 
 export function AllRequestsTab() {
@@ -42,6 +44,7 @@ export function AllRequestsTab() {
   const [statusFilter] = useUrlString("status", "ALL");
   const [action, setAction] = useState<{ act: LetterAction; request: LetterRequestDTO } | null>(null);
   const [viewing, setViewing] = useState<LetterRequestDTO | null>(null);
+  const [signing, setSigning] = useState<LetterRequestDTO | null>(null);
 
   const params = new URLSearchParams({ scope: "all", page: String(page), pageSize: "15" });
   if (statusFilter !== "ALL") params.set("status", statusFilter);
@@ -116,6 +119,16 @@ export function AllRequestsTab() {
         r.serialNumber ? <span className="whitespace-nowrap font-mono text-xs">{r.serialNumber}</span> : <span className="text-muted-foreground">—</span>,
     },
     {
+      key: "signature",
+      header: "Signature",
+      render: (r) =>
+        r.signatureStatus ? (
+          <span className="whitespace-nowrap text-xs">{signatureStatusLabel(r.signatureStatus)}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: "actions",
       header: "",
       className: "w-56 text-right",
@@ -142,9 +155,14 @@ export function AllRequestsTab() {
             </Button>
           )}
           {r.status === "ISSUED" && (
-            <Button size="sm" variant="outline" onClick={() => setViewing(r)}>
-              <FileText className="mr-1 h-3.5 w-3.5" /> View letter
-            </Button>
+            <>
+              <Button size="sm" variant="outline" onClick={() => setViewing(r)}>
+                <FileText className="mr-1 h-3.5 w-3.5" /> View letter
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setSigning(r)}>
+                <FileSignature className="mr-1 h-3.5 w-3.5" /> Signature
+              </Button>
+            </>
           )}
           {r.status === "REJECTED" && <span className="text-muted-foreground">—</span>}
         </div>
@@ -196,6 +214,15 @@ export function AllRequestsTab() {
       />
 
       <LetterModal request={viewing} open={!!viewing} onOpenChange={(o) => !o && setViewing(null)} tenantName={tenantName} />
+
+      <SignatureDialog
+        open={!!signing}
+        onOpenChange={(o) => !o && setSigning(null)}
+        subjectType="LETTER_REQUEST"
+        subjectId={signing?.id ?? ""}
+        subjectTitle={signing?.templateName ?? "Letter"}
+        canManage
+      />
     </div>
   );
 }

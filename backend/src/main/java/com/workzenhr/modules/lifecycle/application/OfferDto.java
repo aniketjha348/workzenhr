@@ -26,6 +26,8 @@ public record OfferDto(
         String joiningDate,
         String status,
         String esignStatus,
+        String esignEnvelopeId,
+        String esignSignedDocumentId,
         Instant expiresAt,
         Instant respondedAt,
         String respondedBy,

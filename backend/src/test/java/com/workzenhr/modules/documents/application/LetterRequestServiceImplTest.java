@@ -442,4 +442,33 @@ class LetterRequestServiceImplTest {
         assertEquals(pending.getEmployeeId(), notice.getValue().employeeId());
         assertTrue(notice.getValue().title().contains("approved"));
     }
+
+    @Test
+    void listEnrichesSignatureStatusFromEnvelope() {
+        com.workzenhr.modules.documents.infrastructure.DocumentSignatureRequestRepository signatureRepository =
+                mock(com.workzenhr.modules.documents.infrastructure.DocumentSignatureRequestRepository.class);
+        LetterRequestServiceImpl wired = new LetterRequestServiceImpl(
+                requestRepository, templateRepository, null, signatureRepository);
+        LetterRequest issued = request("ISSUED");
+        when(requestRepository.findByTenantIdOrderByCreatedAtDesc(eq("tenant-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(issued)));
+        when(templateRepository.findByIdAndTenantIdAndDeletedAtIsNull("tpl-1", "tenant-1"))
+                .thenReturn(Optional.of(template(false, true)));
+        com.workzenhr.modules.documents.domain.DocumentSignatureRequest signature =
+                new com.workzenhr.modules.documents.domain.DocumentSignatureRequest();
+        signature.setId("sig-1");
+        signature.setLetterRequestId("req-1");
+        signature.setEnvelopeId("MANUAL-1");
+        signature.setStatus("SENT");
+        when(signatureRepository.findByTenantIdAndLetterRequestIdInOrderByCreatedAtDesc(
+                eq("tenant-1"), any())).thenReturn(List.of(signature));
+
+        LetterRequestListResponse response = wired.listLetterRequests(
+                managerCtx(), new LetterRequestListQuery("all", null, 1, 20));
+
+        assertEquals(1, response.rows().size());
+        assertEquals("SENT", response.rows().get(0).signatureStatus());
+        assertEquals("sig-1", response.rows().get(0).signatureRequestId());
+        assertEquals("MANUAL-1", response.rows().get(0).signatureEnvelopeId());
+    }
 }

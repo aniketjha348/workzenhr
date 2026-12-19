@@ -14,6 +14,7 @@ import {
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { kindLabel } from "./letter-constants";
+import { signatureStatusLabel } from "../document-lifecycle";
 
 // ---------- Printable letter (payslip-modal print-portal pattern) ----------
 
@@ -112,6 +113,8 @@ export function LetterModal({
           <div className="no-print text-xs text-muted-foreground">
             {request.serialNumber ? `${request.serialNumber} · ` : ""}
             {request.employeeName} ({request.employeeCode}) · Issued {fmtDate(request.issuedAt)}
+            {request.signatureStatus ? ` · Signature ${signatureStatusLabel(request.signatureStatus)}` : ""}
+            {request.signatureEnvelopeId ? ` (${request.signatureEnvelopeId})` : ""}
           </div>
           <LetterDocument request={request} tenantName={tenantName} />
         </DialogContent>

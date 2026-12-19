@@ -3,7 +3,8 @@
 Port of `D:\hrms\src\modules\documents` (+ letters) to Spring Boot.
 Java package: `com.workzenhr.documents` (`api/` `application/` `domain/` `infrastructure/`).
 Stack: Java 25, Spring Boot 3.5.16, `jakarta.*`, Spring Data JPA, no Lombok.
-This module ships interfaces + controllers only — **no service implementations yet**.
+Document, letter-template and letter-request services are implemented
+(`application/*ServiceImpl`), backed by the local/S3 storage drivers.
 
 ## Source files
 
@@ -107,6 +108,45 @@ Repositories (`infrastructure/`): `DocumentRepository`, `DocumentAccessLogReposi
 - **Payroll module** (indirect): `InvestmentProof.documentId → DocumentFile` (payroll/tax proofs)
   references documents; not used by these routes.
 - **Client IP**: download access log uses `X-Forwarded-For` first hop (TS `clientIp(req)`).
+
+## Lifecycle additions (issue #116, V64)
+
+Document lifecycle UI depth: versions, expiry, e-sign status, ESS vault, category
+taxonomy and a tenant-wide access trail. All endpoints live under the existing
+`/api/v1/tenant/documents` or `/api/v1/tenant/letters/requests` prefixes
+(`DocumentLifecycleController`, `LetterSignatureController`).
+
+| Method & path | Permission | Behaviour |
+|---|---|---|
+| `GET /documents/categories` | tenant member | Taxonomy (`value`, `label`, `retentionMonths`, `requiresExpiry`, `description`). Retention is informational until a retention job lands. |
+| `POST /documents/{id}/versions` | `documents:write` | Multipart re-upload. Stores the new object, appends version N+1 with uploader/note, moves the register pointer. Previous versions are kept. |
+| `GET /documents/{id}/versions` | document visibility | Newest first, `current` flags the pointer. |
+| `GET /documents/{id}/versions/{vid}/download` | document visibility | Streams/redirects one preserved version and logs `DOWNLOAD_VERSION` with `document_version_id`. |
+| `GET /documents/expiring?days=60` | tenant member | Bucketed worklist: EXPIRED / DUE_7 / DUE_30 / DUE_60 (default 60 days, max 500 rows per call). |
+| `POST /documents/expiry-reminders` | `documents:write` | In-app reminder per soon-expiring document to its linked employee (`EmployeeNotificationPort`); unlinked documents are reported as skipped. Not de-duplicated yet. |
+| `GET /documents/access-logs` | `documents:write` or `documents:read_all` | Tenant-wide append-only trail with `documentId`/`action`/`actor` filters and pagination. |
+| `GET /documents/mine` | tenant member (own employee) | ESS vault: own documents, own letter requests, envelopes attached to either. |
+| `POST /documents/signature-requests` | subject-specific (below) | Sends an envelope for `DOCUMENT` (`documents:write`), `LETTER_REQUEST` (`letters:manage`, letter must be ISSUED) or `OFFER` (`lifecycle:manage`, offer must exist). Signers 1..10 with unique emails. One open envelope per subject. |
+| `GET /documents/signature-requests?subjectType=&subjectId=` | subject-specific read | Envelope history for one subject. |
+| `GET /documents/signature-requests/{sid}` | subject-specific read | One envelope with signers. |
+| `PATCH /documents/signature-requests/{sid}` | subject-specific manage | `SIGN` (next pending signer, or `signerEmail`), `DECLINE`, `VOID`. All signers signed → `SIGNED`; decline → `DECLINED`; void → `VOIDED`. |
+| `POST /documents/signature-requests/{sid}/signed-copy` | subject-specific manage | Multipart returned signed PDF; stored as a new register document and linked via `signedDocumentId`. |
+| `GET /letters/requests/{id}/signature` | requester or `letters:manage` | Latest envelope for the letter (also enriched into `LetterRequestDTO.signature*`). |
+| `POST /letters/requests/{id}/signature` | `letters:manage` | Convenience send for an ISSUED letter. |
+
+E-sign is provider-agnostic: `ESignatureProvider` is the adapter port and the
+manual provider only mints an envelope id (`MANUAL-XXXXXXXX`). Real provider
+delivery/webhooks (DocuSign/Adobe/Zoho Sign), reminder scheduling and retention
+enforcement are future work and are deliberately not faked. Offer envelopes are
+mirrored onto `offer_letter.esign_*` through `platform.tenant.OfferEsignPort`
+(lifecycle adapter), so the offer record shows status, envelope id and the
+signed-PDF document id without a cross-module import.
+
+Versioning note: `document_file` is the pointer (latest metadata) and
+`document_version` is the immutable chain; initial uploads write version 1, so
+old rows migrated with `current_version = 1` still have a coherent pointer.
+Concurrent re-uploads surface `VERSION_CONFLICT` (409) from the unique
+`(document_id, version_number)` constraint rather than overwriting.
 
 ## Risks
 
