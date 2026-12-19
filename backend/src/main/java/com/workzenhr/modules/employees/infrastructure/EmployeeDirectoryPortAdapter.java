@@ -125,4 +125,16 @@ public class EmployeeDirectoryPortAdapter implements EmployeeDirectoryPort {
         return departmentRepository.findByIdAndTenantIdAndDeletedAtIsNull(departmentId, tenantId)
                 .map(Department::getName);
     }
+
+    @Override
+    public Optional<AudienceFacts> audienceFacts(String tenantId, String employeeId) {
+        if (tenantId == null || tenantId.isBlank() || employeeId == null || employeeId.isBlank()) {
+            return Optional.empty();
+        }
+        return employeeRepository.findByIdAndTenantIdAndDeletedAtIsNull(employeeId, tenantId)
+                .map(employee -> new AudienceFacts(
+                        employee.getDepartmentId(),
+                        employee.getLocationId(),
+                        employee.getDesignationId()));
+    }
 }

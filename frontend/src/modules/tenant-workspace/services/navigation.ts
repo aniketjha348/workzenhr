@@ -1,11 +1,18 @@
 // Extracted from tenant-app.tsx in Wave 20 (plan sections 4/6:
-// NAV -> tenant-workspace navigation, breaking the tenant-app <-
-// command-palette-body cycle; section 13.1 dissolves lib/ into
-// services/, so this lands in services/navigation.ts).
+// NAV -> tenant-workspace navigation, breaking the tenant-app <- command-palette-body cycle; section 13.1 dissolves lib/ into services/, so this lands in services/navigation.ts).
+//
+// #117 regroup: the old "Workspace" group was a seven-item grab bag. The
+// sidebar now follows the work people do:
+//   Overview          - personal landing + notifications
+//   People & Culture  - directory, org, announcements, polls, surveys
+//   Time & Talent     - attendance, leave, hiring, performance
+//   Operations & Pay  - payroll, expenses, approvals, reports
+//   Workplace         - documents, letters, assets, helpdesk
+//   Admin             - integrations + settings
 import {
   LayoutDashboard, Users, Network, Clock, CalendarDays, Wallet, UserPlus, Target,
   Megaphone, FolderLock, BarChart3, Settings, UserRound, ClipboardCheck, Receipt,
-  Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug, Inbox,
+  Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug, Inbox, ClipboardList,
 } from "lucide-react";
 
 export interface NavItem {
@@ -29,16 +36,18 @@ export const NAV: NavGroup[] = [
       { label: "My Workspace", to: "/app/ess", icon: UserRound },
       // Unified Inbox (#63): notifications + approvals routed to me.
       { label: "Inbox", to: "/app/inbox", icon: Inbox },
+      { label: "Notifications", to: "/app/notifications", icon: Bell },
     ],
   },
   {
-    group: "People & Org",
+    group: "People & Culture",
     items: [
       { label: "Employees", to: "/app/employees", icon: Users, perm: "employees:read" },
       { label: "Onboarding & Exit", to: "/app/lifecycle", icon: ClipboardCheck, perm: "lifecycle:manage" },
       { label: "Organization", to: "/app/organization", icon: Network, perm: "org:read" },
-      { label: "Documents", to: "/app/documents", icon: FolderLock, feature: "documents" },
-      { label: "Letters", to: "/app/letters", icon: FileText },
+      { label: "Announcements", to: "/app/announcements", icon: Megaphone },
+      { label: "Polls", to: "/app/polls", icon: Vote, perm: "polls:vote" },
+      { label: "Surveys", to: "/app/surveys", icon: ClipboardList, perm: "surveys:respond" },
     ],
   },
   {
@@ -55,19 +64,23 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Payroll", to: "/app/payroll", icon: Wallet, feature: "payroll" },
       { label: "Expenses", to: "/app/expenses", icon: Receipt },
-      { label: "Assets", to: "/app/assets", icon: Laptop, perm: "assets:read" },
-      { label: "Helpdesk", to: "/app/helpdesk", icon: LifeBuoy, perm: "helpdesk:request" },
       { label: "Approvals", to: "/app/approvals", icon: ListChecks },
+      { label: "Reports", to: "/app/reports", icon: BarChart3, perm: "reports:read", feature: "reports" },
     ],
   },
   {
-    group: "Workspace",
+    group: "Workplace",
     items: [
-      { label: "Announcements", to: "/app/announcements", icon: Megaphone },
-      { label: "Polls", to: "/app/polls", icon: Vote, perm: "polls:vote" },
-      { label: "Notifications", to: "/app/notifications", icon: Bell },
+      { label: "Documents", to: "/app/documents", icon: FolderLock, feature: "documents" },
+      { label: "Letters", to: "/app/letters", icon: FileText },
+      { label: "Assets", to: "/app/assets", icon: Laptop, perm: "assets:read" },
+      { label: "Helpdesk", to: "/app/helpdesk", icon: LifeBuoy, perm: "helpdesk:request" },
+    ],
+  },
+  {
+    group: "Admin",
+    items: [
       { label: "Integrations", to: "/app/integrations", icon: Plug },
-      { label: "Reports", to: "/app/reports", icon: BarChart3, perm: "reports:read", feature: "reports" },
       { label: "Settings", to: "/app/settings", icon: Settings },
     ],
   },

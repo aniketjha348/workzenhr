@@ -16,18 +16,27 @@ public interface PollRepository extends JpaRepository<Poll, String> {
     Optional<Poll> findByIdAndTenantIdAndDeletedAtIsNull(String id, String tenantId);
 
     /**
-     * Visible to the caller: ALL audience, or DEPARTMENT targeting the
-     * caller's own department, newest first.
+     * Visible to the caller: ALL audience, DEPARTMENT targeting the caller's
+     * own department, or CUSTOM matching one of the caller's org dimensions
+     * (department / location / designation), newest first.
      */
     @Query("""
             select p from Poll p
             where p.tenantId = :tenantId
               and p.deletedAt is null
               and (p.audience = 'ALL'
-                   or (p.audience = 'DEPARTMENT' and p.departmentId = :departmentId))
+                   or (p.audience = 'DEPARTMENT' and p.departmentId = :departmentId)
+                   or (p.audience = 'CUSTOM' and exists (
+                        select t from AudienceTarget t
+                        where t.ownerType = 'POLL' and t.ownerId = p.id
+                          and ((t.targetType = 'DEPARTMENT' and t.targetId = :departmentId)
+                            or (t.targetType = 'LOCATION' and t.targetId = :locationId)
+                            or (t.targetType = 'DESIGNATION' and t.targetId = :designationId))))
             order by p.createdAt desc
             """)
     List<Poll> findVisiblePolls(@Param("tenantId") String tenantId,
                                 @Param("departmentId") String departmentId,
+                                @Param("locationId") String locationId,
+                                @Param("designationId") String designationId,
                                 Pageable pageable);
 }

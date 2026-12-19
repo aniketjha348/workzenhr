@@ -15,6 +15,12 @@ this file summarizes intent while the releases record exactly what shipped.
   monthly/annual limits and a receipt-mandatory policy admin, claim status
   timeline, approval-stage display, payroll-inclusion hand-off on
   reimbursement, and bulk approve/reject with filter chips (#115)
+- Engagement depth (#117): announcement attachments, read-vs-acknowledged
+  counters, comments with moderation, reactions, scheduling and a shared
+  custom-audience picker (department/location/designation) for announcements
+  and polls; surveys/eNPS with question types, anonymity-thresholded results
+  and a distribution chart; sidebar regrouped (the seven-item Workplace grab
+  bag dissolved)
 - First-run setup for new tenants: two-step signup (plan and company profile
   deferred to Billing / Settings), setup checklist extended to the
   shift/holiday calendar and salary structures, a two-step salary revision

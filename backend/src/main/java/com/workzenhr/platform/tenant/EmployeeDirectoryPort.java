@@ -64,6 +64,20 @@ public interface EmployeeDirectoryPort {
     Optional<String> departmentName(String tenantId, String departmentId);
 
     /**
+     * Org dimensions used to evaluate a custom audience
+     * ({@code DEPARTMENT} / {@code LOCATION} / {@code DESIGNATION} targets).
+     * Every field is nullable when the employee is unassigned. Adapters that
+     * predate custom audiences return empty (targets then match nobody).
+     */
+    record AudienceFacts(String departmentId, String locationId, String designationId) {
+    }
+
+    /** Org dimensions of one live employee; empty when absent/deleted/cross-tenant. */
+    default Optional<AudienceFacts> audienceFacts(String tenantId, String employeeId) {
+        return Optional.empty();
+    }
+
+    /**
      * Ids of the employees who report directly to {@code managerEmployeeId}
      * (tenant-scoped, soft-deleted rows excluded). Used by "team" scopes in
      * other modules; empty when the manager has no direct reports.

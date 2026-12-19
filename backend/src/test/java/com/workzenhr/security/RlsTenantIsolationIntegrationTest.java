@@ -223,8 +223,13 @@ class RlsTenantIsolationIntegrationTest {
             // + V66__document_lifecycle.sql (document_version,
             //   document_signature_request, document_signature_signer) = 118
             // + V67 saved_report (reports, #114) = 119
-            // + V68 expense_policy (expenses, #115) = 120.
-            assertThat(tenantTables).as("tenant table count (V68 baseline)").hasSize(120);
+            // + V68 expense_policy (expenses, #115) = 120
+            // + V69__engagement_depth.sql adds ten tenant-scoped tables:
+            //   announcement_reads, announcement_attachments,
+            //   announcement_comments, announcement_reactions, audience_targets,
+            //   surveys, survey_questions, survey_options, survey_responses,
+            //   survey_answers = 130.
+            assertThat(tenantTables).as("tenant table count (V69 baseline)").hasSize(130);
 
             Set<String> unclassified = new TreeSet<>(allTables);
             unclassified.removeAll(globals);

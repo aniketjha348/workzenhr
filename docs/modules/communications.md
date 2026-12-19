@@ -1,9 +1,12 @@
 # Communications module — TS → Java port map
 
-Aggregates: **Announcements** (with acknowledgements), **Polls** (with options and votes),
+Aggregates: **Announcements** (with acknowledgements, read receipts, attachments,
+comments/reactions and custom audiences), **Polls** (with options and votes),
+**Surveys/eNPS** (questions, anonymous responses, thresholded results) and
 **Helpdesk tickets**. Java root: `backend/src/main/java/com/workzenhr/communications`
-(`api/`, `application/`, `domain/`, `infrastructure/`). No service implementations yet —
-`application/*Service` are interfaces only, per the port brief.
+(`api/`, `application/`, `domain/`, `infrastructure/`). Service interfaces in
+`application/` are implemented by `*ServiceImpl` classes; engagement depth (#117)
+is documented at the end of this file.
 
 ## Source files
 
@@ -169,3 +172,68 @@ chosen here and remain service-layer rules, as in TS.
 - **Placeholder actor headers** (above) are a security risk if deployed as-is.
 - **`columnDefinition = "TEXT"`** on body/description/resolution assumes a PostgreSQL-compatible
   dialect for schema generation; harmless when the schema is managed by migrations.
+
+## Engagement depth (#117)
+
+The issue #117 slice deepens the existing communications surfaces instead of
+adding another module. Migration `V69__engagement_depth.sql` is additive.
+
+### Announcements
+
+| Surface | Storage | Endpoints |
+|---|---|---|
+| Read receipts (distinct from acks) | `announcement_reads` (unique announcement+user) | `POST /announcements/{id}/read` → `{readCount}`; ack also records a read |
+| Attachments | `announcement_attachments` metadata + bytes in `ObjectStoragePort` | `POST /announcements/{id}/attachments` (multipart, 5 MB), `GET .../{attachmentId}` (streams), `DELETE .../{attachmentId}` |
+| Comments + moderation | `announcement_comments.hidden` | `GET/POST /announcements/{id}/comments`, `PATCH .../comments/{commentId} {hidden}` |
+| Reactions | `announcement_reactions` (unique announcement+user+emoji; 👍 🎉 ❤️) | `POST /announcements/{id}/reactions {emoji}` → summary |
+| Scheduling | `announcements.scheduled_at` | `POST`/`PATCH` accept `scheduledAt`; future rows stay out of the member feed until due |
+
+Read/ack counts (and the caller's own flags) are part of `AnnouncementDTO`; the
+card shows `read · acknowledged` to managers. Attachments use the foundation
+`ObjectStoragePort`, whose adapter is documents-owned, so no business module
+import is added. Scheduled announcements do **not** fan out notifications yet
+(the publish worker is a follow-up) and DEPARTMENT/CUSTOM fan-out still
+reports 0 recipients honestly (no user-to-audience mapping exists).
+
+### Shared custom audience
+
+`audience_targets` is one table for every aggregate (`owner_type` =
+`ANNOUNCEMENT | POLL`), with `target_type` = `DEPARTMENT | LOCATION |
+DESIGNATION` and `target_id` pointing at an employees-owned org row (no
+cross-module FK). Announcements and polls accept `audience: "CUSTOM"` plus
+`audienceTargets: [{targetType, targetId}]` (max 20, de-duplicated). Visibility
+matches when the caller's own org dimensions intersect the targets; those
+facts come from `EmployeeDirectoryPort.audienceFacts` (adapter in employees).
+The frontend control is `communications/ui/AudiencePicker`, reused by the
+announcement composer and poll dialog.
+
+### Surveys / eNPS
+
+Surveys live in the communications module (`SurveyService`, `SurveyController`,
+`/api/v1/tenant/surveys`) and keep polls lightweight:
+
+- Tables: `surveys`, `survey_questions`, `survey_options`, `survey_responses`
+  (unique survey+user), `survey_answers` (numeric / text / comma-separated
+  option ids).
+- Question types: `NPS` (0-10), `RATING` (configurable 0-10), `TEXT`,
+  `SINGLE_CHOICE`, `MULTI_CHOICE`. An eNPS survey created without questions
+  gets the standard 0-10 likelihood question.
+- One response per member; the user id is stored only to enforce that and is
+  never read back into any DTO.
+- Results (`GET /surveys/{id}/results`, `surveys:manage`) are suppressed while
+  an anonymous survey is below its `anonymityThreshold`: only the response count
+  and threshold are returned. Above it, the API returns the eNPS score
+  (promoters 9-10 minus detractors 0-6, as a percentage), the 0-10
+  distribution and per-question aggregates.
+- Permissions: `surveys:respond` (all default roles) and `surveys:manage`
+  (HR admin/manager).
+
+### Still open in #117
+
+- Birthday/anniversary greeting cards (needs employee DOB/joining-date exposure
+  across the module boundary).
+- Employee social feed posts beyond announcements.
+- Notification digest preference (the daily-summary mail worker is not shipped).
+- Scheduled-announcement publish worker and custom-audience notification fan-out.
+- Email delivery for announcements, as the original audit scoped.
+

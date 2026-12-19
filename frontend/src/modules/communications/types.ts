@@ -2,6 +2,38 @@
 // `Announcement` (Workplace), `Ticket` (Helpdesk) and `Poll` sections move
 // here verbatim; `@/lib/types` is not edited in this wave and its copies are
 // deleted when the types split lands in W23).
+//
+// Engagement depth (#117) adds the shared custom-audience target, announcement
+// read/attachment/comment/reaction fields, and the survey/eNPS surface.
+
+/** One custom-audience target shared by announcements and polls. */
+export interface AudienceTargetDTO {
+  targetType: "DEPARTMENT" | "LOCATION" | "DESIGNATION";
+  targetId: string;
+}
+
+export interface AnnouncementAttachmentDTO {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface AnnouncementReactionDTO {
+  emoji: string;
+  count: number;
+  reactedByMe: boolean;
+}
+
+export interface AnnouncementCommentDTO {
+  id: string;
+  announcementId: string;
+  authorEmail: string;
+  body: string;
+  hidden: boolean;
+  mine: boolean;
+  createdAt: string;
+}
 
 export interface AnnouncementDTO {
   id: string;
@@ -17,6 +49,14 @@ export interface AnnouncementDTO {
   expiresAt: string | null;
   ackCount?: number;
   ackedByMe?: boolean;
+  /** Engagement depth (#117). */
+  scheduledAt?: string | null;
+  readCount?: number;
+  readByMe?: boolean;
+  attachments?: AnnouncementAttachmentDTO[];
+  commentCount?: number;
+  reactions?: AnnouncementReactionDTO[];
+  audienceTargets?: AudienceTargetDTO[];
 }
 
 export interface TicketDTO {
@@ -49,7 +89,7 @@ export interface PollDTO {
   question: string;
   description: string | null;
   status: string; // OPEN | CLOSED
-  audience: string; // ALL | DEPARTMENT
+  audience: string; // ALL | DEPARTMENT | CUSTOM
   departmentId: string | null;
   departmentName: string | null;
   anonymous: boolean;
@@ -59,4 +99,78 @@ export interface PollDTO {
   options: PollOptionDTO[];
   totalVotes: number;
   myVoteOptionId: string | null;
+  audienceTargets?: AudienceTargetDTO[];
+}
+
+// ------------------------------------------------------------- surveys/eNPS
+
+export interface SurveyOptionDTO {
+  id: string;
+  label: string;
+}
+
+export interface SurveyQuestionDTO {
+  id: string;
+  prompt: string;
+  type: string; // NPS | RATING | TEXT | SINGLE_CHOICE | MULTI_CHOICE
+  position: number;
+  required: boolean;
+  scaleMin: number | null;
+  scaleMax: number | null;
+  options: SurveyOptionDTO[];
+}
+
+export interface SurveyDTO {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: string; // ENPS | PULSE
+  status: string; // OPEN | CLOSED
+  anonymous: boolean;
+  anonymityThreshold: number;
+  closesAt: string | null;
+  createdAt: string;
+  createdByEmail: string;
+  questions: SurveyQuestionDTO[];
+  responseCount: number;
+  respondedByMe: boolean;
+}
+
+export interface NpsBucketDTO {
+  score: number;
+  count: number;
+}
+
+export interface SurveyOptionResultDTO {
+  optionId: string;
+  label: string;
+  count: number;
+}
+
+export interface SurveyQuestionResultDTO {
+  questionId: string;
+  prompt: string;
+  type: string;
+  answerCount: number;
+  average: number | null;
+  options: SurveyOptionResultDTO[];
+  textAnswers: string[];
+}
+
+export interface SurveyResultsDTO {
+  surveyId: string;
+  title: string;
+  kind: string;
+  status: string;
+  responseCount: number;
+  anonymityThreshold: number;
+  suppressed: boolean;
+  eNpsScore: number | null;
+  promoters: number | null;
+  passives: number | null;
+  detractors: number | null;
+  promoterPercent: number | null;
+  detractorPercent: number | null;
+  distribution: NpsBucketDTO[];
+  questions: SurveyQuestionResultDTO[];
 }

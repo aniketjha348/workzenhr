@@ -18,7 +18,7 @@ public final class TenantPermissions {
 
     private static final List<String> EMPLOYEE = List.of(
             "ess:access", "leave:request", "attendance:request_wfh", "announcements:read",
-            "expenses:request", "letters:request", "helpdesk:request", "polls:vote");
+            "expenses:request", "letters:request", "helpdesk:request", "polls:vote", "surveys:respond");
 
     private static final List<String> HR_CORE = List.of(
             "employees:read", "employees:write", "org:read", "attendance:read_all",
@@ -38,7 +38,8 @@ public final class TenantPermissions {
                     "performance:read_all", "performance:write", "performance:manage_cycles",
                     "announcements:write", "documents:read_all", "documents:write",
                     "assets:read", "assets:manage", "letters:manage", "helpdesk:manage",
-                    "helpdesk:request", "polls:manage", "polls:vote", "reports:read",
+                    "helpdesk:request", "polls:manage", "polls:vote", "surveys:manage",
+                    "surveys:respond", "reports:read",
                     "approvals:manage", "settings:manage", "audit:read",
                     NOTIFICATIONS_MANAGE_WEBHOOKS))),
             Map.entry("HR_MANAGER", concat(HR_CORE, List.of(
@@ -49,6 +50,7 @@ public final class TenantPermissions {
                     "expenses:read_all", "announcements:write", "documents:read_all",
                     "documents:write", "assets:read", "assets:manage", "letters:manage",
                     "helpdesk:manage", "helpdesk:request", "polls:manage", "polls:vote",
+                    "surveys:manage", "surveys:respond",
                     "reports:read", "approvals:manage", "settings:manage",
                     NOTIFICATIONS_MANAGE_WEBHOOKS))),
             Map.entry("DEPT_MANAGER", List.of(
@@ -57,22 +59,22 @@ public final class TenantPermissions {
                     "attendance:request_wfh", "performance:read_all", "performance:write",
                     "recruitment:read", "expenses:request", "expenses:approve", "announcements:read",
                     "documents:read_all", "assets:read", "letters:request", "helpdesk:request",
-                    "polls:vote", "reports:read", "ess:access")),
+                    "polls:vote", "surveys:respond", "reports:read", "ess:access")),
             Map.entry("TEAM_LEAD", List.of(
                     "employees:read", "org:read", "attendance:read_all", "leave:read_all",
                     "attendance:approve_wfh", "leave:approve", "leave:request",
                     "attendance:request_wfh", "performance:write", "expenses:request",
                     "announcements:read", "documents:read_all", "assets:read", "letters:request",
-                    "helpdesk:request", "polls:vote", "ess:access")),
+                    "helpdesk:request", "polls:vote", "surveys:respond", "ess:access")),
             Map.entry("PAYROLL_ADMIN", List.of(
                     "employees:read", "employees:read_salary", "org:read", "attendance:read_all",
                     "payroll:read_all", "payroll:process", "payroll:approve", "expenses:approve",
                     "expenses:read_all", "documents:read_all", "reports:read", "announcements:read",
-                    "helpdesk:request", "polls:vote", "ess:access")),
+                    "helpdesk:request", "polls:vote", "surveys:respond", "ess:access")),
             Map.entry("RECRUITER", List.of(
                     "employees:read", "org:read", "recruitment:read", "recruitment:write",
                     "announcements:read", "documents:read_all", "leave:request", "expenses:request",
-                    "letters:request", "helpdesk:request", "polls:vote", "ess:access")),
+                    "letters:request", "helpdesk:request", "polls:vote", "surveys:respond", "ess:access")),
             Map.entry("EMPLOYEE", EMPLOYEE));
 
     private TenantPermissions() {

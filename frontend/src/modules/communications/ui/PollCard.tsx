@@ -100,7 +100,11 @@ export function PollCard({ poll, canManage }: { poll: PollDTO; canManage: boolea
                 <StatusBadge value={poll.status === "OPEN" && ended ? "ENDED" : poll.status} />
                 <Badge variant="outline" className="text-xs">
                   <Building2 className="mr-1 h-3 w-3" aria-hidden="true" />
-                  {poll.audience === "ALL" ? "Everyone" : poll.departmentName ?? "Department"}
+                  {poll.audience === "ALL"
+                    ? "Everyone"
+                    : poll.audience === "CUSTOM"
+                      ? `Custom audience${poll.audienceTargets?.length ? ` (${poll.audienceTargets.length})` : ""}`
+                      : poll.departmentName ?? "Department"}
                 </Badge>
                 {poll.anonymous && (
                   <Badge variant="outline" className="text-xs" title="Responses are never linked to a person">

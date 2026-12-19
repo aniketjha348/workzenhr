@@ -79,6 +79,7 @@ public class RoleServiceImpl implements RoleService {
             "payroll:approve", "payroll:process", "payroll:read_all",
             "performance:manage_cycles", "performance:read_all", "performance:write",
             "polls:manage", "polls:vote",
+            "surveys:manage", "surveys:respond",
             "recruitment:read", "recruitment:write", "reports:read",
             "roles:manage", "settings:manage");
 

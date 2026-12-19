@@ -61,6 +61,7 @@ const ExpensesPage = lazy(PAGE_LOADERS.expenses);
 const LettersPage = lazy(PAGE_LOADERS.letters);
 const HelpdeskPage = lazy(PAGE_LOADERS.helpdesk);
 const PollsPage = lazy(PAGE_LOADERS.polls);
+const SurveysPage = lazy(PAGE_LOADERS.surveys);
 const NotificationsPage = lazy(PAGE_LOADERS.notifications);
 const InboxPage = lazy(PAGE_LOADERS.inbox);
 const ApprovalsPage = lazy(PAGE_LOADERS.approvals);
@@ -353,6 +354,8 @@ function TenantRoutes({ path }: { path: string }) {
       return <HelpdeskPage />;
     case "polls":
       return <PollsPage />;
+    case "surveys":
+      return <SurveysPage />;
     case "notifications":
       return <NotificationsPage />;
     case "inbox":

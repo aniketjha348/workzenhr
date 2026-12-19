@@ -6,6 +6,7 @@ const HR_CORE = [
   "leave:read_all",
   "leave:request",
   "announcements:read",
+  "surveys:manage",
   "ess:access",
 ];
 
@@ -44,6 +45,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "helpdesk:request",
     "polls:manage",
     "polls:vote",
+    "surveys:respond",
     "reports:read",
     "approvals:manage",
     "settings:manage",
@@ -72,6 +74,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "helpdesk:request",
     "polls:manage",
     "polls:vote",
+    "surveys:respond",
     "reports:read",
     "approvals:manage",
     "settings:manage",
@@ -95,6 +98,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "letters:request",
     "helpdesk:request",
     "polls:vote",
+    "surveys:respond",
     "reports:read",
     "ess:access",
   ],
@@ -113,6 +117,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "letters:request",
     "helpdesk:request",
     "polls:vote",
+    "surveys:respond",
     "ess:access",
   ],
   PAYROLL_ADMIN: [
@@ -130,6 +135,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "announcements:read",
     "helpdesk:request",
     "polls:vote",
+    "surveys:respond",
     "ess:access",
   ],
   RECRUITER: [
@@ -144,9 +150,10 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "letters:request",
     "helpdesk:request",
     "polls:vote",
+    "surveys:respond",
     "ess:access",
   ],
-  EMPLOYEE: ["ess:access", "leave:request", "announcements:read", "expenses:request", "letters:request", "helpdesk:request", "polls:vote"],
+  EMPLOYEE: ["ess:access", "leave:request", "announcements:read", "expenses:request", "letters:request", "helpdesk:request", "polls:vote", "surveys:respond"],
 };
 
 /**
