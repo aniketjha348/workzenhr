@@ -25,5 +25,18 @@ public record LetterRequestDTO(
         String letterBody,
         String serialNumber,
         String issuedAt,
-        String createdAt) {
+        String createdAt,
+        String signatureStatus,
+        String signatureRequestId,
+        String signatureEnvelopeId) {
+
+    /** Pre-#116 shape: no signature enrichment. */
+    public LetterRequestDTO(String id, String employeeId, String employeeName, String employeeCode,
+                            String templateId, String templateName, String kind, Boolean requiresApproval,
+                            String status, String note, String decidedBy, String decidedAt, String reviewNote,
+                            String letterBody, String serialNumber, String issuedAt, String createdAt) {
+        this(id, employeeId, employeeName, employeeCode, templateId, templateName, kind, requiresApproval,
+                status, note, decidedBy, decidedAt, reviewNote, letterBody, serialNumber, issuedAt, createdAt,
+                null, null, null);
+    }
 }

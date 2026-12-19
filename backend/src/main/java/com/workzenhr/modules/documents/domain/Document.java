@@ -69,6 +69,10 @@ public class Document {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Latest {@link DocumentVersion#getVersionNumber()} (V66, issue #116). */
+    @Column(name = "current_version", nullable = false)
+    private Integer currentVersion = 1;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -169,6 +173,14 @@ public class Document {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Integer getCurrentVersion() {
+        return currentVersion;
+    }
+
+    public void setCurrentVersion(Integer currentVersion) {
+        this.currentVersion = currentVersion;
     }
 
     public Instant getDeletedAt() {

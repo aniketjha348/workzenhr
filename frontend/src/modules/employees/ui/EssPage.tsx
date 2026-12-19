@@ -33,6 +33,7 @@ import { PayslipsCard } from "./ess/EssPayslipsCard";
 import { TaxCertificatesCard } from "./ess/EssTaxCertificatesCard";
 import { TaxDeclarationsCard } from "./ess/EssTaxDeclarationsCard";
 import { EssProfileChangeCard } from "./ess/EssProfileChangeCard";
+import { EssDocumentsCard } from "./ess/EssDocumentsCard";
 import { FbpCard } from "./ess/EssFbpCard";
 import { AnnouncementsCard } from "./ess/EssAnnouncementsCard";
 import { HolidaysCard } from "./ess/EssHolidaysCard";
@@ -182,6 +183,9 @@ export default function EssPage() {
 
           {/* 3b. Self-maintained profile details: edits become HR approval requests. */}
           <EssProfileChangeCard profile={profile} enabled={canAccessEss} />
+
+          {/* 3c. Document vault summary (#116): signatures waiting + latest files. */}
+          <EssDocumentsCard />
 
           {/* 4. Manager-only widgets: never shown to employees without the permission. */}
           {hasManagerWidgets && (

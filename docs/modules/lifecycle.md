@@ -175,3 +175,14 @@ tenant-scoped find).
   and `toExitDTO/toTaskDTO/toTemplateDTO` mappers, audit/notification
   side-effects and RLS transactions (`withRlsTransaction`) have no Java
   counterpart yet — they belong to the impl slice.
+
+## Offer e-sign mirror (issue #116, V66)
+
+Offers keep their own esign_status (NOT_REQUESTED | PENDING | SENT | SIGNED |
+DECLINED | EXPIRED) plus esign_envelope_id and esign_signed_document_id.
+The documents module owns the envelope (document_signature_request, subject
+OFFER) and mirrors state through platform.tenant.OfferEsignPort, whose
+adapter is OfferEsignPortAdapter in lifecycle infrastructure. The Offers tab
+shows the status and opens the shared signature dialog; no lifecycle class
+imports documents. A real DocuSign/Adobe/Zoho Sign adapter plugs into the
+documents ESignatureProvider port without changing either module.

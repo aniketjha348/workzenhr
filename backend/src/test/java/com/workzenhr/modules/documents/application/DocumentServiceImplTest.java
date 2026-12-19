@@ -3,8 +3,10 @@ package com.workzenhr.modules.documents.application;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.documents.domain.Document;
 import com.workzenhr.modules.documents.domain.DocumentAccessLog;
+import com.workzenhr.modules.documents.domain.DocumentVersion;
 import com.workzenhr.modules.documents.infrastructure.DocumentAccessLogRepository;
 import com.workzenhr.modules.documents.infrastructure.DocumentRepository;
+import com.workzenhr.modules.documents.infrastructure.DocumentVersionRepository;
 import com.workzenhr.modules.documents.infrastructure.LocalDocumentStorageService;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -40,6 +42,7 @@ class DocumentServiceImplTest {
     private DocumentRepository documentRepository;
     private DocumentAccessLogRepository accessLogRepository;
     private DocumentStorageService storage;
+    private DocumentVersionRepository versionRepository;
     private DocumentServiceImpl service;
 
     @BeforeEach
@@ -47,7 +50,8 @@ class DocumentServiceImplTest {
         documentRepository = mock(DocumentRepository.class);
         accessLogRepository = mock(DocumentAccessLogRepository.class);
         storage = mock(DocumentStorageService.class);
-        service = new DocumentServiceImpl(documentRepository, accessLogRepository, storage);
+        versionRepository = mock(DocumentVersionRepository.class);
+        service = new DocumentServiceImpl(documentRepository, accessLogRepository, storage, versionRepository);
         when(documentRepository.save(any(Document.class))).thenAnswer(inv -> inv.getArgument(0));
         when(storage.generateKey(any(), any())).thenReturn("tenant-1/fixed-key.pdf");
     }
@@ -117,6 +121,14 @@ class DocumentServiceImplTest {
         assertEquals("Offer Letter", dto.name());
         assertEquals("HR", dto.visibility());
         assertNull(dto.employeeName()); // employees-module join deferred
+
+        ArgumentCaptor<DocumentVersion> versionCaptor = ArgumentCaptor.forClass(DocumentVersion.class);
+        verify(versionRepository).save(versionCaptor.capture());
+        DocumentVersion version = versionCaptor.getValue();
+        assertEquals(1, version.getVersionNumber());
+        assertEquals(saved.getId(), version.getDocumentId());
+        assertEquals("tenant-1/fixed-key.pdf", version.getStoragePath());
+        assertEquals("Initial upload", version.getNote());
     }
 
     @Test
@@ -277,7 +289,8 @@ class DocumentServiceImplTest {
         // back to streaming the already-read bytes — never a 501 for a file the
         // caller is allowed to download, and never a fake URL.
         LocalDocumentStorageService local = new LocalDocumentStorageService(tempDir);
-        DocumentServiceImpl localService = new DocumentServiceImpl(documentRepository, accessLogRepository, local);
+        DocumentServiceImpl localService = new DocumentServiceImpl(
+                documentRepository, accessLogRepository, local, versionRepository);
         Document doc = document("doc-1", null, "ALL");
         doc.setStoragePath("tenant-1/real.pdf");
         when(documentRepository.findByIdAndTenantIdAndDeletedAtIsNull("doc-1", "tenant-1"))

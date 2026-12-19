@@ -95,6 +95,7 @@ export function AccessLogDialog({
                   <p className="text-xs text-muted-foreground">
                     {fmtDateTime(row.createdAt)}
                     {row.ip ? ` · IP ${row.ip}` : ""}
+                    {row.documentVersionId ? " · earlier version" : ""}
                   </p>
                 </div>
                 <Badge variant="outline" className="w-fit text-xs">

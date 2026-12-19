@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { LetterKindBadge } from "./LetterKindBadge";
 import { LetterModal } from "./LetterModal";
 import { RequestLetterDialog } from "./RequestLetterDialog";
+import { signatureStatusLabel } from "../document-lifecycle";
 import { EMPTY_LETTER_ROWS, letterRequestRowKey } from "./letter-request-shared";
 
 export function MyRequestsTab() {
@@ -96,6 +97,16 @@ export function MyRequestsTab() {
       header: "Serial no.",
       render: (r) =>
         r.serialNumber ? <span className="whitespace-nowrap font-mono text-xs">{r.serialNumber}</span> : <span className="text-muted-foreground">—</span>,
+    },
+    {
+      key: "signature",
+      header: "Signature",
+      render: (r) =>
+        r.signatureStatus ? (
+          <span className="whitespace-nowrap text-xs">{signatureStatusLabel(r.signatureStatus)}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     {
       key: "reviewNote",

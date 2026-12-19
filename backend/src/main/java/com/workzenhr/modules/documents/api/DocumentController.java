@@ -73,12 +73,13 @@ public class DocumentController {
             @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "employeeId", required = false) String employeeIdFilter,
             @RequestParam(value = "expiring", required = false) String expiring,
+            @RequestParam(value = "days", required = false) Integer days,
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "page", required = false) Integer page,
             @RequestParam(value = "pageSize", required = false) Integer pageSize) {
 
         DocumentActorContext ctx = context(currentUserProvider.requireTenantUser());
-        DocumentListQuery query = new DocumentListQuery(category, employeeIdFilter, expiring, search, page, pageSize);
+        DocumentListQuery query = new DocumentListQuery(category, employeeIdFilter, expiring, search, page, pageSize, days);
         return ApiResponse.ok(documentService.listDocuments(ctx, query));
     }
 

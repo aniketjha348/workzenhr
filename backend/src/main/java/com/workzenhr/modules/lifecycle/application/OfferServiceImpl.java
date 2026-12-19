@@ -381,6 +381,8 @@ public class OfferServiceImpl implements OfferService {
         offer.setJoiningDate(body != null && body.joiningDate() != null ? body.joiningDate() : source.getJoiningDate());
         offer.setStatus("DRAFT");
         offer.setEsignStatus("NOT_REQUESTED");
+        offer.setEsignEnvelopeId(null);
+        offer.setEsignSignedDocumentId(null);
         offer.setExpiresAt(body != null && body.expiresAt() != null ? body.expiresAt() : source.getExpiresAt());
         offer.setSupersedesId(source.getId());
         offer.setCreatedBy(ctx.actorEmail());
@@ -442,6 +444,7 @@ public class OfferServiceImpl implements OfferService {
                 o.getJobTitle(), o.getTemplateId(), o.getTemplateSnapshot(), o.getIssuedLetterRequestId(),
                 o.getCompSummary(), o.getCompDetail(), o.getPayScheduleType(), o.getPayScheduleAmount(),
                 o.getCurrency(), o.getJoiningDate(), effectiveStatus(o, Instant.now()), o.getEsignStatus(),
+                o.getEsignEnvelopeId(), o.getEsignSignedDocumentId(),
                 o.getExpiresAt(), o.getRespondedAt(), o.getRespondedBy(), o.getResponseNote(),
                 o.getSupersedesId(), o.getCreatedBy(), o.getCreatedAt(), o.getUpdatedAt());
     }

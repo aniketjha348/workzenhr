@@ -24,6 +24,7 @@ import { OfferCreateDialog, type OfferCreateForm } from "./OfferCreateDialog";
 import { OfferRegenerateDialog, type OfferRegenerateForm } from "./OfferRegenerateDialog";
 import { OfferRespondDialog, type OfferRespondForm } from "./OfferRespondDialog";
 import { OfferSendDialog, type OfferSendForm } from "./OfferSendDialog";
+import { SignatureDialog } from "@/modules/documents/ui/SignatureDialog";
 import { formatOfferPay, OFFERS_URL, type OfferDto } from "./lifecycle-v14-types";
 
 const OFFER_EXPORT_COLUMNS: ExportColumn<OfferDto>[] = [
@@ -53,6 +54,7 @@ export function OffersTab() {
   const [responding, setResponding] = useState<OfferDto | null>(null);
   const [regenerating, setRegenerating] = useState<OfferDto | null>(null);
   const [withdrawing, setWithdrawing] = useState<OfferDto | null>(null);
+  const [signing, setSigning] = useState<OfferDto | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["lifecycle", "offers"],
@@ -172,7 +174,10 @@ export function OffersTab() {
           <div className="space-y-1">
             <StatusBadge value={o.status} />
             {o.esignStatus && o.esignStatus !== "NOT_REQUESTED" && (
-              <p className="text-xs text-muted-foreground">e-sign: {o.esignStatus.replace(/_/g, " ")}</p>
+              <p className="text-xs text-muted-foreground">
+                e-sign: {o.esignStatus.replace(/_/g, " ")}
+                {o.esignEnvelopeId ? ` · ${o.esignEnvelopeId}` : ""}
+              </p>
             )}
             {o.supersedesId && (
               <p className="text-xs text-muted-foreground">Regenerated offer</p>
@@ -224,6 +229,11 @@ export function OffersTab() {
             {(o.status === "DRAFT" || o.status === "SENT") && (
               <Button variant="ghost" size="sm" className="text-danger hover:text-danger dark:text-danger" onClick={() => setWithdrawing(o)}>
                 Withdraw
+              </Button>
+            )}
+            {o.status !== "ACCEPTED" && (
+              <Button variant="ghost" size="sm" onClick={() => setSigning(o)}>
+                <FileSignature className="mr-1 h-3.5 w-3.5" /> E-sign
               </Button>
             )}
             {o.status !== "ACCEPTED" && (
@@ -307,6 +317,15 @@ export function OffersTab() {
         onOpenChange={(o) => !o && setRegenerating(null)}
         loading={regenerate.isPending}
         onSubmit={(form) => regenerating && regenerate.mutate({ id: regenerating.id, form })}
+      />
+
+      <SignatureDialog
+        open={Boolean(signing)}
+        onOpenChange={(o) => !o && setSigning(null)}
+        subjectType="OFFER"
+        subjectId={signing?.id ?? ""}
+        subjectTitle={signing ? `Offer · ${signing.candidateName ?? signing.candidateEmail ?? signing.id}` : "Offer"}
+        canManage
       />
 
       <ConfirmDialog

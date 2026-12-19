@@ -28,6 +28,110 @@ export interface DocumentAccessLogDTO {
   createdAt: string;
   /** Actor email stamped at write time (V41); null on legacy rows. */
   actorEmail?: string | null;
+  /** Version downloaded (V66); null for the document row or legacy rows. */
+  documentVersionId?: string | null;
+}
+
+/** One immutable upload of a logical document (issue #116). */
+export interface DocumentVersionDTO {
+  id: string;
+  documentId: string;
+  versionNumber: number;
+  name: string;
+  sizeBytes: number | null;
+  mimeType: string;
+  uploadedBy: string;
+  note: string | null;
+  createdAt: string;
+  /** The version the register currently points at. */
+  current: boolean;
+}
+
+/** Category taxonomy entry (retention is informational until the retention job lands). */
+export interface DocumentCategoryDTO {
+  value: string;
+  label: string;
+  retentionMonths: number;
+  requiresExpiry: boolean;
+  description: string;
+}
+
+export type ExpiryBucket = "EXPIRED" | "DUE_7" | "DUE_30" | "DUE_60";
+
+export interface DocumentExpiryRowDTO {
+  document: DocumentDTO;
+  daysUntilExpiry: number;
+  bucket: ExpiryBucket;
+}
+
+export interface DocumentExpirySummaryDTO {
+  expired: number;
+  dueIn7Days: number;
+  dueIn30Days: number;
+  dueIn60Days: number;
+  rows: DocumentExpiryRowDTO[];
+}
+
+export interface DocumentExpiryReminderResult {
+  notified: number;
+  skipped: number;
+  skippedDocumentIds: string[];
+}
+
+export interface DocumentAccessTrailRowDTO {
+  id: string;
+  documentId: string;
+  documentName: string | null;
+  documentVersionId: string | null;
+  userId: string;
+  actorEmail: string | null;
+  action: string;
+  ip: string | null;
+  createdAt: string;
+}
+
+export interface DocumentAccessTrailPageResponse {
+  rows: DocumentAccessTrailRowDTO[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface DocumentSignatureSignerDTO {
+  id: string;
+  signerName: string;
+  signerEmail: string;
+  signerOrder: number;
+  status: string; // PENDING | SIGNED | DECLINED
+  signedAt: string | null;
+}
+
+export interface DocumentSignatureRequestDTO {
+  id: string;
+  subjectType: string; // DOCUMENT | LETTER_REQUEST | OFFER
+  subjectId: string;
+  documentId: string | null;
+  letterRequestId: string | null;
+  offerId: string | null;
+  provider: string;
+  envelopeId: string;
+  status: string; // SENT | SIGNED | DECLINED | VOIDED
+  subject: string;
+  message: string | null;
+  createdBy: string | null;
+  sentAt: string | null;
+  completedAt: string | null;
+  signedDocumentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  signers: DocumentSignatureSignerDTO[];
+}
+
+/** ESS vault (GET /documents/mine): what the employee owns or signed. */
+export interface EmployeeDocumentVaultDTO {
+  documents: DocumentDTO[];
+  letters: LetterRequestDTO[];
+  signatureRequests: DocumentSignatureRequestDTO[];
 }
 
 export interface LetterTemplateDTO {
@@ -58,4 +162,8 @@ export interface LetterRequestDTO {
   serialNumber: string | null;
   issuedAt: string | null;
   createdAt: string;
+  /** E-sign envelope (issue #116), null until a letter is sent for signature. */
+  signatureStatus?: string | null;
+  signatureRequestId?: string | null;
+  signatureEnvelopeId?: string | null;
 }

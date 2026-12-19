@@ -125,7 +125,7 @@ unless marked *(platform)*.
 | `auth` | `TenantUser`→`tenant_user`, `TenantRole`→`tenant_role`, `Session`→`session`, `PlatformUser`→`platform_user` *(platform)* | 4 |
 | `billing` | `Plan`→`plans` *(platform)*, `Subscription`→`subscriptions`, `SubscriptionSnapshot`→`subscription_snapshots`, `Payment`→`payments` | 4 |
 | `communications` | `Announcement`→`announcements`, `AnnouncementAck`→`announcement_acks`, `Poll`→`polls`, `PollOption`→`poll_options`, `PollVote`→`poll_votes`, `HelpdeskTicket`→`tickets` | 6 |
-| `documents` | `Document`→`document_file`, `DocumentAccessLog`→`document_access_log`, `LetterTemplate`→`letter_template`, `LetterRequest`→`letter_request` | 4 |
+| `documents` | `Document`→`document_file`, `DocumentAccessLog`→`document_access_log`, `LetterTemplate`→`letter_template`, `LetterRequest`→`letter_request`, `DocumentVersion`→`document_version`, `DocumentSignatureRequest`→`document_signature_request`, `DocumentSignatureSigner`→`document_signature_signer` | 7 |
 | `employees` | `Employee`→`employee`, `Department`→`department`, `Designation`→`designation`, `Team`→`team`, `OfficeLocation`→`office_location`, `EmployeeEvent`→`employee_event` | 6 |
 | `expenses` | `ExpenseClaim`→`expense_claim` | 1 |
 | `leave` | `LeaveType`→`leave_type`, `LeaveRequest`→`leave_request`, `LeaveRequestSegment`→`leave_request_segment`, `LeaveBalance`→`leave_balance`, `LeaveLedgerEntry`→`leave_ledger_entry` | 5 |
