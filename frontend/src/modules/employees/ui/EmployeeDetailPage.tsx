@@ -122,7 +122,9 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
                 {employee.employmentStatus === "EXITED" && (
                   <Button variant="outline" onClick={() => setRehireOpen(true)}>Rehire</Button>
                 )}
-                <Button variant="outline" onClick={() => setResetOpen(true)}>Reset password</Button>
+                {employee.hasLogin && (
+                  <Button variant="outline" onClick={() => setResetOpen(true)}>Reset password</Button>
+                )}
                 <StatusMenu
                   employmentStatus={employee.employmentStatus}
                   onAction={setStatusAction}
@@ -165,7 +167,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
               {manager ? (
                 <>
                   Reports to{" "}
-                  <button onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-foreground hover:text-primary hover:underline">
+                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-foreground hover:text-primary hover:underline">
                     {manager.name}
                   </button>{" "}
                   ·{" "}

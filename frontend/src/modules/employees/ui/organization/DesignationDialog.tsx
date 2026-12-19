@@ -54,8 +54,8 @@ export function DesignationDialog({
     mutation.mutate({
       title: title.trim(),
       level: level.trim() || null,
-      departmentId: departmentId === NONE ? null : departmentId,
-      // Backend patch: "" clears the grade link (null = no change).
+      // Backend patch: "" clears the link server-side (null = no change).
+      departmentId: departmentId === NONE ? (initial ? "" : null) : departmentId,
       gradeId: gradeId === NONE ? (initial ? "" : null) : gradeId,
     });
   }

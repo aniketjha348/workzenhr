@@ -28,9 +28,28 @@ import { statusLabel, todayStr } from "@/shared/utils/format";
  */
 export function TeamPulseSection({ enabled = true }: { enabled?: boolean }) {
   const teamQ = useEssTeam({ enabled });
+  if (!enabled || teamQ.isLoading) {
+    return null;
+  }
+  if (teamQ.isError) {
+    return (
+      <section aria-labelledby="ess-team-title" className="space-y-2">
+        <h2 id="ess-team-title" className="text-sm font-semibold">Your team</h2>
+        <Card className="shadow-xs">
+          <CardContent className="p-4">
+            <InlineErrorMessage
+              message={teamQ.error instanceof Error ? teamQ.error.message : "Could not load your team pulse."}
+              error={teamQ.error}
+              onRetry={() => void teamQ.refetch()}
+            />
+          </CardContent>
+        </Card>
+      </section>
+    );
+  }
   const team = teamQ.data;
   const members = team?.members ?? [];
-  if (!enabled || teamQ.isLoading || teamQ.isError || !team || members.length === 0) {
+  if (!team || members.length === 0) {
     return null;
   }
   const onLeaveToday = members.filter((member) => member.onLeaveTypeName);

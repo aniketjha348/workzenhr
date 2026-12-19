@@ -68,7 +68,8 @@ export function DepartmentDialog({
       name: name.trim(),
       description: description.trim() || null,
       location: location.trim() || null,
-      headEmployeeId: headEmployeeId === NONE ? null : headEmployeeId,
+      // Backend patch: null = no change, "" clears the field server-side.
+      headEmployeeId: headEmployeeId === NONE ? (initial ? "" : null) : headEmployeeId,
       // Backend patch: null = no change, "" moves the department to the root.
       parentId: parentId === NONE ? (initial ? "" : null) : parentId,
     });

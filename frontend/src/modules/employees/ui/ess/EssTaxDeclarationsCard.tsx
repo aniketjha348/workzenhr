@@ -42,7 +42,7 @@ export function TaxDeclarationsCard({ employeeId, enabled = true }: { employeeId
   const [amount, setAmount] = useState("");
 
   const profileQ = useEssTaxDeclarations(financialYear, { enabled });
-  const proofsQ = useEssTaxProofs(financialYear, { enabled });
+  const proofsQ = useEssTaxProofs(financialYear, { enabled: enabled && Boolean(employeeId) });
   const submitMutation = useSubmitEssTaxDeclarations();
   const addProofMutation = useAddEssTaxProof({
     onSuccess: () => {

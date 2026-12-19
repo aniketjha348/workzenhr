@@ -56,8 +56,9 @@ export function TeamDialog({
     mutation.mutate({
       name: name.trim(),
       description: description.trim() || null,
-      departmentId: departmentId === NONE ? null : departmentId,
-      leadEmployeeId: leadEmployeeId === NONE ? null : leadEmployeeId,
+      // Backend patch: "" clears the link server-side (null = no change).
+      departmentId: departmentId === NONE ? (initial ? "" : null) : departmentId,
+      leadEmployeeId: leadEmployeeId === NONE ? (initial ? "" : null) : leadEmployeeId,
     });
   }
 
