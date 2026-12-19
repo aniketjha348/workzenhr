@@ -69,7 +69,7 @@ export function EmployeeLifecycleStrip({ employee }: { employee: EmployeeDTO }) 
                 aria-current={state === "current" ? "step" : undefined}
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
-                  state === "done" && "border-emerald-600/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400",
+                  state === "done" && "border-success/25 bg-success-subtle text-success",
                   state === "current" && "border-primary/40 bg-primary/10 font-medium text-primary",
                   state === "upcoming" && "text-muted-foreground"
                 )}

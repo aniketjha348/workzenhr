@@ -57,12 +57,16 @@ function shiftTone(shiftId: string | null): string {
   if (!shiftId) return "";
   let hash = 0;
   for (let i = 0; i < shiftId.length; i += 1) hash = (hash * 31 + shiftId.charCodeAt(i)) % 5;
+  // Categorical chips resolve to the semantic tone ladder (like STATUS_TONES)
+  // so they follow dark mode + tenant brand without per-hue dark: twins. The
+  // 5th slot re-uses danger (rose): colour is a redundant cue here — the
+  // shift name is always rendered beside the chip.
   return [
     "border-info/30 bg-info-subtle text-info",
     "border-success/30 bg-success-subtle text-success",
     "border-warning/30 bg-warning-subtle text-warning",
-    "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400",
-    "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+    "border-danger/25 bg-danger-subtle text-danger",
+    "border-neutral/25 bg-neutral-subtle text-muted-foreground",
   ][hash];
 }
 
@@ -194,7 +198,7 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
               }}
               title={`Drag onto a cell: ${shift.name} ${shift.startTime}–${shift.endTime}`}
               className={cn(
-                "inline-flex cursor-grab items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium active:cursor-grabbing",
+                "inline-flex cursor-grab items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium active:cursor-grabbing",
                 shiftTone(shift.id)
               )}
             >
@@ -248,7 +252,7 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
                         {dayNumber(day.date)}
                       </span>
                       {day.holidayName && (
-                        <span className="mt-0.5 max-w-20 truncate text-[10px] font-normal text-warning" title={day.holidayName}>
+                        <span className="mt-0.5 max-w-20 truncate text-2xs font-normal text-warning" title={day.holidayName}>
                           {day.holidayName}
                         </span>
                       )}
@@ -269,7 +273,7 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
                       />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{employee.name}</span>
-                        <span className="block truncate text-[11px] text-muted-foreground">
+                        <span className="block truncate text-2xs text-muted-foreground">
                           {employee.employeeCode}
                           {employee.departmentName ? ` · ${employee.departmentName}` : ""}
                         </span>
@@ -312,9 +316,9 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
                             cell.state === "UNASSIGNED" && "border-dashed text-muted-foreground"
                           )}
                         >
-                          <span className="truncate text-[11px] font-medium leading-tight">{label.primary}</span>
+                          <span className="truncate text-2xs font-medium leading-tight">{label.primary}</span>
                           {label.secondary && (
-                            <span className="truncate text-[10px] leading-tight opacity-80">{label.secondary}</span>
+                            <span className="truncate text-2xs leading-tight opacity-80">{label.secondary}</span>
                           )}
                           {canRemove && (
                             <button

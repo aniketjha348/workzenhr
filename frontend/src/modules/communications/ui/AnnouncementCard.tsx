@@ -357,7 +357,7 @@ export function AnnouncementCard({ announcement: a, canManage }: { announcement:
                           <p className="text-xs font-medium">
                             {comment.authorEmail}
                             <span className="ml-1.5 font-normal text-muted-foreground">{timeAgo(comment.createdAt)}</span>
-                            {comment.hidden && <Badge variant="outline" className="ml-1.5 text-[10px]">Hidden</Badge>}
+                            {comment.hidden && <Badge variant="outline" className="ml-1.5 text-2xs">Hidden</Badge>}
                           </p>
                           <p className="whitespace-pre-line text-sm">{comment.body}</p>
                         </div>

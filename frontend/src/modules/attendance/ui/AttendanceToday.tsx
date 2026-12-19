@@ -239,7 +239,7 @@ export function TodayTab() {
                   <UserAvatar name={r.employeeName} className="h-6 w-6" />
                   <span className="text-sm font-medium">{r.employeeName}</span>
                   <span className="text-xs text-muted-foreground">{r.employeeCode}</span>
-                  <span className="rounded-full border border-warning/40 bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">
+                  <span className="rounded-full border border-warning/40 bg-warning-subtle px-2 py-0.5 text-2xs font-medium text-warning">
                     {exception.label}
                   </span>
                   <span className="text-xs tabular-nums text-muted-foreground">
