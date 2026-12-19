@@ -18,12 +18,13 @@
 // skipped. Negative-net rows are shown separately: the bank advice never pays
 // them, and their consent is captured at approval.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr, todayStr } from "@/shared/utils/format";
 import { FormDialog } from "@/components/shared/FormDialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -40,6 +41,7 @@ interface RunPayslipsPage {
 }
 
 const PAYMENT_PAYSLIPS_PAGE_SIZE = 100;
+const EMPTY_PAYSLIPS: PayslipDTO[] = [];
 
 function flattenPaymentPayslips(pages: RunPayslipsPage[] | undefined): PayslipDTO[] {
   if (!pages) return [];
@@ -104,11 +106,17 @@ export function RecordPaymentDialog({
     },
     enabled: open,
   });
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, isError: payslipsError, fetchNextPage } = allPayslipsQ;
+  useEffect(() => {
+    if (open && hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !payslipsError) {
+      void fetchNextPage();
+    }
+  }, [open, hasNextPage, isFetchingNextPage, isFetchNextPageError, payslipsError, fetchNextPage]);
   const flattened = useMemo(() => flattenPaymentPayslips(allPayslipsQ.data?.pages), [allPayslipsQ.data]);
-  const loadedAll = !!allPayslipsQ.data && !allPayslipsQ.hasNextPage && !allPayslipsQ.isFetchingNextPage;
+  const loadedAll = !!allPayslipsQ.data && !hasNextPage && !isFetchingNextPage;
   // While the full run is still loading (or failed) never fall back to a
   // partial page: the merged page data is the only trustworthy population.
-  const fullPayslips = allPayslipsQ.data ? flattened : payslips;
+  const fullPayslips = loadedAll ? flattened : EMPTY_PAYSLIPS;
   const payable = useMemo(
     () => fullPayslips.filter((p) => p.net != null && Number(p.net) > 0),
     [fullPayslips]
@@ -217,7 +225,7 @@ export function RecordPaymentDialog({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Payable payslips ({payable.length})
+            Payable payslips ({loadedAll ? payable.length : "…"})
           </p>
           <p className="text-xs text-muted-foreground">
             {heldRows.length === 0 && failedRows.length === 0
@@ -233,10 +241,18 @@ export function RecordPaymentDialog({
           <p className="rounded-lg border p-3 text-sm text-muted-foreground">
             Loading every payslip in this run ({flattened.length} loaded so far)…
           </p>
-        ) : allPayslipsQ.isError ? (
-          <p className="rounded-lg border border-danger/30 p-3 text-sm text-danger dark:text-danger">
-            Could not load every payslip in this run. Close the dialog and retry before recording payment.
-          </p>
+        ) : allPayslipsQ.isError || isFetchNextPageError ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 p-3 text-sm text-danger">
+            <span>Could not load every payslip in this run. Retry before recording payment.</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void (isFetchNextPageError ? fetchNextPage() : allPayslipsQ.refetch())}
+            >
+              Retry
+            </Button>
+          </div>
         ) : payable.length === 0 ? (
           <p className="rounded-lg border p-3 text-sm text-muted-foreground">
             This run has no payable payslips (zero or negative net). Nothing to record.

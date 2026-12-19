@@ -113,6 +113,7 @@ export function FbpPlanDialog({
       maxWidth="2xl"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}
@@ -320,6 +321,7 @@ export function FbpAllocationDialog({
     !amountMissing &&
     Number.isFinite(amount) &&
     amount >= 0 &&
+    !warning &&
     form.financialYear.trim().length > 0;
 
   return (
@@ -335,6 +337,7 @@ export function FbpAllocationDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}
@@ -344,6 +347,7 @@ export function FbpAllocationDialog({
           <Label id="fbp-alloc-employee-label">Employee</Label>
           <Select
             value={form.employeeId}
+            disabled={!!initial}
             onValueChange={(v) => setForm({ ...form, employeeId: v })}
           >
             <SelectTrigger id="fbp-alloc-employee" aria-labelledby="fbp-alloc-employee-label" className="w-full">
@@ -362,6 +366,7 @@ export function FbpAllocationDialog({
           <Label id="fbp-alloc-component-label">Head (component)</Label>
           <Select
             value={form.componentId}
+            disabled={!!initial}
             onValueChange={(v) => setForm({ ...form, componentId: v })}
           >
             <SelectTrigger id="fbp-alloc-component" aria-labelledby="fbp-alloc-component-label" className="w-full">

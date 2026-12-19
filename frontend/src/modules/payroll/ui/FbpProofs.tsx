@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  ESS_FBP_PROOFS_QUERY_KEY,
   FBP_PROOFS_LIVE, FBP_PROOF_APPROVE_PATH, FBP_PROOF_LIST_PATH, FBP_PROOF_REJECT_PATH,
   FBP_PROOFS_QUERY_KEY, FbpProofStatusBadge, normalizeFbpProofList, normalizeProofStatus,
   proofStatusLabel,
@@ -104,6 +105,7 @@ export function useFbpProofQueue(filters: FbpProofQueueFilters = {}) {
       toast.success(vars.decision === "APPROVE" ? "Proof approved." : "Proof rejected.");
       void qc.invalidateQueries({ queryKey: FBP_PROOFS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["ess", "fbp-allocations"] });
+      void qc.invalidateQueries({ queryKey: ESS_FBP_PROOFS_QUERY_KEY });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -113,7 +115,8 @@ export function useFbpProofQueue(filters: FbpProofQueueFilters = {}) {
     isLoading: proofsQ.isLoading,
     isError: proofsQ.isError,
     refetch: () => void proofsQ.refetch(),
-    review: (input: FbpProofReviewInput) => reviewMutation.mutate(input),
+    review: (input: FbpProofReviewInput, onSuccess?: () => void) =>
+      reviewMutation.mutate(input, { onSuccess }),
     reviewing: reviewMutation.isPending,
   };
 }
@@ -144,7 +147,7 @@ export function FbpProofReviewSection({
   onRetry: () => void;
   canProcess: boolean;
   submitting: boolean;
-  onReview: (input: FbpProofReviewInput) => void;
+  onReview: (input: FbpProofReviewInput, onSuccess?: () => void) => void;
   /** Resolves employeeId -> display label (the landed DTO carries no
    *  employee name; FbpTab supplies its options map). */
   employeeLabel?: (employeeId: string) => string | undefined;
@@ -255,10 +258,16 @@ export function FbpProofReviewSection({
           if (!open) setReviewing(null);
         }}
         onApprove={(proof, approvedAmount, note) =>
-          onReview({ proofId: proof.id, decision: "APPROVE", approvedAmount, note })
+          onReview(
+            { proofId: proof.id, decision: "APPROVE", approvedAmount, note },
+            () => setReviewing(null),
+          )
         }
         onReject={(proof, note) =>
-          onReview({ proofId: proof.id, decision: "REJECT", approvedAmount: null, note })
+          onReview(
+            { proofId: proof.id, decision: "REJECT", approvedAmount: null, note },
+            () => setReviewing(null),
+          )
         }
       />
     </div>
@@ -303,7 +312,7 @@ function FbpProofReviewDialog({
 
   const approved = Number(approvedRaw);
   const approvedEntered = approvedRaw.trim() !== "";
-  const approvedValid = approvedEntered && Number.isFinite(approved) && approved >= 0;
+  const approvedValid = approvedEntered && Number.isFinite(approved) && approved > 0;
   const claimed = proof?.claimedAmount ?? null;
   const allocated = proof?.allocatedMonthly ?? null;
   // V28 pins approved > 0 and <= claimed (DB CHECK + service 400), so
@@ -332,6 +341,7 @@ function FbpProofReviewDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={submitting}
+      footer={null}
       onSubmit={() => {
         if (proof && canProcess && approvedValid && !overClaimed) {
           onApprove(proof, approved, noteTrimmed || null);
@@ -345,7 +355,8 @@ function FbpProofReviewDialog({
               <Input
                 id="fbp-proof-approved"
                 type="number"
-                min={0}
+                min={0.01}
+                step="any"
                 value={approvedRaw}
                 onChange={(e) => setApprovedRaw(e.target.value)}
                 placeholder={proof.claimedAmount != null ? String(proof.claimedAmount) : "0"}

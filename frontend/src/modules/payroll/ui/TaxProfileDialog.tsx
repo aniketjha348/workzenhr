@@ -81,6 +81,7 @@ export function TaxProfileDialog({
       className="max-h-[90vh] overflow-y-auto"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => mutation.mutate()}
     >
 

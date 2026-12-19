@@ -349,8 +349,8 @@ export function PayslipFbpBreakup({ fbp }: { fbp: PayslipFbpSnapshot | null | un
 function PayslipDocument({
   payslip,
   tenantName,
-  brandColor = "#059669",
-  logoText = "M",
+  brandColor,
+  logoText = "W",
   arrears,
   fbpSnapshot,
 }: {
@@ -365,14 +365,14 @@ function PayslipDocument({
   // PayslipModal; null/absent (no fbp key) = no section.
   fbpSnapshot?: PayslipFbpSnapshot | null;
 }) {
-  const chipColor = brandOnLight(brandColor) ?? brandColor;
+  const chipColor = brandColor ? (brandOnLight(brandColor) ?? undefined) : undefined;
   return (
     <div className="print-root rounded-lg border bg-card p-6 text-sm">
       <div className="flex items-start justify-between border-b pb-4">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold text-white"
-            style={{ backgroundColor: chipColor }}
+            className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground"
+            style={chipColor ? { backgroundColor: chipColor } : undefined}
           >
             {logoText.slice(0, 2)}
           </div>
@@ -488,8 +488,8 @@ export function PayslipModal({
   if (!payslip) return null;
 
   const resolvedTenantName = tenantName ?? tenant?.name ?? "Workspace";
-  const brandColor = tenant?.brandColor ?? "#059669";
-  const logoText = tenant?.logoText || resolvedTenantName[0] || "M";
+  const brandColor = tenant?.brandColor ?? undefined;
+  const logoText = tenant?.logoText || resolvedTenantName[0] || "W";
 
   return (
     <>

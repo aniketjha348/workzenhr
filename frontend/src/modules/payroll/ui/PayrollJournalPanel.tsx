@@ -42,6 +42,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { GL_CONFIG_QUERY_KEY, loadGlConfig } from "./GlConfigTab";
 
 const EMPTY_LINES: PayrollJournalLineDTO[] = [];
 const journalLineRowKey = (l: PayrollJournalLineDTO) => l.id;
@@ -80,7 +81,14 @@ export function PayrollJournalPanel({
 }) {
   const qc = useQueryClient();
   const [employeeLevel, setEmployeeLevel] = useState(false);
-  const [timing, setTiming] = useState<PayrollJournalTiming>("CASH");
+  const glConfigQ = useQuery({
+    queryKey: GL_CONFIG_QUERY_KEY,
+    queryFn: loadGlConfig,
+    staleTime: 60_000,
+  });
+  const defaultTiming: PayrollJournalTiming = glConfigQ.data?.accrualDefault ? "ACCRUAL" : "CASH";
+  const [timingOverride, setTimingOverride] = useState<PayrollJournalTiming | null>(null);
+  const timing: PayrollJournalTiming = timingOverride ?? defaultTiming;
   const [regenConfirmOpen, setRegenConfirmOpen] = useState(false);
   const [reverseConfirmOpen, setReverseConfirmOpen] = useState(false);
   // The reversal journal returned by the reverse-accrual POST in this
@@ -294,7 +302,7 @@ export function PayrollJournalPanel({
             <span id="journal-timing-label" className="text-muted-foreground">Timing</span>
             <Select
               value={timing}
-              onValueChange={(v) => setTiming(v as PayrollJournalTiming)}
+              onValueChange={(v) => setTimingOverride(v as PayrollJournalTiming)}
               disabled={!eligible || !canProcess || generate.isPending}
             >
               <SelectTrigger id="journal-timing" aria-labelledby="journal-timing-label" className="h-9 w-52 bg-card">

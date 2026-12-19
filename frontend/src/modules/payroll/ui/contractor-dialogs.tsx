@@ -102,6 +102,7 @@ export function ContractorDialog({
       className="max-h-[90vh] overflow-y-auto"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}
@@ -433,6 +434,7 @@ export function PortalPasswordDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={save.isPending}
+      footer={null}
       onSubmit={() => {
         if (canSave) save.mutate();
       }}

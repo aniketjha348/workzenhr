@@ -308,6 +308,7 @@ function PayGroupDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}
