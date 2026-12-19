@@ -28,27 +28,36 @@ import org.springframework.transaction.annotation.Transactional;
  *       {@code about} (supplied on the context) are both non-blank.</li>
  * </ul>
  *
- * <p>The remaining five items need cross-module counts (departments,
- * employees, leave types, payroll rules, office locations). Those modules
- * must not be imported, so their {@code done} stays {@code null} (unknown —
- * never fabricated as true or false) with the TS key/label/hint preserved.
- * {@code total} is the item count (6, as in TS); {@code done} counts items
- * known to be done, so it is a lower bound until the count contracts land.
+ * <p>The remaining items need cross-module counts (departments, employees,
+ * leave types, payroll rules, office locations, shifts, holidays, salary
+ * structures). Those modules must not be imported, so without a wired
+ * {@link OnboardingCountsReader} their {@code done} stays {@code null}
+ * (unknown — never fabricated as true or false). {@code total} is the item
+ * count; {@code done} counts items known to be done, so it is a lower bound.
  */
 @Service
 public class OnboardingServiceImpl implements OnboardingService {
 
+    /**
+     * Ordered by the first-run path (issue #107): org units → shifts/holidays
+     * → leave types → import employees → salary structures, with the statutory
+     * rule check last. Keys are stable and shared with the frontend ROUTES map.
+     */
     private static final String[][] DEFERRED_ITEMS = {
         {"departments", "Create your first department",
             "Departments structure your org chart, reports and approvals."},
-        {"employees", "Add your team members",
-            "Import a CSV or add employees one by one."},
-        {"leaveTypes", "Configure leave types",
-            "Define leave policies such as Casual, Sick and Earned Leave."},
-        {"payrollRule", "Set up payroll rules",
-            "Statutory configuration (PF, ESI, PT, TDS) used by payroll runs."},
         {"locations", "Add an office location",
             "Locations power attendance and org profiles."},
+        {"shiftsAndHolidays", "Set your shift and holiday calendar",
+            "Attendance follows your default shift and holiday calendar."},
+        {"leaveTypes", "Configure leave types",
+            "Define leave policies such as Casual, Sick and Earned Leave."},
+        {"employees", "Add your team members",
+            "Import a CSV or add employees one by one."},
+        {"salaryStructures", "Set up a salary structure",
+            "Assign pay to an employee so payroll can produce their first payslip."},
+        {"payrollRule", "Set up payroll rules",
+            "Statutory configuration (PF, ESI, PT, TDS) used by payroll runs."},
     };
 
     /** Optional cross-module setup counts: turns the five checklist items into real done flags. */
@@ -113,6 +122,10 @@ public class OnboardingServiceImpl implements OnboardingService {
             case "leaveTypes" -> counts.leaveTypes() > 0;
             case "payrollRule" -> counts.payrollRules() > 0;
             case "locations" -> counts.officeLocations() > 0;
+            // A usable attendance calendar needs both a shift and holidays;
+            // provisioning seeds both, so a fresh tenant starts ticked.
+            case "shiftsAndHolidays" -> counts.shifts() > 0 && counts.holidays() > 0;
+            case "salaryStructures" -> counts.salaryStructures() > 0;
             default -> false;
         };
     }

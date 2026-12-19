@@ -61,12 +61,15 @@ import { useOverviewPolling } from "@/hooks/use-overview-polling";
 
 const ONBOARDING_DISMISS_KEY = "mhr-onboarding-dismissed";
 
-function readChecklistDismissed(): boolean {
+// Dismissal is per workspace + user: one owner hiding the checklist must not
+// hide it for the next tenant created in the same browser.
+function checklistDismissKey(tenantId?: string, userId?: string): string {
+  return `${ONBOARDING_DISMISS_KEY}:${tenantId ?? "unknown"}:${userId ?? "anonymous"}`;
+}
+
+function readChecklistDismissed(key: string): boolean {
   try {
-    return (
-      localStorage.getItem(ONBOARDING_DISMISS_KEY) === "1" ||
-      sessionStorage.getItem(ONBOARDING_DISMISS_KEY) === "1"
-    );
+    return localStorage.getItem(key) === "1" || sessionStorage.getItem(key) === "1";
   } catch {
     return false;
   }
@@ -277,7 +280,8 @@ export default function DashboardPage() {
   const canViewLeave = hasPerm(permissions, "leave:read_all");
   const canViewRecruitment = hasPerm(permissions, "recruitment:read");
 
-  const [checklistDismissed, setChecklistDismissed] = useState(readChecklistDismissed);
+  const dismissKey = checklistDismissKey(session?.tenant.id, session?.user.id);
+  const [checklistDismissed, setChecklistDismissed] = useState(() => readChecklistDismissed(dismissKey));
 
   // Overview query + visibility-gated polling now live in the hook (B2);
   // queryKey/fetcher/enabled gate identical to the former inline query.
@@ -297,13 +301,13 @@ export default function DashboardPage() {
   }, [refetchOnboarding]);
   const handleDismissChecklist = useCallback(() => {
     try {
-      localStorage.setItem(ONBOARDING_DISMISS_KEY, "1");
-      sessionStorage.setItem(ONBOARDING_DISMISS_KEY, "1");
+      localStorage.setItem(dismissKey, "1");
+      sessionStorage.setItem(dismissKey, "1");
     } catch {
       /* private mode */
     }
     setChecklistDismissed(true);
-  }, []);
+  }, [dismissKey]);
 
   if (!hasPerm(permissions, "employees:read")) {
     return (

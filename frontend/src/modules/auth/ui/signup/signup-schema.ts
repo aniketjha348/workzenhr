@@ -1,42 +1,20 @@
-// Signup wizard shared schema, constants, and types — moved verbatim from
-// `SignupPage.tsx` so the entry page and step components share one definition.
+// Signup wizard shared schema, constants, and types.
+//
+// Deferred-decision pattern (issue #107): signup asks only for what it needs
+// to provision a workspace (name, slug, owner account). Plan, industry and
+// company size are answered later, inside the product (Billing / Settings),
+// so nobody makes a buying decision before seeing the product work.
 import { z } from "zod";
 import { SLUG_REGEX } from "@/shared/constants/app-constants";
-import type { PlanDTO } from "@/modules/billing/types";
-import { PLAN_CATALOG_FALLBACK } from "@/modules/billing/calculators/plan-catalog-fallback";
 
-export const STEP_LABELS = ["Plan", "Workspace", "Your account", "Done"];
+export const STEP_LABELS = ["Workspace", "Your account", "Done"];
 
-export const INDUSTRIES = [
-  "Technology",
-  "Manufacturing",
-  "Retail",
-  "E-commerce",
-  "Financial Services",
-  "Healthcare",
-  "Education",
-  "Other",
-];
-
-export const COMPANY_SIZES = [
-  { value: "1-10", label: "1 – 10 employees" },
-  { value: "11-50", label: "11 – 50 employees" },
-  { value: "51-200", label: "51 – 200 employees" },
-  { value: "201-1000", label: "201 – 1,000 employees" },
-  { value: "1000+", label: "1,000+ employees" },
-];
-
-export type SignupPlan = Pick<PlanDTO, "key" | "name" | "priceMonthly" | "isPopular" | "features">;
-
-// Used while the live plan list loads (or if it is unreachable) — derived from
-// the canonical fallback catalog so it matches the seeded plans API rows.
-export const FALLBACK_PLANS: SignupPlan[] = PLAN_CATALOG_FALLBACK.map((plan) => ({
-  key: plan.key,
-  name: plan.name,
-  priceMonthly: plan.priceMonthly,
-  isPopular: plan.isPopular,
-  features: [...plan.features],
-}));
+/**
+ * Every self-serve signup starts on the free plan. Paid plans need a verified
+ * payment / sales walkthrough and cannot be provisioned from this form; the
+ * owner upgrades later under Billing. The backend still requires a plan key.
+ */
+export const SELF_SERVE_PLAN_KEY = "starter";
 
 export const signupSchema = z
   .object({
@@ -47,8 +25,6 @@ export const signupSchema = z
       .min(3, "Use at least 3 characters.")
       .max(30, "Keep it under 30 characters.")
       .regex(SLUG_REGEX, "Lowercase letters, numbers and hyphens — start and end with a letter or number."),
-    industry: z.string().optional(),
-    companySize: z.string().optional(),
     name: z.string().trim().min(2, "Enter your full name.").max(80, "Name is too long."),
     email: z.email("Enter a valid work email address."),
     password: z

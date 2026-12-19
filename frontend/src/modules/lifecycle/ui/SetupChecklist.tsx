@@ -15,13 +15,17 @@ export interface OnboardingItem {
   hint: string;
 }
 
+// Mirrors the backend item order (OnboardingServiceImpl DEFERRED_ITEMS):
+// org units → shift/holiday calendar → leave types → employees → structures.
 const ROUTES: Record<string, string> = {
-  profile: "/app/settings",
+  profile: "/app/settings?tab=organization",
   departments: "/app/organization?tab=departments",
-  employees: "/app/employees",
-  leaveTypes: "/app/leave",
-  payrollRule: "/app/payroll",
   locations: "/app/organization?tab=locations",
+  shiftsAndHolidays: "/app/attendance?tab=shifts",
+  leaveTypes: "/app/leave?tab=types",
+  employees: "/app/employees",
+  salaryStructures: "/app/payroll?tab=structures",
+  payrollRule: "/app/payroll?tab=rules",
 };
 
 export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; onDismiss: () => void }) {
