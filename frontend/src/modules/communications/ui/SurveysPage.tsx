@@ -98,6 +98,7 @@ function SurveysModule({ canManage }: { canManage: boolean }) {
         ) : surveys.length === 0 ? (
           <EmptyState
             icon={ClipboardList}
+            headingLevel={2}
             title="No surveys yet"
             description={
               canManage

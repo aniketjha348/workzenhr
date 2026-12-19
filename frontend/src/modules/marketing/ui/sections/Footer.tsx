@@ -68,7 +68,7 @@ export function Footer() {
               <Mail className="h-4 w-4" aria-hidden="true" />
               support@workzenhr.in
             </a>
-            <p className="mt-1.5 text-xs text-muted-foreground/80">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               For billing, onboarding and support.
             </p>
           </div>

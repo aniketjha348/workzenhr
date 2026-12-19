@@ -208,7 +208,8 @@ describe("DataTable slots and empty state (A3)", () => {
 
   test("empty rows keep the existing default empty state", () => {
     render(<DataTable columns={columns} rows={[]} rowKey={rowKey} />);
-    expect(screen.getByText("Nothing here yet")).not.toBeNull();
+    const heading = screen.getByRole("heading", { level: 2, name: "Nothing here yet" });
+    expect(heading.tagName).toBe("H2");
   });
 
   test("DataGrid alias renders the same enhanced DataTable", () => {

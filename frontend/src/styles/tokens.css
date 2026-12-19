@@ -76,10 +76,11 @@
   --warning: oklch(0.54 0.14 72); /* ~5.18:1 on white; ~4.70:1 on pale neutral */
   --warning-foreground: oklch(0.24 0.03 72);
   --warning-subtle: oklch(0.965 0.045 85);
-  --info: oklch(0.54 0.12 240);
+  --info: oklch(0.5 0.13 240);
   --info-foreground: oklch(0.985 0 0);
   --info-subtle: oklch(0.955 0.03 240);
-  --danger: oklch(0.577 0.245 27.325);
+  /* Deepened from the raw destructive red so text-danger clears AA on danger-subtle. */
+  --danger: oklch(0.52 0.22 27);
   --danger-foreground: oklch(0.985 0 0);
   --danger-subtle: oklch(0.955 0.03 27);
   --neutral: oklch(0.52 0.012 255);

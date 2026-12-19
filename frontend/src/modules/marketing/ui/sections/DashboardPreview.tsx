@@ -143,7 +143,7 @@ function AttendancePanel() {
         <div className="mt-5 rounded-lg border bg-muted/20 p-4">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-muted-foreground">Check-ins by time</p>
-            <p className="text-xs text-muted-foreground/80">8:00 — 11:00</p>
+            <p className="text-xs text-muted-foreground">8:00 — 11:00</p>
           </div>
           <div className="mt-3 flex h-24 items-end gap-2">
             {CHECKINS.map((checkin) => (
@@ -157,7 +157,7 @@ function AttendancePanel() {
                   )}
                   style={{ height: checkin.height }}
                 />
-                <p className="text-center text-3xs text-muted-foreground/80">{checkin.time}</p>
+                <p className="text-center text-3xs text-muted-foreground">{checkin.time}</p>
               </div>
             ))}
           </div>

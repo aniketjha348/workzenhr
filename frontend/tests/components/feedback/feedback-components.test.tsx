@@ -280,13 +280,13 @@ describe("InlineErrorMessage (A6 audit)", () => {
 describe("RestrictedState (A6 audit)", () => {
   test("explains the permission gap for the requested surface", () => {
     render(<RestrictedState what="payroll settings" />);
-    expect(screen.getByRole("heading", { name: "You do not have access" })).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "You do not have access" }).tagName).toBe("H2");
     expect(screen.getByText(/does not grant permission to payroll settings/i)).not.toBeNull();
   });
 
-  test("forwards headingLevel so restricted surfaces can sit under an h1/h2", () => {
-    render(<RestrictedState what="reports" headingLevel={2} />);
-    expect(screen.getByRole("heading", { level: 2, name: "You do not have access" }).tagName).toBe("H2");
+  test("forwards headingLevel when a restricted surface sits under a deeper heading", () => {
+    render(<RestrictedState what="reports" headingLevel={3} />);
+    expect(screen.getByRole("heading", { level: 3, name: "You do not have access" }).tagName).toBe("H3");
   });
 });
 

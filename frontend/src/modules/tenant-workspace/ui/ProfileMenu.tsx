@@ -31,11 +31,11 @@ export function ProfileMenu({
         <button
           type="button"
           className="flex h-9 items-center gap-2 rounded-md p-1 pr-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0"
-          aria-label="Account menu"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+          <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-foreground">
             {initials(name)}
           </span>
+          <span className="sr-only">Account menu</span>
           <span className="hidden min-w-0 flex-col leading-tight md:flex">
             <span className="max-w-36 truncate text-sm font-medium">{name}</span>
             <span className="max-w-36 truncate text-2xs text-muted-foreground">{role ? statusLabel(role) : "Member"}</span>

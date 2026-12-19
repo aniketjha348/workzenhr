@@ -7,7 +7,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/shared/middleware/client-api.client";
 import { inr } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
@@ -71,22 +70,39 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
         />
 
         <Reveal className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <Tabs value={cycle} onValueChange={(value) => setCycle(value as BillingCycle)}>
-            <TabsList className="h-10 rounded-full p-1">
-              <TabsTrigger value="monthly" className="rounded-full px-5">
-                Monthly
-              </TabsTrigger>
-              <TabsTrigger value="annual" className="rounded-full px-5">
-                Annual
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="inline-flex h-10 w-fit items-center justify-center rounded-full bg-muted p-1 text-muted-foreground"
+          >
+            {(
+              [
+                { value: "monthly", label: "Monthly" },
+                { value: "annual", label: "Annual" },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={cycle === option.value}
+                onClick={() => setCycle(option.value)}
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-full border border-transparent px-5 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  cycle === option.value
+                    ? "bg-background text-foreground shadow-xs dark:border-input dark:bg-input/30"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
           <span
             className={cn(
               "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium transition-opacity",
               cycle === "annual"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300"
-                : "border-border text-muted-foreground opacity-70"
+                : "border-border text-muted-foreground"
             )}
           >
             2 months free

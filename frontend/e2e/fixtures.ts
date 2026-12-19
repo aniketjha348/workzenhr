@@ -58,6 +58,8 @@ const FULL_HR_PERMISSIONS = [
   "helpdesk:manage",
   "polls:vote",
   "polls:manage",
+  "surveys:respond",
+  "surveys:manage",
   "reports:read",
   "approvals:manage",
   "settings:manage",
