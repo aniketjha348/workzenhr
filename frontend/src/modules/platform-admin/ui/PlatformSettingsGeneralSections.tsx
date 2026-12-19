@@ -30,9 +30,11 @@ export interface PlatformSettingsSectionProps {
   update: PlatformSettingsUpdate;
   pendingTab: string | undefined;
   onSave: PlatformSettingsSave;
+  /** False for non-Super-Admins: every control and save action is disabled. */
+  canEdit: boolean;
 }
 
-export function BrandingSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+export function BrandingSettingsSection({ settings, update, pendingTab, onSave, canEdit }: PlatformSettingsSectionProps) {
   return (
     <TabsContent value="branding" className="mt-4">
       <Card className="shadow-xs">
@@ -48,6 +50,7 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
                 value={settings.platformName}
                 onChange={(e) => update({ platformName: e.target.value })}
                 placeholder="WorkZen HR"
+                disabled={!canEdit}
               />
             </div>
             <div className="grid gap-1.5">
@@ -58,6 +61,7 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
                 value={settings.supportEmail}
                 onChange={(e) => update({ supportEmail: e.target.value })}
                 placeholder="support@workzenhr.in"
+                disabled={!canEdit}
               />
             </div>
           </div>
@@ -69,11 +73,13 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
               onChange={(e) => update({ baseDomain: e.target.value })}
               placeholder="workzenhr.in"
               className="font-mono"
+              disabled={!canEdit}
             />
             <p className="text-xs text-muted-foreground">Tenant workspaces are addressed as {"{slug}"}.{settings.baseDomain || "domain"}.</p>
           </div>
           <div className="flex justify-end border-t pt-4">
             <MutButton
+              disabled={!canEdit}
               loading={pendingTab === "branding"}
               onClick={() =>
                 onSave("branding", {
@@ -92,7 +98,7 @@ export function BrandingSettingsSection({ settings, update, pendingTab, onSave }
   );
 }
 
-export function EmailSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+export function EmailSettingsSection({ settings, update, pendingTab, onSave, canEdit }: PlatformSettingsSectionProps) {
   return (
     <TabsContent value="email" className="mt-4">
       <Card className="shadow-xs">
@@ -106,6 +112,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
               <Select
                 value={settings.email.driver}
                 onValueChange={(driver) => update({ email: { ...settings.email, driver: driver as "console" | "smtp" } })}
+                disabled={!canEdit}
               >
                 <SelectTrigger id="set-email-driver" aria-labelledby="set-email-driver-label" className="w-full">
                   <SelectValue />
@@ -129,6 +136,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
                 value={settings.email.from}
                 onChange={(e) => update({ email: { ...settings.email, from: e.target.value } })}
                 placeholder="no-reply@workzenhr.in"
+                disabled={!canEdit}
               />
             </div>
           </div>
@@ -142,6 +150,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
                   onChange={(e) => update({ email: { ...settings.email, host: e.target.value } })}
                   placeholder="smtp.workzenhr.in"
                   className="font-mono"
+                  disabled={!canEdit}
                 />
               </div>
               <div className="grid gap-1.5">
@@ -152,12 +161,14 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
                   value={settings.email.port ?? 587}
                   onChange={(e) => update({ email: { ...settings.email, port: Number(e.target.value) || 587 } })}
                   className="w-36"
+                  disabled={!canEdit}
                 />
               </div>
             </div>
           )}
           <div className="flex justify-end border-t pt-4">
             <MutButton
+              disabled={!canEdit}
               loading={pendingTab === "email"}
               onClick={() => onSave("email", { email: settings.email })}
             >
@@ -170,7 +181,7 @@ export function EmailSettingsSection({ settings, update, pendingTab, onSave }: P
   );
 }
 
-export function NotificationsSettingsSection({ settings, update, pendingTab, onSave }: PlatformSettingsSectionProps) {
+export function NotificationsSettingsSection({ settings, update, pendingTab, onSave, canEdit }: PlatformSettingsSectionProps) {
   return (
     <TabsContent value="notifications" className="mt-4">
       <Card className="shadow-xs">
@@ -194,11 +205,13 @@ export function NotificationsSettingsSection({ settings, update, pendingTab, onS
                 checked={settings.notifications[n.key]}
                 onCheckedChange={(checked) => update({ notifications: { ...settings.notifications, [n.key]: checked } })}
                 aria-label={n.label}
+                disabled={!canEdit}
               />
             </div>
           ))}
           <div className="flex justify-end border-t pt-4">
             <MutButton
+              disabled={!canEdit}
               loading={pendingTab === "notifications"}
               onClick={() => onSave("notifications", { notifications: settings.notifications })}
             >

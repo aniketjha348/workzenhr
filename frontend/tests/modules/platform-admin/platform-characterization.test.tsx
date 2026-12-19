@@ -13,6 +13,7 @@ import {
   ModulesSettingsSection,
   RetentionSettingsSection,
 } from "@/modules/platform-admin/ui/PlatformSettingsAdvancedSections";
+import { BrandingSettingsSection } from "@/modules/platform-admin/ui/PlatformSettingsGeneralSections";
 import type { PlatformSettingsShape } from "@/modules/platform-admin/ui/PlatformSettingsGeneralSections";
 import MonitoringPage from "@/modules/platform-admin/ui/MonitoringPage";
 import TenantsPage from "@/modules/platform-admin/ui/TenantsPage";
@@ -248,7 +249,7 @@ describe("P4+P5 — platform settings confirms (maintenance / modules-off / rete
     const onSave = (tab: string, s: Record<string, unknown>) => saved.push([tab, s]);
     render(
       <Tabs value="maintenance">
-        <MaintenanceSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} />
+        <MaintenanceSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} canEdit />
       </Tabs>,
       { wrapper: makeWrapper() },
     );
@@ -270,6 +271,7 @@ describe("P4+P5 — platform settings confirms (maintenance / modules-off / rete
           update={() => {}}
           pendingTab={undefined}
           onSave={onSave}
+          canEdit
         />
       </Tabs>,
       { wrapper: makeWrapper() },
@@ -289,6 +291,7 @@ describe("P4+P5 — platform settings confirms (maintenance / modules-off / rete
           update={() => {}}
           pendingTab={undefined}
           onSave={onSave}
+          canEdit
         />
       </Tabs>,
       { wrapper: makeWrapper() },
@@ -302,7 +305,7 @@ describe("P4+P5 — platform settings confirms (maintenance / modules-off / rete
 
     render(
       <Tabs value="modules">
-        <ModulesSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} />
+        <ModulesSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} canEdit />
       </Tabs>,
       { wrapper: makeWrapper() },
     );
@@ -320,6 +323,7 @@ describe("P4+P5 — platform settings confirms (maintenance / modules-off / rete
           update={() => {}}
           pendingTab={undefined}
           onSave={onSave}
+          canEdit
         />
       </Tabs>,
       { wrapper: makeWrapper() },
@@ -333,12 +337,58 @@ describe("P4+P5 — platform settings confirms (maintenance / modules-off / rete
 
     render(
       <Tabs value="retention">
-        <RetentionSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} />
+        <RetentionSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} canEdit />
       </Tabs>,
       { wrapper: makeWrapper() },
     );
     fireEvent.click(await screen.findByRole("button", { name: "Save retention policy" }));
     expect(saved.length).toBe(2);
+  });
+});
+
+describe("P1b — settings sections consume canEdit (read-only gate is real, not banner-only)", () => {
+  test("canEdit=false: maintenance switch, message and save are disabled", async () => {
+    const saved: unknown[][] = [];
+    const onSave = (tab: string, s: Record<string, unknown>) => saved.push([tab, s]);
+    render(
+      <Tabs value="maintenance">
+        <MaintenanceSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} canEdit={false} />
+      </Tabs>,
+      { wrapper: makeWrapper() },
+    );
+    const toggle = await screen.findByRole("switch", { name: "Enable maintenance mode" });
+    expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    const message = document.getElementById("set-maintenance-message") as HTMLTextAreaElement;
+    expect(message.disabled).toBe(true);
+    const save = await screen.findByRole("button", { name: "Enable & save" });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(saved.length).toBe(0);
+  });
+
+  test("canEdit=false: module switches + save disabled; branding inputs disabled", async () => {
+    const onSave = () => {};
+    const first = render(
+      <Tabs value="modules">
+        <ModulesSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} canEdit={false} />
+      </Tabs>,
+      { wrapper: makeWrapper() },
+    );
+    const attendance = await screen.findByRole("switch", { name: "Attendance" });
+    expect((attendance as HTMLButtonElement).disabled).toBe(true);
+    const saveModules = await screen.findByRole("button", { name: "Save modules" });
+    expect((saveModules as HTMLButtonElement).disabled).toBe(true);
+    first.unmount();
+
+    render(
+      <Tabs value="branding">
+        <BrandingSettingsSection settings={settingsShape()} update={() => {}} pendingTab={undefined} onSave={onSave} canEdit={false} />
+      </Tabs>,
+      { wrapper: makeWrapper() },
+    );
+    const name = await screen.findByLabelText("Platform name");
+    expect((name as HTMLInputElement).disabled).toBe(true);
+    const saveBranding = await screen.findByRole("button", { name: "Save branding" });
+    expect((saveBranding as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
