@@ -72,6 +72,7 @@ export default function LoginPage() {
   const [emailOtpCode, setEmailOtpCode] = useState("");
   const [emailOtpRequired, setEmailOtpRequired] = useState(false);
   const totpInputRef = useRef<HTMLInputElement>(null);
+  const emailOtpInputRef = useRef<HTMLInputElement>(null);
   const [focusTick, setFocusTick] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   // Start in "checking" when a workspace host is present: the effect below must
@@ -88,14 +89,15 @@ export default function LoginPage() {
     },
   });
 
-  // Move focus into the code field after the MFA step paints: focus would
-  // otherwise remain on the submit button with no visible next action for
-  // keyboard and screen-reader users.
+  // Move focus into the code field after the MFA / email-OTP step paints:
+  // focus would otherwise remain on the submit button with no visible next
+  // action for keyboard and screen-reader users.
   useEffect(() => {
-    if (!mfaRequired) return;
-    const frame = requestAnimationFrame(() => totpInputRef.current?.focus());
+    if (!mfaRequired && !emailOtpRequired) return;
+    const target = mfaRequired ? totpInputRef.current : emailOtpInputRef.current;
+    const frame = requestAnimationFrame(() => target?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [mfaRequired, focusTick]);
+  }, [mfaRequired, emailOtpRequired, focusTick]);
 
   // Workspace branding for the locked host (name/logo/brand).
   useEffect(() => {
@@ -189,31 +191,36 @@ export default function LoginPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
               {/* Workspace identity comes from the subdomain — read-only. */}
-              <div className="flex items-center gap-2.5 rounded-md border bg-muted/30 px-3 py-2.5">
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold text-white"
-                  style={{
-                    // brandOnLight darkens pale brand colours so the white
-                    // chip text stays readable (FE-N06).
-                    backgroundColor:
+              {hostSlug && (
+                <div className="flex items-center gap-2.5 rounded-md border bg-muted/30 px-3 py-2.5">
+                  <span
+                    className={
                       resolution.state === "found"
-                        ? (brandOnLight(resolution.info.brandColor) ?? resolution.info.brandColor)
-                        : "#059669",
-                  }}
-                >
-                  {resolution.state === "found"
-                    ? resolution.info.logoText || initials(resolution.info.name)
-                    : hostSlug.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {resolution.state === "found" ? resolution.info.name : hostSlug}
+                        ? "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold text-white"
+                        : "flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
+                    }
+                    style={
+                      // brandOnLight darkens pale brand colours so the white
+                      // chip text stays readable (FE-N06).
+                      resolution.state === "found"
+                        ? { backgroundColor: brandOnLight(resolution.info.brandColor) ?? resolution.info.brandColor }
+                        : undefined
+                    }
+                  >
+                    {resolution.state === "found"
+                      ? resolution.info.logoText || initials(resolution.info.name)
+                      : hostSlug.slice(0, 2).toUpperCase()}
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {hostSlug}.{BASE_DOMAIN}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {resolution.state === "found" ? resolution.info.name : hostSlug}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {hostSlug}.{BASE_DOMAIN}
+                    </span>
                   </span>
-                </span>
-              </div>
+                </div>
+              )}
 
               <FormField
                 control={form.control}
@@ -309,6 +316,7 @@ export default function LoginPage() {
                   <Label htmlFor="login-email-otp">Email sign-in code</Label>
                   <Input
                     id="login-email-otp"
+                    ref={emailOtpInputRef}
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"

@@ -17,6 +17,8 @@ import { MutButton } from "@/components/shared/MutButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 import { TenantDetailTabs, periodLabel } from "./TenantDetailTabs";
 import { TenantDetailDialogs } from "./TenantDetailDialogs";
@@ -45,6 +47,12 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
     queryFn: () => api.get<TenantDetailPayload>(`/api/v1/platform/tenants/${tenantId}`),
   });
   const baseDomain = useTenantBaseDomain();
+  // Role gates mirror the backend PlatformTenantController/PaymentController
+  // requirements (OPERATIONS: lifecycle suspend/activate + payment retry;
+  // SUPER_ADMIN: delete/restore) so SUPPORT never sees a dead 403 button.
+  const platformRole = usePlatformSession()?.user.role;
+  const canOperate = hasPlatformRank(platformRole, "OPERATIONS");
+  const canSuperAdmin = hasPlatformRank(platformRole, "SUPER_ADMIN");
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["platform", "tenant", tenantId] });
@@ -92,7 +100,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
         key: "actions",
         header: "",
         render: (p) =>
-          p.status === "FAILED" ? (
+          p.status === "FAILED" && canOperate ? (
             <MutButton
               variant="outline"
               size="sm"
@@ -131,22 +139,22 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
 
   const actionButtons = tenant ? (
     <>
-      {tenant.status === "ACTIVE" && (
+      {tenant.status === "ACTIVE" && canOperate && (
         <Button variant="outline" onClick={() => setConfirmAction("suspend")}>
           <Ban className="mr-1.5 h-4 w-4" /> Suspend
         </Button>
       )}
-      {tenant.status === "SUSPENDED" && (
+      {tenant.status === "SUSPENDED" && canOperate && (
         <Button variant="outline" onClick={() => setConfirmAction("activate")}>
           <RotateCcw className="mr-1.5 h-4 w-4" /> Activate
         </Button>
       )}
-      {tenant.status === "DELETED" && (
+      {tenant.status === "DELETED" && canSuperAdmin && (
         <Button variant="outline" onClick={() => setConfirmAction("restore")}>
           <Undo2 className="mr-1.5 h-4 w-4" /> Restore
         </Button>
       )}
-      {tenant.status !== "DELETED" && (
+      {tenant.status !== "DELETED" && canSuperAdmin && (
         <Button variant="destructive" onClick={() => { setDeleteInput(""); setDeleteOpen(true); }}>
           <Trash2 className="mr-1.5 h-4 w-4" /> Delete
         </Button>

@@ -29,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SOURCE_OPTIONS } from "./recruitment-constants";
 import { InterviewForm } from "./InterviewForm";
 import { HireHandoffDialog } from "./HireHandoffDialog";
-import { OffersSection } from "./offer-trail";
+import { OffersSection, offersForCandidate } from "./offer-trail";
 // ---------- Candidate dialog ----------
 
 export function CandidateDialog({
@@ -384,7 +384,7 @@ export function CandidateDialog({
       <HireHandoffDialog
         candidate={candidate}
         job={job ?? null}
-        joiningDate={offers?.find((offer) => offer.joiningDate)?.joiningDate ?? ""}
+        joiningDate={offersForCandidate(offers, candidate.id).find((offer) => offer.joiningDate)?.joiningDate ?? ""}
         open={handoffOpen}
         onOpenChange={setHandoffOpen}
         onDone={() => {

@@ -23,6 +23,10 @@ const EMPTY = {
 };
 type FormState = typeof EMPTY;
 
+const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
+const TAN_RE = /^[A-Z]{4}\d{5}[A-Z]$/;
+const PIN_RE = /^\d{6}$/;
+
 function fromDTO(dto: StatutoryProfileDTO | null): FormState {
   if (!dto) return { ...EMPTY };
   return Object.fromEntries(
@@ -46,6 +50,14 @@ export function StatutoryProfileSection({
   }
 
   const set = (key: keyof FormState, value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  const panTrimmed = form.pan.trim();
+  const tanTrimmed = form.tan.trim();
+  const pinTrimmed = form.pincode.trim();
+  const panError = panTrimmed && !PAN_RE.test(panTrimmed) ? "Use 10-character PAN format (e.g. ABCDE1234F)." : undefined;
+  const tanError = tanTrimmed && !TAN_RE.test(tanTrimmed) ? "Use 10-character TAN format (e.g. ABCD12345E)." : undefined;
+  const pinError = pinTrimmed && !PIN_RE.test(pinTrimmed) ? "Use a 6-digit PIN code." : undefined;
+  const hasValidationError = Boolean(panError || tanError || pinError);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -77,8 +89,8 @@ export function StatutoryProfileSection({
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Legal name" id="sp-legal-name" value={form.legalName} onChange={(v) => set("legalName", v)} span />
-          <Field label="Employer PAN" id="sp-pan" value={form.pan} onChange={(v) => set("pan", v.toUpperCase())} placeholder="ABCDE1234F" maxLength={10} />
-          <Field label="TAN (deductor)" id="sp-tan" value={form.tan} onChange={(v) => set("tan", v.toUpperCase())} placeholder="ABCD12345E" maxLength={10} />
+          <Field label="Employer PAN" id="sp-pan" value={form.pan} onChange={(v) => set("pan", v.toUpperCase())} placeholder="ABCDE1234F" maxLength={10} error={panError} />
+          <Field label="TAN (deductor)" id="sp-tan" value={form.tan} onChange={(v) => set("tan", v.toUpperCase())} placeholder="ABCD12345E" maxLength={10} error={tanError} />
           <Field label="Deductor category" id="sp-cat" value={form.deductorCategory} onChange={(v) => set("deductorCategory", v)} placeholder="Company" />
         </div>
       </div>
@@ -91,7 +103,7 @@ export function StatutoryProfileSection({
           <Field label="Address" id="sp-addr" value={form.addressLine} onChange={(v) => set("addressLine", v)} span />
           <Field label="City" id="sp-city" value={form.city} onChange={(v) => set("city", v)} />
           <Field label="State" id="sp-state" value={form.state} onChange={(v) => set("state", v)} />
-          <Field label="PIN code" id="sp-pin" value={form.pincode} onChange={(v) => set("pincode", v)} maxLength={6} />
+          <Field label="PIN code" id="sp-pin" value={form.pincode} onChange={(v) => set("pincode", v)} maxLength={6} inputMode="numeric" error={pinError} />
           <Field label="Phone" id="sp-phone" value={form.phone} onChange={(v) => set("phone", v)} />
           <Field label="Email" id="sp-email" value={form.email} onChange={(v) => set("email", v)} type="email" />
         </div>
@@ -116,7 +128,7 @@ export function StatutoryProfileSection({
       </div>
 
       <div className="flex justify-end">
-        <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+        <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || hasValidationError}>
           {mutation.isPending ? "Saving…" : "Save statutory profile"}
         </Button>
       </div>
@@ -125,21 +137,32 @@ export function StatutoryProfileSection({
 }
 
 function Field({
-  label, id, value, onChange, span, ...rest
+  label, id, value, onChange, span, error, ...rest
 }: {
   label: string;
   id: string;
   value: string;
   onChange: (v: string) => void;
   span?: boolean;
+  error?: string;
   placeholder?: string;
   maxLength?: number;
   type?: string;
+  inputMode?: "numeric" | "text" | "email" | "tel";
 }) {
+  const errorId = `${id}-error`;
   return (
     <div className={`space-y-1.5 ${span ? "sm:col-span-2" : ""}`}>
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <Input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        {...rest}
+      />
+      {error && <p id={errorId} className="text-xs text-danger">{error}</p>}
     </div>
   );
 }

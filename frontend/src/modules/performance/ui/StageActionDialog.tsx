@@ -93,6 +93,7 @@ export function StageActionDialog({ cycleId, participant, action, onClose }: {
       description={meta.description}
       maxWidth="md"
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => { if (valid) mutation.mutate(); }}
     >
       <div className="space-y-3">

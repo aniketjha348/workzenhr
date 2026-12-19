@@ -83,12 +83,13 @@ export function shareRoleLabel(role: string): string {
 }
 
 /** Deep link that reopens the Saved tab focused on one report. */
-export function savedReportDeepLink(basePath: string, id: string): string {
+export function savedReportDeepLink(basePath: string, id: string, origin?: string): string {
   const [path, query = ""] = basePath.split("?");
   const search = new URLSearchParams(query);
   search.set("tab", "saved");
   search.set("saved", id);
-  return `${path}?${search.toString()}`;
+  const relative = `${path}?${search.toString()}`;
+  return origin ? `${origin.replace(/\/+$/, "")}${relative}` : relative;
 }
 
 /** Short human summary of a definition for saved-report cards. */

@@ -49,6 +49,7 @@ export function SubmitFeedbackDialog({ request, onClose }: {
       description={`Rate ${request.revieweeName ?? request.revieweeEmployeeId} as their ${(FEEDBACK_RELATION_LABELS[request.relation] ?? request.relation).toLowerCase()}. ${request.anonymous ? "Your response is anonymous." : "Your response is attributed."}`}
       maxWidth="md"
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => { if (valid) mutation.mutate(); }}
     >
       <div className="space-y-3">

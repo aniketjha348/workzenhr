@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, BarChart3, MessagesSquare, TrendingUp, UserRound } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
+import { useTenantSession } from "@/modules/auth/services/session-store.client";
 import type { CycleParticipantDTO, ReviewCycleDetailDTO } from "@/modules/performance/types";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -59,6 +60,8 @@ function rating(value: number | null, label: string) {
 
 export function CycleDetailDialog({ cycleId, onClose }: { cycleId: string; onClose: () => void }) {
   const qc = useQueryClient();
+  const session = useTenantSession();
+  const myEmployeeId = session?.user.employeeId ?? null;
   const detailQ = useQuery({
     queryKey: ["performance-cycle", cycleId],
     queryFn: () => api.get<ReviewCycleDetailDTO>(`/api/v1/tenant/performance/cycles/${cycleId}`),
@@ -186,7 +189,7 @@ export function CycleDetailDialog({ cycleId, onClose }: { cycleId: string; onClo
                         {participant.canAcknowledge && (
                           <Button size="sm" onClick={() => setAction({ participant, action: "acknowledge" })}>Acknowledge</Button>
                         )}
-                        {(canManage || participant.reviewerId) && (
+                        {(canManage || (!!myEmployeeId && participant.reviewerId === myEmployeeId)) && (
                           <Button size="sm" variant="ghost" onClick={() => setFeedbackFor(participant)}>
                             <MessagesSquare className="mr-1.5 h-4 w-4" /> 360 feedback
                           </Button>

@@ -76,6 +76,7 @@ export function AllocateDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={allocate.isPending}
+      footer={null}
       onSubmit={() => {
         if (employeeId && !allocate.isPending) allocate.mutate({ id: asset.id, employeeId, note });
       }}

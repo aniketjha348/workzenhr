@@ -126,7 +126,7 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="e.g. Which day works best for the quarterly all-hands?"
             />
-            <p className={cn("text-xs text-muted-foreground", question.trim().length > 0 && !questionValid && "text-warning dark:text-warning")}>
+            <p className={cn("text-xs text-muted-foreground", question.trim().length > 0 && !questionValid && "text-warning-foreground dark:text-warning")}>
               {question.trim().length}/160{question.trim().length > 0 && question.trim().length < 5 ? " · at least 5 characters" : ""}
             </p>
           </div>
@@ -177,7 +177,7 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               ) : (
                 <span className="text-xs text-muted-foreground">Up to 6 options.</span>
               )}
-              {optionsHint && <p className="text-xs text-warning dark:text-warning">{optionsHint}</p>}
+              {optionsHint && <p className="text-xs text-warning-foreground dark:text-warning">{optionsHint}</p>}
             </div>
           </div>
 
@@ -253,7 +253,7 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               onChange={(e) => setClosesAt(e.target.value)}
             />
             {closesAt && !closesValid && (
-              <p className="text-xs text-warning dark:text-warning">
+              <p className="text-xs text-warning-foreground dark:text-warning">
                 Close date must be in the future and within the next {MAX_CLOSE_DAYS} days.
               </p>
             )}

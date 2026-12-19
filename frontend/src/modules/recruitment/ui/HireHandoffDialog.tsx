@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Copy, UserCheck } from "lucide-react";
+import { Link } from "@/components/layout/router.client";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -235,8 +236,14 @@ export function HireHandoffDialog({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Expires in {form.expiresInDays} day(s). After the candidate submits, verify the record under
-                Onboarding &amp; Exit → Preboarding; converting it seeds the onboarding checklist from active templates.
+                Expires in {form.expiresInDays} day(s). After the candidate submits, verify the record under{" "}
+                <Link
+                  to="/app/lifecycle?tab=preboarding"
+                  className="font-medium text-primary underline underline-offset-2"
+                >
+                  Onboarding &amp; Exit → Preboarding
+                </Link>
+                ; converting it seeds the onboarding checklist from active templates.
               </p>
             </div>
             <DialogFooter>

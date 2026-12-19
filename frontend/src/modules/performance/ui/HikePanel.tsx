@@ -116,10 +116,21 @@ function SalaryRevisionDialog({ recommendation, cycleName, onClose }: {
     .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0] ?? null;
   const scale = (value: number | null | undefined) => Math.round(((value ?? 0) * (100 + pct)) / 100);
 
-  const [basic, setBasic] = useState(current ? String(scale(current.basicMonthly)) : "");
-  const [hra, setHra] = useState(current ? String(scale(current.hraMonthly)) : "");
-  const [allowances, setAllowances] = useState(current ? String(scale(current.otherAllowancesMonthly)) : "");
-  const [variable, setVariable] = useState(current ? String(scale(current.variablePayMonthly)) : "");
+  const [basic, setBasic] = useState("");
+  const [hra, setHra] = useState("");
+  const [allowances, setAllowances] = useState("");
+  const [variable, setVariable] = useState("");
+  const [seededFor, setSeededFor] = useState<string | null>(null);
+  const seedKey = structuresQ.data ? (current?.id ?? "none") : null;
+  if (seedKey !== null && seedKey !== seededFor) {
+    setSeededFor(seedKey);
+    if (current) {
+      setBasic(String(scale(current.basicMonthly)));
+      setHra(String(scale(current.hraMonthly)));
+      setAllowances(String(scale(current.otherAllowancesMonthly)));
+      setVariable(String(scale(current.variablePayMonthly)));
+    }
+  }
   const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState(`Hike ${pct}% from ${cycleName} review`);
 
@@ -164,6 +175,10 @@ function SalaryRevisionDialog({ recommendation, cycleName, onClose }: {
           <div className="space-y-3">
             {structuresQ.error ? (
               <InlineErrorMessage message={structuresQ.error.message} error={structuresQ.error} onRetry={() => void structuresQ.refetch()} />
+            ) : structuresQ.isLoading ? (
+              <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                Loading current salary structure…
+              </p>
             ) : current ? (
               <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 Current structure from {current.effectiveFrom}: basic {current.basicMonthly}, HRA {current.hraMonthly},

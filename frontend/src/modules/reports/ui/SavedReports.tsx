@@ -63,6 +63,8 @@ function SavedResultDialog({
   onOpenChange,
   name,
   result,
+  error,
+  onRetry,
   onExport,
   exporting,
 }: {
@@ -70,6 +72,8 @@ function SavedResultDialog({
   onOpenChange: (open: boolean) => void;
   name: string;
   result: CustomReportResult | null;
+  error: Error | null;
+  onRetry: () => void;
   onExport: () => void;
   exporting: boolean;
 }) {
@@ -95,7 +99,13 @@ function SavedResultDialog({
           <DialogTitle>{name}</DialogTitle>
           <DialogDescription>Saved report result (complete dataset unless flagged).</DialogDescription>
         </DialogHeader>
-        {result ? (
+        {error ? (
+          <InlineErrorMessage
+            message={error.message || "Could not run this report."}
+            error={error}
+            onRetry={onRetry}
+          />
+        ) : result ? (
           <div className="space-y-3">
             {result.privacyNotice && (
               <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
@@ -139,9 +149,11 @@ function SavedResultDialog({
 export function SavedReports({ focusId }: { focusId?: string }) {
   const queryClient = useQueryClient();
   const route = useRoute();
+  const origin = typeof window !== "undefined" ? window.location.origin : undefined;
   const savedQ = useQuery({ queryKey: ["saved-reports"], queryFn: fetchSavedReports });
   const [runRow, setRunRow] = useState<SavedReportRow | null>(null);
   const [result, setResult] = useState<CustomReportResult | null>(null);
+  const [runError, setRunError] = useState<Error | null>(null);
   const [editRow, setEditRow] = useState<SavedReportRow | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -154,8 +166,14 @@ export function SavedReports({ focusId }: { focusId?: string }) {
 
   const runMutation = useMutation({
     mutationFn: (row: SavedReportRow) => runSavedReport(row.id),
-    onSuccess: (data) => setResult(data),
-    onError: (error: Error) => toast.error(error.message),
+    onSuccess: (data) => {
+      setRunError(null);
+      setResult(data);
+    },
+    onError: (error: Error) => {
+      setRunError(error);
+      toast.error(error.message);
+    },
   });
   const exportMutation = useMutation({
     mutationFn: (row: SavedReportRow) => exportSavedReport(row),
@@ -255,6 +273,7 @@ export function SavedReports({ focusId }: { focusId?: string }) {
                   onClick={() => {
                     setRunRow(row);
                     setResult(null);
+                    setRunError(null);
                     runMutation.mutate(row);
                   }}
                 >
@@ -291,7 +310,7 @@ export function SavedReports({ focusId }: { focusId?: string }) {
                   <CalendarClock className="h-3.5 w-3.5" />
                 </Button>
                 <CopyButton
-                  text={savedReportDeepLink(route.path, row.id)}
+                  text={savedReportDeepLink(route.path, row.id, origin)}
                   label="report link"
                   successMessage="Report link copied"
                   className="mx-1"
@@ -332,10 +351,18 @@ export function SavedReports({ focusId }: { focusId?: string }) {
           if (!open) {
             setRunRow(null);
             setResult(null);
+            setRunError(null);
           }
         }}
         name={runRow?.name ?? "Saved report"}
         result={result}
+        error={runError}
+        onRetry={() => {
+          if (!runRow) return;
+          setRunError(null);
+          setResult(null);
+          runMutation.mutate(runRow);
+        }}
         exporting={exportMutation.isPending}
         onExport={() => runRow && exportMutation.mutate(runRow)}
       />
@@ -351,7 +378,7 @@ export function SavedReports({ focusId }: { focusId?: string }) {
           </DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
             <CopyButton
-              text={scheduleRow ? savedReportDeepLink(route.path, scheduleRow.id) : null}
+              text={scheduleRow ? savedReportDeepLink(route.path, scheduleRow.id, origin) : null}
               label="report link"
               successMessage="Report link copied"
               className="mx-1"

@@ -139,7 +139,7 @@ export default function TenantApp() {
 
   const content = (
     <Suspense fallback={<PageLoading variant={skeletonVariantFor(effectivePath)} />}>
-      <TenantRoutes path={effectivePath} />
+      <TenantRoutes path={effectivePath} permissions={permissions} />
     </Suspense>
   );
 
@@ -315,10 +315,11 @@ function skeletonVariantFor(path: string): PageLoadingVariant {
   return "table";
 }
 
-function TenantRoutes({ path }: { path: string }) {
+function TenantRoutes({ path, permissions }: { path: string; permissions: string[] }) {
   const segments = path.replace(/^\//, "").split("/").filter(Boolean); // ['app', ...]
   const section = segments[1] ?? "";
   const param = segments[2];
+  const defaultHome = defaultRouteFor(permissions);
 
   switch (section) {
     case "dashboard":
@@ -374,7 +375,13 @@ function TenantRoutes({ path }: { path: string }) {
     case "integrations":
       return <IntegrationsPage />;
     default:
-      return <NotFoundPage fullScreen={false} homeTo="/app/dashboard" homeLabel="Back to dashboard" />;
+      return (
+        <NotFoundPage
+          fullScreen={false}
+          homeTo={defaultHome}
+          homeLabel={defaultHome === "/app/dashboard" ? "Back to dashboard" : "Back to my workspace"}
+        />
+      );
   }
 }
 
@@ -396,23 +403,28 @@ function SidebarContent({
   const tenant = session?.tenant;
   const effectivePath = path === "/app" || path === "/app/" ? defaultRouteFor(session?.permissions ?? EMPTY_PERMISSIONS) : path;
   const isTrial = tenant?.status === "TRIAL" || Boolean(tenant?.trialEndsAt);
+  const badgeBg = brandOnLight(tenant?.brandColor ?? "");
   return (
     <div className="flex h-full flex-col">
       {/* pr-10 (no toggle) keeps the name clear of the mobile drawer's close
           button; desktop renders the collapse toggle at the top-right here. */}
       <div
         className={cn(
-          "flex h-[60px] items-center gap-3 border-b pl-4",
-          onToggle ? "pr-2" : "pr-10",
-          collapsed && "justify-center gap-1 px-1",
+          "flex h-[60px] items-center gap-3 border-b",
+          collapsed
+            ? "h-auto flex-col justify-center gap-1.5 px-0 py-2.5"
+            : onToggle
+              ? "pl-4 pr-2"
+              : "pl-4 pr-10",
         )}
       >
         <div
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs ring-1 ring-black/10",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-xs ring-1 ring-black/10",
+            badgeBg ? "text-white" : "bg-primary text-primary-foreground",
             collapsed && "h-8 w-8 text-xs",
           )}
-          style={{ backgroundColor: brandOnLight(tenant?.brandColor ?? "") ?? "#0b6b50" }}
+          style={badgeBg ? { backgroundColor: badgeBg } : undefined}
         >
           {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
         </div>
@@ -434,10 +446,10 @@ function SidebarContent({
             type="button"
             onClick={onToggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              collapsed ? "h-7 w-7" : "h-8 w-8",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
             )}
           >
             {collapsed ? (

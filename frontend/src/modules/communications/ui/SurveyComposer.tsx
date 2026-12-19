@@ -177,7 +177,7 @@ export function SurveyComposer({ open, onOpenChange }: { open: boolean; onOpenCh
               onChange={(event) => setClosesAt(event.target.value)}
             />
             {closesAt && !closesValid && (
-              <p className="text-xs text-warning dark:text-warning">Close date must be in the future.</p>
+              <p className="text-xs text-warning-foreground dark:text-warning">Close date must be in the future.</p>
             )}
           </div>
 

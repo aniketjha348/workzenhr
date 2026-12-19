@@ -118,7 +118,7 @@ export function PollCard({ poll, canManage }: { poll: PollDTO; canManage: boolea
                       "text-xs",
                       ended
                         ? CLOSED_STYLE
-                        : "border-warning/30 bg-warning-subtle text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning"
+                        : "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning"
                     )}
                     title={fmtDateTime(poll.closesAt)}
                   >

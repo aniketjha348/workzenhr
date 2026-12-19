@@ -33,7 +33,7 @@ const BENEFITS: { icon: LucideIcon; title: string; lines: string[] }[] = [
 
 export function Benefits() {
   return (
-    <div id="solutions" className="mt-16 scroll-mt-20 border-t pt-12 sm:mt-20 sm:pt-16">
+    <div id="why-workzen" className="mt-16 scroll-mt-20 border-t pt-12 sm:mt-20 sm:pt-16">
       <div className="max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
           Why WorkZen

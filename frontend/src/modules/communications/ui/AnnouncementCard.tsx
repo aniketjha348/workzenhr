@@ -188,12 +188,12 @@ export function AnnouncementCard({ announcement: a, canManage }: { announcement:
                   </Badge>
                 )}
                 {scheduled && (
-                  <Badge variant="outline" className="border-warning/30 bg-warning-subtle text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
+                  <Badge variant="outline" className="border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning">
                     <Clock className="mr-1 h-3 w-3" aria-hidden="true" /> Scheduled
                   </Badge>
                 )}
                 {a.priority === "HIGH" && (
-                  <Badge variant="outline" className="border-warning/30 bg-warning-subtle text-warning dark:border-warning/30 dark:bg-warning-subtle dark:text-warning">
+                  <Badge variant="outline" className="border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning">
                     High priority
                   </Badge>
                 )}
@@ -280,7 +280,7 @@ export function AnnouncementCard({ announcement: a, canManage }: { announcement:
               <span />
             )}
             {expiresIn != null && expiresIn <= 7 && (
-              <span className="inline-flex items-center gap-1 text-xs text-warning dark:text-warning">
+              <span className="inline-flex items-center gap-1 text-xs text-warning-foreground dark:text-warning">
                 <CalendarClock className="h-3 w-3" aria-hidden="true" />
                 {expiresIn < 0 ? "Expired" : expiresIn === 0 ? "Expires today" : `Expires in ${expiresIn}d`}
               </span>

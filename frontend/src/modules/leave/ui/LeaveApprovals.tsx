@@ -25,6 +25,7 @@ import { UserAvatar } from "@/components/shared/UserAvatar";
 import { LeaveTypeChip } from "./LeaveTypeChip";
 import { formatLeaveDays, leaveDaysLabel } from "./leave-format";
 import { ReviewDialog } from "./LeaveReviewDialog";
+import { ReviewNoteDialog } from "@/components/shared/ReviewNoteDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -242,14 +243,18 @@ export function LeaveApprovalsTab() {
       />
 
       <ConfirmDialog
-        open={bulkAction !== null}
+        open={bulkAction === "approve" || (bulkAction === "reject" && bulkNote.trim().length > 0)}
         onOpenChange={(open) => !open && setBulkAction(null)}
         title={
           bulkAction === "approve"
             ? `Approve ${selectedPending.length} leave request(s)?`
             : `Reject ${selectedPending.length} leave request(s)?`
         }
-        description="Each request is decided independently. Requests with a multi-level approval chain move to the next approver instead of being finalised."
+        description={
+          bulkAction === "reject"
+            ? `Reason: "${bulkNote.trim()}". Each request is decided independently; requests on a multi-level chain move to the next approver.`
+            : "Each request is decided independently. Requests with a multi-level approval chain move to the next approver instead of being finalised."
+        }
         confirmLabel={bulkAction === "approve" ? "Approve all" : "Reject all"}
         destructive={bulkAction === "reject"}
         onConfirm={async () => {
@@ -260,6 +265,26 @@ export function LeaveApprovalsTab() {
               note: bulkNote.trim() || undefined,
             });
           }
+        }}
+      />
+
+      <ReviewNoteDialog
+        open={bulkAction === "reject" && bulkNote.trim().length === 0}
+        onOpenChange={(open) => !open && setBulkAction(null)}
+        title={`Reject ${selectedPending.length} leave request(s)`}
+        description="Provide a reason for rejecting these requests. Each request is decided independently; requests on a multi-level chain move to the next approver."
+        placeholderApprove="Optional note"
+        placeholderReject="e.g. Team crunch week — please re-plan"
+        action="reject"
+        confirmLabel="Reject all"
+        loading={bulkAct.isPending}
+        noteRequired
+        onConfirm={(note) => {
+          void bulkAct.mutateAsync({
+            ids: selectedPending.map((r) => r.id),
+            action: "reject",
+            note,
+          });
         }}
       />
     </div>

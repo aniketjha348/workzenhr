@@ -104,7 +104,7 @@ export function DashboardKpis({ data, canViewRecruitment, canViewLeave }: { data
           label="Approvals pending"
           value={canViewLeave ? k.pendingApprovals : "—"}
           hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
-          onClick={canViewLeave ? () => navigate("/app/leave") : undefined}
+          onClick={canViewLeave ? () => navigate("/app/inbox?tab=needs-action&module=LEAVE") : undefined}
         />
         <Tile
           label="Open positions"

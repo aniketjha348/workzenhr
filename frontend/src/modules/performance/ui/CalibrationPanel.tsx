@@ -93,25 +93,27 @@ export function CalibrationPanel({ cycleId, onClose }: { cycleId: string; onClos
 
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">9-box matrix</h3>
-              <div className="grid grid-cols-3 gap-2" role="grid" aria-label="Nine-box matrix">
+              <div className="space-y-2" role="grid" aria-label="Nine-box matrix">
                 {[3, 2, 1].map((potential) => (
-                  [1, 2, 3].map((performance) => {
-                    const cell = cells.find((c) => c.performanceBox === performance && c.potentialBox === potential);
-                    return (
-                      <div key={`${performance}-${potential}`} role="gridcell"
-                        className="min-h-20 rounded-md border p-2 text-xs">
-                        <p className="font-medium">{cell?.label ?? "—"}</p>
-                        <p className="text-2xs text-muted-foreground">P{potential} · Perf {performance}</p>
-                        {cell && cell.employeeNames.length > 0 ? (
-                          <ul className="mt-1 space-y-0.5">
-                            {cell.employeeNames.map((name) => <li key={name} className="truncate">{name}</li>)}
-                          </ul>
-                        ) : (
-                          <p className="mt-1 text-2xs text-muted-foreground">Empty</p>
-                        )}
-                      </div>
-                    );
-                  })
+                  <div key={potential} role="row" className="grid grid-cols-3 gap-2">
+                    {[1, 2, 3].map((performance) => {
+                      const cell = cells.find((c) => c.performanceBox === performance && c.potentialBox === potential);
+                      return (
+                        <div key={`${performance}-${potential}`} role="gridcell"
+                          className="min-h-20 rounded-md border p-2 text-xs">
+                          <p className="font-medium">{cell?.label ?? "—"}</p>
+                          <p className="text-2xs text-muted-foreground">P{potential} · Perf {performance}</p>
+                          {cell && cell.employeeNames.length > 0 ? (
+                            <ul className="mt-1 space-y-0.5">
+                              {cell.employeeNames.map((name) => <li key={name} className="truncate">{name}</li>)}
+                            </ul>
+                          ) : (
+                            <p className="mt-1 text-2xs text-muted-foreground">Empty</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">Rows: potential high → low. Columns: performance low → high.</p>

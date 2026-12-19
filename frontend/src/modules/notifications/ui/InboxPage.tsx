@@ -67,8 +67,10 @@ function UpdatesList({
   function open(n: NotificationDTO) {
     if (!n.readAt) markRead.mutate(n.id);
     if (n.link) {
-      const target = n.link.replace(/^#/, "");
-      if (target.startsWith("/")) navigate(target);
+      const target = n.link.startsWith("#") ? n.link.slice(1) : n.link;
+      if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\")) {
+        navigate(target);
+      }
     }
   }
 

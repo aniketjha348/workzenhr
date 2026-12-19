@@ -25,7 +25,8 @@ export default function PerformancePage() {
   const tab: TabKey =
     tabParam === "goals" || tabParam === "cycles" || tabParam === "pips" ? tabParam : "reviews";
 
-  if (session?.tenant.features?.performance === false) {
+  const planModules = session?.planModules ?? [];
+  if (session?.tenant.features?.performance === false || (session && !planModules.includes("performance"))) {
     return (
       <>
         <PageHeader title="Performance" description="Run review cycles and track quarterly goals." />
