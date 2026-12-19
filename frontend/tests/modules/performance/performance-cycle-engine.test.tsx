@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -23,6 +23,7 @@ type Restore = () => void;
 const restores: Restore[] = [];
 afterEach(() => {
   while (restores.length) restores.pop()!();
+  setSystemTime();
   useSessionStore.setState({ me: null, status: "loading" });
 });
 
@@ -278,6 +279,9 @@ describe("calibration and 9-box", () => {
 
 describe("PIP tracker", () => {
   test("renders outcome, objective progress and next check-in", async () => {
+    // Pin "now" so the next check-in is deterministic regardless of the
+    // runner's clock or file order (the 2026-02-01 check-in is upcoming).
+    setSystemTime(new Date("2026-01-15T00:00:00Z"));
     setTenantPermissions(["performance:manage_cycles"]);
     const pip: PipDTO = {
       id: "pip1", employeeId: "e1", employeeName: "Ada Lovelace", managerEmployeeId: "e2",
