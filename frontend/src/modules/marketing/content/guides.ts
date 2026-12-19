@@ -26,6 +26,7 @@ export type GuideArticle = {
   sections: GuideSection[];
   faqs: { q: string; a: string }[];
   related: { label: string; href: string }[];
+  references?: { label: string; url: string }[];
 };
 
 export const GUIDES: GuideArticle[] = [
@@ -496,6 +497,11 @@ export const GUIDES: GuideArticle[] = [
         a: "No. Maker-checker is enforced: the preparer or processor cannot approve their own run. A different authorised approver must sign off.",
       },
     ],
+    references: [
+      { label: "Employees' Provident Fund Organisation (EPFO)", url: "https://www.epfo.gov.in/" },
+      { label: "Employees' State Insurance Corporation (ESIC)", url: "https://www.esic.gov.in/" },
+      { label: "Income Tax Department of India", url: "https://www.incometax.gov.in/" },
+    ],
     related: [
       { label: "Payroll software in India", href: "/payroll-software-india" },
       { label: "PF, ESI, professional tax and TDS explained", href: "/guides/pf-esi-professional-tax-tds-explained" },
@@ -601,6 +607,11 @@ export const GUIDES: GuideArticle[] = [
         q: "Are the rates and slabs on this page current?",
         a: "This page deliberately avoids hard-coded rates and slabs because they change. Check official government notifications or consult your tax advisor, and confirm that the active rule pack in WorkZen matches the current financial year.",
       },
+    ],
+    references: [
+      { label: "Employees' Provident Fund Organisation (EPFO)", url: "https://www.epfo.gov.in/" },
+      { label: "Employees' State Insurance Corporation (ESIC)", url: "https://www.esic.gov.in/" },
+      { label: "Income Tax Department of India", url: "https://www.incometax.gov.in/" },
     ],
     related: [
       { label: "Payroll software in India", href: "/payroll-software-india" },
