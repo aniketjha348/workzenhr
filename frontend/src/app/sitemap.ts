@@ -6,5 +6,6 @@ import { buildSitemapEntries } from "@/modules/marketing/sitemap-entries";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
   cacheLife("max");
-  return buildSitemapEntries(SITE_URL, new Date());
+  // lastmod values come from content revision dates, not render time.
+  return buildSitemapEntries(SITE_URL);
 }
