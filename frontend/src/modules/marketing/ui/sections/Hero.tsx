@@ -31,7 +31,7 @@ export function Hero() {
       <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 sm:pb-24 sm:pt-24 lg:px-8">
         <motion.div
           variants={container}
-          initial="hidden"
+          initial={false}
           animate="show"
           className="mx-auto max-w-3xl text-center"
         >

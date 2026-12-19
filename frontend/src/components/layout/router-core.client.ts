@@ -1,6 +1,7 @@
 "use client";
 
 import { parseHostTopology } from "@/shared/tenant/host-topology";
+import { preferredScrollBehavior } from "@/shared/utils/scroll";
 
 export interface RouteInfo {
   /** Path without query, always starts with '/', e.g. /app/employees */
@@ -120,6 +121,6 @@ export function scrollToSection(id: string) {
     pendingScrollId = id;
     navigate("/");
   } else {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById(id)?.scrollIntoView({ behavior: preferredScrollBehavior() });
   }
 }

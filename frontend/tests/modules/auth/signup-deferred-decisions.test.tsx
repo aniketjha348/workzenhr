@@ -73,6 +73,8 @@ describe("SignupPage — deferred decisions", () => {
 
     // Step transition is async (slug re-validation before advancing).
     await screen.findByRole("button", { name: "Create workspace" });
+    const accountHeading = screen.getByRole("heading", { name: "Create your account" });
+    await waitFor(() => expect(document.activeElement).toBe(accountHeading));
     fillAccountStep();
     fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
     await waitFor(() => expect(signupBodies.length).toBe(1));

@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { useProfileCompleteness } from "@/modules/employees/services/employee-queries";
 import { groupMissingBySection } from "./employee-profile-types";
+import { preferredScrollBehavior } from "@/shared/utils/scroll";
 
 const SECTION_TITLES: Record<string, string> = {
   personal: "Personal details",
@@ -33,7 +34,7 @@ export function ProfileCompletenessCard({
   const groups = useMemo(() => groupMissingBySection(query.data?.missing ?? []), [query.data]);
 
   const jumpToSection = (section: string) => {
-    document.getElementById(`profile-section-${section}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(`profile-section-${section}`)?.scrollIntoView({ behavior: preferredScrollBehavior(), block: "start" });
   };
 
   return (
