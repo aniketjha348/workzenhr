@@ -297,9 +297,9 @@ describe("PIP tracker", () => {
     render(<PipsTab />, { wrapper: makeWrapper() });
 
     await screen.findByText("Delivery consistency plan");
-    expect(screen.getByText("1/2")).not.toBeNull();
-    expect(screen.getByRole("progressbar", { name: /PIP objectives met for Delivery consistency plan: 1 of 2/ })).not.toBeNull();
-    expect(screen.getByText("01-Feb-2026")).not.toBeNull();
+    expect(await screen.findByText("1/2")).not.toBeNull();
+    expect(await screen.findByRole("progressbar", { name: /PIP objectives met for Delivery consistency plan: 1 of 2/ })).not.toBeNull();
+    expect(await screen.findByText("01-Feb-2026")).not.toBeNull();
   });
 });
 
