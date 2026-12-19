@@ -180,8 +180,30 @@ class NotificationServiceImplTest {
         NotificationPreferenceResult result = service.getPreferences("tenant-1", "user-1");
 
         assertEquals(NotificationKind.allNames(), result.kinds());
-        assertEquals(9, result.prefs().size());
-        assertTrue(result.prefs().values().stream().allMatch(Boolean.TRUE::equals));
+        assertEquals(10, result.prefs().size());
+        assertTrue(result.prefs().entrySet().stream()
+                .filter(entry -> !NotificationServiceImpl.DAILY_DIGEST.equals(entry.getKey()))
+                .allMatch(entry -> Boolean.TRUE.equals(entry.getValue())));
+        assertEquals(Boolean.FALSE, result.prefs().get(NotificationServiceImpl.DAILY_DIGEST));
+    }
+
+    @Test
+    void updatePreferencesStoresDailyDigestChoice() {
+        when(preferenceRepository.findByTenantIdAndUserId("tenant-1", "user-1"))
+                .thenReturn(Optional.empty());
+        when(preferenceRepository.save(any(NotificationPreference.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        NotificationPreferenceResult result = service.updatePreferences(
+                "tenant-1", "user-1",
+                new UpdateNotificationPreferencesRequest(
+                        Map.of(NotificationServiceImpl.DAILY_DIGEST, true)));
+
+        assertEquals(Boolean.TRUE, result.prefs().get(NotificationServiceImpl.DAILY_DIGEST));
+        ArgumentCaptor<NotificationPreference> captor =
+                ArgumentCaptor.forClass(NotificationPreference.class);
+        verify(preferenceRepository).save(captor.capture());
+        assertEquals("{\"DAILY_DIGEST\":true}", captor.getValue().getPrefs());
     }
 
     @Test

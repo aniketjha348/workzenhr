@@ -157,6 +157,35 @@ export interface SurveyQuestionResultDTO {
   textAnswers: string[];
 }
 
+// ------------------------------------------------------------- engagement feed
+export interface FeedGreetingDTO {
+  employeeId: string;
+  name: string;
+  type: "BIRTHDAY" | "ANNIVERSARY" | string;
+  date: string;
+  count: number;
+  today: boolean;
+}
+
+export interface FeedPostDTO {
+  id: string;
+  authorEmail: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+  reactions: AnnouncementReactionDTO[];
+}
+
+export interface FeedResponse {
+  posts: FeedPostDTO[];
+  pinnedAnnouncements: AnnouncementDTO[];
+  greetings: FeedGreetingDTO[];
+  greetingsEnabled: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
 export interface SurveyResultsDTO {
   surveyId: string;
   title: string;

@@ -100,6 +100,21 @@ export function NotificationPreferencesCard({ description }: { description?: str
             </div>
           ))}
         </div>
+        <div className="flex items-center justify-between gap-3 rounded-md border p-3">
+          <div>
+            <Label htmlFor="pref-daily-digest">Daily digest</Label>
+            <p className="text-xs text-muted-foreground">
+              Reserved for a future daily summary email. Your preference is saved now; email
+              delivery is not configured yet.
+            </p>
+          </div>
+          <Switch
+            id="pref-daily-digest"
+            checked={prefs.DAILY_DIGEST === true}
+            disabled={save.isPending}
+            onCheckedChange={(checked) => save.mutate({ ...prefs, DAILY_DIGEST: checked })}
+          />
+        </div>
         <p className="text-xs text-muted-foreground">
           These toggles control in-app notifications only. Security messages (such as password
           resets) are always delivered and cannot be turned off.

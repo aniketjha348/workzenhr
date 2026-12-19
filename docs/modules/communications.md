@@ -228,12 +228,38 @@ Surveys live in the communications module (`SurveyService`, `SurveyController`,
 - Permissions: `surveys:respond` (all default roles) and `surveys:manage`
   (HR admin/manager).
 
-### Still open in #117
+### Employee feed, greeting cards and engagement settings (V70)
 
-- Birthday/anniversary greeting cards (needs employee DOB/joining-date exposure
-  across the module boundary).
-- Employee social feed posts beyond announcements.
-- Notification digest preference (the daily-summary mail worker is not shipped).
-- Scheduled-announcement publish worker and custom-audience notification fan-out.
-- Email delivery for announcements, as the original audit scoped.
+Migration `V70__engagement_feed.sql` is additive and adds three tenant-scoped
+RLS tables: `feed_posts`, `feed_post_reactions` and `engagement_settings`.
+
+- **Team feed** (`GET /api/v1/tenant/feed`, `/app/feed`): one home surface with
+  tenant-scoped social posts, emoji reactions (👍 🎉 ❤️, one per user/emoji),
+  pinned announcements (reusing `AnnouncementService` visibility) and greeting
+  cards. Viewing, posting and reacting use `announcements:read`; deleting is
+  author-or-`announcements:write` (moderation). Posts are soft-deleted.
+- **Birthday and anniversary cards**: `EmployeeDirectoryPort.upcomingGreetings`
+  computes the next 14 days of birthdays and work anniversaries from employee
+  dates (exited and deleted employees excluded) inside the employees-owned
+  adapter. The feed limits the card list to 12 and sorts by date.
+- **Configurable per tenant**: `engagement_settings.greetings_enabled`
+  (default true). HR holders of `announcements:write` toggle it from the feed
+  or `PATCH /api/v1/tenant/feed/settings { greetingsEnabled }`.
+- **Notification digest preference**: the per-user preference key
+  `DAILY_DIGEST` (default false) is stored in the existing
+  `notification_preferences.prefs` map and exposed on the Notifications page.
+  It records the choice for a future daily summary email; no mail worker is
+  shipped yet.
+- **Navigation**: the sidebar `People & Culture` group already holds Team
+  feed, Announcements, Polls and Surveys; the former seven-item `Workspace`
+  grab bag was split into People-adjacent and Workplace groups (commit for
+  #117).
+
+### Remaining follow-ups (outside the #117 checklist)
+
+- Scheduled-announcement publish worker and custom-audience notification
+  fan-out (scheduled rows currently stay out of the feed until due; there is
+  no background publish notification job).
+- Email delivery for announcements and the daily digest worker (preferences
+  are stored but no sender ships in-tree).
 

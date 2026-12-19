@@ -127,6 +127,77 @@ public class EmployeeDirectoryPortAdapter implements EmployeeDirectoryPort {
     }
 
     @Override
+    public java.util.List<EmployeeGreeting> upcomingGreetings(String tenantId, java.time.LocalDate today,
+                                                              int windowDays) {
+        if (tenantId == null || tenantId.isBlank() || today == null || windowDays < 0) {
+            return java.util.List.of();
+        }
+        java.time.LocalDate end = today.plusDays(windowDays);
+        java.util.List<EmployeeGreeting> rows = new java.util.ArrayList<>();
+        for (Employee employee : employeeRepository
+                .findByTenantIdAndDeletedAtIsNullOrderByFirstNameAscLastNameAsc(tenantId)) {
+            if (employee == null || employee.getId() == null || "EXITED".equals(employee.getEmploymentStatus())) {
+                continue;
+            }
+            String displayName = ((employee.getFirstName() == null ? "" : employee.getFirstName().trim()) + " "
+                    + (employee.getLastName() == null ? "" : employee.getLastName().trim())).trim();
+            if (displayName.isEmpty()) {
+                displayName = employee.getEmployeeCode() == null ? "Employee" : employee.getEmployeeCode();
+            }
+            collectGreeting(rows, employee.getId(), displayName, employee.getDateOfBirth(),
+                    "BIRTHDAY", today, end, false);
+            collectGreeting(rows, employee.getId(), displayName, employee.getJoiningDate(),
+                    "ANNIVERSARY", today, end, true);
+        }
+        rows.sort(java.util.Comparator.comparing(EmployeeGreeting::date)
+                .thenComparing(EmployeeGreeting::kind)
+                .thenComparing(EmployeeGreeting::displayName));
+        return rows;
+    }
+
+    private static void collectGreeting(java.util.List<EmployeeGreeting> rows, String employeeId,
+                                        String displayName, String rawDate, String kind,
+                                        java.time.LocalDate today, java.time.LocalDate end,
+                                        boolean anniversary) {
+        if (rawDate == null || rawDate.isBlank()) {
+            return;
+        }
+        java.time.LocalDate parsed;
+        try {
+            parsed = java.time.LocalDate.parse(rawDate.trim().length() > 10
+                    ? rawDate.trim().substring(0, 10) : rawDate.trim());
+        } catch (RuntimeException ignored) {
+            return;
+        }
+        java.time.MonthDay monthDay = java.time.MonthDay.from(parsed);
+        java.time.LocalDate candidate = monthDay.atYear(today.getYear());
+        if (candidate.isBefore(today)) {
+            candidate = monthDay.atYear(today.getYear() + 1);
+        }
+        if (candidate.isBefore(today) || candidate.isAfter(end)) {
+            return;
+        }
+        if (anniversary) {
+            if (!parsed.isBefore(today)) {
+                return;
+            }
+            int years = candidate.getYear() - parsed.getYear();
+            if (years < 1) {
+                return;
+            }
+            rows.add(new EmployeeGreeting(employeeId, displayName, kind, candidate.toString(), years,
+                    candidate.equals(today)));
+        } else {
+            int turning = candidate.getYear() - parsed.getYear();
+            if (turning < 1) {
+                return;
+            }
+            rows.add(new EmployeeGreeting(employeeId, displayName, kind, candidate.toString(), turning,
+                    candidate.equals(today)));
+        }
+    }
+
+    @Override
     public Optional<AudienceFacts> audienceFacts(String tenantId, String employeeId) {
         if (tenantId == null || tenantId.isBlank() || employeeId == null || employeeId.isBlank()) {
             return Optional.empty();

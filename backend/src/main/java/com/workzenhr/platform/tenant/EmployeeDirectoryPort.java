@@ -83,4 +83,23 @@ public interface EmployeeDirectoryPort {
      * other modules; empty when the manager has no direct reports.
      */
     java.util.List<String> directReportIds(String tenantId, String managerEmployeeId);
+
+    /**
+     * One upcoming birthday or work anniversary for the engagement feed.
+     * {@code kind} is BIRTHDAY or ANNIVERSARY, {@code date} is YYYY-MM-DD and
+     * {@code count} is the age being turned or years completed.
+     */
+    record EmployeeGreeting(String employeeId, String displayName, String kind, String date,
+                            int count, boolean today) {
+    }
+
+    /**
+     * Birthdays and work anniversaries inside the next {@code windowDays}
+     * (inclusive of today), sorted by date. Default empty for adapters that
+     * predate greeting cards; exited and soft-deleted employees are excluded.
+     */
+    default java.util.List<EmployeeGreeting> upcomingGreetings(String tenantId, java.time.LocalDate today,
+                                                               int windowDays) {
+        return java.util.List.of();
+    }
 }

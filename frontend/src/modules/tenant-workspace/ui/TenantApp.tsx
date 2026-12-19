@@ -49,6 +49,7 @@ const LeavePage = lazy(PAGE_LOADERS.leave);
 const PayrollPage = lazy(PAGE_LOADERS.payroll);
 const RecruitmentPage = lazy(PAGE_LOADERS.recruitment);
 const PerformancePage = lazy(PAGE_LOADERS.performance);
+const FeedPage = lazy(PAGE_LOADERS.feed);
 const AnnouncementsPage = lazy(PAGE_LOADERS.announcements);
 const DocumentsPage = lazy(PAGE_LOADERS.documents);
 const ReportsPage = lazy(PAGE_LOADERS.reports);
@@ -342,6 +343,8 @@ function TenantRoutes({ path }: { path: string }) {
       return <RoleGate perm="recruitment:read"><RecruitmentPage /></RoleGate>;
     case "performance":
       return <PerformancePage />;
+    case "feed":
+      return <FeedPage />;
     case "announcements":
       return <AnnouncementsPage />;
     case "documents":

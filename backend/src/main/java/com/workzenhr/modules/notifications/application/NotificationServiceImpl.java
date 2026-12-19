@@ -38,6 +38,13 @@ import java.util.Map;
 @Transactional(readOnly = true)
 public class NotificationServiceImpl implements NotificationService {
 
+    /**
+     * Per-user daily digest preference (issue #117). Stored in the same prefs
+     * map as kind toggles; the summary mail worker is not shipped yet, so this
+     * only records the choice for when email delivery exists.
+     */
+    public static final String DAILY_DIGEST = "DAILY_DIGEST";
+
     private final NotificationRepository notificationRepository;
     private final NotificationPreferenceRepository preferenceRepository;
 
@@ -122,7 +129,7 @@ public class NotificationServiceImpl implements NotificationService {
                     ErrorCodes.VALIDATION_FAILED, 400, "prefs are required.");
         }
         for (Map.Entry<String, Boolean> entry : request.prefs().entrySet()) {
-            if (!NotificationKind.isKnown(entry.getKey())) {
+            if (!isKnownPreference(entry.getKey())) {
                 throw new BusinessException(
                         ErrorCodes.VALIDATION_FAILED, 400,
                         "Unknown notification kind: " + entry.getKey());
@@ -169,6 +176,7 @@ public class NotificationServiceImpl implements NotificationService {
         for (NotificationKind kind : NotificationKind.values()) {
             prefs.put(kind.name(), Boolean.TRUE);
         }
+        prefs.put(DAILY_DIGEST, Boolean.FALSE);
         prefs.putAll(stored);
         return prefs;
     }
@@ -176,10 +184,14 @@ public class NotificationServiceImpl implements NotificationService {
     private static Map<String, Boolean> knownOnly(Map<String, Boolean> parsed) {
         Map<String, Boolean> out = new LinkedHashMap<>();
         for (Map.Entry<String, Boolean> entry : parsed.entrySet()) {
-            if (NotificationKind.isKnown(entry.getKey())) {
+            if (isKnownPreference(entry.getKey())) {
                 out.put(entry.getKey(), entry.getValue());
             }
         }
         return out;
+    }
+
+    private static boolean isKnownPreference(String key) {
+        return NotificationKind.isKnown(key) || DAILY_DIGEST.equals(key);
     }
 }

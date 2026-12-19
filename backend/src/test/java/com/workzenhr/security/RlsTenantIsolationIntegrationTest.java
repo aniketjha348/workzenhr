@@ -229,7 +229,9 @@ class RlsTenantIsolationIntegrationTest {
             //   announcement_comments, announcement_reactions, audience_targets,
             //   surveys, survey_questions, survey_options, survey_responses,
             //   survey_answers = 130.
-            assertThat(tenantTables).as("tenant table count (V69 baseline)").hasSize(130);
+            // + V70__engagement_feed.sql adds three tenant-scoped tables:
+            //   feed_posts, feed_post_reactions, engagement_settings = 133.
+            assertThat(tenantTables).as("tenant table count (V70 baseline)").hasSize(133);
 
             Set<String> unclassified = new TreeSet<>(allTables);
             unclassified.removeAll(globals);
