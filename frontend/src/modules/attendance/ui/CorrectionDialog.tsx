@@ -159,6 +159,7 @@ export function CorrectionDialog({
       maxWidth="lg"
       dirty={dirty}
       submitting={mutation.isPending}
+      footer={null}
       onSubmit={() => {
         if (!canSave || mutation.isPending || !target) return;
         // Anchors each time to the date the record already stores for that

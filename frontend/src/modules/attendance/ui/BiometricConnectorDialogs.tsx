@@ -47,6 +47,7 @@ export function BiometricConnectorDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (name.trim()) onSave(name);
       }}

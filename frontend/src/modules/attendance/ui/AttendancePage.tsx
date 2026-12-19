@@ -55,7 +55,7 @@ export default function AttendancePage() {
     (tabParam === "holidays" && manageHolidays);
   const tab = tabAllowed ? tabParam : defaultTab;
 
-  if (session?.tenant.features.attendance === false) {
+  if (session && (session.tenant.features.attendance === false || !session.planModules.includes("attendance"))) {
     return (
       <>
         <PageHeader title="Attendance" description="Daily punches, shifts and corrections." />

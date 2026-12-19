@@ -230,6 +230,7 @@ function HolidayDialog({
       maxWidth="md"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave({ name: name.trim(), date, type });
       }}

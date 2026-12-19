@@ -94,6 +94,7 @@ export function BiometricDeviceDialog({
       maxWidth="lg"
       dirty={dirty}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (valid) onSave(form);
       }}

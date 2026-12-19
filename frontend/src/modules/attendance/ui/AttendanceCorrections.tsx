@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Clock, X } from "lucide-react";
 import { hasPerm } from "@/shared/permissions/permissions";
-import { usePermissions } from "@/modules/auth/services/session-store.client";
+import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import type { AttendanceCorrectionDTO } from "@/modules/attendance/types";
 import { attendanceKeys } from "@/modules/attendance/services/att-keys";
 import { reviewCorrection } from "@/modules/attendance/services/att-api";
@@ -40,6 +40,7 @@ const STATUS_OPTIONS = [
 export function CorrectionsTab() {
   const permissions = usePermissions();
   const canApprove = hasPerm(permissions, "attendance:approve_corrections");
+  const myEmployeeId = useTenantSession()?.user.employeeId ?? null;
   const qc = useQueryClient();
 
   const [status, setStatus] = useState("ALL");
@@ -230,7 +231,7 @@ export function CorrectionsTab() {
                   </p>
                 )}
 
-                {isResubmittable(c) && (
+                {isResubmittable(c) && myEmployeeId !== null && c.employeeId === myEmployeeId && (
                   <div className="mt-3">
                     <Button variant="outline" size="sm" onClick={() => setResubmit(c)}>
                       Request again
@@ -250,7 +251,7 @@ export function CorrectionsTab() {
                     <MutButton
                       size="sm"
                       loading={review.isPending && review.variables?.id === c.id && review.variables?.action === "approve"}
-                      onClick={() => review.mutate({ id: c.id, action: "approve" })}
+                      onClick={() => review.mutate({ id: c.id, action: "approve", note: notes[c.id]?.trim() || undefined })}
                     >
                       <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Approve
                     </MutButton>
@@ -259,7 +260,7 @@ export function CorrectionsTab() {
                       variant="outline"
                       className="text-danger hover:bg-danger-subtle hover:text-danger dark:text-danger dark:hover:bg-danger-subtle"
                       loading={review.isPending && review.variables?.id === c.id && review.variables?.action === "reject"}
-                      onClick={() => review.mutate({ id: c.id, action: "reject" })}
+                      onClick={() => review.mutate({ id: c.id, action: "reject", note: notes[c.id]?.trim() || undefined })}
                     >
                       <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Reject
                     </MutButton>

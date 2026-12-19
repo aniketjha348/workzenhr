@@ -324,7 +324,7 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
                             <button
                               type="button"
                               aria-label={`Remove assignment for ${employee.name} on ${cell.date}`}
-                              className="absolute -right-1 -top-1 hidden rounded-full border bg-card p-0.5 text-danger shadow-xs group-hover:block focus:block"
+                              className="absolute -right-1 -top-1 rounded-full border bg-card p-0.5 text-danger shadow-xs transition-opacity opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:focus:opacity-100"
                               onClick={() =>
                                 cell.assignmentId && removeAssignment.mutate(cell.assignmentId)
                               }

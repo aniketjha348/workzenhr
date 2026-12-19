@@ -15,6 +15,7 @@ import { navigate, useRoute } from "@/components/layout/router.client";
 import { fmtDate } from "@/shared/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -128,9 +129,9 @@ export function WfhTab() {
       </div>
 
       {list.isLoading ? (
-        <div className="space-y-2" aria-hidden="true">
-          <div className="h-20 rounded-lg border bg-muted/40" />
-          <div className="h-20 rounded-lg border bg-muted/40" />
+        <div className="space-y-2" role="status" aria-label="Loading work from home requests">
+          <Skeleton className="h-20 rounded-lg" />
+          <Skeleton className="h-20 rounded-lg" />
         </div>
       ) : list.isError ? (
         <InlineErrorMessage
@@ -153,6 +154,7 @@ export function WfhTab() {
           {rows.map((row) => {
             const own = myEmployeeId !== null && row.employeeId === myEmployeeId;
             const pending = row.status === "PENDING";
+            const rowBusy = decide.isPending && decide.variables?.id === row.id;
             return (
               <li key={row.id} className="rounded-lg border bg-card p-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -179,17 +181,17 @@ export function WfhTab() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={decide.isPending}
+                        disabled={rowBusy}
                         onClick={() => decide.mutate({ id: row.id, action: "cancel" })}
                       >
-                        Cancel
+                        {rowBusy ? "Cancelling…" : "Cancel"}
                       </Button>
                     )}
                     {canApprove && !own && pending && scope === "all" && (
                       <>
                         <Button
                           size="sm"
-                          disabled={decide.isPending}
+                          disabled={rowBusy}
                           onClick={() => decide.mutate({ id: row.id, action: "approve" })}
                         >
                           <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Approve
@@ -197,7 +199,7 @@ export function WfhTab() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={decide.isPending}
+                          disabled={rowBusy}
                           onClick={() => decide.mutate({ id: row.id, action: "reject" })}
                         >
                           <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Reject

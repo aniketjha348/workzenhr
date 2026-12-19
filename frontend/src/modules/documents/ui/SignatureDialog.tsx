@@ -56,6 +56,16 @@ export function SignatureDialog({
   const [signedFile, setSignedFile] = useState<File | null>(null);
   const [confirm, setConfirm] = useState<"DECLINE" | "VOID" | null>(null);
 
+  const seedKey = open ? `${subjectType}:${subjectId}` : null;
+  const [seeded, setSeeded] = useState<string | null>(null);
+  if (seedKey !== seeded) {
+    setSeeded(seedKey);
+    setSigners([{ name: "", email: "" }]);
+    setMessage("");
+    setSignedFile(null);
+    setConfirm(null);
+  }
+
   const requestsQ = useQuery({
     queryKey: ["documents", "signature", subjectType, subjectId],
     queryFn: () =>
@@ -75,6 +85,12 @@ export function SignatureDialog({
     void qc.invalidateQueries({ queryKey: ["lifecycle", "offers"] });
   };
 
+  const filledSigners = signers
+    .map((s) => ({ name: s.name.trim(), email: s.email.trim() }))
+    .filter((s) => s.name || s.email);
+  const hasIncompleteSigner = filledSigners.some((s) => !s.name || !s.email);
+  const hasInvalidEmail = filledSigners.some((s) => s.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email));
+
   const send = useMutation({
     mutationFn: () =>
       api.post<DocumentSignatureRequestDTO>(BASE, {
@@ -82,9 +98,7 @@ export function SignatureDialog({
         subjectId,
         subject: subjectTitle,
         message: message.trim() || null,
-        signers: signers
-          .map((s) => ({ name: s.name.trim(), email: s.email.trim() }))
-          .filter((s) => s.name || s.email),
+        signers: filledSigners,
       }),
     onSuccess: () => {
       toast.success("Sent for signature.");
@@ -130,7 +144,8 @@ export function SignatureDialog({
     }
   }
 
-  const canSend = canManage && !openEnvelope && signers.some((s) => s.name.trim() && s.email.trim());
+  const canSend =
+    canManage && !openEnvelope && filledSigners.length > 0 && !hasIncompleteSigner && !hasInvalidEmail;
 
   return (
     <>
@@ -196,14 +211,27 @@ export function SignatureDialog({
 
               {canManage && openEnvelope && (
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" disabled={!nextSigner} onClick={() => transition.mutate({ action: "SIGN" })}>
+                  <MutButton
+                    size="sm"
+                    loading={transition.isPending && transition.variables?.action === "SIGN"}
+                    disabled={!nextSigner || transition.isPending}
+                    onClick={() => transition.mutate({ action: "SIGN" })}
+                  >
                     <Check className="mr-1 h-3.5 w-3.5" />
                     {nextSigner ? `Mark ${nextSigner.signerName} signed` : "No signer left"}
-                  </Button>
-                  <Button size="sm" variant="outline" className="text-danger hover:text-danger" onClick={() => setConfirm("DECLINE")}>
+                  </MutButton>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-danger hover:text-danger"
+                    disabled={transition.isPending}
+                    onClick={() => setConfirm("DECLINE")}
+                  >
                     <X className="mr-1 h-3.5 w-3.5" /> Decline
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setConfirm("VOID")}>Void</Button>
+                  <Button size="sm" variant="ghost" disabled={transition.isPending} onClick={() => setConfirm("VOID")}>
+                    Void
+                  </Button>
                 </div>
               )}
 
@@ -284,6 +312,16 @@ export function SignatureDialog({
                     )}
                   </div>
                 ))}
+                {hasIncompleteSigner && (
+                  <p className="text-xs text-danger" role="alert">
+                    Enter both a name and email for every signer row before sending.
+                  </p>
+                )}
+                {!hasIncompleteSigner && hasInvalidEmail && (
+                  <p className="text-xs text-danger" role="alert">
+                    Enter a valid email address for every signer.
+                  </p>
+                )}
                 {signers.length < 10 && (
                   <Button
                     variant="outline"
@@ -326,7 +364,9 @@ export function SignatureDialog({
         confirmLabel={confirm === "DECLINE" ? "Decline" : "Void"}
         destructive
         onConfirm={async () => {
-          if (confirm) transition.mutate({ action: confirm });
+          if (confirm && !transition.isPending) {
+            await transition.mutateAsync({ action: confirm });
+          }
         }}
       />
     </>

@@ -49,6 +49,7 @@ export function AssignShiftDialog({
       maxWidth="md"
       dirty={!unchanged}
       submitting={loading}
+      footer={null}
       onSubmit={() => {
         if (!unchanged && !loading) onAssign(value === DEFAULT_SHIFT_VALUE ? null : value);
       }}

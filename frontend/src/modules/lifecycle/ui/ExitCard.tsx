@@ -62,7 +62,11 @@ export function ExitCard({
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3 border-t pt-3 text-xs text-muted-foreground">
         {total > 0 ? (
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onPreview}
+            className="flex items-center gap-2 rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <div
               className="h-1.5 w-32 overflow-hidden rounded-full bg-muted"
               role="progressbar"
@@ -76,10 +80,10 @@ export function ExitCard({
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <span className="tabular-nums">
+            <span className="tabular-nums underline decoration-dotted underline-offset-2">
               Checklist {done}/{total} done
             </span>
-          </div>
+          </button>
         ) : (
           <span>No checklist tasks (no active EXIT templates)</span>
         )}

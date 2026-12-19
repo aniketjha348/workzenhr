@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Download, FileText, History, MoreVertical, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, FileSignature, FileText, History, MoreVertical, Trash2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { daysUntil, statusLabel, timeAgo } from "@/shared/utils/format";
 import type { DocumentDTO } from "@/modules/documents/types";
@@ -19,6 +19,7 @@ import {
 import { cn } from "@/shared/utils/cn";
 import { CATEGORY_ICONS, VISIBILITY_OPTIONS, fmtBytes } from "./document-constants";
 import { AccessLogDialog } from "./AccessLogDialog";
+import { SignatureDialog } from "./SignatureDialog";
 import { VersionHistoryDialog } from "./VersionHistoryDialog";
 
 export function DocumentCard({ document: d, canWrite, canAudit }: { document: DocumentDTO; canWrite: boolean; canAudit: boolean }) {
@@ -26,6 +27,7 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [accessLogOpen, setAccessLogOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [signatureOpen, setSignatureOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const Icon = CATEGORY_ICONS[d.category] ?? FileText;
   const expiresIn = daysUntil(d.expiresAt);
@@ -71,6 +73,11 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
                 <DropdownMenuItem onClick={() => setVersionsOpen(true)}>
                   <History className="mr-2 h-4 w-4" /> Version history
                 </DropdownMenuItem>
+                {(canWrite || canAudit) && (
+                  <DropdownMenuItem onClick={() => setSignatureOpen(true)}>
+                    <FileSignature className="mr-2 h-4 w-4" /> Signature
+                  </DropdownMenuItem>
+                )}
                 {canAudit && (
                   <DropdownMenuItem onClick={() => setAccessLogOpen(true)}>
                     <History className="mr-2 h-4 w-4" /> Access trail
@@ -130,6 +137,15 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
         open={versionsOpen}
         onOpenChange={setVersionsOpen}
         canWrite={canWrite}
+      />
+
+      <SignatureDialog
+        open={signatureOpen}
+        onOpenChange={setSignatureOpen}
+        subjectType="DOCUMENT"
+        subjectId={d.id}
+        subjectTitle={d.name}
+        canManage={canWrite}
       />
 
       <ConfirmDialog
