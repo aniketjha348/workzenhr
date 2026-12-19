@@ -4,9 +4,11 @@ import com.workzenhr.modules.leave.domain.LeaveRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -57,6 +59,23 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Stri
             @Param("statuses") Collection<String> statuses,
             @Param("rangeStart") String rangeStart,
             @Param("rangeEnd") String rangeEnd);
+
+    /**
+     * LEAVE-02: atomic status-guarded transition. Exactly one decision can move
+     * a PENDING request (approve/reject/cancel); the loser gets 0 rows and a
+     * 409 instead of double-applying balance/ledger effects.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update LeaveRequest r set r.status = :newStatus, r.reviewerEmail = :reviewerEmail, "
+            + "r.reviewNote = :note, r.reviewedAt = :reviewedAt "
+            + "where r.id = :id and r.tenantId = :tenantId and r.status = :expectedStatus")
+    int claimDecision(@Param("id") String id,
+                      @Param("tenantId") String tenantId,
+                      @Param("expectedStatus") String expectedStatus,
+                      @Param("newStatus") String newStatus,
+                      @Param("reviewerEmail") String reviewerEmail,
+                      @Param("note") String note,
+                      @Param("reviewedAt") Instant reviewedAt);
 
     /** Post-response re-read before materialising an approval chain. */
     @Query("select r.status from LeaveRequest r where r.id = :id")

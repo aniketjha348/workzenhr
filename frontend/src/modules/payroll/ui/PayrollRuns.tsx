@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { navigate, useRoute } from "@/components/layout/router.client";
-import { buildQueryString } from "@/shared/utils/use-url-state.client";
+import { buildQueryString, useUrlInt } from "@/shared/utils/use-url-state.client";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -37,6 +37,7 @@ import { loadPayGroups, PAY_GROUPS_QUERY_KEY } from "./PayGroupsTab";
 // array on [hasRunType, hasPayGroup, payGroupNameById].
 
 const EMPTY_RUN_ROWS: PayrollRunDTO[] = [];
+const PAYROLL_RUNS_PAGE_SIZE = 50;
 const runRowKey = (r: PayrollRunDTO) => r.id;
 
 function buildRunColumns(payGroupNameById: ReadonlyMap<string, string>, payGroupsUnavailable = false): Column<PayrollRunDTO>[] {
@@ -90,9 +91,16 @@ export function RunsTab() {
     [actionParam, route.path, route.query],
   );
 
+  // PAY-UI-02: server-side pagination; the page lives in the URL so returning
+  // from a run detail keeps the selected page.
+  const [page, setPage] = useUrlInt("page", 1);
+  const safePage = page < 1 ? 1 : page;
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["payroll", "runs"],
-    queryFn: () => api.get<ListResponse<PayrollRunDTO>>("/api/v1/tenant/payroll/runs?pageSize=50"),
+    queryKey: ["payroll", "runs", safePage],
+    queryFn: () =>
+      api.get<ListResponse<PayrollRunDTO>>(
+        `/api/v1/tenant/payroll/runs?page=${safePage}&pageSize=${PAYROLL_RUNS_PAGE_SIZE}`
+      ),
   });
 
   const invalidate = () => {
@@ -202,6 +210,10 @@ export function RunsTab() {
         onRetry={handleRetry}
         rowKey={runRowKey}
         onRowClick={handleRowClick}
+        page={safePage}
+        total={data?.total}
+        pageSize={PAYROLL_RUNS_PAGE_SIZE}
+        onPageChange={setPage}
         compact
         emptyTitle="No payroll runs yet"
         emptyDescription={canProcess ? "Create the first run to generate payslips for a period." : "Runs appear once payroll processing starts."}

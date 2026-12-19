@@ -1294,10 +1294,11 @@ public class PayrollRunComputeAssembler {
      * hard-fail because an auxiliary read is down. Documented deviation
      * from fail-loud, chosen deliberately here.
      *
-     * <p>Wave AE: when {@code attendanceFeedFailClosed} is true (the facade's
-     * {@code workzenhr.payroll.attendance-feed.fail-closed} property, passed
-     * in per call), an attendance-feed failure fails the compute loudly (400)
-     * instead of fail-open empty. Default false = documented fail-open.
+     * <p>PAY-01: when {@code attendanceFeedFailClosed} is true (default, the
+     * facade's {@code workzenhr.payroll.attendance-feed.fail-closed} property),
+     * an attendance-feed failure or null response fails the compute loudly (400)
+     * instead of fail-open empty, so absence-based LOP is never silently
+     * dropped. Set the property to false only for a deliberate fail-open mode.
      */
     Map<String, BigDecimal> attendanceLopDays(String tenant, PayrollRun run, boolean attendanceFeedFailClosed) {
         try {
@@ -1305,8 +1306,17 @@ public class PayrollRunComputeAssembler {
             LocalDate to = from.plusMonths(1).minusDays(1);
             Map<String, BigDecimal> feed = attendanceLopPort == null ? null
                     : attendanceLopPort.lopDaysByEmployee(tenant, from, to);
-            return feed == null ? Map.of() : feed;
+            if (feed == null) {
+                if (attendanceFeedFailClosed) {
+                    throw PayrollMapper.invalid("Attendance LOP feed unavailable; refusing to compute payroll on incomplete inputs.");
+                }
+                return Map.of();
+            }
+            return feed;
         } catch (RuntimeException ex) {
+            if (ex instanceof com.workzenhr.common.BusinessException) {
+                throw ex;
+            }
             if (attendanceFeedFailClosed) {
                 throw PayrollMapper.invalid("Attendance LOP feed unavailable; refusing to compute payroll on incomplete inputs.");
             }
@@ -1492,20 +1502,33 @@ public class PayrollRunComputeAssembler {
 
     private Set<String> paidRunIdsInFinancialYear(String tenant, PayrollRun current) {
         Set<String> ids = new HashSet<>();
-        for (PayrollRun other : runRepository.findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
-                tenant, PAID, org.springframework.data.domain.PageRequest.of(0, 1000)).getContent()) {
-            if (other.getId() == null || other.getId().equals(current.getId())
-                    || other.getPeriodYear() == null || other.getPeriodMonth() == null) {
-                continue;
+        // PAY-03/TDS: walk every page of PAID runs (no 1,000-run silent cap).
+        int pageNumber = 0;
+        while (true) {
+            org.springframework.data.domain.Page<PayrollRun> page = runRepository
+                    .findByTenantIdAndStatusOrderByPeriodYearDescPeriodMonthDesc(
+                            tenant, PAID, org.springframework.data.domain.PageRequest.of(pageNumber, 1000));
+            if (page == null || page.getContent() == null || page.getContent().isEmpty()) {
+                break;
             }
-            if (!financialYear(other.getPeriodYear(), other.getPeriodMonth())
-                    .equals(financialYear(current.getPeriodYear(), current.getPeriodMonth()))) {
-                continue;
+            for (PayrollRun other : page.getContent()) {
+                if (other == null || other.getId() == null || other.getId().equals(current.getId())
+                        || other.getPeriodYear() == null || other.getPeriodMonth() == null) {
+                    continue;
+                }
+                if (!financialYear(other.getPeriodYear(), other.getPeriodMonth())
+                        .equals(financialYear(current.getPeriodYear(), current.getPeriodMonth()))) {
+                    continue;
+                }
+                if (isBefore(other.getPeriodYear(), other.getPeriodMonth(),
+                        current.getPeriodYear(), current.getPeriodMonth())) {
+                    ids.add(other.getId());
+                }
             }
-            if (isBefore(other.getPeriodYear(), other.getPeriodMonth(),
-                    current.getPeriodYear(), current.getPeriodMonth())) {
-                ids.add(other.getId());
+            if (!page.hasNext()) {
+                break;
             }
+            pageNumber++;
         }
         return ids;
     }
@@ -1521,17 +1544,31 @@ public class PayrollRunComputeAssembler {
         BigDecimal basic = BigDecimal.ZERO;
         BigDecimal hra = BigDecimal.ZERO;
         boolean found = false;
-        for (Payslip prior : payslipRepository.findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
-                tenant, employeeId, org.springframework.data.domain.PageRequest.of(0, 200)).getContent()) {
-            if (!paidRunIds.contains(prior.getPayrollRunId())) {
-                continue;
+        // PAY-03/TDS: walk every page of the employee's payslips (no 200-row
+        // silent cap that would understate YTD and TDS).
+        int pageNumber = 0;
+        while (true) {
+            org.springframework.data.domain.Page<Payslip> page = payslipRepository
+                    .findByTenantIdAndEmployeeIdOrderByCreatedAtDesc(
+                            tenant, employeeId, org.springframework.data.domain.PageRequest.of(pageNumber, 200));
+            if (page == null || page.getContent() == null || page.getContent().isEmpty()) {
+                break;
             }
-            found = true;
-            gross = gross.add(PayrollMapper.zeroIfNull(prior.getGross()));
-            tds = tds.add(PayrollMapper.zeroIfNull(prior.getTds()));
-            pt = pt.add(PayrollMapper.zeroIfNull(prior.getProfessionalTax()));
-            basic = basic.add(PayrollMapper.zeroIfNull(prior.getBasic()));
-            hra = hra.add(PayrollMapper.zeroIfNull(prior.getHra()));
+            for (Payslip prior : page.getContent()) {
+                if (prior == null || !paidRunIds.contains(prior.getPayrollRunId())) {
+                    continue;
+                }
+                found = true;
+                gross = gross.add(PayrollMapper.zeroIfNull(prior.getGross()));
+                tds = tds.add(PayrollMapper.zeroIfNull(prior.getTds()));
+                pt = pt.add(PayrollMapper.zeroIfNull(prior.getProfessionalTax()));
+                basic = basic.add(PayrollMapper.zeroIfNull(prior.getBasic()));
+                hra = hra.add(PayrollMapper.zeroIfNull(prior.getHra()));
+            }
+            if (!page.hasNext()) {
+                break;
+            }
+            pageNumber++;
         }
         if (!found) {
             return firstPayslipYtd(current, joiningDate);
@@ -1631,13 +1668,24 @@ public class PayrollRunComputeAssembler {
 
     private Map<String, EmployeeLoan> approvedLoansById(String tenant) {
         Map<String, EmployeeLoan> byId = new HashMap<>();
-        org.springframework.data.domain.Page<EmployeeLoan> page = loanRepository
-                .findByTenantIdAndStatusOrderByCreatedAtDesc(tenant, APPROVED_LOAN,
-                        org.springframework.data.domain.PageRequest.of(0, 1000));
-        if (page != null) {
-            for (EmployeeLoan loan : page.getContent()) {
-                byId.put(loan.getId(), loan);
+        // PAY-03: walk every page of APPROVED loans (no 1,000-loan silent cap).
+        int pageNumber = 0;
+        while (true) {
+            org.springframework.data.domain.Page<EmployeeLoan> page = loanRepository
+                    .findByTenantIdAndStatusOrderByCreatedAtDesc(tenant, APPROVED_LOAN,
+                            org.springframework.data.domain.PageRequest.of(pageNumber, 1000));
+            if (page == null || page.getContent() == null || page.getContent().isEmpty()) {
+                break;
             }
+            for (EmployeeLoan loan : page.getContent()) {
+                if (loan != null && loan.getId() != null) {
+                    byId.put(loan.getId(), loan);
+                }
+            }
+            if (!page.hasNext()) {
+                break;
+            }
+            pageNumber++;
         }
         return byId;
     }

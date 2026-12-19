@@ -250,6 +250,32 @@ class AttendanceCorrectionServiceImplTest {
     }
 
     @Test
+    void approveIsBlockedWhenThePayrollPeriodIsLocked() {
+        AttendanceCorrection pending = pendingCorrection(
+                LocalDateTime.of(2026, 6, 15, 9, 30), LocalDateTime.of(2026, 6, 15, 19, 30));
+        AttendanceRecord existing = record(
+                LocalDateTime.of(2026, 6, 15, 9, 0), LocalDateTime.of(2026, 6, 15, 18, 0));
+        when(correctionRepository.findByIdAndTenantId("corr-1", TENANT))
+                .thenReturn(Optional.of(pending));
+        when(attendanceRecordRepository.findByIdAndTenantId("rec-1", TENANT))
+                .thenReturn(Optional.of(existing));
+        com.workzenhr.platform.tenant.PayrollPeriodLockPort lockPort =
+                org.mockito.Mockito.mock(com.workzenhr.platform.tenant.PayrollPeriodLockPort.class);
+        lenient().when(lockPort.isLocked(TENANT, RECORD_DATE)).thenReturn(true);
+        service.setPayrollPeriodLockPort(lockPort);
+
+        assertThatThrownBy(() -> service.reviewCorrection(
+                        reviewerCtx(), "corr-1", new CorrectionReviewRequest("approve", "Looks right")))
+                .isInstanceOfSatisfying(BusinessException.class, error -> {
+                    assertThat(error.errorCode()).isEqualTo("PAYROLL_LOCKED");
+                    assertThat(error.status()).isEqualTo(409);
+                });
+        verify(correctionRepository, never()).claimReview(any(), any(), any(), any(), any(), any(), any());
+        verify(attendanceRecordRepository, never())
+                .applyApprovedCorrection(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void rejectOnlyUpdatesCorrectionStatus() {
         AttendanceCorrection pending = pendingCorrection(
                 LocalDateTime.of(2026, 6, 15, 9, 30), LocalDateTime.of(2026, 6, 15, 19, 30));

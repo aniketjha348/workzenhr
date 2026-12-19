@@ -19,7 +19,7 @@
 // them, and their consent is captured at approval.
 
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr, todayStr } from "@/shared/utils/format";
@@ -30,6 +30,21 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import type { PayrollRunDTO, PayslipDTO } from "../types";
+
+interface RunPayslipsPage {
+  run: PayrollRunDTO;
+  payslips: PayslipDTO[];
+  totalPayslips: number;
+  page: number;
+  pageSize: number;
+}
+
+const PAYMENT_PAYSLIPS_PAGE_SIZE = 100;
+
+function flattenPaymentPayslips(pages: RunPayslipsPage[] | undefined): PayslipDTO[] {
+  if (!pages) return [];
+  return pages.flatMap((p) => p.payslips ?? []);
+}
 
 interface RecordPaymentResult {
   runId: string;
@@ -73,13 +88,38 @@ export function RecordPaymentDialog({
   }
   const dirty = baseline !== "" && JSON.stringify({ date, reference, dispositions, reasons }) !== baseline;
 
+  // PAY-UI-01: load EVERY payslip page of the run before recording payment so
+  // an employee beyond the first page can never be marked PAID unseen.
+  const allPayslipsQ = useInfiniteQuery({
+    queryKey: ["payroll", "run", run.id, "payment-payslips"],
+    queryFn: ({ pageParam }) =>
+      api.get<RunPayslipsPage>(
+        `/api/v1/tenant/payroll/runs/${run.id}?page=${pageParam}&pageSize=${PAYMENT_PAYSLIPS_PAGE_SIZE}`
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (last) => {
+      const page = last.page ?? 1;
+      const pageSize = last.pageSize ?? PAYMENT_PAYSLIPS_PAGE_SIZE;
+      return pageSize > 0 && page * pageSize < (last.totalPayslips ?? 0) ? page + 1 : undefined;
+    },
+    enabled: open,
+  });
+  const flattened = useMemo(() => flattenPaymentPayslips(allPayslipsQ.data?.pages), [allPayslipsQ.data]);
+  const loadedAll = !!allPayslipsQ.data && !allPayslipsQ.hasNextPage && !allPayslipsQ.isFetchingNextPage;
+  // While the full run is still loading (or failed) never fall back to a
+  // partial page: the merged page data is the only trustworthy population.
+  const fullPayslips = allPayslipsQ.data ? flattened : payslips;
   const payable = useMemo(
-    () => payslips.filter((p) => p.net != null && Number(p.net) > 0),
-    [payslips]
+    () => fullPayslips.filter((p) => p.net != null && Number(p.net) > 0),
+    [fullPayslips]
   );
   const negativeNet = useMemo(
-    () => payslips.filter((p) => p.net != null && Number(p.net) < 0),
-    [payslips]
+    () => fullPayslips.filter((p) => p.net != null && Number(p.net) < 0),
+    [fullPayslips]
+  );
+  const reviewedEmployeeIds = useMemo(
+    () => payable.filter((p) => p.paymentStatus !== "PAID").map((p) => p.employeeId),
+    [payable]
   );
   const heldRows = Object.entries(dispositions).filter(([, value]) => value === "hold");
   const failedRows = Object.entries(dispositions).filter(([, value]) => value === "fail");
@@ -103,6 +143,7 @@ export function RecordPaymentDialog({
           employeeId,
           reason: reasons[employeeId]?.trim() || null,
         })),
+        reviewedEmployeeIds,
       }),
     onSuccess: (result) => {
       const parts = [`${result.paid} paid`];
@@ -145,7 +186,7 @@ export function RecordPaymentDialog({
       footer={
         <FormDialog.Footer>
           <FormDialog.Cancel />
-          <FormDialog.Submit disabled={payable.length === 0}>Record payment</FormDialog.Submit>
+          <FormDialog.Submit disabled={payable.length === 0 || !loadedAll || allPayslipsQ.isError}>Record payment</FormDialog.Submit>
         </FormDialog.Footer>
       }
       onSubmit={() => mutation.mutate()}
@@ -188,7 +229,15 @@ export function RecordPaymentDialog({
           </p>
         </div>
 
-        {payable.length === 0 ? (
+        {allPayslipsQ.isLoading || (!loadedAll && !allPayslipsQ.isError) ? (
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+            Loading every payslip in this run ({flattened.length} loaded so far)…
+          </p>
+        ) : allPayslipsQ.isError ? (
+          <p className="rounded-lg border border-danger/30 p-3 text-sm text-danger dark:text-danger">
+            Could not load every payslip in this run. Close the dialog and retry before recording payment.
+          </p>
+        ) : payable.length === 0 ? (
           <p className="rounded-lg border p-3 text-sm text-muted-foreground">
             This run has no payable payslips (zero or negative net). Nothing to record.
           </p>

@@ -11,9 +11,15 @@ import java.util.List;
  */
 public record RecordPaymentRequest(LocalDate date, String reference,
                                    List<PaymentFailureRequest> failures,
-                                   List<PaymentHoldRequest> holds) {
+                                   List<PaymentHoldRequest> holds,
+                                   List<String> reviewedEmployeeIds) {
 
     public RecordPaymentRequest(LocalDate date, String reference, List<PaymentFailureRequest> failures) {
-        this(date, reference, failures, null);
+        this(date, reference, failures, null, null);
+    }
+
+    public RecordPaymentRequest(LocalDate date, String reference, List<PaymentFailureRequest> failures,
+                                List<PaymentHoldRequest> holds) {
+        this(date, reference, failures, holds, null);
     }
 }

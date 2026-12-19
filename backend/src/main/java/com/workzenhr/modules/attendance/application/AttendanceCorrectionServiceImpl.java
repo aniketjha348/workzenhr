@@ -74,6 +74,13 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
     private final ObjectProvider<EmployeeDirectoryPort> employeeDirectory;
     /** Optional employees-module profile facts: enriches employeeName on rows. */
     private com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort;
+    /** ATTEND-01: payroll period lock (APPROVED/PAID/LOCKED run blocks corrections). */
+    private com.workzenhr.platform.tenant.PayrollPeriodLockPort payrollPeriodLockPort;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPayrollPeriodLockPort(com.workzenhr.platform.tenant.PayrollPeriodLockPort payrollPeriodLockPort) {
+        this.payrollPeriodLockPort = payrollPeriodLockPort;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setEmployeeProfilePort(com.workzenhr.platform.tenant.EmployeeProfilePort employeeProfilePort) {
@@ -472,9 +479,12 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
         if (newCheckIn.isAfter(now) || (newCheckOut != null && newCheckOut.isAfter(now))) {
             throw new BusinessException("The corrected punch times cannot be in the future.");
         }
-        // DEFERRED: TS payroll-period lock (409 PAYROLL_LOCKED when a payroll run
-        // exists for the record's period) needs the payroll module's runs; not
-        // checkable from attendance and therefore not faked here.
+        // ATTEND-01: refuse approval when the record's month has an APPROVED,
+        // PAID or LOCKED payroll run (read through the foundation port).
+        if (payrollPeriodLockPort != null && payrollPeriodLockPort.isLocked(tenantId, record.getDate())) {
+            throw new BusinessException("PAYROLL_LOCKED", 409,
+                    "This attendance date belongs to a payroll period that is already approved, paid or locked.");
+        }
 
         AttendanceShiftCalculator.Facts facts =
                 AttendanceShiftCalculator.attendanceFromShift(shift, newCheckIn, newCheckOut);

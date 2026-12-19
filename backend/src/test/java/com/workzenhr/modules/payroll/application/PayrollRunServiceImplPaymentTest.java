@@ -66,7 +66,8 @@ class PayrollRunServiceImplPaymentTest extends PayrollRunServiceImplTestBase {
 
         RecordPaymentResponse response = service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
                 new RecordPaymentRequest(LocalDate.parse("2026-12-05"), " NEFT-123 ",
-                        List.of(new PaymentFailureRequest("emp-3", "account closed"))));
+                        List.of(new PaymentFailureRequest("emp-3", "account closed")), null,
+                        List.of("emp-1")));
 
         assertThat(response.paidCount()).isEqualTo(1);
         assertThat(response.failedCount()).isEqualTo(1);
@@ -126,7 +127,8 @@ class PayrollRunServiceImplPaymentTest extends PayrollRunServiceImplTestBase {
         when(payslipRepository.save(any(Payslip.class))).thenAnswer(inv -> inv.getArgument(0));
 
         RecordPaymentResponse response = service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
-                new RecordPaymentRequest(LocalDate.parse("2026-12-06"), "NEFT-NEW", List.of()));
+                new RecordPaymentRequest(LocalDate.parse("2026-12-06"), "NEFT-NEW", List.of(), null,
+                        List.of("emp-2")));
 
         assertThat(response.paidCount()).isEqualTo(1);
         assertThat(response.skippedCount()).isEqualTo(1);
@@ -146,7 +148,8 @@ class PayrollRunServiceImplPaymentTest extends PayrollRunServiceImplTestBase {
 
         RecordPaymentResponse response = service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
                 new RecordPaymentRequest(LocalDate.parse("2026-12-07"), "NEFT-HOLD", List.of(),
-                        List.of(new PaymentHoldRequest("emp-2", "bank details under review"))));
+                        List.of(new PaymentHoldRequest("emp-2", "bank details under review")),
+                        List.of("emp-1")));
 
         assertThat(response.paidCount()).isEqualTo(1);
         assertThat(response.failedCount()).isZero();
@@ -157,11 +160,70 @@ class PayrollRunServiceImplPaymentTest extends PayrollRunServiceImplTestBase {
         assertThat(held.getPaymentFailureReason()).isNull();
 
         service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
-                new RecordPaymentRequest(LocalDate.parse("2026-12-08"), "NEFT-RELEASE", List.of()));
+                new RecordPaymentRequest(LocalDate.parse("2026-12-08"), "NEFT-RELEASE", List.of(), null,
+                        List.of("emp-2")));
 
         assertThat(held.getPaymentStatus()).isEqualTo("PAID");
         assertThat(held.getPaymentHoldReason()).isNull();
         assertThat(held.getPaymentReference()).isEqualTo("NEFT-RELEASE");
+    }
+
+    @Test
+    void bankPaymentRefusesToMarkUnreviewedPayableEmployeesPaid() {
+        PayrollRun run = run("APPROVED");
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run));
+        Payslip reviewed = payslip("emp-1", "500.00");
+        Payslip unseen = payslip("emp-2", "700.00");
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(reviewed, unseen));
+        when(payslipRepository.save(any(Payslip.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThatThrownBy(() -> service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
+                new RecordPaymentRequest(LocalDate.parse("2026-12-09"), "NEFT-X", List.of(), null,
+                        List.of("emp-1"))))
+                .isInstanceOfSatisfying(BusinessException.class, error -> {
+                    assertThat(error.status()).isEqualTo(409);
+                    assertThat(error.getMessage()).contains("emp-2");
+                });
+        assertThat(unseen.getPaymentStatus()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void bankPaymentRequiresReviewedEmployeeList() {
+        PayrollRun run = run("APPROVED");
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID)).thenReturn(Optional.of(run));
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(payslip("emp-1", "500.00")));
+
+        assertThatThrownBy(() -> service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
+                new RecordPaymentRequest(LocalDate.parse("2026-12-09"), "NEFT-X", List.of())))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.status()).isEqualTo(400));
+        verify(payslipRepository, never()).save(any());
+    }
+
+    @Test
+    void retryWithFailureListNeverDowngradesAnAlreadyPaidPayslip() {
+        when(runRepository.findByTenantIdAndId(TENANT, RUN_ID))
+                .thenReturn(Optional.of(run("APPROVED")));
+        Payslip alreadyPaid = payslip("emp-1", "500.00");
+        alreadyPaid.setPaymentStatus("PAID");
+        alreadyPaid.setPaymentReference("NEFT-OLD");
+        alreadyPaid.setPaymentDate(LocalDate.parse("2026-12-05"));
+        when(payslipRepository.findByTenantIdAndPayrollRunId(TENANT, RUN_ID))
+                .thenReturn(List.of(alreadyPaid));
+
+        RecordPaymentResponse response = service.recordBankPayment(TENANT, "finance@acme.test", RUN_ID,
+                new RecordPaymentRequest(LocalDate.parse("2026-12-10"), "NEFT-RETRY",
+                        List.of(new PaymentFailureRequest("emp-1", "stale retry")), null,
+                        List.of("emp-1")));
+
+        assertThat(response.failedCount()).isZero();
+        assertThat(response.skippedCount()).isEqualTo(1);
+        assertThat(alreadyPaid.getPaymentStatus()).isEqualTo("PAID");
+        assertThat(alreadyPaid.getPaymentReference()).isEqualTo("NEFT-OLD");
+        assertThat(alreadyPaid.getPaymentFailureReason()).isNull();
+        verify(payslipRepository, never()).save(any());
     }
 
     @Test

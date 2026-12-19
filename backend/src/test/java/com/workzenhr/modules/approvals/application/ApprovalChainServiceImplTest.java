@@ -38,6 +38,12 @@ class ApprovalChainServiceImplTest {
     private final ApprovalChainServiceImpl service = new ApprovalChainServiceImpl(
             stepRepository, workflowRepository, workflowService, new ObjectMapper());
 
+    @org.junit.jupiter.api.BeforeEach
+    void defaultAtomicClaimSucceeds() {
+        when(stepRepository.claimDecision(anyString(), anyString(), any(), any(), any(), any(), any()))
+                .thenReturn(1);
+    }
+
     // ---------------------------------------------------------------- normalise
 
     @Test

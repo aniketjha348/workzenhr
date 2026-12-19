@@ -31,6 +31,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -60,6 +61,9 @@ class LeaveRequestServiceImplTest {
         when(requestRepository.save(any(LeaveRequest.class))).thenAnswer(inv -> inv.getArgument(0));
         when(balanceRepository.save(any(LeaveBalance.class))).thenAnswer(inv -> inv.getArgument(0));
         when(ledgerRepository.save(any(LeaveLedgerEntry.class))).thenAnswer(inv -> inv.getArgument(0));
+        // LEAVE-02: atomic status claim succeeds by default in mocked tests.
+        when(requestRepository.claimDecision(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any())).thenReturn(1);
     }
 
     private static LeaveActorContext employeeCtx() {
@@ -271,6 +275,23 @@ class LeaveRequestServiceImplTest {
     // ------------------------------------------------------------------
     // Decide: approve (pending -> used, APPROVED ledger pair)
     // ------------------------------------------------------------------
+
+    @Test
+    void duplicateDecisionLosesTheAtomicClaimBeforeTouchingBalances() {
+        LeaveType type = paidType(12);
+        LeaveRequest request = pendingRequest(type, 5);
+        when(requestRepository.findByIdAndTenantId("req-1", "tenant-1")).thenReturn(Optional.of(request));
+        when(requestRepository.claimDecision(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any())).thenReturn(0);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.decideLeaveRequest(approverCtx(), "req-1",
+                        new LeaveRequestActionRequest("approve", "Late duplicate")));
+
+        assertEquals(409, ex.status());
+        verify(balanceRepository, never()).findForUpdate(any(), any(), any(), any());
+        verify(ledgerRepository, never()).save(any(LeaveLedgerEntry.class));
+    }
 
     @Test
     void approveMovesPendingToUsedAndWritesApprovedLedgerPair() {

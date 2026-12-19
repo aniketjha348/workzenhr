@@ -57,6 +57,10 @@ class LeavePolicyV16Test {
     @BeforeEach
     void setUp() {
         requestRepository = mock(LeaveRequestRepository.class);
+        when(requestRepository.claimDecision(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(1);
         typeRepository = mock(LeaveTypeRepository.class);
         balanceRepository = mock(LeaveBalanceRepository.class);
         segmentRepository = mock(LeaveRequestSegmentRepository.class);

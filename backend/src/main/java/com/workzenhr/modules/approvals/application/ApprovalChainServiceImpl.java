@@ -526,13 +526,23 @@ public class ApprovalChainServiceImpl implements ApprovalChainService {
                     "An earlier approval level is still pending.");
         }
 
-        step.setStatus(input.action() == ApprovalDecisionAction.APPROVE
+        ApprovalStepStatus newStatus = input.action() == ApprovalDecisionAction.APPROVE
                 ? ApprovalStepStatus.APPROVED
-                : ApprovalStepStatus.REJECTED);
+                : ApprovalStepStatus.REJECTED;
+        LocalDateTime actedAt = LocalDateTime.now();
+        // APPROVAL-01: claim the PENDING step atomically; a concurrent
+        // decision that already moved it loses here with 409 instead of
+        // overwriting the winner (e.g. approval racing a rejection).
+        int claimed = stepRepository.claimDecision(step.getId(), input.tenantId(),
+                ApprovalStepStatus.PENDING, newStatus, trimToNull(input.note()),
+                trimToNull(input.actorEmail()), actedAt);
+        if (claimed != 1) {
+            throw new BusinessException(ErrorCodes.CONFLICT, 409, "This approval step is already decided.");
+        }
+        step.setStatus(newStatus);
         step.setNote(trimToNull(input.note()));
         step.setActedByEmail(trimToNull(input.actorEmail()));
-        step.setActedAt(LocalDateTime.now());
-        stepRepository.save(step);
+        step.setActedAt(actedAt);
         audit(input.tenantId(), input.actorEmail(), input.actorRole(),
                 step.getStatus() == ApprovalStepStatus.APPROVED
                         ? "approval.step.approved"

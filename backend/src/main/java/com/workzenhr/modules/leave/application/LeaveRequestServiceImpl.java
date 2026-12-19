@@ -73,6 +73,13 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     private final ObjectProvider<ApprovalChainPort> approvalChainPortProvider; // null/empty = approvals engine unused (pre-chain behaviour)
     /** Optional employees-module profile facts: enriches employeeName/employeeCode on DTOs. */
     private EmployeeProfilePort employeeProfilePort;
+    /** LEAVE-01: transaction-scoped advisory lock provider (null in plain unit tests). */
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Autowired(required = false)
+    public void setEntityManager(jakarta.persistence.EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
 
     @Autowired(required = false)
     public void setEmployeeProfilePort(EmployeeProfilePort employeeProfilePort) {
@@ -554,6 +561,10 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         // V64: long requests need a supporting-document reference when the type asks for one.
         LeaveRequestValidator.requireDocumentForLongRequest(leaveType, totalDays, body.documentNote());
 
+        // LEAVE-01: serialize creates per tenant + employee for the rest of
+        // this transaction, so a concurrent request waits and then sees this
+        // request's row in the overlap check and pending balance.
+        lockEmployeeLeaveRequests(tenantId, employeeId);
         var overlap = leaveRequestRepository.findOverlappingRequest(
                 tenantId, employeeId, List.of("PENDING", "APPROVED"), body.startDate(), body.endDate());
         LeaveRequestValidator.requireNoOverlap(overlap);
@@ -650,9 +661,15 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
 
         if ("cancel".equals(action)) {
             LeaveRequestValidator.requireRequesterCanCancel(ctx, request);
+            Instant cancelledAt = Instant.now();
+            int cancelled = leaveRequestRepository.claimDecision(request.getId(), tenantId,
+                    "PENDING", "CANCELLED", request.getReviewerEmail(), request.getReviewNote(), cancelledAt);
+            if (cancelled != 1) {
+                throw new BusinessException(com.workzenhr.common.ErrorCodes.CONFLICT, 409,
+                        "This leave request has already been decided.");
+            }
             request.setStatus("CANCELLED");
-            request.setReviewedAt(Instant.now());
-            leaveRequestRepository.save(request);
+            request.setReviewedAt(cancelledAt);
             releasePendingDays(ctx, tenantId, request, "CANCELLED");
             cancelApprovalChain(tenantId, request.getId());
             return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(request,
@@ -682,17 +699,23 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         }
 
         Instant now = Instant.now();
+        String newStatus = "approve".equals(action) ? "APPROVED" : "REJECTED";
+        // LEAVE-02: atomic PENDING → decided claim; a concurrent/duplicate
+        // decision gets 409 before any balance or ledger movement.
+        int claimed = leaveRequestRepository.claimDecision(request.getId(), tenantId,
+                "PENDING", newStatus, ctx.actorEmail(), body.note(), now);
+        if (claimed != 1) {
+            throw new BusinessException(com.workzenhr.common.ErrorCodes.CONFLICT, 409,
+                    "This leave request has already been decided.");
+        }
         request.setReviewerEmail(ctx.actorEmail());
         request.setReviewNote(body.note());
         request.setReviewedAt(now);
+        request.setStatus(newStatus);
 
         if ("approve".equals(action)) {
-            request.setStatus("APPROVED");
-            leaveRequestRepository.save(request);
             approveBalanceMove(ctx, tenantId, request);
         } else {
-            request.setStatus("REJECTED");
-            leaveRequestRepository.save(request);
             releasePendingDays(ctx, tenantId, request, "REJECTED");
         }
         // After the decision is persisted, still inside this @Transactional
@@ -711,6 +734,16 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         fireWorkflow(tenantId, "leave.decided", decidedPayload);
         return new LeaveRequestDecisionResponse(LeaveRequestDtoMapper.toDTO(request,
                 profileById(tenantId, request.getEmployeeId())), null, null);
+    }
+
+    /** LEAVE-01: per tenant + employee transaction advisory lock (no-op without an EntityManager). */
+    private void lockEmployeeLeaveRequests(String tenantId, String employeeId) {
+        if (entityManager == null || tenantId == null || employeeId == null) {
+            return;
+        }
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(hashtext(:key))")
+                .setParameter("key", "leave-request:" + tenantId + ":" + employeeId)
+                .getSingleResult();
     }
 
     /** One employee's profile facts for DTO enrichment; null when unknown/port absent. */

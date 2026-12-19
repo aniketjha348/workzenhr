@@ -110,9 +110,9 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     /** Workflow producer (Wave R5 hook): null provider in legacy constructions = no fire. */
     private final ObjectProvider<WorkflowTriggerPort> workflowTriggerPortProvider;
 
-    /** Wave AE: when true, an attendance-feed failure fails the compute loudly (400) instead of fail-open empty. Default false = documented fail-open. */
-    @org.springframework.beans.factory.annotation.Value("${workzenhr.payroll.attendance-feed.fail-closed:false}")
-    private boolean attendanceFeedFailClosed;
+    /** PAY-01: an attendance-feed failure fails the compute loudly (400) instead of fail-open empty. Default true (fail closed). */
+    @org.springframework.beans.factory.annotation.Value("${workzenhr.payroll.attendance-feed.fail-closed:true}")
+    private boolean attendanceFeedFailClosed = true;
 
     /**
      * Deployment policy: when true, approving a run whose applicable rule
@@ -357,6 +357,8 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         requireStatus(run, PENDING_APPROVAL, "Only a submitted run can be approved.");
         PayrollMapper.requireNotSelfApproval(run, actorEmail, actorRole);
         requireStatutoryAcknowledgmentIfPolicyOn(run);
+        // PAY-05: blocker validation errors must stop approval server-side.
+        requireValidationPassed(run, PayrollMapper.tenant(tenantId));
         run.setStatus(APPROVED);
         run.setApprovedBy(PayrollMapper.trimToNull(actorEmail));
         run.setApprovedAt(LocalDateTime.now());
@@ -652,6 +654,18 @@ public class PayrollRunServiceImpl implements PayrollRunService {
 
         List<PaymentFailureRequest> failures = request.failures() == null ? List.of() : request.failures();
         List<PaymentHoldRequest> holds = request.holds() == null ? List.of() : request.holds();
+        // PAY-UI-01: every unsettled payable employee must have an explicit
+        // outcome (reviewed as paid, failed or held). Unseen employees are
+        // never marked PAID implicitly.
+        java.util.Set<String> reviewedIds = new java.util.HashSet<>();
+        if (request.reviewedEmployeeIds() == null) {
+            throw PayrollMapper.invalid("reviewedEmployeeIds is required: list every payable employee whose outcome you reviewed.");
+        }
+        for (String id : request.reviewedEmployeeIds()) {
+            if (id != null) {
+                reviewedIds.add(id);
+            }
+        }
         int paid = 0;
         int failed = 0;
         int skipped = 0;
@@ -659,6 +673,12 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         List<PaymentFailureRequest> recordedFailures = new ArrayList<>();
         List<PaymentHoldRequest> recordedHolds = new ArrayList<>();
         for (Payslip payslip : payslipRepository.findByTenantIdAndPayrollRunId(tenant, runId)) {
+            // PAY-04: PAID is immutable for this endpoint; a stale/retried
+            // request must never turn a settled transfer into FAILED.
+            if (PAYMENT_PAID.equals(payslip.getPaymentStatus())) {
+                skipped++;
+                continue;
+            }
             PaymentFailureRequest failure = failures.stream()
                     .filter(item -> item.employeeId() != null
                             && item.employeeId().equals(payslip.getEmployeeId()))
@@ -672,10 +692,6 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 payslipRepository.save(payslip);
                 recordedFailures.add(failure);
                 failed++;
-                continue;
-            }
-            if (PAYMENT_PAID.equals(payslip.getPaymentStatus())) {
-                skipped++;
                 continue;
             }
             PaymentHoldRequest hold = holds.stream()
@@ -693,6 +709,10 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             if (payslip.getNet() == null || payslip.getNet().signum() <= 0) {
                 skipped++;
                 continue;
+            }
+            if (!reviewedIds.contains(payslip.getEmployeeId())) {
+                throw PayrollMapper.conflict("Payment outcome was not reviewed for employee "
+                        + payslip.getEmployeeId() + ". Refresh the dialog and review every payable employee before recording payment.");
             }
             payslip.setPaymentStatus(PAYMENT_PAID);
             payslip.setPaymentDate(date);
@@ -846,6 +866,42 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         return runRepository.lockByTenantIdAndId(tenant, runId)
                 .or(() -> runRepository.findByTenantIdAndId(tenant, runId))
                 .orElseThrow(() -> PayrollMapper.notFound("Payroll run"));
+    }
+
+    /**
+     * PAY-05: refuse approval while the validation report carries blocker
+     * errors (negative net, or missing statutory/bank identity for a paid
+     * row). An intentionally zero-pay row (zero gross with zero net) is
+     * informational, not a blocker.
+     */
+    private void requireValidationPassed(PayrollRun run, String tenant) {
+        List<Payslip> payslips = payslipRepository.findByTenantIdAndPayrollRunId(tenant, run.getId());
+        if (payslips == null || payslips.isEmpty()) {
+            return;
+        }
+        PayrollRunValidationReportResponse report = validationAssembler.build(run, payslips,
+                exportProfiles(tenant, payslips));
+        java.util.Map<String, Payslip> byPayslipId = new java.util.HashMap<>();
+        for (Payslip payslip : payslips) {
+            if (payslip != null && payslip.getId() != null) {
+                byPayslipId.put(payslip.getId(), payslip);
+            }
+        }
+        List<String> blockers = new ArrayList<>();
+        for (PayrollRunValidationReportResponse.ValidationIssue issue : report.errors()) {
+            if ("ZERO_GROSS".equals(issue.code())) {
+                Payslip payslip = issue.payslipId() == null ? null : byPayslipId.get(issue.payslipId());
+                BigDecimal net = payslip == null ? null : payslip.getNet();
+                if (net == null || net.signum() <= 0) {
+                    continue; // intentionally zero-pay row
+                }
+            }
+            blockers.add(issue.code() + " (" + issue.employeeId() + ")");
+        }
+        if (!blockers.isEmpty()) {
+            throw PayrollMapper.conflict("This run has blocking validation errors: "
+                    + String.join(", ", blockers) + ". Resolve them or recalculate before approval.");
+        }
     }
 
     /**
