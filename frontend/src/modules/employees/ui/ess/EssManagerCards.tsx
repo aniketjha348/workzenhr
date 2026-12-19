@@ -29,10 +29,11 @@ import { statusLabel, todayStr } from "@/shared/utils/format";
 export function TeamPulseSection({ enabled = true }: { enabled?: boolean }) {
   const teamQ = useEssTeam({ enabled });
   const team = teamQ.data;
-  if (!enabled || teamQ.isLoading || teamQ.isError || !team || team.members.length === 0) {
+  const members = team?.members ?? [];
+  if (!enabled || teamQ.isLoading || teamQ.isError || !team || members.length === 0) {
     return null;
   }
-  const onLeaveToday = team.members.filter((member) => member.onLeaveTypeName);
+  const onLeaveToday = members.filter((member) => member.onLeaveTypeName);
   return (
     <section aria-labelledby="ess-team-title" className="space-y-2">
       <h2 id="ess-team-title" className="text-sm font-semibold">Your team</h2>
