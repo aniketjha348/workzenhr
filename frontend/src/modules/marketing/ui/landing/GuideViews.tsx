@@ -106,7 +106,7 @@ export function GuideArticleView({ guide }: { guide: GuideArticle }) {
     dateModified: guide.updated,
     inLanguage: "en-IN",
     image: [SOCIAL_IMAGE.url],
-    author: { "@id": BRAND.orgId },
+    author: { "@id": BRAND.orgId, name: "WorkZen HR editorial team" },
     publisher: { "@id": BRAND.orgId },
     isPartOf: { "@id": BRAND.websiteId },
     mainEntityOfPage: url,
@@ -136,7 +136,7 @@ export function GuideArticleView({ guide }: { guide: GuideArticle }) {
             <a href="/guides" className="underline-offset-4 hover:underline">
               Guides
             </a>{" "}
-            · {guide.readingMinutes} min read · Updated{" "}
+            · By WorkZen HR editorial team · {guide.readingMinutes} min read · Updated{" "}
             <time dateTime={guide.updated}>{guide.updated}</time>
           </p>
           <h1 className="mt-4 max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
