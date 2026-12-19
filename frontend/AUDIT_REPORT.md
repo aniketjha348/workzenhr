@@ -12,7 +12,7 @@ WorkZenHR is a substantial multi-surface HRMS product, not a small dashboard. It
 
 The strongest improvement opportunity is not a wholesale redesign. It is consistency at the edges: status-colour contrast, focus management when workflows change, reduced-motion-safe programmatic navigation, complete tab semantics, consistent dialog safeguards, and simpler task flows in dense areas such as payroll and recruitment.
 
-This branch implements four targeted fixes and documents a design-system baseline. Broad module redesign remains phased so payroll, permissions, tenant isolation, route contracts and business logic are not changed in one risky sweep.
+This branch implements two merged audit passes of targeted fixes and documents a design-system baseline. Broad module redesign remains phased so payroll, permissions, tenant isolation, route contracts and business logic are not changed in one risky sweep.
 
 ## Scope and method
 
@@ -104,6 +104,12 @@ Scores are qualitative static-review estimates, not automated benchmark results.
 | FE-010 | P2 | Performance measurement | `frontend/src/components/shared/WebVitals.tsx`; `frontend/src/app/layout.tsx`; `frontend/package.json` | Web Vitals collection is mounted globally, but this pass had no access to production RUM storage or a fresh lab run. No verified current p75 metrics are available. | Confirm telemetry is retained and actionable; capture mobile/desktop p75 and Lighthouse on a production-like build. | M | Open |
 | FE-011 | P3 | Cross-browser validation | `frontend/src/app/globals.css`; `frontend/src/styles/tokens.css`; `frontend/src/components/ui/*` | Modern CSS colour functions, masks, backdrop filters and browser APIs need runtime validation across supported browsers. | Maintain a browser support matrix and add real browser checks for representative screens. | M | Open |
 | FE-012 | P3 | Design-system governance | `frontend/src/styles/tokens.css`; `frontend/src/app/globals.css`; `frontend/src/components/ui/*` | The token layer covered colour, type, radius and elevation but lacked documented motion-duration/easing and z-layer conventions. | Adopt the added motion/layer tokens for new/touched code; migrate old values gradually after overlay regression tests. | M | Partial |
+| FE-013 | P1 | Semantics / accessibility | `frontend/src/components/ui/card.tsx:31` | `CardTitle` defaulted to `h3`, so cards directly under a page `h1` skipped a heading level (WCAG 1.3.1 / 2.4.6). | Default to `h2`; pass `as="h3"` for nested cards (47 call sites updated across employee, payroll, platform-admin, reports, account and ESS cards). | M | Fixed in this branch |
+| FE-014 | P1 | SEO / crawl policy | `frontend/src/app/robots.ts:9` vs `frontend/src/app/spa/page.tsx:10` | `robots.txt` disallowed public pages that serve the `noindex` SPA shell (`/login`, `/signup`, `/resources`, legacy anchors). Google cannot read a noindex directive on a blocked URL. | Disallow only `/api/`, `/spa`, `/admin`, `/app`; keep public noindex routes crawlable. Add regression tests in `frontend/tests/seo/robots-policy.test.ts` and `site-origin.test.ts`. | S | Fixed in this branch |
+| FE-015 | P1 | Routing / IA | `frontend/src/shared/constants/spa-routes.ts:40`; `frontend/src/components/layout/router-history.client.ts:23` | `TENANT_SEGMENTS` missed `feed`, `surveys` and `inbox`, so stripped subdomain URLs could 404 on refresh; tab titles missed the new sections. | Add the three segments to the allowlist and add `Section_TITLES` entries (`Team feed`, `Surveys`, `Inbox`, `Account`). Add allowlist test coverage. | S | Fixed in this branch |
+| FE-016 | P2 | Metadata / privacy | `frontend/src/app/contractor/layout.tsx`; `frontend/src/app/offers/[id]/layout.tsx`; `frontend/src/app/preboarding/[id]/layout.tsx` | Client-only token-gated pages could not export metadata, inherited the site title and were indexable with candidate PII. | Add server `layout.tsx` files with route titles and `robots: { index: false, follow: false }`. | S | Fixed in this branch |
+| FE-017 | P2 | Accessibility | `frontend/src/modules/marketing/ui/landing/LandingSections.tsx:72` | Shared landing/guide shell had no skip link and `<main>` had no `#main-content`. | Add first-focusable `Skip to content` link and `main#main-content`. | S | Fixed in this branch |
+| FE-018 | P2 | Design tokens | `ShiftRosterBoard.tsx`, `EmployeeLifecycleStrip.tsx`, `AnnouncementCard.tsx`, `FeedPage.tsx`, `MobileTabBar.tsx`, `Integrations.tsx`, payroll/ESS/account/reports cards | Raw palette status chips and `text-[10px]`/`text-[11px]` one-offs bypassed the semantic status and type scales. | Map chips to `success`/`warning`/`info`/`danger`/`neutral`; move micro text to `text-2xs` (zero arbitrary micro sizes remain in `src`). | S | Fixed in this branch |
 
 ## Verified clean / strengths
 
@@ -121,6 +127,12 @@ Scores are qualitative static-review estimates, not automated benchmark results.
 2. Removed the hidden initial state from the server-rendered marketing hero.
 3. Focus the newly active signup step heading after a Workspace/Account transition.
 4. Centralised scroll behaviour so reduced-motion users receive immediate scrolling.
+5. Made `CardTitle` default to `h2` and corrected 47 nested card headings.
+6. Moved status chips and all remaining micro-text one-offs onto design tokens.
+7. Added server metadata and `noindex` for contractor, offer and preboarding token pages.
+8. Fixed the robots/noindex conflict for public SPA routes, with regression tests.
+9. Added `feed`, `surveys` and `inbox` to the tenant SPA allowlist and tab titles.
+10. Added a skip link and `#main-content` landmark to the shared landing/guide shell.
 
 ## Structural improvements still recommended
 

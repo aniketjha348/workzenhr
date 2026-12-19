@@ -136,7 +136,9 @@ These are conventions for new/touched code; old z-index utility classes should b
 ## 9. Accessibility baseline
 
 Target WCAG 2.2 AA. Required checks:
-- Semantic landmarks and one meaningful h1 per route.
+- Semantic landmarks and one meaningful h1 per route; `CardTitle` defaults to `h2` and nested cards pass `as="h3"` (no heading skips).
+- Every standalone shell includes a skip link and `<main id="main-content">` (home, landing/guide shell, tenant workspace, platform admin).
+- Public pages that serve the `noindex` SPA shell stay crawlable in `robots.txt`; only genuinely private/internal paths (`/api/`, `/spa`, `/admin`, `/app`) are disallowed.
 - Labels associated with all fields; errors associated with fields and announced.
 - Keyboard focus is always visible and moves to meaningful new context after route/step changes.
 - Dialogs trap focus, restore focus and prevent accidental dismissal during submit.

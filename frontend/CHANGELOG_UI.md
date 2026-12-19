@@ -29,26 +29,34 @@
 | `frontend/tests/shared/utils/scroll.test.ts` | No test for scroll preference mapping. | Tests reduced-motion → auto and normal-motion → smooth. | Protects the accessibility behaviour. |
 | `frontend/tests/modules/auth/signup-deferred-decisions.test.tsx` | Signup test did not verify focus after a step transition. | Test asserts that the Account heading receives focus after advancing. | Protects the focus hand-off. |
 
+## Merged audit pass additions
+
+A second audit pass was merged into this branch and then verified locally.
+
+| File | Before | After |
+|---|---|---|
+| `frontend/src/app/robots.ts` | Disallowed public noindex routes (`/login`, `/signup`, `/resources` and legacy anchors). | Disallows only `/api/`, `/spa`, `/admin`, `/app`; public noindex shells stay crawlable so Google can read `noindex`. |
+| `frontend/src/shared/constants/spa-routes.ts` | `TENANT_SEGMENTS` missed `feed`, `surveys`, `inbox`. | Added all three; SPA allowlist test now covers every sidebar destination. |
+| `frontend/src/components/layout/router-history.client.ts` | Tab titles missing for new sections. | Added `Team feed`, `Surveys`, `Inbox`, `Account`. |
+| `frontend/src/components/ui/card.tsx` + 32 card callers | `CardTitle` defaulted to `h3` (heading level skip). | Defaults to `h2`; 47 nested cards pass `as="h3"`. |
+| `frontend/src/modules/marketing/ui/landing/LandingSections.tsx` | No skip link / `#main-content` in the shared landing shell. | Added first-focusable skip link and `main#main-content`. |
+| `frontend/src/app/contractor/layout.tsx`, `offers/[id]/layout.tsx`, `preboarding/[id]/layout.tsx` (new) | Token-gated client pages had no metadata/noindex. | Server layouts with route titles and `noindex, nofollow`. |
+| `ShiftRosterBoard.tsx`, `EmployeeLifecycleStrip.tsx`, `AnnouncementCard.tsx`, `FeedPage.tsx`, `MobileTabBar.tsx`, `Integrations.tsx`, payroll/ESS/account/reports cards | Raw palette chips and `text-[10px]`/`text-[11px]` one-offs. | Semantic status tokens and `text-2xs`; zero arbitrary micro sizes remain in `src`. |
+| `frontend/tests/seo/robots-policy.test.ts` (new), `site-origin.test.ts` | Only `/resources` disallow was asserted. | Tests lock the private-only disallow policy, `/spa` noindex, and SPA allowlist coverage. |
+
 ## Verification status
 
-Changes were authored through the connected GitHub repository API. A local Bun/Node runtime, browser session, production environment and Lighthouse process were not available in this execution.
+Verified locally after both passes were merged:
 
-Therefore the following are **not claimed as passed**:
-- `bun test`
-- `bun run typecheck`
-- `bun run lint`
-- `bun run build` / SEO build verifier
-- Playwright E2E / visual snapshots
-- Lighthouse
-- axe-core
+- `bunx tsc --noEmit` — passed (exit 0)
+- `npx eslint .` — passed (exit 0)
+- `bun test` — 1279 passed, 1 skipped, 0 failed across 122 files
+- `NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in NEXT_PUBLIC_SITE_ORIGIN=https://workzenhr.in bun run build` — passed; `verify-seo-build: OK (https://workzenhr.in, 24 sitemap URLs)`
+
+Still outstanding (not claimed as passed):
+
+- Playwright E2E / visual snapshots and the 320–1920 responsive matrix
+- Lighthouse / axe-core / real-browser light + dark checks — the local production server failed on this machine's Node v27 alpha (`headers.hasOwnProperty is not a function` inside Next.js middleware) before pages rendered; re-run on a supported Node 20–24 runtime
 - Safari / Firefox / Edge manual checks
 
-Run these from `frontend/` before merging:
-
-1. `bun test`
-2. `bun run typecheck`
-3. `bun run lint`
-4. `bun run build`
-5. `bun run e2e`
-
-Resolve any failures before merging. Then capture Lighthouse on a production-like build at mobile and desktop sizes, in light and dark themes.
+Recommended before merging to main: run `bun run e2e` on supported Node, then capture Lighthouse and axe on a production-like build at mobile and desktop in light and dark themes.
