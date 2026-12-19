@@ -21,6 +21,7 @@ import type {
   EssSummaryDTO,
   EssTaxProofInput,
   EssTaxSubmitInput,
+  EssTeamDTO,
 } from "./employee-ess-api";
 
 // ---------- queries ----------
@@ -29,6 +30,15 @@ export function useEssSummary({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<EssSummaryDTO>({
     queryKey: employeeKeys.ess(),
     queryFn: essApi.fetchEssSummary,
+    enabled,
+  });
+}
+
+/** MSS team pulse: direct reports, today's attendance, on-leave and pending counts. */
+export function useEssTeam({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<EssTeamDTO>({
+    queryKey: employeeKeys.essTeam(),
+    queryFn: ({ signal }) => essApi.fetchEssTeam(signal),
     enabled,
   });
 }

@@ -327,6 +327,9 @@ public class WfhServiceImpl implements WfhService {
         }
         boolean approve = "approve".equals(action);
         String note = trimToNull(request.note());
+        if (!approve && note == null) {
+            throw new BusinessException("A rejection reason is required.");
+        }
         if (note != null && note.length() > 512) {
             throw new BusinessException("Note cannot exceed 512 characters.");
         }

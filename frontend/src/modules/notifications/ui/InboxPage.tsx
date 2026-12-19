@@ -12,19 +12,20 @@
 // configuration stays on the Approvals page behind approvals:manage.
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { Bell, CheckCheck, ListChecks, MailOpen } from "lucide-react";
+import { Bell, CheckCheck, ListChecks, MailOpen, TimerReset, UserCheck } from "lucide-react";
 import { Link, navigate } from "@/components/layout/router.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FilterSelect } from "@/components/shared/FilterSelect";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
-import { fmtDateTime, timeAgo } from "@/shared/utils/format";
+import { fmtDate, fmtDateTime, timeAgo } from "@/shared/utils/format";
 import { cn } from "@/shared/utils/cn";
 import {
   getConnectivityState,
@@ -32,6 +33,8 @@ import {
   subscribeConnectivity,
 } from "@/shared/utils/connectivity";
 import { canApproveAny, useApprovalsInbox } from "@/modules/approvals/services/approval-queries";
+import { tatFor } from "@/modules/approvals/services/approval-tat";
+import { MODULE_LABELS, type ApprovalModule } from "@/modules/approvals/services/approval-chain";
 import { InboxList } from "@/modules/approvals/ui/ApprovalsInbox";
 import {
   useMarkAllNotificationsRead,
@@ -156,7 +159,26 @@ export default function InboxPage() {
   const tab: InboxTab = tabs.some((t) => t.key === tabParam) ? (tabParam as InboxTab) : tabs[0].key;
 
   const inboxQ = useApprovalsInbox({ enabled: canSeeApprovals });
-  const inboxRows = inboxQ.data?.rows ?? [];
+  const inboxRows = useMemo(() => inboxQ.data?.rows ?? [], [inboxQ.data]);
+  const incomingDelegations = inboxQ.data?.incomingDelegations ?? [];
+  const outgoingDelegations = inboxQ.data?.outgoingDelegations ?? [];
+  const [moduleParam, setModuleParam] = useUrlString("module", "ALL");
+  const moduleOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: { value: string; label: string }[] = [];
+    for (const row of inboxRows) {
+      if (!row.module || seen.has(row.module)) continue;
+      seen.add(row.module);
+      options.push({
+        value: row.module,
+        label: MODULE_LABELS[row.module as ApprovalModule] ?? row.module,
+      });
+    }
+    return options;
+  }, [inboxRows]);
+  const visibleRows =
+    moduleParam === "ALL" ? inboxRows : inboxRows.filter((row) => row.module === moduleParam);
+  const overdue = inboxRows.filter((row) => tatFor(row.createdAt)?.state === "OVERDUE").length;
   const feedQ = useNotificationsFeed(false, { enabled: !offline });
   const notifications = feedQ.data?.pages.flatMap((p) => p.rows) ?? [];
   const unread = feedQ.data?.pages[0]?.unread ?? 0;
@@ -199,7 +221,58 @@ export default function InboxPage() {
           <Bell className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
           {feedQ.isLoading ? "…" : unread} unread
         </Badge>
+        {canSeeApprovals && overdue > 0 && (
+          <Badge variant="outline" className="tabular-nums border-danger/30 bg-danger-subtle text-danger">
+            <TimerReset className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            {overdue} overdue
+          </Badge>
+        )}
       </div>
+
+      {(incomingDelegations.length > 0 || outgoingDelegations.length > 0) && (
+        <div className="mb-4 space-y-2">
+          {incomingDelegations.map((delegation) => (
+            <p
+              key={delegation.id}
+              role="status"
+              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+            >
+              <UserCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span className="font-medium">{delegation.fromEmail ?? "A colleague"}</span> handed you
+              their approvals until {fmtDate(delegation.endsAt)} · {delegation.moduleLabel}
+            </p>
+          ))}
+          {outgoingDelegations.map((delegation) => (
+            <p
+              key={delegation.id}
+              role="status"
+              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-warning/30 bg-warning-subtle px-3 py-2 text-xs"
+            >
+              <UserCheck className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+              You handed approvals to <span className="font-medium">{delegation.toEmail ?? "a colleague"}</span>{" "}
+              until {fmtDate(delegation.endsAt)} · {delegation.moduleLabel}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {canSeeApprovals && tab === "needs-action" && inboxRows.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-end gap-2">
+          <FilterSelect
+            label="Module"
+            value={moduleParam}
+            onChange={setModuleParam}
+            options={moduleOptions}
+            placeholder="All requests"
+            className="w-52"
+          />
+          {moduleParam !== "ALL" && (
+            <Button variant="ghost" size="sm" onClick={() => setModuleParam("ALL")}>
+              Clear filter
+            </Button>
+          )}
+        </div>
+      )}
 
       {offline && (
         <p
@@ -229,7 +302,14 @@ export default function InboxPage() {
               />
             ) : (
               <>
-                <InboxList rows={inboxRows} />
+                {moduleParam !== "ALL" && visibleRows.length === 0 ? (
+                  <EmptyState
+                    title="Nothing waiting in this module"
+                    description="Clear the module filter to see the rest of your queue."
+                  />
+                ) : (
+                  <InboxList rows={visibleRows} />
+                )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   Approval workflow configuration lives in{" "}
                   <Link to="/app/approvals" className="font-medium text-primary hover:underline">

@@ -373,6 +373,7 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         String action = LeaveRequestValidator.normalizeAction(body);
         LeaveRequest request = findRequest(id, tenantId);
         LeaveRequestValidator.requirePending(request);
+        LeaveRequestValidator.requireRejectionReason(action, body.note());
 
         if ("cancel".equals(action)) {
             LeaveRequestValidator.requireRequesterCanCancel(ctx, request);

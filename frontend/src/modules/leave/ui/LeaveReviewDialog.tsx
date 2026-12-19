@@ -38,12 +38,13 @@ export function ReviewDialog({
         </>
       }
       extra={<ApprovalProgress entityId={r.id} />}
-      optionalSuffix={review.action === "reject" ? " (optional)" : ""}
+      optionalSuffix={review.action === "approve" ? " (optional)" : ""}
       placeholderApprove="Optional note for the employee"
       placeholderReject="e.g. Team crunch week — please re-plan"
       action={review.action}
       confirmLabel={review.action === "approve" ? "Approve" : "Reject"}
       loading={loading}
+      noteRequired={review.action === "reject"}
       onConfirm={onConfirm}
     />
   );

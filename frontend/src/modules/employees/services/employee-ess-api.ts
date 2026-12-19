@@ -47,6 +47,28 @@ export interface EssLeaveRequestInput {
   reason: string;
 }
 
+/** One direct report in the MSS team pulse (`GET /ess/team`). */
+export interface EssTeamMemberDTO {
+  employeeId: string;
+  name: string;
+  employeeCode: string | null;
+  designation: string | null;
+  department: string | null;
+  employmentStatus: string | null;
+  attendanceStatus: string | null;
+  onLeaveTypeName: string | null;
+  pendingLeaveCount: number;
+}
+
+export interface EssTeamDTO {
+  members: EssTeamMemberDTO[];
+  attendanceVisible: boolean;
+  present: number;
+  absent: number;
+  onLeave: number;
+  pendingRequests: number;
+}
+
 export interface EssFbpAllocationInput {
   planId: string;
   componentId: string;
@@ -94,6 +116,10 @@ export interface EssTaxProofInput {
 
 export function fetchEssSummary() {
   return api.get<EssSummaryDTO>("/api/v1/tenant/ess");
+}
+
+export function fetchEssTeam(signal?: AbortSignal) {
+  return api.get<EssTeamDTO>("/api/v1/tenant/ess/team", signal);
 }
 
 export async function fetchEssFbpAllocations(financialYear: string): Promise<EmployeeFbpAllocationDTO[]> {

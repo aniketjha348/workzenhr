@@ -54,8 +54,12 @@ All methods return `ApiResponse<...>` from `com.workzenhr.common`.
 | `GET /api/v1/tenant/approvals/approvers` | `approvals/approvers/route.ts` GET | `ApprovalsController.listApprovers` -> `ApprovalWorkflowService.listApprovers` |
 | `GET /api/v1/tenant/approvals/inbox` | `approvals/inbox/route.ts` GET | `ApprovalsController.listInbox` -> `ApprovalChainService.listInbox` |
 | `GET /api/v1/tenant/approvals/chain?entityType=&entityId=` | `approvals/chain/route.ts` GET | `ApprovalsController.getChain` -> `ApprovalChainService.getChain`; step details (approver/actor emails, notes) only for `approvals:manage`/`*` holders or chain participants (named approver/actor, or a role a PENDING step targets), else 403 |
+| `GET /api/v1/tenant/approvals/delegations` | (new, #111) | `ApprovalsController.listDelegations` -> `ApprovalDelegationService.listDelegations` |
+| `GET /api/v1/tenant/approvals/delegations/options` | (new, #111) | `ApprovalsController.delegationOptions` -> `ApprovalDelegationService.delegationOptions` |
+| `POST /api/v1/tenant/approvals/delegations` (201) | (new, #111) | `ApprovalsController.createDelegation` -> `ApprovalDelegationService.createDelegation` |
+| `DELETE /api/v1/tenant/approvals/delegations/{id}` | (new, #111) | `ApprovalsController.revokeDelegation` -> `ApprovalDelegationService.revokeDelegation` |
 
-7 endpoints total. There is no TS `GET /workflows/{id}` route, so none was invented.
+11 endpoints total. There is no TS `GET /workflows/{id}` route, so none was invented.
 `{id}`, `entityId`, `workflowId` are `String` (cuid per Prisma).
 Chain query shape mirrors `ApprovalChainQuerySchema` (`entityType` 2-40 chars, `entityId` 2-60 chars) — validation is the service impl's job.
 
@@ -117,6 +121,37 @@ approves; correction rows read "Asha Rao · Attendance correction", "2026-12-13 
 and link to `/app/attendance?tab=corrections`. Punch times in that line come from the record's
 wall-clock values — the tenant-timezone rendering gap is tracked separately. `createWorkflow` now accepts LEAVE, EXPENSE and ATTENDANCE_CORRECTION and still refuses modules
 with no consumer (422) instead of accepting a workflow that would never fire.
+
+## Decision cockpit: delegation, TAT and rejection reasons (#111)
+
+**Out-of-office delegation** (`ApprovalDelegationService` + `ApprovalDelegationServiceImpl`,
+`domain/ApprovalDelegation`, `infrastructure/ApprovalDelegationRepository`, migration
+`V58__approval_delegations.sql`):
+
+- A delegator hands their approval queue to another active tenant user for a window
+  (start/end, optional module scope, optional note). Rules: no self-delegation, known
+  active delegate, end after start, end in the future, at most 90 days, no overlapping
+  handover for the same module scope. Revocation is a soft `revokedAt` stamp, idempotent,
+  and only the delegator can do it.
+- `GET /inbox` now returns `incomingDelegations` / `outgoingDelegations` alongside `rows`;
+  delegated rows carry `delegatedFromEmail` so the UI never silently impersonates the
+  original approver. Both sides get a banner in the Inbox and a panel on
+  Approvals → Delegation.
+- `recordStepDecision` authorises a delegate when an active delegation covers the step's
+  module. **Honest limit:** the owning module's own approver gate runs before the chain
+  (leave still requires `leave:approve` + HR/owner role, per its deferred manager branch),
+  so delegation widens *whose inbox* a step appears in, not what the delegate is allowed
+  to do. Role-based steps (`approverUserId` null) are not delegated.
+
+**TAT visibility**: every Inbox row shows its age from `createdAt` with a green/amber/red
+badge (`frontend/src/modules/approvals/services/approval-tat.ts`, thresholds 24h/48h).
+This is display only; an SLA policy with breach actions/escalation belongs to the
+backend workflow engine tracked in #80.
+
+**Rejection reasons**: a rejection now requires a non-blank note in the chain engine,
+leave and WFH. The leave decision notification already carries the note in its body, so
+the requester sees the reason in Inbox → Updates; the Inbox reject dialog and bulk bar
+enforce the note before calling the API.
 
 ## Cross-module needs (TODO — intentionally NOT imported)
 

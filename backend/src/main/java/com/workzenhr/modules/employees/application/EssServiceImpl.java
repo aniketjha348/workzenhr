@@ -172,6 +172,71 @@ public class EssServiceImpl implements EssService {
         return new EssResponse(todayAttendance, balances, myRequests, payslips, announcements, holidays, profile);
     }
 
+    @Override
+    public EssTeamResponse getTeam(EmployeeActorContext ctx) {
+        String tenantId = EmployeeMappingSupport.tenantId(ctx);
+        if (ctx.employeeId() == null || ctx.employeeId().isBlank()) {
+            throw new BusinessException("An employee profile is required to load the team pulse.");
+        }
+        Employee manager = employeeRepository
+                .findByIdAndTenantIdAndDeletedAtIsNull(ctx.employeeId(), tenantId).orElse(null);
+        if (manager == null) {
+            return EssTeamResponse.empty();
+        }
+        List<Employee> reports = employeeRepository
+                .findByTenantIdAndManagerIdAndDeletedAtIsNull(tenantId, manager.getId());
+        if (reports == null || reports.isEmpty()) {
+            return EssTeamResponse.empty();
+        }
+        String today = java.time.LocalDate.now(businessZone(tenantId)).toString();
+        java.util.Map<String, EssWorkspaceReader.TeamMemberRow> rowsById = new java.util.LinkedHashMap<>();
+        if (workspaceReader != null) {
+            try {
+                for (EssWorkspaceReader.TeamMemberRow row : workspaceReader.teamMembers(tenantId, manager.getId(), today)) {
+                    if (row != null && row.employeeId() != null) {
+                        rowsById.put(row.employeeId(), row);
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Roster still renders from the employee rows; the pulse degrades.
+            }
+        }
+        boolean attendanceVisible = ctx.hasPermission("attendance:read_all");
+        List<EssTeamMemberDTO> members = new java.util.ArrayList<>();
+        int present = 0;
+        int absent = 0;
+        int onLeave = 0;
+        int pendingRequests = 0;
+        for (Employee report : reports) {
+            EssWorkspaceReader.TeamMemberRow row = rowsById.get(report.getId());
+            String attendanceStatus = row == null || !attendanceVisible ? null : row.attendanceStatus();
+            String onLeaveType = row == null ? null : row.onLeaveTypeName();
+            int pending = row == null ? 0 : row.pendingLeaveCount();
+            if (attendanceStatus != null) {
+                if ("ABSENT".equals(attendanceStatus)) {
+                    absent++;
+                } else {
+                    present++;
+                }
+            }
+            if (onLeaveType != null && !onLeaveType.isBlank()) {
+                onLeave++;
+            }
+            pendingRequests += pending;
+            members.add(new EssTeamMemberDTO(
+                    report.getId(),
+                    row == null ? EmployeeMappingSupport.fullName(report) : row.name(),
+                    row == null ? report.getEmployeeCode() : row.employeeCode(),
+                    row == null ? null : row.designationTitle(),
+                    row == null ? null : row.departmentName(),
+                    row == null ? report.getEmploymentStatus() : row.employmentStatus(),
+                    attendanceStatus,
+                    onLeaveType,
+                    pending));
+        }
+        return new EssTeamResponse(members, attendanceVisible, present, absent, onLeave, pendingRequests);
+    }
+
     /** Tenant business zone from the request tenant context; Asia/Kolkata fallback. */
     private static java.time.ZoneId businessZone(String tenantId) {
         try {

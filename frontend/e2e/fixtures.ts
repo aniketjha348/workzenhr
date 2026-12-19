@@ -468,6 +468,16 @@ export async function installBackend(page: Page, options: BackendOptions = {}): 
       return ok(route, { organization: { weeklyOffDays: [0], name: "Acme Corp" } });
     }
     if (pathname === "/api/v1/tenant/ess") return ok(route, ESS_SUMMARY);
+    if (pathname === "/api/v1/tenant/ess/team") {
+      return ok(route, {
+        members: [],
+        attendanceVisible: false,
+        present: 0,
+        absent: 0,
+        onLeave: 0,
+        pendingRequests: 0,
+      });
+    }
     if (pathname === "/api/v1/tenant/attendance/my-schedule") return ok(route, MY_SCHEDULE);
     if (pathname === "/api/v1/tenant/attendance/today-summary") {
       return ok(route, { totals: { present: 31, late: 2, absent: 3, onLeave: 2 } });

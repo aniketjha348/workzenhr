@@ -149,6 +149,13 @@ final class LeaveRequestValidator {
         return action;
     }
 
+    /** Decide gate: a rejection always carries a reason for the requester. */
+    static void requireRejectionReason(String action, String note) {
+        if ("reject".equals(action) && (note == null || note.isBlank())) {
+            throw new BusinessException("A rejection reason is required.");
+        }
+    }
+
     /** Decide gate: only PENDING requests can be decided/cancelled. */
     static void requirePending(LeaveRequest request) {
         if (!"PENDING".equals(request.getStatus())) {

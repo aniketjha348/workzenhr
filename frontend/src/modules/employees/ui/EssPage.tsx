@@ -35,7 +35,7 @@ import { TaxDeclarationsCard } from "./ess/EssTaxDeclarationsCard";
 import { FbpCard } from "./ess/EssFbpCard";
 import { AnnouncementsCard } from "./ess/EssAnnouncementsCard";
 import { HolidaysCard } from "./ess/EssHolidaysCard";
-import { ApprovalsSnapshotCard, TeamAttendanceCard } from "./ess/EssManagerCards";
+import { ApprovalsSnapshotCard, TeamAttendanceCard, TeamPulseSection } from "./ess/EssManagerCards";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
 import { useI18n } from "@/shared/i18n";
 
@@ -189,6 +189,10 @@ export default function EssPage() {
               </div>
             </section>
           )}
+
+          {/* 4b. MSS team pulse (#111): roster + attendance + on-leave + pending.
+              Self-hides when the caller has no direct reports. */}
+          <TeamPulseSection enabled={Boolean(data?.profile?.employeeId)} />
 
           {/* 5. Upcoming holidays and announcements, lowest priority. */}
           <div className="grid gap-4 md:grid-cols-2">

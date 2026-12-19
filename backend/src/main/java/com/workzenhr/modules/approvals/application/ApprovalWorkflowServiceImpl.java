@@ -57,12 +57,12 @@ public class ApprovalWorkflowServiceImpl implements ApprovalWorkflowService {
             new ModuleOption("MANAGER", "Manager"),
             new ModuleOption("EMPLOYEE", "Employee"));
     private static final Map<ApprovalModule, String> MODULE_LABELS = Map.of(
-            ApprovalModule.LEAVE, "Leave",
-            ApprovalModule.WFH, "Work from home",
-            ApprovalModule.ATTENDANCE_CORRECTION, "Attendance correction",
-            ApprovalModule.EXPENSE, "Expense",
-            ApprovalModule.LETTER, "Letter",
-            ApprovalModule.EXIT, "Exit");
+            ApprovalModule.LEAVE, ApprovalModuleLabels.of(ApprovalModule.LEAVE),
+            ApprovalModule.WFH, ApprovalModuleLabels.of(ApprovalModule.WFH),
+            ApprovalModule.ATTENDANCE_CORRECTION, ApprovalModuleLabels.of(ApprovalModule.ATTENDANCE_CORRECTION),
+            ApprovalModule.EXPENSE, ApprovalModuleLabels.of(ApprovalModule.EXPENSE),
+            ApprovalModule.LETTER, ApprovalModuleLabels.of(ApprovalModule.LETTER),
+            ApprovalModule.EXIT, ApprovalModuleLabels.of(ApprovalModule.EXIT));
 
     private final ApprovalWorkflowRepository workflowRepository;
     private final ApprovalsDirectoryReadModel directory;

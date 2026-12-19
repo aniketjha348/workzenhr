@@ -196,6 +196,56 @@ public class JdbcEssWorkspaceReader implements EssWorkspaceReader {
                 tenantId, fromDate, limit);
     }
 
+    @Override
+    public List<TeamMemberRow> teamMembers(String tenantId, String managerEmployeeId, String today) {
+        if (blank(tenantId) || blank(managerEmployeeId) || blank(today)) {
+            return List.of();
+        }
+        return jdbc.query("""
+                select e.id, e.first_name, e.last_name, e.employee_code, e.employment_status,
+                       d.title as designation_title, dep.name as department_name,
+                       a.status as attendance_status,
+                       (select lt.name
+                          from leave_request lr
+                          left join leave_type lt
+                            on lt.id = lr.leave_type_id and lt.tenant_id = lr.tenant_id
+                         where lr.tenant_id = e.tenant_id and lr.employee_id = e.id
+                           and lr.status = 'APPROVED' and lr.start_date <= ? and lr.end_date >= ?
+                         order by lr.start_date desc
+                         limit 1) as on_leave_type,
+                       (select count(*)
+                          from leave_request lr2
+                         where lr2.tenant_id = e.tenant_id and lr2.employee_id = e.id
+                           and lr2.status = 'PENDING') as pending_leave_count
+                  from employee e
+                  left join designation d
+                    on d.id = e.designation_id and d.tenant_id = e.tenant_id and d.deleted_at is null
+                  left join department dep
+                    on dep.id = e.department_id and dep.tenant_id = e.tenant_id and dep.deleted_at is null
+                  left join attendance_record a
+                    on a.tenant_id = e.tenant_id and a.employee_id = e.id and a.date = ?
+                 where e.tenant_id = ? and e.manager_id = ? and e.deleted_at is null
+                 order by e.first_name, e.last_name
+                """,
+                (rs, i) -> new TeamMemberRow(
+                        rs.getString("id"),
+                        joinName(rs.getString("first_name"), rs.getString("last_name")),
+                        rs.getString("employee_code"),
+                        rs.getString("designation_title"),
+                        rs.getString("department_name"),
+                        rs.getString("employment_status"),
+                        rs.getString("attendance_status"),
+                        rs.getString("on_leave_type"),
+                        rs.getInt("pending_leave_count")),
+                today, today, today, tenantId, managerEmployeeId);
+    }
+
+    private static String joinName(String first, String last) {
+        String value = ((first == null ? "" : first.trim()) + " "
+                + (last == null ? "" : last.trim())).trim();
+        return value.isEmpty() ? null : value;
+    }
+
     private static String dateString(ResultSet rs) throws SQLException {
         java.sql.Date date = rs.getDate("date");
         return date == null ? null : date.toLocalDate().toString();

@@ -102,6 +102,25 @@ public interface EssWorkspaceReader {
     record HolidayRow(String id, String name, String date, String type) {
     }
 
+    /**
+     * One direct report in the manager's team pulse: basic directory fields
+     * plus today's attendance status, any approved leave covering today, and
+     * how many leave requests are still pending. Attendance is filled only
+     * when the caller holds {@code attendance:read_all}; the service blanks it
+     * otherwise.
+     */
+    record TeamMemberRow(
+            String employeeId,
+            String name,
+            String employeeCode,
+            String designationTitle,
+            String departmentName,
+            String employmentStatus,
+            String attendanceStatus,
+            String onLeaveTypeName,
+            int pendingLeaveCount) {
+    }
+
     Optional<AttendanceRow> attendanceOn(String tenantId, String employeeId, String date);
 
     List<LeaveRow> recentLeaveRequests(String tenantId, String employeeId, int limit);
@@ -112,4 +131,13 @@ public interface EssWorkspaceReader {
                                               String nowIso, int limit);
 
     List<HolidayRow> upcomingHolidays(String tenantId, String fromDate, int limit);
+
+    /**
+     * Direct reports of {@code managerEmployeeId} with today's attendance,
+     * approved leave covering today and pending leave counts. Default empty
+     * so pre-MSS test doubles stay source-compatible.
+     */
+    default List<TeamMemberRow> teamMembers(String tenantId, String managerEmployeeId, String today) {
+        return List.of();
+    }
 }

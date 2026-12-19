@@ -132,6 +132,9 @@ function baseGet(overrides: Record<string, unknown> = {}) {
     if (url.startsWith("/api/v1/tenant/attendance/my-schedule")) return schedule();
     if (url.startsWith("/api/v1/tenant/notifications")) return { rows: [], unread: 3 };
     if (url.startsWith("/api/v1/tenant/approvals/inbox")) return { rows: [] };
+    if (url.startsWith("/api/v1/tenant/ess/team")) {
+      return { members: [], attendanceVisible: false, present: 0, absent: 0, onLeave: 0, pendingRequests: 0 };
+    }
     if (url.startsWith("/api/v1/tenant/attendance/summary")) {
       return { totals: { present: 12, late: 1, absent: 2, onLeave: 1 } };
     }
@@ -259,5 +262,37 @@ describe("ESS Home command centre (#61)", () => {
     await waitFor(() => expect(screen.getByText("For managers")).toBeTruthy());
     expect(screen.queryByText("Team attendance today")).toBeNull();
     expect(screen.getByText(/Approvals waiting on you/)).toBeTruthy();
+  });
+
+  test("manager sees the team pulse roster, on-leave and pending requests", async () => {
+    window.history.replaceState(null, "", "/app/ess");
+    setSession({ permissions: ["ess:access", "attendance:read_all"] });
+    mockGet(
+      baseGet({
+        "/api/v1/tenant/ess/team": {
+          members: [
+            {
+              employeeId: "emp-2", name: "Priya Patel", employeeCode: "EMP-0002",
+              designation: "SDE", department: "Engineering", employmentStatus: "ACTIVE",
+              attendanceStatus: "PRESENT", onLeaveTypeName: null, pendingLeaveCount: 2,
+            },
+            {
+              employeeId: "emp-3", name: "Rahul Shah", employeeCode: "EMP-0003",
+              designation: "QA", department: "Engineering", employmentStatus: "ACTIVE",
+              attendanceStatus: null, onLeaveTypeName: "Casual Leave", pendingLeaveCount: 0,
+            },
+          ],
+          attendanceVisible: true, present: 1, absent: 0, onLeave: 1, pendingRequests: 2,
+        },
+      })
+    );
+    render(<EssPage />, { wrapper: makeWrapper() });
+
+    await waitFor(() => expect(screen.getByText("Team pulse")).toBeTruthy());
+    expect(screen.getByText("Priya Patel")).toBeTruthy();
+    expect(screen.getByText("Rahul Shah")).toBeTruthy();
+    expect(screen.getByText("Casual Leave")).toBeTruthy();
+    expect(screen.getByText("2 pending")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Priya Patel" })).toBeTruthy();
   });
 });

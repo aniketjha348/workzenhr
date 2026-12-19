@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.approvals.domain.ApprovalModule;
+import com.workzenhr.modules.approvals.domain.ApprovalDelegation;
 import com.workzenhr.modules.approvals.domain.ApprovalStep;
 import com.workzenhr.modules.approvals.domain.ApprovalStepStatus;
 import com.workzenhr.modules.approvals.domain.ApprovalWorkflow;
@@ -265,6 +266,88 @@ class ApprovalChainServiceImplTest {
         assertThatThrownBy(() -> service.recordStepDecision(decision("step-1", "u1", "MANAGER")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.status()).isEqualTo(409));
+    }
+
+    @Test
+    void rejectionWithoutReasonIsRejected() {
+        ApprovalStep pending = step("step-1", ApprovalStepStatus.PENDING);
+        pending.setApproverUserId("u1");
+        when(stepRepository.findByIdAndTenantId("step-1", "tenant-a"))
+                .thenReturn(java.util.Optional.of(pending));
+
+        assertThatThrownBy(() -> service.recordStepDecision(new RecordStepDecisionInput(
+                "tenant-a", "step-1", "u1", "u1@acme.test", "MANAGER",
+                ApprovalDecisionAction.REJECT, "   ", null)))
+                .isInstanceOfSatisfying(BusinessException.class, error -> {
+                    assertThat(error.status()).isEqualTo(400);
+                    assertThat(error.getMessage()).contains("rejection reason");
+                });
+    }
+
+    @Test
+    void delegateCanDecideWhenActiveDelegationCoversTheModule() {
+        ApprovalDelegationService delegations = mock(ApprovalDelegationService.class);
+        when(delegations.canActFor(eq("tenant-a"), eq("u1"), eq("u2"), eq(ApprovalModule.LEAVE), any()))
+                .thenReturn(true);
+        service.setDelegationService(delegations);
+        ApprovalStep pending = step("step-1", ApprovalStepStatus.PENDING);
+        pending.setApproverUserId("u1");
+        when(stepRepository.findByIdAndTenantId("step-1", "tenant-a"))
+                .thenReturn(java.util.Optional.of(pending));
+        when(stepRepository.save(any(ApprovalStep.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(stepRepository.findByTenantIdAndEntityTypeAndEntityIdOrderByLevelAsc(
+                "tenant-a", "leave_request", "lr-1")).thenReturn(List.of(pending));
+
+        RecordStepDecisionResult result = service.recordStepDecision(decision("step-1", "u2", "MANAGER"));
+
+        assertThat(result.outcome()).isEqualTo(ChainOutcome.APPROVED);
+        assertThat(pending.getStatus()).isEqualTo(ApprovalStepStatus.APPROVED);
+        assertThat(pending.getActedByEmail()).isEqualTo("u2@acme.test");
+    }
+
+    @Test
+    void delegateWithoutACoveringDelegationIsStillRejected() {
+        ApprovalDelegationService delegations = mock(ApprovalDelegationService.class);
+        when(delegations.canActFor(anyString(), anyString(), anyString(), any(), any())).thenReturn(false);
+        service.setDelegationService(delegations);
+        ApprovalStep pending = step("step-1", ApprovalStepStatus.PENDING);
+        pending.setApproverUserId("u1");
+        when(stepRepository.findByIdAndTenantId("step-1", "tenant-a"))
+                .thenReturn(java.util.Optional.of(pending));
+
+        assertThatThrownBy(() -> service.recordStepDecision(decision("step-1", "u2", "MANAGER")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.status()).isEqualTo(403));
+    }
+
+    @Test
+    void inboxListsDelegatedStepsWithTheDelegatorAndActiveBanners() {
+        ApprovalDelegationService delegations = mock(ApprovalDelegationService.class);
+        ApprovalDelegation handover = new ApprovalDelegation();
+        handover.setId("d-1");
+        handover.setDelegatorUserId("u9");
+        handover.setDelegatorEmail("boss@acme.test");
+        handover.setDelegateUserId("u1");
+        handover.setDelegateEmail("me@acme.test");
+        handover.setStartsAt(java.time.LocalDateTime.now().minusDays(1));
+        handover.setEndsAt(java.time.LocalDateTime.now().plusDays(2));
+        when(delegations.activeIncoming(eq("tenant-a"), eq("u1"), any())).thenReturn(List.of(handover));
+        when(delegations.activeOutgoing(eq("tenant-a"), eq("u1"), any())).thenReturn(List.of());
+        service.setDelegationService(delegations);
+
+        ApprovalStep delegated = step("step-9", ApprovalStepStatus.PENDING);
+        delegated.setApproverUserId("u9");
+        when(stepRepository.findByTenantIdAndStatusAndApproverUserIdOrderByCreatedAtAsc(
+                "tenant-a", ApprovalStepStatus.PENDING, "u9")).thenReturn(List.of(delegated));
+        when(stepRepository.findByTenantIdAndEntityTypeAndEntityIdOrderByLevelAsc(
+                "tenant-a", "leave_request", "lr-1")).thenReturn(List.of(delegated));
+
+        InboxResponse response = service.listInbox("tenant-a", "u1", "MANAGER");
+
+        assertThat(response.rows()).hasSize(1);
+        assertThat(response.rows().get(0).delegatedFromEmail()).isEqualTo("boss@acme.test");
+        assertThat(response.incomingDelegations()).hasSize(1);
+        assertThat(response.outgoingDelegations()).isEmpty();
     }
 
     @Test

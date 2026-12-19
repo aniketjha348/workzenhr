@@ -5,4 +5,6 @@ export const approvalKeys = {
   inbox: () => ["approvals-inbox"] as const,
   workflows: () => ["approval-workflows"] as const,
   approvers: () => ["approval-approvers"] as const,
+  delegations: () => ["approval-delegations"] as const,
+  delegationOptions: () => ["approval-delegation-options"] as const,
 } as const;

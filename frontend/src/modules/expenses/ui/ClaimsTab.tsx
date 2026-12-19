@@ -177,12 +177,13 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
             </div>
           ) : undefined
         }
-        optionalSuffix=" (optional)"
+        optionalSuffix={review?.action === "reject" ? "" : " (optional)"}
         placeholderApprove="Optional note for the employee"
         placeholderReject="e.g. Receipt missing — please resubmit"
         action={review?.action ?? "approve"}
         confirmLabel={review?.action === "reject" ? "Reject" : "Approve"}
         loading={act.isPending}
+        noteRequired={review?.action === "reject"}
         onConfirm={(reviewNote) => review && act.mutate({ id: review.claim.id, action: review.action, reviewNote })}
       />
 
