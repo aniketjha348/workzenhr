@@ -38,7 +38,7 @@ export function AccountStep({
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6" noValidate>
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold tracking-tight">Create your account</h2>
+        <h2 id="signup-step-heading" tabIndex={-1} className="rounded-sm text-lg font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">Create your account</h2>
         <p className="text-sm text-muted-foreground">
           You&apos;ll be the workspace owner with full administrative access.
         </p>
