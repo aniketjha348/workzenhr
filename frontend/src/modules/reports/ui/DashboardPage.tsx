@@ -12,7 +12,7 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarDays, LayoutGrid, RefreshCw, UserRound } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, LayoutGrid, RefreshCw, UserRound } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
@@ -119,10 +119,13 @@ function DashboardQuickActions() {
           <Link
             key={to}
             to={to}
-            className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-foreground transition-colors duration-(--motion-duration-fast) hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            {label}
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted/70 text-muted-foreground transition-colors duration-(--motion-duration-fast) group-hover:bg-primary/10 group-hover:text-primary">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="flex-1 truncate">{label}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-(--motion-duration-fast) group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
           </Link>
         ))}
       </CardContent>

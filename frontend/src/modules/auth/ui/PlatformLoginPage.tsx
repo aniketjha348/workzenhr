@@ -80,11 +80,11 @@ export default function PlatformLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-subtle px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-sm space-y-5">
-        <div className="rounded-lg border border-border bg-neutral-subtle p-6 shadow-xl shadow-black/40 sm:p-8">
+        <div className="rounded-lg border border-border bg-card p-6 shadow-modal sm:p-8">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-success text-white">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground shadow-card">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>

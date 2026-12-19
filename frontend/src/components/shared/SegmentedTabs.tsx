@@ -68,10 +68,10 @@ export function SegmentedTabs({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(t.key)}
             className={cn(
-              "whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-t-sm",
+              "whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1.5 text-sm font-medium outline-none transition-[color,background-color,border-color] duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-t-md",
               isActive
                 ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground"
+                : "border-transparent text-muted-foreground hover:bg-accent/50 hover:border-muted-foreground/30 hover:text-foreground"
             )}
           >
             {t.label}
@@ -112,7 +112,7 @@ export function Segmented({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-full rounded-md border border-transparent px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "h-full rounded-md border border-transparent px-3 text-sm font-medium outline-none transition-[color,background-color,box-shadow] duration-(--motion-duration-fast) focus-visible:ring-[3px] focus-visible:ring-ring/50",
             o.value === value
               ? "bg-background text-foreground shadow-xs dark:border-input dark:bg-input/30"
               : "text-muted-foreground hover:text-foreground"

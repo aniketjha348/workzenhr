@@ -72,7 +72,7 @@ export const StatCard = memo(function StatCard({
   const shell = cn(
     "w-full text-card-foreground",
     !isEmbedded && "rounded-lg border bg-card shadow-card",
-    onClick && "cursor-pointer text-left transition-colors hover:border-primary/30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+    onClick && "cursor-pointer text-left transition-[border-color,box-shadow,transform] duration-(--motion-duration-fast) ease-(--motion-ease-standard) hover:border-primary/35 hover:shadow-pop hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
     className,
   );
 

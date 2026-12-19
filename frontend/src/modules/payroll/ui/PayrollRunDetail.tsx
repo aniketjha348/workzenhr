@@ -51,7 +51,7 @@ const payslipRowKey = (p: PayslipDTO) => p.id;
 // other render references only module imports (UserAvatar, inr, Button).
 function buildPayslipColumns(onView: (p: PayslipDTO) => void): Column<PayslipDTO>[] {
   return [
-    { key: "code", header: "Code", render: (p) => <span className="text-muted-foreground">{p.employeeCode}</span> },
+    { key: "code", header: "Code", render: (p) => <span className="font-mono text-xs text-muted-foreground">{p.employeeCode}</span> },
     {
       key: "employee",
       header: "Employee",
@@ -65,10 +65,10 @@ function buildPayslipColumns(onView: (p: PayslipDTO) => void): Column<PayslipDTO
         </div>
       ),
     },
-    { key: "paidDays", header: "Paid days", render: (p) => <span className="tabular-nums">{p.paidDays}/{p.workingDays}{p.lopDays > 0 && <span className="ml-1 text-danger dark:text-danger">(-{p.lopDays})</span>}</span> },
-    { key: "gross", header: "Gross", render: (p) => inr(p.gross) },
-    { key: "deductions", header: "Deductions", render: (p) => inr(p.totalDeductions) },
-    { key: "net", header: "Net", render: (p) => <span className="font-semibold tabular-nums">{inr(p.net)}</span> },
+    { key: "paidDays", header: "Paid days", render: (p) => <span className="tabular-nums">{p.paidDays}/{p.workingDays}{p.lopDays > 0 && <span className="ml-1 font-medium text-danger">(-{p.lopDays})</span>}</span> },
+    { key: "gross", header: "Gross", className: "text-right", render: (p) => <span className="tabular-nums">{inr(p.gross)}</span> },
+    { key: "deductions", header: "Deductions", className: "text-right", render: (p) => <span className="tabular-nums text-muted-foreground">{inr(p.totalDeductions)}</span> },
+    { key: "net", header: "Net", className: "text-right", render: (p) => <span className={`font-semibold tabular-nums ${p.net < 0 ? "text-danger" : "text-foreground"}`}>{inr(p.net)}</span> },
     {
       key: "payment",
       header: "Payment",
@@ -257,7 +257,7 @@ export function RunDetail({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
+        <button type="button" onClick={onBack} className="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors duration-(--motion-duration-fast) hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
           <ChevronLeft className="h-4 w-4" /> All runs
         </button>
         {run && (
@@ -348,7 +348,7 @@ export function RunDetail({
             <DialogDescription>Recomputes payslips from current salary structures and rules. Optionally override per-employee LOP days below.</DialogDescription>
           </DialogHeader>
           <LopInputs entries={recalculateLop} onChange={setRecalculateLop} />
-          <div className="flex items-start gap-2.5 rounded-lg border p-3">
+          <div className={`flex items-start gap-2.5 rounded-lg border p-3 transition-colors duration-(--motion-duration-fast) ${allowNegativeNet ? "border-warning/40 bg-warning-subtle/50" : "border-border/80 bg-surface-sunken/30"}`}>
             <Checkbox
               id="allow-negative-net"
               checked={allowNegativeNet}

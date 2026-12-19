@@ -35,9 +35,9 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
   const activeIndex = terminalStep ? displaySteps.length - 1 : stepIndex;
   return (
     <>
-      <div className="rounded-2xl border bg-card p-5 shadow-xs">
+      <div className="rounded-lg border bg-card p-5 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{periodLabel(run.periodMonth, run.periodYear)} payroll</h2>
+          <h2 className="font-display text-lg font-semibold tracking-tight">{periodLabel(run.periodMonth, run.periodYear)} payroll</h2>
           <div className="flex flex-wrap items-center gap-2">
             {run.runType && <Badge variant="outline">{PAYROLL_RUN_TYPE_LABELS[run.runType] ?? run.runType}</Badge>}
             {payGroupName && <Badge variant="secondary">{payGroupName}</Badge>}
@@ -58,24 +58,25 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
           {displaySteps.map((step, i) => {
             const isTerminal = terminalStep !== null && i === activeIndex;
             const done = isTerminal ? false : i <= activeIndex;
+            const isCurrent = i === activeIndex;
             return (
-              <div key={step.key} className={cn("flex items-center", i < displaySteps.length - 1 && "flex-1")} aria-current={i === activeIndex ? "step" : undefined}>
-                <div className="flex flex-col items-center gap-1">
+              <div key={step.key} className={cn("flex items-center", i < displaySteps.length - 1 && "flex-1")} aria-current={isCurrent ? "step" : undefined}>
+                <div className="flex flex-col items-center gap-1.5">
                   <span
                     className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-full border",
+                      "flex h-8 w-8 items-center justify-center rounded-full border transition-colors duration-(--motion-duration-fast)",
                       isTerminal
-                        ? "border-danger bg-danger-subtle text-danger"
+                        ? "border-danger bg-danger-subtle text-danger ring-4 ring-danger/15"
                         : done
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? cn("border-primary bg-primary text-primary-foreground", isCurrent && "ring-4 ring-primary/15")
                           : "border-border bg-muted/40 text-muted-foreground"
                     )}
                   >
                     <step.icon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <span className={cn("text-xs font-medium", isTerminal ? "text-danger" : done ? "text-foreground" : "text-muted-foreground")}>{step.label}</span>
+                  <span className={cn("text-xs", isCurrent ? "font-semibold" : "font-medium", isTerminal ? "text-danger" : done ? "text-foreground" : "text-muted-foreground")}>{step.label}</span>
                 </div>
-                {i < displaySteps.length - 1 && <div className={cn("mx-2 mb-5 h-0.5 flex-1", i < activeIndex && !terminalStep ? "bg-primary" : "bg-border")} />}
+                {i < displaySteps.length - 1 && <div className={cn("mx-2 mb-5 h-0.5 flex-1 rounded-full transition-colors duration-(--motion-duration-fast)", i < activeIndex && !terminalStep ? "bg-primary" : "bg-border")} />}
               </div>
             );
           })}
@@ -85,7 +86,7 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Gross" value={inr(run.totalGross)} hint="Total earnings" />
         <StatCard label="Deductions" value={inr(run.totalDeductions)} hint="PF, ESI, TDS, PT" />
-        <StatCard label="Net" value={inr(run.totalNet)} hint="Take-home total" />
+        <StatCard label="Net" value={inr(run.totalNet)} hint="Take-home total" tone={run.totalNet < 0 ? "danger" : "success"} />
         <StatCard label="Employer cost" value={inr(run.employerCost)} hint="incl. employer PF/ESI" />
       </div>
     </>

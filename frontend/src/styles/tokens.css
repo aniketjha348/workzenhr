@@ -19,8 +19,8 @@
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --layer-sticky: 30;
   --layer-navigation: 40;
-  --layer-overlay: 50;
-  --layer-modal: 60;
+  --layer-modal: 50;
+  --layer-overlay: 60;
   --layer-toast: 70;
   --layer-system: 100;
   /* Marketing/auth/public pages keep a clean paper white; signed-in shells
