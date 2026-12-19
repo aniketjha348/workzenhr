@@ -23,12 +23,12 @@ class ModuleCatalogAndPolicyTest {
             new PlanConfigServiceImpl(new PricingServiceImpl(), catalog);
 
     @Test
-    void catalogHas21ModulesWithExpectedFlagSplit() {
-        assertThat(catalog.listModules()).hasSize(21);
+    void catalogHas22ModulesWithExpectedFlagSplit() {
+        assertThat(catalog.listModules()).hasSize(22);
         assertThat(catalog.legacyFeatureModules())
                 .containsExactly("attendance", "leave", "payroll", "recruitment",
                         "performance", "documents", "reports");
-        assertThat(catalog.alwaysOnModules()).hasSize(14);
+        assertThat(catalog.alwaysOnModules()).hasSize(15);
         assertThat(catalog.getModule("payroll")).isPresent();
         assertThat(catalog.getModule("nope")).isEmpty();
     }

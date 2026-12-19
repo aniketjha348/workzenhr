@@ -57,6 +57,10 @@ public class Announcement {
     @Column(name = "expires_at")
     private String expiresAt;
 
+    /** When set in the future the announcement stays out of the member feed until due. */
+    @Column(name = "scheduled_at")
+    private Instant scheduledAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -152,6 +156,14 @@ public class Announcement {
 
     public void setExpiresAt(String expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public Instant getScheduledAt() {
+        return scheduledAt;
+    }
+
+    public void setScheduledAt(Instant scheduledAt) {
+        this.scheduledAt = scheduledAt;
     }
 
     public Instant getCreatedAt() {

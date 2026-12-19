@@ -2,6 +2,7 @@ package com.workzenhr.modules.communications.application;
 
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
+import com.workzenhr.modules.communications.domain.AudienceTarget;
 import com.workzenhr.modules.communications.domain.Poll;
 import com.workzenhr.modules.communications.domain.PollOption;
 import com.workzenhr.modules.communications.domain.PollVote;
@@ -57,10 +58,18 @@ public class PollServiceImpl implements PollService {
     private final PollVoteRepository voteRepository;
     /** Optional employees-module directory: resolves DEPARTMENT polls' departmentName. */
     private com.workzenhr.platform.tenant.EmployeeDirectoryPort employeeDirectory;
+    /** Shared custom-audience table; absent only in older unit tests. */
+    private com.workzenhr.modules.communications.infrastructure.AudienceTargetRepository audienceTargetRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setEmployeeDirectory(com.workzenhr.platform.tenant.EmployeeDirectoryPort employeeDirectory) {
         this.employeeDirectory = employeeDirectory;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAudienceTargetRepository(
+            com.workzenhr.modules.communications.infrastructure.AudienceTargetRepository audienceTargetRepository) {
+        this.audienceTargetRepository = audienceTargetRepository;
     }
 
     private String departmentName(Poll poll) {
@@ -86,7 +95,8 @@ public class PollServiceImpl implements PollService {
     public PollListResponse listPolls(PollActorContext ctx) {
         String tenantId = requireTenantId(ctx.tenantId());
         List<Poll> polls = pollRepository.findVisiblePolls(
-                tenantId, ctx.actorDepartmentId(), PageRequest.of(0, MAX_LIST));
+                tenantId, ctx.actorDepartmentId(), ctx.actorLocationId(), ctx.actorDesignationId(),
+                PageRequest.of(0, MAX_LIST));
         if (polls.isEmpty()) {
             return new PollListResponse(List.of());
         }
@@ -125,6 +135,13 @@ public class PollServiceImpl implements PollService {
                 && (request.departmentId() == null || request.departmentId().isBlank())) {
             throw validation("departmentId is required for a DEPARTMENT poll.");
         }
+        List<AudienceTargetInput> targets = AudienceTargets.normalize(request.audienceTargets());
+        if ("CUSTOM".equals(audience) && targets.isEmpty()) {
+            throw validation("At least one audience target is required for a CUSTOM poll.");
+        }
+        if (!"CUSTOM".equals(audience)) {
+            targets = List.of();
+        }
 
         List<String> labels = validatedLabels(request.options());
 
@@ -150,6 +167,14 @@ public class PollServiceImpl implements PollService {
         poll.setCreatedAt(now);
         poll.setUpdatedAt(now);
         poll = pollRepository.save(poll);
+
+        if (!targets.isEmpty()) {
+            if (audienceTargetRepository == null) {
+                throw validation("Custom audiences are not available in this deployment.");
+            }
+            AudienceTargets.replace(tenantId, AudienceTarget.OWNER_POLL, poll.getId(), targets,
+                    audienceTargetRepository);
+        }
 
         List<PollOption> options = new ArrayList<>(labels.size());
         for (int position = 0; position < labels.size(); position++) {
@@ -269,7 +294,13 @@ public class PollServiceImpl implements PollService {
         boolean visible = "ALL".equals(poll.getAudience())
                 || ("DEPARTMENT".equals(poll.getAudience())
                         && poll.getDepartmentId() != null
-                        && poll.getDepartmentId().equals(ctx.actorDepartmentId()));
+                        && poll.getDepartmentId().equals(ctx.actorDepartmentId()))
+                || ("CUSTOM".equals(poll.getAudience())
+                        && audienceTargetRepository != null
+                        && AudienceTargets.matches(
+                                audienceTargetRepository.findByTenantIdAndOwnerTypeAndOwnerIdOrderByCreatedAtAsc(
+                                        poll.getTenantId(), AudienceTarget.OWNER_POLL, poll.getId()),
+                                ctx.actorDepartmentId(), ctx.actorLocationId(), ctx.actorDesignationId()));
         if (!visible) {
             throw forbidden("This poll is not visible to you.");
         }
@@ -314,7 +345,12 @@ public class PollServiceImpl implements PollService {
                 poll.getCreatedAt(),
                 optionDtos,
                 totalVotes,
-                myVoteOptionId);
+                myVoteOptionId,
+                poll.getId() == null || audienceTargetRepository == null
+                        ? List.of()
+                        : AudienceTargets.toDTOs(
+                                audienceTargetRepository.findByTenantIdAndOwnerTypeAndOwnerIdOrderByCreatedAtAsc(
+                                        poll.getTenantId(), AudienceTarget.OWNER_POLL, poll.getId())));
     }
 
     private List<String> validatedLabels(List<String> options) {

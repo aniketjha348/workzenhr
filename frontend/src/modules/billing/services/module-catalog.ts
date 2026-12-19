@@ -46,6 +46,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
   { key: "letters", label: "Letters", description: "HR letter templates, requests and issuance.", category: "Workplace", icon: "FileText" },
   { key: "helpdesk", label: "Helpdesk", description: "Employee support tickets and resolution workflow.", category: "Workplace", icon: "LifeBuoy" },
   { key: "polls", label: "Polls", description: "Engagement polls with live results.", category: "Workplace", icon: "Vote" },
+  { key: "surveys", label: "Surveys & eNPS", description: "Structured engagement surveys with anonymity thresholds and aggregate results.", category: "Workplace", icon: "ClipboardList" },
   { key: "notifications", label: "Notifications", description: "In-app notification inbox and per-kind preferences.", category: "Workplace", icon: "Bell" },
   { key: "approvals", label: "Approvals", description: "Multi-level approval workflows and the approver inbox.", category: "Configure", icon: "ListChecks" },
   { key: "reports", label: "Reports", description: "Headcount, attendance, leave, payroll, attrition and hiring reports.", category: "Insights", featureFlag: "reports", icon: "BarChart3" },

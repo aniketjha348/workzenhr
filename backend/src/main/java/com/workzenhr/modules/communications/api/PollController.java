@@ -104,14 +104,25 @@ public class PollController {
 
     private PollActorContext context() {
         CurrentUser actor = currentUserProvider.requireTenantUser();
-        String departmentId = actor.employeeId() == null || actor.employeeId().isBlank()
-                || employeeDirectoryPort == null
-                ? null
-                : employeeDirectoryPort.departmentIdOf(actor.tenantId(), actor.employeeId()).orElse(null);
+        String departmentId = null;
+        String locationId = null;
+        String designationId = null;
+        if (actor.employeeId() != null && !actor.employeeId().isBlank() && employeeDirectoryPort != null) {
+            departmentId = employeeDirectoryPort.departmentIdOf(actor.tenantId(), actor.employeeId()).orElse(null);
+            EmployeeDirectoryPort.AudienceFacts facts = employeeDirectoryPort
+                    .audienceFacts(actor.tenantId(), actor.employeeId()).orElse(null);
+            if (facts != null) {
+                departmentId = facts.departmentId() != null ? facts.departmentId() : departmentId;
+                locationId = facts.locationId();
+                designationId = facts.designationId();
+            }
+        }
         return new PollActorContext(actor.tenantId(),
                 actor.email(),
                 actor.role(),
                 actor.userId(),
-                departmentId);
+                departmentId,
+                locationId,
+                designationId);
     }
 }

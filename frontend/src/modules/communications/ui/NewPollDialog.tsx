@@ -10,6 +10,7 @@ import { Plus, X } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
+import type { AudienceTargetDTO } from "@/modules/communications/types";
 import { MutButton } from "@/components/shared/MutButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/shared/utils/cn";
+import { AudiencePicker } from "./AudiencePicker";
 
 // ---------- New poll dialog (polls:manage) ----------
 
@@ -32,8 +34,9 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
   const [options, setOptions] = useState<string[]>(["", ""]);
-  const [audience, setAudience] = useState<"ALL" | "DEPARTMENT">("ALL");
+  const [audience, setAudience] = useState("ALL");
   const [departmentId, setDepartmentId] = useState("");
+  const [audienceTargets, setAudienceTargets] = useState<AudienceTargetDTO[]>([]);
   const [anonymous, setAnonymous] = useState(false);
   const [closesAt, setClosesAt] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -61,7 +64,13 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const closesMs = closesAt ? new Date(closesAt).getTime() : null;
   const closesValid =
     closesMs !== null && !Number.isNaN(closesMs) && closesMs > now && closesMs <= now + MAX_CLOSE_DAYS * 86400000;
-  const valid = questionValid && optionsValid && (audience === "ALL" || !!departmentId) && (!closesAt || closesValid);
+  const valid =
+    questionValid &&
+    optionsValid &&
+    (audience === "ALL" ||
+      (audience === "DEPARTMENT" && !!departmentId) ||
+      (audience === "CUSTOM" && audienceTargets.length > 0)) &&
+    (!closesAt || closesValid);
 
   let optionsHint: string | null = null;
   if (trimmed.some((o) => o.length === 0)) optionsHint = "Every option needs a label.";
@@ -75,6 +84,7 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         options: trimmed,
         audience,
         ...(audience === "DEPARTMENT" && departmentId ? { departmentId } : {}),
+        ...(audience === "CUSTOM" ? { audienceTargets } : {}),
         anonymous,
         ...(closesAt ? { closesAt: new Date(closesAt).toISOString() } : {}),
       }),
@@ -87,6 +97,7 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       setOptions(["", ""]);
       setAudience("ALL");
       setDepartmentId("");
+      setAudienceTargets([]);
       setAnonymous(false);
       setClosesAt("");
     },
@@ -173,13 +184,14 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">Audience</Label>
-              <Select value={audience} onValueChange={(v) => setAudience(v as "ALL" | "DEPARTMENT")}>
+              <Select value={audience} onValueChange={setAudience}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">Everyone</SelectItem>
                   <SelectItem value="DEPARTMENT">Department</SelectItem>
+                  <SelectItem value="CUSTOM">Custom</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -221,6 +233,14 @@ export function NewPollDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               </div>
             )}
           </div>
+
+          {audience === "CUSTOM" && (
+            <AudiencePicker
+              value={audienceTargets}
+              onChange={setAudienceTargets}
+              idPrefix="poll-audience"
+            />
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="poll-closes-at" className="text-xs text-muted-foreground">

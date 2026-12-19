@@ -4,15 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.workzenhr.common.BusinessException;
+import com.workzenhr.modules.communications.domain.AudienceTarget;
 import com.workzenhr.modules.communications.domain.Poll;
 import com.workzenhr.modules.communications.domain.PollOption;
 import com.workzenhr.modules.communications.domain.PollVote;
+import com.workzenhr.modules.communications.infrastructure.AudienceTargetRepository;
 import com.workzenhr.modules.communications.infrastructure.PollOptionRepository;
 import com.workzenhr.modules.communications.infrastructure.PollRepository;
 import com.workzenhr.modules.communications.infrastructure.PollVoteRepository;
@@ -49,11 +52,15 @@ class PollServiceImplTest {
     @Mock
     private PollVoteRepository voteRepository;
 
+    @Mock
+    private AudienceTargetRepository audienceTargetRepository;
+
     private PollServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new PollServiceImpl(pollRepository, optionRepository, voteRepository);
+        service.setAudienceTargetRepository(audienceTargetRepository);
     }
 
     private PollActorContext ctx() {
@@ -267,7 +274,8 @@ class PollServiceImplTest {
     void listPollsAggregatesCountsAndMyVoteAcrossVisiblePolls() {
         Poll all = poll("poll-1", "OPEN", "ALL", null, null);
         Poll dept = poll("poll-2", "OPEN", "DEPARTMENT", "dept-1", null);
-        when(pollRepository.findVisiblePolls(eq(TENANT), eq("dept-1"), any(Pageable.class)))
+        when(pollRepository.findVisiblePolls(
+                        eq(TENANT), eq("dept-1"), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(List.of(all, dept));
         when(voteRepository.countVotesByOptionForPolls(TENANT, List.of("poll-1", "poll-2")))
                 .thenReturn(List.<Object[]>of(new Object[] {"opt-1", 2L}, new Object[] {"opt-a", 1L}));
@@ -310,5 +318,37 @@ class PollServiceImplTest {
 
         assertThat(response.ok()).isTrue();
         assertThat(poll.getDeletedAt()).isNotNull();
+    }
+
+    @Test
+    void customAudienceVoteMatchesActorLocation() {
+        Poll poll = poll("poll-1", "OPEN", "CUSTOM", null, null);
+        when(pollRepository.findByIdAndTenantIdAndDeletedAtIsNull("poll-1", TENANT))
+                .thenReturn(Optional.of(poll));
+        AudienceTarget target = new AudienceTarget();
+        target.setTenantId(TENANT);
+        target.setOwnerType(AudienceTarget.OWNER_POLL);
+        target.setOwnerId("poll-1");
+        target.setTargetType(AudienceTarget.TYPE_LOCATION);
+        target.setTargetId("loc-1");
+        when(audienceTargetRepository.findByTenantIdAndOwnerTypeAndOwnerIdOrderByCreatedAtAsc(
+                TENANT, AudienceTarget.OWNER_POLL, "poll-1")).thenReturn(List.of(target));
+        when(optionRepository.findByTenantIdAndPollIdOrderByPositionAsc(TENANT, "poll-1"))
+                .thenReturn(List.of(option("opt-1", "poll-1", "Yes", 0)));
+        when(voteRepository.findByPollIdAndUserId("poll-1", USER)).thenReturn(Optional.empty());
+        when(voteRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(voteRepository.countVotesByOptionForPoll(TENANT, "poll-1"))
+                .thenReturn(List.<Object[]>of(new Object[] {"opt-1", 1L}));
+
+        PollActorContext matching =
+                new PollActorContext(TENANT, "hr@example.com", "HR", USER, null, "loc-1", null);
+        assertThat(service.votePoll(matching, "poll-1", new VotePollRequest("opt-1"))
+                .poll().myVoteOptionId()).isEqualTo("opt-1");
+
+        PollActorContext other =
+                new PollActorContext(TENANT, "hr@example.com", "HR", USER, null, "loc-2", null);
+        assertThatThrownBy(() -> service.votePoll(other, "poll-1", new VotePollRequest("opt-1")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("not visible");
     }
 }

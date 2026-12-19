@@ -6,6 +6,7 @@
 // + plan entitlement.
 import {
   CalendarPlus,
+  ClipboardList,
   House,
   Megaphone,
   UserPlus,
@@ -47,6 +48,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     to: "/app/announcements",
     icon: Megaphone,
     perm: "announcements:write",
+  },
+  {
+    label: "New survey",
+    description: "Run an eNPS or pulse survey",
+    to: "/app/surveys",
+    icon: ClipboardList,
+    perm: "surveys:manage",
   },
   {
     label: "Add candidate",

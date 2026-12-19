@@ -60,6 +60,8 @@ public class ModuleCatalogServiceImpl implements ModuleCatalogService {
                     "Employee support tickets and resolution workflow.", "Workplace", null, "LifeBuoy"),
             new ModuleDefinitionDTO("polls", "Polls",
                     "Engagement polls with live results.", "Workplace", null, "Vote"),
+            new ModuleDefinitionDTO("surveys", "Surveys & eNPS",
+                    "Structured engagement surveys with anonymity thresholds and aggregate results.", "Workplace", null, "ClipboardList"),
             new ModuleDefinitionDTO("notifications", "Notifications",
                     "In-app notification inbox and per-kind preferences.", "Workplace", null, "Bell"),
             new ModuleDefinitionDTO("approvals", "Approvals",

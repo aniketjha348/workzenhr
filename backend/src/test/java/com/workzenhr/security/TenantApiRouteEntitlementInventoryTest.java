@@ -67,6 +67,7 @@ class TenantApiRouteEntitlementInventoryTest {
             Map.entry("notifications", "notifications"),
             Map.entry("organization", "organization"),
             Map.entry("polls", "polls"),
+            Map.entry("surveys", "surveys"),
             // Route aliases owned by an always-on catalog module.
             Map.entry("audit-logs", "settings"),
             Map.entry("members", "settings"),

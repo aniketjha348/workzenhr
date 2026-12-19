@@ -656,6 +656,15 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         String tenantId = LeaveTypeServiceImpl.requireTenant(ctx);
         String action = LeaveRequestValidator.normalizeAction(body);
         LeaveRequest request = findRequest(id, tenantId);
+        // The final decision mutates balance/attendance through nested helpers;
+        // force the lazy leave-type fields the response DTO reads while this
+        // persistence context is still open, so mapping can never touch a
+        // detached proxy (LazyInitializationException in the DB acceptance
+        // suite). findRequest itself is tenant-scoped.
+        if (request.getLeaveType() != null) {
+            request.getLeaveType().getName();
+            request.getLeaveType().getColorKey();
+        }
         LeaveRequestValidator.requirePending(request);
         LeaveRequestValidator.requireRejectionReason(action, body.note());
 

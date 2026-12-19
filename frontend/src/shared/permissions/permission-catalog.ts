@@ -44,6 +44,8 @@ export const PERMISSION_CATALOG: Record<string, string> = {
   "helpdesk:manage": "Assign and resolve support tickets",
   "polls:vote": "Vote in polls and view results",
   "polls:manage": "Create and close polls",
+  "surveys:respond": "Respond to engagement surveys",
+  "surveys:manage": "Create surveys and view results",
   "reports:read": "Access reports and analytics",
   "approvals:manage": "Configure approval workflows",
   "settings:manage": "Manage organization profile and branding",
@@ -121,6 +123,8 @@ export const PERMISSION_GROUPS: { group: string; permissions: { key: string; lab
       { key: "helpdesk:manage", label: "Manage tickets" },
       { key: "polls:vote", label: "Vote in polls" },
       { key: "polls:manage", label: "Manage polls" },
+      { key: "surveys:respond", label: "Respond to surveys" },
+      { key: "surveys:manage", label: "Manage surveys and results" },
     ],
   },
   {
