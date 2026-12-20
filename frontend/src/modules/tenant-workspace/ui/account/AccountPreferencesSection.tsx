@@ -5,8 +5,9 @@
 // account (per user, server-side) so it follows the user across devices.
 
 import { toast } from "sonner";
-import { useTheme } from "next-themes";
 import { Palette } from "lucide-react";
+import { useAppearance } from "@/components/providers/AppearanceProvider";
+import { AppearanceControls } from "@/components/shared/AppearanceControls";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { Segmented } from "@/components/shared/SegmentedTabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,7 @@ const THEME_OPTIONS = [
 ];
 
 export function AccountPreferencesSection() {
-  const { theme, setTheme } = useTheme();
+  const { preferences, setThemeMode } = useAppearance();
   const { t } = useI18n();
   const prefsQ = useAccountPreferences();
   const save = useUpdateAccountPreferences();
@@ -32,7 +33,7 @@ export function AccountPreferencesSection() {
 
   const onChange = (value: string) => {
     // Apply immediately (this device), then persist to the account.
-    setTheme(value);
+    setThemeMode(value as "light" | "dark" | "system");
     save.mutate(
       { theme: value },
       {
@@ -85,7 +86,7 @@ export function AccountPreferencesSection() {
                 <Segmented
                   aria-label="Theme"
                   options={THEME_OPTIONS}
-                  value={theme ?? "system"}
+                  value={preferences.themeMode}
                   onChange={onChange}
                 />
               </div>
@@ -103,6 +104,9 @@ export function AccountPreferencesSection() {
                   value={language}
                   onChange={onLanguageChange}
                 />
+              </div>
+              <div className="border-t pt-4">
+                <AppearanceControls showMode={false} />
               </div>
               <p className="border-t pt-3 text-xs text-muted-foreground">
                 Date-format preferences will appear here once those formats are supported.

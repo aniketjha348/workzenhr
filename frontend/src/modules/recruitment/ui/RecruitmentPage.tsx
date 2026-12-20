@@ -151,6 +151,7 @@ function RecruitmentModule() {
   return (
     <>
       <PageHeader
+        icon={Briefcase}
         title="Recruitment"
         description="Track openings, move candidates through the pipeline and keep interviews on schedule."
       />

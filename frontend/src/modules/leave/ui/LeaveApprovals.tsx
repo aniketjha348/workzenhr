@@ -4,7 +4,7 @@
 // Approve / Reject (note optional) plus a reviewed history table.
 
 import { useCallback, useState } from "react";
-import { Check, Users, X } from "lucide-react";
+import { Check, ClipboardCheck, History, ListChecks, Users, X } from "lucide-react";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
 import { fmtDate, timeAgo } from "@/shared/utils/format";
 import {
@@ -19,6 +19,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -112,6 +113,33 @@ export function LeaveApprovalsTab() {
 
   return (
     <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <MetricCard
+          label="Pending approvals"
+          value={pending?.total ?? 0}
+          icon={ClipboardCheck}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+          description="Requests awaiting decision"
+        />
+        <MetricCard
+          label="Selected"
+          value={selectedPending.length}
+          icon={ListChecks}
+          iconColor="text-info"
+          iconBgColor="bg-info-subtle"
+          description="Ready for bulk review"
+        />
+        <MetricCard
+          label="Reviewed requests"
+          value={history?.total ?? 0}
+          icon={History}
+          iconColor="text-success"
+          iconBgColor="bg-success-subtle"
+          description="In the current history filter"
+        />
+      </div>
+
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Pending approval ({pending?.total ?? 0})</h2>

@@ -15,7 +15,7 @@ import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { PageLoading, type PageLoadingVariant } from "@/components/shared/PageLoading";
 import { RouteFade } from "@/components/shared/Motion";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
-import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { APP_NAME } from "@/config/app";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useSessionStore, useTenantSession } from "@/modules/auth/services/session-store.client";
@@ -68,6 +68,7 @@ const SurveysPage = lazy(PAGE_LOADERS.surveys);
 const NotificationsPage = lazy(PAGE_LOADERS.notifications);
 const InboxPage = lazy(PAGE_LOADERS.inbox);
 const ApprovalsPage = lazy(PAGE_LOADERS.approvals);
+const UiKitPage = lazy(PAGE_LOADERS.uiKit);
 
 const EMPTY_PERMISSIONS: string[] = [];
 const EMPTY_FEATURES: Record<string, boolean> = {};
@@ -158,8 +159,9 @@ export default function TenantApp() {
       <AccountPreferencesSync />
       {/* Desktop sidebar */}
       <aside
+        data-sidebar=""
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-slate-900 text-slate-100 transition-[width] duration-200 lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
           collapsed ? "w-16" : "w-[232px]"
         )}
       >
@@ -169,7 +171,7 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-(--layer-sticky) flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -205,7 +207,7 @@ export default function TenantApp() {
               <QuickCreateMenu permissions={permissions} features={features} planModules={planModules} />
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <NotificationBell />
-              <ThemeToggle className="hidden sm:flex" />
+              <ThemeSwitcher className="hidden sm:flex" />
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
@@ -235,7 +237,7 @@ export default function TenantApp() {
               {/* RouteFade re-keys per route: one shared page entrance across
                   every tenant module (reduced-motion safe). */}
               <RouteFade dep={effectivePath}>
-                <Container className="space-y-6 py-5 pb-24 sm:py-7 lg:py-8 lg:pb-8">{content}</Container>
+                <Container className="space-y-[var(--content-gap)] py-[var(--page-padding)] pb-24 lg:pb-[var(--page-padding)]">{content}</Container>
               </RouteFade>
             </PullToRefresh>
           </main>
@@ -249,7 +251,7 @@ export default function TenantApp() {
             </span>
           </footer>
         </div>
-        <SheetContent side="left" className="w-[280px] border-border bg-slate-900 p-0 text-slate-100 sm:w-[300px]">
+        <SheetContent side="left" className="w-[280px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Workspace navigation menu</SheetDescription>
           <SidebarContent nav={nav} collapsed={false} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
@@ -396,6 +398,8 @@ function TenantRoutes({ path, permissions }: { path: string; permissions: string
       return <AccountPage />;
     case "integrations":
       return <IntegrationsPage />;
+    case "ui-kit":
+      return <UiKitPage />;
     default:
       return (
         <NotFoundPage
@@ -432,7 +436,7 @@ function SidebarContent({
           button; desktop renders the collapse toggle at the top-right here. */}
       <div
         className={cn(
-          "flex h-[60px] items-center gap-3 border-b",
+          "flex h-[60px] items-center gap-3 border-b border-sidebar-border",
           collapsed
             ? "h-auto flex-col justify-center gap-1.5 px-0 py-2.5"
             : onToggle
@@ -453,7 +457,7 @@ function SidebarContent({
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold leading-tight">{tenant?.name ?? "Workspace"}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-slate-400">
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-sidebar-foreground/60">
               <span
                 className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
                 aria-hidden="true"
@@ -471,7 +475,7 @@ function SidebarContent({
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/70 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
             )}
           >
             {collapsed ? (
@@ -488,7 +492,7 @@ function SidebarContent({
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
-                <p className="px-2.5 pb-1.5 text-2xs font-bold uppercase tracking-wider text-slate-400">
+                <p className="px-2.5 pb-1.5 text-2xs font-bold uppercase tracking-wider text-sidebar-foreground/55">
                   {group.group}
                 </p>
               ) : groupIndex > 0 ? (
@@ -508,18 +512,18 @@ function SidebarContent({
                       className={cn(
                         "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                         active
-                          ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                          : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold shadow-xs"
+                          : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         collapsed && "justify-center px-0"
                       )}
                     >
                       {active && !collapsed && (
                         <span
-                          className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary"
+                          className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary-foreground"
                           aria-hidden="true"
                         />
                       )}
-                      <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active ? "text-primary-foreground" : "text-slate-400")} />
+                      <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60")} />
                       {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                     </Link>
                   );

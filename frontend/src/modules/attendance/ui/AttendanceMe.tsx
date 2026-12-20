@@ -10,10 +10,10 @@ import { useMyAttendance, useTenantWeeklySettings } from "@/modules/attendance/s
 import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { AttendanceStatusBadge } from "@/components/shared/AttendanceStatusBadge";
 import { OtBadge } from "@/modules/attendance/ui/OtBadge";
 import { StatChip } from "@/modules/attendance/ui/StatChip";
-import { attStatusDot } from "@/modules/attendance/ui/attendance-colors";
+import { attStatusBadge, attStatusDot } from "@/modules/attendance/ui/attendance-colors";
 import { recordsByDate } from "@/modules/attendance/ui/attendance-records";
 import { monthGridCells, monthStr as toMonthStr, WEEKDAYS_MON } from "@/shared/utils/date-utils";
 import { Input } from "@/components/ui/input";
@@ -44,7 +44,7 @@ const COLUMNS: Column<AttendanceRecordDTO>[] = [
   { key: "checkOut", header: "Check-out", render: (r) => <span className="tabular-nums">{fmtTime(r.checkOut)}</span> },
   { key: "worked", header: "Worked", render: (r) => fmtMinutes(r.workedMinutes) },
   { key: "ot", header: "Overtime", render: (r) => <OtBadge minutes={r.overtimeMinutes} /> },
-  { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} /> },
+  { key: "status", header: "Status", render: (r) => <AttendanceStatusBadge status={attStatusBadge(r.status)} size="sm" animated={false} /> },
 ];
 
 const EMPTY_RECORDS: AttendanceRecordDTO[] = [];

@@ -26,3 +26,25 @@ const ATT_DOTS: Record<string, string> = {
 export function attStatusDot(status: string | null | undefined): string {
   return ATT_DOTS[status ?? ""] ?? "var(--neutral)";
 }
+
+/** Map a backend attendance status onto the ERP AttendanceStatusBadge vocabulary. */
+export function attStatusBadge(
+  status: string | null | undefined
+): "present" | "absent" | "late" | "excused" | "holiday" | "half_day" | "on_leave" | "not_marked" {
+  switch (status) {
+    case "PRESENT":
+      return "present";
+    case "ABSENT":
+      return "absent";
+    case "LATE":
+      return "late";
+    case "ON_LEAVE":
+      return "on_leave";
+    case "HALF_DAY":
+      return "half_day";
+    case "HOLIDAY":
+      return "holiday";
+    default:
+      return "not_marked";
+  }
+}

@@ -14,6 +14,8 @@ import { TabsContent } from "@/components/ui/tabs";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { AttendanceStatusBadge } from "@/components/shared/AttendanceStatusBadge";
+import { attStatusBadge } from "@/modules/attendance/ui/attendance-colors";
 import { fmtDate, fmtMinutes, fmtTime, inr, todayStr } from "@/shared/utils/format";
 import { periodLabel } from "@/shared/utils/date-utils";
 import { PayslipModal } from "@/modules/payroll/ui/PayslipModal";
@@ -51,7 +53,7 @@ function TabShell({ value, title, children }: { value: string; title: string; ch
 
 const ATTENDANCE_COLUMNS: Column<AttendanceRecordDTO>[] = [
   { key: "date", header: "Date", render: (r) => fmtDate(r.date) },
-  { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} /> },
+  { key: "status", header: "Status", render: (r) => <AttendanceStatusBadge status={attStatusBadge(r.status)} size="sm" animated={false} /> },
   { key: "checkIn", header: "Check-in", render: (r) => <span className="tabular-nums">{fmtTime(r.checkIn)}</span> },
   { key: "checkOut", header: "Check-out", render: (r) => <span className="tabular-nums">{fmtTime(r.checkOut)}</span> },
   { key: "worked", header: "Worked", render: (r) => fmtMinutes(r.workedMinutes) },

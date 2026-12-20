@@ -8,8 +8,8 @@
 
 WorkZenHR is an Indian HRMS with high-stakes data and recurring operational workflows. Its interface should communicate reliability, clarity and control.
 
-The visual direction is calm enterprise SaaS:
-- Emerald is the brand accent, not a decoration applied to every element.
+The visual direction follows the ERP UI kit identity (full identity rollout):
+- Blue (`#3B82F6`, ERP default-light) is the default brand accent, not a decoration applied to every element. Tenants can still override it via BrandTheme and users via Appearance settings.
 - Neutral surfaces and borders carry most of the interface.
 - Semantic colours communicate state consistently.
 - Dense work screens stay efficient; onboarding and decisions receive more breathing room.
@@ -21,11 +21,12 @@ Reference quality targets: Linear-level interaction clarity, Stripe-level financ
 ## 2. Current technical foundation
 
 - Tailwind CSS v4 maps semantic CSS variables through the `@theme inline` block in `globals.css`.
-- `tokens.css` owns root and dark-theme values.
-- Font families are Plus Jakarta Sans for display/headings, IBM Plex Sans for application UI and data, IBM Plex Mono for identifiers/codes, with Noto Sans Devanagari fallback.
+- `tokens.css` owns root and dark-theme defaults, matching the ERP default-light / default-dark palettes (blue primary, slate neutrals, 12px base radius).
+- `AppearanceProvider` (`components/providers/AppearanceProvider.tsx`) applies per-user appearance preferences onto those tokens: 11 ERP themes, light/dark/system mode, accent colour override, font family (Outfit default; Inter, Roboto, Poppins, Lexend selectable), font size/weight/line height, layout density, sidebar style (light/dark/accent/glass), corner radius, glassmorphism and animation level. `ThemeSwitcher` in the header and My account > Preferences expose the controls.
+- Font families: Outfit is the default UI/display font, JetBrains Mono for identifiers/codes, with Noto Sans Devanagari fallback.
 - Light and dark themes share semantic token names.
-- `BrandTheme` derives tenant-specific primary colours and uses contrast-aware variants.
-- Shared primitives live in `components/ui`; product-level primitives live in `components/shared`; domain UI stays in `modules/<module>/ui`.
+- `BrandTheme` derives tenant-specific primary colours and uses contrast-aware variants (tenant brand still takes precedence over user appearance).
+- Shared primitives live in `components/ui`; product-level primitives live in `components/shared` (including the ported ERP components: MetricCard, StatsCard, StatProgressCard, ModuleDashboardCard, QuickActionCard, CalendarHeatmap, AttendanceStatusBadge/StatsGrid/DateNavigator, TimetableGrid, PlanCard, ReadOnlyOverlay); domain UI stays in `modules/<module>/ui`.
 
 Do not add another styling framework or a competing token file.
 
@@ -33,7 +34,7 @@ Do not add another styling framework or a competing token file.
 
 | Role | Token | Usage |
 |---|---|---|
-| Primary brand | `--primary` / `--primary-foreground` | Primary actions, selected navigation, focus ring |
+| Primary brand | `--primary` / `--primary-foreground` | Primary actions, selected navigation, focus ring (ERP blue by default; tenant/user overridable) |
 | Page surface | `--background` / `--canvas` | Public pages and signed-in workspace canvas |
 | Raised surface | `--card` / `--surface-raised` | Forms, data panels, menus and modal surfaces |
 | Sunken surface | `--surface-sunken` / `--muted` | Secondary areas, table headers and quiet controls |
@@ -53,7 +54,7 @@ Never communicate state by colour alone. Pair status with a readable label or ic
 
 | Role | Existing token / utility | Rule |
 |---|---|---|
-| Display | `text-display` | Marketing hero and major product statements; use sparingly |
+| Display | `text-display` | Marketing hero and major product statements; use sparingly. Font: Outfit (default) |
 | Page title | `text-title` | One primary h1 per page |
 | Body | `text-body` | Long-form reading and explanatory copy |
 | Standard UI | `text-sm` | Most labels, tables and controls |
@@ -62,14 +63,14 @@ Never communicate state by colour alone. Pair status with a readable label or ic
 | Micro | `text-2xs` | Status/time metadata only where still readable |
 | Numeric/code | `text-mono` / `font-mono` | IDs, references and machine-like values |
 
-Use Plus Jakarta Sans for headings, IBM Plex Sans for application content and IBM Plex Mono only for IDs, codes and technical values. Do not introduce one-off font sizes when an existing scale fits.
+Use Outfit (the default appearance font; Inter, Roboto, Poppins and Lexend are user-selectable) for headings and application content, and JetBrains Mono only for IDs, codes and technical values. Do not introduce one-off font sizes when an existing scale fits.
 
 ## 5. Spacing, shape and elevation
 
 - Use Tailwind's 4px spacing base; align common gaps to 8px increments where practical.
 - Page content should be width-constrained and use responsive side padding.
 - Standard control heights are 36–44px depending on density and pointer type. Coarse-pointer controls should retain at least 44px.
-- Current radius token is 0.5rem; semantic radius aliases sm/md/lg/xl derive from it.
+- Current radius token is 0.75rem (12px, ERP default); semantic radius aliases sm/md/lg/xl derive from it. Users can adjust it 0–20px in Appearance settings.
 - Use border-led separation. There are three intentional elevation levels: card, popover and modal. Avoid stacking shadows on every nested card.
 - Avoid one-off radii, drop shadows and fixed pixel layouts unless the data/workflow requires them.
 

@@ -124,6 +124,7 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader
+        icon={Receipt}
         title="Expenses"
         description="Claims & reimbursements."
         actions={

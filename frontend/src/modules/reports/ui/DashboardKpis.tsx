@@ -7,7 +7,16 @@
 // carry a footer: attendance gets a 14-day sparkline, absence a
 // share-of-headcount meter. No new endpoints: values come from OverviewDTO.
 import type { ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
+import {
+  ArrowUpRight,
+  Briefcase,
+  CalendarCheck,
+  CalendarDays,
+  ClipboardCheck,
+  UserX,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { StaggerContainer, StaggerItem } from "@/components/shared/Motion";
 import { navigate } from "@/components/layout/router.client";
 import { formatNumber } from "@/shared/utils/format";
@@ -23,6 +32,7 @@ function Tile({
   footer,
   onClick,
   emphasis,
+  icon: Icon,
   accent = "primary",
 }: {
   label: string;
@@ -31,6 +41,8 @@ function Tile({
   footer?: ReactNode;
   onClick?: () => void;
   emphasis?: boolean;
+  /** ERP MetricCard-style tinted icon chip. */
+  icon?: LucideIcon;
   accent?: "primary" | "success" | "danger" | "warning" | "info";
 }) {
   const barColor: Record<NonNullable<typeof accent>, string> = {
@@ -46,6 +58,13 @@ function Tile({
     danger: "bg-danger/[0.04]",
     warning: "bg-warning/[0.04]",
     info: "bg-info/[0.04]",
+  };
+  const chipClass: Record<NonNullable<typeof accent>, string> = {
+    primary: "bg-primary/10 text-primary",
+    success: "bg-success-subtle text-success",
+    danger: "bg-danger-subtle text-danger",
+    warning: "bg-warning-subtle text-warning-foreground dark:text-warning",
+    info: "bg-info-subtle text-info",
   };
   const formattedValue = typeof value === "number" ? formatNumber(value) : value;
   const body = (
@@ -64,12 +83,19 @@ function Tile({
         <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           {label}
         </span>
-        {onClick && (
-          <ArrowUpRight
-            aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 transition-all duration-(--motion-duration-fast) group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
-          />
-        )}
+        <span className="flex shrink-0 items-center gap-1">
+          {Icon && (
+            <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${chipClass[accent]}`}>
+              <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+            </span>
+          )}
+          {onClick && (
+            <ArrowUpRight
+              aria-hidden="true"
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 transition-all duration-(--motion-duration-fast) group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+            />
+          )}
+        </span>
       </span>
       <span className="font-display text-2xl font-semibold leading-8 tracking-tight tabular-nums text-foreground">{formattedValue}</span>
       <span className="mt-auto truncate text-2xs text-muted-foreground">{hint}</span>
@@ -118,6 +144,7 @@ export function DashboardKpis({
         <Tile
           emphasis
           accent="success"
+          icon={CalendarCheck}
           label="Present today"
           value={k.presentToday}
           hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
@@ -132,6 +159,7 @@ export function DashboardKpis({
         <StaggerItem className="h-full">
         <Tile
           accent="info"
+          icon={Users}
           label="Headcount"
           value={k.totalEmployees}
           hint="active employees"
@@ -141,6 +169,7 @@ export function DashboardKpis({
         <StaggerItem className="h-full">
         <Tile
           accent="warning"
+          icon={CalendarDays}
           label="On leave"
           value={k.onLeaveToday}
           hint="approved today"
@@ -156,6 +185,7 @@ export function DashboardKpis({
         <StaggerItem className="h-full">
         <Tile
           accent="danger"
+          icon={UserX}
           label="Absent"
           value={k.absentToday}
           hint="unmarked / no-show"
@@ -177,6 +207,7 @@ export function DashboardKpis({
         <StaggerItem className="h-full">
         <Tile
           accent="primary"
+          icon={ClipboardCheck}
           label="Approvals pending"
           value={canViewLeave ? k.pendingApprovals : "—"}
           hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
@@ -186,6 +217,7 @@ export function DashboardKpis({
         <StaggerItem className="h-full">
         <Tile
           accent="info"
+          icon={Briefcase}
           label="Open positions"
           value={canViewRecruitment ? k.openPositions : "—"}
           hint={canViewRecruitment ? "active requisitions" : "requires recruitment:read"}

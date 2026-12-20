@@ -16,8 +16,9 @@ import { fmtDate, fmtMinutes, fmtTime, todayStr } from "@/shared/utils/format";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { FilterSelect } from "@/components/shared/FilterSelect";
-import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { AttendanceStatusBadge } from "@/components/shared/AttendanceStatusBadge";
+import { attStatusBadge } from "@/modules/attendance/ui/attendance-colors";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { CorrectionChip } from "@/modules/attendance/ui/CorrectionChip";
 import { OtBadge } from "@/modules/attendance/ui/OtBadge";
@@ -122,7 +123,7 @@ export function RecordsTab() {
       { key: "checkOut", header: "Check-out", render: (r) => <span className="tabular-nums">{fmtTime(r.checkOut)}</span> },
       { key: "worked", header: "Worked", render: (r) => fmtMinutes(r.workedMinutes) },
       { key: "ot", header: "Overtime", render: (r) => <OtBadge minutes={r.overtimeMinutes} /> },
-      { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} /> },
+      { key: "status", header: "Status", render: (r) => <AttendanceStatusBadge status={attStatusBadge(r.status)} size="sm" animated={false} /> },
       {
         key: "correction",
         header: "Correction",

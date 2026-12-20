@@ -1,6 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Inter,
+  JetBrains_Mono,
+  Lexend,
+  Noto_Sans_Devanagari,
+  Outfit,
+  Poppins,
+  Roboto,
+} from "next/font/google";
 import { SITE_URL } from "@/config/app";
 import { organizationJsonLd, SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import WebVitals from "@/components/shared/WebVitals";
@@ -14,25 +22,24 @@ export const instant = false;
 // Toasts: Sonner only (mounted in app-root). The Radix toaster that used to
 // mount here was dead weight — nothing called useToast().
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta-sans",
-  subsets: ["latin"],
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  variable: "--font-ibm-plex-sans",
-  subsets: ["latin"],
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  variable: "--font-ibm-plex-mono",
+// ERP typography options (FontStyle in src/lib/theming/appearance.ts) are all
+// loaded here so AppearanceProvider can switch the UI font at runtime without
+// a network request. Outfit is the default; Inter/Roboto/Poppins/Lexend are
+// selectable in Appearance settings.
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
+const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const lexend = Lexend({ variable: "--font-lexend", subsets: ["latin"] });
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   weight: ["400", "500", "600"],
   subsets: ["latin"],
 });
 
-// Devanagari fallback for the Hindi locale (#48): Plus Jakarta Sans and IBM
-// Plex Sans only carry latin subsets, so without this Hindi text would fall
-// back to whatever system font happens to exist (often missing/tujhe tofu).
+// Devanagari fallback for the Hindi locale (#48): the latin UI fonts do not
+// carry Devanagari glyphs, so without this Hindi text would fall back to
+// whatever system font happens to exist (often missing/tujhe tofu).
 const notoSansDevanagari = Noto_Sans_Devanagari({
   variable: "--font-noto-devanagari",
   subsets: ["devanagari"],
@@ -69,8 +76,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0b6b50" },
-    { media: "(prefers-color-scheme: dark)", color: "#052e22" },
+    { media: "(prefers-color-scheme: light)", color: "#3b82f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
   ],
 };
 
@@ -82,10 +89,12 @@ export default async function RootLayout({
   // Per-request CSP nonce from proxy.ts (#23), reused on the inline JSON-LD.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en-IN" suppressHydrationWarning>
-      <body
-        className={`${plusJakartaSans.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} ${notoSansDevanagari.variable} antialiased bg-background text-foreground`}
-      >
+    <html
+      lang="en-IN"
+      suppressHydrationWarning
+      className={`${inter.variable} ${outfit.variable} ${roboto.variable} ${poppins.variable} ${lexend.variable} ${jetbrainsMono.variable} ${notoSansDevanagari.variable}`}
+    >
+      <body className="antialiased bg-background text-foreground">
         <WebVitals />
         <NonceProvider nonce={nonce}>{children}</NonceProvider>
         {/* Structured data for search engines (static, no user data). */}

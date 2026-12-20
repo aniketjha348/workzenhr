@@ -16,7 +16,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { ReviewNoteDialog } from "@/components/shared/ReviewNoteDialog";
 import { ApprovalProgress } from "@/modules/approvals/ui/ApprovalProgress";
-import { StatCard } from "@/components/shared/StatCard";
+import { StatsCard } from "@/components/shared/StatsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,26 +89,26 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
         <KpiSkeleton count={3} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard
-            label="Pending"
+          <StatsCard
+            title="Pending"
             value={s.pendingCount}
             hint={`${inr(s.pendingAmount, { decimals: 2 })} ${scope === "all" ? "awaiting review" : "awaiting approval"}`}
-            icon={Clock}
-            iconClassName="text-warning dark:text-warning"
+            icon={<Clock className="h-5 w-5" />}
+            variant="warning"
           />
-          <StatCard
-            label="Approved"
+          <StatsCard
+            title="Approved"
             value={inr(s.approvedAmount, { decimals: 2 })}
             hint="Approved, awaiting reimbursement"
-            icon={CheckCircle2}
-            iconClassName="text-success dark:text-success"
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            variant="success"
           />
-          <StatCard
-            label="Reimbursed"
+          <StatsCard
+            title="Reimbursed"
             value={inr(s.reimbursedAmount, { decimals: 2 })}
             hint={scope === "all" ? "Paid out across the workspace" : "Settled to you"}
-            icon={Banknote}
-            iconClassName="text-info dark:text-info"
+            icon={<Banknote className="h-5 w-5" />}
+            variant="primary"
           />
         </div>
       )}

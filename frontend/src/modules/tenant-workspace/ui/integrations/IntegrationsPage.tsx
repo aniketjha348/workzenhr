@@ -159,6 +159,7 @@ export default function IntegrationsPage() {
   return (
     <>
       <PageHeader
+        icon={Plug}
         title="Integrations"
         description="What connects to your workspace today, what is coming, and what the platform manages for you."
       />

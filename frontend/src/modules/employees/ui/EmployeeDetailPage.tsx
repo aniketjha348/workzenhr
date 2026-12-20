@@ -2,7 +2,7 @@
 
 // Employee detail — profile, job & salary, documents and history timeline.
 import { useCallback, useState } from "react";
-import { MapPin, Network, Users } from "lucide-react";
+import { CalendarDays, FileText, History, MapPin, Network, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { CopyButton } from "@/components/shared/CopyButton";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -39,6 +40,21 @@ import { navigate } from "@/components/layout/router.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
+
+/** Human-readable tenure from a joining date, e.g. "2y 4m" / "3m". */
+function tenureLabel(joiningDate: string | null | undefined): string {
+  if (!joiningDate) return "—";
+  const join = new Date(joiningDate);
+  if (Number.isNaN(join.getTime())) return "—";
+  const now = new Date();
+  let months = (now.getFullYear() - join.getFullYear()) * 12 + (now.getMonth() - join.getMonth());
+  if (now.getDate() < join.getDate()) months -= 1;
+  if (months < 0) return "—";
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  if (years <= 0) return `${rest}m`;
+  return rest > 0 ? `${years}y ${rest}m` : `${years}y`;
+}
 
 export default function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
   const permissions = usePermissions();
@@ -144,6 +160,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
   return (
     <>
       <PageHeader
+        icon={Users}
         title={name}
         description={`Employee profile · ${employee.employeeCode}`}
         breadcrumbs={[
@@ -172,7 +189,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
         }
       />
 
-      <Card>
+      <Card className="mt-4">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
           <UserAvatar name={name} className="h-14 w-14 text-lg" />
           <div className="min-w-0 flex-1 space-y-2">
@@ -216,7 +233,45 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
         </CardContent>
       </Card>
 
-      <Tabs value={detailTab} onValueChange={(v) => setTabParam(v)}>
+      {/* ERP MetricCard band: quick facts at a glance. */}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard
+          label="Tenure"
+          value={tenureLabel(employee.joiningDate)}
+          icon={CalendarDays}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+          description={`Joined ${fmtDate(employee.joiningDate)}`}
+        />
+        <MetricCard
+          label="Documents"
+          value={documents.length}
+          icon={FileText}
+          iconColor="text-info"
+          iconBgColor="bg-info-subtle"
+          description="On file"
+        />
+        <MetricCard
+          label="History events"
+          value={events.length}
+          icon={History}
+          iconColor="text-warning-foreground dark:text-warning"
+          iconBgColor="bg-warning-subtle"
+          description="Recorded changes"
+        />
+        {canReadSalary && (
+          <MetricCard
+            label="Salary structures"
+            value={salaryStructures.length}
+            icon={Wallet}
+            iconColor="text-success"
+            iconBgColor="bg-success-subtle"
+            description="Assigned structures"
+          />
+        )}
+      </div>
+
+      <Tabs value={detailTab} onValueChange={(v) => setTabParam(v)} className="mt-4">
         <TabsList aria-label="Employee sections" className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="job">Job &amp; salary</TabsTrigger>

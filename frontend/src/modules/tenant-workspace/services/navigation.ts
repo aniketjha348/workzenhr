@@ -13,7 +13,7 @@ import {
   LayoutDashboard, Users, Network, Clock, CalendarDays, Wallet, UserPlus, Target,
   Megaphone, FolderLock, BarChart3, Settings, UserRound, ClipboardCheck, Receipt,
   Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug, Inbox, ClipboardList,
-  MessageSquare,
+  MessageSquare, Palette,
 } from "lucide-react";
 
 export interface NavItem {
@@ -84,6 +84,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Integrations", to: "/app/integrations", icon: Plug },
       { label: "Settings", to: "/app/settings", icon: Settings },
+      { label: "UI Kit", to: "/app/ui-kit", icon: Palette },
     ],
   },
 ];

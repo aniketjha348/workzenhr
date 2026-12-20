@@ -212,6 +212,7 @@ export default function EmployeesPage() {
   return (
     <>
       <PageHeader
+        icon={Users}
         title="Employees"
         description={`${total} ${total === 1 ? "person" : "people"} in your workspace.`}
         actions={

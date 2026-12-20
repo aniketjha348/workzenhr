@@ -4,7 +4,7 @@
 // progress and the next check-in, plus create/update dialogs.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck2, Plus, ShieldAlert } from "lucide-react";
+import { CalendarCheck2, CalendarClock, Plus, ShieldAlert, Target } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
@@ -12,6 +12,7 @@ import { fmtDate } from "@/shared/utils/format";
 import type { PipDTO } from "@/modules/performance/types";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,11 @@ export function PipsTab() {
 
   if (pipsQ.error) return <InlineErrorMessage message={pipsQ.error.message} error={pipsQ.error} onRetry={() => void pipsQ.refetch()} />;
   const pips = pipsQ.data ?? [];
+  const totalObjectives = pips.reduce((s, p) => s + p.objectives.length, 0);
+  const metObjectives = pips.reduce((s, p) => s + p.objectives.filter((o) => o.status === "MET").length, 0);
+  const totalCheckins = pips.reduce((s, p) => s + p.checkins.length, 0);
+  const doneCheckins = pips.reduce((s, p) => s + p.checkins.filter((c) => c.status === "DONE").length, 0);
+  const objectiveRate = totalObjectives > 0 ? Math.round((metObjectives / totalObjectives) * 100) : 0;
 
   return (
     <div className="space-y-4">
@@ -45,6 +51,43 @@ export function PipsTab() {
           <Plus className="mr-1.5 h-4 w-4" /> New PIP
         </Button>
       </div>
+
+      {!pipsQ.isLoading && pips.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            label="Improvement plans"
+            value={pips.length}
+            icon={ShieldAlert}
+            iconColor="text-warning-foreground dark:text-warning"
+            iconBgColor="bg-warning-subtle"
+            description="Tracked PIPs"
+          />
+          <MetricCard
+            label="Objectives met"
+            value={`${objectiveRate}%`}
+            icon={Target}
+            iconColor="text-primary"
+            iconBgColor="bg-primary/10"
+            description={`${metObjectives} of ${totalObjectives} objectives`}
+          />
+          <MetricCard
+            label="Check-ins done"
+            value={`${doneCheckins} of ${totalCheckins}`}
+            icon={CalendarCheck2}
+            iconColor="text-success"
+            iconBgColor="bg-success-subtle"
+            description="Completed check-ins"
+          />
+          <MetricCard
+            label="Upcoming check-ins"
+            value={Math.max(0, totalCheckins - doneCheckins)}
+            icon={CalendarClock}
+            iconColor="text-info"
+            iconBgColor="bg-info-subtle"
+            description="Still pending"
+          />
+        </div>
+      )}
 
       {pipsQ.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading PIPs…</p>

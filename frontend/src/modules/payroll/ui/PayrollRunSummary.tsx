@@ -2,11 +2,11 @@
 
 // Payroll run detail - summary card, stepper and totals. Split from
 // PayrollRuns.tsx (behavior-preserving).
-import { Banknote, CheckCircle2, FileText, Lock, RotateCcw, Send, XCircle } from "lucide-react";
+import { Banknote, Building2, CheckCircle2, FileText, Lock, Receipt, RotateCcw, Send, Wallet, XCircle } from "lucide-react";
 import { PAYROLL_RUN_TYPE_LABELS, type PayrollRunDTO } from "@/modules/payroll/types";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { periodLabel } from "@/shared/utils/date-utils";
-import { StatCard } from "@/components/shared/StatCard";
+import { StatsCard } from "@/components/shared/StatsCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
@@ -84,10 +84,10 @@ export function PayrollRunSummary({ run, stepIndex, payGroupName }: { run: Payro
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Gross" value={inr(run.totalGross)} hint="Total earnings" />
-        <StatCard label="Deductions" value={inr(run.totalDeductions)} hint="PF, ESI, TDS, PT" />
-        <StatCard label="Net" value={inr(run.totalNet)} hint="Take-home total" tone={run.totalNet < 0 ? "danger" : "success"} />
-        <StatCard label="Employer cost" value={inr(run.employerCost)} hint="incl. employer PF/ESI" />
+        <StatsCard title="Gross" value={inr(run.totalGross)} hint="Total earnings" icon={<Banknote className="h-5 w-5" />} variant="primary" />
+        <StatsCard title="Deductions" value={inr(run.totalDeductions)} hint="PF, ESI, TDS, PT" icon={<Receipt className="h-5 w-5" />} variant="warning" />
+        <StatsCard title="Net" value={inr(run.totalNet)} hint="Take-home total" icon={<Wallet className="h-5 w-5" />} variant={run.totalNet < 0 ? "error" : "success"} />
+        <StatsCard title="Employer cost" value={inr(run.employerCost)} hint="incl. employer PF/ESI" icon={<Building2 className="h-5 w-5" />} />
       </div>
     </>
   );

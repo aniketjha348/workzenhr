@@ -55,6 +55,7 @@ export const PAGE_LOADERS = {
   notifications: memoized(() => import("@/modules/notifications/ui/NotificationsPage")),
   inbox: memoized(() => import("@/modules/notifications/ui/InboxPage")),
   approvals: memoized(() => import("@/modules/approvals/ui/ApprovalsPage")),
+  uiKit: memoized(() => import("@/modules/tenant-workspace/ui/UiKitPage")),
 } as const;
 
 export type PageLoaderKey = keyof typeof PAGE_LOADERS;
@@ -87,6 +88,7 @@ const SECTION_LOADERS: Record<string, PageLoaderKey> = {
   notifications: "notifications",
   inbox: "inbox",
   approvals: "approvals",
+  "ui-kit": "uiKit",
 };
 
 /**

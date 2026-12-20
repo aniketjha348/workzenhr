@@ -8,9 +8,9 @@
   --color-background: var(--background);
   --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
-  --font-display: var(--font-plus-jakarta-sans), var(--font-noto-devanagari), var(--font-ibm-plex-sans), system-ui, sans-serif;
-  --font-sans: var(--font-ibm-plex-sans), var(--font-noto-devanagari), system-ui, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
+  --font-display: var(--app-font-sans, var(--font-outfit)), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-sans: var(--app-font-sans, var(--font-outfit)), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -120,6 +120,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
+    font-weight: var(--app-font-weight, 400);
+    line-height: var(--app-line-height, 1.5);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

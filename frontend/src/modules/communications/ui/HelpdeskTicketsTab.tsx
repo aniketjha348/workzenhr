@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
-import { StatCard } from "@/components/shared/StatCard";
+import { StatsCard } from "@/components/shared/StatsCard";
 import { Button } from "@/components/ui/button";
 import { AssignTicketDialog } from "./AssignTicketDialog";
 import { buildHelpdeskColumns } from "./helpdesk-columns";
@@ -133,26 +133,26 @@ export function TicketsTab({ scope, onRaise }: { scope: "mine" | "all"; onRaise?
         <KpiSkeleton count={3} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard
-            label="Open"
+          <StatsCard
+            title="Open"
             value={stats.open}
             hint={scope === "all" ? `${stats.unassigned} unassigned in the queue` : stats.unassigned ? "Awaiting assignment" : "With the helpdesk team"}
-            icon={CircleDot}
-            iconClassName="text-success dark:text-success"
+            icon={<CircleDot className="h-5 w-5" />}
+            variant="success"
           />
-          <StatCard
-            label="In progress"
+          <StatsCard
+            title="In progress"
             value={stats.inProgress}
             hint="Being worked on"
-            icon={Timer}
-            iconClassName="text-warning-foreground dark:text-warning"
+            icon={<Timer className="h-5 w-5" />}
+            variant="warning"
           />
-          <StatCard
-            label="Resolved this month"
+          <StatsCard
+            title="Resolved this month"
             value={stats.resolvedThisMonth}
             hint={scope === "all" ? "Across the workspace" : "Your tickets, resolved"}
-            icon={CheckCircle2}
-            iconClassName="text-info dark:text-info"
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            variant="primary"
           />
         </div>
       )}

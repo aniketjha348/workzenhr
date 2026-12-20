@@ -110,6 +110,7 @@ function FeedModule() {
   return (
     <>
       <PageHeader
+        icon={MessagesSquare}
         title="Team feed"
         description="Share updates, celebrate birthdays and anniversaries, and see pinned announcements."
       />

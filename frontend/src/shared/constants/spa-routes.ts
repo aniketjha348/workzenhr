@@ -64,6 +64,7 @@ export const TENANT_SEGMENTS = [
   "settings",
   "account",
   "integrations",
+  "ui-kit",
 ] as const;
 
 export const PLATFORM_ONLY_SEGMENTS = [

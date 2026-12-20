@@ -15,13 +15,15 @@ import { PeriodLockBanner } from "@/modules/attendance/ui/PeriodLockBanner";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
-import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { AttendanceStatusBadge } from "@/components/shared/AttendanceStatusBadge";
+import { AttendanceStatsGrid } from "@/components/shared/AttendanceStatsGrid";
+import { AttendanceDateNavigator } from "@/components/shared/AttendanceDateNavigator";
 import { useUrlInt, useUrlString } from "@/shared/utils/use-url-state.client";
 import { CorrectionChip } from "@/modules/attendance/ui/CorrectionChip";
 import { OtBadge } from "@/modules/attendance/ui/OtBadge";
-import { StatChip } from "@/modules/attendance/ui/StatChip";
-import { attStatusDot } from "@/modules/attendance/ui/attendance-colors";
+import { attStatusBadge } from "@/modules/attendance/ui/attendance-colors";
+import { addDays } from "@/shared/utils/date-utils";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { useTenantSession } from "@/modules/auth/services/session-store.client";
 import { Button } from "@/components/ui/button";
@@ -48,7 +50,7 @@ const COLUMNS: Column<AttendanceRecordDTO>[] = [
   { key: "checkOut", header: "Check-out", render: (r) => <span className="tabular-nums">{fmtTime(r.checkOut)}</span> },
   { key: "workedMinutes", header: "Worked", sortable: true, render: (r) => fmtMinutes(r.workedMinutes) },
   { key: "ot", header: "Overtime", render: (r) => <OtBadge minutes={r.overtimeMinutes} /> },
-  { key: "status", header: "Status", sortable: true, render: (r) => <StatusBadge value={r.status} /> },
+  { key: "status", header: "Status", sortable: true, render: (r) => <AttendanceStatusBadge status={attStatusBadge(r.status)} size="sm" animated={false} /> },
   {
     key: "correction",
     header: "Correction",
@@ -156,12 +158,19 @@ export function TodayTab() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatChip label="Present" value={counts.present} dot={attStatusDot("PRESENT")} />
-        <StatChip label="Late" value={counts.late} dot={attStatusDot("LATE")} />
-        <StatChip label="Absent" value={counts.absent} dot={attStatusDot("ABSENT")} />
-        <StatChip label="On leave" value={counts.onLeave} dot={attStatusDot("ON_LEAVE")} />
-      </div>
+      <AttendanceStatsGrid
+        stats={{
+          total: counts.present + counts.late + counts.absent + counts.onLeave,
+          present: counts.present,
+          absent: counts.absent,
+          late: counts.late,
+          onLeave: counts.onLeave,
+          rate:
+            counts.present + counts.late + counts.absent + counts.onLeave > 0
+              ? (counts.present / (counts.present + counts.late + counts.absent + counts.onLeave)) * 100
+              : 0,
+        }}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -184,12 +193,13 @@ export function TodayTab() {
               { value: "ON_LEAVE", label: "On leave" },
             ]}
           />
-          <Input
-            type="date"
-            aria-label="Board date"
-            value={today}
-            onChange={(e) => setDateParam(e.target.value || todayStr())}
-            className="h-9 w-40 bg-card max-sm:min-h-11"
+          <AttendanceDateNavigator
+            date={today}
+            ariaLabel="Board date"
+            maxDate={todayStr()}
+            disableForward={today >= todayStr()}
+            onChange={(value) => setDateParam(value || todayStr())}
+            onNavigate={(days) => setDateParam(addDays(today, days))}
           />
         </div>
         <div className="flex items-center gap-2">

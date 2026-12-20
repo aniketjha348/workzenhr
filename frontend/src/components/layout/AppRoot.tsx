@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/utils/query-client.client";
 import { ThemeProvider } from "next-themes";
+import { AppearanceProvider } from "@/components/providers/AppearanceProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useRoute, navigate } from "@/components/layout/router.client";
@@ -64,6 +65,7 @@ export default function AppRoot() {
 
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange nonce={nonce}>
+      <AppearanceProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           <RouteErrorBoundary>
@@ -75,6 +77,7 @@ export default function AppRoot() {
           <Toaster richColors position="top-right" closeButton />
         </TooltipProvider>
       </QueryClientProvider>
+      </AppearanceProvider>
     </ThemeProvider>
   );
 }

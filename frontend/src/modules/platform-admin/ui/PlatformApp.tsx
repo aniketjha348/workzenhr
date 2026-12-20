@@ -19,7 +19,7 @@ import { ChangePasswordScreen } from "@/modules/auth/ui/ChangePasswordScreen";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { hasPlatformRank } from "@/shared/permissions/permissions";
@@ -108,8 +108,9 @@ export default function PlatformApp() {
         Skip to content
       </a>
       <aside
+        data-sidebar=""
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
           collapsed ? "w-16" : "w-[232px]"
         )}
       >
@@ -118,7 +119,7 @@ export default function PlatformApp() {
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -169,7 +170,7 @@ export default function PlatformApp() {
                 <Globe className="h-4 w-4" aria-hidden="true" /> View website
               </a>
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-              <ThemeToggle />
+              <ThemeSwitcher />
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -211,7 +212,7 @@ export default function PlatformApp() {
             {/* RouteFade re-keys per route: same shared page entrance as the
                 tenant workspace (reduced-motion safe). */}
             <RouteFade dep={path}>
-              <Container className="space-y-5 py-4 sm:py-6 lg:py-7">
+              <Container className="space-y-[var(--content-gap)] py-[var(--page-padding)]">
                 <Suspense fallback={<PageLoading />}>{content}</Suspense>
               </Container>
             </RouteFade>
@@ -221,7 +222,7 @@ export default function PlatformApp() {
             <span>© {new Date().getFullYear()} {APP_NAME}</span>
           </footer>
         </div>
-        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
+        <SheetContent side="left" className="w-[280px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Platform administration navigation menu</SheetDescription>
           <PlatformSidebar nav={visibleNav} collapsed={false} onToggle={() => setMobileOpen(false)} path={path} onNavigate={() => setMobileOpen(false)} isMobileDrawer />

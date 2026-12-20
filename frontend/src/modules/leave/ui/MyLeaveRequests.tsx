@@ -6,7 +6,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarPlus, ClipboardList, Clock, X } from "lucide-react";
 import { navigate, useRoute } from "@/components/layout/router.client";
 import { buildQueryString } from "@/shared/utils/use-url-state.client";
 import type { LeaveRequestDTO } from "@/modules/leave/types";
@@ -22,6 +22,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -136,8 +137,55 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
     void refetchBalances();
   }, [refetchBalances]);
 
+  const balanceTotals = balanceRows.reduce(
+    (acc, b) => ({
+      available: acc.available + Number(b.available || 0),
+      used: acc.used + Number(b.used || 0),
+      pending: acc.pending + Number(b.pending || 0),
+    }),
+    { available: 0, used: 0, pending: 0 }
+  );
+  const openRequests = (requests?.rows ?? []).filter((r) => r.status === "PENDING").length;
+
   return (
     <div className="space-y-6">
+      {!balancesLoading && !balancesIsError && balanceRows.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            label="Available balance"
+            value={`${formatLeaveDays(balanceTotals.available)} days`}
+            icon={CalendarDays}
+            iconColor="text-primary"
+            iconBgColor="bg-primary/10"
+            description="Across leave types"
+          />
+          <MetricCard
+            label="Used days"
+            value={formatLeaveDays(balanceTotals.used)}
+            icon={CalendarCheck}
+            iconColor="text-success"
+            iconBgColor="bg-success-subtle"
+            description={`In ${balances?.year ?? new Date().getFullYear()}`}
+          />
+          <MetricCard
+            label="Awaiting approval"
+            value={`${formatLeaveDays(balanceTotals.pending)} days`}
+            icon={Clock}
+            iconColor="text-warning-foreground dark:text-warning"
+            iconBgColor="bg-warning-subtle"
+            description="Pending requests"
+          />
+          <MetricCard
+            label="Open requests"
+            value={openRequests}
+            icon={ClipboardList}
+            iconColor="text-info"
+            iconBgColor="bg-info-subtle"
+            description="Filed by you"
+          />
+        </div>
+      )}
+
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Balances — {balances?.year ?? new Date().getFullYear()}</h2>

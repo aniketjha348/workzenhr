@@ -119,6 +119,7 @@ function DocumentsModule() {
   return (
     <>
       <PageHeader
+        icon={FolderOpen}
         title="Documents"
         description="Policies, contracts, offer letters and employee paperwork — all in one place."
       />

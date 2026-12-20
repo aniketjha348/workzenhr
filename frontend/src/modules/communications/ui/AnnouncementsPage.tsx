@@ -61,6 +61,7 @@ function AnnouncementsModule() {
   return (
     <>
       <PageHeader
+        icon={Megaphone}
         title="Announcements"
         description={
           canWrite

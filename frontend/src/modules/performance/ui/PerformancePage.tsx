@@ -39,6 +39,7 @@ export default function PerformancePage() {
   return (
     <>
       <PageHeader
+        icon={Target}
         title="Performance"
         description="Run structured review cycles, track quarterly goals and keep feedback flowing."
       />

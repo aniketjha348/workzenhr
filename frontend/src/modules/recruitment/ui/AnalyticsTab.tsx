@@ -6,7 +6,7 @@ import { statusLabel } from "@/shared/utils/format";
 import type { RecruitmentAnalytics } from "@/modules/recruitment/types";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
-import { StatCard } from "@/components/shared/StatCard";
+import { StatsCard } from "@/components/shared/StatsCard";
 import { Card, CardContent } from "@/components/ui/card";
 import { FunnelBars, HBarList } from "@/components/shared/ChartBars";
 // ---------- Analytics ----------
@@ -28,12 +28,12 @@ export function AnalyticsTab({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Open jobs" value={data.openJobs} icon={Briefcase} iconClassName="text-primary" />
-        <StatCard label="Active candidates" value={data.activeCandidates} icon={Users2} iconClassName="text-primary" />
-        <StatCard label="Interviews this week" value={data.interviewsThisWeek} icon={CalendarClock} iconClassName="text-primary" />
-        <StatCard label="Offers out" value={data.offersOutstanding} icon={UserPlus} iconClassName="text-warning" />
-        <StatCard label="Hires this quarter" value={data.hiresThisQuarter} icon={UserPlus} iconClassName="text-primary" />
-        <StatCard label="Avg. time-to-hire" value={`${data.avgTimeToHireDays}d`} icon={Timer} iconClassName="text-info" />
+        <StatsCard title="Open jobs" value={data.openJobs} icon={<Briefcase className="h-5 w-5" />} variant="primary" />
+        <StatsCard title="Active candidates" value={data.activeCandidates} icon={<Users2 className="h-5 w-5" />} variant="primary" />
+        <StatsCard title="Interviews this week" value={data.interviewsThisWeek} icon={<CalendarClock className="h-5 w-5" />} variant="default" />
+        <StatsCard title="Offers out" value={data.offersOutstanding} icon={<UserPlus className="h-5 w-5" />} variant="warning" />
+        <StatsCard title="Hires this quarter" value={data.hiresThisQuarter} icon={<UserPlus className="h-5 w-5" />} variant="success" />
+        <StatsCard title="Avg. time-to-hire" value={`${data.avgTimeToHireDays}d`} icon={<Timer className="h-5 w-5" />} variant="default" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

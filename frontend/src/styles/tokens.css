@@ -1,17 +1,20 @@
 /* Design tokens -- raw :root/.dark custom-property values.
-   Moved verbatim from src/app/globals.css (Task A1). globals.css imports
-   this file and maps these names onto Tailwind v4 utilities via
-   `@theme inline` (e.g. `--color-primary: var(--primary)`), so utilities
-   like bg-primary, text-foreground and the legacy shadow ladder keep
-   working unchanged. Raw names are kept intentionally (ledger P2):
-   `--primary`, not `--color-primary`. Brand defaults stay emerald (P9),
-   overridable per tenant via BrandTheme (`--brand-primary` /
-   `--brand-primary-dark` fallbacks below). Fonts use Plus Jakarta Sans
-   (display) + IBM Plex Sans (UI/tables) + IBM Plex Mono (IDs/codes),
-   set by next/font in src/app/layout.tsx and consumed by `@theme inline`. */
+   globals.css imports this file and maps these names onto Tailwind v4
+   utilities via `@theme inline` (e.g. `--color-primary: var(--primary)`),
+   so utilities like bg-primary, text-foreground and the legacy shadow ladder
+   keep working unchanged.
+
+   Identity: ERP default-light/default-dark palette (blue #3B82F6 brand,
+   slate neutrals, 12px base radius, Outfit/Inter UI type). Runtime
+   appearance preferences (src/components/providers/AppearanceProvider.tsx)
+   override these values per user: theme palette, primary colour, radius,
+   density, fonts, sidebar style and animation level.
+
+   Precedence for brand primary: tenant branding (--brand-primary from
+   BrandTheme) > user appearance override (--app-primary) > CSS defaults. */
 
 :root {
-  --radius: 0.625rem;
+  --radius: 12px;
   /* Shared motion and stacking conventions for new/touched surfaces. */
   --motion-duration-fast: 120ms;
   --motion-duration-standard: 180ms;
@@ -23,141 +26,168 @@
   --layer-overlay: 60;
   --layer-toast: 70;
   --layer-system: 100;
-  /* Marketing/auth/public pages keep a clean paper white; signed-in shells
-     paint the cool-mineral canvas themselves so cards read as paper. */
-  --background: oklch(1 0 0);
-  --canvas: oklch(0.974 0.004 145);
-  --foreground: oklch(0.205 0.014 252);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0.014 252);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0.014 252);
-  /* Brand: deep botanical ledger emerald, overridable per tenant (see BrandTheme) */
-  --primary: var(--brand-primary, oklch(0.475 0.115 164));
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.966 0.004 240);
-  --secondary-foreground: oklch(0.205 0.014 252);
-  --muted: oklch(0.966 0.004 240);
-  --muted-foreground: oklch(0.485 0.015 252);
-  --accent: oklch(0.953 0.005 240);
-  --accent-foreground: oklch(0.205 0.014 252);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.916 0.006 245);
-  --input: oklch(0.892 0.007 245);
-  --ring: var(--brand-primary, oklch(0.475 0.115 164));
-  /* Chart palette: brand emerald, teal, amber, rose, violet, slate */
-  --chart-1: var(--brand-primary, oklch(0.55 0.135 164));
-  /* Deepened from 0.58 so series text/icons clear AA 4.5:1 on white (was 3.94:1). */
-  --chart-2: oklch(0.52 0.11 186);
-  --chart-3: oklch(0.6 0.16 68);
-  --chart-4: oklch(0.584 0.233 27.08);
-  --chart-5: oklch(0.575 0.185 292);
-  /* Navigation rail sits one step below the canvas to separate chrome from
-     content without introducing a second accent colour. */
-  --sidebar: oklch(0.962 0.004 240);
-  --sidebar-foreground: oklch(0.205 0.014 252);
-  --sidebar-primary: var(--brand-primary, oklch(0.475 0.115 164));
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.953 0.005 240);
-  --sidebar-accent-foreground: oklch(0.205 0.014 252);
-  --sidebar-border: oklch(0.916 0.006 245);
-  --sidebar-ring: var(--brand-primary, oklch(0.475 0.115 164));
+  /* Typography + density defaults (overridden by AppearanceProvider). */
+  --app-font-sans: var(--font-outfit), "Outfit", system-ui, sans-serif;
+  --app-font-weight: 400;
+  --app-line-height: 1.5;
+  --page-padding: 1.25rem;
+  --content-gap: 1.5rem;
+
+  /* ERP default-light surfaces */
+  --background: #f8fafc;
+  --canvas: #f8fafc;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  /* Brand: ERP blue, overridable per tenant (BrandTheme) or per user appearance */
+  --primary: var(--brand-primary, var(--app-primary, #3b82f6));
+  --primary-foreground: var(--app-primary-foreground, #ffffff);
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #1e293b;
+  --destructive: #ef4444;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: var(--brand-primary, var(--app-primary, #3b82f6));
+  /* Chart palette: brand blue, teal, amber, rose, violet */
+  --chart-1: var(--brand-primary, var(--app-primary, #3b82f6));
+  --chart-2: #0891b2;
+  --chart-3: #f59e0b;
+  --chart-4: #ef4444;
+  --chart-5: #8b5cf6;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1e293b;
+  --sidebar-primary: var(--brand-primary, var(--app-primary, #3b82f6));
+  --sidebar-primary-foreground: var(--app-primary-foreground, #ffffff);
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #1e293b;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: var(--brand-primary, var(--app-primary, #3b82f6));
 
   /* Destructive foreground is white on light, near-black on dark (solid fills). */
-  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-foreground: #ffffff;
 
-  /* ---------- Semantic status ----------
-     These replace the raw emerald/amber/rose/zinc badge classes. `-subtle` is
-     the tinted surface for chips/alerts; the base colour is for icons, borders
-     and solid fills; `-foreground` is the text designed to sit on the base. */
-  --success: oklch(0.51 0.13 155);
-  --success-foreground: oklch(0.985 0 0);
-  --success-subtle: oklch(0.955 0.035 158);
+  /* ---------- Semantic status ---------- */
+  --success: #10b981;
+  --success-foreground: #ffffff;
+  --success-subtle: #ecfdf5;
   --warning: oklch(0.54 0.14 72); /* ~5.18:1 on white; ~4.70:1 on pale neutral */
-  --warning-foreground: oklch(0.24 0.03 72);
-  --warning-subtle: oklch(0.965 0.045 85);
-  --info: oklch(0.5 0.13 240);
-  --info-foreground: oklch(0.985 0 0);
-  --info-subtle: oklch(0.955 0.03 240);
+  --warning-foreground: #78350f;
+  --warning-subtle: #fffbeb;
+  --info: #0ea5e9;
+  --info-foreground: #ffffff;
+  --info-subtle: #f0f9ff;
   /* Deepened from the raw destructive red so text-danger clears AA on danger-subtle. */
-  --danger: oklch(0.52 0.22 27);
-  --danger-foreground: oklch(0.985 0 0);
-  --danger-subtle: oklch(0.955 0.03 27);
-  --neutral: oklch(0.52 0.012 255);
-  --neutral-foreground: oklch(0.985 0 0);
-  --neutral-subtle: oklch(0.966 0.004 240);
+  --danger: #dc2626;
+  --danger-foreground: #ffffff;
+  --danger-subtle: #fef2f2;
+  --neutral: #475569;
+  --neutral-foreground: #ffffff;
+  --neutral-subtle: #f1f5f9;
 
   /* Login brand panel: constant dark surface in both themes. */
-  --brand-panel: oklch(0.208 0.014 254.604);
-  --brand-panel-foreground: oklch(0.985 0 0);
+  --brand-panel: #0f172a;
+  --brand-panel-foreground: #f8fafc;
 
-  /* ---------- Surfaces + elevation ----------
-     Border-led flat hierarchy; card shadow stays whisper-quiet while popovers
-     and modals carry crisp elevation. */
-  --surface-raised: oklch(1 0 0);
-  --surface-sunken: oklch(0.966 0.004 240);
-  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.05), 0 1px 3px 0 oklch(0 0 0 / 0.04);
-  --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.1), 0 2px 4px -2px oklch(0 0 0 / 0.05);
-  --shadow-modal-raw: 0 24px 48px -12px oklch(0 0 0 / 0.18);
+  /* ---------- Surfaces + elevation ---------- */
+  --surface-raised: #ffffff;
+  --surface-sunken: #f1f5f9;
+  --shadow-card-raw: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-pop-raw: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-modal-raw: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 }
 
 .dark {
-  --background: oklch(0.155 0.008 255.5);
-  --canvas: oklch(0.167 0.008 255.5);
-  --foreground: oklch(0.97 0.002 247.839);
-  --card: oklch(0.196 0.009 255.5);
-  --card-foreground: oklch(0.97 0.002 247.839);
-  --popover: oklch(0.21 0.009 255.5);
-  --popover-foreground: oklch(0.97 0.002 247.839);
-  /* Brand: emerald-500 on dark, overridable per tenant (see BrandTheme) */
-  --primary: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.255 0.01 255.5);
-  --secondary-foreground: oklch(0.97 0.002 247.839);
-  --muted: oklch(0.255 0.01 255.5);
-  --muted-foreground: oklch(0.71 0.012 254.9);
-  --accent: oklch(0.27 0.011 255.5);
-  --accent-foreground: oklch(0.97 0.002 247.839);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --chart-1: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.69 0.195 24);
-  --chart-5: oklch(0.68 0.175 292);
-  --sidebar: oklch(0.15 0.008 255.5);
-  --sidebar-foreground: oklch(0.97 0.002 247.839);
-  --sidebar-primary: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.24 0.01 255.5);
-  --sidebar-accent-foreground: oklch(0.97 0.002 247.839);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: var(--brand-primary-dark, oklch(0.696 0.17 162.48));
+  /* ERP default-dark surfaces */
+  --background: #0f172a;
+  --canvas: #0f172a;
+  --foreground: #f1f5f9;
+  --card: #1e293b;
+  --card-foreground: #f1f5f9;
+  --popover: #1e293b;
+  --popover-foreground: #f1f5f9;
+  --primary: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
+  --primary-foreground: var(--app-primary-dark-foreground, #0b1220);
+  --secondary: #334155;
+  --secondary-foreground: #f1f5f9;
+  --muted: #334155;
+  --muted-foreground: #94a3b8;
+  --accent: #334155;
+  --accent-foreground: #f1f5f9;
+  --destructive: #f87171;
+  --border: #334155;
+  --input: #475569;
+  --ring: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
+  --chart-1: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
+  --chart-2: #38bdf8;
+  --chart-3: #fbbf24;
+  --chart-4: #f87171;
+  --chart-5: #a78bfa;
+  --sidebar: #1e293b;
+  --sidebar-foreground: #f1f5f9;
+  --sidebar-primary: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
+  --sidebar-primary-foreground: var(--app-primary-dark-foreground, #0b1220);
+  --sidebar-accent: #334155;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-border: #334155;
+  --sidebar-ring: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
 
-  --destructive-foreground: oklch(0.15 0 0);
+  --destructive-foreground: #0b1220;
 
   /* Status: lifted lightness for dark surfaces so text clears AA on the tint. */
-  --success: oklch(0.74 0.15 160);
-  --success-foreground: oklch(0.16 0.03 160);
-  --success-subtle: oklch(0.28 0.05 160);
+  --success: #34d399;
+  --success-foreground: #06281c;
+  --success-subtle: #123a2c;
   --warning: oklch(0.8 0.14 82);
-  --warning-foreground: oklch(0.18 0.03 82);
-  --warning-subtle: oklch(0.3 0.055 82);
-  --info: oklch(0.72 0.12 242);
-  --info-foreground: oklch(0.16 0.03 242);
-  --info-subtle: oklch(0.3 0.05 242);
-  --danger: oklch(0.704 0.191 22.216);
-  --danger-foreground: oklch(0.16 0 0);
-  --danger-subtle: oklch(0.3 0.06 25);
-  --neutral: oklch(0.7 0.012 255);
-  --neutral-foreground: oklch(0.16 0 0);
-  --neutral-subtle: oklch(0.27 0.01 255.5);
+  --warning-foreground: #2a1c05;
+  --warning-subtle: #3d2c0a;
+  --info: #38bdf8;
+  --info-foreground: #062334;
+  --info-subtle: #0f3347;
+  --danger: #f87171;
+  --danger-foreground: #2a0b0b;
+  --danger-subtle: #3d1414;
+  --neutral: #94a3b8;
+  --neutral-foreground: #0b1220;
+  --neutral-subtle: #334155;
 
-  --surface-raised: oklch(0.21 0.009 255.5);
-  --surface-sunken: oklch(0.145 0.008 255.5);
-  --shadow-card-raw: 0 1px 3px 0 oklch(0 0 0 / 0.45), 0 1px 2px 0 oklch(0 0 0 / 0.35);
-  --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.5), 0 2px 6px -2px oklch(0 0 0 / 0.4);
-  --shadow-modal-raw: 0 28px 56px -12px oklch(0 0 0 / 0.65);
+  --surface-raised: #1e293b;
+  --surface-sunken: #0f172a;
+  --shadow-card-raw: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-pop-raw: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-modal-raw: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+}
+
+/* ---------- ERP sidebar styles ---------- */
+html[data-sidebar-style="glass"] aside[data-sidebar] {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html[data-sidebar-style="glass"] header[data-topbar] {
+  background-color: color-mix(in srgb, var(--background) 70%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html.glassmorphism-enabled .bg-card {
+  backdrop-filter: blur(4px);
+}
+
+/* ---------- ERP animation levels ---------- */
+html[data-animation-level="subtle"] {
+  --motion-duration-fast: 80ms;
+  --motion-duration-standard: 120ms;
+  --motion-duration-slow: 160ms;
+}
+html[data-animation-level="none"] *,
+html[data-animation-level="none"] *::before,
+html[data-animation-level="none"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

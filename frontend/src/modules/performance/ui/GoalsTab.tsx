@@ -3,7 +3,7 @@
 // Performance — Goals tab + goal card, split from PerformancePage.tsx.
 import { useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { GitBranch, Plus, Target } from "lucide-react";
+import { AlertTriangle, CheckCircle2, GitBranch, Plus, Target, TrendingUp } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -13,6 +13,7 @@ import type { ListResponse } from "@/shared/types/common.types";
 import type { GoalDTO, GoalNodeDTO } from "@/modules/performance/types";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Segmented } from "@/components/shared/SegmentedTabs";
 import { Badge } from "@/components/ui/badge";
@@ -69,6 +70,9 @@ export function GoalsTab() {
   const total = goalsQ.data?.pages[0]?.total ?? goals.length;
   const myEmployeeId = session?.user.employeeId ?? null;
   const canUpdate = (g: GoalDTO) => canReadAll || (!!myEmployeeId && g.employeeId === myEmployeeId);
+  const avgProgress = goals.length > 0 ? Math.round(goals.reduce((s, g) => s + (Number(g.progress) || 0), 0) / goals.length) : 0;
+  const completedGoals = goals.filter((g) => g.status === "COMPLETED").length;
+  const atRiskGoals = goals.filter((g) => g.status === "AT_RISK" || g.status === "BEHIND").length;
 
   return (
     <div className="space-y-4">
@@ -107,6 +111,43 @@ export function GoalsTab() {
           <Plus className="mr-1.5 h-4 w-4" /> New goal
         </Button>
       </div>
+
+      {view === "list" && !goalsQ.isLoading && !goalsQ.error && goals.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            label={`Goals in ${quarter}`}
+            value={total}
+            icon={Target}
+            iconColor="text-primary"
+            iconBgColor="bg-primary/10"
+            description="Matches the current filters"
+          />
+          <MetricCard
+            label="Avg. progress"
+            value={`${avgProgress}%`}
+            icon={TrendingUp}
+            iconColor="text-info"
+            iconBgColor="bg-info-subtle"
+            description="Across listed goals"
+          />
+          <MetricCard
+            label="Completed"
+            value={completedGoals}
+            icon={CheckCircle2}
+            iconColor="text-success"
+            iconBgColor="bg-success-subtle"
+            description="Listed goals"
+          />
+          <MetricCard
+            label="At risk or behind"
+            value={atRiskGoals}
+            icon={AlertTriangle}
+            iconColor="text-warning-foreground dark:text-warning"
+            iconBgColor="bg-warning-subtle"
+            description="Needs attention"
+          />
+        </div>
+      )}
 
       {view === "tree" ? (
         <GoalTree goalsLoading={goalsQ.isLoading} treeQ={treeQ} />

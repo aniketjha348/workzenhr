@@ -16,7 +16,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { StatCard } from "@/components/shared/StatCard";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NewPollDialog } from "./NewPollDialog";
@@ -73,6 +73,7 @@ function PollsModule() {
   return (
     <>
       <PageHeader
+        icon={ListChecks}
         title="Polls"
         description={
           canManage
@@ -92,13 +93,15 @@ function PollsModule() {
         <KpiSkeleton count={3} />
       ) : pollsQ.error ? null : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard label="Open polls" value={stats.open} icon={ListChecks} />
-          <StatCard label="Total votes" value={stats.totalVotes} icon={BarChart3} />
-          <StatCard
+          <MetricCard label="Open polls" value={stats.open} icon={ListChecks} iconColor="text-primary" iconBgColor="bg-primary/10" description="Accepting votes" />
+          <MetricCard label="Total votes" value={stats.totalVotes} icon={BarChart3} iconColor="text-info" iconBgColor="bg-info-subtle" description="Across all polls" />
+          <MetricCard
             label="My unanswered"
             value={stats.unanswered}
             icon={Vote}
-            hint={stats.unanswered > 0 ? "Waiting for your vote" : "You are all caught up"}
+            iconColor="text-warning-foreground dark:text-warning"
+            iconBgColor="bg-warning-subtle"
+            description={stats.unanswered > 0 ? "Waiting for your vote" : "You are all caught up"}
           />
         </div>
       )}

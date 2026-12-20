@@ -49,7 +49,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Organization profile, access control and activity history." />
+      <PageHeader icon={Settings} title="Settings" description="Organization profile, access control and activity history." />
       <SegmentedTabs tabs={tabs} active={effectiveTab} onChange={(k) => setTabParam(k)} />
       {tabs.some((t) => t.key === "organization") && (
         <Activity mode={effectiveTab === "organization" ? "visible" : "hidden"}>

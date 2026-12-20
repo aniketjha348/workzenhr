@@ -16,7 +16,7 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { StatCard } from "@/components/shared/StatCard";
+import { MetricCard } from "@/components/shared/MetricCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SurveyCard } from "./SurveyCard";
@@ -62,6 +62,7 @@ function SurveysModule({ canManage }: { canManage: boolean }) {
   return (
     <>
       <PageHeader
+        icon={ClipboardList}
         title="Surveys"
         description={
           canManage
@@ -81,9 +82,9 @@ function SurveysModule({ canManage }: { canManage: boolean }) {
         <KpiSkeleton count={3} />
       ) : surveysQ.error ? null : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard label="Open surveys" value={stats.open} icon={ClipboardList} />
-          <StatCard label="My unanswered" value={stats.unanswered} icon={Vote} />
-          <StatCard label="Total responses" value={stats.responses} icon={BarChart3} />
+          <MetricCard label="Open surveys" value={stats.open} icon={ClipboardList} iconColor="text-primary" iconBgColor="bg-primary/10" description="Accepting responses" />
+          <MetricCard label="My unanswered" value={stats.unanswered} icon={Vote} iconColor="text-warning-foreground dark:text-warning" iconBgColor="bg-warning-subtle" description={stats.unanswered > 0 ? "Waiting for your response" : "You are all caught up"} />
+          <MetricCard label="Total responses" value={stats.responses} icon={BarChart3} iconColor="text-info" iconBgColor="bg-info-subtle" description="Across all surveys" />
         </div>
       )}
 
