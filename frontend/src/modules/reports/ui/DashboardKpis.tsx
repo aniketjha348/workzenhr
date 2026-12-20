@@ -1,14 +1,14 @@
 "use client";
 
-// Dashboard — KPI band. One bordered metric strip (Zoho People-style):
-// uniform tiles separated by hairline dividers instead of six floating cards.
-// Per the dashboards guideline: no icons in stat cards, labels never wrap
-// (truncate), and the responsive grid uses CONTAINER queries so the band
-// adapts to its slot, not the viewport. Two tiles carry a footer: attendance
-// gets a 14-day sparkline, absence a share-of-headcount meter. No new
-// endpoints — every value comes from OverviewDTO.
+// Dashboard — KPI band. erp-ui-kit MetricCard-style floating tiles:
+// each metric is its own rounded card with a tinted top accent bar and a
+// hover lift when clickable (no icons in stat cards, labels never wrap,
+// grid uses CONTAINER queries so the band adapts to its slot). Two tiles
+// carry a footer: attendance gets a 14-day sparkline, absence a
+// share-of-headcount meter. No new endpoints: values come from OverviewDTO.
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { StaggerContainer, StaggerItem } from "@/components/shared/Motion";
 import { navigate } from "@/components/layout/router.client";
 import { formatNumber } from "@/shared/utils/format";
 import { MomentumSparkline } from "./MomentumSparkline";
@@ -51,12 +51,15 @@ function Tile({
   const body = (
     <span
       className={
-        "relative flex h-full min-h-[120px] flex-col gap-1 bg-card p-4 text-left transition-colors duration-(--motion-duration-fast) " +
+        "relative flex h-full min-h-[120px] flex-col gap-1 overflow-hidden rounded-lg border bg-card p-4 text-left shadow-card " +
+        "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard) " +
         (emphasis ? `${tintClass[accent]} ` : "") +
-        (onClick ? "group-hover:bg-muted/45 " : "")
+        (onClick
+          ? "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-pop hover:bg-muted/40 group-hover:border-border "
+          : "")
       }
     >
-      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 ${barColor[accent]}`} />
+      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${barColor[accent]}`} />
       <span className="flex items-center justify-between gap-1.5">
         <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           {label}
@@ -77,7 +80,8 @@ function Tile({
   return onClick ? (
     <button
       type="button"
-      className="group block h-full w-full bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      data-no-press=""
+      className="group block h-full w-full rounded-lg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onClick={onClick}
     >
       {body}
@@ -109,7 +113,8 @@ export function DashboardKpis({
 
   return (
     <div className="@container">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6">
+      <StaggerContainer className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-6">
+        <StaggerItem className="h-full">
         <Tile
           emphasis
           accent="success"
@@ -123,6 +128,8 @@ export function DashboardKpis({
             </span>
           }
         />
+        </StaggerItem>
+        <StaggerItem className="h-full">
         <Tile
           accent="info"
           label="Headcount"
@@ -130,6 +137,8 @@ export function DashboardKpis({
           hint="active employees"
           onClick={canViewEmployees ? () => navigate("/app/employees") : undefined}
         />
+        </StaggerItem>
+        <StaggerItem className="h-full">
         <Tile
           accent="warning"
           label="On leave"
@@ -143,6 +152,8 @@ export function DashboardKpis({
                 : undefined
           }
         />
+        </StaggerItem>
+        <StaggerItem className="h-full">
         <Tile
           accent="danger"
           label="Absent"
@@ -162,6 +173,8 @@ export function DashboardKpis({
             </span>
           }
         />
+        </StaggerItem>
+        <StaggerItem className="h-full">
         <Tile
           accent="primary"
           label="Approvals pending"
@@ -169,6 +182,8 @@ export function DashboardKpis({
           hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
           onClick={canViewLeave ? () => navigate("/app/inbox?tab=needs-action&module=LEAVE") : undefined}
         />
+        </StaggerItem>
+        <StaggerItem className="h-full">
         <Tile
           accent="info"
           label="Open positions"
@@ -176,7 +191,8 @@ export function DashboardKpis({
           hint={canViewRecruitment ? "active requisitions" : "requires recruitment:read"}
           onClick={canViewRecruitment ? () => navigate("/app/recruitment") : undefined}
         />
-      </div>
+        </StaggerItem>
+      </StaggerContainer>
     </div>
   );
 }

@@ -90,7 +90,7 @@ export function Industries() {
               <TabsContent key={industry.key} value={industry.key} className="mt-8">
                 <div className="mx-auto max-w-2xl rounded-xl border bg-card p-6 shadow-sm sm:p-8">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]">
                       <industry.icon className="h-5 w-5" />
                     </span>
                     <h3 className="text-lg font-semibold tracking-tight">{industry.headline}</h3>

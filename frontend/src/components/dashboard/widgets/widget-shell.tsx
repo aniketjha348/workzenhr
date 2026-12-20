@@ -165,10 +165,18 @@ export function WidgetShell({
         className,
       )}
     >
+      {/* erp-ui-kit pattern: the shell's leading icon sits in a tinted chip
+          (brand-primary on card), matching PageHeader/StatCard so every framed
+          surface opens with the same icon language. */}
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
           {Icon ? (
-            <Icon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]"
+            >
+              <Icon className="size-4" />
+            </span>
           ) : null}
           <div className="min-w-0">
             <h3 className="truncate text-sm font-semibold">{title}</h3>

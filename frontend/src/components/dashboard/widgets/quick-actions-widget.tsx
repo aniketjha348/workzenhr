@@ -1,6 +1,6 @@
 "use client";
 
-// QuickActionsWidget (Task C3): props-fed action buttons.
+// QuickActionsWidget (Task C3): props-fed action tiles.
 // `actions[]` is `{label, icon?, onSelect}` per the brief, extended
 // with `href` (renders a link) and `permission` (C1 QuickActionItem
 // catalog key): permission-gated actions are filtered with the
@@ -8,12 +8,16 @@
 // every gate, an omitted/empty grants list hides gated actions, and
 // ungated actions always show. Filtering is UX only; the server
 // remains authoritative. The caller owns navigation/handlers.
+//
+// Rendering: erp-ui-kit QuickActionCard tiles (tinted icon chip, hover
+// lift) in a responsive grid; every action keeps its accessible name
+// (label) and role (button/link) so the existing tests and screen
+// readers are unaffected.
 
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
-import { Link } from "@/components/layout/router.client";
-import { Button } from "@/components/ui/button";
+import { QuickActionCard } from "@/components/shared/QuickActionCard";
 import { hasPerm } from "@/shared/permissions/permissions";
 import type { WidgetGridConfig } from "@/lib/widgets/types";
 
@@ -103,42 +107,19 @@ export function QuickActionsWidget({
           emptyDescription={resolvedEmptyDescription}
         />
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 [@container(wide)]:grid-cols-4">
           {visible.map((item, index) => {
-            const ActionIcon = item.icon;
-            const content = (
-              <>
-                {ActionIcon ? <ActionIcon aria-hidden="true" /> : null}
-                {item.label}
-              </>
-            );
             const key = item.id ?? `${index}-${item.label}`;
             const href = safeWidgetHref(item.href);
-            if (href && !item.disabled) {
-              return (
-                <Button key={key} asChild variant="outline">
-                  {href.startsWith("/") ? (
-                    <Link to={href} onClick={item.onSelect}>
-                      {content}
-                    </Link>
-                  ) : (
-                    <a href={href} target="_blank" rel="noopener noreferrer" onClick={item.onSelect}>
-                      {content}
-                    </a>
-                  )}
-                </Button>
-              );
-            }
             return (
-              <Button
+              <QuickActionCard
                 key={key}
-                type="button"
-                variant="outline"
+                label={item.label}
+                icon={item.icon}
+                href={href ?? undefined}
                 disabled={item.disabled}
                 onClick={item.onSelect}
-              >
-                {content}
-              </Button>
+              />
             );
           })}
         </div>

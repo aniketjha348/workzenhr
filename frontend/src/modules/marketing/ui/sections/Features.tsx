@@ -103,7 +103,7 @@ export function Features() {
               className={cn("h-full", feature.span)}
             >
               <article className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md dark:hover:border-emerald-900/60">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] transition-transform duration-200 group-hover:scale-105 dark:ring-white/[0.06]">
                   <feature.icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h3 className="mt-4 text-base font-semibold tracking-tight">{feature.title}</h3>

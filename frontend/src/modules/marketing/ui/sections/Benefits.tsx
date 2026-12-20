@@ -49,7 +49,7 @@ export function Benefits() {
         {BENEFITS.map((benefit, i) => (
           <Reveal key={benefit.title} delay={i * 0.08}>
             <div className="h-full border-t pt-6">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]">
                 <benefit.icon className="h-5 w-5" />
               </div>
               <h4 className="mt-4 text-base font-semibold tracking-tight">{benefit.title}</h4>
