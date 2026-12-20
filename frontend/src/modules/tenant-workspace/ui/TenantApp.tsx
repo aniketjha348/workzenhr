@@ -231,7 +231,7 @@ export default function TenantApp() {
             </div>
             {/* pb below lg leaves room for the fixed mobile tab bar (#60). */}
             <PullToRefresh onRefresh={refreshActive}>
-              <Container className="space-y-5 py-4 pb-24 sm:py-6 lg:py-7 lg:pb-7">{content}</Container>
+              <Container className="space-y-6 py-5 pb-24 sm:py-7 lg:py-8 lg:pb-8">{content}</Container>
             </PullToRefresh>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">

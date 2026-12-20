@@ -11,7 +11,7 @@
    set by next/font in src/app/layout.tsx and consumed by `@theme inline`. */
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   /* Shared motion and stacking conventions for new/touched surfaces. */
   --motion-duration-fast: 120ms;
   --motion-duration-standard: 180ms;
@@ -96,7 +96,7 @@
      and modals carry crisp elevation. */
   --surface-raised: oklch(1 0 0);
   --surface-sunken: oklch(0.966 0.004 240);
-  --shadow-card-raw: 0 1px 1px 0 oklch(0 0 0 / 0.03);
+  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.05), 0 1px 3px 0 oklch(0 0 0 / 0.04);
   --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.1), 0 2px 4px -2px oklch(0 0 0 / 0.05);
   --shadow-modal-raw: 0 24px 48px -12px oklch(0 0 0 / 0.18);
 }
@@ -157,7 +157,7 @@
 
   --surface-raised: oklch(0.21 0.009 255.5);
   --surface-sunken: oklch(0.145 0.008 255.5);
-  --shadow-card-raw: 0 1px 2px 0 oklch(0 0 0 / 0.35);
+  --shadow-card-raw: 0 1px 3px 0 oklch(0 0 0 / 0.45), 0 1px 2px 0 oklch(0 0 0 / 0.35);
   --shadow-pop-raw: 0 6px 16px -4px oklch(0 0 0 / 0.5), 0 2px 6px -2px oklch(0 0 0 / 0.4);
   --shadow-modal-raw: 0 28px 56px -12px oklch(0 0 0 / 0.65);
 }
