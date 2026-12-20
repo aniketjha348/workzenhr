@@ -154,6 +154,10 @@ export function buildAppearanceVars(
   const primaryOverride = prefs.primaryColor?.trim();
   const primary = primaryOverride || c.primary;
   const primaryForeground = onColor(primary);
+  // Derived brand surfaces must keep following the tenant's BrandTheme
+  // (which sets --brand-primary / --brand-primary-dark) before falling back
+  // to the user's appearance primary.
+  const brandRef = isDark ? `var(--brand-primary-dark, ${primary})` : `var(--brand-primary, ${primary})`;
 
   const vars: Record<string, string> = {
     // Brand (tokens.css resolves --primary as brand-primary > app-primary > default)
@@ -201,7 +205,7 @@ export function buildAppearanceVars(
     "--neutral-subtle": c.surfaceHover,
 
     // Charts
-    "--chart-1": primary,
+    "--chart-1": brandRef,
     "--chart-2": c.secondary,
     "--chart-3": c.warning,
     "--chart-4": c.error,
@@ -218,12 +222,12 @@ export function buildAppearanceVars(
     // Sidebar style
     "--sidebar": c.surface,
     "--sidebar-foreground": c.text,
-    "--sidebar-primary": primary,
+    "--sidebar-primary": brandRef,
     "--sidebar-primary-foreground": primaryForeground,
     "--sidebar-accent": c.surfaceHover,
     "--sidebar-accent-foreground": c.text,
     "--sidebar-border": c.border,
-    "--sidebar-ring": primary,
+    "--sidebar-ring": brandRef,
 
     // Elevation
     "--shadow-card-raw": effectiveTheme.shadows.sm,
@@ -235,23 +239,23 @@ export function buildAppearanceVars(
     const darkSurface = isDark ? "#020617" : "#0F172A";
     vars["--sidebar"] = darkSurface;
     vars["--sidebar-foreground"] = "#F1F5F9";
-    vars["--sidebar-primary"] = primary;
+    vars["--sidebar-primary"] = brandRef;
     vars["--sidebar-primary-foreground"] = onColor(primary);
-    vars["--sidebar-accent"] = isDark ? "#1E293B" : "#1E293B";
+    vars["--sidebar-accent"] = "#1E293B";
     vars["--sidebar-accent-foreground"] = "#F8FAFC";
     vars["--sidebar-border"] = "#1E293B";
   } else if (prefs.sidebarStyle === "accent") {
-    vars["--sidebar"] = primary;
+    vars["--sidebar"] = brandRef;
     vars["--sidebar-foreground"] = primaryForeground;
     vars["--sidebar-primary"] = primaryForeground;
-    vars["--sidebar-primary-foreground"] = primary;
-    vars["--sidebar-accent"] = `color-mix(in srgb, ${primary} 82%, #000)`;
+    vars["--sidebar-primary-foreground"] = brandRef;
+    vars["--sidebar-accent"] = `color-mix(in srgb, ${brandRef} 82%, #000)`;
     vars["--sidebar-accent-foreground"] = primaryForeground;
-    vars["--sidebar-border"] = `color-mix(in srgb, ${primary} 75%, #000)`;
+    vars["--sidebar-border"] = `color-mix(in srgb, ${brandRef} 75%, #000)`;
   } else if (prefs.sidebarStyle === "glass") {
     vars["--sidebar"] = `color-mix(in srgb, ${c.surface} 72%, transparent)`;
     vars["--sidebar-foreground"] = c.text;
-    vars["--sidebar-primary"] = primary;
+    vars["--sidebar-primary"] = brandRef;
     vars["--sidebar-primary-foreground"] = primaryForeground;
     vars["--sidebar-accent"] = c.surfaceHover;
     vars["--sidebar-accent-foreground"] = c.text;

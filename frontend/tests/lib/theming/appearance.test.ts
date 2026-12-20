@@ -62,7 +62,9 @@ describe("buildAppearanceVars", () => {
       false
     );
     expect(vars["--app-primary"]).toBe("#e11d48");
-    expect(vars["--sidebar-primary"]).toBe("#e11d48");
+    // Brand-aware: tenant BrandTheme still wins before the appearance primary.
+    expect(vars["--sidebar-primary"]).toBe("var(--brand-primary, #e11d48)");
+    expect(vars["--chart-1"]).toBe("var(--brand-primary, #e11d48)");
   });
 
   test("dark mode swaps a light theme for the default dark palette", () => {

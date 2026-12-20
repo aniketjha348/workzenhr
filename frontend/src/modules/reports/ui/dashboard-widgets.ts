@@ -35,7 +35,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "kpi",
     type: "kpi",
     title: "Workforce KPIs",
-    gridConfig: { w: 12, h: 3, minW: 4, minH: 2 },
+    gridConfig: { w: 12, h: 2, minW: 4, minH: 2 },
     dataSource: { kind: "none" },
     permissions: ["employees:read"],
     config: { showTrend: true },

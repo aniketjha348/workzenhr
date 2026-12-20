@@ -52,8 +52,8 @@ export function ChartCard({
     >
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
         <div className="min-w-0">
-          <Heading className="truncate text-sm font-semibold leading-none tracking-tight">{title}</Heading>
-          {subtitle && <p className="mt-1.5 truncate text-xs text-muted-foreground">{subtitle}</p>}
+          <Heading className="break-words text-sm font-semibold leading-tight tracking-tight">{title}</Heading>
+          {subtitle && <p className="mt-1.5 break-words text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         {(action || exportSlot) && (
           <div className="flex shrink-0 items-center gap-2">

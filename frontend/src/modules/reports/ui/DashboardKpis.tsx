@@ -8,7 +8,6 @@
 // share-of-headcount meter. No new endpoints: values come from OverviewDTO.
 import type { ReactNode } from "react";
 import {
-  ArrowUpRight,
   Briefcase,
   CalendarCheck,
   CalendarDays,
@@ -79,23 +78,15 @@ function Tile({
       }
     >
       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${barColor[accent]}`} />
-      <span className="flex items-center justify-between gap-1.5">
-        <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+      <span className="flex items-start justify-between gap-1.5">
+        <span title={label} className="min-w-0 flex-1 text-2xs font-semibold uppercase leading-tight tracking-[0.04em] text-muted-foreground">
           {label}
         </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {Icon && (
-            <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${chipClass[accent]}`}>
-              <Icon aria-hidden="true" className="h-3.5 w-3.5" />
-            </span>
-          )}
-          {onClick && (
-            <ArrowUpRight
-              aria-hidden="true"
-              className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 transition-all duration-(--motion-duration-fast) group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
-            />
-          )}
-        </span>
+        {Icon && (
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${chipClass[accent]}`}>
+            <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+          </span>
+        )}
       </span>
       <span className="font-display text-2xl font-semibold leading-8 tracking-tight tabular-nums text-foreground">{formattedValue}</span>
       <span className="mt-auto truncate text-2xs text-muted-foreground">{hint}</span>
