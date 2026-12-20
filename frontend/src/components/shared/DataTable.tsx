@@ -150,7 +150,7 @@ function DesktopRowInner<T>({
     <TableRow
       data-row-index={index}
       data-selected={selected ? "" : undefined}
-      className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-muted/30")}
+      className={cn("even:bg-muted/20", onRowClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-muted/30")}
       onClick={onRowClick ? () => onRowClick(row) : undefined}
       tabIndex={onRowClick ? 0 : undefined}
       onKeyDown={
@@ -547,7 +547,7 @@ function DataTableInner<T>({
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
                 {selection && (
                   <TableHead className="w-10 pr-0">
                     <span className="sr-only">Select</span>
@@ -571,7 +571,7 @@ function DataTableInner<T>({
                     : col.ariaSort;
                   const hasHeader = col.header !== "" && col.header !== null && col.header !== undefined;
                   return (
-                    <TableHead key={col.key} className={cn(col.className, "whitespace-nowrap")} aria-sort={ariaSort}>
+                    <TableHead key={col.key} className={cn(col.className, "whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground")} aria-sort={ariaSort}>
                       {col.sortable ? (
                         <button
                           type="button"
