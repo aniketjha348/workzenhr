@@ -4,7 +4,7 @@
 // errors and the demo-request inbox.
 import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Clock, Database, Globe2, HardDrive, Users } from "lucide-react";
+import { Activity, AlertCircle, Clock, Database, Globe2, HardDrive, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { timeAgo } from "@/shared/utils/format";
@@ -130,7 +130,7 @@ export default function MonitoringPage() {
   if (error && !data) {
     return (
       <>
-        <PageHeader
+        <PageHeader icon={Activity} animate
           title="Monitoring"
           description="Live platform health, tenant resource usage and the demo-request pipeline."
         />

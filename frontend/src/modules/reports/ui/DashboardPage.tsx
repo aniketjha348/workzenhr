@@ -323,7 +323,7 @@ export default function DashboardPage() {
   if (!hasPerm(permissions, "employees:read")) {
     return (
       <>
-        <PageHeader title="Dashboard" description="Workforce overview for people managers." />
+        <PageHeader icon={LayoutGrid} animate title="Dashboard" description="Workforce overview for people managers." />
         <RestrictedState what="view the workforce dashboard" />
       </>
     );

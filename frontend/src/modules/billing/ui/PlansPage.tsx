@@ -4,7 +4,7 @@
 // create/edit dialog (basic info, pricing, limits, modules, marketing copy).
 import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Star } from "lucide-react";
+import { Check, CreditCard, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { inr } from "@/shared/utils/format";
@@ -48,7 +48,7 @@ export default function PlansPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={CreditCard} animate
         title="Plans"
         description="Pricing tiers offered to organizations during signup and provisioning."
         actions={

@@ -39,7 +39,8 @@ describe("PageHeader (A5 audit)", () => {
     const { container } = render(
       <PageHeader title="Employees" actions={<button type="button">Add</button>} />,
     );
-    const row = screen.getByRole("heading", { level: 1 }).parentElement?.parentElement;
+    // h1 -> title block -> icon row -> outer row (flex-col / sm:flex-row).
+    const row = screen.getByRole("heading", { level: 1 }).parentElement?.parentElement?.parentElement;
     expect(row?.className).toContain("flex-col");
     expect(row?.className).toContain("sm:flex-row");
     expect(container.querySelector("header")).not.toBeNull();

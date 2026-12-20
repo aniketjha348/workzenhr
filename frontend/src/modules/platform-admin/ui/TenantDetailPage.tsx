@@ -4,7 +4,7 @@
 // and per-tenant overview, payments, users and activity tabs.
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Ban, Building2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
@@ -127,7 +127,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
   if (error) {
     return (
       <>
-        <PageHeader title="Organization" backTo="/admin/tenants" />
+        <PageHeader icon={Building2} animate title="Organization" backTo="/admin/tenants" />
         <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       </>
     );

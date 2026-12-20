@@ -6,6 +6,7 @@
 // CyclesTab, ReviewDialog, CreateReviewDialog, CreateGoalDialog,
 // UpdateGoalDialog).
 import { useTenantSession } from "@/modules/auth/services/session-store.client";
+import { Target } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
@@ -29,7 +30,7 @@ export default function PerformancePage() {
   if (session?.tenant.features?.performance === false || (session && !planModules.includes("performance"))) {
     return (
       <>
-        <PageHeader title="Performance" description="Run review cycles and track quarterly goals." />
+        <PageHeader icon={Target} animate title="Performance" description="Run review cycles and track quarterly goals." />
         <RestrictedState what="use performance reviews — it is not enabled on your plan" />
       </>
     );

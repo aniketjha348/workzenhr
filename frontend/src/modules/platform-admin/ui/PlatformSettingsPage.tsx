@@ -3,6 +3,7 @@
 // Platform settings — branding, email delivery, notifications, tenant module
 // feature flags and maintenance mode. Each tab saves its own slice.
 import { useCallback, useState } from "react";
+import { Settings } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
@@ -59,7 +60,7 @@ export default function PlatformSettingsPage() {
   if (error) {
     return (
       <>
-        <PageHeader title="Platform settings" />
+        <PageHeader icon={Settings} animate title="Platform settings" />
         <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       </>
     );

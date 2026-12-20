@@ -3,6 +3,7 @@
 // Platform subscriptions — filter/search directory with per-subscription
 // management (plan, status, cycle, seats) and manual renewal.
 import { BASE_DOMAIN } from "@/config/base-domain";
+import { CreditCard } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -165,7 +166,7 @@ export default function SubscriptionsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={CreditCard} animate
         title="Subscriptions"
         description="Plan, billing cycle and lifecycle for every workspace subscription."
       />

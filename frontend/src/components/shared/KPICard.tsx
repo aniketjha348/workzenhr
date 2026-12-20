@@ -21,6 +21,8 @@ export interface KPICardProps {
   icon?: LucideIcon;
   /** Numeric series for the sparkline; needs >= 2 points to render. */
   trend?: number[];
+  /** Entrance animation on mount (forwarded to StatCard; reduced-motion safe). */
+  animate?: boolean;
   /** Accessible summary for the sparkline; derived from the series when omitted. */
   trendLabel?: string;
   onClick?: () => void;
@@ -28,7 +30,7 @@ export interface KPICardProps {
   className?: string;
 }
 
-export function KPICard({ label, value, hint, icon, trend, trendLabel, onClick, footer, className }: KPICardProps) {
+export function KPICard({ label, value, hint, icon, trend, trendLabel, onClick, footer, animate, className }: KPICardProps) {
   const hasTrend = trend !== undefined && trend.length >= 2;
   const summary =
     trendLabel ??
@@ -41,6 +43,7 @@ export function KPICard({ label, value, hint, icon, trend, trendLabel, onClick, 
       icon={icon}
       onClick={onClick}
       footer={footer}
+      animate={animate}
       className={className}
       trend={
         hasTrend ? (

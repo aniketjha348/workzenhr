@@ -7,7 +7,14 @@
 import { useCallback, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-  CalendarClock, ChevronLeft, ChevronRight, FolderLock, History, Search, Upload,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  FolderLock,
+  FolderOpen,
+  History,
+  Search,
+  Upload,
 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -41,7 +48,7 @@ export default function DocumentsPage() {
   if (session?.tenant.features?.documents === false || (planModules && !planModules.includes("documents"))) {
     return (
       <>
-        <PageHeader title="Documents" description="Policies, contracts and employee paperwork." />
+        <PageHeader icon={FolderOpen} animate title="Documents" description="Policies, contracts and employee paperwork." />
         <RestrictedState what="use the documents module — it is not enabled on your plan" />
       </>
     );

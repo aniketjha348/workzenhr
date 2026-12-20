@@ -8,6 +8,7 @@
 // contract, so a report can never show a filter its backend ignores.
 
 import { useMemo } from "react";
+import { BarChart3 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -150,7 +151,7 @@ export default function ReportsPage() {
   if (!hasPerm(permissions, "reports:read")) {
     return (
       <>
-        <PageHeader title="Reports" description="Workforce analytics across every module." />
+        <PageHeader icon={BarChart3} animate title="Reports" description="Workforce analytics across every module." />
         <RestrictedState what="view reports" />
       </>
     );

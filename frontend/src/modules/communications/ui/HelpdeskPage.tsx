@@ -9,7 +9,7 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { LifeBuoy, Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { TicketDTO } from "@/modules/communications/types";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -71,7 +71,7 @@ export default function HelpdeskPage() {
   if (!canRequest && !canManage) {
     return (
       <>
-        <PageHeader title="Helpdesk" description="Raise and track support tickets." />
+        <PageHeader icon={LifeBuoy} animate title="Helpdesk" description="Raise and track support tickets." />
         <RestrictedState what="use the helpdesk" />
       </>
     );

@@ -15,7 +15,7 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Plus, Receipt } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
@@ -115,7 +115,7 @@ export default function ExpensesPage() {
   if (!canRequest && !readAll && !canApprove) {
     return (
       <>
-        <PageHeader title="Expenses" description="Claims & reimbursements." />
+        <PageHeader icon={Receipt} animate title="Expenses" description="Claims & reimbursements." />
         <RestrictedState what="view expense claims" />
       </>
     );

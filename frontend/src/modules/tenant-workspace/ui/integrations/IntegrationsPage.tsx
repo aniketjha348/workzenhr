@@ -18,6 +18,7 @@ import {
   Mail,
   MessageCircle,
   MessageSquare,
+  Plug,
   Terminal,
   Video,
   Webhook,

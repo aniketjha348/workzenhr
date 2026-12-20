@@ -3,7 +3,7 @@
 // Organization — departments, designations, teams, locations (CRUD, perm
 // org:write) and a read-only reporting-line org chart.
 import { useCallback, useMemo, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Building2, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -96,7 +96,7 @@ export default function OrganizationPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={Building2} animate
         title="Organization"
         description="Departments, designations, teams, locations and the reporting structure."
       />

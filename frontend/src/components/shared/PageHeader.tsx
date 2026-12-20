@@ -1,8 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { navigate } from "@/components/layout/router.client";
+import { FadeIn } from "@/components/shared/Motion";
 import { cn } from "@/shared/utils/cn";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 
@@ -18,6 +19,9 @@ export function PageHeader({
   actions,
   backTo,
   breadcrumbs,
+  icon: Icon,
+  iconClassName,
+  animate = true,
   className,
 }: {
   title: ReactNode;
@@ -27,10 +31,20 @@ export function PageHeader({
   backTo?: string;
   /** Full trail (home is implicit). Suppresses `backTo` when present. */
   breadcrumbs?: Crumb[];
+  /** Optional leading icon chip (erp-kit PageHeader pattern). */
+  icon?: LucideIcon;
+  /** Overrides the icon chip tint (defaults to brand-primary tint). */
+  iconClassName?: string;
+  /**
+   * Fade/rise entrance on mount. Reduced-motion safe. Defaults ON: every
+   * module page shares one entrance language; pass `animate={false}` to
+   * opt out (e.g. detail headers that re-render on every record switch).
+   */
+  animate?: boolean;
   className?: string;
 }) {
   const hasTrail = Array.isArray(breadcrumbs) && breadcrumbs.length > 0;
-  return (
+  const header = (
     <header className={cn("flex flex-col gap-5 border-b border-border pb-6", className)}>
       {hasTrail ? (
         <Breadcrumbs items={breadcrumbs} />
@@ -46,12 +60,26 @@ export function PageHeader({
         )
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <h1 className="text-title text-balance font-bold tracking-tight break-words">{title}</h1>
-          {description && <p className="max-w-3xl text-pretty text-sm leading-6 text-muted-foreground">{description}</p>}
+        <div className="flex min-w-0 items-start gap-3.5">
+          {Icon && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]",
+                iconClassName,
+              )}
+            >
+              <Icon className="h-5 w-5" />
+            </span>
+          )}
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="text-title text-balance font-bold tracking-tight break-words">{title}</h1>
+            {description && <p className="max-w-3xl text-pretty text-sm leading-6 text-muted-foreground">{description}</p>}
+          </div>
         </div>
         {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
       </div>
     </header>
   );
+  return animate ? <FadeIn y={6} duration={0.3}>{header}</FadeIn> : header;
 }

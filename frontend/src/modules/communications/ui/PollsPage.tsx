@@ -27,7 +27,7 @@ export default function PollsPage() {
   if (!hasPerm(permissions, "polls:vote")) {
     return (
       <>
-        <PageHeader title="Polls" description="Quick pulse checks from your HR team." />
+        <PageHeader icon={ListChecks} animate title="Polls" description="Quick pulse checks from your HR team." />
         <RestrictedState what="view polls" />
       </>
     );

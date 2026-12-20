@@ -9,6 +9,7 @@
 // + approvals waiting on me) that never render for plain employees.
 
 import { useCallback, useMemo } from "react";
+import { UserCircle } from "lucide-react";
 import { Link } from "@/components/layout/router.client";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -104,7 +105,7 @@ export default function EssPage() {
   if (!canAccessEss) {
     return (
       <>
-        <PageHeader title={t("ess.title")} description="Employee self-service portal." />
+        <PageHeader icon={UserCircle} animate title={t("ess.title")} description="Employee self-service portal." />
         <RestrictedState what="use employee self-service" />
       </>
     );

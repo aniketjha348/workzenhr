@@ -4,7 +4,7 @@
 // live slug availability check and temp-password handoff.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Building2, Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
 import { navigate, useRoute } from "@/components/layout/router.client";
@@ -140,7 +140,7 @@ export default function TenantsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={Building2} animate
         title="Organizations"
         description="Every tenant workspace on the platform — provision, inspect and control access."
         actions={

@@ -29,7 +29,7 @@ export default function SurveysPage() {
   if (!canRespond && !canManage) {
     return (
       <>
-        <PageHeader title="Surveys" description="Structured engagement surveys and eNPS." />
+        <PageHeader icon={ClipboardList} animate title="Surveys" description="Structured engagement surveys and eNPS." />
         <RestrictedState what="view surveys" />
       </>
     );

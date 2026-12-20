@@ -9,6 +9,7 @@
 // inside each area. URLs remain ?tab=<leaf> so every legacy deep link
 // resolves to the same content; the active area is derived from the leaf.
 
+import { Banknote } from "lucide-react";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -202,7 +203,7 @@ export default function PayrollPage() {
   if (featureDisabled || planDisabled) {
     return (
       <>
-        <PageHeader title="Payroll" description="Runs, payslips, structures and statutory rules." />
+        <PageHeader icon={Banknote} animate title="Payroll" description="Runs, payslips, structures and statutory rules." />
         <RestrictedState
           what={
             featureDisabled
@@ -220,6 +221,8 @@ export default function PayrollPage() {
     return (
       <>
         <PageHeader
+          icon={Banknote}
+          animate
           title="Payroll"
           description="Your payslips for every processed period."
         />
@@ -231,6 +234,8 @@ export default function PayrollPage() {
   return (
     <>
       <PageHeader
+        icon={Banknote}
+        animate
         title="Payroll"
         description="Runs, payslips, salary structures and statutory rule versions."
       />

@@ -13,6 +13,7 @@ import { Container } from "@/components/layout/Container";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { PageLoading, type PageLoadingVariant } from "@/components/shared/PageLoading";
+import { RouteFade } from "@/components/shared/Motion";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { APP_NAME } from "@/config/app";
@@ -231,7 +232,11 @@ export default function TenantApp() {
             </div>
             {/* pb below lg leaves room for the fixed mobile tab bar (#60). */}
             <PullToRefresh onRefresh={refreshActive}>
-              <Container className="space-y-6 py-5 pb-24 sm:py-7 lg:py-8 lg:pb-8">{content}</Container>
+              {/* RouteFade re-keys per route: one shared page entrance across
+                  every tenant module (reduced-motion safe). */}
+              <RouteFade dep={effectivePath}>
+                <Container className="space-y-6 py-5 pb-24 sm:py-7 lg:py-8 lg:pb-8">{content}</Container>
+              </RouteFade>
             </PullToRefresh>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">

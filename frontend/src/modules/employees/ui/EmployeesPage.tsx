@@ -3,7 +3,7 @@
 // Employees directory — searchable, filterable, server-side sorted list with
 // import/export, create/edit, lifecycle actions and password resets.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Upload, UserPlus } from "lucide-react";
+import { Download, Upload, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/DataTable";
@@ -201,7 +201,7 @@ export default function EmployeesPage() {
   if (!canRead) {
     return (
       <>
-        <PageHeader title="Employees" description="Your organization's people directory." />
+        <PageHeader icon={Users} animate title="Employees" description="Your organization's people directory." />
         <RestrictedState what="view the employee directory" />
       </>
     );

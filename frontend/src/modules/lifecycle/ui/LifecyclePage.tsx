@@ -5,6 +5,7 @@
 // (with exit-flow configs) and checklist templates.
 
 import { startTransition } from "react";
+import { UserRoundPlus } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
@@ -30,7 +31,7 @@ export default function LifecyclePage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={UserRoundPlus} animate
         title="Onboarding & Exit"
         description="Offers, preboarding, onboarding checklists, probation tracking, exits and full & final settlements."
       />

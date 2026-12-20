@@ -12,7 +12,7 @@
 // configuration stays on the Approvals page behind approvals:manage.
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { Bell, CheckCheck, ListChecks, MailOpen, TimerReset, UserCheck } from "lucide-react";
+import { Bell, CheckCheck, Inbox, ListChecks, MailOpen, TimerReset, UserCheck } from "lucide-react";
 import { Link, navigate } from "@/components/layout/router.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -195,7 +195,7 @@ export default function InboxPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={Inbox} animate
         title="Inbox"
         description="Updates and anything waiting on your decision."
         actions={

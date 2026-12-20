@@ -7,7 +7,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Boxes, Plus } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import type { AssetDTO } from "@/modules/assets/types";
 import type { ListResponse } from "@/shared/types/common.types";
@@ -178,7 +178,7 @@ export default function AssetsPage() {
   if (!canRead) {
     return (
       <>
-        <PageHeader title="Assets" description="Company asset register and allocations." />
+        <PageHeader icon={Boxes} animate title="Assets" description="Company asset register and allocations." />
         <RestrictedState what="view the asset register" />
       </>
     );

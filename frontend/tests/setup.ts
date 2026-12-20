@@ -72,6 +72,38 @@ globals.Node = happyWindow.Node;
 // React 19 requires this flag for `act` outside a React test renderer.
 globals.IS_REACT_ACT_ENVIRONMENT = true;
 
+// framer-motion drives WAAPI animations that happy-dom cannot run
+// ("AbortError: The animation was canceled" fails any component test that
+// renders a motion element). Mock it to static pass-throughs: motion.div/
+// button render the underlying element with animation props stripped, and
+// useReducedMotion reports reduced so consumers skip motion entirely.
+// Production code is unaffected (this mock lives only in tests).
+const { mock: bunMockModule } = await import("bun:test");
+import type React from "react";
+const ReactMod = await import("react");
+const motionTagCache = new Map<string, React.ComponentType<Record<string, unknown>>>();
+function motionProxy(tag: string) {
+  let C = motionTagCache.get(tag);
+  if (!C) {
+    C = (props: Record<string, unknown>) => {
+      const { initial, animate, exit, transition, variants, whileHover, whileTap, ...rest } = props;
+      void initial; void animate; void exit; void transition; void variants; void whileHover; void whileTap;
+      return ReactMod.createElement(tag, rest);
+    };
+    motionTagCache.set(tag, C);
+  }
+  return C;
+}
+const motionHandler = new Proxy({} as Record<string, unknown>, {
+  get: (_t, tag: string) => motionProxy(String(tag)),
+});
+bunMockModule.module("framer-motion", () => ({
+  motion: motionHandler,
+  AnimatePresence: ({ children }: { children?: unknown }) => children ?? null,
+  useReducedMotion: () => true,
+  useAnimation: () => ({ start: async () => undefined, stop: () => undefined }),
+}));
+
 const { cleanup } = await import("@testing-library/react");
 
 afterEach(() => {

@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarDays, Gift, MessageSquare, Pin, Send, Trash2 } from "lucide-react";
+import { CalendarDays, Gift, MessageSquare, MessagesSquare, Pin, Send, Trash2 } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
@@ -39,7 +39,7 @@ export default function FeedPage() {
   if (!canRead) {
     return (
       <>
-        <PageHeader title="Team feed" description="Team updates, celebrations and posts." />
+        <PageHeader icon={MessagesSquare} animate title="Team feed" description="Team updates, celebrations and posts." />
         <RestrictedState what="view the team feed" />
       </>
     );

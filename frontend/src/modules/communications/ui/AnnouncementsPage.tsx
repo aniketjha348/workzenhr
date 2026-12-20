@@ -30,7 +30,7 @@ export default function AnnouncementsPage() {
   if (!canRead) {
     return (
       <>
-        <PageHeader title="Announcements" description="Workspace-wide news and updates." />
+        <PageHeader icon={Megaphone} animate title="Announcements" description="Workspace-wide news and updates." />
         <RestrictedState what="read announcements" />
       </>
     );

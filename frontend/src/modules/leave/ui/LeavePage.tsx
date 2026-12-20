@@ -4,6 +4,7 @@
 // gets the team calendar and type configuration.
 
 import { hasPerm } from "@/shared/permissions/permissions";
+import { CalendarDays } from "lucide-react";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
@@ -39,7 +40,7 @@ export default function LeavePage() {
   if (session && (session.tenant.features.leave === false || !session.planModules.includes("leave"))) {
     return (
       <>
-        <PageHeader title="Leave" description="Balances, requests and approvals." />
+        <PageHeader icon={CalendarDays} animate title="Leave" description="Balances, requests and approvals." />
         <RestrictedState what="the leave module (disabled for this workspace)" />
       </>
     );

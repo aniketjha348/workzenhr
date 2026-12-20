@@ -5,6 +5,7 @@
 // holiday administration appear for managers of those areas.
 
 import { hasPerm } from "@/shared/permissions/permissions";
+import { CalendarCheck } from "lucide-react";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
@@ -58,7 +59,7 @@ export default function AttendancePage() {
   if (session && (session.tenant.features.attendance === false || !session.planModules.includes("attendance"))) {
     return (
       <>
-        <PageHeader title="Attendance" description="Daily punches, shifts and corrections." />
+        <PageHeader icon={CalendarCheck} animate title="Attendance" description="Daily punches, shifts and corrections." />
         <RestrictedState what="the attendance module (disabled for this workspace)" />
       </>
     );

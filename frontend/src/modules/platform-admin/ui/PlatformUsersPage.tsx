@@ -4,7 +4,7 @@
 // per-user role / status / password actions.
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, Plus, ShieldBan, KeyRound, UserCog } from "lucide-react";
+import { KeyRound, MoreHorizontal, Plus, ShieldBan, UserCog } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, fmtDateTime } from "@/shared/utils/format";
@@ -133,7 +133,7 @@ export default function PlatformUsersPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={UserCog} animate
         title="Platform users"
         description="Console operators who can access this administration area."
         actions={

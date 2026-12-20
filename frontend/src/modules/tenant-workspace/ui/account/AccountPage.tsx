@@ -12,6 +12,7 @@
 // and the ESS header avatar; state lives in ?tab= like every other page.
 
 import { PageHeader } from "@/components/shared/PageHeader";
+import { UserRound } from "lucide-react";
 import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { AccountProfileSection } from "./AccountProfileSection";
@@ -34,7 +35,7 @@ export default function AccountPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={UserRound} animate
         title="My account"
         description="Your personal profile, sign-in security and preferences. Workspace configuration lives in Settings."
       />

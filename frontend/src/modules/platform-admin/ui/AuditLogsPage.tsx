@@ -2,6 +2,7 @@
 
 // Platform audit trail — searchable, actor-filtered log with pagination.
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { ScrollText } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDateTime } from "@/shared/utils/format";
@@ -73,7 +74,7 @@ export default function AuditLogsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={ScrollText} animate
         title="Audit logs"
         description="Immutable record of every administrative action taken in the platform console."
       />

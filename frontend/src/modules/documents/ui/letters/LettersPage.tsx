@@ -7,6 +7,7 @@
 // snapshot + serial number) and print through the payslip-style print portal.
 
 import { hasPerm } from "@/shared/permissions/permissions";
+import { Mail } from "lucide-react";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -38,7 +39,7 @@ export default function LettersPage() {
   if (!canRequest && !canManage) {
     return (
       <>
-        <PageHeader title="Letters" description="Request official letters and manage issued documents." />
+        <PageHeader icon={Mail} animate title="Letters" description="Request official letters and manage issued documents." />
         <RestrictedState what="use the letters module" />
       </>
     );

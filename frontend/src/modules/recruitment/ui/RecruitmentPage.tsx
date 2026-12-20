@@ -6,6 +6,7 @@
 // InterviewsTab, AnalyticsTab, CandidateDialog, JobDialog); the
 // page-level queries stay here.
 import { startTransition, useCallback, useDeferredValue, useState } from "react";
+import { Briefcase } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -40,7 +41,7 @@ export default function RecruitmentPage() {
   if (session?.tenant.features?.recruitment === false || !planModules.includes("recruitment")) {
     return (
       <>
-        <PageHeader title="Recruitment" description="Track job openings, candidates and interviews." />
+        <PageHeader icon={Briefcase} animate title="Recruitment" description="Track job openings, candidates and interviews." />
         <RestrictedState what="use recruitment — it is not enabled on your plan" />
       </>
     );

@@ -84,7 +84,7 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={Bell} animate
         title="Notifications"
         description="Everything that needs your attention, in one inbox."
         actions={

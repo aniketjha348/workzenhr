@@ -6,7 +6,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, CreditCard } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
 import { navigate, useRoute } from "@/components/layout/router.client";
@@ -132,7 +132,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={CreditCard} animate
         title="Billing & invoices"
         description="Every recorded payment and invoice, with renewal recovery and printable views."
       />

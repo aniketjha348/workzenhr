@@ -3,6 +3,7 @@
 // WorkZen HR — Workspace settings: organization profile & branding,
 // members + custom roles permission matrix, and the tenant audit log.
 import { Activity, useMemo } from "react";
+import { Settings } from "lucide-react";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -38,7 +39,7 @@ export default function SettingsPage() {
   if (tabs.length === 0) {
     return (
       <>
-        <PageHeader title="Settings" description="Workspace configuration." />
+        <PageHeader icon={Settings} animate title="Settings" description="Workspace configuration." />
         <RestrictedState what="manage this workspace — please contact your administrator" />
       </>
     );

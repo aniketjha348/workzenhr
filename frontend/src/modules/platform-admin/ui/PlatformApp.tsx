@@ -13,6 +13,7 @@ import { Container } from "@/components/layout/Container";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { LogoMark } from "@/components/shared/Logo";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
+import { RouteFade } from "@/components/shared/Motion";
 import { useSessionStore, usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { ChangePasswordScreen } from "@/modules/auth/ui/ChangePasswordScreen";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -207,9 +208,13 @@ export default function PlatformApp() {
             <div className="sr-only" aria-live="polite" aria-atomic="true">
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Platform Console"}
             </div>
-            <Container className="space-y-5 py-4 sm:py-6 lg:py-7">
-              <Suspense fallback={<PageLoading />}>{content}</Suspense>
-            </Container>
+            {/* RouteFade re-keys per route: same shared page entrance as the
+                tenant workspace (reduced-motion safe). */}
+            <RouteFade dep={path}>
+              <Container className="space-y-5 py-4 sm:py-6 lg:py-7">
+                <Suspense fallback={<PageLoading />}>{content}</Suspense>
+              </Container>
+            </RouteFade>
           </main>
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
             <span>{APP_NAME} Platform · Internal use only</span>

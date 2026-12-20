@@ -49,7 +49,7 @@ export default function ApprovalsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={GitBranch} animate
         title="Approvals"
         description="Requests waiting on you, and the approval chains that route them."
         actions={

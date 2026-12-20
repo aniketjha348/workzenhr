@@ -15,7 +15,7 @@ const SeriesPieChart = lazy(() =>
 function ChartFallback() {
   return <div className="h-full w-full animate-pulse rounded-md bg-muted/40" aria-hidden />;
 }
-import { Activity, Building2, FlaskConical, Users, Wallet } from "lucide-react";
+import { Activity, Building2, FlaskConical, LayoutDashboard, Users, Wallet } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { CHART, fmtDate, inr, timeAgo } from "@/shared/utils/format";
 import { navigate } from "@/components/layout/router.client";
@@ -106,7 +106,7 @@ export default function PlatformDashboard() {
   if (error) {
     return (
       <>
-        <PageHeader
+        <PageHeader icon={LayoutDashboard} animate
           title="Platform dashboard"
           description="Operational snapshot across every WorkZen HR workspace."
         />
