@@ -23,6 +23,7 @@ function Tile({
   footer,
   onClick,
   emphasis,
+  accent = "primary",
 }: {
   label: string;
   value: number | string;
@@ -30,17 +31,32 @@ function Tile({
   footer?: ReactNode;
   onClick?: () => void;
   emphasis?: boolean;
+  accent?: "primary" | "success" | "danger" | "warning" | "info";
 }) {
+  const barColor: Record<NonNullable<typeof accent>, string> = {
+    primary: "bg-primary/70",
+    success: "bg-success/70",
+    danger: "bg-danger/70",
+    warning: "bg-warning/70",
+    info: "bg-info/70",
+  };
+  const tintClass: Record<NonNullable<typeof accent>, string> = {
+    primary: "bg-primary/[0.04]",
+    success: "bg-success/[0.04]",
+    danger: "bg-danger/[0.04]",
+    warning: "bg-warning/[0.04]",
+    info: "bg-info/[0.04]",
+  };
   const formattedValue = typeof value === "number" ? formatNumber(value) : value;
   const body = (
     <span
       className={
         "relative flex h-full min-h-[120px] flex-col gap-1 bg-card p-4 text-left transition-colors duration-(--motion-duration-fast) " +
-        (emphasis ? "bg-primary/[0.04] " : "") +
+        (emphasis ? `${tintClass[accent]} ` : "") +
         (onClick ? "group-hover:bg-muted/45 " : "")
       }
     >
-      {emphasis && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-primary/70" />}
+      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 ${barColor[accent]}`} />
       <span className="flex items-center justify-between gap-1.5">
         <span title={label} className="truncate text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           {label}
@@ -96,6 +112,7 @@ export function DashboardKpis({
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6">
         <Tile
           emphasis
+          accent="success"
           label="Present today"
           value={k.presentToday}
           hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
@@ -107,12 +124,14 @@ export function DashboardKpis({
           }
         />
         <Tile
+          accent="info"
           label="Headcount"
           value={k.totalEmployees}
           hint="active employees"
           onClick={canViewEmployees ? () => navigate("/app/employees") : undefined}
         />
         <Tile
+          accent="warning"
           label="On leave"
           value={k.onLeaveToday}
           hint="approved today"
@@ -125,6 +144,7 @@ export function DashboardKpis({
           }
         />
         <Tile
+          accent="danger"
           label="Absent"
           value={k.absentToday}
           hint="unmarked / no-show"
@@ -143,12 +163,14 @@ export function DashboardKpis({
           }
         />
         <Tile
+          accent="primary"
           label="Approvals pending"
           value={canViewLeave ? k.pendingApprovals : "—"}
           hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
           onClick={canViewLeave ? () => navigate("/app/inbox?tab=needs-action&module=LEAVE") : undefined}
         />
         <Tile
+          accent="info"
           label="Open positions"
           value={canViewRecruitment ? k.openPositions : "—"}
           hint={canViewRecruitment ? "active requisitions" : "requires recruitment:read"}

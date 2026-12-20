@@ -5,7 +5,7 @@
 // Canonical-queue rule (#111): the dashboard never renders its own decision
 // list. It shows what is waiting and navigates to the unified Inbox filtered
 // to leave, so there is exactly one place where a decision is recorded.
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LeaveTypePill } from "@/modules/leave/ui/LeaveTypePill";
@@ -34,7 +34,12 @@ export function PendingLeavesCard({
     <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
         <div>
-          <CardTitle as="h3" className="text-sm font-semibold">Pending leave requests</CardTitle>
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-warning/10 text-warning" aria-hidden="true">
+              <CalendarDays className="h-3.5 w-3.5" />
+            </span>
+            Pending leave requests
+          </CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Awaiting a decision in your Inbox</p>
         </div>
         {canApprove && (

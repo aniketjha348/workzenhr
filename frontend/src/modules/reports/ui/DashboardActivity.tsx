@@ -1,7 +1,7 @@
 "use client";
 
 // Dashboard — recent activity + recruitment snapshot, split from DashboardPage.tsx.
-import { Briefcase, Users, Video } from "lucide-react";
+import { Activity, Briefcase, Users, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { navigate } from "@/components/layout/router.client";
@@ -24,7 +24,12 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
     <div className="grid gap-4 md:grid-cols-2">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle as="h3" className="text-sm font-semibold">Recent activity</CardTitle>
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary" aria-hidden="true">
+              <Activity className="h-3.5 w-3.5" />
+            </span>
+            Recent activity
+          </CardTitle>
           {items.length > 0 && (
             <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
               latest {items.length}
@@ -57,7 +62,12 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle as="h3" className="text-sm font-semibold">Recruitment snapshot</CardTitle>
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-info/10 text-info" aria-hidden="true">
+              <Briefcase className="h-3.5 w-3.5" />
+            </span>
+            Recruitment snapshot
+          </CardTitle>
           {canViewRecruitment && (
             <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/recruitment")}>
               Open recruitment
