@@ -135,7 +135,7 @@ export default function ExpensesPage() {
         }
       />
       <Tabs value={policiesTab ? "policies" : scope} onValueChange={(v) => setScopeParam(v)}>
-        <TabsList className="h-auto flex-wrap">
+        <TabsList aria-label="Expenses views" className="h-auto flex-wrap">
           {canRequest && <TabsTrigger value="mine">My claims</TabsTrigger>}
           {(readAll || canApprove) && <TabsTrigger value="all">All claims</TabsTrigger>}
           {canApprove && <TabsTrigger value="policies">Policies</TabsTrigger>}

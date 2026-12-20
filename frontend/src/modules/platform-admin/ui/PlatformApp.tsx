@@ -15,7 +15,7 @@ import { LogoMark } from "@/components/shared/Logo";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { useSessionStore, usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { ChangePasswordScreen } from "@/modules/auth/ui/ChangePasswordScreen";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
@@ -109,7 +109,7 @@ export default function PlatformApp() {
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[72px]" : "w-[256px]"
+          collapsed ? "w-16" : "w-[232px]"
         )}
       >
         <PlatformSidebar nav={visibleNav} collapsed={collapsed} onToggle={toggleSidebar} path={path} />
@@ -216,8 +216,9 @@ export default function PlatformApp() {
             <span>© {new Date().getFullYear()} {APP_NAME}</span>
           </footer>
         </div>
-        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground">
+        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">Platform administration navigation menu</SheetDescription>
           <PlatformSidebar nav={visibleNav} collapsed={false} onToggle={() => setMobileOpen(false)} path={path} onNavigate={() => setMobileOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
@@ -253,11 +254,11 @@ function PlatformSidebar({
           </div>
         )}
       </div>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Platform navigation">
+      <nav className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3" aria-label="Platform navigation">
         {nav.map((group) => (
           <div key={group.group}>
             {!collapsed && (
-              <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">
+              <p className="px-2.5 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground/80">
                 {group.group}
               </p>
             )}
@@ -272,9 +273,9 @@ function PlatformSidebar({
                     title={collapsed ? item.label : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                      "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                       active
-                        ? "bg-sidebar-primary/10 font-semibold text-foreground"
+                        ? "bg-sidebar-primary/10 font-semibold text-foreground shadow-2xs"
                         : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       collapsed && "justify-center px-0"
                     )}
@@ -285,7 +286,7 @@ function PlatformSidebar({
                         aria-hidden="true"
                       />
                     )}
-                    <item.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active && "text-sidebar-primary")} />
                     {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                   </Link>
                 );

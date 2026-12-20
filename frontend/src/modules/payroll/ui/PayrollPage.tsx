@@ -19,6 +19,7 @@ import { RunsTab } from "./PayrollRuns";
 import { PayslipsTab } from "./PayslipHistory";
 import { StructuresTab } from "./SalaryStructures";
 import { TemplatesTab } from "./SalaryTemplatesTab";
+import { ComponentsTab } from "./SalaryComponentsTab";
 import { RulesTab } from "./PayrollRules";
 import { TdsTab } from "./PayrollTds";
 import { TaxProfilesTab } from "./EmployeeTaxProfiles";
@@ -35,6 +36,7 @@ export const PAYROLL_TABS = [
   "all",
   "structures",
   "templates",
+  "components",
   "rules",
   "tds",
   "tax",
@@ -53,6 +55,7 @@ export const PAYROLL_TAB_LABELS: Record<PayrollTab, string> = {
   all: "All payslips",
   structures: "Structures",
   templates: "Salary templates",
+  components: "Components",
   rules: "Rules",
   tds: "TDS",
   tax: "Tax profiles",
@@ -66,7 +69,7 @@ export const PAYROLL_TAB_LABELS: Record<PayrollTab, string> = {
 
 export const PAYROLL_GROUPS = [
   { id: "process", label: "Process", tabs: ["runs", "mine", "all"] },
-  { id: "setup", label: "Setup", tabs: ["structures", "templates", "rules", "groups", "fbp"] },
+  { id: "setup", label: "Setup", tabs: ["structures", "templates", "components", "rules", "groups", "fbp"] },
   { id: "compliance", label: "Compliance & finance", tabs: ["tds", "tax", "certificates", "gl-config"] },
   { id: "more", label: "More", tabs: ["loans", "contractors"] },
 ] as const satisfies readonly {
@@ -115,6 +118,12 @@ function payrollTabPanel(tab: PayrollTab) {
       return (
         <TabsContent key={tab} value={tab} className="mt-4">
           <TemplatesTab />
+        </TabsContent>
+      );
+    case "components":
+      return (
+        <TabsContent key={tab} value={tab} className="mt-4">
+          <ComponentsTab />
         </TabsContent>
       );
     case "rules":

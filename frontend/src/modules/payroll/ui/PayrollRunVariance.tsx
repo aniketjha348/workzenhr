@@ -114,13 +114,13 @@ export function RunVariancePanel({
                   )}
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-border/80">
-                  <table className="w-full min-w-[560px] text-sm">
+                  <table aria-label="Employee movements" className="w-full min-w-[560px] text-sm">
                     <thead className="border-b bg-surface-sunken text-2xs uppercase tracking-wider text-muted-foreground">
                       <tr>
-                        <th className="px-3.5 py-2.5 text-left font-semibold">Employee</th>
-                        <th className="px-3.5 py-2.5 text-left font-semibold">Change</th>
-                        <th className="px-3.5 py-2.5 text-right font-semibold">Gross</th>
-                        <th className="px-3.5 py-2.5 text-right font-semibold">Net</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left font-semibold">Employee</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left font-semibold">Change</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-right font-semibold">Gross</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-right font-semibold">Net</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/70">

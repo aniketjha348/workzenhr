@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { useEmployeeOptions } from "@/modules/employees/ui/use-employee-options";
 import { hasPerm } from "@/shared/permissions/permissions";
@@ -39,6 +39,7 @@ export function StructuresTab() {
   const permissions = usePermissions();
   const canProcess = hasPerm(permissions, "payroll:process");
   const [employeeId, setEmployeeId] = useState("");
+  const [employeeSearch, setEmployeeSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const { data: employees, isError: employeesError, refetch: refetchEmployees } = useEmployeeOptions();
@@ -116,19 +117,48 @@ export function StructuresTab() {
     { key: "createdAt", header: "Recorded", render: (s) => <span className="text-muted-foreground">{fmtDate(s.createdAt.slice(0, 10))}</span> },
   ], [templates]);
 
-  const employeeOptions = (employees ?? []).map((e) => ({
-    value: e.id,
-    label: `${e.name} (${e.employeeCode})`,
-  }));
-  const selectedName = employeeOptions.find((o) => o.value === employeeId)?.label;
+  const allEmployeeOptions = useMemo(
+    () =>
+      (employees ?? []).map((e) => ({
+        value: e.id,
+        label: `${e.name} (${e.employeeCode})`,
+      })),
+    [employees],
+  );
+  const employeeOptions = useMemo(() => {
+    const query = employeeSearch.trim().toLowerCase();
+    if (!query) return allEmployeeOptions;
+    return allEmployeeOptions.filter(
+      (o) => o.label.toLowerCase().includes(query) || o.value === employeeId,
+    );
+  }, [allEmployeeOptions, employeeSearch, employeeId]);
+  const selectedName = allEmployeeOptions.find((o) => o.value === employeeId)?.label;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">Employee</p>
+        <div className="min-w-0 flex-1 space-y-1.5 sm:max-w-md">
+          <Label htmlFor="structure-employee-search" className="text-xs font-medium text-muted-foreground">
+            Employee
+          </Label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="structure-employee-search"
+              type="search"
+              value={employeeSearch}
+              onChange={(e) => setEmployeeSearch(e.target.value)}
+              placeholder="Search by name or code…"
+              aria-label="Search employees"
+              className="pl-8"
+              disabled={employeesError}
+            />
+          </div>
           <Select value={employeeId} onValueChange={setEmployeeId} disabled={employeesError}>
-            <SelectTrigger className="h-9 w-full min-w-64 bg-card" aria-label="Pick an employee">
+            <SelectTrigger className="h-9 w-full bg-card" aria-label="Pick an employee">
               <SelectValue placeholder={employeesError ? "Employees unavailable" : "Pick an employee"} />
             </SelectTrigger>
             <SelectContent>
@@ -137,6 +167,11 @@ export function StructuresTab() {
               ))}
             </SelectContent>
           </Select>
+          {employeeSearch.trim() !== "" && employeeOptions.length === 0 && !employeesError && (
+            <p className="text-xs text-muted-foreground">
+              No employees match &ldquo;{employeeSearch.trim()}&rdquo;.
+            </p>
+          )}
           {employeesError && (
             <p role="alert" className="text-xs text-destructive">
               Couldn&apos;t load employees.{" "}
@@ -314,7 +349,7 @@ function StructureDialog({
               {stepError}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="st-basic">Basic (monthly)</Label>
               <Input

@@ -100,7 +100,7 @@ export default function PlatformSettingsPage() {
       )}
 
       <Tabs defaultValue="branding">
-        <TabsList className="flex-wrap">
+        <TabsList aria-label="Platform settings sections" className="flex-wrap">
           <TabsTrigger value="branding">Branding & general</TabsTrigger>
           <TabsTrigger value="email">Email</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>

@@ -109,7 +109,7 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   files: ["**/*.test.{ts,tsx}", "tests/**/*.{ts,tsx}"],
   rules: { "max-lines": "off" },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", ".agents/**", ".superpowers/**"]
+  ignores: ["node_modules/**", ".next/**", ".next2/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", ".agents/**", ".superpowers/**"]
 }];
 
 export default eslintConfig;

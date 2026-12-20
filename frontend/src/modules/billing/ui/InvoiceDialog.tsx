@@ -121,11 +121,11 @@ export function InvoiceDialog({
 
             {/* Line items */}
             <div className="overflow-x-auto">
-              <table className="w-full py-2 text-sm">
+              <table aria-label="Invoice line items" className="w-full py-2 text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 text-left text-xs uppercase tracking-wide text-neutral-600">
-                  <th className="py-2 font-semibold">Description</th>
-                  <th className="py-2 text-right font-semibold">Amount</th>
+                  <th scope="col" className="py-2 font-semibold">Description</th>
+                  <th scope="col" className="py-2 text-right font-semibold">Amount</th>
                 </tr>
               </thead>
               <tbody>

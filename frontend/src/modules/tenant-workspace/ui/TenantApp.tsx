@@ -28,7 +28,7 @@ import { QuickCreateMenu } from "@/modules/tenant-workspace/ui/QuickCreateMenu";
 import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
 import { NAV } from "@/modules/tenant-workspace/services/navigation";
 import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { brandOnLight } from "@/shared/utils/brand-color";
 import { cn } from "@/shared/utils/cn";
@@ -159,7 +159,7 @@ export default function TenantApp() {
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
-          collapsed ? "w-16" : "w-[220px]"
+          collapsed ? "w-16" : "w-[232px]"
         )}
       >
         <SidebarContent nav={nav} collapsed={collapsed} path={effectivePath} onToggle={toggleSidebar} />
@@ -246,6 +246,7 @@ export default function TenantApp() {
         </div>
         <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">Workspace navigation menu</SheetDescription>
           <SidebarContent nav={nav} collapsed={false} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
@@ -500,7 +501,7 @@ function SidebarContent({
                       onFocus={() => preloadPage(item.to)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                        "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                         active
                           ? "bg-sidebar-primary/10 font-semibold text-foreground shadow-2xs"
                           : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",

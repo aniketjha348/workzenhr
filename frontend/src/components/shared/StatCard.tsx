@@ -53,9 +53,9 @@ export const StatCard = memo(function StatCard({
   const body = (
     <div className="flex h-full flex-col gap-1.5 p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</p>
         {Icon && (
-          <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md", !iconClassName && TONE_ICON[tone], iconClassName)}>
+          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md shadow-2xs ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]", !iconClassName && TONE_ICON[tone], iconClassName)}>
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
         )}

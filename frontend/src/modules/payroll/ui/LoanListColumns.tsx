@@ -42,6 +42,7 @@ export function buildLoanColumns(
       className: "w-16 text-right",
       render: (l) => (
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             setDetailId(l.id);

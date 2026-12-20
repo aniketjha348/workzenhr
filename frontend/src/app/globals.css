@@ -114,11 +114,22 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
   body {
     @apply bg-background text-foreground font-sans;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
   }
   table {
     font-variant-numeric: tabular-nums;

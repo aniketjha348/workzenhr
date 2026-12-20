@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next2/
 
 # Playwright browser E2E artifacts (#45); baselines under frontend/e2e/*-snapshots are committed
 frontend/test-results/

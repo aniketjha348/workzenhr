@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "generated": "2026-12-19",
+  "purpose": "Schema for golden payslip fixtures (payroll-cases.json). Every case pins an EXPECTED PayslipComputation produced by the engine; the test PayrollGoldenFileTest fails the build when engine output drifts from the fixture. An expected value of null means 'not asserted' - fill it from a run once the case is CA-verified, or leave null while the case is DRAFT.",
+  "caseFields": {
+    "id": "Stable case id, e.g. G-NEW-01. Never reuse or renumber.",
+    "name": "Short human label shown in test output.",
+    "regime": "NEW | OLD - income-tax regime under test.",
+    "fy": "Financial year label the case targets, e.g. 2026-27.",
+    "salary": {
+      "basic": "Annual basic (rupees, whole number).",
+      "hra": "Annual HRA.",
+      "otherAllowances": "Annual other allowances.",
+      "variablePay": "Annual variable pay."
+    },
+    "workingDays": "Payroll working days for the period (integer).",
+    "paidDays": "Paid days for the period (number; 0.5 allowed for half-day LOP).",
+    "otherDeductions": "Fixed other deductions applied per period (rupees); omit for 0.",
+    "pfExempt": "true = PF-exempt employee (e.g. above-ceiling joiner); omit for default.",
+    "taxProfile": {
+      "regime": "Must match the case-level regime.",
+      "rentPaidAnnual": "Annual house rent paid (rupees).",
+      "metroCity": "true if HRA computed at the 50% metro cap.",
+      "chapterVIAAnnual": "Pre-summed Chapter VI-A total for OLD regime (rupees).",
+      "declarations": "Optional map of declaration keys to amounts; null = absent (falls back to chapterVIAAnnual).",
+      "isSeniorSelf": "Optional senior-citizen flag.",
+      "isVerySeniorSelf": "Optional very-senior-citizen flag.",
+      "otherIncome": "Optional non-salary income added to taxable income.",
+      "fbpExemptAnnual": "Optional annualised FBP reimbursement exemption (rupees)."
+    },
+    "ytd": {
+      "gross": "Prior-months YTD gross (rupees); omit for a first-month employee.",
+      "tds": "Prior-months YTD TDS (rupees).",
+      "remainingMonths": "Months remaining in the FY after this period (1..12).",
+      "pt": "Optional prior YTD professional tax.",
+      "basic": "Optional prior YTD basic.",
+      "hra": "Optional prior YTD HRA."
+    },
+    "expected": {
+      "gross": "Expected gross for the period.",
+      "pfEmployee": "Expected employee PF.",
+      "esiEmployee": "Expected employee ESI.",
+      "tds": "Expected TDS for the period.",
+      "professionalTax": "Expected professional tax.",
+      "lwf": "Expected LWF.",
+      "otherDeductions": "Expected other deductions total.",
+      "totalDeductions": "Expected total deductions.",
+      "net": "Expected net pay.",
+      "employerPf": "Expected employer PF.",
+      "employerEsi": "Expected employer ESI.",
+      "gratuityProvision": "Expected gratuity provision.",
+      "statutoryBonus": "Expected statutory bonus."
+    },
+    "derivation": "REQUIRED once verified: the step-by-step arithmetic a CA can check without running code (gross -> PF wage base -> deductions -> taxable -> slab math -> cess -> TDS). Must cite the rule source (section/notify + rate table) for every statutory figure used.",
+    "verification": {
+      "status": "DRAFT | ENGINE_DRAFT | HAND_VERIFIED | CA_VERIFIED - DRAFT and ENGINE_DRAFT cases are skipped by the test; HAND_VERIFIED (independent hand derivation) and CA_VERIFIED (signing CA) cases assert.",
+      "verifiedBy": "Who verified: 'CA <name>, <firm>' or 'hand-computed <initials>'.",
+      "verifiedOn": "ISO date of verification.",
+      "notes": "Anything the next reviewer needs (assumptions, state PT applied, edge-case intent)."
+    }
+  }
+}

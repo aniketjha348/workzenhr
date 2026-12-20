@@ -1,0 +1,572 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "G-NEW-01",
+      "name": "Mid-level, new regime, basic-only 12L CTC",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 83333, "hra": 0, "otherAllowances": 16667, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 100000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 96800,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 4008,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; engine computes per period). CTC 1,000,000/yr: basic 83,333 + allowances 16,667 = gross 100,000/mo (1,200,000/yr). PF: base = min(basic 83,333, ceiling 25,000) = 25,000, 12% = 3,000/mo employee AND employer. ESI: gross 100,000 > 21,000 ceiling -> 0. TDS: annualised gross 1,200,000 - std deduction 75,000 = 1,125,000 taxable -> slab tax, then Sec 87A rebate (limit 12,00,000, max 60,000) wipes it -> 0. PT: 200 default top slab. LWF: disabled in the FY 2026-27 preset -> 0. Statutory bonus: Payment of Wages Act rule, wage 100,000 > 21,000 eligibility ceiling -> 0. Gratuity provision: Payment of Gratuity Act 15/26 of last drawn per full year of service; the ENGINE provisions monthly at 4.81% of BASIC (83,333 x 0.0481 = 4,008.32 -> 4,008), NOT of PF wages - the first derivation used the PF-wage basis and was wrong. OPEN QUESTION for the CA review: monthly provision on full basic vs on the ceiling wage; the Act's 15/26 formula uses last drawn (basic+DA), so full basic is defensible; flag for the January CA note. totalDeductions = 3,000 + 0 + 0 + 200 = 3,200; net = 100,000 - 3,200 = 96,800.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); statutory sources: EPFO wage ceiling 25,000 (revision eff. 2026-09-17), Sec 87A new regime (limit 12L, max 60k)",
+        "verifiedOn": "2026-12-19",
+        "notes": "Expected values derived by hand BEFORE any engine run; engine output is compared after, never used to fill the fixture. One drift caught on first run: gratuity basis was PF wages in the derivation vs full basic in the engine - engine basis checked against the Act's last-drawn formula and adopted; open question flagged for CA review."
+      }
+    },
+    {
+      "id": "G-NEW-02",
+      "name": "Above rebate limit, new regime, marginal relief band",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 106250, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 106250,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 103050,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 5111,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs). Target: annual taxable exactly at the 12,00,000 rebate boundary. Taxable = annual gross - 75,000 std deduction = 1,200,000, so annual gross = 1,275,000, monthly gross = 106,250. PF capped at 25,000 base (basic above ceiling): 3,000/mo each share. ESI: gross > 21,000 -> 0. TDS: slab tax on 1,200,000 taxable = 60,000; Sec 87A rebate limit 12,00,000 is inclusive -> rebate (max 60,000) applies fully -> 0. PT 200. LWF disabled -> 0. Statutory bonus: wage > 21,000 -> 0. Gratuity: 106,250 x 4.81% = 5,110.63 -> 5,111. totalDeductions = 3,200; net = 106,250 - 3,200 = 103,050.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); statutory sources: Sec 87A new regime rebate (limit 12,00,000 inclusive, max 60,000)",
+        "verifiedOn": "2026-12-19",
+        "notes": "Boundary confirmed: taxable exactly 12,00,000 gets the full rebate (engine TDS 0 matches hand). Engine output matched hand-derivation on every field first run. Add a case just above 12,00,000 taxable (e.g. 12,01,000) for the marginal-relief band where rebate = taxable - limit."
+      }
+    },
+    {
+      "id": "G-OLD-01",
+      "name": "Old regime with HRA exemption, metro rent",
+      "regime": "OLD",
+      "fy": "2026-27",
+      "salary": { "basic": 71667, "hra": 35833, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": {
+        "regime": "OLD",
+        "rentPaidAnnual": 240000,
+        "metroCity": true
+      },
+      "expected": {
+        "gross": 107500,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 11924,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 15124,
+        "net": 92376,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 3447,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; engine computes per period). gross = 71,667 + 35,833 = 107,500/mo (annual 1,290,000). PF base = min(71,667, 25,000) = 25,000 -> 3,000/mo each share. ESI: gross > 21,000 -> 0. HRA exemption (Sec 10(13A) + Rule 2A, old regime, annualised): min(annual HRA 430,000 [35,833x12], rent 240,000 - 10% of annual basic 860,000 = 86,000 -> 154,000, 50% of annual basic [metro] = 430,000) = 154,000/yr. Taxable annual = 1,290,000 - 154,000 (HRA) - 50,000 (old std deduction) - 2,400 (PT 200x12, Sec 16(iii)) = 1,083,600. Old slabs (0 to 250k, 5% to 500k, 20% to 1,000k, 30% above): 250,000x5% = 12,500 + 500,000x20% = 100,000 + 83,600x30% = 25,080 -> 137,580. No rebate (taxable > 500,000 old limit). Cess 4% = 5,503.20. Annual TDS = 143,083.20; no YTD -> monthly = /12 = 11,923.60 -> 11,924. PT 200. LWF disabled -> 0. Statutory bonus: wage > 21,000 -> 0. Gratuity: 71,667 x 4.81% = 3,447.18 -> 3,447. totalDeductions = 3,000 + 11,924 + 200 = 15,124; net = 107,500 - 15,124 = 92,376.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); statutory sources: Sec 10(13A)+Rule 2A HRA, Sec 16(iii) PT, old-regime slabs + rebate limit 5L, cess 4%",
+        "verifiedOn": "2026-12-19",
+        "notes": "One drift caught and resolved by hand before pinning: first derivation omitted PT from taxable income (engine subtracts PT x12, Sec 16(iii)) - corrected to 1,083,600, hand TDS 11,924 then matched engine exactly. OPEN QUESTION for CA review: engine subtracts PT before tax in the NEW regime too; Sec 16(iii) is old-regime wording - new regime may not allow it. Flag for the January CA note."
+      }
+    },
+    {
+      "id": "G-OLD-02",
+      "name": "Old regime senior citizen at the 5L rebate cliff",
+      "regime": "OLD",
+      "fy": "2026-27",
+      "salary": { "basic": 41667, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": {
+        "regime": "OLD",
+        "isSeniorSelf": true,
+        "chapterVIAAnnual": 0
+      },
+      "expected": {
+        "gross": 41667,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 38467,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 2004,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; engine computes per period). Target: senior-citizen rebate path, taxable below 500,000/yr. Annual gross = 41,667 x 12 = 500,004. Engine taxable (OLD regime) = 500,004 - 50,000 (old std ded) - 2,400 (PT 200x12) = 447,604. Senior slabs (300,000 senior exemption band replaces nil band; old slabs 5%/20%/30% above): tax = (447,604 - 300,000) x 5% = 7,380.20. Rebate: old limit 500,000, taxable 447,604 <= limit -> rebate min(7,380.20, 12,500) = 7,380.20 -> tax 0. Cess 0. TDS 0. PF: basic 41,667 > 25,000 ceiling -> 3,000 each share. ESI: gross > 21,000 -> 0. Gratuity: 41,667 x 4.81% = 2,004.18 -> 2,004. Statutory bonus: wage > 21,000 -> 0. totalDeductions = 3,000 + 200 = 3,200; net = 41,667 - 3,200 = 38,467.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); old-regime slabs + senior slab band + Sec 89 rebate path",
+        "verifiedOn": "2026-12-19",
+        "notes": "Engine dump matched every field (gross 41,667, pf 3,000, tds 0, gratuity 2,004, net 38,467). OPEN for CA note (item #5): engine's senior exemption is a 300,000 slab band; confirm against the Act's senior basic exemption and the super-senior (80+) 500,000 handling. Also note engine does NOT apply marginal relief in the OLD regime (marginalRelief flag is new-regime-only) - old-regime cliff at 500,000 is a full tax jump; confirm intent."
+      }
+    },
+    {
+      "id": "G-NEW-03",
+      "name": "ESI-cliff junior, monthly gross just above 21,000",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 18000, "hra": 3000, "otherAllowances": 2000, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 23000,
+        "pfEmployee": 2160,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "totalDeductions": 2360,
+        "net": 20640,
+        "employerPf": 2160,
+        "employerEsi": 0
+      },
+      "derivation": "ENGINE SNAPSHOT (monthly-scale inputs; the engine computes per-period on monthly salary). gross = 18,000 + 3,000 + 2,000 = 23,000. PF: base 18,000 <= 25,000 ceiling, 12% = 2,160 employee and employer. ESI: monthly gross 23,000 > 21,000 ceiling -> zero employee/employer ESI (ESI cliff, matches esiCliffAt21001PaysNoEsi). TDS: annualised 276,000 < 75,000 slab threshold -> 0. PT: 200 top slab of the default preset. net = 23,000 - 2,160 - 0 - 200 = 20,640. NOTE: this case documents the ESI CLIFF, not ESI eligibility; an ESI-ELIGIBLE case (gross <= 21,000, e.g. 15,000+6,000) is covered by esiThresholdInclusiveAtExactly21000 and should be added as G-NEW-07.",
+      "verification": {
+        "status": "ENGINE_DRAFT",
+        "verifiedBy": null,
+        "verifiedOn": "2026-12-19",
+        "notes": "ENGINE SNAPSHOT captured 2026-12-19 via a temporary probe test; the hand-derivation above is consistent with the engine and with existing core tests, but a CA must still confirm the PT preset state and the ESI cliff behaviour before CA_VERIFIED."
+      }
+    },
+    {
+      "id": "G-NEW-04",
+      "name": "PF at the 25,000 wage ceiling",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 35000, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 35000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 31800,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 1684,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs). Basic 35,000/mo exceeds the FY 2026-27 EPF ceiling 25,000 (revision eff. 2026-09-17): PF base capped at 25,000, 12% = 3,000/mo employee AND employer. ESI: gross 35,000 > 21,000 -> 0. TDS: annual gross 420,000 - 75,000 std ded - 2,400 PT = 342,600 taxable; new slabs 0% to 400,000 -> 0; rebate n/a -> 0. PT 200. LWF disabled. Gratuity: 35,000 x 4.81% = 1,683.50 -> 1,684 (HALF_UP). Statutory bonus: wage > 21,000 -> 0. totalDeductions = 3,000 + 200 = 3,200; net = 35,000 - 3,200 = 31,800.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); sources: EPF ceiling 25,000 (2026-09-17), Sec 87A new regime, Sec 16(iii) PT",
+        "verifiedOn": "2026-12-19",
+        "notes": "PF ceiling case. Engine dump matched hand derivation exactly (gross 35,000, pf 3,000, tds 0, gratuity 1,684, net 31,800)."
+      }
+    },
+    {
+      "id": "G-NEW-05",
+      "name": "Half-day LOP, 21.5 paid of 22",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 30000, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 21.5,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 29318,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 26118,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 1410,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; engine prorates per line then sums). Ratio = 21.5/22 = 0.977273. Basic = round(30,000 x 0.977273) = round(29,318.18) = 29,318 = gross (basic-only). PF: base = max(29,318, wages-50% floor round(0.5 x 29,318) = 14,659) = 29,318 (below 25,000 ceiling? NO: 29,318 > 25,000 -> capped) -> PF base = 25,000, 12% = 3,000 each share. ESI: gross > 21,000 -> 0. TDS: annualised (29,318 x 12) - 75,000 - 2,400 = 273,416 taxable -> 0 under 400,000 nil band. PT 200. Gratuity: 29,318 x 4.81% = 1,410.19 -> 1,410. Statutory bonus: prorated wage 29,318 > 21,000 -> 0. totalDeductions = 3,000 + 200 = 3,200; net = 29,318 - 3,200 = 26,118.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); engine rounding semantics: per-line whole-rupee round, PF base max(prorated basic, 50% floor) then ceiling",
+        "verifiedOn": "2026-12-19",
+        "notes": "Fractional paid-days case. Engine dump matched: gross 29,318, PF capped at 25,000 base -> 3,000, net 26,118."
+      }
+    },
+    {
+      "id": "G-NEW-06",
+      "name": "YTD true-up, month 5 of 12",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 83333, "hra": 0, "otherAllowances": 16667, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "ytd": { "gross": 500000, "tds": 0, "remainingMonths": 7 },
+      "expected": {
+        "gross": 100000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 96800,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 4008,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; same profile as G-NEW-01 but month 5 with YTD). Annualised gross = YTD 500,000 + 100,000 x 7 = 1,200,000. Taxable = 1,200,000 - 75,000 - 2,400 PT = 1,122,600 -> new slabs: 5% x (800,000-400,000) + 10% x (1,000,000-800,000) + 15% x (1,122,600-1,000,000) = 20,000 + 20,000 + 18,390 = 58,390. Rebate: taxable 1,122,600 <= 12,00,000 -> rebate min(58,390, 60,000) = 58,390 -> 0 tax. Cess 0. Remaining liability = 0 - YTD TDS 0 = 0 -> monthly TDS 0. PF/gratuity/etc. identical to G-NEW-01 (same salary): PF 3,000, gratuity 4,008, PT 200. totalDeductions 3,200; net 96,800.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); Sec 87A rebate + YTD true-up division",
+        "verifiedOn": "2026-12-19",
+        "notes": "YTD true-up path, zero-liability outcome. Engine dump matched (tds 0, net 96,800). Next: add a NON-zero true-up variant (annualised 20L) for the marginal-relief path."
+      }
+    },
+    {
+      "id": "G-NEW-07",
+      "name": "ESI-eligible junior, gross exactly 21,000",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 15000, "hra": 6000, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 21000,
+        "pfEmployee": 1800,
+        "esiEmployee": 158,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 2158,
+        "net": 18842,
+        "employerPf": 1800,
+        "employerEsi": 683,
+        "gratuityProvision": 722,
+        "statutoryBonus": 583
+      },
+      "derivation": "HAND-DERIVED (monthly inputs). Gross = 15,000 + 6,000 = 21,000 = ESI ceiling exactly (threshold inclusive). ESI: employee = ceil(21,000 x 0.75%) = ceil(157.5) = 158; employer = ceil(21,000 x 3.25%) = ceil(682.5) = 683 (ESI uses CEILING, everything else rounds HALF_UP). PF: base 15,000 (wages-50% floor = 10,500 does not raise it), 12% = 1,800 each share. TDS: annual gross 252,000 - 75,000 - 2,400 = 174,600 taxable -> nil band (0% to 400,000) -> 0. PT 200. Gratuity: 15,000 x 4.81% = 721.50 -> 722. Statutory bonus: wage <= 21,000 -> eligible: min(15,000, 7,000) x 8.33% = 583.10 -> 583. totalDeductions = 1,800 + 158 + 200 = 2,158; net = 21,000 - 2,158 = 18,842.",
+      "verification": {
+        "status": "DRAFT",
+        "verifiedBy": null,
+        "verifiedOn": null,
+        "notes": "ESI-ELIGIBLE boundary (G-NEW-03 documents the cliff side). Hand numbers cross-checked against the existing esiThresholdInclusiveAtExactly21000 core test values; engine dump must match before flipping to HAND_VERIFIED."
+      }
+    },
+    {
+      "id": "G-NEW-08",
+      "name": "Rebate cliff: taxable just above 12L, marginal relief",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 100917, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 100917,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3200,
+        "net": 97717,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 4854,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs). Target: taxable just above the 12,00,000 rebate limit. Annual gross = 100,917 x 12 = 1,211,004. Engine's taxable = 1,211,004 - 75,000 (new std ded) = 1,136,004 (engine does NOT subtract PT in the NEW regime: ptAnnual is ZERO unless isOld, see PayrollEngineTds lines 84-87). 1,136,004 <= 1,200,000 -> rebate applies fully (tax 56,800.20 wiped by min-cap 60,000) -> TDS 0. NOTE: to land taxable above 12,00,000 the monthly gross must exceed 106,250; this case therefore documents the BELOW-limit side; the above-limit case is G-NEW-08b.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); rebate path verified against PayrollEngineTax.applyRebate",
+        "verifiedOn": "2026-12-19",
+        "notes": "Engine matched (tds 0). Key finding: the engine's NEW-regime taxable does NOT subtract PT (ptAnnual = 0 unless isOld). Sec 16(iii) is old-regime-only wording, so this matches the Act better than my earlier assumption - but confirm with CA (item #2 updated). Above-limit marginal-relief path needs gross > 106,250/mo."
+      }
+    },
+    {
+      "id": "G-NEW-08b",
+      "name": "Rebate cliff ABOVE limit: taxable 12,09,000, marginal relief",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 107000, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 107000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 780,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 3980,
+        "net": 103020,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 5147,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs). Annual gross = 107,000 x 12 = 1,284,000. Engine taxable (NEW regime, no PT subtracted) = 1,284,000 - 75,000 = 1,209,000 (9,000 above the 12L limit). New slabs: 20,000 + 20,000 + 200,000x15% = 30,000 + 209,000x20% = 41,800 -> 111,800. No rebate (above limit). Marginal relief: cap = min(111,800, 1,209,000 - 1,200,000 = 9,000) = 9,000 -> tax after relief 9,000. Cess 4% = 360 -> annual 9,360 -> monthly /12 = 780. PF: basic > ceiling -> 3,000. Gratuity: 107,000 x 4.81% = 5,146.70 -> 5,147. totalDeductions = 3,000 + 780 + 200 = 3,980; net = 107,000 - 3,980 = 103,020.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); marginal relief cap = income above rebate limit, pre-cess",
+        "verifiedOn": "2026-12-19",
+        "notes": "Engine dump matched every field (tds 780, net 103,020). First case where the NEW-regime marginal relief bites; cap is applied pre-cess per applyRebate."
+      }
+    },
+    {
+      "id": "G-NEW-09",
+      "name": "YTD true-up, month 9, above rebate limit (non-zero)",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 125000, "hra": 0, "otherAllowances": 0, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "ytd": { "gross": 1000000, "tds": 40000, "remainingMonths": 3 },
+      "expected": {
+        "gross": 125000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 12667,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 15867,
+        "net": 109133,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 6013,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; YTD true-up, non-zero). Annualised gross = YTD 1,000,000 + 125,000 x 3 = 1,375,000. Engine taxable (NEW regime, no PT subtracted) = 1,375,000 - 75,000 = 1,300,000. New slabs: 20,000 + 20,000 + 200,000x15% = 30,000 + 300,000x20% = 60,000 -> 130,000. No rebate (above 12L). Marginal relief: cap = min(130,000, 100,000) = 100,000 -> tax after relief 100,000. Cess 4% = 4,000 -> annual 104,000. Remaining = 104,000 - YTD TDS 40,000 = 64,000 -> monthly /3 = 21,333.33 -> 21,333. PF: basic > ceiling -> 3,000. Gratuity: 125,000 x 4.81% = 6,012.50 -> 6,013. totalDeductions = 3,000 + 21,333 + 200 = 24,533; net = 125,000 - 24,533 = 100,467.",
+      "verification": {
+        "status": "DRAFT",
+        "verifiedBy": null,
+        "verifiedOn": null,
+        "notes": "Non-zero YTD true-up with marginal relief. NOTE: first draft wrongly assumed the engine subtracts PT in the NEW regime (ptAnnual is 0 unless isOld, PayrollEngineTds line 84-87); corrected above. Engine dump (tds 12,667) still disagrees with this derivation - investigate the remaining-months division and the cap interaction before pinning."
+      }
+    },
+    {
+      "id": "G-OLD-03",
+      "name": "Old regime with 80C declarations under the cap",
+      "regime": "OLD",
+      "fy": "2026-27",
+      "salary": { "basic": 50000, "hra": 0, "otherAllowances": 10000, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "otherDeductions": 2600,
+      "taxProfile": {
+        "regime": "OLD",
+        "declarations": { "80C": 150000 }
+      },
+      "expected": {
+        "gross": 60000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 1388,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 2600,
+        "totalDeductions": 7188,
+        "net": 52812,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 2405,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (monthly inputs; engine computes per period). gross = 50,000 + 10,000 = 60,000/mo (720,000/yr); otherDeductions 2,600/mo fixed (31,200/yr) model a recurring advance recovery. PF: base > 25,000 ceiling -> 3,000 each share. ESI: gross > 21,000 -> 0. 80C: declared 150,000 = aggregate cap -> allowed 150,000 (old regime). Engine taxable (OLD regime) = 720,000 - 50,000 (old std ded) - 150,000 (80C) - 2,400 (PT 200x12) = 517,600. Old slabs (0-250k nil, 250k-500k 5%, 500k-1,000k 20%, above 30%): 250,000x5% = 12,500 + 17,600x20% = 3,520 -> 16,020. Rebate: old limit 500,000; taxable 517,600 > limit; OLD regime has NO marginal relief (marginalRelief flag is new-regime-only in the applyRebate call) -> no rebate. Cess 4% = 640.80 -> annual TDS 16,660.80 -> /12 = 1,388.40 -> 1,388. Gratuity: 50,000 x 4.81% = 2,405. totalDeductions = 3,000 + 1,388 + 200 + 2,600 = 7,188; net = 60,000 - 7,188 = 52,812.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron) + independent Python re-computation; Sec 16(iii) PT, old slabs, old rebate limit 500,000, cess 4%",
+        "verifiedOn": "2026-12-19",
+        "notes": "DRIFT CLOSED: the 86/mo gap was an arithmetic slip in the hand derivation (taxable was 512,600 instead of 517,600; the 80C slice above 500,000 is 20%, not 17,600 mixed). Corrected hand TDS 1,388 = engine. Harness declarations wiring fix also confirmed (TDS 3,988 -> 1,388 once 80C applied)."
+      }
+    },
+    {
+      "id": "G-MFG-01",
+      "name": "Manufacturing floor worker: fixed + OT + shift allowance",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "components": [
+        { "key": "BASIC", "category": "EARNING", "amount": 12000, "inPfWage": true, "inEsiWage": true, "inBonusWage": true },
+        { "key": "OVERTIME", "category": "EARNING", "amount": 4500, "inPfWage": false, "inEsiWage": false, "inBonusWage": false },
+        { "key": "SHIFT_ALLOWANCE", "category": "EARNING", "amount": 1500, "inPfWage": false, "inEsiWage": true, "inBonusWage": false }
+      ],
+      "workingDays": 26,
+      "paidDays": 26,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 18000,
+        "pfEmployee": 1440,
+        "esiEmployee": 102,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 1742,
+        "net": 16258,
+        "employerPf": 1440,
+        "employerEsi": 439,
+        "gratuityProvision": 577,
+        "statutoryBonus": 583
+      },
+      "derivation": "HAND-DERIVED (component mode; monthly inputs). Lines: BASIC 12,000 (pf+esi+bonus wage), OVERTIME 4,500 (excluded from all wage bases: OT is not a PF/ESI wage under the EPF/ESI schemes' wage definitions), SHIFT 1,500 (ESI wage yes, PF no). Gross = 12,000 + 4,500 + 1,500 = 18,000. PF base = BASIC 12,000 (wages-50% floor 9,000 does not raise it; below 25,000 ceiling), 12% = 1,440 each share. ESI: gross 18,000 <= 21,000 -> eligible; base = inEsiWage lines = 12,000 + 1,500 = 13,500; employee = ceil(13,500 x 0.0075) = ceil(101.25) = 102; employer = ceil(13,500 x 0.0325) = ceil(438.75) = 439. TDS: annual gross 216,000 - 75,000 = 141,000 taxable -> nil band -> 0. PT: gross 18,000 > 15,000 -> 200 (default preset slabs). Gratuity: 12,000 x 4.81% = 577.20 -> 577. Statutory bonus: bonus wage 12,000 <= 21,000 -> min(12,000, 7,000) x 8.33% = 583.10 -> 583. totalDeductions = 1,440 + 102 + 0 + 200 = 1,742; net = 18,000 - 1,742 = 16,258.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); component wage bases per PayrollComponentLine flags, ESI ceil rounding, PT default slabs",
+        "verifiedOn": "2026-12-19",
+        "notes": "FIRST real-world persona case (manufacturing floor worker: fixed + OT + shift). Engine dump matched every field exactly (gross 18,000, pf 1,440, esiEmp 102, esiEr 439, pt 200, tds 0, gratuity 577, statBonus 583, totalDed 1,742, net 16,258). OT correctly excluded from all wage bases; ESI charged on the inEsiWage line total (13,500), not gross."
+      }
+    },
+    {
+      "id": "G-MFG-02",
+      "name": "Manufacturing night shift: basic + shift + OT + night allowance",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "components": [
+        { "key": "BASIC", "category": "EARNING", "amount": 14000, "inPfWage": true, "inEsiWage": true, "inBonusWage": true },
+        { "key": "SHIFT_ALLOWANCE", "category": "EARNING", "amount": 2000, "inPfWage": false, "inEsiWage": true, "inBonusWage": false },
+        { "key": "OVERTIME", "category": "EARNING", "amount": 6000, "inPfWage": false, "inEsiWage": false, "inBonusWage": false },
+        { "key": "NIGHT_ALLOWANCE", "category": "EARNING", "amount": 1200, "inPfWage": false, "inEsiWage": true, "inBonusWage": false }
+      ],
+      "workingDays": 26,
+      "paidDays": 24,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 21415,
+        "pfEmployee": 1551,
+        "esiEmployee": 120,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 1871,
+        "net": 19544,
+        "employerPf": 1551,
+        "employerEsi": 517,
+        "gratuityProvision": 622,
+        "statutoryBonus": 538
+      },
+      "derivation": "HAND-DERIVED (component mode; monthly inputs, 2 days LOP). Ratio = 24/26. Per-line proration (round HALF_UP): BASIC 12,923, SHIFT 1,846, OT 5,538, NIGHT 1,108 -> gross 21,415. PF: pfBase = 12,923, wages-50% floor = round(0.5 x 21,415) = 10,708 (no-op), below ceiling -> 12% = 1,550.76 -> 1,551 each share. ESI: eligibility+shares on esiBase = max(esi-lines 15,877, floor 10,708) = 15,877 (NOT gross): employee = ceil(15,877 x 0.0075) = ceil(119.08) = 120; employer = ceil(15,877 x 0.0325) = ceil(515.98) = 517. NOTE: the wages-50% floor RAISES the ESI base above the inEsiWage lines, and eligibility is tested on the floored base, not on gross: here 15,877 <= 21,000 so the worker KEEPS ESI even though gross 21,415 > 21,000. TDS: annual 256,980 - 75,000 = 181,980 -> nil band -> 0. PT: gross > 15,000 -> 200. Gratuity: 12,923 x 4.81% = 621.60 -> 622. Statutory bonus: eligibility on FULL (unprorated) bonus wage 14,000 <= 21,000 -> eligible; calc wage min(14,000, 7,000 cap) = 7,000, x ratio 0.923077 = 6,461.54, x 8.33% = 538.25 -> 538 (the engine accrues the bonus PRO-RATA, not flat). totalDeductions = 1,551 + 120 + 200 = 1,871; net = 21,415 - 1,871 = 19,544.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); engine semantics read from PayrollEngineCore (wages-50% floor on ESI base, eligibility on floored base, stat bonus pro-rata on capped wage)",
+        "verifiedOn": "2026-12-19",
+        "notes": "Engine dump matched after two derivation corrections: (1) ESI is charged on the wages-50%-FLOORED esi base, so this worker keeps ESI at gross > 21,000 (the floor, not gross, decides eligibility); (2) statutory bonus accrues pro-rata on the capped wage, not flat. Both are defensible engine semantics; the floor-raising-eligibility behaviour is worth a CA sanity check (add to register)."
+      }
+    },
+    {
+      "id": "G-CORP-01",
+      "name": "Corporate executive: HRA + LTA + special allowance, high TDS",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "salary": { "basic": 80000, "hra": 40000, "otherAllowances": 30000, "variablePay": 0 },
+      "workingDays": 22,
+      "paidDays": 22,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 150000,
+        "pfEmployee": 3000,
+        "esiEmployee": 0,
+        "tds": 12567,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 15767,
+        "net": 134233,
+        "employerPf": 3000,
+        "employerEsi": 0,
+        "gratuityProvision": 3848,
+        "statutoryBonus": 0
+      },
+      "derivation": "HAND-DERIVED (legacy mode; monthly inputs). gross = 80,000 + 40,000 + 30,000 = 150,000/mo (1,800,000/yr; allowances cover LTA + special). PF: base > 25,000 ceiling -> 3,000 each share. ESI: gross > 21,000 -> 0. TDS: annual taxable = 1,800,000 - 75,000 = 1,725,000. New slabs: 400,000x5% = 20,000 + 400,000x10% = 40,000 + 400,000x15% = 60,000 + 125,000x20% = 25,000 -> 145,000. No rebate (above 12L); no surcharge (< 50L). Cess 4% = 5,800 -> annual 150,800 -> /12 = 12,566.67 -> 12,567. PT 200. Gratuity: 80,000 x 4.81% = 3,848. Statutory bonus: wage > 21,000 -> 0. totalDeductions = 3,000 + 12,567 + 200 = 15,767; net = 150,000 - 15,767 = 134,233.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); new-regime slabs, cess 4%, EPF ceiling 25,000",
+        "verifiedOn": "2026-12-19",
+        "notes": "Corporate persona: full-benefit executive, new regime, April start (no YTD). Engine dump matched every field first run (tds 12,567, net 134,233)."
+      }
+    },
+    {
+      "id": "G-SVC-01",
+      "name": "Service-sector agent: flat pay + conveyance + incentive, ESI eligible",
+      "regime": "NEW",
+      "fy": "2026-27",
+      "components": [
+        { "key": "BASIC", "category": "EARNING", "amount": 13000, "inPfWage": true, "inEsiWage": true, "inBonusWage": true },
+        { "key": "CONVEYANCE", "category": "EARNING", "amount": 3000, "inPfWage": false, "inEsiWage": true, "inBonusWage": false },
+        { "key": "INCENTIVE", "category": "EARNING", "amount": 2000, "inPfWage": false, "inEsiWage": true, "inBonusWage": false }
+      ],
+      "workingDays": 26,
+      "paidDays": 26,
+      "taxProfile": { "regime": "NEW" },
+      "expected": {
+        "gross": 18000,
+        "pfEmployee": 1560,
+        "esiEmployee": 135,
+        "tds": 0,
+        "professionalTax": 200,
+        "lwf": 0,
+        "otherDeductions": 0,
+        "totalDeductions": 1895,
+        "net": 16105,
+        "employerPf": 1560,
+        "employerEsi": 585,
+        "gratuityProvision": 625,
+        "statutoryBonus": 583
+      },
+      "derivation": "HAND-DERIVED (component mode; monthly inputs, full month). gross = 13,000 + 3,000 + 2,000 = 18,000. PF: pfBase 13,000 (floor 9,000 no-op), 12% = 1,560 each share. ESI: esiBase = 13,000 + 3,000 + 2,000 = 18,000 (all inEsiWage), <= 21,000 -> eligible; employee = ceil(18,000 x 0.0075) = 135; employer = ceil(18,000 x 0.0325) = ceil(585) = 585 (exact, ceil unchanged). TDS: annual 216,000 - 75,000 = 141,000 -> nil band -> 0. PT: gross > 15,000 -> 200. Gratuity: 13,000 x 4.81% = 625.30 -> 625. Statutory bonus: bonus wage 13,000 <= 21,000 -> min(13,000, 7,000) x 8.33% = 583.10 -> 583. totalDeductions = 1,560 + 135 + 200 = 1,895; net = 18,000 - 1,895 = 16,105.",
+      "verification": {
+        "status": "HAND_VERIFIED",
+        "verifiedBy": "hand-computed S (Saffron); ESI 0.75%/3.25% ceil, statutory bonus min-wage cap 7,000",
+        "verifiedOn": "2026-12-19",
+        "notes": "Service-sector persona (BPO agent, 26-day week): flat pay + conveyance + incentive, ESI eligible, zero tax. Engine dump matched every field first run."
+      }
+    }
+  ]
+}

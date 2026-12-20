@@ -90,7 +90,7 @@ export function OrganizationTabs({
   const activeTab = validTabs.includes(tabParam) ? tabParam : "departments";
   return (
     <Tabs value={activeTab} onValueChange={setTabParam}>
-      <TabsList>
+      <TabsList aria-label="Organization sections">
         <TabsTrigger value="departments">Departments</TabsTrigger>
         <TabsTrigger value="designations">Designations</TabsTrigger>
         <TabsTrigger value="grades">Grades</TabsTrigger>

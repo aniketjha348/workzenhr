@@ -14,6 +14,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, CalendarDays, ChevronRight, LayoutGrid, RefreshCw, UserRound } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -208,19 +209,22 @@ function DashboardWidgetGrid({
 
       {visible.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
-            <p className="text-sm font-medium">Your dashboard is empty</p>
-            <p className="text-sm text-muted-foreground">
-              Add widgets you care about - or reset to the layout for your role.
-            </p>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" onClick={() => setCustomizeOpen(true)}>
-                Add widgets
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={resetToDefaults}>
-                Reset to default
-              </Button>
-            </div>
+          <CardContent className="p-0">
+            <EmptyState
+              icon={LayoutGrid}
+              title="Your dashboard is empty"
+              description="Add widgets you care about - or reset to the layout for your role."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button type="button" size="sm" onClick={() => setCustomizeOpen(true)}>
+                    Add widgets
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={resetToDefaults}>
+                    Reset to default
+                  </Button>
+                </div>
+              }
+            />
           </CardContent>
         </Card>
       ) : (
@@ -447,7 +451,8 @@ export default function DashboardPage() {
         </div>
         {!loading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-2xs font-medium tabular-nums text-muted-foreground">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
               Updated{" "}
               {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
             </span>

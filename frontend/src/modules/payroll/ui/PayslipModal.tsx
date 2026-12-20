@@ -283,13 +283,13 @@ export function PayslipFbpBreakup({ fbp }: { fbp: PayslipFbpSnapshot | null | un
       {fbp.lines.length > 0 && (
         <div className="mt-3">
           <div className="overflow-x-auto rounded-lg border border-border/80">
-            <table className="w-full text-sm">
+            <table aria-label="Flexible benefit breakup" className="w-full text-sm">
               <thead className="border-b bg-surface-sunken text-2xs uppercase tracking-wider text-muted-foreground">
                 <tr className="text-left">
-                  <th className="px-3 py-2 font-semibold">Plan head</th>
-                  <th className="px-3 py-2 font-semibold">Allocated → Effective</th>
-                  {showProrated && <th className="px-3 py-2 text-right font-semibold">This period</th>}
-                  <th className="px-3 py-2 text-right font-semibold">Tax</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Plan head</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Allocated → Effective</th>
+                  {showProrated && <th scope="col" className="px-3 py-2 text-right font-semibold">This period</th>}
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">Tax</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70">
@@ -535,6 +535,7 @@ export function PayslipModal({
                 {(arrearsQ.data?.hasArrears || payslip.hasArrears) && <ArrearsBadge />}
                 {fbpSnapshot && <FbpBadge />}
                 <button
+                  type="button"
                   onClick={() => setPrinting(true)}
                   disabled={arrearsQ.isLoading}
                   title={arrearsQ.isLoading ? "Loading arrears breakup…" : undefined}

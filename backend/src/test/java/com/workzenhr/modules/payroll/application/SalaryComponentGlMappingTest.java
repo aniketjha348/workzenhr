@@ -6,7 +6,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.workzenhr.modules.payroll.domain.SalaryComponent;
+import com.workzenhr.modules.payroll.infrastructure.FbpPlanComponentRepository;
 import com.workzenhr.modules.payroll.infrastructure.SalaryComponentRepository;
+import com.workzenhr.modules.payroll.infrastructure.TemplateComponentRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,10 @@ class SalaryComponentGlMappingTest {
     private static final String TENANT = "tenant-a";
 
     private final SalaryComponentRepository repository = mock(SalaryComponentRepository.class);
-    private final SalaryComponentServiceImpl service = new SalaryComponentServiceImpl(repository);
+    private final SalaryComponentServiceImpl service = new SalaryComponentServiceImpl(
+            repository,
+            mock(TemplateComponentRepository.class),
+            mock(FbpPlanComponentRepository.class));
 
     @Test
     void createPersistsGlMappingTrimmed() {

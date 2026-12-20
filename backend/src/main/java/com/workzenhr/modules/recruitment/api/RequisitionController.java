@@ -65,14 +65,14 @@ public class RequisitionController {
     @PostMapping("/{id}/approve")
     public ApiResponse<RequisitionDTO> approveRequisition(
             @PathVariable String id,
-            @RequestBody(required = false) RequisitionPatchRequest body) {
+            @Valid @RequestBody(required = false) RequisitionPatchRequest body) {
         return ApiResponse.ok(requisitionService.approveRequisition(ctx("recruitment:write"), id, body));
     }
 
     @PostMapping("/{id}/reject")
     public ApiResponse<RequisitionDTO> rejectRequisition(
             @PathVariable String id,
-            @RequestBody(required = false) RequisitionPatchRequest body) {
+            @Valid @RequestBody(required = false) RequisitionPatchRequest body) {
         return ApiResponse.ok(requisitionService.rejectRequisition(ctx("recruitment:write"), id, body));
     }
 

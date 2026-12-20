@@ -31,12 +31,14 @@ import { MutButton } from "@/components/shared/MutButton";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { loadSalaryComponents, normalizeFbpList, salaryComponentLabel } from "./fbp-helpers";
+import { validatePayrollFormula } from "./formula-syntax";
 
 export const SALARY_TEMPLATES_QUERY_KEY = ["payroll", "salary-templates"] as const;
 const EMPTY_TEMPLATES: SalaryTemplateDTO[] = [];
@@ -356,9 +358,30 @@ function TemplateDialog({
 
   const takenIds = new Set(form.lines.map((l) => l.componentId).filter(Boolean));
   const balanceOfCtcCount = form.lines.filter((l) => l.kind === "BALANCE_OF_CTC").length;
+  const componentKeyById = new Map<string, string>();
+  for (const component of components) {
+    if (component.id && component.key) {
+      componentKeyById.set(component.id, component.key.trim().toUpperCase());
+    }
+  }
+  const seenComponentKeys: string[] = [];
+  const formulaErrors: Array<string | null> = [];
+  let formulasOk = true;
+  for (const line of form.lines) {
+    if (line.kind === "FORMULA") {
+      const check = validatePayrollFormula(line.formula, seenComponentKeys);
+      formulaErrors.push(check.ok ? null : check.error);
+      if (!check.ok) formulasOk = false;
+    } else {
+      formulaErrors.push(null);
+    }
+    const key = line.componentId ? componentKeyById.get(line.componentId) : undefined;
+    if (key) seenComponentKeys.push(key);
+  }
   const linesValid =
     form.lines.length > 0 &&
     balanceOfCtcCount <= 1 &&
+    formulasOk &&
     form.lines.every((l) => {
       if (!l.componentId) return false;
       if (l.kind === "FORMULA") return l.formula.trim().length > 0;
@@ -431,21 +454,21 @@ function TemplateDialog({
               placeholder="Optional — when this template applies"
             />
           </div>
-          <label className="flex items-start gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
+          <div className="flex items-start gap-2.5">
+            <Checkbox
+              id="tpl-default"
               className="mt-0.5"
               checked={form.isDefault}
-              onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
+              onCheckedChange={(checked) => setForm({ ...form, isDefault: checked })}
             />
-            <span>
+            <Label htmlFor="tpl-default" className="cursor-pointer text-sm font-medium">
               Tenant default
               <span className="block text-xs font-normal text-muted-foreground">
                 Applies to employees whose structure has no template of its own. Only one
                 default at a time — marking this one replaces the previous default.
               </span>
-            </span>
-          </label>
+            </Label>
+          </div>
 
           <div className="space-y-2">
             <div className="flex items-end justify-between gap-2">
@@ -463,6 +486,18 @@ function TemplateDialog({
                 <Plus className="mr-1 h-3.5 w-3.5" /> Add line
               </Button>
             </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Formulas accept {" "}
+              <code className="font-mono text-foreground">BASIC</code>,{" "}
+              <code className="font-mono text-foreground">GROSS</code>,{" "}
+              <code className="font-mono text-foreground">CTC</code>,{" "}
+              <code className="font-mono text-foreground">RUNNING</code>,{" "}
+              <code className="font-mono text-foreground">MIN(a, b)</code>,{" "}
+              <code className="font-mono text-foreground">MAX(a, b)</code>,{" "}
+              <code className="font-mono text-foreground">IF(cond, a, b)</code> and the keys of
+              earlier lines (for example HRA). The formula is checked as you type and again when
+              you save.
+            </p>
             {componentsLoading ? (
               <p className="text-sm text-muted-foreground">Loading salary components…</p>
             ) : components.length === 0 ? (
@@ -471,14 +506,18 @@ function TemplateDialog({
               </p>
             ) : (
               <>
-                <div className="grid grid-cols-[1fr_11rem_9rem_2rem] items-end gap-2">
+                <div className="hidden grid-cols-[minmax(0,1fr)_10rem_9rem_2.25rem] items-end gap-2 sm:grid">
                   <p className="text-xs text-muted-foreground">Component</p>
                   <p className="text-xs text-muted-foreground">Kind</p>
                   <p className="text-xs text-muted-foreground">Value</p>
                   <span />
                 </div>
                 {form.lines.map((line, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_11rem_9rem_2rem] items-start gap-2">
+                  <div
+                    key={i}
+                    className="space-y-1.5 rounded-lg border bg-card p-3 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                  >
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_9rem_2.25rem] sm:items-start">
                     <Select
                       value={line.componentId}
                       onValueChange={(v) => {
@@ -518,8 +557,9 @@ function TemplateDialog({
                       <Input
                         value={line.formula}
                         onChange={(e) => updateLine(i, { formula: e.target.value })}
-                        placeholder="e.g. BASIC * 0.5"
+                        placeholder="e.g. BASIC * 0.5 + HRA"
                         aria-label={`Line ${i + 1} formula`}
+                        aria-invalid={formulaErrors[i] ? true : undefined}
                       />
                     ) : (
                       <Input
@@ -544,12 +584,18 @@ function TemplateDialog({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-9 w-9 text-muted-foreground"
+                      className="h-9 w-9 text-muted-foreground max-sm:justify-self-end"
                       aria-label={`Remove line ${i + 1}`}
                       onClick={() => removeLine(i)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
+                    </div>
+                    {formulaErrors[i] && form.lines[i]?.formula.trim() ? (
+                      <p role="alert" className="text-xs font-medium text-destructive">
+                        {formulaErrors[i]}
+                      </p>
+                    ) : null}
                   </div>
                 ))}
                 {balanceOfCtcCount > 1 && (

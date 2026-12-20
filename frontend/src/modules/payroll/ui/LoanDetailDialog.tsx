@@ -80,11 +80,11 @@ export function LoanDetailDialog({
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 text-left">Period</th>
-                    <th className="px-3 py-2 text-right">Principal</th>
-                    <th className="px-3 py-2 text-right">Interest</th>
-                    <th className="px-3 py-2 text-right">EMI</th>
-                    <th className="px-3 py-2 text-left">Status</th>
+                    <th scope="col" className="px-3 py-2 text-left">Period</th>
+                    <th scope="col" className="px-3 py-2 text-right">Principal</th>
+                    <th scope="col" className="px-3 py-2 text-right">Interest</th>
+                    <th scope="col" className="px-3 py-2 text-right">EMI</th>
+                    <th scope="col" className="px-3 py-2 text-left">Status</th>
                   </tr>
                 </thead>
                 <tbody>

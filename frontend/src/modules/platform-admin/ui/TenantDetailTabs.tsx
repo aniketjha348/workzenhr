@@ -96,7 +96,7 @@ export function TenantDetailTabs({
       </div>
 
       <Tabs defaultValue="overview">
-        <TabsList>
+        <TabsList aria-label="Tenant detail sections">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
