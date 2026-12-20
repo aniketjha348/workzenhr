@@ -158,7 +158,7 @@ export default function TenantApp() {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-slate-900 text-slate-100 transition-[width] duration-200 lg:flex",
           collapsed ? "w-16" : "w-[232px]"
         )}
       >
@@ -244,7 +244,7 @@ export default function TenantApp() {
             </span>
           </footer>
         </div>
-        <SheetContent side="left" className="w-[280px] border-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
+        <SheetContent side="left" className="w-[280px] border-border bg-slate-900 p-0 text-slate-100 sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Workspace navigation menu</SheetDescription>
           <SidebarContent nav={nav} collapsed={false} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
@@ -448,7 +448,7 @@ function SidebarContent({
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold leading-tight">{tenant?.name ?? "Workspace"}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-muted-foreground">
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-slate-400">
               <span
                 className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
                 aria-hidden="true"
@@ -483,7 +483,7 @@ function SidebarContent({
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
-                <p className="px-2.5 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+                <p className="px-2.5 pb-1.5 text-2xs font-bold uppercase tracking-wider text-slate-400">
                   {group.group}
                 </p>
               ) : groupIndex > 0 ? (
@@ -503,8 +503,8 @@ function SidebarContent({
                       className={cn(
                         "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                         active
-                          ? "bg-sidebar-primary/10 font-semibold text-foreground shadow-2xs"
-                          : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                          ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                          : "text-slate-300 hover:bg-slate-800 hover:text-white",
                         collapsed && "justify-center px-0"
                       )}
                     >
@@ -514,7 +514,7 @@ function SidebarContent({
                           aria-hidden="true"
                         />
                       )}
-                      <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active && "text-sidebar-primary")} />
+                      <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active ? "text-primary-foreground" : "text-slate-400")} />
                       {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                     </Link>
                   );
