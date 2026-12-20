@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, CircleAlert, Search, X } from "lucide-react";
 import {
   getCoreRowModel,
   getFilteredRowModel,
@@ -288,7 +288,7 @@ function MobileRowInner<T>({
       )}
       {detailsColumns.length > 0 && (
         <details className="group mt-2" onClick={(e) => e.stopPropagation()}>
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground outline-none marker:content-none focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+          <summary className="-mx-1 inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-xs font-medium text-muted-foreground outline-none transition-colors marker:content-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
             Details
           </summary>
@@ -505,19 +505,39 @@ function DataTableInner<T>({
     <div className="space-y-3" aria-busy={loading || undefined}>
       {(filteringEnabled || exportSlot) && (
         <div className="flex flex-wrap items-center gap-2">
-          {filteringEnabled &&
-            columns
-              .filter((c) => c.filterable)
-              .map((col) => (
-                <Input
-                  key={col.key}
-                  placeholder={`Filter ${headerText(col)}…`}
-                  aria-label={`Filter by ${headerText(col)}`}
-                  value={filterValueFor(col.key)}
-                  onChange={(e) => table.getColumn(col.key)?.setFilterValue(e.target.value)}
-                  className="h-9 w-44 max-w-full"
-                />
-              ))}
+          {filteringEnabled && (
+            <>
+              {columns
+                .filter((c) => c.filterable)
+                .map((col) => (
+                  <div key={col.key} className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      placeholder={`Filter ${headerText(col)}…`}
+                      aria-label={`Filter by ${headerText(col)}`}
+                      value={filterValueFor(col.key)}
+                      onChange={(e) => table.getColumn(col.key)?.setFilterValue(e.target.value)}
+                      className="h-9 w-48 max-w-full pl-8"
+                    />
+                  </div>
+                ))}
+              {hasActiveFilter && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setColumnFilters([])}
+                  className="h-9 px-2.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Clear all filters
+                </Button>
+              )}
+            </>
+          )}
           {exportSlot && <div className="ml-auto flex items-center gap-2">{exportSlot}</div>}
         </div>
       )}
@@ -597,7 +617,9 @@ function DataTableInner<T>({
                 <TableRow>
                   <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="p-0">
                     <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-                      <CircleAlert className="h-8 w-8 text-destructive" />
+                      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-danger-subtle">
+                        <CircleAlert className="h-5 w-5 text-danger" aria-hidden="true" />
+                      </span>
                       <div>
                         <p className="text-sm font-medium">{resolvedErrorTitle}</p>
                         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{resolvedErrorDescription}</p>
@@ -648,7 +670,9 @@ function DataTableInner<T>({
             </div>
           ) : error ? (
             <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-              <CircleAlert className="h-8 w-8 text-destructive" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-danger-subtle">
+                <CircleAlert className="h-5 w-5 text-danger" aria-hidden="true" />
+              </span>
               <div>
                 <p className="text-sm font-medium">{resolvedErrorTitle}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{resolvedErrorDescription}</p>

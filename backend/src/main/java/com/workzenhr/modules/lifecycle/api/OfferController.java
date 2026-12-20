@@ -74,7 +74,7 @@ public class OfferController {
 
     @PostMapping("/{id}/withdraw")
     public ApiResponse<OfferResponseDto> withdrawOffer(@PathVariable String id,
-                                                         @RequestBody(required = false) OfferWithdrawRequestDto body) {
+                                                         @Valid @RequestBody(required = false) OfferWithdrawRequestDto body) {
         return ApiResponse.ok(offerService.withdrawOffer(ctx(), id, body));
     }
 

@@ -232,7 +232,7 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
           <table className="w-full min-w-max border-collapse text-sm">
             <thead>
               <tr className="border-b bg-muted/40 text-left">
-                <th className="sticky left-0 z-10 min-w-56 bg-muted/40 px-3 py-2">
+                <th scope="col" className="sticky left-0 z-10 min-w-56 bg-muted/40 px-3 py-2">
                   <label className="flex items-center gap-2 text-xs font-medium">
                     <Checkbox
                       checked={allSelected}
@@ -245,7 +245,7 @@ export function ShiftRosterBoard({ shifts }: { shifts: ShiftRow[] }) {
                   </label>
                 </th>
                 {days.map((day) => (
-                  <th key={day.date} className="min-w-24 px-2 py-2 text-center text-xs font-medium">
+                  <th key={day.date} scope="col" className="min-w-24 px-2 py-2 text-center text-xs font-medium">
                     <div className="flex flex-col items-center">
                       <span>{WEEKDAY_SHORT[new Date(`${day.date}T00:00:00`).getDay()]}</span>
                       <span className={cn("tabular-nums", day.date === data?.today && "rounded-full bg-primary px-1.5 text-primary-foreground")}>

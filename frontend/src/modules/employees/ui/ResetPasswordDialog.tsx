@@ -51,6 +51,7 @@ function ResetPasswordForm({ employee, onClose }: { employee: { id: string; name
           <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 px-3 py-2.5">
             <code className="text-sm font-semibold tracking-wide">{tempPassword}</code>
             <button
+              type="button"
               onClick={() => {
                 void navigator.clipboard?.writeText(tempPassword);
                 toast.success("Password copied to clipboard");

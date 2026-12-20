@@ -39,7 +39,7 @@ export function PageHeader({
           <button
             type="button"
             onClick={() => navigate(backTo)}
-            className="-mb-1 inline-flex min-h-6 w-fit items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="-mb-1 -ml-1.5 inline-flex min-h-6 w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back
           </button>
@@ -47,10 +47,10 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <h1 className="text-title font-semibold break-words">{title}</h1>
-          {description && <p className="max-w-3xl text-sm leading-5 text-muted-foreground">{description}</p>}
+          <h1 className="text-title text-balance font-semibold tracking-tight break-words">{title}</h1>
+          {description && <p className="max-w-3xl text-pretty text-sm leading-6 text-muted-foreground">{description}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
       </div>
     </header>
   );

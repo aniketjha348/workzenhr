@@ -170,11 +170,11 @@ export function RulesTab() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <StatutoryCard title="Professional tax" enabled={current.config.professionalTax.enabled}>
-                  <table className="w-full text-sm">
+                  <table aria-label="Professional tax slabs" className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                        <th className="pb-1.5 font-medium">Monthly gross up to</th>
-                        <th className="pb-1.5 text-right font-medium">Amount</th>
+                        <th scope="col" className="pb-1.5 font-medium">Monthly gross up to</th>
+                        <th scope="col" className="pb-1.5 text-right font-medium">Amount</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -198,11 +198,11 @@ export function RulesTab() {
                     label="Rebate (old regime)"
                     value={`≤ ${inr(current.config.tds.oldRebateLimitAnnual ?? 0)} · max ${inr(current.config.tds.oldRebateMaxAmount ?? 0)}`}
                   />
-                  <table className="mt-2 w-full text-sm">
+                  <table aria-label="TDS slabs" className="mt-2 w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                        <th className="pb-1.5 font-medium">Annual income up to</th>
-                        <th className="pb-1.5 text-right font-medium">Rate</th>
+                        <th scope="col" className="pb-1.5 font-medium">Annual income up to</th>
+                        <th scope="col" className="pb-1.5 text-right font-medium">Rate</th>
                       </tr>
                     </thead>
                     <tbody>

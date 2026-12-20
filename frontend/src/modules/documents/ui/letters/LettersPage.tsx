@@ -55,7 +55,7 @@ export default function LettersPage() {
         }
       />
       <Tabs value={tab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList className="h-auto flex-wrap">
+        <TabsList aria-label="Letters views" className="h-auto flex-wrap">
           {canRequest && <TabsTrigger value="mine">My requests</TabsTrigger>}
           {canManage && <TabsTrigger value="all">All requests</TabsTrigger>}
           {canManage && <TabsTrigger value="templates">Templates</TabsTrigger>}

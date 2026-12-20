@@ -217,7 +217,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
       </Card>
 
       <Tabs value={detailTab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList className="max-w-full justify-start overflow-x-auto">
+        <TabsList aria-label="Employee sections" className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="job">Job &amp; salary</TabsTrigger>
           {canView360Attendance && <TabsTrigger value="attendance">Attendance</TabsTrigger>}

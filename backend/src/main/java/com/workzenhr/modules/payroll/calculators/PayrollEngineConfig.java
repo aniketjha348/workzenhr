@@ -1,5 +1,7 @@
 package com.workzenhr.modules.payroll.calculators;
 
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -113,7 +115,43 @@ public final class PayrollEngineConfig {
 
     /** TS {@code normalizeRuleConfig(config)} (no financial year). */
     public static PayrollRuleConfig normalizeRuleConfig(PayrollRuleConfig config) {
-        return normalizeRuleConfig(config, (String) null);
+        return normalizeRuleConfigInternal(config, (String) null);
+    }
+
+    /**
+     * Explicit financial year. A non-null, non-blank FY that has NO shipped
+     * preset (for example FY 2027-28 before the Finance Act lands) is a
+     * programming/config error and throws: silently computing a future FY's
+     * payroll on the current FY's rates is exactly the failure mode this
+     * guard exists to prevent. A null FY keeps the documented "no FY"
+     * behaviour (shipped defaults).
+     */
+    public static PayrollRuleConfig normalizeRuleConfig(PayrollRuleConfig config, String financialYear) {
+        requireKnownFinancialYear(financialYear);
+        return normalizeRuleConfigInternal(config, financialYear);
+    }
+
+    /**
+     * Guards against the silent-fallback failure mode: an explicit financial
+     * year with no shipped statutory preset. Computing a payroll run for an
+     * un-preset FY on the CURRENT FY's rates would mis-state PF/ESI/TDS with
+     * nothing on the payslip to show it, so callers must fail loudly instead.
+     * Null/blank is the documented "no FY given" case and stays allowed.
+     *
+     * @throws BusinessException (400 {@code VALIDATION_FAILED}) when
+     *         {@code financialYear} is neither null nor blank and has no preset
+     *         in {@link StatutoryPresetsFy#FY_STATUTORY_PRESETS}
+     */
+    public static void requireKnownFinancialYear(String financialYear) {
+        if (financialYear == null || financialYear.isBlank()) {
+            return;
+        }
+        if (StatutoryPresetsFy.presetForFinancialYear(financialYear).isEmpty()) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
+                    "no statutory preset for financial year '" + financialYear
+                    + "': refusing to compute on another FY's rates. Add the FY to StatutoryPresetsFy"
+                    + " (source-cited) or pass a null FY to use the shipped defaults explicitly.");
+        }
     }
 
     /**
@@ -122,6 +160,11 @@ public final class PayrollEngineConfig {
      * preset exists for the FY, pf/esi/tds defaults come from that preset
      * (stored tenant values always win). Slabs are sorted ascending by cap on
      * copies — the input config is never mutated.
+     *
+     * <p><b>Unknown FY:</b> a non-null, non-blank FY with no shipped preset
+     * throws {@link BusinessException} (400 {@code VALIDATION_FAILED}; see the
+     * public overload above).
+     * A null FY falls back to {@link #DEFAULT_PAYROLL_RULE_CONFIG}.</p>
      *
      * <p><b>FY-only ceiling semantics:</b> a financial-year string cannot
      * distinguish the pre-revision months of FY 2026-27 (Apr–Sep 2026) from the
@@ -133,7 +176,7 @@ public final class PayrollEngineConfig {
      * resolves the ceiling by pay-period start. The wages-50% default is
      * FY-based (ON from FY 2026-27, OFF for FY 2025-26 and earlier) in both.</p>
      */
-    public static PayrollRuleConfig normalizeRuleConfig(PayrollRuleConfig config, String financialYear) {
+    private static PayrollRuleConfig normalizeRuleConfigInternal(PayrollRuleConfig config, String financialYear) {
         PayrollRuleConfig cfg = config == null ? PayrollRuleConfig.empty() : config;
         // Per-FY defaults (TS `d`).
         PayrollRuleConfig d;

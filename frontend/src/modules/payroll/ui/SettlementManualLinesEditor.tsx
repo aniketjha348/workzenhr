@@ -301,11 +301,11 @@ export function SettlementManualLinesEditor({
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-muted-foreground">
-                <th className="px-2.5 py-1.5 font-medium">Employee</th>
+                <th scope="col" className="px-2.5 py-1.5 font-medium">Employee</th>
                 {AMOUNT_FIELDS.map((f) => (
-                  <th key={f.key} className="px-2.5 py-1.5 text-right font-medium">{f.label}</th>
+                  <th key={f.key} scope="col" className="px-2.5 py-1.5 text-right font-medium">{f.label}</th>
                 ))}
-                <th className="px-2.5 py-1.5" aria-label="Remove" />
+                <th scope="col" className="px-2.5 py-1.5" aria-label="Remove" />
               </tr>
             </thead>
             <tbody>

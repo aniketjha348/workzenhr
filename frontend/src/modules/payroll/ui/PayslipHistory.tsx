@@ -161,6 +161,7 @@ const PayslipRowAction = memo(function PayslipRowAction({
 }) {
   return (
     <button
+      type="button"
       onClick={(e) => {
         e.stopPropagation();
         onOpen(payslip);

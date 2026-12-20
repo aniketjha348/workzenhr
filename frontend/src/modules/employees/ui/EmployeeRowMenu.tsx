@@ -51,6 +51,7 @@ export function RowMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
+          type="button"
           className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label={`Actions for ${employee.name ?? employee.employeeCode}`}
           onClick={(e) => e.stopPropagation()}

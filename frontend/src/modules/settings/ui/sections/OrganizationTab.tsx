@@ -12,7 +12,9 @@ import { DEFAULT_BRAND_COLORS } from "@/shared/constants/app-constants";
 import { usePermissions, useSessionStore, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { MutButton } from "@/components/shared/MutButton";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/shared/utils/cn";
 import { Skeleton as UiSkeleton } from "@/components/ui/skeleton";
 import { StatutoryProfileSection } from "../StatutoryProfileSection";
 import type { TenantSettingsDTO } from "../../types";
@@ -116,6 +118,25 @@ export function OrganizationTab() {
       !sameWeekdaySet(weeklyOffDays, org.weeklyOffDays ?? [0]));
   const colorValid = /^#[0-9a-fA-F]{6}$/.test(effectiveColor);
 
+  const discardChanges = () => {
+    if (!org) return;
+    setForm({
+      name: org.name,
+      industry: org.industry ?? "",
+      companySize: org.companySize ?? "",
+      about: org.about ?? "",
+      logoText: org.logoText ?? "",
+      brandColor: org.brandColor,
+      timezone: org.timezone ?? "Asia/Kolkata",
+      leaveYearType: org.leaveYearType ?? "CALENDAR",
+      leaveYearStartMonth: org.leaveYearStartMonth ?? 1,
+      allowCrossYearLeave: org.allowCrossYearLeave ?? true,
+      taxDeclarationLockDayMonth: org.taxDeclarationLockDayMonth ?? "",
+    });
+    setCustomColor(DEFAULT_BRAND_COLORS.includes(org.brandColor as (typeof DEFAULT_BRAND_COLORS)[number]) ? "" : org.brandColor);
+    setWeeklyOffDays(org.weeklyOffDays ?? [0]);
+  };
+
   if (settingsQ.error) return <InlineErrorMessage message={settingsQ.error.message} error={settingsQ.error} onRetry={() => void settingsQ.refetch()} />;
   if (settingsQ.isLoading || !org) {
     return (
@@ -154,7 +175,24 @@ export function OrganizationTab() {
             />
           )}
 
-          <div className="flex justify-end border-t pt-4">
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-end gap-2 border-t pt-4",
+              dirty &&
+                "sticky bottom-3 z-10 rounded-lg border bg-card/95 px-3.5 py-3 shadow-pop backdrop-blur supports-[backdrop-filter]:bg-card/90",
+            )}
+          >
+            {dirty && (
+              <>
+                <p role="status" className="mr-auto flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+                  You have unsaved changes.
+                </p>
+                <Button type="button" variant="ghost" size="sm" onClick={discardChanges}>
+                  Discard
+                </Button>
+              </>
+            )}
             <MutButton loading={mutation.isPending} disabled={!dirty || !colorValid || form.name.trim().length < 2} onClick={() => mutation.mutate()}>
               Save changes
             </MutButton>

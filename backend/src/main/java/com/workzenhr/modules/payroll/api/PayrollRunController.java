@@ -16,6 +16,7 @@ import com.workzenhr.modules.payroll.application.PayrollRunVarianceResponse;
 import com.workzenhr.modules.payroll.application.RecordPaymentRequest;
 import com.workzenhr.modules.payroll.application.ReversePayrollRunRequest;
 import com.workzenhr.modules.payroll.application.RecordPaymentResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -63,7 +64,7 @@ public class PayrollRunController {
     }
 
     @PostMapping
-    public ApiResponse<PayrollRunResponse> createPayrollRun(@RequestBody PayrollRunCreateRequest request) {
+    public ApiResponse<PayrollRunResponse> createPayrollRun(@Valid @RequestBody PayrollRunCreateRequest request) {
         CurrentUser actor = currentUserProvider.requireTenantUser(PROCESS);
         return ApiResponse.ok(payrollRunService.createPayrollRun(actor.tenantId(), actor.email(), request));
     }
@@ -86,7 +87,7 @@ public class PayrollRunController {
     @PostMapping("/{id}/approve")
     public ApiResponse<PayrollRunResponse> approvePayrollRun(
             @PathVariable String id,
-            @RequestBody(required = false) PayrollApproveRequest body) {
+            @Valid @RequestBody(required = false) PayrollApproveRequest body) {
         CurrentUser actor = currentUserProvider.requireTenantUser(APPROVE);
         // Wave R1 maker-checker: session role is threaded so only OWNER is
         // exempt from the preparer-cannot-approve-own-run block. Negative-net

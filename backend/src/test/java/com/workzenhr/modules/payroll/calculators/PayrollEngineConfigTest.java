@@ -3,7 +3,12 @@ package com.workzenhr.modules.payroll.calculators;
 import static com.workzenhr.modules.payroll.calculators.CalculatorAssertions.assertMoney;
 import static com.workzenhr.modules.payroll.calculators.CalculatorAssertions.bd;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -87,12 +92,39 @@ class PayrollEngineConfigTest {
     }
 
     @Test
-    void unknownFinancialYearFallsBackToShippedDefaults() {
-        // Derivation: presetForFinancialYear returns undefined for unknown FYs,
-        // so normalize uses DEFAULT_PAYROLL_RULE_CONFIG (first slab cap ₹4L).
-        PayrollRuleConfig n = PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "1999-00");
-        assertMoney(400000, n.tds().slabs().get(0).upToAnnualIncome());
-        assertMoney(1200000, n.tds().rebateLimitAnnual());
+    void unknownFinancialYearThrowsInsteadOfSilentlyFallingBack() {
+        // An explicit FY with no shipped preset must fail loudly: computing it
+        // on the current FY's rates would mis-state PF/ESI/TDS silently.
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "1999-00"));
+        assertTrue(ex.getMessage().contains("1999-00"));
+        assertTrue(ex.getMessage().contains("StatutoryPresetsFy"));
+        // A client-facing 400 with a stable code, not an unhandled 500.
+        assertEquals(400, ex.status());
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        // A future FY (the real-world case: FY 2027-28 before the Finance Act)
+        // is refused the same way, including through the period-aware overload.
+        assertThrows(BusinessException.class,
+                () -> PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "2027-28"));
+        BusinessException viaDate = assertThrows(BusinessException.class,
+                () -> PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(),
+                        LocalDate.of(2027, 4, 1)));
+        assertEquals(400, viaDate.status());
+        assertTrue(viaDate.getMessage().contains("2027-28"));
+        // Null/blank FY is the documented "no FY" case and still uses shipped defaults.
+        assertMoney(400000, PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), (String) null)
+                .tds().slabs().get(0).upToAnnualIncome());
+        assertMoney(400000, PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "  ")
+                .tds().slabs().get(0).upToAnnualIncome());
+    }
+
+    @Test
+    void knownFinancialYearsStillResolveFromPresets() {
+        // The guard must not disturb the presets that do ship.
+        assertMoney(15000, PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "2024-25")
+                .pf().wageCeilingMonthly());
+        assertMoney(25000, PayrollEngineConfig.normalizeRuleConfig(PayrollRuleConfig.empty(), "2026-27")
+                .pf().wageCeilingMonthly());
     }
 
     @Test

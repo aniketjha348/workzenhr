@@ -117,7 +117,7 @@ function DocumentsModule() {
       />
 
       <Tabs value={view === "vault" ? "vault" : "library"} onValueChange={(v) => setView(v)}>
-        <TabsList className="h-auto flex-wrap">
+        <TabsList aria-label="Documents views" className="h-auto flex-wrap">
           <TabsTrigger value="library">Library</TabsTrigger>
           <TabsTrigger value="vault">My documents</TabsTrigger>
         </TabsList>

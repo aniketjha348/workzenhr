@@ -187,11 +187,11 @@ export function TaxCertificatesTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">Employee</th>
-                <th className="px-3 py-2 font-medium">Certificate</th>
-                <th className="px-3 py-2 font-medium">Authentication</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium">Actions</th>
+                <th scope="col" className="px-3 py-2 font-medium">Employee</th>
+                <th scope="col" className="px-3 py-2 font-medium">Certificate</th>
+                <th scope="col" className="px-3 py-2 font-medium">Authentication</th>
+                <th scope="col" className="px-3 py-2 font-medium">Status</th>
+                <th scope="col" className="px-3 py-2 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>

@@ -9,7 +9,7 @@ import { Printer } from "lucide-react";
 import { fmtDate } from "@/shared/utils/format";
 import type { LetterRequestDTO } from "@/modules/documents/types";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -110,12 +110,12 @@ export function LetterModal({
               </span>
             </DialogTitle>
           </DialogHeader>
-          <div className="no-print text-xs text-muted-foreground">
+          <DialogDescription className="no-print text-xs text-muted-foreground">
             {request.serialNumber ? `${request.serialNumber} · ` : ""}
             {request.employeeName} ({request.employeeCode}) · Issued {fmtDate(request.issuedAt)}
             {request.signatureStatus ? ` · Signature ${signatureStatusLabel(request.signatureStatus)}` : ""}
             {request.signatureEnvelopeId ? ` (${request.signatureEnvelopeId})` : ""}
-          </div>
+          </DialogDescription>
           <LetterDocument request={request} tenantName={tenantName} />
         </DialogContent>
       </Dialog>

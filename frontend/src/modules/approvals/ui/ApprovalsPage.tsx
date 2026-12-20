@@ -89,7 +89,7 @@ export default function ApprovalsPage() {
       )}
 
       <Tabs value={activeTab} onValueChange={setTabParam}>
-        <TabsList>
+        <TabsList aria-label="Approvals views">
           <TabsTrigger value="inbox">My approvals</TabsTrigger>
           <TabsTrigger value="delegation">Delegation</TabsTrigger>
           {canManage && <TabsTrigger value="workflows">Workflows</TabsTrigger>}

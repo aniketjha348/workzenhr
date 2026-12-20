@@ -50,6 +50,7 @@ const DOCUMENT_COLUMNS: Column<DocumentDTO>[] = [
     key: "actions", header: "", className: "w-10",
     render: (d) => (
       <button
+        type="button"
         title="Download"
         aria-label={`Download ${d.name}`}
         className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"

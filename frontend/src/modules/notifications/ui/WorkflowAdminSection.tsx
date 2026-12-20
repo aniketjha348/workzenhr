@@ -40,6 +40,7 @@ function IconButton({
 }) {
   return (
     <button
+      type="button"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       title={label}
       aria-label={label}

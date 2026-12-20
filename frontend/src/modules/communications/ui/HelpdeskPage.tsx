@@ -93,7 +93,7 @@ export default function HelpdeskPage() {
         }
       />
       <Tabs value={scope} onValueChange={(v) => setScopeParam(v)}>
-        <TabsList className="h-auto flex-wrap">
+        <TabsList aria-label="Helpdesk views" className="h-auto flex-wrap">
           {canRequest && <TabsTrigger value="mine">My tickets</TabsTrigger>}
           {canManage && <TabsTrigger value="all">All tickets</TabsTrigger>}
         </TabsList>

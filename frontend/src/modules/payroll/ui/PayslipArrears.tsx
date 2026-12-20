@@ -113,13 +113,13 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
         <div className="mt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Component changes by past period</p>
           <div className="overflow-x-auto rounded-lg border border-border/80">
-            <table className="w-full text-sm">
+            <table aria-label="Arrears component changes by past period" className="w-full text-sm">
               <thead className="border-b bg-surface-sunken text-2xs uppercase tracking-wider text-muted-foreground">
                 <tr className="text-left">
-                  <th className="px-3 py-2 font-semibold">Period</th>
-                  <th className="px-3 py-2 font-semibold">Component</th>
-                  <th className="px-3 py-2 font-semibold">Finalized → Revised</th>
-                  <th className="px-3 py-2 text-right font-semibold">Arrears delta</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Period</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Component</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Finalized → Revised</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">Arrears delta</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70">

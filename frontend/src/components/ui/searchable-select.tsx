@@ -198,7 +198,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             tabIndex={disabled ? -1 : 0}
             className={cn(
               "min-h-9 w-full px-3 py-1.5 flex flex-wrap gap-1.5 items-center",
-              "bg-card dark:bg-input/30 border border-input rounded-md cursor-pointer shadow-xs transition-[border-color,box-shadow] outline-none",
+              "bg-card hover:border-muted-foreground/45 disabled:hover:border-input dark:bg-input/30 border border-input rounded-md cursor-pointer shadow-xs transition-[border-color,box-shadow] outline-none",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring",
               isOpen && "ring-[3px] ring-ring/50 border-ring",
               disabled && "opacity-50 cursor-not-allowed bg-muted",
