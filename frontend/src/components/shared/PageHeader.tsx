@@ -31,7 +31,7 @@ export function PageHeader({
 }) {
   const hasTrail = Array.isArray(breadcrumbs) && breadcrumbs.length > 0;
   return (
-    <header className={cn("flex flex-col gap-4 border-b border-border pb-5", className)}>
+    <header className={cn("flex flex-col gap-5 border-b border-border pb-6", className)}>
       {hasTrail ? (
         <Breadcrumbs items={breadcrumbs} />
       ) : (
@@ -47,7 +47,7 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <h1 className="text-title text-balance font-semibold tracking-tight break-words">{title}</h1>
+          <h1 className="text-title text-balance font-bold tracking-tight break-words">{title}</h1>
           {description && <p className="max-w-3xl text-pretty text-sm leading-6 text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
