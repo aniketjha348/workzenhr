@@ -437,21 +437,21 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Masthead: concise greeting + freshness status & refresh trigger. */}
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border bg-card px-5 py-4 shadow-xs">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border-0 bg-gradient-to-r from-primary to-primary/80 px-5 py-5 text-primary-foreground shadow-card">
         <div className="min-w-0">
-          <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-primary-foreground/80">
             {greetingForHour(now.getHours())} · {todayLabel}
           </p>
-          <h1 className="mt-1.5 text-title font-semibold leading-7 tracking-tight">
+          <h1 className="mt-1.5 text-title font-semibold leading-7 tracking-tight text-primary-foreground">
             Hello, {firstName}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-primary-foreground/80">
             Here&apos;s what&apos;s happening at {session?.tenant.name ?? "your workspace"} today.
           </p>
         </div>
         {!loading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-2xs font-medium tabular-nums text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-2xs font-medium tabular-nums text-primary-foreground/90">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
               Updated{" "}
               {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
@@ -464,7 +464,7 @@ export default function DashboardPage() {
               disabled={overview.isFetching}
               aria-label="Refresh dashboard data"
               title="Refresh dashboard data"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              className="h-8 w-8 border-white/20 text-primary-foreground/90 hover:bg-white/10 hover:text-primary-foreground"
             >
               <RefreshCw className={overview.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden="true" />
             </Button>
