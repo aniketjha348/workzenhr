@@ -42,13 +42,13 @@
   --card-foreground: #1e293b;
   --popover: #ffffff;
   --popover-foreground: #1e293b;
-  /* Brand: ERP blue, overridable per tenant (BrandTheme) or per user appearance */
-  --primary: var(--brand-primary, var(--app-primary, #3b82f6));
+  /* Brand: ERP blue (#2563eb gives 5.17:1 AA contrast with white text), overridable per tenant or user */
+  --primary: var(--brand-primary, var(--app-primary, #2563eb));
   /* AA-safe brand text: primary darkened (light) / lightened (dark) until
      small brand-coloured text clears 4.5:1 on the page surface. Solid fills
      keep --primary; only text/icon-on-neutral uses this. */
   --primary-strong: var(--brand-primary-strong, var(--app-primary-strong, #1d4ed8));
-  --primary-foreground: var(--app-primary-foreground, #ffffff);
+  --primary-foreground: var(--brand-primary-foreground, var(--app-primary-foreground, #ffffff));
   --secondary: #f1f5f9;
   --secondary-foreground: #1e293b;
   --muted: #f1f5f9;
@@ -67,8 +67,8 @@
   --chart-5: #8b5cf6;
   --sidebar: #ffffff;
   --sidebar-foreground: #1e293b;
-  --sidebar-primary: var(--brand-primary, var(--app-primary, #3b82f6));
-  --sidebar-primary-foreground: var(--app-primary-foreground, #ffffff);
+  --sidebar-primary: var(--brand-primary, var(--app-primary, #2563eb));
+  --sidebar-primary-foreground: var(--brand-primary-foreground, var(--app-primary-foreground, #ffffff));
   --sidebar-accent: #f1f5f9;
   --sidebar-accent-foreground: #1e293b;
   --sidebar-border: #e2e8f0;
@@ -119,7 +119,7 @@
   --popover-foreground: #f1f5f9;
   --primary: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
   --primary-strong: var(--brand-primary-dark-strong, var(--app-primary-dark-strong, #93c5fd));
-  --primary-foreground: var(--app-primary-dark-foreground, #0b1220);
+  --primary-foreground: var(--brand-primary-dark-foreground, var(--app-primary-dark-foreground, #0b1220));
   --secondary: #334155;
   --secondary-foreground: #f1f5f9;
   --muted: #334155;
@@ -138,7 +138,7 @@
   --sidebar: #1e293b;
   --sidebar-foreground: #f1f5f9;
   --sidebar-primary: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
-  --sidebar-primary-foreground: var(--app-primary-dark-foreground, #0b1220);
+  --sidebar-primary-foreground: var(--brand-primary-dark-foreground, var(--app-primary-dark-foreground, #0b1220));
   --sidebar-accent: #334155;
   --sidebar-accent-foreground: #f1f5f9;
   --sidebar-border: #334155;

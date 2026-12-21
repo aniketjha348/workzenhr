@@ -146,6 +146,16 @@ export function computeCSSVariables(theme: TenantThemeInput): Record<string, str
   // Text-safe brand variant: derived at 5.2:1 (not the 4.5 fill minimum) so
   // small brand text also clears AA on the 8-10% brand tints used by chips.
   if (theme.primary) {
+    const derivedPrimary = deriveHexColors(theme.primary);
+    const pickFg = (bg: string) => {
+      const white = contrastRatio(bg, "#ffffff") ?? 0;
+      const black = contrastRatio(bg, "#0b1220") ?? 0;
+      return white >= black ? "#ffffff" : "#0b1220";
+    };
+    if (derivedPrimary) {
+      vars["--brand-primary-foreground"] = pickFg(derivedPrimary.light);
+      vars["--brand-primary-dark-foreground"] = pickFg(derivedPrimary.dark);
+    }
     const lightStrong = brandOnLight(theme.primary, 5.2);
     const darkStrong = brandOnDark(theme.primary, 5.2);
     if (lightStrong) vars["--brand-primary-strong"] = lightStrong;
