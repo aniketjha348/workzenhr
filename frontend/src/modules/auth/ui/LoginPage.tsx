@@ -13,6 +13,7 @@ import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/shared/Logo";
 import { MutButton } from "@/components/shared/MutButton";
+import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -161,7 +162,10 @@ export default function LoginPage() {
     <div className="flex min-h-screen bg-background">
       {/* ---- Left: sign-in form ---- */}
       <div className="flex w-full flex-col lg:w-[480px] lg:shrink-0 lg:border-r">
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7 px-6 py-10 sm:px-8">
+        <div className="flex justify-end px-4 pt-4">
+          <ThemeSwitcher />
+        </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7 px-6 pb-10 pt-4 sm:px-8">
           <div className="space-y-3">
             <Logo />
             <div>

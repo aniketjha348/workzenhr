@@ -35,9 +35,9 @@ function SnapshotStat({
 export function DashboardActivity({ data, canViewRecruitment }: { data: OverviewDTO; canViewRecruitment: boolean }) {
   const items = data.recentActivities.slice(0, 8);
   return (
-    <div className="grid h-full gap-4 md:grid-cols-2">
+    <div className="grid h-full gap-6 md:grid-cols-2">
       <FadeIn className="h-full">
-        <Card className="h-full gap-0 rounded-lg p-6">
+        <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 px-0 pb-4">
             <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
               <Activity className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
@@ -72,7 +72,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
       </FadeIn>
 
       <FadeIn className="h-full">
-        <Card className="h-full gap-0 rounded-lg p-6">
+        <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 px-0 pb-4">
             <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
               <Briefcase className="h-5 w-5 shrink-0 text-info" aria-hidden="true" />

@@ -33,7 +33,7 @@ export function PendingLeavesCard({
 
   return (
     <FadeIn className="h-full">
-      <Card className="h-full gap-0 rounded-lg p-6">
+      <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
         <CardHeader className="flex flex-row items-start justify-between space-y-0 px-0 pb-4">
           <div>
             <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">

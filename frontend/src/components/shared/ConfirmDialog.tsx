@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -12,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/shared/utils/cn";
 
 // ---------- ConfirmDialog ----------
 
@@ -40,12 +42,29 @@ export function ConfirmDialog({
         if (!busy) onOpenChange(next);
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className="rounded-lg border-border/60 p-6">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+          <div className="flex items-start gap-4 text-left">
+            <div
+              aria-hidden="true"
+              className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg",
+                destructive ? "bg-danger-subtle text-danger" : "bg-primary/10 text-primary-strong",
+              )}
+            >
+              <AlertCircle className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
+              <AlertDialogTitle className="text-lg font-bold tracking-tight">{title}</AlertDialogTitle>
+              {description && (
+                <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground">
+                  {description}
+                </AlertDialogDescription>
+              )}
+            </div>
+          </div>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter className="mt-4 border-t border-border/50 pt-4">
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <AlertDialogAction asChild>
             <Button

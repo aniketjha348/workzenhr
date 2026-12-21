@@ -27,7 +27,7 @@ describe("ERP theme catalogue", () => {
     expect(staticThemes).toHaveLength(11);
     expect(getLightThemes()).toHaveLength(6);
     expect(getDarkThemes()).toHaveLength(5);
-    expect(defaultLightTheme.colors.primary.toLowerCase()).toBe("#3b82f6");
+    expect(defaultLightTheme.colors.primary.toLowerCase()).toBe("#2563eb");
     expect(defaultDarkTheme.isDark).toBe(true);
     expect(oceanLightTheme.id).toBe("ocean-light");
     expect(cyberNeonTheme.id).toBe("cyber-neon");
@@ -47,14 +47,15 @@ describe("ERP theme catalogue", () => {
 describe("buildAppearanceVars", () => {
   test("maps the default light theme onto WorkZen tokens", () => {
     const vars = buildAppearanceVars(defaultLightTheme, prefs(), false);
-    expect(vars["--app-primary"]).toBe("#3B82F6");
+    expect(vars["--app-primary"]).toBe("#2563EB");
+    expect(vars["--app-primary-foreground"]).toBe("#ffffff");
     // Text-safe brand variant is the AA(5.2) derivation of the same primary.
-    expect(vars["--app-primary-strong"]).toBe("#2e65c0");
+    expect(vars["--app-primary-strong"]).toBe("#225bd8");
     expect(vars["--background"]).toBe("#F8FAFC");
     expect(vars["--card"]).toBe("#FFFFFF");
     expect(vars["--foreground"]).toBe("#1E293B");
     expect(vars["--radius"]).toBe("12px");
-    expect(vars["--app-font-sans"]).toContain("--font-outfit");
+    expect(vars["--app-font-sans"]).toContain("--font-inter");
   });
 
   test("primary-colour override wins over the theme colour", () => {

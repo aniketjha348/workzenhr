@@ -152,9 +152,9 @@ export const defaultLightTheme: Theme = theme({
   name: "Default Light",
   description: "Clean and professional light theme",
   colors: {
-    primary: "#3B82F6",
-    primaryLight: "#60A5FA",
-    primaryDark: "#2563EB",
+    primary: "#2563EB",
+    primaryLight: "#3B82F6",
+    primaryDark: "#1D4ED8",
     secondary: "#8B5CF6",
     secondaryLight: "#A78BFA",
     secondaryDark: "#7C3AED",

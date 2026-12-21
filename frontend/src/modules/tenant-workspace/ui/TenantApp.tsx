@@ -6,7 +6,7 @@
 // route segments.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, LogOut, Menu, HelpCircle, Shield } from "lucide-react";
+import { ChevronRight, LogOut, Maximize, Menu, Minimize, HelpCircle, Shield } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link, useRoute } from "@/components/layout/router.client";
 import { Container } from "@/components/layout/Container";
@@ -81,11 +81,26 @@ export default function TenantApp() {
   const logout = useSessionStore((s) => s.logout);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const queryClient = useQueryClient();
   const refreshActive = useCallback(async () => {
     await queryClient.refetchQueries({ type: "active" });
   }, [queryClient]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+    } else {
+      void document.documentElement.requestFullscreen?.();
+    }
+  }, []);
 
   const permissions = session?.permissions ?? EMPTY_PERMISSIONS;
   const features = session?.tenant.features ?? EMPTY_FEATURES;
@@ -222,6 +237,15 @@ export default function TenantApp() {
               <ThemeSwitcher className="hidden sm:flex" />
               <button
                 type="button"
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
+              >
+                {isFullscreen ? <Minimize className="h-5 w-5" aria-hidden="true" /> : <Maximize className="h-5 w-5" aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Help and keyboard shortcuts"
                 className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
@@ -249,7 +273,7 @@ export default function TenantApp() {
               {/* RouteFade re-keys per route: one shared page entrance across
                   every tenant module (reduced-motion safe). */}
               <RouteFade dep={effectivePath}>
-                <Container className="space-y-[var(--content-gap)] py-[var(--page-padding)] pb-24 lg:pb-[var(--page-padding)]">{content}</Container>
+                <Container className="space-y-6 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">{content}</Container>
               </RouteFade>
             </PullToRefresh>
           </main>
@@ -533,9 +557,9 @@ function SidebarContent({
                       onFocus={() => preloadPage(item.to)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                        "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                         active
-                          ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs"
+                          ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-lg shadow-primary/20"
                           : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         collapsed && "justify-center px-0"
                       )}

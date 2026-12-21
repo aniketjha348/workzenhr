@@ -20,7 +20,7 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
 
   return (
     <FadeIn className="h-full">
-      <Card className="h-full gap-0 rounded-lg p-6">
+      <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
         <CardHeader className="px-0 pb-4">
           <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
             <Cake className="h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
@@ -34,7 +34,7 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
               No upcoming celebrations in the next 30 days.
             </p>
           ) : (
-            <>
+            <div className={cn("grid gap-5", upcomingBirthdays.length > 0 && upcomingAnniversaries.length > 0 && "md:grid-cols-2")}>
               {upcomingBirthdays.length > 0 && (
                 <div>
                   <p className="mb-2 text-sm font-semibold text-foreground">Birthdays</p>
@@ -75,7 +75,7 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
                   </ul>
                 </div>
               )}
-            </>
+            </div>
           )}
         </CardContent>
       </Card>

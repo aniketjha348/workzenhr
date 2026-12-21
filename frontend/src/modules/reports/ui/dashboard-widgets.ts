@@ -46,7 +46,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "chart",
     type: "chart",
     title: "Workforce insights",
-    gridConfig: { w: 6, h: 7, minW: 3, minH: 3 },
+    gridConfig: { w: 12, h: 5, minW: 6, minH: 3 },
     dataSource: { kind: "none" },
     permissions: ["employees:read"],
     config: { chartType: "bar" },
@@ -57,7 +57,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "table",
     type: "table",
     title: "Pending leave approvals",
-    gridConfig: { w: 6, h: 7, minW: 3, minH: 3 },
+    gridConfig: { w: 6, h: 5, minW: 3, minH: 3 },
     dataSource: { kind: "none", pagination: "client" },
     permissions: ["leave:approve"],
     config: { pageSize: 5 },
@@ -68,7 +68,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "list",
     type: "list",
     title: "Who's out",
-    gridConfig: { w: 6, h: 6, minW: 3, minH: 3 },
+    gridConfig: { w: 6, h: 5, minW: 3, minH: 3 },
     dataSource: { kind: "none" },
     permissions: ["leave:read_all"],
     config: { pageSize: 6 },
@@ -79,7 +79,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "activity-feed",
     type: "activity-feed",
     title: "Recent activity",
-    gridConfig: { w: 6, h: 6, minW: 3, minH: 3 },
+    gridConfig: { w: 12, h: 5, minW: 6, minH: 3 },
     dataSource: { kind: "none" },
     permissions: ["employees:read"],
     config: {},
@@ -90,7 +90,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "calendar",
     type: "calendar",
     title: "Holidays & celebrations",
-    gridConfig: { w: 6, h: 6, minW: 3, minH: 3 },
+    gridConfig: { w: 12, h: 4, minW: 3, minH: 3 },
     dataSource: { kind: "none" },
     permissions: [],
     config: { view: "month" },
@@ -101,7 +101,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     id: "quick-actions",
     type: "quick-actions",
     title: "Quick actions",
-    gridConfig: { w: 12, h: 3, minW: 3, minH: 2 },
+    gridConfig: { w: 12, h: 2, minW: 3, minH: 2 },
     dataSource: { kind: "none" },
     permissions: [],
     config: {
@@ -143,13 +143,19 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = Object.fromEntrie
 /** Shelf-packed default placements for a persona's allowed widget set. */
 export function defaultDashboardWidgets(persona: RoleKey): PlacedWidget[] {
   const ids = PERSONA_WIDGETS[persona] ?? PERSONA_WIDGETS.employee;
+  const hasTable = ids.includes("table");
   return packPlacedWidgets(
-    ids.map((widgetId) => ({
-      widgetId,
-      x: 0,
-      y: 0,
-      ...(DEFAULT_SIZE[widgetId] ?? { w: 6, h: 6 }),
-    })),
+    ids.map((widgetId) => {
+      const base = DEFAULT_SIZE[widgetId] ?? { w: 6, h: 5 };
+      // Pair list + table 50/50 when both exist; give list full width when solo.
+      const size = widgetId === "list" && !hasTable ? { ...base, w: 12 } : base;
+      return {
+        widgetId,
+        x: 0,
+        y: 0,
+        ...size,
+      };
+    }),
   );
 }
 

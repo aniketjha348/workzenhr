@@ -39,7 +39,7 @@ export function FilterSelect({
         </Label>
       )}
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={triggerId} aria-labelledby={labelId} className="h-9 w-full min-w-32 bg-card">
+        <SelectTrigger id={triggerId} aria-labelledby={labelId} className="h-10 w-full min-w-32 rounded-lg bg-card">
           <SelectValue placeholder={placeholder}>
             {value && value !== "ALL" ? (options.find((o) => o.value === value)?.label ?? value) : placeholder}
           </SelectValue>
