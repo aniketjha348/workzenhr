@@ -1,11 +1,10 @@
 "use client";
 
-// Dashboard — KPI band. erp-ui-kit MetricCard-style floating tiles:
-// each metric is its own rounded card with a tinted top accent bar and a
-// hover lift when clickable (no icons in stat cards, labels never wrap,
-// grid uses CONTAINER queries so the band adapts to its slot). Two tiles
-// carry a footer: attendance gets a 14-day sparkline, absence a
-// share-of-headcount meter. No new endpoints: values come from OverviewDTO.
+// Dashboard — KPI band in the ERP school stat-card language: each metric is
+// a rounded-lg card (label, value, muted icon chip) with a hover lift when
+// clickable. Two tiles carry a footer: attendance gets a 14-day sparkline,
+// absence a share-of-headcount meter. No new endpoints: values come from
+// OverviewDTO.
 import type { ReactNode } from "react";
 import {
   Briefcase,
@@ -19,6 +18,7 @@ import {
 import { StaggerContainer, StaggerItem } from "@/components/shared/Motion";
 import { navigate } from "@/components/layout/router.client";
 import { formatNumber } from "@/shared/utils/format";
+import { cn } from "@/shared/utils/cn";
 import { MomentumSparkline } from "./MomentumSparkline";
 import type { OverviewDTO } from "./DashboardShared";
 
@@ -30,7 +30,6 @@ function Tile({
   hint,
   footer,
   onClick,
-  emphasis,
   icon: Icon,
   accent = "primary",
 }: {
@@ -39,58 +38,44 @@ function Tile({
   hint: string;
   footer?: ReactNode;
   onClick?: () => void;
-  emphasis?: boolean;
-  /** ERP MetricCard-style tinted icon chip. */
+  /** ERP school stat-card icon tint. */
   icon?: LucideIcon;
   accent?: "primary" | "success" | "danger" | "warning" | "info";
 }) {
-  const barColor: Record<NonNullable<typeof accent>, string> = {
-    primary: "bg-primary/70",
-    success: "bg-success/70",
-    danger: "bg-danger/70",
-    warning: "bg-warning/70",
-    info: "bg-info/70",
-  };
-  const tintClass: Record<NonNullable<typeof accent>, string> = {
-    primary: "bg-primary/[0.04]",
-    success: "bg-success/[0.04]",
-    danger: "bg-danger/[0.04]",
-    warning: "bg-warning/[0.04]",
-    info: "bg-info/[0.04]",
-  };
-  const chipClass: Record<NonNullable<typeof accent>, string> = {
-    primary: "bg-primary/10 text-primary-strong",
-    success: "bg-success-subtle text-success",
-    danger: "bg-danger-subtle text-danger",
-    warning: "bg-warning-subtle text-warning-foreground dark:text-warning",
-    info: "bg-info-subtle text-info",
+  const iconColor: Record<NonNullable<typeof accent>, string> = {
+    primary: "text-primary",
+    success: "text-success",
+    danger: "text-danger",
+    warning: "text-warning",
+    info: "text-info",
   };
   const formattedValue = typeof value === "number" ? formatNumber(value) : value;
   const body = (
     <span
-      className={
-        "relative flex h-full min-h-[120px] flex-col gap-1 overflow-hidden rounded-lg border bg-card p-4 text-left shadow-card " +
-        "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard) " +
-        (emphasis ? `${tintClass[accent]} ` : "") +
-        (onClick
-          ? "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-pop hover:bg-muted/40 group-hover:border-border "
-          : "")
-      }
+      className={cn(
+        "relative flex h-full min-h-[148px] flex-col rounded-lg border border-border bg-card p-6 text-left shadow-xs",
+        "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard)",
+        onClick &&
+          "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:bg-muted/30 hover:shadow-pop",
+      )}
     >
-      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${barColor[accent]}`} />
-      <span className="flex items-start justify-between gap-1.5">
-        <span title={label} className="min-w-0 flex-1 text-2xs font-semibold uppercase leading-tight tracking-[0.04em] text-muted-foreground">
-          {label}
+      <span className="flex items-center justify-between gap-3">
+        <span className="min-w-0">
+          <span title={label} className="block text-sm text-muted-foreground">
+            {label}
+          </span>
+          <span className="mt-1 block text-2xl font-bold tabular-nums tracking-tight text-foreground">
+            {formattedValue}
+          </span>
         </span>
         {Icon && (
-          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${chipClass[accent]}`}>
-            <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+          <span className="flex shrink-0 items-center justify-center rounded-lg bg-muted p-3">
+            <Icon aria-hidden="true" className={cn("h-6 w-6", iconColor[accent])} />
           </span>
         )}
       </span>
-      <span className="font-display text-2xl font-semibold leading-8 tracking-tight tabular-nums text-foreground">{formattedValue}</span>
-      <span className="mt-auto truncate text-2xs text-muted-foreground">{hint}</span>
-      <span className="mt-1 flex h-6 items-center">{footer ?? null}</span>
+      <span className="mt-2 block text-xs leading-snug text-muted-foreground">{hint}</span>
+      <span className="mt-auto flex h-6 items-center pt-2">{footer ?? null}</span>
     </span>
   );
 
@@ -98,7 +83,7 @@ function Tile({
     <button
       type="button"
       data-no-press=""
-      className="group block h-full w-full rounded-lg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group block h-full w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onClick={onClick}
     >
       {body}
@@ -129,11 +114,12 @@ export function DashboardKpis({
   const presentTrend = data.attendanceTrend.slice(-14).map((d) => d.present);
 
   return (
-    <div className="@container">
-      <StaggerContainer className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-6">
-        <StaggerItem className="h-full">
+    <StaggerContainer
+      staggerDelay={0.08}
+      className="grid h-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+    >
+      <StaggerItem className="h-full">
         <Tile
-          emphasis
           accent="success"
           icon={CalendarCheck}
           label="Present today"
@@ -146,8 +132,8 @@ export function DashboardKpis({
             </span>
           }
         />
-        </StaggerItem>
-        <StaggerItem className="h-full">
+      </StaggerItem>
+      <StaggerItem className="h-full">
         <Tile
           accent="info"
           icon={Users}
@@ -156,8 +142,8 @@ export function DashboardKpis({
           hint="active employees"
           onClick={canViewEmployees ? () => navigate("/app/employees") : undefined}
         />
-        </StaggerItem>
-        <StaggerItem className="h-full">
+      </StaggerItem>
+      <StaggerItem className="h-full">
         <Tile
           accent="warning"
           icon={CalendarDays}
@@ -172,8 +158,8 @@ export function DashboardKpis({
                 : undefined
           }
         />
-        </StaggerItem>
-        <StaggerItem className="h-full">
+      </StaggerItem>
+      <StaggerItem className="h-full">
         <Tile
           accent="danger"
           icon={UserX}
@@ -190,12 +176,15 @@ export function DashboardKpis({
               aria-label={`Absence rate: ${absenceRate}%`}
               className="block h-1.5 w-full overflow-hidden rounded-full bg-muted"
             >
-              <span className="block h-full rounded-full bg-danger/70" style={{ width: `${Math.min(absenceRate, 100)}%` }} />
+              <span
+                className="block h-full rounded-full bg-danger/70"
+                style={{ width: `${Math.min(absenceRate, 100)}%` }}
+              />
             </span>
           }
         />
-        </StaggerItem>
-        <StaggerItem className="h-full">
+      </StaggerItem>
+      <StaggerItem className="h-full">
         <Tile
           accent="primary"
           icon={ClipboardCheck}
@@ -204,8 +193,8 @@ export function DashboardKpis({
           hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
           onClick={canViewLeave ? () => navigate("/app/inbox?tab=needs-action&module=LEAVE") : undefined}
         />
-        </StaggerItem>
-        <StaggerItem className="h-full">
+      </StaggerItem>
+      <StaggerItem className="h-full">
         <Tile
           accent="info"
           icon={Briefcase}
@@ -214,8 +203,7 @@ export function DashboardKpis({
           hint={canViewRecruitment ? "active requisitions" : "requires recruitment:read"}
           onClick={canViewRecruitment ? () => navigate("/app/recruitment") : undefined}
         />
-        </StaggerItem>
-      </StaggerContainer>
-    </div>
+      </StaggerItem>
+    </StaggerContainer>
   );
 }

@@ -45,7 +45,7 @@ export function Navbar() {
       className={cn(
         "sticky top-0 z-(--layer-sticky) w-full transition-[background-color,border-color] duration-(--motion-duration-standard)",
         scrolled
-          ? "border-b bg-background/85 backdrop-blur-md"
+          ? "border-b bg-background/80 shadow-sm backdrop-blur-xl"
           : "border-b border-transparent bg-transparent"
       )}
     >

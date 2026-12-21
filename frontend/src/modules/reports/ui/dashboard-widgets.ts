@@ -39,6 +39,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     dataSource: { kind: "none" },
     permissions: ["employees:read"],
     config: { showTrend: true },
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
   {
@@ -49,6 +50,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     dataSource: { kind: "none" },
     permissions: ["employees:read"],
     config: { chartType: "bar" },
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
   {
@@ -59,6 +61,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     dataSource: { kind: "none", pagination: "client" },
     permissions: ["leave:approve"],
     config: { pageSize: 5 },
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
   {
@@ -69,6 +72,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     dataSource: { kind: "none" },
     permissions: ["leave:read_all"],
     config: { pageSize: 6 },
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
   {
@@ -79,6 +83,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     dataSource: { kind: "none" },
     permissions: ["employees:read"],
     config: {},
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
   {
@@ -89,13 +94,14 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
     dataSource: { kind: "none" },
     permissions: [],
     config: { view: "month" },
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
   {
     id: "quick-actions",
     type: "quick-actions",
     title: "Quick actions",
-    gridConfig: { w: 4, h: 4, minW: 2, minH: 2 },
+    gridConfig: { w: 12, h: 3, minW: 3, minH: 2 },
     dataSource: { kind: "none" },
     permissions: [],
     config: {
@@ -105,6 +111,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
         { id: "notifications", label: "Notifications", href: "/app/notifications" },
       ],
     },
+    chrome: "bare",
     export: { pdf: false, excel: false, csv: false },
   },
 ];

@@ -61,6 +61,8 @@ export interface WidgetPlacementProps {
   editable: boolean;
   canMove: WidgetMoveAvailability;
   onMove?: (dir: WidgetMoveDirection) => void;
+  /** "bare" drops the placement card so the widget draws its own card. */
+  chrome?: "card" | "bare";
   children: ReactNode;
 }
 
@@ -192,12 +194,14 @@ function PlacementShell({
   editable,
   canMove,
   onMove,
+  chrome = "card",
   children,
   nodeRef,
   sortableStyle,
   dragHandleProps,
   isDragging = false,
 }: ShellProps) {
+  const bare = chrome === "bare";
   const moveButton = (
     dir: WidgetMoveDirection,
     label: string,
@@ -227,7 +231,8 @@ function PlacementShell({
       aria-label={title}
       style={{ ...layout.style, ...sortableStyle }}
       className={cn(
-        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-lg border border-border bg-card text-card-foreground shadow-card",
+        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-lg",
+        !bare && "border border-border bg-card text-card-foreground shadow-card",
         layout.className,
         isDragging && "z-10 opacity-90",
       )}
@@ -272,7 +277,7 @@ function PlacementShell({
           editable && "[@media(pointer:coarse)]:pt-14",
         )}
       >
-        <EmbeddedSurfaceContext.Provider value={true}>
+        <EmbeddedSurfaceContext.Provider value={!bare}>
           {children}
         </EmbeddedSurfaceContext.Provider>
       </div>

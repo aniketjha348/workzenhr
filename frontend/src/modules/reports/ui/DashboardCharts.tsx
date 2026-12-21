@@ -2,6 +2,7 @@
 
 // Dashboard — attendance trend + department chart row, split from DashboardPage.tsx.
 import { Suspense } from "react";
+import { PieChart, TrendingUp } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { CHART, fmtDate } from "@/shared/utils/format";
@@ -25,11 +26,13 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
     ) : undefined;
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid h-full gap-4 md:grid-cols-2 lg:grid-cols-3">
       <ChartCard
         title="Attendance trend"
         subtitle="Last 14 days · present / absent / on leave"
-        className="md:col-span-2"
+        icon={TrendingUp}
+        iconClassName="text-primary"
+        className="h-full md:col-span-2"
         aria-label="Stacked area chart showing present, on leave, and absent counts over the last 14 days"
       >
         {data.attendanceTrend.length === 0 ? (
@@ -59,7 +62,9 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
       <ChartCard
         title="People by department"
         subtitle="Active employees per department"
-        className="md:col-span-2 lg:col-span-1"
+        icon={PieChart}
+        iconClassName="text-info"
+        className="h-full md:col-span-2 lg:col-span-1"
         height={deptFooter ? 200 : 260}
         footer={deptFooter}
         aria-label="Donut chart showing active employee count per department"

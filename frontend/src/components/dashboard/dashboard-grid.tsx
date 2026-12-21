@@ -224,6 +224,7 @@ export function DashboardGrid({
             editable={editable}
             canMove={canMove}
             onMove={(dir) => handleMove(placed.widgetId, dir)}
+            chrome={definition?.chrome}
           >
             {renderWidget ? (
               renderWidget({ placed, definition })

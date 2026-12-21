@@ -19,25 +19,24 @@ export function KpiSkeleton({
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
   if (variant === "strip") {
     return (
-      <div className="@container">
-        <div
-          role="status"
-          aria-label="Loading metrics"
-          aria-busy="true"
-          className={cn(
-            "grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card @lg:grid-cols-3 @3xl:grid-cols-6",
-            className,
-          )}
-        >
-          {Array.from({ length: safeCount }).map((_, i) => (
-            <div key={i} className="flex min-h-[120px] flex-col gap-1.5 bg-card p-4">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-7 w-16" />
-              <Skeleton className="mt-auto h-3 w-24" />
-              <Skeleton className="h-6 w-full" />
+      <div
+        role="status"
+        aria-label="Loading metrics"
+        aria-busy="true"
+        className={cn("grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6", className)}
+      >
+        {Array.from({ length: safeCount }).map((_, i) => (
+          <div key={i} className="flex min-h-[148px] flex-col rounded-lg border border-border bg-card p-6 shadow-xs">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-7 w-16" />
+              </div>
+              <Skeleton className="h-12 w-12 rounded-lg" />
             </div>
-          ))}
-        </div>
+            <Skeleton className="mt-auto h-3 w-24" />
+          </div>
+        ))}
       </div>
     );
   }

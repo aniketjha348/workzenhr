@@ -2,6 +2,7 @@
 
 // Dashboard — leave summary card, split from DashboardPage.tsx.
 import { Suspense } from "react";
+import { PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { navigate } from "@/components/layout/router.client";
@@ -17,11 +18,14 @@ export function LeaveSummaryCard({ requests, canViewLeave }: { requests: LeaveRe
     ? entries.map((e, i) => ({ ...e, color: CHART.series[i % CHART.series.length] }))
     : [{ name: "No pending requests", value: 1, color: CHART.muted }];
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
+    <Card className="h-full gap-0 rounded-lg p-6">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 px-0 pb-4">
         <div>
-          <CardTitle as="h3" className="text-sm font-semibold">Pending leave breakdown</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">Queued requests by type</p>
+          <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
+            <PieChart className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            Pending leave breakdown
+          </CardTitle>
+          <p className="mt-1 text-sm text-muted-foreground">Queued requests by type</p>
         </div>
         {canViewLeave && (
           <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/leave")}>
@@ -29,7 +33,7 @@ export function LeaveSummaryCard({ requests, canViewLeave }: { requests: LeaveRe
           </Button>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-0">
         <div className="flex items-center gap-4">
           <div className="relative h-28 w-28 shrink-0">
             <Suspense fallback={<ChartFallback />}>

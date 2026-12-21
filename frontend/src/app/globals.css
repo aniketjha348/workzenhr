@@ -173,6 +173,92 @@
   background: var(--muted-foreground);
 }
 
+/* ---------- Marketing gradient + motion utilities ----------
+   Ported from the ERP marketing surface onto WorkZen semantic tokens so
+   gradients follow tenant branding, appearance themes and dark mode. */
+.text-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--chart-5) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.glass {
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.bg-gradient-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-strong) 100%);
+}
+
+/* Darkened with the constant brand panel so white text clears AA in both
+   themes while the band still carries the blue -> violet brand sweep. */
+.bg-gradient-mixed {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 50%, var(--brand-panel)) 0%,
+    color-mix(in srgb, var(--chart-5) 50%, var(--brand-panel)) 100%
+  );
+}
+
+.bg-gradient-radial {
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--primary) 50%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+.bg-gradient-animated {
+  background: linear-gradient(
+    -45deg,
+    var(--primary),
+    var(--chart-5),
+    var(--info),
+    var(--primary)
+  );
+  background-size: 400% 400%;
+  animation: gradientShift 15s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: float 8s ease-in-out infinite;
+}
+
+.animate-float-fast {
+  animation: float 4s ease-in-out infinite;
+}
+
 /* Dark-mode AA contrast overrides for dynamic inline-styled leave pills. */
 .dark .leave-type-pill[data-leave-color="emerald"] {
   color: oklch(0.84 0.14 162) !important;

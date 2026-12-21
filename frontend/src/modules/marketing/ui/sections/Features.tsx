@@ -15,13 +15,27 @@ import {
 import { cn } from "@/shared/utils/cn";
 import { Reveal, SectionHeading } from "../Reveal";
 
+type FeatureTone = "primary" | "info" | "success" | "warning" | "chart" | "danger";
+
 interface Feature {
   icon: LucideIcon;
   title: string;
   description: string;
+  tone: FeatureTone;
   span?: string;
   illustration?: "employees" | "payroll" | "analytics";
 }
+
+// ERP feature cards pair each module with a tinted icon chip; tones stay on
+// semantic tokens so dark mode and tenant branding follow along.
+const TONE_STYLES: Record<FeatureTone, { chip: string; icon: string }> = {
+  primary: { chip: "bg-primary/10", icon: "text-primary-strong" },
+  info: { chip: "bg-info/10", icon: "text-info" },
+  success: { chip: "bg-success/10", icon: "text-success" },
+  warning: { chip: "bg-warning/10", icon: "text-warning-foreground dark:text-warning" },
+  chart: { chip: "bg-chart-5/10", icon: "text-chart-5" },
+  danger: { chip: "bg-danger/10", icon: "text-danger" },
+};
 
 const FEATURES: Feature[] = [
   {
@@ -29,6 +43,7 @@ const FEATURES: Feature[] = [
     title: "Employee Management",
     description:
       "One structured record per person — documents, history, reporting lines and role changes — kept audit-clean as your org grows.",
+    tone: "primary",
     span: "lg:col-span-2",
     illustration: "employees",
   },
@@ -37,18 +52,21 @@ const FEATURES: Feature[] = [
     title: "Attendance",
     description:
       "Shifts, check-ins and regularisation in a single view, with anomalies flagged before they become disputes.",
+    tone: "info",
   },
   {
     icon: CalendarDays,
     title: "Leave Management",
     description:
       "Policies, balances and approval chains that route themselves — carry-forward and encashment included.",
+    tone: "success",
   },
   {
     icon: Wallet,
     title: "Payroll",
     description:
       "Run payroll in minutes with versioned PF, ESI, PT and TDS rules, itemised payslips and a clean approval trail.",
+    tone: "chart",
     span: "lg:col-span-2",
     illustration: "payroll",
   },
@@ -57,24 +75,28 @@ const FEATURES: Feature[] = [
     title: "Recruitment",
     description:
       "A calm pipeline from requisition to offer — scorecards, interview panels and candidate email in one thread.",
+    tone: "warning",
   },
   {
     icon: Target,
     title: "Performance",
     description:
       "Review cycles, goals and continuous feedback that managers actually enjoy running.",
+    tone: "danger",
   },
   {
     icon: UserRound,
     title: "Employee Self-Service",
     description:
       "Employees request leave, download payslips and update their own details — no tickets to HR.",
+    tone: "primary",
   },
   {
     icon: BarChart3,
     title: "Analytics",
     description:
       "Headcount, attrition, attendance and payroll-cost trends in live dashboards leadership will actually open.",
+    tone: "info",
     span: "lg:col-span-3",
     illustration: "analytics",
   },
@@ -95,27 +117,35 @@ export function Features() {
           description="Eight integrated modules replace the spreadsheet sprawl — all sharing a single employee record, so you enter data once and it is correct everywhere."
         />
 
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature, i) => (
-            <Reveal
-              key={feature.title}
-              delay={Math.min(i * 0.05, 0.25)}
-              className={cn("h-full", feature.span)}
-            >
-              <article className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] transition-transform duration-200 group-hover:scale-105 dark:ring-white/[0.06]">
-                  <feature.icon className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <h3 className="mt-4 text-base font-semibold tracking-tight">{feature.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  {feature.description}
-                </p>
-                {feature.illustration === "employees" && <EmployeeIllustration />}
-                {feature.illustration === "payroll" && <PayrollIllustration />}
-                {feature.illustration === "analytics" && <AnalyticsIllustration />}
-              </article>
-            </Reveal>
-          ))}
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature, i) => {
+            const tone = TONE_STYLES[feature.tone];
+            return (
+              <Reveal
+                key={feature.title}
+                delay={Math.min(i * 0.05, 0.25)}
+                className={cn("h-full", feature.span)}
+              >
+                <article className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                  <div
+                    className={cn(
+                      "flex h-14 w-14 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110",
+                      tone.chip,
+                    )}
+                  >
+                    <feature.icon className={cn("h-7 w-7", tone.icon)} aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-5 text-lg font-semibold tracking-tight">{feature.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {feature.description}
+                  </p>
+                  {feature.illustration === "employees" && <EmployeeIllustration />}
+                  {feature.illustration === "payroll" && <PayrollIllustration />}
+                  {feature.illustration === "analytics" && <AnalyticsIllustration />}
+                </article>
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>

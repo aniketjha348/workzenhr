@@ -83,26 +83,26 @@ export function HeroPreview() {
     <motion.div
       initial={reduceMotion ? false : { opacity: 0, y: 28 }}
       animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      transition={reduceMotion ? undefined : { duration: 0.7, delay: 0.4, ease: EASE }}
-      className="relative mx-auto mt-14 w-full max-w-5xl sm:mt-16"
+      transition={reduceMotion ? undefined : { duration: 0.7, delay: 0.3, ease: EASE }}
+      className="relative w-full"
     >
-      {/* Soft depth beneath the window. */}
+      {/* Soft brand depth beneath the window. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-6 bottom-0 top-10 rounded-[2rem] bg-primary/[0.045] blur-2xl dark:bg-black/30"
+        className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-gradient-mixed opacity-20 blur-2xl"
       />
 
       <div
         role="img"
         aria-label="Preview of the WorkZen HR workspace: a dashboard with headcount, attendance, a growth chart and pending leave requests"
-        className="relative overflow-hidden rounded-xl border border-border bg-card shadow-lg shadow-primary/5 dark:shadow-black/40"
+        className="relative overflow-hidden rounded-2xl border border-border bg-card/90 shadow-2xl backdrop-blur-xl"
       >
         {/* Browser chrome */}
         <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-2.5">
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-danger/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-warning/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-success/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-danger" />
+            <span className="h-2.5 w-2.5 rounded-full bg-warning" />
+            <span className="h-2.5 w-2.5 rounded-full bg-success" />
           </div>
           <div className="mx-auto flex w-full max-w-sm items-center justify-center gap-1.5 rounded-md border bg-background px-2.5 py-1">
             <Lock className="h-3 w-3 shrink-0 text-primary-strong" />
@@ -114,7 +114,7 @@ export function HeroPreview() {
         </div>
 
         {/* App body (decorative) */}
-        <div className="pointer-events-none select-none bg-background text-left">
+        <div className="pointer-events-none select-none bg-background/90 text-left">
           <div className="flex">
             {/* Slim sidebar */}
             <aside className="hidden w-44 shrink-0 flex-col border-r bg-muted/30 md:flex">

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useEmbeddedSurface } from "@/components/shared/card-context";
 import { cn } from "@/shared/utils/cn";
@@ -10,6 +11,10 @@ import { cn } from "@/shared/utils/cn";
 export interface ChartCardProps {
   title: string;
   subtitle?: string;
+  /** Optional leading icon (ERP card heading pattern). */
+  icon?: LucideIcon;
+  /** Tint applied to the leading icon, e.g. "text-primary". */
+  iconClassName?: string;
   action?: ReactNode;
   /** Export affordance rendered beside `action` in the header (A3 slot; E3 fills it). */
   exportSlot?: ReactNode;
@@ -28,6 +33,8 @@ export interface ChartCardProps {
 export function ChartCard({
   title,
   subtitle,
+  icon: Icon,
+  iconClassName,
   action,
   exportSlot,
   footer,
@@ -48,12 +55,19 @@ export function ChartCard({
     <Card
       role="region"
       aria-label={resolvedLabel}
-      className={cn(isEmbedded && "border-0 bg-transparent shadow-none", className)}
+      className={cn(
+        "gap-0 rounded-lg p-6",
+        isEmbedded && "border-0 bg-transparent p-0 shadow-none",
+        className,
+      )}
     >
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 px-0 pb-4">
         <div className="min-w-0">
-          <Heading className="break-words text-sm font-semibold leading-tight tracking-tight">{title}</Heading>
-          {subtitle && <p className="mt-1.5 break-words text-xs text-muted-foreground">{subtitle}</p>}
+          <Heading className="flex items-center gap-2 break-words text-lg font-semibold leading-tight tracking-tight">
+            {Icon ? <Icon className={cn("h-5 w-5 shrink-0", iconClassName)} aria-hidden="true" /> : null}
+            {title}
+          </Heading>
+          {subtitle && <p className="mt-1 break-words text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {(action || exportSlot) && (
           <div className="flex shrink-0 items-center gap-2">
@@ -62,7 +76,7 @@ export function ChartCard({
           </div>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-0">
         <div style={{ height }} className="mt-1">
           {children}
         </div>

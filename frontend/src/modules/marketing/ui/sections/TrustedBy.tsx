@@ -4,7 +4,7 @@
 // wordmarks under "HR teams across India run their people ops on WorkZen" —
 // social proof for customers who do not exist. What ships is a fact instead:
 // the statutory and operational surface the product actually covers.
-import { Check } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 const CAPABILITIES = [
   "PF & ESI",
@@ -24,10 +24,13 @@ export function TrustedBy() {
         <p className="text-center text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
           What WorkZen covers today, for teams of 10 to 5,000
         </p>
-        <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+        <ul className="mt-8 flex flex-wrap items-center justify-center gap-3">
           {CAPABILITIES.map((item) => (
-            <li key={item} className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Check aria-hidden="true" className="h-4 w-4 text-primary-strong" />
+            <li
+              key={item}
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium text-foreground shadow-xs"
+            >
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-success" />
               {item}
             </li>
           ))}

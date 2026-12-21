@@ -105,7 +105,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
 
-      <footer className="border-t">
+      <footer className="border-t bg-muted/20">
         <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-6 lg:px-8">
           <div>
             <a href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight" aria-label="WorkZen HR home">
@@ -213,19 +213,23 @@ export function FaqList({ faqs }: { faqs: readonly { q: string; a: string }[] })
 
 export function CtaBand({ title, text }: { title: string; text: string }) {
   return (
-    <section className="rounded-2xl bg-primary px-6 py-10 text-center text-primary-foreground sm:px-10">
-      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
-      <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed opacity-90">{text}</p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-mixed px-6 py-12 text-center text-white sm:px-10 sm:py-16">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-10 -top-10 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+        <div className="absolute -bottom-16 -right-10 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
+      </div>
+      <h2 className="relative text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
+      <p className="relative mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/90">{text}</p>
+      <div className="relative mt-6 flex flex-wrap items-center justify-center gap-3">
         <a
           href="/signup"
-          className="inline-flex h-11 items-center rounded-md bg-background px-5 text-sm font-semibold text-foreground transition-colors hover:bg-background/90"
+          className="inline-flex h-11 items-center rounded-md bg-white px-5 text-sm font-semibold text-brand-panel transition-colors hover:bg-white/90"
         >
           Start free
         </a>
         <a
           href="/demo"
-          className="inline-flex h-11 items-center rounded-md border border-primary-foreground/40 px-5 text-sm font-semibold transition-colors hover:bg-primary-foreground/10"
+          className="inline-flex h-11 items-center rounded-md border border-white/40 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
         >
           Book a demo
         </a>

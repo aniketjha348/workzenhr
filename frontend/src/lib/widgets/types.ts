@@ -246,6 +246,13 @@ export interface WidgetDefinitionBase<TType extends WidgetType> {
   permissions: readonly string[];
   aiInsight?: WidgetAiInsightConfig;
   export?: WidgetExportCapability;
+  /**
+   * Outer frame drawn by the dashboard grid placement. "card" (default)
+   * keeps the neutral placement card; "bare" renders the widget without a
+   * frame so the widget content can draw its own card (used by the tenant
+   * dashboard's ERP-style cards and standalone KPI tiles).
+   */
+  chrome?: "card" | "bare";
 }
 
 /** A KPI widget definition. */

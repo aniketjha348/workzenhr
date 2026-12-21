@@ -32,6 +32,9 @@ const LegalPage = lazy(() => import("./LegalPage").then((m) => ({ default: m.Leg
 const Features = lazy(() =>
   import("./sections/Features").then((m) => ({ default: m.Features })),
 );
+const StatsBand = lazy(() =>
+  import("./sections/StatsBand").then((m) => ({ default: m.StatsBand })),
+);
 const DashboardPreview = lazy(() =>
   import("./sections/DashboardPreview").then((m) => ({ default: m.DashboardPreview })),
 );
@@ -144,6 +147,9 @@ function MarketingHome({ anchor }: { anchor: string | null }) {
         <Hero />
         <Suspense fallback={<SectionFallback />}>
           <Features />
+        </Suspense>
+        <Suspense fallback={<SectionFallback className="h-48" />}>
+          <StatsBand />
         </Suspense>
         <Suspense fallback={<SectionFallback />}>
           <DashboardPreview />

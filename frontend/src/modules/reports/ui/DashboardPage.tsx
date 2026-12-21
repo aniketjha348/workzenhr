@@ -15,12 +15,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, CalendarDays, LayoutGrid, RefreshCw, UserRound } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FadeIn } from "@/components/shared/Motion";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { KpiSkeleton } from "@/components/shared/KpiSkeleton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Link } from "@/components/layout/router.client";
 import {
   DashboardGrid,
   clearLayout,
@@ -39,7 +41,6 @@ import {
 } from "@/components/dashboard/dashboard-grid";
 import { SetupChecklist, type OnboardingItem } from "@/modules/lifecycle/ui/SetupChecklist";
 import { api } from "@/shared/middleware/client-api.client";
-import { QuickActionCard } from "@/components/shared/QuickActionCard";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useTenantSession, usePermissions } from "@/modules/auth/services/session-store.client";
 import type { DashboardLayout, PlacedWidget } from "@/lib/widgets/types";
@@ -76,22 +77,16 @@ function readChecklistDismissed(key: string): boolean {
   }
 }
 
-function greetingForHour(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 function CardListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <Skeleton className="h-4 w-36" />
+    <Card className="gap-0 rounded-lg p-6">
+      <CardHeader className="px-0 pb-4">
+        <Skeleton className="h-5 w-36" />
         <Skeleton className="mt-1.5 h-3 w-48" />
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 px-0">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3">
+          <div key={i} className="flex items-center gap-3 rounded-lg bg-muted p-3">
             <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <Skeleton className="h-3.5 w-3/4" />
@@ -111,16 +106,26 @@ function DashboardQuickActions() {
     { label: "Notifications", to: "/app/notifications", icon: Bell },
   ];
   return (
-    <Card className="h-full">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm">Quick actions</CardTitle>
-      </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {actions.map(({ label, to, icon }) => (
-          <QuickActionCard key={to} label={label} icon={icon} href={to} />
-        ))}
-      </CardContent>
-    </Card>
+    <FadeIn className="h-full">
+      <section className="flex h-full flex-col rounded-lg border border-border bg-card p-6 shadow-xs">
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+          <Bell className="h-5 w-5 text-warning" aria-hidden="true" />
+          Quick actions
+        </h2>
+        <div className="grid flex-1 grid-cols-1 content-start gap-3 sm:grid-cols-3 sm:gap-4">
+          {actions.map(({ label, to, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center justify-center gap-2 rounded-lg border border-border bg-muted p-4 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </div>
+      </section>
+    </FadeIn>
   );
 }
 
@@ -189,16 +194,14 @@ function DashboardWidgetGrid({
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Your dashboard
-        </h2>
+        <h2 className="text-lg font-semibold text-foreground">Your dashboard</h2>
         <Button type="button" variant="outline" size="sm" onClick={() => setCustomizeOpen(true)}>
           <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Customize
         </Button>
       </div>
 
       {visible.length === 0 ? (
-        <Card>
+        <Card className="rounded-lg p-6">
           <CardContent className="p-0">
             <EmptyState
               icon={LayoutGrid}
@@ -240,7 +243,7 @@ function DashboardWidgetGrid({
             {allowedDefinitions.map((definition) => (
               <div
                 key={definition.id}
-                className="flex items-center justify-between gap-3 rounded-md border p-3"
+                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3"
               >
                 <label htmlFor={`widget-toggle-${definition.id}`} className="text-sm font-medium">
                   {definition.title}
@@ -342,8 +345,8 @@ export default function DashboardPage() {
       onboarding.isError ? (
         <InlineErrorMessage message={onboarding.error.message} error={onboarding.error} onRetry={handleOnboardingRetry} />
       ) : onboarding.isLoading ? (
-        <Card className="border-primary/30">
-          <CardContent className="space-y-3 p-5">
+        <Card className="rounded-lg p-6">
+          <CardContent className="space-y-3 p-0">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1.5">
                 <Skeleton className="h-4 w-40" />
@@ -425,24 +428,20 @@ export default function DashboardPage() {
   const storageRole = storageRoleFor(persona, session?.user.id);
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Masthead: concise greeting + freshness status & refresh trigger. */}
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border-0 bg-gradient-to-r from-primary to-primary/80 px-5 py-5 text-primary-foreground shadow-card">
+    <div className="space-y-6">
+      {/* ERP-style page header: plain title + greeting/status subtitle. */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-primary-foreground/80">
-            {greetingForHour(now.getHours())} · {todayLabel}
-          </p>
-          <h1 className="mt-1.5 text-title font-semibold leading-7 tracking-tight text-primary-foreground">
-            Hello, {firstName}
-          </h1>
-          <p className="mt-1 text-sm text-primary-foreground/80">
-            Here&apos;s what&apos;s happening at {session?.tenant.name ?? "your workspace"} today.
+          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Hello, {firstName} · {todayLabel} — here&apos;s what&apos;s happening at{" "}
+            {session?.tenant.name ?? "your workspace"} today.
           </p>
         </div>
         {!loading && (
-          <div className="flex items-center gap-2 text-xs text-primary-foreground/80">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-2xs font-medium tabular-nums text-primary-foreground/90">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-foreground" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-2xs font-medium tabular-nums shadow-xs">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
               Updated{" "}
               {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
             </span>
@@ -454,7 +453,7 @@ export default function DashboardPage() {
               disabled={overview.isFetching}
               aria-label="Refresh dashboard data"
               title="Refresh dashboard data"
-              className="h-8 w-8 border-white/20 text-primary-foreground/90 hover:bg-white/10 hover:text-primary-foreground"
+              className="h-8 w-8"
             >
               <RefreshCw className={overview.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden="true" />
             </Button>

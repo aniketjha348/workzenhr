@@ -46,7 +46,7 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-auto border-t bg-background">
+    <footer className="mt-auto border-t bg-muted/20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-6">
           {/* Brand + contact block */}

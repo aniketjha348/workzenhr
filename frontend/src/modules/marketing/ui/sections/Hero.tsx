@@ -1,8 +1,16 @@
 "use client";
 
-// Hero — centered headline, dual CTA and the hand-crafted product preview.
+// Hero — ERP-style split hero: copy on the left, product preview on the right,
+// over a radial gradient + grid backdrop. Entrance motion is reduced-motion safe.
 import { motion, type Variants } from "framer-motion";
-import { ArrowRight, CalendarClock } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Sparkles,
+  UserCheck,
+  Wallet,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { navigate } from "@/components/layout/router.client";
 import { HeroPreview } from "./HeroPreview";
@@ -20,68 +28,131 @@ const item: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
 };
 
+const TRUST_POINTS = [
+  "No credit card required",
+  "Free plan for up to 10 employees",
+  "PF, ESI, PT & TDS payroll",
+] as const;
+
 export function Hero() {
   return (
     <section className="relative overflow-hidden">
-      {/* A single, very soft brand tint keeps the top of the page airy. */}
+      {/* Radial brand wash, grid pattern and slow floating orbs. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-220px] h-[440px] w-[840px] max-w-full -translate-x-1/2 rounded-full bg-primary/10 blur-[110px] dark:bg-primary/5" />
+        <div className="absolute inset-0 bg-gradient-radial opacity-40" />
+        <div
+          className="absolute inset-0 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              "linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px)",
+            backgroundSize: "60px 60px",
+          }}
+        />
+        <div className="animate-float-slow absolute -left-40 top-20 h-[460px] w-[460px] rounded-full bg-primary/10 blur-[120px] dark:bg-primary/5" />
+        <div className="animate-float absolute -right-40 bottom-10 h-[420px] w-[420px] rounded-full bg-chart-5/10 blur-[120px]" />
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 sm:pb-24 sm:pt-24 lg:px-8">
-        <motion.div
-          variants={container}
-          initial={false}
-          animate="show"
-          className="mx-auto max-w-3xl text-center"
-        >
-          <motion.div variants={item}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Now with PF, ESI, PT and TDS payroll
-            </span>
-          </motion.div>
-
-          <motion.h1
-            variants={item}
-            className="mt-7 text-balance text-4xl font-semibold tracking-tight sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]"
-          >
-            The HRMS software your whole company actually uses.
-          </motion.h1>
-
-          <motion.p
-            variants={item}
-            className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg"
-          >
-            Employee records, attendance, leave, payroll, recruitment and performance —
-            one source of truth for teams across India.
-          </motion.p>
-
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:px-8 lg:pb-24">
+        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-12 xl:gap-16">
           <motion.div
-            variants={item}
-            className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"
+            variants={container}
+            initial={false}
+            animate="show"
+            className="text-center lg:text-left"
           >
-            <Button size="lg" className="h-11 px-6" onClick={() => navigate("/signup")}>
-              Start free
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="h-11 px-6"
-              onClick={() => navigate("/demo")}
+            <motion.div variants={item}>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Now with PF, ESI, PT and TDS payroll
+              </span>
+            </motion.div>
+
+            <motion.h1
+              variants={item}
+              className="mt-6 text-balance text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
             >
-              <CalendarClock className="h-4 w-4" />
-              Book a demo
-            </Button>
+              The HRMS software your whole company{" "}
+              <span className="text-gradient">actually uses.</span>
+            </motion.h1>
+
+            <motion.p
+              variants={item}
+              className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg lg:mx-0"
+            >
+              Employee records, attendance, leave, payroll, recruitment and performance —
+              one source of truth for teams across India.
+            </motion.p>
+
+            <motion.div
+              variants={item}
+              className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start"
+            >
+              <Button
+                size="lg"
+                className="h-11 w-full px-6 sm:w-auto"
+                onClick={() => navigate("/signup")}
+              >
+                Start free
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-11 w-full px-6 sm:w-auto"
+                onClick={() => navigate("/demo")}
+              >
+                <CalendarClock className="h-4 w-4" />
+                Book a demo
+              </Button>
+            </motion.div>
+
+            <motion.ul
+              variants={item}
+              className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 lg:justify-start"
+            >
+              {TRUST_POINTS.map((point) => (
+                <li key={point} className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                  {point}
+                </li>
+              ))}
+            </motion.ul>
           </motion.div>
 
-          <motion.p variants={item} className="mt-3 text-xs text-muted-foreground">
-            Free plan available · No credit card required
-          </motion.p>
-        </motion.div>
+          <div className="relative mx-auto w-full max-w-xl lg:max-w-none">
+            <div className="lg:[transform:perspective(1400px)_rotateY(-4deg)_rotateX(1.5deg)]">
+              <div className="animate-float-slow">
+                <HeroPreview />
+              </div>
+            </div>
 
-        <HeroPreview />
+            {/* Floating stat cards for depth (decorative duplicates of the mock). */}
+            <div
+              aria-hidden="true"
+              className="animate-float absolute -right-3 -top-6 hidden items-center gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-right-8"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-success/15 text-success">
+                <UserCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs text-muted-foreground">Present today</p>
+                <p className="text-sm font-bold text-foreground">19 of 24</p>
+              </div>
+            </div>
+            <div
+              aria-hidden="true"
+              className="animate-float-fast absolute -bottom-5 -left-3 hidden items-center gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-left-8"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
+                <Wallet className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs text-muted-foreground">Payroll</p>
+                <p className="text-sm font-bold text-success">PF · ESI · TDS ready</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       <TrustedBy />
     </section>
