@@ -23,7 +23,7 @@
  * this exact file (tests/shared/pwa/service-worker.test.ts).
  */
 (function () {
-  var VERSION = "v1";
+  var VERSION = "v2";
   var CACHE_PREFIX = "wz-";
   var STATIC_CACHE = CACHE_PREFIX + "static-" + VERSION;
   var SHELL_CACHE = CACHE_PREFIX + "shell-" + VERSION;

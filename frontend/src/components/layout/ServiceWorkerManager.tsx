@@ -55,6 +55,11 @@ export function ServiceWorkerManager() {
           promptUpdate(registration.waiting);
         }
         registration.addEventListener("updatefound", () => trackInstalling(registration.installing));
+        // Check for a newer worker on every app load instead of waiting for
+        // the browser's throttled background update check, so the update
+        // prompt (and old-cache purge) shows up on the first visit after a
+        // deploy that changed sw.js.
+        void registration.update().catch(() => {});
       })
       .catch(() => {
         /* PWA is optional: registration failures leave the app unchanged. */
