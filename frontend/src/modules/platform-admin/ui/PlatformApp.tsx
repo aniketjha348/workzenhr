@@ -146,9 +146,7 @@ export default function PlatformApp() {
             </button>
 
             <Link to="/admin/dashboard" className="group flex min-w-0 items-center gap-3 transition-all">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary shadow-md shadow-primary/25 transition-transform group-hover:scale-105">
-                <LogoMark className="h-6 w-6 text-primary-foreground" />
-              </span>
+              <LogoMark className="h-9 w-9 shrink-0 rounded-lg shadow-md shadow-primary/25 transition-transform group-hover:scale-105" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-base font-bold leading-none tracking-tight text-foreground">
                   Platform Admin
@@ -267,9 +265,7 @@ export default function PlatformApp() {
           <SheetDescription className="sr-only">Platform administration navigation menu</SheetDescription>
           <div className="mb-6 flex items-center justify-between pr-6">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-                <LogoMark className="h-5 w-5" />
-              </div>
+              <LogoMark className="h-8 w-8 shrink-0 shadow-xs" />
               <span className="text-sm font-bold tracking-tight text-foreground">Platform Admin</span>
             </div>
             <button
