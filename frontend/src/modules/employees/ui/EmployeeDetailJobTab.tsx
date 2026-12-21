@@ -53,7 +53,7 @@ export function JobTab({
             <dl>
               <DefRow label="Department">
                 {department ? (
-                  <button type="button" onClick={() => navigate("/app/organization")} className="font-medium text-primary hover:underline">
+                  <button type="button" onClick={() => navigate("/app/organization")} className="font-medium text-primary-strong hover:underline">
                     {department.name}
                   </button>
                 ) : "—"}
@@ -61,7 +61,7 @@ export function JobTab({
               <DefRow label="Designation">{designation?.title ?? "—"}</DefRow>
               <DefRow label="Reporting manager">
                 {manager ? (
-                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-primary hover:underline">
+                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-primary-strong hover:underline">
                     {manager.name}
                   </button>
                 ) : "—"}

@@ -217,7 +217,7 @@ export function MobileTabBar({
                 aria-label={tabLabel(tab, count)}
                 className={cn(
                   "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  active ? "text-primary-strong" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span className="relative">
@@ -244,7 +244,7 @@ export function MobileTabBar({
             aria-haspopup="dialog"
             className={cn(
               "flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
-              moreOpen ? "text-primary" : "text-muted-foreground hover:text-foreground",
+              moreOpen ? "text-primary-strong" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />

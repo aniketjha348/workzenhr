@@ -101,7 +101,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
             className={cn(
               "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium transition-opacity",
               cycle === "annual"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300"
+                ? "border-primary/20 bg-primary/10 text-primary-strong"
                 : "border-border text-muted-foreground"
             )}
           >
@@ -121,7 +121,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
             value={Math.min(seats, 500)}
             onChange={(e) => setSeatsText(e.target.value)}
             aria-label="Team size slider"
-            className="w-56 rounded-sm accent-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-56 rounded-sm accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             id="pricing-seats"
@@ -145,7 +145,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
                 className={cn(
                   "relative flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm",
                   plan.isPopular &&
-                    "border-primary shadow-md shadow-emerald-900/10 lg:-translate-y-2 dark:shadow-emerald-950/40"
+                    "border-primary shadow-md shadow-primary/10 lg:-translate-y-2 dark:shadow-primary/20"
                 )}
               >
                 {plan.isPopular && (
@@ -192,7 +192,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm">
                       <Check
-                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-primary-strong"
                         strokeWidth={2.5}
                         aria-hidden="true"
                       />

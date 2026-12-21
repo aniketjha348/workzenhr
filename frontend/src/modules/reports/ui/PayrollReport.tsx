@@ -48,9 +48,9 @@ export function PayrollReport({ queryString = "", year }: { queryString?: string
       ) : q.data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Net paid (year)" value={inr(q.data.summary.totalNetYTD, { compact: true })} icon={Banknote} iconClassName="text-primary" />
+            <StatCard label="Net paid (year)" value={inr(q.data.summary.totalNetYTD, { compact: true })} icon={Banknote} iconClassName="text-primary-strong" />
             <StatCard label="Average per run" value={inr(q.data.summary.avgMonthly, { compact: true })} icon={Banknote} iconClassName="text-info" />
-            <StatCard label="Payroll runs" value={q.data.summary.runs} icon={CalendarCheck} iconClassName="text-primary" />
+            <StatCard label="Payroll runs" value={q.data.summary.runs} icon={CalendarCheck} iconClassName="text-primary-strong" />
             <StatCard
               label="Gross vs net"
               value={inr(q.data.byMonth.reduce((s, m) => s + m.gross, 0), { compact: true })}

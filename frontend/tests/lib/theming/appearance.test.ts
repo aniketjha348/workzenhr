@@ -48,6 +48,8 @@ describe("buildAppearanceVars", () => {
   test("maps the default light theme onto WorkZen tokens", () => {
     const vars = buildAppearanceVars(defaultLightTheme, prefs(), false);
     expect(vars["--app-primary"]).toBe("#3B82F6");
+    // Text-safe brand variant is the AA(5.2) derivation of the same primary.
+    expect(vars["--app-primary-strong"]).toBe("#2e65c0");
     expect(vars["--background"]).toBe("#F8FAFC");
     expect(vars["--card"]).toBe("#FFFFFF");
     expect(vars["--foreground"]).toBe("#1E293B");

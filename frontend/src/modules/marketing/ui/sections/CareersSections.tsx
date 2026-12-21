@@ -36,10 +36,10 @@ export function CareersHero({ company, state }: { company: string | null; state:
   return (
     <section className="relative overflow-hidden pb-2 pt-6 sm:pt-10">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-220px] h-[440px] w-[840px] max-w-full -translate-x-1/2 rounded-full bg-emerald-200/30 blur-[110px] dark:bg-emerald-900/20" />
+        <div className="absolute left-1/2 top-[-220px] h-[440px] w-[840px] max-w-full -translate-x-1/2 rounded-full bg-primary/10 blur-[110px] dark:bg-primary/5" />
       </div>
       <div className="mx-auto max-w-2xl text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-strong">
           Careers
         </p>
         <h1 className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -84,7 +84,7 @@ export function CareersCompanyLookup({
         </button>
       </div>
     ) : (
-      <Card className="mx-auto mt-8 w-full max-w-xl shadow-lg shadow-emerald-950/5 dark:shadow-black/40">
+      <Card className="mx-auto mt-8 w-full max-w-xl shadow-lg shadow-primary/5 dark:shadow-black/40">
         <CardContent className="p-5 sm:p-6">
           <form
             onSubmit={(e) => {
@@ -520,7 +520,7 @@ function JobCard({ job, onApply }: { job: CareersJob; onApply: () => void }) {
           <h3 className="text-base font-semibold tracking-tight sm:text-lg">{job.title}</h3>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
             {job.department && (
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary-strong">
                 {job.department}
               </span>
             )}

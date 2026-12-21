@@ -183,7 +183,7 @@ export function AnnouncementCard({ announcement: a, canManage }: { announcement:
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 {a.pinned && (
-                  <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                  <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary-strong">
                     <Pin className="mr-1 h-3 w-3" aria-hidden="true" /> Pinned
                   </Badge>
                 )}
@@ -225,7 +225,7 @@ export function AnnouncementCard({ announcement: a, canManage }: { announcement:
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={cn("h-8 w-8 text-muted-foreground hover:text-foreground", a.pinned && "text-primary hover:text-primary")}
+                  className={cn("h-8 w-8 text-muted-foreground hover:text-foreground", a.pinned && "text-primary-strong hover:text-primary-strong")}
                   disabled={pinMutation.isPending}
                   onClick={() => pinMutation.mutate(!a.pinned)}
                   aria-label={a.pinned ? "Unpin announcement" : "Pin announcement to top"}
@@ -273,7 +273,7 @@ export function AnnouncementCard({ announcement: a, canManage }: { announcement:
 
           <div className="flex items-center justify-between">
             {isLong ? (
-              <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="text-xs font-medium text-primary hover:underline">
+              <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="text-xs font-medium text-primary-strong hover:underline">
                 {expanded ? "Show less" : "Show more"}
               </button>
             ) : (

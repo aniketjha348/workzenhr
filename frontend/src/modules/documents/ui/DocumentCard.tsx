@@ -58,7 +58,7 @@ export function DocumentCard({ document: d, canWrite, canAudit }: { document: Do
         <CardContent className="flex flex-1 flex-col gap-3 p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg border bg-muted/40">
-              <Icon className="h-5 w-5 text-primary" />
+              <Icon className="h-5 w-5 text-primary-strong" />
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

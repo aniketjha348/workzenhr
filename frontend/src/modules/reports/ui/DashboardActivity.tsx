@@ -11,7 +11,7 @@ import type { OverviewDTO } from "./DashboardShared";
 function SnapshotStat({ icon: Icon, label, value }: { icon: typeof Briefcase; label: string; value: number }) {
   return (
     <div className="rounded-lg border bg-muted/30 p-3 text-center">
-      <Icon className="mx-auto h-4 w-4 text-primary" aria-hidden="true" />
+      <Icon className="mx-auto h-4 w-4 text-primary-strong" aria-hidden="true" />
       <p className="mt-1.5 text-xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs leading-tight text-muted-foreground">{label}</p>
     </div>
@@ -25,7 +25,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
           <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary" aria-hidden="true">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong" aria-hidden="true">
               <Activity className="h-3.5 w-3.5" />
             </span>
             Recent activity

@@ -200,7 +200,7 @@ export function CalendarWidget({
                           <div className="mt-0.5 space-y-1 px-0.5 pb-1">
                           {dayEvents.slice(0, 2).map(({ event }, eventIndex) => {
                             const chipClass =
-                              "bg-primary/10 text-primary block min-h-6 w-full truncate rounded px-1 py-1 text-left text-2xs leading-4";
+                              "bg-primary/10 text-primary-strong block min-h-6 w-full truncate rounded px-1 py-1 text-left text-2xs leading-4";
                             const label = `${event.title} on ${dateLabel}`;
                             return onEventSelect ? (
                               <button

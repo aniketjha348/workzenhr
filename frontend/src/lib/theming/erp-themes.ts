@@ -1,6 +1,11 @@
 // ERP theme catalogue (ported from @erp/common src/themes/staticThemes.ts).
 // 11 curated light/dark palettes. AppearanceProvider converts the active
 // theme's colours into WorkZen's CSS custom properties at runtime.
+//
+// Deliberate deviations from the upstream reference (verified against
+// erp-ui-package/src/themes/staticThemes.ts): each theme's textMuted (and
+// amber-gold's border/borderLight) is shifted one step for WCAG AA contrast
+// on that theme's surface. Everything else matches the reference hex values.
 
 export interface ThemeColors {
   primary: string;

@@ -338,7 +338,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                         renderOption(option)
                       ) : (
                         <>
-                          <div className={cn("text-sm font-medium leading-tight truncate", isSelected && !multiple && "text-primary")}>
+                          <div className={cn("text-sm font-medium leading-tight truncate", isSelected && !multiple && "text-primary-strong")}>
                             {option.label}
                           </div>
                           {option.description && (
@@ -348,7 +348,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       )}
                     </div>
 
-                    {!multiple && isSelected && <Check size={14} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />}
+                    {!multiple && isSelected && <Check size={14} className="text-primary-strong shrink-0 mt-0.5" aria-hidden="true" />}
                   </div>
                 );
               })

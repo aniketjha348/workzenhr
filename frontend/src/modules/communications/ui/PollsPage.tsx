@@ -93,7 +93,7 @@ function PollsModule() {
         <KpiSkeleton count={3} />
       ) : pollsQ.error ? null : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard label="Open polls" value={stats.open} icon={ListChecks} iconColor="text-primary" iconBgColor="bg-primary/10" description="Accepting votes" />
+          <MetricCard label="Open polls" value={stats.open} icon={ListChecks} iconColor="text-primary-strong" iconBgColor="bg-primary/10" description="Accepting votes" />
           <MetricCard label="Total votes" value={stats.totalVotes} icon={BarChart3} iconColor="text-info" iconBgColor="bg-info-subtle" description="Across all polls" />
           <MetricCard
             label="My unanswered"

@@ -18,7 +18,7 @@ export function WorkingWeekSection({
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
-        <CalendarDays className="h-4 w-4 text-primary" />
+        <CalendarDays className="h-4 w-4 text-primary-strong" />
         <p className="text-sm font-semibold">Working week</p>
       </div>
       <div className="space-y-1.5">
@@ -39,7 +39,7 @@ export function WorkingWeekSection({
                 className={cn(
                   "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
                   selected
-                    ? "border-primary bg-primary/10 text-primary"
+                    ? "border-primary bg-primary/10 text-primary-strong"
                     : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
                 )}
               >

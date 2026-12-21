@@ -40,7 +40,7 @@ export function BalancesCard({ balances, className, canApply = false }: { balanc
                     {canApply && (
                       <Link
                         to={`/app/leave?action=new&type=${encodeURIComponent(b.leaveTypeId)}`}
-                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary transition-colors duration-(--motion-duration-fast) hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary-strong transition-colors duration-(--motion-duration-fast) hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={`Apply for ${b.leaveTypeName} leave`}
                       >
                         <CalendarPlus className="h-3 w-3" aria-hidden="true" />

@@ -18,9 +18,9 @@ export function LoginBrandPanel() {
       animate={{ opacity: 1 }}
       transition={reduced ? { duration: 0 } : { duration: 0.5, ease: [0.2, 0, 0, 1] }}
       className="dark relative hidden flex-1 overflow-hidden bg-brand-panel p-12 text-brand-panel-foreground lg:flex lg:flex-col xl:p-16">
-      {/* Subtle emerald glow */}
-      <div className="pointer-events-none absolute -top-40 right-[-12%] h-[30rem] w-[30rem] rounded-full bg-success/20 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-[-18%] left-[-10%] h-[24rem] w-[24rem] rounded-full bg-success/10 blur-3xl" />
+      {/* Subtle brand glow */}
+      <div className="pointer-events-none absolute -top-40 right-[-12%] h-[30rem] w-[30rem] rounded-full bg-primary/20 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-[-18%] left-[-10%] h-[24rem] w-[24rem] rounded-full bg-primary/10 blur-3xl" />
       {/* Watermark */}
       <LogoMark className="pointer-events-none absolute -bottom-24 -right-20 h-[26rem] w-[26rem] opacity-[0.05]" />
 

@@ -33,7 +33,7 @@ export function InstallPrompt() {
       aria-label="Install WorkZen HR"
       className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-(--layer-navigation) mx-auto flex max-w-md items-center gap-3 rounded-lg border bg-card p-3 shadow-pop lg:bottom-4"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
         {native ? (
           <Download className="h-4 w-4" aria-hidden="true" />
         ) : (

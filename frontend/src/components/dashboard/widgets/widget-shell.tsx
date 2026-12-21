@@ -173,7 +173,7 @@ export function WidgetShell({
           {Icon ? (
             <span
               aria-hidden="true"
-              className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]"
+              className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]"
             >
               <Icon className="size-4" />
             </span>

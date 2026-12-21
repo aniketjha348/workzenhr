@@ -90,7 +90,7 @@ export function Industries() {
               <TabsContent key={industry.key} value={industry.key} className="mt-8">
                 <div className="mx-auto max-w-2xl rounded-xl border bg-card p-6 shadow-sm sm:p-8">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]">
                       <industry.icon className="h-5 w-5" />
                     </span>
                     <h3 className="text-lg font-semibold tracking-tight">{industry.headline}</h3>
@@ -102,7 +102,7 @@ export function Industries() {
                     {industry.bullets.map((bullet) => (
                       <li key={bullet} className="flex items-start gap-2.5 text-sm">
                         <Check
-                          className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-primary-strong"
                           strokeWidth={2.5}
                         />
                         {bullet}

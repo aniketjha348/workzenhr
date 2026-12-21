@@ -49,9 +49,9 @@ export function RecruitmentReport() {
           label="Candidates in funnel"
           value={data.funnel.filter((f) => f.stage !== "HIRED" && f.stage !== "REJECTED").reduce((s, f) => s + f.count, 0)}
           icon={Users2}
-          iconClassName="text-primary"
+          iconClassName="text-primary-strong"
         />
-        <StatCard label="Hires (all time)" value={data.funnel.find((f) => f.stage === "HIRED")?.count ?? 0} icon={UserRoundCheck} iconClassName="text-primary" />
+        <StatCard label="Hires (all time)" value={data.funnel.find((f) => f.stage === "HIRED")?.count ?? 0} icon={UserRoundCheck} iconClassName="text-primary-strong" />
         <StatCard label="Avg. time-to-hire" value={`${avgTimeToHire}d`} icon={TrendingUp} iconClassName="text-info" />
       </div>
 

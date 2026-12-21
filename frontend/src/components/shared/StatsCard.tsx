@@ -26,7 +26,7 @@ const variantStyles: Record<
   { iconBg: string; iconColor: string }
 > = {
   default: { iconBg: "bg-muted", iconColor: "text-muted-foreground" },
-  primary: { iconBg: "bg-primary/10", iconColor: "text-primary" },
+  primary: { iconBg: "bg-primary/10", iconColor: "text-primary-strong" },
   success: { iconBg: "bg-success-subtle", iconColor: "text-success" },
   warning: { iconBg: "bg-warning-subtle", iconColor: "text-warning-foreground dark:text-warning" },
   error: { iconBg: "bg-danger-subtle", iconColor: "text-danger" },

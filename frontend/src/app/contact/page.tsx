@@ -74,7 +74,7 @@ export default function ContactPage() {
                 </p>
                 <a
                   href={channel.href}
-                  className="mt-4 inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  className="mt-4 inline-flex text-sm font-medium text-primary-strong underline-offset-4 hover:underline"
                 >
                   {channel.actionLabel}
                 </a>

@@ -45,7 +45,7 @@ export function Faq() {
               Still curious?{" "}
               <Link
                 to="/demo"
-                className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+                className="font-medium text-primary-strong underline-offset-4 hover:underline"
               >
                 Book a walkthrough
               </Link>{" "}

@@ -21,7 +21,7 @@ export function TaxDeclarationsSection({
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
-        <CalendarDays className="h-4 w-4 text-primary" />
+        <CalendarDays className="h-4 w-4 text-primary-strong" />
         <p className="text-sm font-semibold">Tax declarations</p>
       </div>
       <div className="space-y-1.5">

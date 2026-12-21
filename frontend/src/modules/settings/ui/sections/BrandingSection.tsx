@@ -56,15 +56,15 @@ export function BrandingSection({
   const customColorInvalid = customColor.trim() !== "" && !/^#[0-9a-fA-F]{6}$/.test(customColor.trim());
   // AA-checked preview from the A7 theme engine: what tenants will actually
   // see after derivation (brandOnLight/brandOnDark re-check rounded hex).
-  const lightVariant = brandOnLight(effectiveColor || "#059669");
-  const darkVariant = brandOnDark(effectiveColor || "#059669");
-  const derived = lightVariant ? deriveThemeColors(effectiveColor || "#059669") : null;
+  const lightVariant = brandOnLight(effectiveColor || "#3b82f6");
+  const darkVariant = brandOnDark(effectiveColor || "#3b82f6");
+  const derived = lightVariant ? deriveThemeColors(effectiveColor || "#3b82f6") : null;
   const lightRatio = lightVariant ? contrastRatio(lightVariant, "#ffffff") : null;
   const darkRatio = darkVariant ? contrastRatio(darkVariant, DARK_CARD_SURFACE) : null;
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-primary" />
+        <Palette className="h-4 w-4 text-primary-strong" />
         <p className="text-sm font-semibold">Branding</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -79,7 +79,7 @@ export function BrandingSection({
           <div className="flex items-center gap-2 pt-1">
             <div
               className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-white"
-              style={{ backgroundColor: brandOnLight(effectiveColor || "#059669") ?? effectiveColor ?? "#059669" }}
+              style={{ backgroundColor: brandOnLight(effectiveColor || "#3b82f6") ?? effectiveColor ?? "#3b82f6" }}
             >
               {(form.logoText || orgName.slice(0, 2)).slice(0, 3)}
             </div>
@@ -138,7 +138,7 @@ export function BrandingSection({
               <span
                 aria-hidden
                 className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-white"
-                style={{ backgroundColor: lightVariant ?? "#059669" }}
+                style={{ backgroundColor: lightVariant ?? "var(--primary)" }}
               >
                 Primary
               </span>
@@ -146,17 +146,17 @@ export function BrandingSection({
             </div>
             <AaCheck label="On white" ratio={lightRatio} />
           </div>
-          <div className="space-y-1.5 rounded-md border bg-neutral-900 p-3">
-            <p className="text-xs font-medium text-neutral-400">Dark theme</p>
+          <div className="dark space-y-1.5 rounded-md border bg-card p-3">
+            <p className="text-xs font-medium text-muted-foreground">Dark theme</p>
             <div className="flex items-center gap-2">
               <span
                 aria-hidden
-                className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-neutral-900"
-                style={{ backgroundColor: darkVariant ?? "#10b981" }}
+                className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-background"
+                style={{ backgroundColor: darkVariant ?? "var(--primary)" }}
               >
                 Primary
               </span>
-              <code className="font-mono text-xs text-neutral-400">{darkVariant ?? effectiveColor}</code>
+              <code className="font-mono text-xs text-muted-foreground">{darkVariant ?? effectiveColor}</code>
             </div>
             <AaCheck label="On dark card" ratio={darkRatio} />
           </div>

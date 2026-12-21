@@ -52,7 +52,7 @@ export function QuickLink({ icon: Icon, label, onClick }: { icon: typeof Clock; 
       onClick={onClick}
       className="rounded-full text-xs"
     >
-      <Icon className="mr-1.5 h-3.5 w-3.5 text-primary" aria-hidden="true" /> {label}
+      <Icon className="mr-1.5 h-3.5 w-3.5 text-primary-strong" aria-hidden="true" /> {label}
     </Button>
   );
 }

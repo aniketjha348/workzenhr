@@ -29,7 +29,7 @@ export function PasswordResetShell({
         <div className="w-full max-w-sm space-y-5">
           <div className="rounded-lg border border-border bg-card p-6 shadow-pop sm:p-8">
             <div className="flex items-center gap-3.5">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>

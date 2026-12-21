@@ -171,7 +171,7 @@ function JobCard({ job, canWrite, onEdit, onViewCandidates, isFirst }: { job: Jo
           <button
             type="button"
             onClick={onViewCandidates}
-            className="inline-flex min-h-6 items-center px-1 py-0.5 text-xs font-medium text-primary hover:underline"
+            className="inline-flex min-h-6 items-center px-1 py-0.5 text-xs font-medium text-primary-strong hover:underline"
             aria-label={isFirst ? "View candidates" : `Open candidates for ${job.title}`}
           >
             View candidates

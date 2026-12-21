@@ -91,7 +91,7 @@ export function RoleDialog({
               <Label id="custom-role-permissions-label">Permissions ({selected.size})</Label>
               <button
                 type="button"
-                className="text-xs font-medium text-primary hover:underline"
+                className="text-xs font-medium text-primary-strong hover:underline"
                 onClick={() => { setTouched(true); setSelected((s) => (s.size > 0 ? new Set() : new Set(Object.keys(PERMISSION_CATALOG).filter(grantable)))); }}
               >
                 {selected.size > 0 ? "Clear all" : "Select all"}

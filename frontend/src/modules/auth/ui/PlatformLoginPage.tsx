@@ -23,7 +23,7 @@ const platformSchema = z.object({
 type PlatformLoginValues = z.infer<typeof platformSchema>;
 
 const inputClassName =
-  "h-10 w-full rounded-md border border-border/80 bg-neutral-subtle px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-success/25 focus-visible:ring-2 focus-visible:ring-success";
+  "h-10 w-full rounded-md border border-border/80 bg-neutral-subtle px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring";
 
 export default function PlatformLoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
@@ -84,7 +84,7 @@ export default function PlatformLoginPage() {
       <div className="w-full max-w-sm space-y-5">
         <div className="rounded-lg border border-border bg-card p-6 shadow-modal sm:p-8">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground shadow-card">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-card">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
@@ -156,7 +156,7 @@ export default function PlatformLoginPage() {
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -171,7 +171,7 @@ export default function PlatformLoginPage() {
             <div className="flex justify-end">
               <Link
                 to="/admin/forgot-password"
-                className="rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+                className="rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Forgot password?
               </Link>
@@ -203,7 +203,7 @@ export default function PlatformLoginPage() {
             <MutButton
               type="submit"
               loading={submitting}
-              className="h-10 w-full bg-success text-white hover:bg-success/90"
+              className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {mfaRequired ? "Verify & sign in" : "Sign in"}
             </MutButton>
@@ -213,7 +213,7 @@ export default function PlatformLoginPage() {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="mx-auto flex items-center gap-1 rounded-sm px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+          className="mx-auto flex items-center gap-1 rounded-sm px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to website
         </button>

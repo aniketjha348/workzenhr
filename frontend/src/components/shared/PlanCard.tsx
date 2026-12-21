@@ -66,7 +66,7 @@ export function PlanCard({ plan, onEdit, onDelete }: PlanCardProps) {
 
           <div className="mb-6">
             <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-semibold text-primary">${plan.price_monthly}</span>
+              <span className="text-3xl font-semibold text-primary-strong">${plan.price_monthly}</span>
               <span className="text-sm text-muted-foreground">/month</span>
             </div>
             <div className="text-sm text-muted-foreground">

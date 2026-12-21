@@ -27,7 +27,7 @@ export function TrustedBy() {
         <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
           {CAPABILITIES.map((item) => (
             <li key={item} className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Check aria-hidden="true" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <Check aria-hidden="true" className="h-4 w-4 text-primary-strong" />
               {item}
             </li>
           ))}

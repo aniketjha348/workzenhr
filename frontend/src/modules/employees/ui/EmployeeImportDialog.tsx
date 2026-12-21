@@ -149,7 +149,7 @@ export function EmployeeImportDialog({ open, onOpenChange }: { open: boolean; on
           <div className="space-y-3">
             <div className="rounded-lg border bg-muted/40 px-4 py-3">
               <p className="text-sm">
-                <span className="font-semibold text-primary">{result.created}</span> employee
+                <span className="font-semibold text-primary-strong">{result.created}</span> employee
                 {result.created === 1 ? "" : "s"} created
                 {result.failed.length > 0 ? `, ${result.failed.length} row(s) failed` : " — all rows succeeded"}.
               </p>

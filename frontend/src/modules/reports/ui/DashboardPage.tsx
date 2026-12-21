@@ -440,9 +440,9 @@ export default function DashboardPage() {
           </p>
         </div>
         {!loading && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs text-primary-foreground/80">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-2xs font-medium tabular-nums text-primary-foreground/90">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-foreground" aria-hidden="true" />
               Updated{" "}
               {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
             </span>

@@ -122,8 +122,10 @@ export function contrastRatio(hexA: string, hexB: string): number | null {
 
 /**
  * CSS custom properties for a tenant theme. Primary yields
- * `--brand-primary` / `--brand-primary-dark`; accent, when supplied and
- * valid, additionally yields `--brand-accent` / `--brand-accent-dark`.
+ * `--brand-primary` / `--brand-primary-dark` and their AA-safe text variants
+ * `--brand-primary-strong` / `--brand-primary-dark-strong`; accent, when
+ * supplied and valid, additionally yields `--brand-accent` /
+ * `--brand-accent-dark`.
  * Invalid or missing colours simply contribute no variables, leaving
  * tokens.css fallbacks in effect. Deliberately does not set
  * `--color-primary`/`--color-ring`/`--sidebar-primary`: tokens.css
@@ -141,6 +143,14 @@ export function computeCSSVariables(theme: TenantThemeInput): Record<string, str
     vars[darkName] = derived.dark;
   };
   apply("--brand-primary", "--brand-primary-dark", theme.primary);
+  // Text-safe brand variant: derived at 5.2:1 (not the 4.5 fill minimum) so
+  // small brand text also clears AA on the 8-10% brand tints used by chips.
+  if (theme.primary) {
+    const lightStrong = brandOnLight(theme.primary, 5.2);
+    const darkStrong = brandOnDark(theme.primary, 5.2);
+    if (lightStrong) vars["--brand-primary-strong"] = lightStrong;
+    if (darkStrong) vars["--brand-primary-dark-strong"] = darkStrong;
+  }
   apply("--brand-accent", "--brand-accent-dark", theme.accent);
   return vars;
 }

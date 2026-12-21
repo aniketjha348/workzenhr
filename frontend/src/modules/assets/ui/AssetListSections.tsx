@@ -73,7 +73,7 @@ export function AssetStatsSection({
         <KpiSkeleton count={4} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="Total assets" value={s.total} icon={Boxes} iconColor="text-primary" iconBgColor="bg-primary/10" description="In the register" />
+          <MetricCard label="Total assets" value={s.total} icon={Boxes} iconColor="text-primary-strong" iconBgColor="bg-primary/10" description="In the register" />
           <MetricCard label="Allocated" value={s.assigned} icon={UserCheck} iconColor="text-info" iconBgColor="bg-info-subtle" description="With employees" />
           <MetricCard label="Available" value={s.available} icon={PackageCheck} iconColor="text-success" iconBgColor="bg-success-subtle" description="Ready to assign" />
           <MetricCard label="Retired" value={s.retired} icon={Archive} iconColor="text-muted-foreground" iconBgColor="bg-muted" description="Archived assets" />

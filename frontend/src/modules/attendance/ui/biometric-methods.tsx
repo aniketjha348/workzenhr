@@ -59,7 +59,7 @@ export function methodMeta(raw: string | null | undefined): MethodMeta {
         key: "FACE_OR_CARD",
         label: "Face or card",
         icon: ScanFace,
-        tone: "border-primary/25 bg-primary/10 text-primary",
+        tone: "border-primary/25 bg-primary/10 text-primary-strong",
       };
     case "PIN":
       return {

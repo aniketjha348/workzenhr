@@ -42,7 +42,7 @@ export function SectionHeading({
     <Reveal
       className={cn("max-w-2xl", align === "center" ? "mx-auto text-center" : "text-left", className)}
     >
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-strong">
         {eyebrow}
       </p>
       <h2 id={id} className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">

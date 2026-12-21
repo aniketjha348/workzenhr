@@ -23,9 +23,9 @@ const item: Variants = {
 export function Hero() {
   return (
     <section className="relative overflow-hidden">
-      {/* A single, very soft emerald tint keeps the top of the page airy. */}
+      {/* A single, very soft brand tint keeps the top of the page airy. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-220px] h-[440px] w-[840px] max-w-full -translate-x-1/2 rounded-full bg-emerald-200/30 blur-[110px] dark:bg-emerald-900/20" />
+        <div className="absolute left-1/2 top-[-220px] h-[440px] w-[840px] max-w-full -translate-x-1/2 rounded-full bg-primary/10 blur-[110px] dark:bg-primary/5" />
       </div>
 
       <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 sm:pb-24 sm:pt-24 lg:px-8">
@@ -36,8 +36,8 @@ export function Hero() {
           className="mx-auto max-w-3xl text-center"
         >
           <motion.div variants={item}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Now with PF, ESI, PT and TDS payroll
             </span>
           </motion.div>

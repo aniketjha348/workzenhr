@@ -118,7 +118,7 @@ export function LeaveApprovalsTab() {
           label="Pending approvals"
           value={pending?.total ?? 0}
           icon={ClipboardCheck}
-          iconColor="text-primary"
+          iconColor="text-primary-strong"
           iconBgColor="bg-primary/10"
           description="Requests awaiting decision"
         />

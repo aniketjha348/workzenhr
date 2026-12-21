@@ -438,7 +438,7 @@ function PayslipDocument({
         </div>
         <p
           className={`font-display text-xl font-bold tracking-tight tabular-nums ${
-            payslip.net < 0 ? "text-danger" : "text-primary"
+            payslip.net < 0 ? "text-danger" : "text-primary-strong"
           }`}
         >
           {inr(payslip.net)}

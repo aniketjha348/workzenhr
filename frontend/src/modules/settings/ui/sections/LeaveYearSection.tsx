@@ -19,7 +19,7 @@ export function LeaveYearSection({
   return (
     <div className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2">
-        <CalendarDays className="h-4 w-4 text-primary" />
+        <CalendarDays className="h-4 w-4 text-primary-strong" />
         <p className="text-sm font-semibold">Leave year</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

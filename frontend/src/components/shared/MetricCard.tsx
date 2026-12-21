@@ -26,7 +26,7 @@ export const MetricCard = memo(function MetricCard({
   label,
   value,
   icon: Icon,
-  iconColor = "text-primary",
+  iconColor = "text-primary-strong",
   iconBgColor = "bg-primary/10",
   trend,
   trendValue,

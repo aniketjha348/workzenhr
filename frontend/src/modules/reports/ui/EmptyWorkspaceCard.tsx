@@ -22,7 +22,7 @@ export function EmptyWorkspaceCard({
       className="overflow-hidden rounded-lg border bg-card shadow-card"
     >
       <div className="border-b bg-primary/[0.04] px-5 py-4 sm:px-6">
-        <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.1em] text-primary">
+        <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.1em] text-primary-strong">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           Getting started
         </p>

@@ -74,7 +74,7 @@ function TreeRow({
             </span>
           )}
           <Badge variant="outline" className="text-xs">
-            <Users className="mr-1 h-3 w-3 text-primary" />
+            <Users className="mr-1 h-3 w-3 text-primary-strong" />
             {node.employeeCount ?? 0}
           </Badge>
         </div>

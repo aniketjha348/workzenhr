@@ -45,7 +45,7 @@ export function AccountStep({
       </div>
 
       <p className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-strong" aria-hidden="true" />
         <span>
           You start on the free Starter plan.
           {requestedPlan && requestedPlan !== "starter"
@@ -131,7 +131,7 @@ export function AccountStep({
                 </FormControl>
                 <p
                   id="signup-password-strength"
-                  className={cn("text-xs", passwordStrong ? "text-primary" : "text-muted-foreground")}
+                  className={cn("text-xs", passwordStrong ? "text-primary-strong" : "text-muted-foreground")}
                 >
                   {passwordStrong
                     ? "Good — 8+ characters with letters and numbers."

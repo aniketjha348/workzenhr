@@ -130,9 +130,9 @@ export function CyclesTab() {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Active cycles" value={data.cycles.length} icon={ClipboardCheck} iconClassName="text-primary" />
-        <StatCard label="Reviews total" value={totalReviews} icon={Users2} iconClassName="text-primary" />
-        <StatCard label="Submitted" value={totalSubmitted} hint={`${totalReviews ? Math.round((totalSubmitted / totalReviews) * 100) : 0}% of all reviews`} icon={TrendingUp} iconClassName="text-primary" />
+        <StatCard label="Active cycles" value={data.cycles.length} icon={ClipboardCheck} iconClassName="text-primary-strong" />
+        <StatCard label="Reviews total" value={totalReviews} icon={Users2} iconClassName="text-primary-strong" />
+        <StatCard label="Submitted" value={totalSubmitted} hint={`${totalReviews ? Math.round((totalSubmitted / totalReviews) * 100) : 0}% of all reviews`} icon={TrendingUp} iconClassName="text-primary-strong" />
         <StatCard label="My open goals" value={data.myGoals.filter((g) => g.status !== "COMPLETED").length} icon={Target} iconClassName="text-warning" />
       </div>
 
@@ -152,7 +152,7 @@ export function CyclesTab() {
       {myFeedback.length > 0 && (
         <section className="space-y-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-            <MessagesSquare className="h-4 w-4 text-primary" /> 360 feedback waiting for you
+            <MessagesSquare className="h-4 w-4 text-primary-strong" /> 360 feedback waiting for you
           </h2>
           <ul className="space-y-1.5">
             {myFeedback.map((request) => (
@@ -208,7 +208,7 @@ export function CyclesTab() {
         <Card className="shadow-xs">
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
-              <Target className="h-4 w-4 text-primary" />
+              <Target className="h-4 w-4 text-primary-strong" />
               <h3 className="text-sm font-semibold">My goals</h3>
             </div>
             {data.myGoals.length === 0 ? (
@@ -231,7 +231,7 @@ export function CyclesTab() {
         <Card className="shadow-xs">
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
-              <Award className="h-4 w-4 text-primary" />
+              <Award className="h-4 w-4 text-primary-strong" />
               <h3 className="text-sm font-semibold">My reviews</h3>
             </div>
             {data.myReviews.length === 0 ? (

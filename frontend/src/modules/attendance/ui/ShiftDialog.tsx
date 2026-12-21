@@ -322,7 +322,7 @@ export function ShiftDialog({
                     className={cn(
                       "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
                       selected
-                        ? "border-primary bg-primary/10 text-primary"
+                        ? "border-primary bg-primary/10 text-primary-strong"
                         : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
                     )}
                   >

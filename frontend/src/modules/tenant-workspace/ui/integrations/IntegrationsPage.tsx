@@ -141,7 +141,7 @@ function BiometricCard({ canManage }: { canManage: boolean }) {
           )}
           <Link
             to={BIOMETRIC_TAB}
-            className="inline-flex rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex rounded-sm text-sm font-medium text-primary-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Manage devices
           </Link>
@@ -181,7 +181,7 @@ export default function IntegrationsPage() {
               {canManageWebhooks ? (
                 <Link
                   to={WEBHOOKS_TAB}
-                  className="inline-flex rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex rounded-sm text-sm font-medium text-primary-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Configure webhooks
                 </Link>

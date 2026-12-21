@@ -94,7 +94,7 @@ export function LeaveCalendarTab() {
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={cn("text-xs font-semibold tabular-nums", isToday ? "text-primary" : isWeeklyOff && "text-muted-foreground")}>
+                    <span className={cn("text-xs font-semibold tabular-nums", isToday ? "text-primary-strong" : isWeeklyOff && "text-muted-foreground")}>
                       {Number(date.slice(8, 10))}
                     </span>
                     {holidays.length > 0 && (

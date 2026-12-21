@@ -43,8 +43,8 @@ export function HeadcountReport({ queryString = "" }: { queryString?: string }) 
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Current headcount" value={data.summary.current} icon={Users2} iconClassName="text-primary" />
-        <StatCard label="Joins this year" value={data.summary.joinsThisYear} icon={TrendingUp} iconClassName="text-primary" />
+        <StatCard label="Current headcount" value={data.summary.current} icon={Users2} iconClassName="text-primary-strong" />
+        <StatCard label="Joins this year" value={data.summary.joinsThisYear} icon={TrendingUp} iconClassName="text-primary-strong" />
         <StatCard label="Exits this year" value={data.summary.exitsThisYear} icon={TrendingDown} iconClassName="text-danger" />
         <StatCard label="Attrition rate" value={`${data.summary.attritionRatePct}%`} icon={UserRoundCheck} iconClassName="text-warning" />
       </div>

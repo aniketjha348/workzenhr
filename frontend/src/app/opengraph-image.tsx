@@ -18,7 +18,7 @@ export default function Image() {
           flexDirection: "column",
           alignItems: "flex-start",
           justifyContent: "center",
-          backgroundColor: "#052e22",
+          backgroundColor: "#0f172a",
           padding: "72px 80px",
         }}
       >
@@ -26,7 +26,7 @@ export default function Image() {
           style={{
             fontSize: 30,
             letterSpacing: 6,
-            color: "#6ee7b7",
+            color: "#60a5fa",
             marginBottom: 28,
           }}
         >
@@ -46,7 +46,7 @@ export default function Image() {
         <div
           style={{
             fontSize: 30,
-            color: "#a7f3d0",
+            color: "#93c5fd",
             marginTop: 32,
           }}
         >

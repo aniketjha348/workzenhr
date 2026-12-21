@@ -154,7 +154,7 @@ export default function MonitoringPage() {
         )
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <StatCard label="Uptime" value={fmtUptime(health.uptimeSeconds)} hint="Since last restart" icon={Clock} iconClassName="text-primary" />
+          <StatCard label="Uptime" value={fmtUptime(health.uptimeSeconds)} hint="Since last restart" icon={Clock} iconClassName="text-primary-strong" />
           <StatCard label="Database size" value={fmtBytes(health.dbSizeBytes)} hint="PostgreSQL" icon={Database} iconClassName="text-info" />
           <StatCard label="Active sessions" value={health.activeSessions} hint="Tenant + platform" icon={Users} iconClassName="text-warning" />
           <StatCard label="Tenants" value={health.tenantCount} hint="Workspaces tracked" icon={Globe2} iconClassName="text-danger" />

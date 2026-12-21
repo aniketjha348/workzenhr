@@ -201,7 +201,7 @@ export function OnboardingTab() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <StatCard label="Open tasks" value={s.total - s.done} icon={ClipboardList} iconClassName="text-primary" />
+          <StatCard label="Open tasks" value={s.total - s.done} icon={ClipboardList} iconClassName="text-primary-strong" />
           <StatCard
             label="Completed"
             value={s.done}

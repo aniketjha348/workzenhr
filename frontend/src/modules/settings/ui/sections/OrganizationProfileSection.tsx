@@ -21,7 +21,7 @@ export function OrganizationProfileSection({
   return (
     <>
       <div className="flex items-center gap-2">
-        <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
+        <Building2 className="h-4 w-4 text-primary-strong" aria-hidden="true" />
         <p className="text-sm font-semibold">Organization profile</p>
       </div>
 

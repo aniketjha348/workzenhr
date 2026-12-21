@@ -104,7 +104,7 @@ export function LandingPageView({ page }: { page: LandingPageContent }) {
               <li key={link.href} className="rounded-lg border bg-card p-4 shadow-xs">
                 <a
                   href={link.href}
-                  className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                  className="text-sm font-semibold text-primary-strong underline-offset-4 hover:underline"
                 >
                   {link.label}
                 </a>

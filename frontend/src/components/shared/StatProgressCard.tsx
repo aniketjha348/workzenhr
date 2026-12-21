@@ -26,7 +26,7 @@ const variantStyles: Record<
   { iconBg: string; iconColor: string; progressBg: string }
 > = {
   default: { iconBg: "bg-muted", iconColor: "text-muted-foreground", progressBg: "bg-primary" },
-  primary: { iconBg: "bg-primary/10", iconColor: "text-primary", progressBg: "bg-primary" },
+  primary: { iconBg: "bg-primary/10", iconColor: "text-primary-strong", progressBg: "bg-primary" },
   success: { iconBg: "bg-success-subtle", iconColor: "text-success", progressBg: "bg-success" },
   warning: { iconBg: "bg-warning-subtle", iconColor: "text-warning-foreground dark:text-warning", progressBg: "bg-warning" },
   error: { iconBg: "bg-danger-subtle", iconColor: "text-danger", progressBg: "bg-danger" },

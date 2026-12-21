@@ -94,7 +94,7 @@ export function DemoRequestPage() {
           {submitted ? (
             <SuccessCard />
           ) : (
-            <Card className="shadow-lg shadow-emerald-950/5 dark:shadow-black/40">
+            <Card className="shadow-lg shadow-primary/5 dark:shadow-black/40">
               <CardHeader className="flex flex-col items-center text-center">
                 <div className="flex justify-center">
                   <Logo />
@@ -246,9 +246,9 @@ function Field({
 
 function SuccessCard() {
   return (
-    <Card className="shadow-lg shadow-emerald-950/5 dark:shadow-black/40">
+    <Card className="shadow-lg shadow-primary/5 dark:shadow-black/40">
       <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center sm:px-10">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
           <CircleCheck className="h-6 w-6" aria-hidden="true" />
         </span>
         <h1 className="text-xl font-semibold tracking-tight">

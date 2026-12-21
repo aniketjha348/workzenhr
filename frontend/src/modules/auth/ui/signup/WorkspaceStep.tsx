@@ -101,7 +101,7 @@ export function WorkspaceStep({
                   </p>
                 )}
                 {slugCheck.state === "available" && (
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-primary-strong">
                     <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Available at {field.value}.{BASE_DOMAIN}
                   </p>
                 )}

@@ -171,7 +171,7 @@ export function PayslipArrearsBreakup({ arrears }: { arrears: PayslipArrearsDTO 
                       <td
                         className={`px-3 py-2 text-right tabular-nums ${
                           isNet
-                            ? "font-semibold text-primary"
+                            ? "font-semibold text-primary-strong"
                             : value > 0
                               ? "font-medium text-success"
                               : value < 0

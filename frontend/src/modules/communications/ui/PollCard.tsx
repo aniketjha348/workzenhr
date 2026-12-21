@@ -187,7 +187,7 @@ export function PollCard({ poll, canManage }: { poll: PollDTO; canManage: boolea
                   className={cn(
                     "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
                     selected === o.id
-                      ? "border-primary bg-primary/5 font-medium text-primary"
+                      ? "border-primary bg-primary/5 font-medium text-primary-strong"
                       : "border-border bg-card hover:bg-muted/50"
                   )}
                 >
@@ -276,7 +276,7 @@ function PollResults({ poll }: { poll: PollDTO }) {
               <span className={cn("flex min-w-0 items-center gap-1.5 text-sm", mine ? "font-medium" : "text-foreground/90")}>
                 <span className="truncate">{o.label}</span>
                 {mine && (
-                  <Badge variant="outline" className="shrink-0 border-primary/30 bg-primary/10 text-primary">
+                  <Badge variant="outline" className="shrink-0 border-primary/30 bg-primary/10 text-primary-strong">
                     <Check className="h-3 w-3" /> Your vote
                   </Badge>
                 )}

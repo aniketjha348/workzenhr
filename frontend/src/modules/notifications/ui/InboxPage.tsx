@@ -239,7 +239,7 @@ export default function InboxPage() {
               role="status"
               className="flex flex-wrap items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
             >
-              <UserCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <UserCheck className="h-3.5 w-3.5 text-primary-strong" aria-hidden="true" />
               <span className="font-medium">{delegation.fromEmail ?? "A colleague"}</span> handed you
               their approvals until {fmtDate(delegation.endsAt)} · {delegation.moduleLabel}
             </p>
@@ -314,7 +314,7 @@ export default function InboxPage() {
                 )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   Approval workflow configuration lives in{" "}
-                  <Link to="/app/approvals" className="font-medium text-primary hover:underline">
+                  <Link to="/app/approvals" className="font-medium text-primary-strong hover:underline">
                     Approvals
                   </Link>
                   .
@@ -335,7 +335,7 @@ export default function InboxPage() {
               onLoadMore={handleLoadMore}
             />
             <p className="mt-3 text-xs text-muted-foreground">
-              <Link to="/app/notifications" className="font-medium text-primary hover:underline">
+              <Link to="/app/notifications" className="font-medium text-primary-strong hover:underline">
                 Open notification settings and full history
               </Link>
             </p>

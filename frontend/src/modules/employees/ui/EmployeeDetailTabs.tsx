@@ -181,7 +181,7 @@ export function HistoryTab({ events, employeeId }: { events: EmployeeEventDTO[];
                   <li key={e.id} className="relative pb-6 pl-11 last:pb-0">
                     {i !== events.length - 1 && <span className="absolute bottom-0 left-[15px] top-9 w-px bg-border" />}
                     <span aria-hidden="true" className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border bg-card">
-                      <Icon className="h-3.5 w-3.5 text-primary" />
+                      <Icon className="h-3.5 w-3.5 text-primary-strong" />
                     </span>
                     <div>
                       <p className="text-sm font-medium">{statusLabel(e.type)}</p>

@@ -34,7 +34,7 @@ const statusConfigs: Record<
   absent: { label: "Absent", icon: X, classes: "bg-danger-subtle text-danger border-danger/30" },
   late: { label: "Late", icon: Clock, classes: "bg-warning-subtle text-warning-foreground dark:text-warning border-warning/30" },
   excused: { label: "Excused", icon: Ban, classes: "bg-info-subtle text-info border-info/30" },
-  holiday: { label: "Holiday", icon: Ban, classes: "bg-primary/10 text-primary border-primary/25" },
+  holiday: { label: "Holiday", icon: Ban, classes: "bg-primary/10 text-primary-strong border-primary/25" },
   half_day: { label: "Half day", icon: Clock, classes: "bg-warning-subtle text-warning-foreground dark:text-warning border-warning/30" },
   on_leave: { label: "On leave", icon: Plane, classes: "bg-info-subtle text-info border-info/30" },
   not_marked: { label: "Not Marked", icon: Clock, classes: "bg-muted text-muted-foreground border-border" },

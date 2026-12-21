@@ -35,7 +35,7 @@ export function Benefits() {
   return (
     <div id="why-workzen" className="mt-16 scroll-mt-20 border-t pt-12 sm:mt-20 sm:pt-16">
       <div className="max-w-2xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-strong">
           Why WorkZen
         </p>
         <h3 className="mt-3 text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -49,7 +49,7 @@ export function Benefits() {
         {BENEFITS.map((benefit, i) => (
           <Reveal key={benefit.title} delay={i * 0.08}>
             <div className="h-full border-t pt-6">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]">
                 <benefit.icon className="h-5 w-5" />
               </div>
               <h4 className="mt-4 text-base font-semibold tracking-tight">{benefit.title}</h4>

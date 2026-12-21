@@ -48,7 +48,7 @@ export function ChangePasswordScreen({ userType, email }: { userType: "tenant" |
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-xs">
         <div className="mb-5 flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
             <KeyRound className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>

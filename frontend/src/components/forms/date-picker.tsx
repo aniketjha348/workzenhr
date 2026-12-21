@@ -208,7 +208,7 @@ export function DatePicker(props: DatePickerProps) {
       "inline-flex size-9 items-center justify-center whitespace-nowrap rounded-md font-normal outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
     selected:
       "bg-primary text-primary-foreground rounded-md hover:bg-primary hover:text-primary-foreground",
-    today: "font-semibold text-primary",
+    today: "font-semibold text-primary-strong",
     range_start: "bg-primary text-primary-foreground rounded-md",
     range_middle: "bg-accent text-accent-foreground rounded-none",
     range_end: "bg-primary text-primary-foreground rounded-md",

@@ -103,7 +103,7 @@ export function MyAttendanceTab() {
       {/* Month grid — plain div cells, Monday-first */}
       <div className="rounded-lg border bg-card p-4 shadow-xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-          <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" /> Month grid
+          <CalendarDays className="h-4 w-4 text-primary-strong" aria-hidden="true" /> Month grid
         </div>
         <div className="grid grid-cols-7 gap-1.5">
           {WEEKDAYS_MON.map((d) => (
@@ -130,7 +130,7 @@ export function MyAttendanceTab() {
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className={cn("text-xs font-semibold tabular-nums", isToday && "text-primary")}>{dayNum}</span>
+                  <span className={cn("text-xs font-semibold tabular-nums", isToday && "text-primary-strong")}>{dayNum}</span>
                   {r && (
                     <>
                       <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: attStatusDot(r.status) }} />

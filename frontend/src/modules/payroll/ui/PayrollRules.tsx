@@ -137,9 +137,9 @@ export function RulesTab() {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0">
               <div>
                 <CardTitle as="h3" className="flex flex-wrap items-center gap-2 text-base">
-                  <GitBranch className="h-4 w-4 text-primary" />
+                  <GitBranch className="h-4 w-4 text-primary-strong" />
                   {current.name}
-                  <Badge className="bg-primary/10 text-primary hover:bg-primary/10">v{current.version}</Badge>
+                  <Badge className="bg-primary/10 text-primary-strong hover:bg-primary/10">v{current.version}</Badge>
                   <Badge variant="outline" className="bg-success-subtle text-success dark:bg-success-subtle dark:text-success">
                     Active
                   </Badge>

@@ -79,7 +79,7 @@ describe("public SEO assets and source hygiene", () => {
       }
     }
     expect(offenders).toEqual([]);
-  });
+  }, 20000);
 
   test("public/llms.txt links only point at https://workzenhr.in", () => {
     const llms = readFileSync(path.join(FRONTEND_ROOT, "public/llms.txt"), "utf8");

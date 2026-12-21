@@ -47,7 +47,7 @@ export interface TimetableGridProps {
 }
 
 const DEFAULT_SLOT_CONFIG: Record<string, { bg: string; text: string; icon: ElementType }> = {
-  REGULAR: { bg: "bg-primary/10", text: "text-primary", icon: Calendar },
+  REGULAR: { bg: "bg-primary/10", text: "text-primary-strong", icon: Calendar },
   BREAK: { bg: "bg-warning/10", text: "text-warning-foreground dark:text-warning", icon: Clock },
 };
 
@@ -113,7 +113,7 @@ export function TimetableGrid({
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
-              className="flex items-center gap-1 text-2xs font-bold uppercase text-primary hover:underline disabled:opacity-50"
+              className="flex items-center gap-1 text-2xs font-bold uppercase text-primary-strong hover:underline disabled:opacity-50"
             >
               <RefreshCw className={cn("h-3 w-3", isRefreshing && "animate-spin")} aria-hidden="true" />
               Refresh Grid
@@ -136,7 +136,7 @@ export function TimetableGrid({
             </div>
             {days.map((day) => (
               <div key={day.value} className="rounded-lg border border-primary/10 bg-primary/5 p-3 text-center">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">{day.label}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-strong">{day.label}</span>
               </div>
             ))}
           </div>
@@ -149,7 +149,7 @@ export function TimetableGrid({
                   <div className="my-1 h-px w-4 bg-border" />
                   <span className="text-2xs font-bold text-foreground">{timeSlot.end}</span>
                   {timeSlot.label && (
-                    <span className="mt-1 text-[8px] font-bold uppercase text-muted-foreground">{timeSlot.label}</span>
+                    <span className="mt-1 text-2xs font-bold uppercase text-muted-foreground">{timeSlot.label}</span>
                   )}
                 </div>
 
@@ -222,12 +222,12 @@ export function TimetableGrid({
 
                           <div className="mt-auto">
                             <p className={cn("line-clamp-1 text-xs font-bold uppercase", config?.text)}>{slot.title}</p>
-                            {slot.subtitle && <p className="mt-0.5 truncate text-[9px] font-bold text-muted-foreground">{slot.subtitle}</p>}
+                            {slot.subtitle && <p className="mt-0.5 truncate text-2xs font-bold text-muted-foreground">{slot.subtitle}</p>}
                           </div>
 
                           {slot.metadata?.room && (
                             <div className="absolute bottom-1.5 right-1.5">
-                              <Badge variant="outline" className="bg-background/60 px-1 py-0 text-[8px] backdrop-blur-sm">
+                              <Badge variant="outline" className="bg-background/60 px-1 py-0 text-2xs backdrop-blur-sm">
                                 R: {slot.metadata.room}
                               </Badge>
                             </div>
@@ -236,7 +236,7 @@ export function TimetableGrid({
                       ) : (
                         <div className="flex h-full items-center justify-center opacity-0 transition-all group-hover:opacity-100">
                           <div className="rounded-full bg-primary/10 p-2">
-                            <Plus className="h-5 w-5 text-primary" aria-hidden="true" />
+                            <Plus className="h-5 w-5 text-primary-strong" aria-hidden="true" />
                           </div>
                         </div>
                       )}

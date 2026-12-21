@@ -1,6 +1,6 @@
 "use client";
 
-// Final CTA band — a restrained emerald-950 panel with quiet zen arcs.
+// Final CTA band — a restrained brand panel with quiet zen arcs.
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { navigate } from "@/components/layout/router.client";
@@ -10,11 +10,11 @@ export function FinalCta() {
   return (
     <div className="mt-16 sm:mt-20">
         <Reveal>
-          <div className="relative overflow-hidden rounded-2xl bg-emerald-950 px-6 py-16 text-center sm:px-12 sm:py-20 dark:bg-emerald-950">
+          <div className="relative overflow-hidden rounded-2xl bg-brand-panel px-6 py-16 text-center text-brand-panel-foreground sm:px-12 sm:py-20">
             {/* Quiet zen arcs, top right. */}
             <svg
               aria-hidden="true"
-              className="pointer-events-none absolute -right-40 -top-48 h-[560px] w-[560px] text-white/[0.05]"
+              className="pointer-events-none absolute -right-40 -top-48 h-[560px] w-[560px] text-brand-panel-foreground/[0.06]"
               fill="none"
             >
               {[70, 130, 190, 250].map((radius) => (
@@ -24,19 +24,19 @@ export function FinalCta() {
             {/* Soft glow, bottom left. */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl"
+              className="pointer-events-none absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-primary/25 blur-3xl"
             />
 
-            <h3 className="relative text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            <h3 className="relative text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
               Run HR like it's 2026.
             </h3>
-            <p className="relative mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-emerald-100/80 sm:text-base">
+            <p className="relative mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-brand-panel-foreground/80 sm:text-base">
               Set up your workspace in minutes, invite your team, and let the paperwork run itself.
             </p>
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button
                 size="lg"
-                className="h-11 bg-white px-6 text-emerald-950 hover:bg-emerald-50"
+                className="h-11 bg-brand-panel-foreground px-6 text-brand-panel hover:bg-brand-panel-foreground/90"
                 onClick={() => navigate("/signup")}
               >
                 Start free
@@ -51,7 +51,7 @@ export function FinalCta() {
                 Book a demo
               </Button>
             </div>
-            <p className="relative mt-5 text-xs text-emerald-100/60">
+            <p className="relative mt-5 text-xs text-brand-panel-foreground/60">
               Free plan · No credit card required
             </p>
           </div>

@@ -102,8 +102,8 @@ export function Features() {
               delay={Math.min(i * 0.05, 0.25)}
               className={cn("h-full", feature.span)}
             >
-              <article className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md dark:hover:border-emerald-900/60">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] transition-transform duration-200 group-hover:scale-105 dark:ring-white/[0.06]">
+              <article className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] transition-transform duration-200 group-hover:scale-105 dark:ring-white/[0.06]">
                   <feature.icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h3 className="mt-4 text-base font-semibold tracking-tight">{feature.title}</h3>
@@ -154,13 +154,13 @@ function PayrollIllustration() {
             <span className="text-muted-foreground">{row.label}</span>
             <span className="font-medium tabular-nums">{row.value}</span>
           </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-200/70 dark:bg-zinc-800">
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
             <div
               className={cn(
                 "h-full rounded-full",
                 row.emphasis
-                  ? "bg-emerald-600 dark:bg-emerald-500"
-                  : "bg-teal-500/70 dark:bg-teal-400/70"
+                  ? "bg-primary"
+                  : "bg-chart-2/70"
               )}
               style={{ width: row.width }}
             />
@@ -198,8 +198,8 @@ function AnalyticsIllustration() {
             className={cn(
               "flex-1 rounded-[3px]",
               i === bars.length - 1
-                ? "bg-emerald-600 dark:bg-emerald-500"
-                : "bg-emerald-600/35 dark:bg-emerald-500/35"
+                ? "bg-primary"
+                : "bg-primary/35"
             )}
             style={{ height: `${height}%` }}
           />

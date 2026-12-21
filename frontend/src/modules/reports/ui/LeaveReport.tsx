@@ -53,8 +53,8 @@ export function LeaveReport({ queryString = "", year }: { queryString?: string; 
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Pending approvals" value={q.data.pending} icon={CalendarDays} iconClassName="text-warning" />
-            <StatCard label="Leave days taken" value={totalDays} icon={CalendarCheck} iconClassName="text-primary" />
-            <StatCard label="Requests" value={totalRequests} icon={CalendarDays} iconClassName="text-primary" />
+            <StatCard label="Leave days taken" value={totalDays} icon={CalendarCheck} iconClassName="text-primary-strong" />
+            <StatCard label="Requests" value={totalRequests} icon={CalendarDays} iconClassName="text-primary-strong" />
             <StatCard label="Most used type" value={q.data.byType.slice().sort((a, b) => b.days - a.days)[0]?.name ?? "—"} icon={TrendingUp} iconClassName="text-info" />
           </div>
 

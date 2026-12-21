@@ -169,7 +169,7 @@ export function RunValidationPanel({
     <Card className="overflow-hidden rounded-2xl shadow-xs">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0 pb-3">
         <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
-          <ClipboardCheck className="h-4 w-4 text-primary" />
+          <ClipboardCheck className="h-4 w-4 text-primary-strong" />
           Pre-flight checks
           {open && !isLoading && !isError && (
             <span className="text-xs font-normal text-muted-foreground">

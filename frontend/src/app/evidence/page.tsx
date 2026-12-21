@@ -65,19 +65,19 @@ export default function EvidencePage() {
           </p>
           <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
             Related pages:{" "}
-            <a href="/hrms-software" className="font-medium text-primary underline-offset-4 hover:underline">
+            <a href="/hrms-software" className="font-medium text-primary-strong underline-offset-4 hover:underline">
               HRMS software in India
             </a>
             ,{" "}
-            <a href="/payroll-software-india" className="font-medium text-primary underline-offset-4 hover:underline">
+            <a href="/payroll-software-india" className="font-medium text-primary-strong underline-offset-4 hover:underline">
               payroll software in India
             </a>
             ,{" "}
-            <a href="/security" className="font-medium text-primary underline-offset-4 hover:underline">
+            <a href="/security" className="font-medium text-primary-strong underline-offset-4 hover:underline">
               security
             </a>{" "}
             and{" "}
-            <a href="/pricing" className="font-medium text-primary underline-offset-4 hover:underline">
+            <a href="/pricing" className="font-medium text-primary-strong underline-offset-4 hover:underline">
               pricing
             </a>
             .

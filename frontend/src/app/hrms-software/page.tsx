@@ -160,7 +160,7 @@ export default function HrmsSoftwarePage() {
             ))}
           </ul>
           <p className="mt-4 text-sm">
-            <a href="/pricing" className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400">
+            <a href="/pricing" className="font-medium text-primary-strong underline-offset-4 hover:underline">
               Compare plans and features
             </a>
           </p>

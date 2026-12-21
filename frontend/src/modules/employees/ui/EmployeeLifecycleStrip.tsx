@@ -70,7 +70,7 @@ export function EmployeeLifecycleStrip({ employee }: { employee: EmployeeDTO }) 
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
                   state === "done" && "border-success/25 bg-success-subtle text-success",
-                  state === "current" && "border-primary/40 bg-primary/10 font-medium text-primary",
+                  state === "current" && "border-primary/40 bg-primary/10 font-medium text-primary-strong",
                   state === "upcoming" && "text-muted-foreground"
                 )}
               >

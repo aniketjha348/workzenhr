@@ -48,6 +48,7 @@ import {
   type ThemeColors,
 } from "@/lib/theming/erp-themes";
 import { contrastRatio } from "@/lib/theming/color-derivation";
+import { brandOnDark, brandOnLight } from "@/shared/utils/brand-color";
 
 export interface AppearanceContextValue {
   theme: Theme;
@@ -154,6 +155,10 @@ export function buildAppearanceVars(
   const primaryOverride = prefs.primaryColor?.trim();
   const primary = primaryOverride || c.primary;
   const primaryForeground = onColor(primary);
+  // AA-safe brand text colour for the active surface (small labels/links on
+  // neutral backgrounds), independent of the solid-fill --primary.
+  const primaryStrong =
+    (isDark ? brandOnDark(primary, 5.2) : brandOnLight(primary, 5.2)) ?? primary;
   // Derived brand surfaces must keep following the tenant's BrandTheme
   // (which sets --brand-primary / --brand-primary-dark) before falling back
   // to the user's appearance primary.
@@ -165,6 +170,8 @@ export function buildAppearanceVars(
     "--app-primary-dark": primary,
     "--app-primary-foreground": primaryForeground,
     "--app-primary-dark-foreground": primaryForeground,
+    "--app-primary-strong": primaryStrong,
+    "--app-primary-dark-strong": primaryStrong,
 
     // Surfaces & text
     "--background": c.background,
@@ -300,10 +307,26 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       root.style.setProperty(name, value);
     }
     root.style.fontSize = `${FONT_SIZE_PX[preferences.fontSize] ?? 16}px`;
+    // Shift the whole weight scale, mirroring the ERP appearance engine.
+    const baseWeight = FONT_WEIGHT_VALUE[preferences.fontWeight] ?? 400;
+    const offset = baseWeight - 400;
+    for (const [key, original] of Object.entries({ light: 300, normal: 400, medium: 500, semibold: 600, bold: 700 })) {
+      root.style.setProperty(
+        `--app-weight-${key}`,
+        String(Math.min(900, Math.max(100, original + offset)))
+      );
+    }
     root.setAttribute("data-sidebar-style", preferences.sidebarStyle);
     root.setAttribute("data-animation-level", preferences.animationLevel);
     root.setAttribute("data-layout-density", preferences.layoutDensity);
     root.classList.toggle("glassmorphism-enabled", preferences.glassmorphism);
+    // Glass variables consumed by the tokens.css chrome surfaces.
+    root.style.setProperty("--glass-blur", preferences.glassmorphism ? "12px" : "0px");
+    root.style.setProperty("--glass-opacity", preferences.glassmorphism ? "0.8" : "1");
+    root.style.setProperty(
+      "--glass-border",
+      preferences.glassmorphism ? "rgba(255, 255, 255, 0.1)" : "transparent"
+    );
   }, [theme, preferences, isDarkMode]);
 
   const value = useMemo<AppearanceContextValue>(

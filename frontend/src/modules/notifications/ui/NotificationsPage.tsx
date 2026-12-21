@@ -149,7 +149,7 @@ export default function NotificationsPage() {
                 onClick={() => openNotification(n)}
                 className="flex w-full items-start gap-3 p-4 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <MailOpen className={cn("mt-0.5 h-4 w-4 shrink-0", n.readAt ? "text-muted-foreground" : "text-primary")} aria-hidden="true" />
+                <MailOpen className={cn("mt-0.5 h-4 w-4 shrink-0", n.readAt ? "text-muted-foreground" : "text-primary-strong")} aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className={cn("text-sm", n.readAt ? "font-medium" : "font-semibold")}>{n.title}</p>

@@ -118,7 +118,7 @@ export function GoalsTab() {
             label={`Goals in ${quarter}`}
             value={total}
             icon={Target}
-            iconColor="text-primary"
+            iconColor="text-primary-strong"
             iconBgColor="bg-primary/10"
             description="Matches the current filters"
           />

@@ -35,7 +35,7 @@ export function EmptyState({
   return (
     <div role={role} className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}>
       <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-card shadow-xs">
-        <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+        <Icon className="h-5 w-5 text-primary-strong" aria-hidden="true" />
       </div>
       <Heading className="mt-4 text-balance text-base font-semibold tracking-tight">{title}</Heading>
       {description && <p className="mt-1.5 max-w-sm text-pretty text-sm leading-relaxed text-muted-foreground">{description}</p>}

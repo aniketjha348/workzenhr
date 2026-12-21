@@ -58,11 +58,11 @@ export function AttendanceReport({
       ) : q.data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <StatCard label="Present days" value={q.data.summary.presentDays} icon={CalendarCheck} iconClassName="text-primary" />
+            <StatCard label="Present days" value={q.data.summary.presentDays} icon={CalendarCheck} iconClassName="text-primary-strong" />
             <StatCard label="Late marks" value={q.data.summary.lateDays} icon={CalendarDays} iconClassName="text-warning" />
             <StatCard label="Absent days" value={q.data.summary.absentDays} icon={CalendarDays} iconClassName="text-danger" />
             <StatCard label="On leave" value={q.data.summary.onLeaveDays} icon={CalendarDays} iconClassName="text-info" />
-            <StatCard label="Overtime" value={fmtMinutes(q.data.summary.overtimeMinutes)} icon={TrendingUp} iconClassName="text-primary" />
+            <StatCard label="Overtime" value={fmtMinutes(q.data.summary.overtimeMinutes)} icon={TrendingUp} iconClassName="text-primary-strong" />
           </div>
 
           <ChartCard title="Attendance rate" headingLevel="h2" subtitle="Share of employees present per day · selected range" height={260} aria-label="Line chart showing present percentage per day over the selected date range">

@@ -20,7 +20,7 @@ export function StepIndicator({ active }: { active: number }) {
               className={cn(
                 "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
                 state === "done" && "border-primary bg-primary text-primary-foreground",
-                state === "current" && "border-primary text-primary",
+                state === "current" && "border-primary text-primary-strong",
                 state === "todo" && "border-border text-muted-foreground"
               )}
             >

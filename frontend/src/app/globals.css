@@ -100,14 +100,26 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --radius-xs: calc(var(--radius) / 6);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 2);
+  /* Weight scale follows the appearance preference: AppearanceProvider shifts
+     every step by (selected base weight − 400), so "Bold" thickens the whole
+     hierarchy, not just body text. */
+  --font-weight-light: var(--app-weight-light, 300);
+  --font-weight-normal: var(--app-weight-normal, 400);
+  --font-weight-medium: var(--app-weight-medium, 500);
+  --font-weight-semibold: var(--app-weight-semibold, 600);
+  --font-weight-bold: var(--app-weight-bold, 700);
 }
 
 @layer base {

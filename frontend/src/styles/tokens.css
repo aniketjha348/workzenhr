@@ -15,6 +15,7 @@
 
 :root {
   --radius: 12px;
+  color-scheme: light;
   /* Shared motion and stacking conventions for new/touched surfaces. */
   --motion-duration-fast: 120ms;
   --motion-duration-standard: 180ms;
@@ -43,6 +44,10 @@
   --popover-foreground: #1e293b;
   /* Brand: ERP blue, overridable per tenant (BrandTheme) or per user appearance */
   --primary: var(--brand-primary, var(--app-primary, #3b82f6));
+  /* AA-safe brand text: primary darkened (light) / lightened (dark) until
+     small brand-coloured text clears 4.5:1 on the page surface. Solid fills
+     keep --primary; only text/icon-on-neutral uses this. */
+  --primary-strong: var(--brand-primary-strong, var(--app-primary-strong, #1d4ed8));
   --primary-foreground: var(--app-primary-foreground, #ffffff);
   --secondary: #f1f5f9;
   --secondary-foreground: #1e293b;
@@ -103,6 +108,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* ERP default-dark surfaces */
   --background: #0f172a;
   --canvas: #0f172a;
@@ -112,6 +118,7 @@
   --popover: #1e293b;
   --popover-foreground: #f1f5f9;
   --primary: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
+  --primary-strong: var(--brand-primary-dark-strong, var(--app-primary-dark-strong, #93c5fd));
   --primary-foreground: var(--app-primary-dark-foreground, #0b1220);
   --secondary: #334155;
   --secondary-foreground: #f1f5f9;
@@ -173,8 +180,15 @@ html[data-sidebar-style="glass"] header[data-topbar] {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-html.glassmorphism-enabled .bg-card {
-  backdrop-filter: blur(4px);
+html.glassmorphism-enabled aside[data-sidebar] {
+  background-color: color-mix(in srgb, var(--sidebar) calc(var(--glass-opacity, 0.8) * 100%), transparent);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
+}
+html.glassmorphism-enabled header[data-topbar] {
+  background-color: color-mix(in srgb, var(--background) calc(var(--glass-opacity, 0.8) * 100%), transparent);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
 }
 
 /* ---------- ERP animation levels ---------- */

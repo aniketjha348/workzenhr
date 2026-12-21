@@ -30,7 +30,7 @@ export function Integrations() {
   return (
     <div id="integrations" className="mt-16 scroll-mt-20 border-t pt-12 sm:mt-20 sm:pt-16">
       <div className="max-w-2xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-strong">
           Integrations
         </p>
         <h3 className="mt-3 text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -45,8 +45,8 @@ export function Integrations() {
         <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {INTEGRATIONS.map((integration, i) => (
             <Reveal key={integration.name} delay={Math.min(i * 0.04, 0.2)} className="h-full">
-              <div className="flex h-full items-center gap-3.5 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-emerald-200 hover:bg-accent/40 dark:hover:border-emerald-900/60">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-zinc-600 dark:text-zinc-300">
+              <div className="flex h-full items-center gap-3.5 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/40">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground">
                   <integration.icon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
@@ -72,7 +72,7 @@ export function Integrations() {
             Need something we haven&apos;t shipped?{" "}
             <Link
               to="/demo"
-              className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+              className="font-medium text-primary-strong underline-offset-4 hover:underline"
             >
               tell us what you need
             </Link>

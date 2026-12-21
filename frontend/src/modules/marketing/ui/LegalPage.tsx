@@ -43,7 +43,7 @@ export function LegalPage({ doc }: { doc: LegalDocKey }) {
       </header>
 
       <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6 sm:px-6">
-        <p className="text-xs font-medium uppercase tracking-wide text-primary">Legal & trust</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-primary-strong">Legal & trust</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">{content.title}</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{content.summary}</p>
         <p className="mt-1 text-xs text-muted-foreground">Last updated {content.updated}</p>
@@ -56,7 +56,7 @@ export function LegalPage({ doc }: { doc: LegalDocKey }) {
               aria-current={route.key === doc ? "page" : undefined}
               className={
                 route.key === doc
-                  ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-xs font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   : "rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-primary/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               }
             >
@@ -87,7 +87,7 @@ export function LegalPage({ doc }: { doc: LegalDocKey }) {
 
         <div className="mt-12 rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
           Questions about this document? Contact{" "}
-          <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="font-medium text-primary hover:underline">
+          <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="font-medium text-primary-strong hover:underline">
             {LEGAL_CONTACT_EMAIL}
           </a>
           .

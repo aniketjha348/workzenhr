@@ -155,7 +155,7 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
             label="Available balance"
             value={`${formatLeaveDays(balanceTotals.available)} days`}
             icon={CalendarDays}
-            iconColor="text-primary"
+            iconColor="text-primary-strong"
             iconBgColor="bg-primary/10"
             description="Across leave types"
           />

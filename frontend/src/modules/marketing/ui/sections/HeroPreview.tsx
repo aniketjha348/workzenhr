@@ -45,30 +45,30 @@ const STATS: { icon: LucideIcon; label: string; value: string; hint: string }[] 
 const LEAVE_ROWS = [
   {
     initials: "AS",
-    tint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+    tint: "bg-primary/10 text-primary-strong",
     name: "Aarav Shah",
     detail: "Casual leave · Today – Tomorrow",
     status: "Pending",
     statusClass:
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300",
+      "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning",
   },
   {
     initials: "MI",
-    tint: "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300",
+    tint: "bg-info-subtle text-info",
     name: "Meera Iyer",
     detail: "Sick leave · 16 Jan",
     status: "Approved",
     statusClass:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300",
+      "border-success/25 bg-success-subtle text-success",
   },
   {
     initials: "RD",
-    tint: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+    tint: "bg-warning-subtle text-warning-foreground dark:text-warning",
     name: "Rohan Das",
     detail: "Earned leave · 20 – 22 Jan",
     status: "Pending",
     statusClass:
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300",
+      "border-warning/30 bg-warning-subtle text-warning-foreground dark:text-warning",
   },
 ];
 
@@ -89,23 +89,23 @@ export function HeroPreview() {
       {/* Soft depth beneath the window. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-6 bottom-0 top-10 rounded-[2rem] bg-emerald-950/[0.045] blur-2xl dark:bg-black/30"
+        className="pointer-events-none absolute -inset-x-6 bottom-0 top-10 rounded-[2rem] bg-primary/[0.045] blur-2xl dark:bg-black/30"
       />
 
       <div
         role="img"
         aria-label="Preview of the WorkZen HR workspace: a dashboard with headcount, attendance, a growth chart and pending leave requests"
-        className="relative overflow-hidden rounded-xl border border-border bg-card shadow-lg shadow-emerald-950/5 dark:shadow-black/40"
+        className="relative overflow-hidden rounded-xl border border-border bg-card shadow-lg shadow-primary/5 dark:shadow-black/40"
       >
         {/* Browser chrome */}
         <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-2.5">
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-danger/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-warning/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-success/80" />
           </div>
           <div className="mx-auto flex w-full max-w-sm items-center justify-center gap-1.5 rounded-md border bg-background px-2.5 py-1">
-            <Lock className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <Lock className="h-3 w-3 shrink-0 text-primary-strong" />
             <span className="truncate font-mono text-xs text-muted-foreground">
               acme.workzenhr.in
             </span>
@@ -117,7 +117,7 @@ export function HeroPreview() {
         <div className="pointer-events-none select-none bg-background text-left">
           <div className="flex">
             {/* Slim sidebar */}
-            <aside className="hidden w-44 shrink-0 flex-col border-r bg-zinc-50/70 dark:bg-zinc-900/30 md:flex">
+            <aside className="hidden w-44 shrink-0 flex-col border-r bg-muted/30 md:flex">
               <div className="flex items-center gap-2 border-b px-4 py-3">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-primary text-3xs font-bold text-primary-foreground">
                   W
@@ -131,7 +131,7 @@ export function HeroPreview() {
                     className={cn(
                       "flex items-center gap-2 rounded-md px-2.5 py-[7px] text-xs font-medium",
                       navItem.active
-                        ? "bg-primary/10 text-primary"
+                        ? "bg-primary/10 text-primary-strong"
                         : "text-muted-foreground"
                     )}
                   >
@@ -161,10 +161,10 @@ export function HeroPreview() {
                     <kbd className="rounded border bg-background px-1 font-mono text-3xs">⌘K</kbd>
                   </span>
                   <span className="relative">
-                    <Bell className="h-3.5 w-3.5 text-zinc-400" />
-                    <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <Bell className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-success" />
                   </span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700 text-3xs font-semibold text-white dark:bg-emerald-500 dark:text-emerald-950">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-3xs font-semibold text-primary-foreground">
                     PS
                   </span>
                 </div>
@@ -178,7 +178,7 @@ export function HeroPreview() {
                     <div key={stat.label} className="rounded-lg border bg-card p-2.5 sm:p-3">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
-                        <stat.icon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <stat.icon className="h-3.5 w-3.5 text-primary-strong" />
                       </div>
                       <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight">
                         {stat.value}
@@ -204,8 +204,8 @@ export function HeroPreview() {
                     >
                       <defs>
                         <linearGradient id="workzen-hero-area" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--primary, #0b6b50)" stopOpacity="0.16" />
-                          <stop offset="100%" stopColor="var(--primary, #0b6b50)" stopOpacity="0" />
+                          <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.16" />
+                          <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
                         </linearGradient>
                       </defs>
                       {[30, 65, 100].map((y) => (
@@ -216,7 +216,7 @@ export function HeroPreview() {
                           y1={y}
                           y2={y}
                           stroke="currentColor"
-                          className="text-zinc-200 dark:text-zinc-800"
+                          className="text-border"
                           strokeDasharray="3 5"
                           strokeWidth="1"
                         />
@@ -226,7 +226,7 @@ export function HeroPreview() {
                         d={LINE_PATH}
                         fill="none"
                         stroke="currentColor"
-                        className="text-emerald-600 dark:text-emerald-400"
+                        className="text-primary-strong"
                         strokeWidth="2"
                         strokeLinecap="round"
                       />
@@ -234,7 +234,7 @@ export function HeroPreview() {
                         cx="516"
                         cy="8"
                         r="4"
-                        className="fill-background stroke-emerald-600 dark:stroke-emerald-400"
+                        className="fill-background stroke-primary"
                         strokeWidth="2.5"
                       />
                     </svg>
@@ -243,7 +243,7 @@ export function HeroPreview() {
                   <div className="rounded-lg border p-3.5 lg:col-span-2">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-medium">Leave requests</p>
-                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-3xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300">
+                      <span className="rounded-full border border-warning/30 bg-warning-subtle px-2 py-0.5 text-3xs font-medium text-warning-foreground dark:text-warning">
                         3 pending
                       </span>
                     </div>

@@ -53,7 +53,7 @@ export function PlanModulePicker({
             <legend className="flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {category}
               <span className="flex gap-2 normal-case">
-                <button type="button" className="text-xs font-normal text-primary hover:underline" onClick={() => setCategory(keys, true)}>
+                <button type="button" className="text-xs font-normal text-primary-strong hover:underline" onClick={() => setCategory(keys, true)}>
                   select all
                 </button>
                 <button type="button" className="text-xs font-normal text-muted-foreground hover:underline" onClick={() => setCategory(keys, false)}>

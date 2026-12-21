@@ -67,7 +67,7 @@ export function GuidesIndexView() {
                 <p className="mt-4 text-sm">
                   <a
                     href={`/guides/${guide.slug}`}
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-medium text-primary-strong underline-offset-4 hover:underline"
                   >
                     Read guide
                   </a>
@@ -192,7 +192,7 @@ export function GuideArticleView({ guide }: { guide: GuideArticle }) {
                 <li key={reference.url}>
                   <a
                     href={reference.url}
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-medium text-primary-strong underline-offset-4 hover:underline"
                     rel="noopener noreferrer"
                     target="_blank"
                   >
@@ -210,7 +210,7 @@ export function GuideArticleView({ guide }: { guide: GuideArticle }) {
               <li key={link.href}>
                 <a
                   href={link.href}
-                  className="font-medium text-primary underline-offset-4 hover:underline"
+                  className="font-medium text-primary-strong underline-offset-4 hover:underline"
                 >
                   {link.label}
                 </a>

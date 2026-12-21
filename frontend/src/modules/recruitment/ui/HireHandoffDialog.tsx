@@ -239,7 +239,7 @@ export function HireHandoffDialog({
                 Expires in {form.expiresInDays} day(s). After the candidate submits, verify the record under{" "}
                 <Link
                   to="/app/lifecycle?tab=preboarding"
-                  className="font-medium text-primary underline underline-offset-2"
+                  className="font-medium text-primary-strong underline underline-offset-2"
                 >
                   Onboarding &amp; Exit → Preboarding
                 </Link>

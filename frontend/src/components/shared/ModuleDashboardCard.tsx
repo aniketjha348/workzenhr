@@ -27,7 +27,7 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
   description,
   icon: Icon,
   onClick,
-  color = "text-primary",
+  color = "text-primary-strong",
   bgColor = "bg-primary/10",
   gradient = "from-primary/10 to-transparent",
   borderColor = "border-primary/20",
@@ -76,7 +76,7 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
           {badge && <div>{badge}</div>}
         </div>
 
-        <h4 className="text-base font-semibold text-foreground transition-colors group-hover:text-primary">
+        <h4 className="text-base font-semibold text-foreground transition-colors group-hover:text-primary-strong">
           {title}
         </h4>
         <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{description}</p>
@@ -91,7 +91,7 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
         )}
 
         <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-          <span className="flex items-center transition-colors group-hover:text-primary">
+          <span className="flex items-center transition-colors group-hover:text-primary-strong">
             Open Dashboard
             <ChevronRight className="ml-1 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
           </span>

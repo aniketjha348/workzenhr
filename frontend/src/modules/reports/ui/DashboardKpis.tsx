@@ -59,7 +59,7 @@ function Tile({
     info: "bg-info/[0.04]",
   };
   const chipClass: Record<NonNullable<typeof accent>, string> = {
-    primary: "bg-primary/10 text-primary",
+    primary: "bg-primary/10 text-primary-strong",
     success: "bg-success-subtle text-success",
     danger: "bg-danger-subtle text-danger",
     warning: "bg-warning-subtle text-warning-foreground dark:text-warning",

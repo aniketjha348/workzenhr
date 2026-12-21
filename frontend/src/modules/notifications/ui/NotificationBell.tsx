@@ -67,7 +67,7 @@ export function NotificationBell() {
         <div className="flex items-center justify-between border-b px-3 py-2.5">
           <p className="text-sm font-semibold">Notifications</p>
           {unread > 0 && (
-            <button type="button" onClick={markAll} className="text-xs font-medium text-primary hover:underline">
+            <button type="button" onClick={markAll} className="text-xs font-medium text-primary-strong hover:underline">
               Mark all read
             </button>
           )}
@@ -75,7 +75,7 @@ export function NotificationBell() {
         <div className="border-b px-3 py-2">
           <Link
             to="/app/notifications"
-            className="text-xs font-medium text-primary hover:underline"
+            className="text-xs font-medium text-primary-strong hover:underline"
             onClick={() => setOpen(false)}
           >
             View all notifications

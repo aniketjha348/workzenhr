@@ -21,7 +21,7 @@ export function AnnouncementsCard({ announcements }: { announcements: Announceme
         <button
           type="button"
           onClick={() => navigate("/app/announcements")}
-          className="rounded-sm text-xs font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-sm text-xs font-semibold text-primary-strong outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           All announcements
         </button>

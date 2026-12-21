@@ -220,7 +220,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
               {manager ? (
                 <>
                   Reports to{" "}
-                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-foreground hover:text-primary hover:underline">
+                  <button type="button" onClick={() => navigate(`/app/employees/${employee.managerId}`)} className="font-medium text-foreground hover:text-primary-strong hover:underline">
                     {manager.name}
                   </button>{" "}
                   ·{" "}
@@ -239,7 +239,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
           label="Tenure"
           value={tenureLabel(employee.joiningDate)}
           icon={CalendarDays}
-          iconColor="text-primary"
+          iconColor="text-primary-strong"
           iconBgColor="bg-primary/10"
           description={`Joined ${fmtDate(employee.joiningDate)}`}
         />

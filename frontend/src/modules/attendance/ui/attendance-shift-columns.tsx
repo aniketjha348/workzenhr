@@ -27,7 +27,7 @@ export function buildShiftColumns({
         header: "Shift",
         render: (s) => (
           <span className="font-medium">
-            {s.name} {s.isDefault && <Badge className="ml-1.5 bg-primary/10 text-primary hover:bg-primary/10">Default</Badge>}
+            {s.name} {s.isDefault && <Badge className="ml-1.5 bg-primary/10 text-primary-strong hover:bg-primary/10">Default</Badge>}
           </span>
         ),
       },

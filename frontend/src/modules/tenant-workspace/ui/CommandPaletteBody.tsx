@@ -147,7 +147,7 @@ export function CommandPaletteBody() {
         <CommandGroup heading="Quick Actions">
           {quickActions.map((action) => (
             <CommandItem key={action.label} value={`${action.label} ${action.description}`} onSelect={() => go(action.to)}>
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
                 <action.icon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <span className="truncate font-medium">{action.label}</span>

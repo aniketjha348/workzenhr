@@ -161,7 +161,7 @@ export default function EssPage() {
                     to={action.to}
                     className="flex min-h-24 flex-col items-start justify-between gap-3 rounded-lg border bg-card p-3.5 text-left shadow-xs outline-none transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-accent/60 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none"
                   >
-                    <span className="rounded-md bg-primary/10 p-1.5 text-primary">
+                    <span className="rounded-md bg-primary/10 p-1.5 text-primary-strong">
                       <action.icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <span className="text-sm font-medium leading-tight">{action.label}</span>

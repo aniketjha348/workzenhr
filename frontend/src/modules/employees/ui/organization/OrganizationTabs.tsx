@@ -176,7 +176,7 @@ export function OrganizationTabs({
                       )}
                     </div>
                     <span className="flex shrink-0 items-center gap-1 text-xs font-medium">
-                      <Users className="h-3.5 w-3.5 text-primary" />
+                      <Users className="h-3.5 w-3.5 text-primary-strong" />
                       {d.employeeCount ?? 0}
                     </span>
                   </div>
@@ -307,7 +307,7 @@ export function OrganizationTabs({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
-                        <Building2 className="h-4 w-4 shrink-0 text-primary" /> {l.name}
+                        <Building2 className="h-4 w-4 shrink-0 text-primary-strong" /> {l.name}
                       </p>
                       {l.city && <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{l.city}</p>}
                     </div>
@@ -316,7 +316,7 @@ export function OrganizationTabs({
                   {l.address && <p className="text-xs text-muted-foreground">{l.address}</p>}
                   {l.isHQ && (
                     <div className="border-t pt-3">
-                      <Badge className="bg-primary/10 text-xs text-primary hover:bg-primary/10">Headquarters</Badge>
+                      <Badge className="bg-primary/10 text-xs text-primary-strong hover:bg-primary/10">Headquarters</Badge>
                     </div>
                   )}
                 </CardContent>

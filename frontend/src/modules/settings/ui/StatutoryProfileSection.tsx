@@ -74,7 +74,7 @@ export function StatutoryProfileSection({
   return (
     <div className="space-y-4 rounded-lg border bg-card p-4">
       <div className="flex items-start gap-2">
-        <ShieldCheck className="mt-0.5 h-4 w-4 text-primary" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 text-primary-strong" />
         <div>
           <p className="text-sm font-semibold">Statutory profile</p>
           <p className="text-xs text-muted-foreground">

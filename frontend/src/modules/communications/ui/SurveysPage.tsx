@@ -82,7 +82,7 @@ function SurveysModule({ canManage }: { canManage: boolean }) {
         <KpiSkeleton count={3} />
       ) : surveysQ.error ? null : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard label="Open surveys" value={stats.open} icon={ClipboardList} iconColor="text-primary" iconBgColor="bg-primary/10" description="Accepting responses" />
+          <MetricCard label="Open surveys" value={stats.open} icon={ClipboardList} iconColor="text-primary-strong" iconBgColor="bg-primary/10" description="Accepting responses" />
           <MetricCard label="My unanswered" value={stats.unanswered} icon={Vote} iconColor="text-warning-foreground dark:text-warning" iconBgColor="bg-warning-subtle" description={stats.unanswered > 0 ? "Waiting for your response" : "You are all caught up"} />
           <MetricCard label="Total responses" value={stats.responses} icon={BarChart3} iconColor="text-info" iconBgColor="bg-info-subtle" description="Across all surveys" />
         </div>

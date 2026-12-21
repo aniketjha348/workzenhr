@@ -137,7 +137,7 @@ export function AppearanceControls({ compact = false, showMode = true }: { compa
             <button
               type="button"
               onClick={() => setPrimaryColor("")}
-              className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+              className="text-xs font-medium text-primary-strong underline-offset-2 hover:underline"
             >
               Use theme colour
             </button>

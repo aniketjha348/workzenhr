@@ -171,7 +171,7 @@ export function MyScheduleTab() {
                           {day.state === "SHIFT" ? "Shift" : day.state === "WEEKLY_OFF" ? "Off" : day.state === "HOLIDAY" ? "Hol." : "—"}
                         </span>
                         {day.shiftChanged && (
-                          <span className="text-2xs text-primary" aria-hidden="true">•</span>
+                          <span className="text-2xs text-primary-strong" aria-hidden="true">•</span>
                         )}
                       </div>
                     );

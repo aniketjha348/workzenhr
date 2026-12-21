@@ -113,7 +113,7 @@ export function Composer() {
           }}
         >
           <div className="flex items-center gap-2">
-            <Megaphone className="h-4 w-4 text-primary" aria-hidden="true" />
+            <Megaphone className="h-4 w-4 text-primary-strong" aria-hidden="true" />
             <p className="text-sm font-semibold">New announcement</p>
           </div>
           <Input

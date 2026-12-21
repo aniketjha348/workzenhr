@@ -35,6 +35,7 @@ Do not add another styling framework or a competing token file.
 | Role | Token | Usage |
 |---|---|---|
 | Primary brand | `--primary` / `--primary-foreground` | Primary actions, selected navigation, focus ring (ERP blue by default; tenant/user overridable) |
+| Brand text | `--primary-strong` | Small brand-coloured text and links on neutral surfaces; derived to clear WCAG AA in light and dark themes |
 | Page surface | `--background` / `--canvas` | Public pages and signed-in workspace canvas |
 | Raised surface | `--card` / `--surface-raised` | Forms, data panels, menus and modal surfaces |
 | Sunken surface | `--surface-sunken` / `--muted` | Secondary areas, table headers and quiet controls |
@@ -81,6 +82,7 @@ Use Outfit (the default appearance font; Inter, Roboto, Poppins and Lexend are u
 - Clear page title, concise explanation, one primary CTA and a secondary path.
 - Product screenshots should show real functionality; do not fake customer logos, metrics or testimonials.
 - Landing pages should explain a distinct search/user intent and not duplicate existing pages.
+- Marketing carries the same ERP identity as the workspace: semantic tokens only (`primary`, `success`, `warning`, `danger`, `brand-panel`), never raw Tailwind palette hues. `tests/styles/identity-drift.test.ts` enforces this for the marketing and auth surfaces.
 
 ### Tenant workspace
 - Desktop: collapsible navigation rail/sidebar, sticky topbar, max-width content area.

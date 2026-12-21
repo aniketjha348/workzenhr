@@ -35,7 +35,7 @@ const CHECKINS = [
 const ATTENDANCE_ROWS = [
   {
     initials: "AS",
-    tint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+    tint: "bg-primary/10 text-primary-strong",
     name: "Aarav Shah",
     team: "Engineering",
     meta: "Checked in 9:02",
@@ -44,7 +44,7 @@ const ATTENDANCE_ROWS = [
   },
   {
     initials: "NK",
-    tint: "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300",
+    tint: "bg-info-subtle text-info",
     name: "Neha Kulkarni",
     team: "Design",
     meta: "Checked in 10:14",
@@ -53,7 +53,7 @@ const ATTENDANCE_ROWS = [
   },
   {
     initials: "RD",
-    tint: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+    tint: "bg-warning-subtle text-warning-foreground dark:text-warning",
     name: "Rohan Das",
     team: "Sales",
     meta: "Approved on 12 Jan",
@@ -80,7 +80,7 @@ export function DashboardPreview() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
           <Reveal>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-strong">
               Product
             </p>
             <h2
@@ -96,7 +96,7 @@ export function DashboardPreview() {
             <ul className="mt-8 space-y-5">
               {POINTS.map((point) => (
                 <li key={point.title} className="flex gap-3.5">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
                     <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                   </span>
                   <div>
@@ -126,7 +126,7 @@ function AttendancePanel() {
       <div
         role="img"
         aria-label="Preview of the Attendance today panel: check-in activity by time and individual employee statuses"
-        className="pointer-events-none select-none rounded-xl border bg-card p-5 shadow-lg shadow-emerald-950/5 dark:shadow-black/40 sm:p-6"
+        className="pointer-events-none select-none rounded-xl border bg-card p-5 shadow-lg shadow-primary/5 dark:shadow-black/40 sm:p-6"
       >
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -152,8 +152,8 @@ function AttendancePanel() {
                   className={cn(
                     "w-full rounded-[3px]",
                     checkin.late
-                      ? "bg-amber-400/80"
-                      : "bg-emerald-500/75 dark:bg-emerald-500/60"
+                      ? "bg-warning/80"
+                      : "bg-success/75 dark:bg-success/60"
                   )}
                   style={{ height: checkin.height }}
                 />
@@ -199,7 +199,7 @@ function AttendancePanel() {
         aria-hidden="true"
         className="absolute -bottom-6 -right-2 hidden items-center gap-3 rounded-lg border bg-card px-4 py-3 shadow-card sm:flex lg:-right-6"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
           <BadgeCheck className="h-4 w-4" />
         </span>
         <div>

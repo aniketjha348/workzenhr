@@ -137,7 +137,7 @@ function FeedModule() {
                 {greetings.map((greeting) => (
                   <Card key={`${greeting.type}-${greeting.employeeId}-${greeting.date}`} className="shadow-xs">
                     <CardContent className="flex items-start gap-3 p-4">
-                      <span className="mt-0.5 text-primary" aria-hidden="true">
+                      <span className="mt-0.5 text-primary-strong" aria-hidden="true">
                         {greeting.type === "BIRTHDAY" ? (
                           <Gift className="h-5 w-5" />
                         ) : (
@@ -190,7 +190,7 @@ function FeedModule() {
                 <h2 id="pinned-announcements-heading" className="text-sm font-semibold">
                   Pinned announcements
                 </h2>
-                <a href="/app/announcements" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+                <a href="/app/announcements" className="text-xs font-medium text-primary-strong underline-offset-4 hover:underline">
                   See all announcements
                 </a>
               </div>
@@ -199,7 +199,7 @@ function FeedModule() {
                   <Card key={announcement.id} className="border-primary/40 bg-primary/5 shadow-xs">
                     <CardContent className="space-y-1.5 p-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                        <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary-strong">
                           <Pin className="mr-1 h-3 w-3" aria-hidden="true" /> Pinned
                         </Badge>
                         <p className="font-semibold">{announcement.title}</p>

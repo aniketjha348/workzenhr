@@ -19,9 +19,9 @@ export default function GlobalError({
 
   const button: React.CSSProperties = {
     borderRadius: 8,
-    border: "1px solid #d4d4d8",
+    border: "1px solid #cbd5e1",
     background: "#fff",
-    color: "#18181b",
+    color: "#1e293b",
     padding: "8px 14px",
     fontSize: 14,
     cursor: "pointer",
@@ -29,22 +29,22 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body style={{ margin: 0, background: "#fafafa", color: "#18181b", fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif" }}>
+      <body style={{ margin: 0, background: "#f8fafc", color: "#1e293b", fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif" }}>
         <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
           <div style={{ maxWidth: 440 }}>
-            <p style={{ margin: 0, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "#71717a" }}>500</p>
+            <p style={{ margin: 0, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "#64748b" }}>500</p>
             <h1 style={{ margin: "8px 0", fontSize: 24 }}>Something went wrong</h1>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#52525b" }}>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#475569" }}>
               An unexpected error occurred while loading the application. Your data is safe.
             </p>
             {error.digest && (
-              <p style={{ marginTop: 8, fontSize: 12, color: "#a1a1aa" }}>Reference: {error.digest}</p>
+              <p style={{ marginTop: 8, fontSize: 12, color: "#94a3b8" }}>Reference: {error.digest}</p>
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
               <button type="button" onClick={() => reset()} style={button}>
                 Try again
               </button>
-              <button type="button" onClick={() => window.location.reload()} style={{ ...button, background: "#18181b", color: "#fff", borderColor: "#18181b" }}>
+              <button type="button" onClick={() => window.location.reload()} style={{ ...button, background: "#3b82f6", color: "#fff", borderColor: "#3b82f6" }}>
                 Reload
               </button>
             </div>

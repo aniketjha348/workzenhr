@@ -65,7 +65,7 @@ export function PageHeader({
             <span
               aria-hidden="true"
               className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]",
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]",
                 iconClassName,
               )}
             >

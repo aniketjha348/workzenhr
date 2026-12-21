@@ -45,7 +45,7 @@ function PunchGeoLine({
         href={punchMapLink(latitude, longitude)}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-sm font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-sm font-medium text-primary-strong underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         View map
       </a>

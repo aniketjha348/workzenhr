@@ -107,7 +107,7 @@ export function AccountProfileSection({
       <Card>
         <CardHeader className="pb-3">
           <CardTitle as="h3" className="flex items-center gap-2 text-sm">
-            <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
+            <SlidersHorizontal className="h-4 w-4 text-primary-strong" aria-hidden="true" />
             Editable by you
           </CardTitle>
         </CardHeader>

@@ -61,7 +61,7 @@ export function RunVariancePanel({
     <Card className="overflow-hidden rounded-lg shadow-card">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between space-y-0 pb-3">
         <CardTitle as="h3" className="flex items-center gap-2 text-sm font-semibold">
-          <TrendingUp className="h-4 w-4 text-primary" />
+          <TrendingUp className="h-4 w-4 text-primary-strong" />
           Variance vs previous run
           {hasPrevious && data?.previousPeriodMonth != null && data?.previousPeriodYear != null && (
             <span className="text-xs font-normal text-muted-foreground">

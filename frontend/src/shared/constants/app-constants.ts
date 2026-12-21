@@ -45,5 +45,5 @@ export const PAYMENT_STATUSES = ["PAID", "PENDING", "FAILED", "REFUNDED"] as con
 export const TENANT_STATUSES = ["ACTIVE", "SUSPENDED", "DELETED"] as const;
 
 export const DEFAULT_BRAND_COLORS = [
-  "#059669", "#0d9488", "#ca8a04", "#dc2626", "#7c3aed", "#334155",
+  "#3b82f6", "#0d9488", "#ca8a04", "#dc2626", "#7c3aed", "#334155",
 ] as const;

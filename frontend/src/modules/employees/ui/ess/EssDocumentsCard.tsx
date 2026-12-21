@@ -44,7 +44,7 @@ export function EssDocumentsCard() {
         <CardTitle as="h3" className="flex items-center gap-2 text-sm">
           <FolderLock className="h-4 w-4" aria-hidden /> My documents
         </CardTitle>
-        <Link to="/app/documents?view=vault" className="text-xs font-medium text-primary underline-offset-2 hover:underline">
+        <Link to="/app/documents?view=vault" className="text-xs font-medium text-primary-strong underline-offset-2 hover:underline">
           Open vault
         </Link>
       </CardHeader>

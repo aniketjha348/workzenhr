@@ -134,7 +134,7 @@ export function CreateTenantDialog({
               <div className="mt-2 flex items-center gap-2">
                 <code className="flex-1 truncate rounded-md border bg-card px-3 py-2 font-mono text-sm">{result.tempPassword}</code>
                 <Button variant="outline" size="icon" onClick={copyPassword} aria-label="Copy password">
-                  {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
+                  {copied ? <Check className="h-4 w-4 text-primary-strong" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </div>
             </div>

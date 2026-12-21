@@ -54,7 +54,7 @@ export function QuickActionCard({
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-black/[0.04] transition-transform duration-200 dark:ring-white/[0.06]",
+          "flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] transition-transform duration-200 dark:ring-white/[0.06]",
           !disabled && !loading && "group-hover/qac:rotate-6 group-hover/qac:scale-105",
           iconClassName,
         )}
@@ -65,7 +65,7 @@ export function QuickActionCard({
           <Icon className="h-5 w-5" />
         ) : null}
       </span>
-      <span className="text-sm font-medium leading-snug transition-colors group-hover/qac:text-primary">
+      <span className="text-sm font-medium leading-snug transition-colors group-hover/qac:text-primary-strong">
         {label}
       </span>
       {children}

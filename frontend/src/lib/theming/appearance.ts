@@ -94,7 +94,7 @@ export const DENSITY_OPTIONS: {
 }[] = [
   { value: "compact", label: "Compact", pagePadding: "0.75rem", contentGap: "1rem" },
   { value: "comfortable", label: "Comfortable", pagePadding: "1.25rem", contentGap: "1.5rem" },
-  { value: "spacious", label: "Spacious", pagePadding: "2rem", contentGap: "2rem" },
+  { value: "spacious", label: "Spacious", pagePadding: "2rem", contentGap: "2.5rem" },
 ];
 
 export const SIDEBAR_STYLE_OPTIONS: { value: SidebarStyle; label: string }[] = [

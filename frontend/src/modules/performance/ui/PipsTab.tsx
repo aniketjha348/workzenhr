@@ -66,7 +66,7 @@ export function PipsTab() {
             label="Objectives met"
             value={`${objectiveRate}%`}
             icon={Target}
-            iconColor="text-primary"
+            iconColor="text-primary-strong"
             iconBgColor="bg-primary/10"
             description={`${metObjectives} of ${totalObjectives} objectives`}
           />

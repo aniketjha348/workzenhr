@@ -38,7 +38,7 @@ export function StageStepper({ stage }: { stage: string }) {
               className={cn(
                 "rounded-full border px-2.5 py-1 text-2xs font-medium",
                 active ? "border-primary bg-primary text-primary-foreground"
-                  : done ? "border-primary/40 bg-primary/10 text-primary"
+                  : done ? "border-primary/40 bg-primary/10 text-primary-strong"
                     : "text-muted-foreground"
               )}
             >

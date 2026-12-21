@@ -132,7 +132,7 @@ export function ApplyDialog({
       <DialogContent className="sm:max-w-lg">
         {job && applied ? (
           <div className="flex flex-col items-center gap-4 py-4 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
               <CircleCheck className="h-6 w-6" aria-hidden="true" />
             </span>
             <div className="space-y-1.5">

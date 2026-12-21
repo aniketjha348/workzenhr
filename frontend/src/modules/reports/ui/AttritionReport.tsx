@@ -43,7 +43,7 @@ export function AttritionReport({ queryString = "" }: { queryString?: string }) 
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Exits (12 months)" value={data.summary.exits12m} icon={TrendingDown} iconClassName="text-danger" />
-        <StatCard label="Avg. tenure" value={`${data.summary.avgTenureMonths} mo`} icon={UserRoundCheck} iconClassName="text-primary" />
+        <StatCard label="Avg. tenure" value={`${data.summary.avgTenureMonths} mo`} icon={UserRoundCheck} iconClassName="text-primary-strong" />
         <StatCard
           label="Top attrition dept"
           value={data.byDepartment.slice().sort((a, b) => b.exits - a.exits)[0]?.name ?? "—"}

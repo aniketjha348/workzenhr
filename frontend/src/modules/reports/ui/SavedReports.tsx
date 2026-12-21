@@ -246,7 +246,7 @@ export function SavedReports({ focusId }: { focusId?: string }) {
             <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  {row.pinned && <Pin className="h-3.5 w-3.5 text-primary" aria-label="Pinned" />}
+                  {row.pinned && <Pin className="h-3.5 w-3.5 text-primary-strong" aria-label="Pinned" />}
                   <h3 className="text-sm font-semibold">{row.name}</h3>
                   {row.sharedWithMe && <Badge variant="secondary" className="text-2xs">Shared with me</Badge>}
                   {row.pinned && <Badge variant="outline" className="text-2xs">Pinned</Badge>}

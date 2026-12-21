@@ -58,7 +58,7 @@ export function QuickCreateMenu({
               onClick={() => navigate(action.to)}
               className="gap-2.5 py-2"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">

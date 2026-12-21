@@ -32,7 +32,7 @@ export function SortHeader({
       className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
     >
       {label}
-      <Icon aria-hidden="true" className={active ? "h-3 w-3 text-primary" : "h-3 w-3 opacity-50"} />
+      <Icon aria-hidden="true" className={active ? "h-3 w-3 text-primary-strong" : "h-3 w-3 opacity-50"} />
     </button>
   );
 }

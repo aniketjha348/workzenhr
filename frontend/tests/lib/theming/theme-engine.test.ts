@@ -167,6 +167,9 @@ describe("computeCSSVariables", () => {
       const vars = computeCSSVariables({ primary: hex });
       expect(vars["--brand-primary"]).toBe(brandOnLight(hex)!);
       expect(vars["--brand-primary-dark"]).toBe(brandOnDark(hex)!);
+      // Text-safe variant is derived at the stronger 5.2:1 target.
+      expect(vars["--brand-primary-strong"]).toBe(brandOnLight(hex, 5.2)!);
+      expect(vars["--brand-primary-dark-strong"]).toBe(brandOnDark(hex, 5.2)!);
     }
   });
 
