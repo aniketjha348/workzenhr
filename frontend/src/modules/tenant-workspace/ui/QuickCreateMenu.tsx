@@ -36,7 +36,7 @@ export function QuickCreateMenu({
           type="button"
           aria-label="Create"
           className={cn(
-            "inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-0 text-sm font-medium shadow-card transition-colors duration-(--motion-duration-fast) hover:border-primary/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 sm:w-auto sm:px-2 xl:px-3",
+            "inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-0 text-sm font-medium shadow-xs transition-colors duration-(--motion-duration-fast) hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 sm:w-auto sm:px-2 xl:px-3",
             className,
           )}
         >

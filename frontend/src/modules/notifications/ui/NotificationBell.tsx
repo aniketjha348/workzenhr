@@ -48,8 +48,8 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className="relative flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:w-11" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
-          <Bell className="h-4 w-4" aria-hidden="true" />
+        <button type="button" className="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:w-11" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
+          <Bell className="h-5 w-5" aria-hidden="true" />
           {unread > 0 && (
             <span
               aria-label={`${unread} unread notification${unread === 1 ? "" : "s"}`}

@@ -17,11 +17,11 @@ export function ThemeSwitcher({ className }: { className?: string }) {
           type="button"
           aria-label="Theme and appearance"
           className={cn(
-            "flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11",
+            "flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11",
             className
           )}
         >
-          <Palette className="h-4 w-4" aria-hidden="true" />
+          <Palette className="h-5 w-5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(92vw,360px)] p-0">

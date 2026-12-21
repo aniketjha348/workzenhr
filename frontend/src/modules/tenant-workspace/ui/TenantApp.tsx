@@ -6,17 +6,16 @@
 // route segments.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { PanelLeftClose, PanelLeftOpen, Menu, HelpCircle } from "lucide-react";
+import { ChevronRight, LogOut, Menu, HelpCircle, Shield } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link, useRoute } from "@/components/layout/router.client";
 import { Container } from "@/components/layout/Container";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { NotFoundPage } from "@/components/shared/ErrorPages";
 import { PageLoading, type PageLoadingVariant } from "@/components/shared/PageLoading";
 import { RouteFade } from "@/components/shared/Motion";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
-import { APP_NAME } from "@/config/app";
+import { ROLE_LABELS } from "@/shared/constants/app-constants";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useSessionStore, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { RoleGate } from "@/modules/tenant-workspace/ui/RoleGate";
@@ -31,8 +30,8 @@ import { NAV } from "@/modules/tenant-workspace/services/navigation";
 import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { brandOnLight } from "@/shared/utils/brand-color";
 import { cn } from "@/shared/utils/cn";
+import { statusLabel } from "@/shared/utils/format";
 import { PAGE_LOADERS, preloadPage } from "@/modules/tenant-workspace/ui/page-loaders";
 import { MobileTabBar } from "@/modules/tenant-workspace/ui/MobileTabBar";
 
@@ -140,6 +139,8 @@ export default function TenantApp() {
     return <ChangePasswordScreen userType="tenant" email={session.user.email} />;
   }
 
+  const CurrentNavIcon = currentNav?.icon;
+
   const content = (
     <Suspense fallback={<PageLoading variant={skeletonVariantFor(effectivePath)} />}>
       <TenantRoutes path={effectivePath} permissions={permissions} />
@@ -161,48 +162,59 @@ export default function TenantApp() {
       <aside
         data-sidebar=""
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
-          collapsed ? "w-16" : "w-[232px]"
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs transition-[width] duration-200 lg:flex",
+          collapsed ? "w-[72px]" : "w-[280px]"
         )}
       >
-        <SidebarContent nav={nav} collapsed={collapsed} path={effectivePath} onToggle={toggleSidebar} />
+        <SidebarContent
+          nav={nav}
+          collapsed={collapsed}
+          path={effectivePath}
+          onToggle={toggleSidebar}
+          onLogout={() => logout("tenant")}
+        />
       </aside>
 
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex min-h-[60px] items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex h-16 items-center gap-3 border-b border-border bg-card px-4 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
                 aria-label="Open navigation"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
             </SheetTrigger>
 
-            {/* Issue #59: below md the breadcrumb is hidden, so the current
+            {/* Issue #59: below sm the breadcrumb is hidden, so the current
                 page title takes its place — the sticky topbar keeps context. */}
             {currentNav ? (
               <p
-                className="min-w-0 truncate text-compact font-medium text-foreground md:hidden"
+                className="min-w-0 truncate text-sm font-semibold text-foreground sm:hidden"
                 title={currentNav.label}
                 aria-hidden="true"
               >
                 {currentNav.label}
               </p>
             ) : null}
-            <div className="hidden min-w-0 items-center gap-2 md:flex">
-              {currentNav ? (
-                <Breadcrumbs
-                  items={[{ label: currentNav.group }, { label: currentNav.label }]}
-                  className="truncate"
-                />
-              ) : null}
-            </div>
+            {CurrentNavIcon ? (
+              <span
+                className="hidden shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1.5 text-primary-strong lg:flex"
+                aria-hidden="true"
+              >
+                <CurrentNavIcon className="h-5 w-5" />
+              </span>
+            ) : null}
+            {currentNav ? (
+              <p className="hidden min-w-0 truncate text-lg font-semibold text-foreground sm:block" title={currentNav.label}>
+                {currentNav.label}
+              </p>
+            ) : null}
 
-            <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2">
               <CommandPaletteTrigger />
               <QuickCreateMenu permissions={permissions} features={features} planModules={planModules} />
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
@@ -212,9 +224,9 @@ export default function TenantApp() {
                 type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Help and keyboard shortcuts"
-                className="hidden h-9 w-9 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
               >
-                <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                <HelpCircle className="h-5 w-5" aria-hidden="true" />
               </button>
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
               <ProfileMenu onLogout={() => logout("tenant")} onOpenHelp={() => setHelpOpen(true)} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
@@ -241,20 +253,17 @@ export default function TenantApp() {
               </RouteFade>
             </PullToRefresh>
           </main>
-          <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2.5 text-2xs text-muted-foreground sm:px-6">
-            <span className="truncate">
-              {session?.tenant.name ?? "Workspace"}
-              {session?.tenant.planName ? ` · ${session.tenant.planName} plan` : ""}
-            </span>
-            <span>
-              © {new Date().getFullYear()} {APP_NAME}
-            </span>
-          </footer>
         </div>
         <SheetContent side="left" className="w-[280px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Workspace navigation menu</SheetDescription>
-          <SidebarContent nav={nav} collapsed={false} path={effectivePath} onNavigate={() => setMobileOpen(false)} />
+          <SidebarContent
+            nav={nav}
+            collapsed={false}
+            path={effectivePath}
+            onLogout={() => logout("tenant")}
+            onNavigate={() => setMobileOpen(false)}
+          />
         </SheetContent>
       </Sheet>
       <MobileTabBar
@@ -417,6 +426,7 @@ function SidebarContent({
   path,
   onNavigate,
   onToggle,
+  onLogout,
 }: {
   nav: NavGroup[];
   collapsed: boolean;
@@ -424,49 +434,52 @@ function SidebarContent({
   onNavigate?: () => void;
   /** Desktop collapse/expand toggle, shown at the sidebar header's top-right. */
   onToggle?: () => void;
+  onLogout: () => void;
 }) {
   const session = useTenantSession();
   const tenant = session?.tenant;
   const effectivePath = path === "/app" || path === "/app/" ? defaultRouteFor(session?.permissions ?? EMPTY_PERMISSIONS) : path;
   const isTrial = tenant?.status === "TRIAL" || Boolean(tenant?.trialEndsAt);
-  const badgeBg = brandOnLight(tenant?.brandColor ?? "");
+  const role = session?.user.role;
+  const roleLabel = role ? (ROLE_LABELS[role] ?? statusLabel(role)) : "Member";
   return (
     <div className="flex h-full flex-col">
-      {/* pr-10 (no toggle) keeps the name clear of the mobile drawer's close
-          button; desktop renders the collapse toggle at the top-right here. */}
+      {/* ERP portal header: tinted monogram tile + workspace name/plan and the
+          collapse chevron. pr-10 (no toggle) keeps the name clear of the
+          mobile drawer's close button. */}
       <div
         className={cn(
-          "flex h-[60px] items-center gap-3 border-b border-sidebar-border",
+          "flex border-b border-sidebar-border",
           collapsed
-            ? "h-auto flex-col justify-center gap-1.5 px-0 py-2.5"
-            : onToggle
-              ? "pl-4 pr-2"
-              : "pl-4 pr-10",
+            ? "flex-col items-center gap-1.5 px-0 py-2.5"
+            : cn("h-16 items-center gap-3 px-3", onToggle ? "justify-between" : "pr-10"),
         )}
       >
-        <div
-          className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-xs ring-1 ring-black/10",
-            badgeBg ? "text-white" : "bg-primary text-primary-foreground",
-            collapsed && "h-8 w-8 text-xs",
-          )}
-          style={badgeBg ? { backgroundColor: badgeBg } : undefined}
-        >
-          {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
-        </div>
-        {!collapsed && (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold leading-tight">{tenant?.name ?? "Workspace"}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-sidebar-foreground/60">
-              <span
-                className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
-                aria-hidden="true"
-              />
-              {tenant?.planName ? `${tenant.planName} plan` : "Workspace"}
-              {isTrial ? " · Trial" : ""}
-            </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary-strong",
+              collapsed ? "h-9 w-9" : "h-10 w-10",
+            )}
+          >
+            {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
           </div>
-        )}
+          {!collapsed && (
+            <div className="min-w-0 overflow-hidden">
+              <p className="truncate text-sm font-semibold leading-tight text-sidebar-foreground">
+                {tenant?.name ?? "Workspace"}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-sidebar-foreground/60">
+                <span
+                  className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
+                  aria-hidden="true"
+                />
+                {tenant?.planName ? `${tenant.planName} plan` : "Workspace"}
+                {isTrial ? " · Trial" : ""}
+              </p>
+            </div>
+          )}
+        </div>
         {onToggle && (
           <button
             type="button"
@@ -474,31 +487,41 @@ function SidebarContent({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/70 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            )}
+            className="flex shrink-0 items-center justify-center rounded-lg p-1.5 text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            )}
+            <ChevronRight
+              className={cn("h-4 w-4 transition-transform duration-200", !collapsed && "rotate-180")}
+              aria-hidden="true"
+            />
           </button>
         )}
       </div>
 
       <TooltipProvider delayDuration={150}>
-        <nav className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3" role="navigation" aria-label="Workspace navigation">
+        {!collapsed && (
+          <div className="border-b border-sidebar-border px-3 py-3">
+            <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent/60 p-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-2xs font-medium uppercase tracking-wider text-sidebar-foreground/60">Role</p>
+                <p className="truncate text-sm font-semibold text-sidebar-foreground">{roleLabel}</p>
+              </div>
+            </div>
+          </div>
+        )}
+        <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3" role="navigation" aria-label="Workspace navigation">
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
-                <p className="px-2.5 pb-1.5 text-2xs font-bold uppercase tracking-wider text-sidebar-foreground/55">
+                <p className="px-3 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/55">
                   {group.group}
                 </p>
               ) : groupIndex > 0 ? (
                 <div className="mx-2 mb-2 h-px bg-sidebar-border" aria-hidden="true" />
               ) : null}
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {group.items.map((item) => {
                   const active = effectivePath === item.to || (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`));
                   const link = (
@@ -510,20 +533,14 @@ function SidebarContent({
                       onFocus={() => preloadPage(item.to)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                        "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                         active
-                          ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold shadow-xs"
-                          : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                          ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs"
+                          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         collapsed && "justify-center px-0"
                       )}
                     >
-                      {active && !collapsed && (
-                        <span
-                          className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary-foreground"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <item.icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60")} />
+                      <item.icon aria-hidden="true" className="h-5 w-5 shrink-0" />
                       {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                     </Link>
                   );
@@ -541,8 +558,21 @@ function SidebarContent({
             </div>
           ))}
         </nav>
+        <div className="border-t border-sidebar-border p-3">
+          <button
+            type="button"
+            onClick={onLogout}
+            title={collapsed ? "Logout" : undefined}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-danger outline-none transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+              collapsed && "justify-center px-0"
+            )}
+          >
+            <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {collapsed ? <span className="sr-only">Logout</span> : <span>Logout</span>}
+          </button>
+        </div>
       </TooltipProvider>
-
     </div>
   );
 }

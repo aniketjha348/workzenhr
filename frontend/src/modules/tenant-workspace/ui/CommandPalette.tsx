@@ -9,7 +9,7 @@
 // it unless the user actually searches. This wrapper stays light: the
 // shared zustand store, the trigger button, and the global shortcut
 // listener (which must work before the body chunk loads).
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { useCommandPaletteStore } from "@/modules/tenant-workspace/services/command-palette-store.client";
 import { cn } from "@/shared/utils/cn";
@@ -18,42 +18,27 @@ const CommandPaletteBody = lazy(() =>
   import("@/modules/tenant-workspace/ui/CommandPaletteBody").then((m) => ({ default: m.CommandPaletteBody })),
 );
 
-const subscribeNoop = () => () => {};
-
-/** Platform-correct shortcut label: ⌘K on Apple platforms, Ctrl K elsewhere. */
-function useShortcutLabel() {
-  return useSyncExternalStore(
-    subscribeNoop,
-    () => (/mac|iphone|ipad|ipod/i.test(navigator.userAgent) ? "⌘K" : "Ctrl K"),
-    () => "⌘K"
-  );
-}
-
 /**
- * Topbar trigger: bordered "Search…" box with a ⌘K chip on desktop,
- * compact icon-only button on mobile.
+ * Topbar trigger: ERP-style muted "Search..." pill on desktop, compact
+ * icon-only button on mobile. Opens the global command palette.
  */
 export function CommandPaletteTrigger({ className }: { className?: string }) {
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
-  const modKey = useShortcutLabel();
 
   return (
     <button
       type="button"
       onClick={() => setOpen(true)}
+      aria-label="Search workspace"
       aria-keyshortcuts="Control+K Meta+K"
       className={cn(
-        "flex h-9 items-center gap-2 rounded-md p-2 text-sm text-muted-foreground outline-none transition-colors duration-(--motion-duration-fast) hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11",
-        "sm:w-64 sm:justify-start sm:border sm:border-input sm:bg-background sm:px-3 sm:shadow-2xs sm:hover:border-primary/30 sm:hover:bg-accent/60",
+        "flex h-9 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground outline-none transition-colors duration-(--motion-duration-fast) hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0",
+        "md:w-48 md:justify-start md:bg-muted md:px-3 md:hover:bg-muted/80",
         className
       )}
     >
       <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="sr-only sm:hidden">Search workspace</span>
-      <span className="hidden truncate sm:inline">Search people, payroll…</span>
-      <kbd className="ml-auto hidden shrink-0 rounded border border-border/80 bg-muted/60 px-1.5 py-0.5 font-mono text-2xs font-medium text-muted-foreground shadow-2xs sm:inline-block">
-        {modKey}
-      </kbd>
+      <span className="hidden truncate md:inline">Search...</span>
     </button>
   );
 }
