@@ -4,7 +4,7 @@
 // live slug availability check and temp-password handoff.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Plus } from "lucide-react";
+import { Building2, Plus, Search } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
 import { navigate, useRoute } from "@/components/layout/router.client";
@@ -152,18 +152,25 @@ export default function TenantsPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="space-y-1.5">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-end">
+        <div className="flex-1 space-y-1.5">
           <Label htmlFor="org-search" className="text-xs text-muted-foreground">Search</Label>
-          <Input id="org-search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Name, slug or owner email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className="h-9 w-full bg-card sm:w-72"
-          />
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="org-search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Name, slug or owner email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-10 w-full bg-muted/40 pl-9"
+            />
+          </div>
         </div>
         <FilterSelect label="Status" value={status} onChange={(v) => applyFilter({ status: v === "ALL" ? undefined : v, page: undefined })} options={STATUS_OPTIONS} />
         <FilterSelect label="Plan" value={planKey} onChange={(v) => applyFilter({ planKey: v === "ALL" ? undefined : v, page: undefined })} options={planOptions} placeholder="All plans" />

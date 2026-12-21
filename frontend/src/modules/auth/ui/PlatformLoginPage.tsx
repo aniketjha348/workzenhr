@@ -23,7 +23,7 @@ const platformSchema = z.object({
 type PlatformLoginValues = z.infer<typeof platformSchema>;
 
 const inputClassName =
-  "h-10 w-full rounded-md border border-border/80 bg-neutral-subtle px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring";
+  "h-10 w-full rounded-lg border border-border bg-muted/40 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export default function PlatformLoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);

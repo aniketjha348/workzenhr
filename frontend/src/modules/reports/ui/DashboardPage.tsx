@@ -79,7 +79,7 @@ function readChecklistDismissed(key: string): boolean {
 
 function CardListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <Card className="gap-0 rounded-lg p-6">
+    <Card className="gap-0 rounded-lg p-6 shadow-xs">
       <CardHeader className="px-0 pb-4">
         <Skeleton className="h-5 w-36" />
         <Skeleton className="mt-1.5 h-3 w-48" />
@@ -112,7 +112,7 @@ function DashboardQuickActions() {
           <Bell className="h-5 w-5 text-warning" aria-hidden="true" />
           Quick actions
         </h2>
-        <div className="grid flex-1 grid-cols-1 content-start gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="grid flex-1 grid-cols-1 content-start gap-4 sm:grid-cols-3">
           {actions.map(({ label, to, icon: Icon }) => (
             <Link
               key={to}

@@ -54,7 +54,7 @@ describe("buildAppearanceVars", () => {
     expect(vars["--card"]).toBe("#FFFFFF");
     expect(vars["--foreground"]).toBe("#1E293B");
     expect(vars["--radius"]).toBe("12px");
-    expect(vars["--app-font-sans"]).toContain("--font-outfit");
+    expect(vars["--app-font-sans"]).toContain("--font-inter");
   });
 
   test("primary-colour override wins over the theme colour", () => {

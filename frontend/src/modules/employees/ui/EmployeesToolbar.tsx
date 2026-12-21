@@ -2,6 +2,7 @@
 
 // Employees directory — search input and department/status/type filters.
 // Split from EmployeesPage.tsx (behavior-preserving).
+import { Search } from "lucide-react";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,16 +36,22 @@ export function EmployeesToolbar({
   onFilterChange: (patch: Record<string, string | undefined>, opts?: { replace?: boolean }) => void;
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 rounded-lg border border-border bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-1.5">
-        <Label htmlFor="emp-search">Search employees</Label>
-        <Input
-          id="emp-search"
-          value={searchInput}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search name, email or code…"
-          className="h-9 bg-card"
-        />
+        <Label htmlFor="emp-search" className="text-xs text-muted-foreground">Search employees</Label>
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="emp-search"
+            value={searchInput}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search name, email or code…"
+            className="h-10 bg-muted/40 pl-9"
+          />
+        </div>
       </div>
       {canReadOrg && (
         <FilterSelect

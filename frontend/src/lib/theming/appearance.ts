@@ -37,7 +37,7 @@ export const DEFAULT_APPEARANCE_SETTINGS: AppearanceState = {
   layoutDensity: "comfortable",
   sidebarStyle: "light",
   animationLevel: "full",
-  fontFamily: "Outfit",
+  fontFamily: "Inter",
   fontSize: "md",
   fontWeight: "normal",
   lineHeight: "normal",

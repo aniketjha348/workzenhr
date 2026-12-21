@@ -504,15 +504,15 @@ function DataTableInner<T>({
   return (
     <div className="space-y-3" aria-busy={loading || undefined}>
       {(filteringEnabled || exportSlot) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-xs">
           {filteringEnabled && (
             <>
               {columns
                 .filter((c) => c.filterable)
                 .map((col) => (
-                  <div key={col.key} className="relative">
+                  <div key={col.key} className="relative min-w-48 flex-1 sm:max-w-xs">
                     <Search
-                      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                       aria-hidden="true"
                     />
                     <Input
@@ -520,7 +520,7 @@ function DataTableInner<T>({
                       aria-label={`Filter by ${headerText(col)}`}
                       value={filterValueFor(col.key)}
                       onChange={(e) => table.getColumn(col.key)?.setFilterValue(e.target.value)}
-                      className="h-9 w-48 max-w-full pl-8"
+                      className="h-10 w-full bg-muted/40 pl-9"
                     />
                   </div>
                 ))}
@@ -530,7 +530,7 @@ function DataTableInner<T>({
                   variant="ghost"
                   size="sm"
                   onClick={() => setColumnFilters([])}
-                  className="h-9 px-2.5 text-muted-foreground hover:text-foreground"
+                  className="h-10 px-3 text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear all filters
@@ -606,9 +606,15 @@ function DataTableInner<T>({
                         <Skeleton className="h-4 w-4" />
                       </TableCell>
                     )}
-                    {columns.map((col) => (
+                    {columns.map((col, j) => (
                       <TableCell key={col.key}>
-                        <Skeleton className="h-4 w-full max-w-24" />
+                        <Skeleton
+                          className="h-4 w-full"
+                          style={{
+                            maxWidth: `${64 + ((i * 17 + j * 23) % 48)}px`,
+                            opacity: Math.max(0.45, 1 - i * 0.08),
+                          }}
+                        />
                       </TableCell>
                     ))}
                   </TableRow>
@@ -718,23 +724,23 @@ function DataTableInner<T>({
           list should still tell you how many rows there are. Page controls
           appear only when there is more than one page. */}
       {totalPages !== undefined && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground shadow-xs">
           <span className="tabular-nums">
             Showing{" "}
-            <span className="font-medium text-foreground">
+            <span className="font-semibold text-foreground">
               {effectiveTotal === 0 ? 0 : (currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, effectiveTotal ?? 0)}
             </span>{" "}
-            of {effectiveTotal}
+            of <span className="font-semibold text-foreground">{effectiveTotal}</span>
           </span>
           {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <span className="min-w-24 text-center tabular-nums" aria-live="polite">
+              <span className="inline-flex h-8 min-w-24 items-center justify-center rounded-lg bg-muted/60 px-3 text-center font-medium text-foreground tabular-nums" aria-live="polite">
                 Page {currentPage} of {totalPages}
               </span>
-              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Next page" disabled={currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
+              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Next page" disabled={currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

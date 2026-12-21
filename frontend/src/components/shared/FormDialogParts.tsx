@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { MutButton } from "./MutButton";
 import { FormDialogContext } from "./FormDialogFrame";
+import { cn } from "@/shared/utils/cn";
 
 export type FormDialogHeaderProps = {
   title: ReactNode;
@@ -21,9 +22,9 @@ export type FormDialogHeaderProps = {
  */
 export function FormDialogHeader({ title, description, className }: FormDialogHeaderProps) {
   return (
-    <DialogHeader className={className}>
-      <DialogTitle>{title}</DialogTitle>
-      {description && <DialogDescription>{description}</DialogDescription>}
+    <DialogHeader className={cn("border-b border-border/60 pb-4", className)}>
+      <DialogTitle className="text-lg font-bold tracking-tight">{title}</DialogTitle>
+      {description && <DialogDescription className="text-sm text-muted-foreground">{description}</DialogDescription>}
     </DialogHeader>
   );
 }
@@ -116,7 +117,7 @@ export type FormDialogFooterProps = {
 export function FormDialogFooter({ children, className, cancelLabel, submitLabel }: FormDialogFooterProps) {
   const ctx = useContext(FormDialogContext);
   return (
-    <DialogFooter className={className}>
+    <DialogFooter className={cn("border-t border-border/60 pt-4 sm:border-t sm:pt-4", className)}>
       {children !== undefined ? (
         children
       ) : (

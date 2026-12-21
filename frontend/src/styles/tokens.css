@@ -28,7 +28,7 @@
   --layer-toast: 70;
   --layer-system: 100;
   /* Typography + density defaults (overridden by AppearanceProvider). */
-  --app-font-sans: var(--font-outfit), "Outfit", system-ui, sans-serif;
+  --app-font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   --app-font-weight: 400;
   --app-line-height: 1.5;
   --page-padding: 1.25rem;
