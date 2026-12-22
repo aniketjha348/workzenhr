@@ -47,6 +47,8 @@ final class PlatformAdminDtos {
                 tenant.getLogoText(),
                 tenant.getBrandColor(),
                 tenant.getCustomDomain(),
+                tenant.isDomainVerified(),
+                tenant.getAbout(),
                 tenant.getCreatedAt(),
                 tenant.getSuspendedAt(),
                 tenant.getDeletedAt(),
