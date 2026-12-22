@@ -86,7 +86,7 @@ test.describe("tenant authentication", () => {
     await page.getByLabel("Work email").fill("aarav@acme.test");
     await page.locator('input[autocomplete="current-password"]').fill("wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /Invalid email or password/i })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: /Email or password is incorrect/i })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/login");
   });
 
