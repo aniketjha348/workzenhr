@@ -37,3 +37,11 @@ tools/biometric-connector/*.sqlite3-shm
 tools/biometric-connector/hikvision-state.json
 tools/biometric-connector/punches.jsonl
 tools/biometric-connector/outbox/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+generated.tf
