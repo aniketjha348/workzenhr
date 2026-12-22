@@ -216,7 +216,7 @@ export function MobileTabBar({
                 aria-current={active ? "page" : undefined}
                 aria-label={tabLabel(tab, count)}
                 className={cn(
-                  "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+                  "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-tight tracking-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
                   active ? "text-primary-strong" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -243,7 +243,7 @@ export function MobileTabBar({
             aria-expanded={moreOpen}
             aria-haspopup="dialog"
             className={cn(
-              "flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+              "flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-tight tracking-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
               moreOpen ? "text-primary-strong" : "text-muted-foreground hover:text-foreground",
             )}
           >

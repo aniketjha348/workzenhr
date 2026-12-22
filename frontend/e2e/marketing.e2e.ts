@@ -65,7 +65,7 @@ test.describe("marketing → pricing → signup → workspace", () => {
     await expect(page.getByRole("heading", { name: "About WorkZen HR" })).toBeVisible();
     await page.goto("/contact");
     await expect(page.getByRole("heading", { name: "Contact WorkZen HR" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "support@workzenhr.in" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "support@workzenhr.in" }).first()).toBeVisible();
     await page.goto("/evidence");
     await expect(page.getByRole("heading", { name: "WorkZen HR product evidence" })).toBeVisible();
   });
