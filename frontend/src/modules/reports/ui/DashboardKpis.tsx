@@ -53,29 +53,29 @@ function Tile({
   const body = (
     <span
       className={cn(
-        "relative flex h-full min-h-[88px] flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs",
+        "relative flex h-full min-h-[112px] flex-col rounded-lg border border-border bg-card p-4 text-left shadow-xs",
         "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard)",
         onClick &&
           "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:bg-muted/30 hover:shadow-pop",
       )}
     >
-      <span className="flex items-center justify-between gap-2">
+      <span className="flex items-center justify-between gap-2.5">
         <span className="min-w-0">
-          <span title={label} className="block text-[11px] font-medium text-muted-foreground">
+          <span title={label} className="block text-[13px] font-medium text-muted-foreground">
             {label}
           </span>
-          <span className="mt-0.5 block text-lg font-bold tabular-nums tracking-tight text-foreground">
+          <span className="mt-1 block text-xl font-bold tabular-nums tracking-tight text-foreground">
             {formattedValue}
           </span>
         </span>
         {Icon && (
-          <span className="flex shrink-0 items-center justify-center rounded-lg bg-muted p-1.5">
-            <Icon aria-hidden="true" className={cn("h-4 w-4", iconColor[accent])} />
+          <span className="flex shrink-0 items-center justify-center rounded-lg bg-primary/10 p-2">
+            <Icon aria-hidden="true" className={cn("h-5 w-5", iconColor[accent])} />
           </span>
         )}
       </span>
-      <span className="mt-1 block text-[10px] leading-tight text-muted-foreground">{hint}</span>
-      <span className="mt-auto flex h-4 items-center pt-1">{footer ?? null}</span>
+      <span className="mt-1.5 block text-[11px] leading-tight text-muted-foreground">{hint}</span>
+      <span className="mt-auto flex h-5 items-center pt-1.5">{footer ?? null}</span>
     </span>
   );
 
@@ -120,14 +120,14 @@ export function DashboardKpis({
     >
       <StaggerItem className="h-full">
         <Tile
-          accent="success"
+          accent="primary"
           icon={CalendarCheck}
           label="Present today"
           value={k.presentToday}
           hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
           onClick={canViewAttendance ? () => navigate("/app/attendance?tab=today") : undefined}
           footer={
-            <span className="block w-full text-success">
+            <span className="block w-full text-primary">
               <MomentumSparkline values={presentTrend} height={24} label="Present headcount, last 14 days" />
             </span>
           }

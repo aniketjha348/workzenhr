@@ -41,6 +41,9 @@ const DashboardPreview = lazy(() =>
 const Industries = lazy(() =>
   import("./sections/Industries").then((m) => ({ default: m.Industries })),
 );
+const CompareStrip = lazy(() =>
+  import("./sections/CompareStrip").then((m) => ({ default: m.CompareStrip })),
+);
 const Pricing = lazy(() =>
   import("./sections/Pricing").then((m) => ({ default: m.Pricing })),
 );
@@ -156,6 +159,9 @@ function MarketingHome({ anchor }: { anchor: string | null }) {
         </Suspense>
         <Suspense fallback={<SectionFallback />}>
           <Industries />
+        </Suspense>
+        <Suspense fallback={<SectionFallback className="h-64" />}>
+          <CompareStrip />
         </Suspense>
         <Suspense fallback={<SectionFallback />}>
           <Pricing />

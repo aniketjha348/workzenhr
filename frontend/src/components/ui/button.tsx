@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react"
 import { cn } from "@/shared/utils/cn"
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-(--motion-duration-fast) active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 max-sm:min-h-11 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 aria-invalid:border-danger",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[13px] font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-(--motion-duration-fast) active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 max-sm:min-h-11 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 aria-invalid:border-danger",
   {
     variants: {
       variant: {
@@ -23,10 +23,10 @@ const buttonVariants = cva(
         link: "text-primary-strong underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-8 px-2.5 py-1 has-[>svg]:px-2",
-        sm: "h-6.5 rounded-md gap-1 px-2 text-[11px] has-[>svg]:px-1.5",
-        lg: "h-9 rounded-lg px-4 text-sm has-[>svg]:px-3",
-        icon: "size-7 rounded-lg max-sm:size-11",
+        default: "h-9 px-3.5 py-1.5 has-[>svg]:px-3",
+        sm: "h-7.5 rounded-md gap-1.5 px-2.5 text-xs has-[>svg]:px-2",
+        lg: "h-10.5 rounded-lg px-5 text-sm has-[>svg]:px-4",
+        icon: "size-8.5 rounded-lg max-sm:size-11",
       },
     },
     defaultVariants: {

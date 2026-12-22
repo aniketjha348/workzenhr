@@ -124,7 +124,7 @@ export default function PlatformApp() {
         {/* ERP RootLayout full-width sticky top header */}
         <header
           data-topbar=""
-          className="sticky top-0 z-(--layer-sticky) flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-3 py-1.5 lg:px-4"
+          className="sticky top-0 z-(--layer-sticky) flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border/60 bg-card px-4 py-2 lg:px-5"
         >
           <div className="flex min-w-0 items-center gap-3">
             <SheetTrigger asChild>
@@ -152,12 +152,12 @@ export default function PlatformApp() {
             </button>
 
             <Link to="/admin/dashboard" className="group flex min-w-0 items-center gap-3 transition-all">
-              <LogoMark className="h-7 w-7 shrink-0 rounded-lg shadow-xs shadow-primary/20 transition-transform group-hover:scale-105" />
+              <LogoMark className="h-8 w-8 shrink-0 rounded-lg shadow-xs shadow-primary/20 transition-transform group-hover:scale-105" />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-bold leading-none tracking-tight text-foreground">
+                <span className="truncate text-[15px] font-bold leading-none tracking-tight text-foreground">
                   Platform Admin
                 </span>
-                <span className="mt-0.5 hidden truncate text-[10px] leading-none text-muted-foreground sm:block">
+                <span className="mt-0.5 hidden truncate text-[11px] leading-none text-muted-foreground sm:block">
                   Organizations · Plans · Access
                 </span>
               </span>
@@ -240,8 +240,8 @@ export default function PlatformApp() {
           <aside
             data-sidebar=""
             className={cn(
-              "sticky top-12 hidden h-[calc(100vh-3rem)] shrink-0 overflow-y-auto border-r border-border/40 bg-sidebar/70 px-2.5 py-3 backdrop-blur-xs transition-[width] duration-200 lg:block",
-              collapsed ? "w-[56px] px-1.5" : "w-[208px]",
+              "sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 overflow-y-auto border-r border-border/40 bg-sidebar/70 px-3 py-4 backdrop-blur-xs transition-[width] duration-200 lg:block",
+              collapsed ? "w-[64px] px-2" : "w-[236px]",
             )}
           >
             <PlatformSidebarNav nav={visibleNav} collapsed={collapsed} path={path} />
@@ -253,7 +253,7 @@ export default function PlatformApp() {
             </div>
             <div className="flex flex-1 flex-col">
               <RouteFade dep={path} className="flex-1">
-                <Container className="space-y-3 px-3 py-3 sm:px-4 lg:py-4">
+                <Container className="space-y-4 px-4 py-4 sm:px-5 lg:py-5">
                   <Suspense fallback={<PageLoading />}>{content}</Suspense>
                 </Container>
               </RouteFade>
@@ -327,8 +327,8 @@ function PlatformSidebarNav({
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center rounded-lg text-xs font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
-                    collapsed ? "justify-center p-2" : "gap-2 px-2.5 py-1.5",
+                    "flex items-center rounded-lg text-[13px] font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    collapsed ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2",
                     active
                       ? "bg-primary/10 font-semibold text-primary-strong shadow-xs ring-1 ring-primary/15"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",

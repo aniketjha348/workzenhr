@@ -114,21 +114,21 @@ const ErpStatsCard = memo(function ErpStatsCard({
   onClick?: () => void;
 }) {
   const content = (
-    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] font-semibold text-muted-foreground">{title}</span>
+    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
+      <div className="mb-2.5 flex items-center justify-between gap-2.5">
+        <span className="truncate text-xs font-semibold text-muted-foreground">{title}</span>
         <span
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10",
             VARIANT_ICON[variant],
           )}
         >
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          <Icon className="h-4.5 w-4.5" aria-hidden="true" />
         </span>
       </div>
-      <div className="mb-1 text-lg font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
+      <div className="mb-1.5 text-xl font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
       <div className="mt-auto flex items-center gap-1.5">
-        <span className="truncate rounded-full bg-muted px-2 py-0 text-[10px] font-medium text-muted-foreground">
+        <span className="truncate rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
           {hint}
         </span>
       </div>

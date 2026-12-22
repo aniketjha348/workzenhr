@@ -63,7 +63,7 @@ export function Hero() {
             <motion.div variants={item}>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Now with PF, ESI, PT and TDS payroll
+                Now with ID cards, Hindi ESS &amp; PF/ESI/PT/TDS payroll
               </span>
             </motion.div>
 
@@ -131,7 +131,7 @@ export function Hero() {
               aria-hidden="true"
               className="animate-float absolute -right-3 -top-6 hidden items-center gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-right-8"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-success/15 text-success">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
                 <UserCheck className="h-5 w-5" />
               </span>
               <div>
@@ -148,7 +148,7 @@ export function Hero() {
               </span>
               <div>
                 <p className="text-xs text-muted-foreground">Payroll</p>
-                <p className="text-sm font-bold text-success">PF · ESI · TDS ready</p>
+                <p className="text-sm font-bold text-primary-strong">PF · ESI · TDS ready</p>
               </div>
             </div>
           </div>

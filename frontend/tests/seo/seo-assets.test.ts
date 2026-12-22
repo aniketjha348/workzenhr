@@ -59,6 +59,7 @@ const INDEXABLE_PAGES: Array<{ file: string; path: string; hasOpenGraph: boolean
     hasOpenGraph: true,
   },
   { file: "src/app/guides/page.tsx", path: "/guides", hasOpenGraph: true },
+  { file: "src/app/compare/page.tsx", path: "/compare", hasOpenGraph: true },
   { file: "src/app/about/page.tsx", path: "/about", hasOpenGraph: true },
   { file: "src/app/contact/page.tsx", path: "/contact", hasOpenGraph: true },
   { file: "src/app/evidence/page.tsx", path: "/evidence", hasOpenGraph: true },

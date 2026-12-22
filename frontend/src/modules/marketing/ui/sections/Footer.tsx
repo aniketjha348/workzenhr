@@ -28,6 +28,12 @@ const COMPANY_LINKS: FooterLinkItem[] = [
 const RESOURCE_LINKS: FooterLinkItem[] = [
   { kind: "route", label: "HRMS software", to: "/hrms-software" },
   { kind: "route", label: "Payroll software in India", to: "/payroll-software-india" },
+  { kind: "external", label: "Compare HRMS tools", href: "/compare" },
+  { kind: "external", label: "WorkZen vs Keka", href: "/compare/keka" },
+  { kind: "external", label: "WorkZen vs greytHR", href: "/compare/greythr" },
+  { kind: "external", label: "WorkZen vs HROne", href: "/compare/hrone" },
+  { kind: "external", label: "WorkZen vs Rippling", href: "/compare/rippling" },
+  { kind: "external", label: "WorkZen vs Frappe HR", href: "/compare/frappe-hr" },
   { kind: "external", label: "Guides", href: "/guides" },
   { kind: "external", label: "Free HRMS software", href: "/free-hrms-software-india" },
   { kind: "external", label: "Biometric attendance", href: "/biometric-attendance-software" },
