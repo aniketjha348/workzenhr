@@ -197,7 +197,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             onKeyDown={handleKeyDown}
             tabIndex={disabled ? -1 : 0}
             className={cn(
-              "min-h-8 w-full px-2.5 py-1 flex flex-wrap gap-1 items-center",
+              "min-h-9 w-full px-3 py-1.5 flex flex-wrap gap-1.5 items-center",
               "bg-card hover:border-muted-foreground/50 disabled:hover:border-border dark:bg-input/30 border border-border rounded-lg cursor-pointer shadow-xs transition-[border-color,box-shadow] outline-none",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring",
               isOpen && "ring-[3px] ring-ring/50 border-ring",
@@ -206,7 +206,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             )}
           >
             {selectedOptions.length === 0 ? (
-              <span className="text-muted-foreground text-xs">{placeholder}</span>
+              <span className="text-muted-foreground text-[13px]">{placeholder}</span>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {multiple ? (
@@ -229,7 +229,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     </span>
                   ))
                 ) : (
-                  <span className="text-foreground text-xs font-medium">{selectedOptions[0].label}</span>
+                  <span className="text-foreground text-[13px] font-medium">{selectedOptions[0].label}</span>
                 )}
               </div>
             )}

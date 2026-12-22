@@ -30,6 +30,12 @@
 - Leave management software: https://workzenhr.in/leave-management-software
 - HRMS for small businesses in India: https://workzenhr.in/hrms-for-small-business-india
 - Guides: https://workzenhr.in/guides
+- Compare HRMS platforms: https://workzenhr.in/compare
+- WorkZen HR vs Keka HR: https://workzenhr.in/compare/keka
+- WorkZen HR vs greytHR: https://workzenhr.in/compare/greythr
+- WorkZen HR vs HROne: https://workzenhr.in/compare/hrone
+- WorkZen HR vs Rippling HR: https://workzenhr.in/compare/rippling
+- WorkZen HR vs Frappe HR: https://workzenhr.in/compare/frappe-hr
 - HRMS vs spreadsheets: https://workzenhr.in/guides/hrms-vs-spreadsheets-indian-companies
 - Choosing an HRMS for 10–100 employees: https://workzenhr.in/guides/choosing-hrms-10-100-employees
 - Biometric attendance integration guide: https://workzenhr.in/guides/biometric-attendance-integration-guide
@@ -76,3 +82,10 @@ Yes. Employees can request work from home for a date range (or a single half day
 
 ### What does WorkZen HR not claim?
 We do not publish unverified customer logos, testimonials, ratings, awards or compliance certifications. The product evidence page (https://workzenhr.in/evidence) lists current functionality, scope and limits.
+
+### How does WorkZen HR compare to Keka HR, greytHR, HROne, Rippling HR and Frappe HR?
+- vs Keka HR (https://workzenhr.in/compare/keka): WorkZen HR offers transparent public INR pricing (₹0 / ₹149 / ₹249 / ₹499 per employee/month), a free-forever 10-seat plan, Hindi ESS, employee ID cards and PostgreSQL RLS tenant isolation.
+- vs greytHR (https://workzenhr.in/compare/greythr): WorkZen HR combines a modern responsive UI with built-in recruitment/ATS, performance reviews, employee ID cards and Hindi/English mobile self-service.
+- vs HROne (https://workzenhr.in/compare/hrone): WorkZen HR provides instant self-serve signup with a live subdomain in seconds, public INR pricing and full CSV export anytime.
+- vs Rippling HR (https://workzenhr.in/compare/rippling): WorkZen HR is India-first with native INR billing, versioned PF/ESI/PT/TDS/LWF/Form 16 statutory payroll, ZKTeco/eSSL/Matrix/Hikvision biometric sync and Hindi ESS.
+- vs Frappe HR (https://workzenhr.in/compare/frappe-hr): WorkZen HR is a fully managed cloud SaaS with automatic TLS, backups, built-in biometric push and curated statutory rule packs with zero DevOps maintenance.

@@ -96,7 +96,7 @@ const TENANT_INFO = {
   name: "Acme Corp",
   slug: "acme",
   logoText: null,
-  brandColor: "#047f59",
+  brandColor: "#2563EB",
   status: "ACTIVE",
   planName: "Growth",
   planKey: "growth",
@@ -414,7 +414,7 @@ export async function installBackend(page: Page, options: BackendOptions = {}): 
     // ---- auth ----
     if (pathname === "/api/v1/auth/workspace") {
       if (url.searchParams.get("slug") === "acme") {
-        return ok(route, { name: "Acme Corp", logoText: null, brandColor: "#047f59" });
+        return ok(route, { name: "Acme Corp", logoText: null, brandColor: "#2563EB" });
       }
       return fail(route, 404, "NOT_FOUND", "Workspace not found.");
     }

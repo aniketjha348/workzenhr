@@ -57,7 +57,7 @@ public class Tenant {
     private String logoText;
 
     @Column(name = "brand_color", nullable = false)
-    private String brandColor = "#059669";
+    private String brandColor = "#2563EB";
 
     @Column(name = "custom_domain")
     private String customDomain;

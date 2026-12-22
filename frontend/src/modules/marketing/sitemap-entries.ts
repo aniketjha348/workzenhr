@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { GUIDES } from "@/modules/marketing/content/guides";
+import { COMPARISONS } from "@/modules/marketing/content/comparisons";
 import { LANDING_PAGES } from "@/modules/marketing/content/landing-pages";
 
 type SitemapEntryDefinition = {
@@ -36,6 +37,13 @@ export const SITEMAP_ENTRY_DEFINITIONS: SitemapEntryDefinition[] = [
     changeFrequency: "monthly" as const,
     priority: 0.7,
     lastModified: guide.updated,
+  })),
+  { path: "/compare", changeFrequency: "monthly", priority: 0.85, lastModified: "2026-12-22" },
+  ...COMPARISONS.map((comparison) => ({
+    path: `/compare/${comparison.slug}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.85,
+    lastModified: comparison.updated,
   })),
   { path: "/about", changeFrequency: "monthly", priority: 0.7, lastModified: SITE_CONTENT_UPDATED },
   { path: "/contact", changeFrequency: "monthly", priority: 0.6, lastModified: SITE_CONTENT_UPDATED },

@@ -140,7 +140,7 @@ describe("Button (A2)", () => {
     expect(btn.className).toContain("focus-visible:ring-danger/25");
     expect(btn.className).toContain("focus-visible:border-ring");
     expect(btn.className).toContain("bg-danger");
-    expect(btn.className).toContain("size-7");
+    expect(btn.className).toContain("size-8.5");
   });
 });
 

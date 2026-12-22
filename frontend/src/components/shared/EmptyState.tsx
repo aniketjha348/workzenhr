@@ -33,13 +33,13 @@ export function EmptyState({
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const role = live === "off" ? undefined : live === "assertive" ? "alert" : "status";
   return (
-    <div role={role} className={cn("flex flex-col items-center justify-center px-4 py-7 text-center", className)}>
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-primary/15">
-        <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+    <div role={role} className={cn("flex flex-col items-center justify-center px-5 py-9 text-center", className)}>
+      <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-primary/15">
+        <Icon className="h-5.5 w-5.5" aria-hidden="true" />
       </div>
-      <Heading className="mt-2.5 text-balance text-sm font-semibold tracking-tight text-foreground">{title}</Heading>
-      {description && <p className="mt-1 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground">{description}</p>}
-      {action && <div className="mt-3">{action}</div>}
+      <Heading className="mt-3.5 text-balance text-base font-semibold tracking-tight text-foreground">{title}</Heading>
+      {description && <p className="mt-1.5 max-w-sm text-pretty text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }

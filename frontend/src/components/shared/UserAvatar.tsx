@@ -38,13 +38,13 @@ export const UserAvatar = memo(function UserAvatar({
         src={src}
         alt={label ? `${label} photo` : "Profile photo"}
         onError={() => setBroken(true)}
-        className={cn("h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-border/50", className)}
+        className={cn("h-7.5 w-7.5 shrink-0 rounded-full object-cover ring-1 ring-border/50", className)}
       />
     );
   }
 
   return (
-    <div aria-hidden="true" className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold", palette, className)}>
+    <div aria-hidden="true" className={cn("flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", palette, className)}>
       {initials(label)}
     </div>
   );

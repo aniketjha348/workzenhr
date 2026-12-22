@@ -192,7 +192,7 @@ export default function TenantApp() {
         data-sidebar=""
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[56px]" : "w-[216px]"
+          collapsed ? "w-[64px]" : "w-[244px]"
         )}
       >
         <SidebarContent
@@ -208,7 +208,7 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex h-12 items-center gap-2 border-b border-border bg-card px-3 lg:px-4">
+          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex h-14 items-center gap-2.5 border-b border-border bg-card px-4 lg:px-5">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -288,7 +288,7 @@ export default function TenantApp() {
               {/* RouteFade re-keys per route: one shared page entrance across
                   every tenant module (reduced-motion safe). */}
               <RouteFade dep={effectivePath}>
-                <Container className="space-y-3 p-3 pb-20 sm:p-4 sm:pb-20 lg:p-4">{content}</Container>
+                <Container className="space-y-4 p-4 pb-24 sm:p-5 sm:pb-24 lg:p-6">{content}</Container>
               </RouteFade>
             </PullToRefresh>
           </main>
@@ -545,7 +545,7 @@ function SidebarContent({
           "flex border-b border-sidebar-border",
           collapsed
             ? "flex-col items-center gap-1 px-0 py-2"
-            : cn("h-12 items-center gap-2 px-2.5", onToggle ? "justify-between" : "pr-8"),
+            : cn("h-14 items-center gap-2.5 px-3", onToggle ? "justify-between" : "pr-8"),
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -625,7 +625,7 @@ function SidebarContent({
                   const isOpen = hasChildren && !collapsed && (openGroups[item.to] ?? (activeParentTo === item.to));
 
                   const mainClass = cn(
-                    "relative flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    "relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                     active || childActive
                       ? hasChildren && !collapsed
                         ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
@@ -645,7 +645,7 @@ function SidebarContent({
                           aria-expanded={isOpen}
                           className={mainClass}
                         >
-                          {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                          {Icon && <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />}
                           <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
                           <ChevronRight
                             aria-hidden="true"
@@ -665,7 +665,7 @@ function SidebarContent({
                                   onFocus={() => preloadPage(child.to.split("?")[0])}
                                   aria-current={cActive ? "page" : undefined}
                                   className={cn(
-                                    "flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-10",
+                                    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-10",
                                     cActive
                                       ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs"
                                       : "text-sidebar-foreground/65 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -691,7 +691,7 @@ function SidebarContent({
                       aria-current={active ? "page" : undefined}
                       className={mainClass}
                     >
-                      {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                      {Icon && <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />}
                       {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                     </Link>
                   );
