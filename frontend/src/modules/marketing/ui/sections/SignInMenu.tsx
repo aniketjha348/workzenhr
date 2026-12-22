@@ -18,14 +18,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SLUG_REGEX } from "@/shared/constants/app-constants";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 
-const CONFIGURED_BASE = process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "";
+const CONFIGURED_BASE = BASE_DOMAIN;
 
 /** Builds `<slug>.<base>/login` from the current host (keeps port in dev). */
 function workspaceLoginUrl(slug: string): string {
   const { hostname, port, protocol } = window.location;
-  const topology = parseHostTopology(hostname, process.env.NEXT_PUBLIC_BASE_DOMAIN);
+  const topology = parseHostTopology(hostname, BASE_DOMAIN);
   const base = topology.base || hostname;
   return `${protocol}//${slug}.${base}${port ? `:${port}` : ""}/login`;
 }

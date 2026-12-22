@@ -1,6 +1,13 @@
 // Client-safe public base domain (host only, no scheme/path/trailing slash).
-// Mirrors NEXT_PUBLIC_BASE_DOMAIN with the production apex fallback so UI text
-// never renders a placeholder `.example` domain when the env is absent in dev.
+//
+// Enterprise rule: the public site origin is the canonical source. When
+// NEXT_PUBLIC_BASE_DOMAIN is not explicitly provided, derive the base domain
+// from NEXT_PUBLIC_SITE_ORIGIN. This keeps one source of truth while still
+// allowing an explicit override for special environments (for example, E2E
+// builds that intentionally use an empty base domain).
+//
+// In production, both values may not be missing: fail fast instead of
+// silently using a placeholder domain.
 
 export const PUBLIC_BASE_DOMAIN_FALLBACK = "workzenhr.in";
 
@@ -13,4 +20,27 @@ export function normalizeBaseDomain(raw: string | undefined | null): string {
   return value || PUBLIC_BASE_DOMAIN_FALLBACK;
 }
 
-export const BASE_DOMAIN = normalizeBaseDomain(process.env.NEXT_PUBLIC_BASE_DOMAIN);
+function resolveBaseDomain(): string {
+  // An explicitly provided value wins, including an explicit empty string.
+  // This preserves environments that intentionally disable host topology.
+  if (process.env.NEXT_PUBLIC_BASE_DOMAIN !== undefined) {
+    const raw = process.env.NEXT_PUBLIC_BASE_DOMAIN.trim();
+    return raw ? normalizeBaseDomain(raw) : "";
+  }
+
+  const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN?.trim();
+  if (origin) {
+    return normalizeBaseDomain(origin);
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    return PUBLIC_BASE_DOMAIN_FALLBACK;
+  }
+
+  throw new Error(
+    "Invalid NEXT_PUBLIC_BASE_DOMAIN: the value is required in production. " +
+      "Set NEXT_PUBLIC_SITE_ORIGIN or NEXT_PUBLIC_BASE_DOMAIN before building.",
+  );
+}
+
+export const BASE_DOMAIN = resolveBaseDomain();

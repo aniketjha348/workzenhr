@@ -1,3 +1,5 @@
+import { BASE_DOMAIN } from "@/config/base-domain";
+
 // Post-signup tenant subdomain resolution — moved verbatim from
 // `SignupPage.tsx`.
 
@@ -10,11 +12,7 @@
 export function tenantSubdomainLoginUrl(slug: string): string | null {
   const { protocol, hostname, port } = window.location;
   const portPart = port ? `:${port}` : "";
-  const base = process.env.NEXT_PUBLIC_BASE_DOMAIN?.trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "")
-    .replace(/:\d+$/, "")
-    .replace(/\.$/, "");
+  const base = BASE_DOMAIN.trim().toLowerCase();
   if (base) {
     return hostname === `${slug}.${base}` ? null : `${protocol}//${slug}.${base}/login`;
   }
