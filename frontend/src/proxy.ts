@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { buildCsp, createNonce } from "@/shared/security/csp";
 
@@ -24,7 +25,7 @@ export function proxy(request: NextRequest) {
     request.headers.get("host")?.trim() || request.nextUrl.hostname;
   const topology = parseHostTopology(
     host,
-    process.env.NEXT_PUBLIC_BASE_DOMAIN ?? "workzenhr.in",
+    BASE_DOMAIN,
   );
 
   const nonce = createNonce();

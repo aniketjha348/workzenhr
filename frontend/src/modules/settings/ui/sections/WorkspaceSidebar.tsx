@@ -2,7 +2,7 @@
 
 // Organization sidebar cards (workspace facts + enabled modules) — extracted
 // from `OrganizationTab` in `SettingsPage.tsx`.
-import { normalizeBaseDomain } from "@/config/base-domain";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { Globe, ShieldCheck } from "lucide-react";
 import { fmtDate } from "@/shared/utils/format";
 import { cn } from "@/shared/utils/cn";
@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { OrganizationWithLock } from "./settings-types";
 
-const BASE_DOMAIN = normalizeBaseDomain(process.env.NEXT_PUBLIC_BASE_DOMAIN);
 
 function moduleLabel(key: string): string {
   return key

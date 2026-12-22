@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { preferredScrollBehavior } from "@/shared/utils/scroll";
 
@@ -18,7 +19,7 @@ export interface RouteInfo {
 // Every component keeps using the internal form; only the URL is mapped.
 export function hostSurface(): "tenant" | "platform" | null {
   if (typeof window === "undefined") return null;
-  const surface = parseHostTopology(window.location.hostname, process.env.NEXT_PUBLIC_BASE_DOMAIN).surface;
+  const surface = parseHostTopology(window.location.hostname, BASE_DOMAIN).surface;
   return surface === "tenant" || surface === "platform" ? surface : null;
 }
 

@@ -25,6 +25,10 @@ ENV BACKEND_URL=$BACKEND_URL
 # valid public domain (e.g. --build-arg NEXT_PUBLIC_BASE_DOMAIN=workzenhr.in).
 ARG NEXT_PUBLIC_BASE_DOMAIN
 ENV NEXT_PUBLIC_BASE_DOMAIN=$NEXT_PUBLIC_BASE_DOMAIN
+# Canonical public origin for SEO/metadata. Optional: falls back to the base
+# domain when unset, but production deploys should pass it explicitly.
+ARG NEXT_PUBLIC_SITE_ORIGIN=
+ENV NEXT_PUBLIC_SITE_ORIGIN=$NEXT_PUBLIC_SITE_ORIGIN
 RUN bun run build
 
 FROM node:22-alpine AS runner

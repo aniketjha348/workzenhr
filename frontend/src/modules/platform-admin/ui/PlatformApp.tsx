@@ -26,6 +26,7 @@ import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { hasPlatformRank } from "@/shared/permissions/permissions";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { resolveMarketingUrl } from "@/shared/tenant/host-topology";
 import { APP_NAME } from "@/config/app";
 import { cn } from "@/shared/utils/cn";
@@ -177,7 +178,7 @@ export default function PlatformApp() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <PlatformCommandPaletteTrigger />
             <a
-              href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
+              href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, BASE_DOMAIN)}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 xl:flex"
@@ -226,7 +227,7 @@ export default function PlatformApp() {
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 text-xs font-medium max-sm:min-h-11 xl:hidden">
                     <a
-                      href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
+                      href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, BASE_DOMAIN)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
