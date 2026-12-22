@@ -34,6 +34,7 @@ import { cn } from "@/shared/utils/cn";
 import { statusLabel } from "@/shared/utils/format";
 import { PAGE_LOADERS, preloadPage } from "@/modules/tenant-workspace/ui/page-loaders";
 import { MobileTabBar } from "@/modules/tenant-workspace/ui/MobileTabBar";
+import { EmailVerificationBanner } from "@/modules/tenant-workspace/ui/EmailVerificationBanner";
 
 // Per-view lazy loading (ported from WorkZenHR web): the shell stays eager
 // (sidebar/topbar/bell) but each workspace page loads on first navigation,
@@ -261,6 +262,9 @@ export default function TenantApp() {
               <ProfileMenu onLogout={() => logout("tenant")} onOpenHelp={() => setHelpOpen(true)} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
             </div>
           </header>
+          {/* Unverified but usable (no verification mail delivered): inform
+              instead of gating, so the workspace never dead-ends. */}
+          {session?.user.emailVerified === false && <EmailVerificationBanner />}
           {session?.tenant.maintenance?.enabled && (
             <div
               role="status"

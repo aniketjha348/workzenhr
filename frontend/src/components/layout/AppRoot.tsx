@@ -240,7 +240,10 @@ function Router() {
   // ---- Tenant workspace (#/app/*) ----
   if (root === "app") {
     if (!me?.tenant) return <Redirect to="/login" />;
-    if (me.tenant.user.emailVerified === false) {
+    // Gate only when the verification mail was actually delivered: an
+    // unverified user who never received it would be stuck on a page that
+    // cannot help them. The workspace stays usable and shows a banner.
+    if (me.tenant.user.emailVerified === false && me.tenant.user.emailVerificationDelivered === true) {
       return (
         <Suspense fallback={<Splash />}>
           <VerifyEmailPage token="" email={me.tenant.user.email} verified={false} />
