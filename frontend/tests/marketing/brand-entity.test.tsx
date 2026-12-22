@@ -60,7 +60,7 @@ describe("Brand entity pages (#68)", () => {
     expect(screen.getByText(/WorkZen HR \(WorkZen HR India\)/)).toBeTruthy();
     expect(screen.getByText(/not affiliated with any other company/i)).toBeTruthy();
     expect(screen.getByText(/including workzenhr\.com/i)).toBeTruthy();
-    expect(screen.getByText("support@workzenhr.in")).toBeTruthy();
+    expect(screen.getAllByText("support@workzenhr.in").length).toBeGreaterThanOrEqual(1);
     // Does not claim customer logos/testimonials/ratings.
     expect(screen.getByText(/do not publish invented customer logos/i)).toBeTruthy();
     const ld = jsonLdFrom(container);
@@ -75,8 +75,8 @@ describe("Brand entity pages (#68)", () => {
     for (const channel of CONTACT_CHANNELS) {
       expect(screen.getByText(channel.title)).toBeTruthy();
     }
-    const emailLink = screen.getByRole("link", { name: "support@workzenhr.in" });
-    expect(emailLink.getAttribute("href")).toBe("mailto:support@workzenhr.in");
+    const emailLinks = screen.getAllByRole("link", { name: "support@workzenhr.in" });
+    expect(emailLinks.some((link) => link.getAttribute("href") === "mailto:support@workzenhr.in")).toBe(true);
     expect(screen.getByRole("link", { name: "Open the demo request form" }).getAttribute("href")).toBe("/demo");
     expect(screen.getByText(/not affiliated with workzenhr\.com/i)).toBeTruthy();
     const ld = jsonLdFrom(container);

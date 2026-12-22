@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { MutButton } from "@/components/shared/MutButton";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { Link, navigate } from "@/components/layout/router.client";
+import { resolveMarketingUrl } from "@/shared/tenant/host-topology";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
 import { APP_NAME } from "@/config/app";
@@ -153,6 +154,7 @@ export default function PlatformLoginPage() {
                 />
                 <button
                   type="button"
+                  data-compact=""
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
@@ -210,13 +212,12 @@ export default function PlatformLoginPage() {
           </form>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate("/")}
+        <a
+          href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
           className="mx-auto flex items-center gap-1 rounded-sm px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to website
-        </button>
+        </a>
       </div>
     </div>
   );

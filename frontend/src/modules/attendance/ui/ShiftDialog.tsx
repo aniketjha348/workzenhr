@@ -173,7 +173,7 @@ export function ShiftDialog({
               placeholder="e.g. General (9–6)"
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="shift-type">Shift type</Label>
               <Select value={form.shiftType} onValueChange={(v) => setForm({ ...form, shiftType: v })}>
@@ -195,7 +195,7 @@ export function ShiftDialog({
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="shift-start">Start time</Label>
               <Input id="shift-start" type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
@@ -207,7 +207,7 @@ export function ShiftDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Core hours (optional)</Label>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="shift-core-start" className="text-xs text-muted-foreground">Core start</Label>
                 <Input id="shift-core-start" type="time" value={form.coreStartTime} onChange={(e) => setForm({ ...form, coreStartTime: e.target.value })} />
@@ -219,7 +219,7 @@ export function ShiftDialog({
             </div>
             <p className="text-xs text-muted-foreground">Set both or neither — the window everyone must overlap.</p>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="shift-break">Break (min)</Label>
               <Input id="shift-break" type="number" min={0} max={600} value={form.breakMinutes} onChange={(e) => setForm({ ...form, breakMinutes: e.target.value })} />

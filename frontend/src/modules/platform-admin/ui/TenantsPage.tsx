@@ -140,13 +140,14 @@ export default function TenantsPage() {
           <Button
             variant="ghost"
             size="sm"
+            data-compact=""
             onClick={(e) => {
               e.stopPropagation();
               setModulesTarget(t);
             }}
-            className="h-6 px-1.5 text-[10px]"
+            className="h-6 px-1.5 text-2xs"
           >
-            <Boxes className="mr-1 h-3 w-3" /> Modules
+            <Boxes className="h-3 w-3" aria-hidden="true" /> Modules
           </Button>
         ),
       },
@@ -200,6 +201,7 @@ export default function TenantsPage() {
         <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
+            data-compact=""
             aria-label="Table view"
             onClick={() => setViewMode("table")}
             aria-pressed={viewMode === "table"}
@@ -213,6 +215,7 @@ export default function TenantsPage() {
           </button>
           <button
             type="button"
+            data-compact=""
             aria-label="Card grid view"
             onClick={() => setViewMode("card")}
             aria-pressed={viewMode === "card"}

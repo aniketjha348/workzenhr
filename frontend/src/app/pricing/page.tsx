@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Check } from "lucide-react";
 import { SITE_URL } from "@/config/app";
 import { SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import { MARKETING_FAQS } from "@/modules/marketing/ui/sections/faq-data";
@@ -35,6 +36,14 @@ export const metadata: Metadata = {
 };
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const PLAN_SORT_ORDER = ["starter", "professional", "business", "enterprise"];
+function sortPlans(plans: MarketingPlan[]): MarketingPlan[] {
+  return [...plans].sort((a, b) => {
+    const ai = PLAN_SORT_ORDER.indexOf(a.key);
+    const bi = PLAN_SORT_ORDER.indexOf(b.key);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+}
 
 /**
  * Live pricing from the platform-admin-managed catalog
@@ -56,7 +65,7 @@ async function getLivePlans(): Promise<MarketingPlan[]> {
     const plans = rows
       .map((row) => normalizePlan(row))
       .filter((plan): plan is MarketingPlan => plan !== null);
-    return plans.length > 0 ? plans : FALLBACK_PLANS;
+    return plans.length > 0 ? sortPlans(plans) : FALLBACK_PLANS;
   } catch {
     return FALLBACK_PLANS;
   }
@@ -90,6 +99,9 @@ export default async function PricingPage() {
             {plans.map((plan) => {
               const monthlyInr = plan.pricing.perSeatMonthlyPaise / 100;
               const yearlyInr = plan.pricing.perSeatYearlyPaise / 100;
+              const isEnterprise = plan.key === "enterprise";
+              const ctaHref = monthlyInr === 0 ? "/signup" : isEnterprise ? "/demo" : `/signup?plan=${encodeURIComponent(plan.key)}`;
+              const ctaLabel = monthlyInr === 0 ? "Start free" : isEnterprise ? "Book a demo" : `Choose ${plan.name}`;
               return (
                 <article
                   key={plan.key}
@@ -112,19 +124,22 @@ export default async function PricingPage() {
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {monthlyInr === 0
-                      ? "Free forever · No credit card required"
+                      ? `Free forever · Up to ${plan.maxEmployees} employees`
                       : `${inr(yearlyInr)} / employee / year`}
                   </p>
                   <ul className="mt-5 flex-1 space-y-2 text-sm text-muted-foreground">
                     {plan.features.map((feature) => (
-                      <li key={feature}>{feature}</li>
+                      <li key={feature} className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary-strong" aria-hidden="true" />
+                        <span>{feature}</span>
+                      </li>
                     ))}
                   </ul>
                   <a
-                    href={monthlyInr === 0 ? "/signup" : "/demo"}
+                    href={ctaHref}
                     className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                   >
-                    {monthlyInr === 0 ? "Start free" : "Book a demo"}
+                    {ctaLabel}
                   </a>
                 </article>
               );

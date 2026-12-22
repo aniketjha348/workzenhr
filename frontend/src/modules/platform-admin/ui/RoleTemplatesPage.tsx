@@ -193,7 +193,7 @@ export default function RoleTemplatesPage() {
                       loading={duplicatingId === t.id}
                       onClick={() => duplicateMutation.mutate(t.id)}
                     >
-                      <Copy className="mr-1 h-3 w-3" aria-hidden="true" /> Duplicate
+                      <Copy className="h-3 w-3" aria-hidden="true" /> Duplicate
                     </Button>
                     {!t.isSystem && (
                       <Button
@@ -202,7 +202,7 @@ export default function RoleTemplatesPage() {
                         aria-label={`Delete role template ${t.name}`}
                         disabled={duplicatingId === t.id || (deleteMutation.isPending && deleteTarget?.id === t.id)}
                         onClick={() => setDeleteTarget(t)}
-                        className="text-danger hover:bg-danger/10 hover:text-danger"
+                        className="h-8 w-8 text-danger hover:bg-danger/10 hover:text-danger"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>

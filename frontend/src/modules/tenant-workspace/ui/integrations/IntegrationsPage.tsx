@@ -199,7 +199,7 @@ export default function IntegrationsPage() {
             >
               <p className="text-xs text-muted-foreground">
                 Self-serve API keys are not available yet - request API access from your
-                WorkZenHR administrator.
+                WorkZen HR administrator.
               </p>
             </IntegrationCard>
           </div>
@@ -244,7 +244,7 @@ export default function IntegrationsPage() {
             <IntegrationCard
               icon={CreditCard}
               name="Razorpay payments"
-              description="Used by WorkZenHR billing for subscription payments - your workspace has nothing to connect."
+              description="Used by WorkZen HR billing for subscription payments - your workspace has nothing to connect."
               status={<Badge variant="info">Platform-managed</Badge>}
             />
           </div>

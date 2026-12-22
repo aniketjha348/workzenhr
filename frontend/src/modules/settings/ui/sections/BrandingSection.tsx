@@ -56,9 +56,9 @@ export function BrandingSection({
   const customColorInvalid = customColor.trim() !== "" && !/^#[0-9a-fA-F]{6}$/.test(customColor.trim());
   // AA-checked preview from the A7 theme engine: what tenants will actually
   // see after derivation (brandOnLight/brandOnDark re-check rounded hex).
-  const lightVariant = brandOnLight(effectiveColor || "#3b82f6");
-  const darkVariant = brandOnDark(effectiveColor || "#3b82f6");
-  const derived = lightVariant ? deriveThemeColors(effectiveColor || "#3b82f6") : null;
+  const lightVariant = brandOnLight(effectiveColor || "#2563eb");
+  const darkVariant = brandOnDark(effectiveColor || "#2563eb");
+  const derived = lightVariant ? deriveThemeColors(effectiveColor || "#2563eb") : null;
   const lightRatio = lightVariant ? contrastRatio(lightVariant, "#ffffff") : null;
   const darkRatio = darkVariant ? contrastRatio(darkVariant, DARK_CARD_SURFACE) : null;
   return (
@@ -79,7 +79,7 @@ export function BrandingSection({
           <div className="flex items-center gap-2 pt-1">
             <div
               className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-white"
-              style={{ backgroundColor: brandOnLight(effectiveColor || "#3b82f6") ?? effectiveColor ?? "#3b82f6" }}
+              style={{ backgroundColor: brandOnLight(effectiveColor || "#2563eb") ?? effectiveColor ?? "#2563eb" }}
             >
               {(form.logoText || orgName.slice(0, 2)).slice(0, 3)}
             </div>

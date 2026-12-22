@@ -148,8 +148,8 @@ export function TypeDialog({
       }}
     >
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-4">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="lt-name">Name</Label>
               <Input id="lt-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Casual Leave" />
             </div>
@@ -158,18 +158,19 @@ export function TypeDialog({
               <Input id="lt-code" value={form.code} maxLength={8} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="CL" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="lt-quota">Annual quota (days)</Label>
               <Input id="lt-quota" type="number" min={0} max={365} value={form.annualQuota} onChange={(e) => setForm({ ...form, annualQuota: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label id="lt-color-label">Color</Label>
-              <div role="group" aria-labelledby="lt-color-label" className="flex h-9 items-center gap-2">
+              <div role="group" aria-labelledby="lt-color-label" className="flex min-h-9 flex-wrap items-center gap-2">
                 {LEAVE_COLOR_KEYS.map((key) => (
                   <button
                     key={key}
                     type="button"
+                    data-compact=""
                     aria-label={`Color ${key}`}
                     aria-pressed={form.colorKey === key}
                     onClick={() => setForm({ ...form, colorKey: key })}
@@ -184,7 +185,7 @@ export function TypeDialog({
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="lt-accrual-model">Accrual model</Label>
               <Select value={form.accrualModel} onValueChange={(v) => setForm({ ...form, accrualModel: v })}>

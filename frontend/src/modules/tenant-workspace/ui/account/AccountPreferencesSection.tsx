@@ -108,9 +108,6 @@ export function AccountPreferencesSection() {
               <div className="border-t pt-4">
                 <AppearanceControls showMode={false} />
               </div>
-              <p className="border-t pt-3 text-xs text-muted-foreground">
-                Date-format preferences will appear here once those formats are supported.
-              </p>
             </>
           )}
         </CardContent>

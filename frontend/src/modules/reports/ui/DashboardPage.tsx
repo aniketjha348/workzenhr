@@ -12,7 +12,7 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarDays, LayoutGrid, RefreshCw, UserRound } from "lucide-react";
+import { Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, UserRound } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FadeIn } from "@/components/shared/Motion";
@@ -108,10 +108,10 @@ function DashboardQuickActions() {
   return (
     <FadeIn className="h-full">
       <section className="flex h-full flex-col rounded-lg border border-border bg-card p-6 shadow-xs">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+        <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
           <Bell className="h-5 w-5 text-warning" aria-hidden="true" />
           Quick actions
-        </h2>
+        </h3>
         <div className="grid flex-1 grid-cols-1 content-start gap-4 sm:grid-cols-3">
           {actions.map(({ label, to, icon: Icon }) => (
             <Link
@@ -148,6 +148,7 @@ function DashboardWidgetGrid({
     loadLayout(storageRole, defaultDashboardLayoutFor(persona, storageRole)),
   );
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [editingLayout, setEditingLayout] = useState(false);
 
   const visible = useMemo(
     () => visibleDashboardWidgets(layout.widgets, permissions),
@@ -193,11 +194,32 @@ function DashboardWidgetGrid({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">Your dashboard</h2>
-        <Button type="button" variant="outline" size="sm" onClick={() => setCustomizeOpen(true)}>
-          <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Customize
-        </Button>
+        <div className="flex items-center gap-2">
+          {visible.length > 1 && (
+            <Button
+              type="button"
+              variant={editingLayout ? "default" : "outline"}
+              size="sm"
+              aria-pressed={editingLayout}
+              onClick={() => setEditingLayout((v) => !v)}
+            >
+              {editingLayout ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> Done
+                </>
+              ) : (
+                <>
+                  <Move className="h-3.5 w-3.5" aria-hidden="true" /> Edit layout
+                </>
+              )}
+            </Button>
+          )}
+          <Button type="button" variant="outline" size="sm" onClick={() => setCustomizeOpen(true)}>
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Customize
+          </Button>
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -224,6 +246,7 @@ function DashboardWidgetGrid({
         <DashboardGrid
           layout={{ ...layout, widgets: visible }}
           widgets={DASHBOARD_WIDGET_DEFINITIONS}
+          editable={editingLayout}
           onLayoutChange={(next) => applyLayout(next.widgets)}
           aria-label="Dashboard widgets"
           renderWidget={({ placed }) => renderWidget(placed.widgetId)}

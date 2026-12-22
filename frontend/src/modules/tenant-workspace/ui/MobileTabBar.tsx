@@ -9,10 +9,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  Bell,
   CalendarDays,
   Clock,
   Home,
+  Inbox,
   LayoutDashboard,
   ListChecks,
   MoreHorizontal,
@@ -81,7 +81,7 @@ const TABS: TabDef[] = [
     key: "notifications",
     label: "Inbox",
     to: "/app/inbox",
-    icon: Bell,
+    icon: Inbox,
     match: (p) => p.startsWith("/app/inbox"),
     badge: "notifications",
   },
@@ -210,7 +210,7 @@ export function MobileTabBar({
           const count = badgeCount(tab, unread.data ?? 0, waiting.data ?? 0);
           const Icon = tab.icon;
           return (
-            <li key={tab.key}>
+            <li key={tab.key} className="min-w-0">
               <Link
                 to={tab.to}
                 aria-current={active ? "page" : undefined}
@@ -231,7 +231,7 @@ export function MobileTabBar({
                     </span>
                   )}
                 </span>
-                <span className="truncate">{tab.label}</span>
+                <span className="max-w-full truncate">{tab.label}</span>
               </Link>
             </li>
           );

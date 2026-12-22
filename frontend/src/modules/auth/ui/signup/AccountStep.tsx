@@ -120,6 +120,7 @@ export function AccountStep({
                     />
                     <button
                       type="button"
+                      data-compact=""
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       aria-pressed={showPassword}
@@ -158,6 +159,7 @@ export function AccountStep({
                     />
                     <button
                       type="button"
+                      data-compact=""
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       aria-pressed={showPassword}

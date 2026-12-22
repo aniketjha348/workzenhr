@@ -51,6 +51,7 @@ export function CopyButton({
   return (
     <button
       type="button"
+      data-compact=""
       onClick={() => void handleCopy()}
       aria-label={`Copy ${label}`}
       title={copied ? "Copied" : `Copy ${label}`}

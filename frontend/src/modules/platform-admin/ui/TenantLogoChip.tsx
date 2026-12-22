@@ -3,10 +3,10 @@ import { brandOnLight } from "@/shared/utils/brand-color";
 /**
  * Chip background darkened (via the shared brandOnLight helper) until white
  * initials on it reach WCAG AA (>=4.5:1) — pale tenant colours and the
- * `#3b82f6` default-primary fallback included (P7).
+ * `#2563eb` default-primary fallback included (P7).
  */
 export function tenantLogoChipBackground(brandColor: string): string {
-  return brandOnLight(brandColor || "#3b82f6") ?? (brandColor || "#3b82f6");
+  return brandOnLight(brandColor || "#2563eb") ?? (brandColor || "#2563eb");
 }
 
 /** Small square logo chip in the tenant's brand color (deduped, P7). */

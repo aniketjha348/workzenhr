@@ -391,7 +391,7 @@ export default function IdCardsPage() {
                       <li
                         key={card.id}
                         className={cn(
-                          "flex items-center justify-between gap-2 py-2 text-xs transition-colors",
+                          "flex flex-wrap items-center justify-between gap-2 py-2 text-xs transition-colors sm:flex-nowrap",
                           selected && "rounded-md bg-primary/5 px-2 -mx-2",
                         )}
                       >
@@ -406,6 +406,7 @@ export default function IdCardsPage() {
                             <span className="block truncate font-semibold text-foreground">{card.employeeName}</span>
                             <span className="block truncate font-mono text-2xs text-muted-foreground">
                               {card.cardNumber} · {card.employeeCode}
+                              <span className="font-sans sm:hidden"> · {card.templateName}</span>
                             </span>
                           </span>
                         </button>
@@ -420,7 +421,7 @@ export default function IdCardsPage() {
                               onClick={() => setRevokeTarget(card)}
                               className="text-danger hover:bg-danger/10 hover:text-danger"
                             >
-                              <Ban className="mr-1 h-3 w-3" aria-hidden="true" /> Revoke
+                              <Ban className="h-3 w-3" aria-hidden="true" /> Revoke
                             </Button>
                           )}
                         </div>

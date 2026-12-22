@@ -4,7 +4,7 @@
    so utilities like bg-primary, text-foreground and the legacy shadow ladder
    keep working unchanged.
 
-   Identity: ERP default-light/default-dark palette (blue #3B82F6 brand,
+   Identity: ERP default-light/default-dark palette (blue #2563EB brand,
    slate neutrals, 12px base radius, Outfit/Inter UI type). Runtime
    appearance preferences (src/components/providers/AppearanceProvider.tsx)
    override these values per user: theme palette, primary colour, radius,
@@ -58,9 +58,9 @@
   --destructive: #ef4444;
   --border: #e2e8f0;
   --input: #e2e8f0;
-  --ring: var(--brand-primary, var(--app-primary, #3b82f6));
+  --ring: var(--brand-primary, var(--app-primary, #2563eb));
   /* Chart palette: brand blue, teal, amber, rose, violet */
-  --chart-1: var(--brand-primary, var(--app-primary, #3b82f6));
+  --chart-1: var(--brand-primary, var(--app-primary, #2563eb));
   --chart-2: #0891b2;
   --chart-3: #f59e0b;
   --chart-4: #ef4444;
@@ -72,7 +72,7 @@
   --sidebar-accent: #f1f5f9;
   --sidebar-accent-foreground: #1e293b;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: var(--brand-primary, var(--app-primary, #3b82f6));
+  --sidebar-ring: var(--brand-primary, var(--app-primary, #2563eb));
 
   /* Destructive foreground is white on light, near-black on dark (solid fills). */
   --destructive-foreground: #ffffff;

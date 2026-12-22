@@ -266,6 +266,7 @@ export default function LoginPage() {
                         />
                         <button
                           type="button"
+                          data-compact=""
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? "Hide password" : "Show password"}
                           aria-pressed={showPassword}

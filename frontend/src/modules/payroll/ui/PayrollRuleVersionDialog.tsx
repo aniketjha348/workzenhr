@@ -154,7 +154,7 @@ export function RuleVersionDialog({
           </div>
 
           <Section title="Provident Fund (PF)" enabled={pfEnabled} onToggle={setPfEnabled}>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <NumField label="Employee %" value={pfEmployee} onChange={setPfEmployee} />
               <NumField label="Employer %" value={pfEmployer} onChange={setPfEmployer} />
               <NumField label="EPS wage ceiling" value={pfCeiling} onChange={setPfCeiling} />
@@ -174,7 +174,7 @@ export function RuleVersionDialog({
           </Section>
 
           <Section title="ESI" enabled={esiEnabled} onToggle={setEsiEnabled}>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <NumField label="Employee %" value={esiEmployee} onChange={setEsiEmployee} />
               <NumField label="Employer %" value={esiEmployer} onChange={setEsiEmployer} />
               <NumField label="Gross threshold" value={esiThreshold} onChange={setEsiThreshold} />
@@ -217,7 +217,7 @@ export function RuleVersionDialog({
           </Section>
 
           <Section title="TDS" enabled={tdsEnabled} onToggle={setTdsEnabled}>
-            <div className="mb-3 grid grid-cols-2 gap-3">
+            <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <NumField label="Standard deduction (annual)" value={tdsStandard} onChange={setTdsStandard} />
               <NumField label="Cess %" value={tdsCess} onChange={setTdsCess} />
             </div>

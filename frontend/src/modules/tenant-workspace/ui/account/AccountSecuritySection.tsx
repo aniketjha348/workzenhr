@@ -62,6 +62,7 @@ function ChangePasswordCard() {
               <Label htmlFor="acct-current">Current password</Label>
               <button
                 type="button"
+                data-compact=""
                 onClick={() => setShow((value) => !value)}
                 aria-pressed={show}
                 className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

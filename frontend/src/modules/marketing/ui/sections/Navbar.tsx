@@ -97,7 +97,7 @@ export function Navbar() {
           >
             Book now
           </Button>
-          <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate("/signup")}>
+          <Button size="sm" onClick={() => navigate("/signup")}>
             Start free
           </Button>
 
@@ -112,7 +112,7 @@ export function Navbar() {
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-80">
+            <SheetContent side="right" className="w-[min(85vw,20rem)]">
               <SheetHeader>
                 <SheetTitle>
                   <span className="flex items-center">

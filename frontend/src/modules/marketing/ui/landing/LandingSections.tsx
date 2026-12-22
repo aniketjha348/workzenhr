@@ -134,7 +134,10 @@ export function LandingShell({ children }: { children: ReactNode }) {
         </div>
         <div className="border-t">
           <p className="mx-auto w-full max-w-6xl px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
-            © WorkZen HR. All rights reserved.
+            © 2026 WorkZen HR. All rights reserved. ·{" "}
+            <a href="mailto:support@workzenhr.in" className="underline-offset-2 hover:text-foreground hover:underline">
+              support@workzenhr.in
+            </a>
           </p>
         </div>
       </footer>

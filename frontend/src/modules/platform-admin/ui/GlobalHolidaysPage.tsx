@@ -124,7 +124,7 @@ export default function GlobalHolidaysPage() {
               aria-label="Year"
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="h-9 rounded-lg border border-border bg-card px-2.5 text-compact outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="h-8 rounded-md border border-input bg-card px-2.5 text-compact outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {yearOptions.map((y) => (
                 <option key={y} value={y}>{y}</option>
@@ -132,7 +132,7 @@ export default function GlobalHolidaysPage() {
             </select>
             {canEdit && (
               <Button size="sm" onClick={openAddDialog}>
-                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Add holiday
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add holiday
               </Button>
             )}
           </div>
