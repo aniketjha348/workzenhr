@@ -55,8 +55,9 @@ resource "aws_ecr_repository" "web" {
   }
 }
 
-# Lifecycle policies as they are live today: expire untagged images after
-# 7 days, keep the last 30 tagged images.
+# Lifecycle policies: expire untagged images after 3 days and keep the last
+# 10 tagged images. This is a deliberate pending update - live still has
+# 7 days / 30 images; it is applied only after the owner approves the plan.
 resource "aws_ecr_lifecycle_policy" "core" {
   repository = aws_ecr_repository.core.name
 
@@ -64,12 +65,12 @@ resource "aws_ecr_lifecycle_policy" "core" {
     rules = [
       {
         rulePriority = 1
-        description  = "Expire untagged images after 7 days"
+        description  = "Expire untagged images after 3 days"
         selection = {
           tagStatus   = "untagged"
           countType   = "sinceImagePushed"
           countUnit   = "days"
-          countNumber = 7
+          countNumber = 3
         }
         action = {
           type = "expire"
@@ -77,12 +78,12 @@ resource "aws_ecr_lifecycle_policy" "core" {
       },
       {
         rulePriority = 2
-        description  = "Keep last 30 tagged images"
+        description  = "Keep last 10 tagged images"
         selection = {
           tagStatus      = "tagged"
           tagPatternList = ["*"]
           countType      = "imageCountMoreThan"
-          countNumber    = 30
+          countNumber    = 10
         }
         action = {
           type = "expire"
@@ -99,12 +100,12 @@ resource "aws_ecr_lifecycle_policy" "web" {
     rules = [
       {
         rulePriority = 1
-        description  = "Expire untagged images after 7 days"
+        description  = "Expire untagged images after 3 days"
         selection = {
           tagStatus   = "untagged"
           countType   = "sinceImagePushed"
           countUnit   = "days"
-          countNumber = 7
+          countNumber = 3
         }
         action = {
           type = "expire"
@@ -112,12 +113,12 @@ resource "aws_ecr_lifecycle_policy" "web" {
       },
       {
         rulePriority = 2
-        description  = "Keep last 30 tagged images"
+        description  = "Keep last 10 tagged images"
         selection = {
           tagStatus      = "tagged"
           tagPatternList = ["*"]
           countType      = "imageCountMoreThan"
-          countNumber    = 30
+          countNumber    = 10
         }
         action = {
           type = "expire"
