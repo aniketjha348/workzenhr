@@ -34,9 +34,15 @@ const ALL = ["attendance", "leave"];
 
 describe("mobileTabsFor (issue #60)", () => {
   test("employee without employees:read gets Home first, never the dashboard", () => {
-    const tabs = mobileTabsFor(["leave:request"], {}, ALL);
+    const tabs = mobileTabsFor(["ess:access", "leave:request"], {}, ALL);
     expect(tabs[0].key).toBe("home");
     expect(tabs.some((t) => t.key === "dashboard")).toBe(false);
+    expect(tabs.some((t) => t.key === "approvals")).toBe(false);
+  });
+
+  test("Home requires ess:access so a role without self-service never gets a dead Home tab", () => {
+    const tabs = mobileTabsFor([], {}, ALL);
+    expect(tabs.some((t) => t.key === "home")).toBe(false);
   });
 
   test("HR admin sees the dashboard first", () => {

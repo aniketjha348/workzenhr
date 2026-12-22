@@ -65,7 +65,7 @@ export function InstallPrompt() {
         type="button"
         onClick={dismissInstallPrompt}
         aria-label="Dismiss install prompt"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

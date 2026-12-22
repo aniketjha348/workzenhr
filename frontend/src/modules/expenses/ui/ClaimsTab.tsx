@@ -82,7 +82,7 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {stats.isError ? (
         <InlineErrorMessage message={stats.error.message} error={stats.error} onRetry={handleStatsRetry} />
       ) : !s ? (

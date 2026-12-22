@@ -47,7 +47,7 @@ export function NotificationPreferencesCard({ description }: { description?: str
   // the feature vanished, and a failed fetch needs an explanation plus retry.
   if (prefsQ.isPending) {
     return (
-      <Card>
+      <Card className="p-0">
         <CardContent className="space-y-4 p-5">
           <div className="space-y-2">
             <Skeleton className="h-5 w-44" />
@@ -64,7 +64,7 @@ export function NotificationPreferencesCard({ description }: { description?: str
   }
   if (prefsQ.isError) {
     return (
-      <Card>
+      <Card className="p-0">
         <CardContent className="p-5">
           <InlineErrorMessage
             message="Notification preferences"
@@ -78,7 +78,7 @@ export function NotificationPreferencesCard({ description }: { description?: str
   const { prefs, kinds } = prefsQ.data;
 
   return (
-    <Card>
+    <Card className="p-0">
       <CardContent className="space-y-4 p-5">
         <div>
           <h2 className="text-sm font-semibold">Notification preferences</h2>

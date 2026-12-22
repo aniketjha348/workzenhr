@@ -56,7 +56,7 @@ export function CopyButton({
       aria-label={`Copy ${label}`}
       title={copied ? "Copied" : `Copy ${label}`}
       className={cn(
-        "rounded p-1 text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        "relative rounded p-1 text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:after:absolute max-sm:after:-inset-3",
         className,
       )}
     >

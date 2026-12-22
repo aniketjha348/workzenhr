@@ -6,6 +6,12 @@
 // Segmented: compact pill control (review scope, goal scope).
 import { useId, useRef } from "react";
 import { cn } from "@/shared/utils/cn";
+import {
+  TAB_BAR_CLASS,
+  TAB_TRIGGER_ACTIVE_CLASS,
+  TAB_TRIGGER_BASE_CLASS,
+  TAB_TRIGGER_INACTIVE_CLASS,
+} from "./tab-styles";
 
 export function SegmentedTabs({
   tabs,
@@ -28,6 +34,7 @@ export function SegmentedTabs({
   // ARIA tabs pattern: one tabbable tab (the active one), Arrow/Home/End
   // move focus with automatic activation, matching click behaviour.
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (tabs.length === 0) return;
     const current = Math.max(
       0,
       tabs.findIndex((t) => t.key === active),
@@ -45,7 +52,7 @@ export function SegmentedTabs({
 
   return (
     <div
-      className="-mx-1 flex gap-1 overflow-x-auto border-b px-1 py-0.5 max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+      className={TAB_BAR_CLASS}
       role="tablist"
       aria-label={ariaLabel}
       aria-orientation="horizontal"
@@ -68,10 +75,8 @@ export function SegmentedTabs({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(t.key)}
             className={cn(
-              "whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1.5 text-sm font-medium outline-none transition-[color,background-color,border-color] duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-t-md",
-              isActive
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:bg-accent/50 hover:border-muted-foreground/30 hover:text-foreground"
+              TAB_TRIGGER_BASE_CLASS,
+              isActive ? TAB_TRIGGER_ACTIVE_CLASS : TAB_TRIGGER_INACTIVE_CLASS
             )}
           >
             {t.label}
@@ -99,7 +104,7 @@ export function Segmented({
 }) {
   return (
     <div
-      className={cn("inline-flex h-9 items-center rounded-lg bg-muted p-[3px]", className)}
+      className={cn("inline-flex h-9 items-center rounded-lg bg-muted p-[3px] max-sm:h-11", className)}
       role="group"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}

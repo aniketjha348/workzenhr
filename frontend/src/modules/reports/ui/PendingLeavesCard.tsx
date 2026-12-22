@@ -33,10 +33,10 @@ export function PendingLeavesCard({
 
   return (
     <FadeIn className="h-full">
-      <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
+      <Card className="h-full gap-0 rounded-lg p-5 shadow-xs">
         <CardHeader className="flex flex-row items-start justify-between space-y-0 px-0 pb-4">
           <div>
-            <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
+            <CardTitle as="h3" className="flex items-center gap-2 text-base font-semibold">
               <CalendarDays className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
               Pending leave requests
             </CardTitle>

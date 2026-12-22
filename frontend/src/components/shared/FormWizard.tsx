@@ -101,7 +101,7 @@ export function FormWizard({
                   onClick={() => jump(index)}
                   disabled={!clickable}
                   className={cn(
-                    "flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-11",
                     clickable ? "cursor-pointer" : "cursor-default"
                   )}
                 >

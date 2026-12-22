@@ -84,7 +84,7 @@ export function CareersCompanyLookup({
         </button>
       </div>
     ) : (
-      <Card className="mx-auto mt-8 w-full max-w-xl shadow-lg shadow-primary/5 dark:shadow-black/40">
+      <Card className="mx-auto mt-8 w-full max-w-xl p-0 shadow-lg shadow-primary/5 dark:shadow-black/40">
         <CardContent className="p-5 sm:p-6">
           <form
             onSubmit={(e) => {
@@ -306,7 +306,7 @@ export function CareersOpenRoles({
       )}
 
       {state.kind === "found" && state.jobs.length === 0 && (
-        <Card>
+        <Card className="p-0">
           <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
               <Briefcase className="h-5 w-5 text-muted-foreground" />
@@ -420,7 +420,7 @@ export function CareersOpenRoles({
           )}
 
           {filteredJobs.length === 0 ? (
-            <Card className="mt-5">
+            <Card className="mt-5 p-0">
               <CardContent className="flex flex-col items-center gap-3 px-6 py-10 text-center">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
                   <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />

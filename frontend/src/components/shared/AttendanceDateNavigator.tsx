@@ -42,7 +42,7 @@ export function AttendanceDateNavigator({
           value={date}
           max={maxDate}
           onChange={(e) => onChange(e.target.value)}
-          className="h-full w-[130px] bg-transparent text-sm font-medium text-foreground outline-none"
+          className="h-full w-[130px] bg-transparent text-base font-medium text-foreground outline-none sm:text-sm"
         />
       </div>
       <button

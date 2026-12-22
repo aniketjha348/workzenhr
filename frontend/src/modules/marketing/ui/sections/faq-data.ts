@@ -10,8 +10,8 @@ export const MARKETING_FAQS = [
     a: "When you sign up you choose a workspace slug — for example acme.workzenhr.in — and that isolated workspace is live within seconds. Business and Enterprise plans can point a custom domain such as hr.yourcompany.com at WorkZen, with TLS provisioned automatically.",
   },
   {
-    q: "How do you keep payroll compliant with Indian statutory rules?",
-    a: "Statutory components — PF, ESI, professional tax and TDS — are modeled as configurable, versioned rule sets rather than hard-coded formulas. Our team reviews every rule change against official notifications and versions it before it reaches production, so any payslip can be traced back to the exact rule set that produced it.",
+    q: "How does WorkZen HR handle Indian statutory rule changes?",
+    a: "Statutory components — PF, ESI, professional tax and TDS — are modeled as configurable, versioned rule sets rather than hard-coded formulas. Our team reviews every rule change against official notifications and versions it before it reaches production, so any payslip can be traced back to the exact rule set that produced it. WorkZen HR does not promise compliance outcomes; your company and its advisor review and file final returns.",
   },
   {
     q: "Can we export our data if we ever leave?",

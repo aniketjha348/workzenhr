@@ -45,10 +45,11 @@ export function NotFoundPage({
         <h1 className="text-title font-semibold">{title}</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button onClick={goHome}>
+          <Button type="button" onClick={goHome}>
             {homeLabel}
           </Button>
           <Button
+            type="button"
             variant="outline"
             onClick={() => {
               // A 404 can be the first history entry (direct link or refresh):
@@ -80,7 +81,16 @@ export function WorkspaceNotFoundPage({ slug }: { slug: string }) {
   );
 }
 
-export function ErrorFallback({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+export function ErrorFallback({
+  message,
+  reference,
+  onRetry,
+}: {
+  message?: string;
+  /** Support reference (Next.js error digest) shown when the server provides one. */
+  reference?: string;
+  onRetry?: () => void;
+}) {
   useEffect(() => {
     if (message) console.error(message);
   }, [message]);
@@ -92,12 +102,22 @@ export function ErrorFallback({ message, onRetry }: { message?: string; onRetry?
         <p className="font-mono text-xs font-medium text-muted-foreground">500</p>
         <h1 className="text-title font-semibold">Something went wrong</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          This view could not load right now. Your saved data is unaffected — try reloading the view.
+          This view could not load right now. Try again, or reload the view. If the problem
+          continues, contact support.
         </p>
+        {reference && (
+          <p className="font-mono text-xs text-muted-foreground">Reference: {reference}</p>
+        )}
         <div className="mt-2 flex flex-wrap gap-2">
-          {onRetry && <Button onClick={onRetry}>Try again</Button>}
-          <Button onClick={() => window.location.reload()}>Reload</Button>
-          <Button variant="outline" onClick={() => navigate("/")}>
+          {onRetry && (
+            <Button type="button" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+          <Button type="button" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+          <Button type="button" variant="outline" onClick={() => navigate("/")}>
             Go to homepage
           </Button>
         </div>

@@ -46,7 +46,7 @@ export function QuickActionCard({
         !disabled &&
           !loading &&
           "hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-pop",
-        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+
         (disabled || loading) && "cursor-not-allowed opacity-50",
         className,
       )}
@@ -74,11 +74,11 @@ export function QuickActionCard({
 
   if (href && !disabled && !loading) {
     return href.startsWith("/") ? (
-      <Link to={href} onClick={onClick} data-no-press="" className="block h-full w-full">
+      <Link to={href} onClick={onClick} data-no-press="" className="block h-full w-full rounded-lg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         {tile}
       </Link>
     ) : (
-      <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} data-no-press="" className="block h-full w-full">
+      <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} data-no-press="" className="block h-full w-full rounded-lg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         {tile}
       </a>
     );
@@ -89,7 +89,7 @@ export function QuickActionCard({
       data-no-press=""
       disabled={disabled || loading}
       onClick={onClick}
-      className="block h-full w-full text-left"
+      className="block h-full w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {tile}
     </button>

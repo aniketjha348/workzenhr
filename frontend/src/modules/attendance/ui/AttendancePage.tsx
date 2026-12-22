@@ -81,6 +81,7 @@ export default function AttendancePage() {
   return (
     <>
       <PageHeader
+        icon={CalendarCheck}
         title="Attendance"
         description={readAll ? "Live board, records, corrections, shifts and the holiday calendar." : "Your punches, month summary and correction requests."}
       />

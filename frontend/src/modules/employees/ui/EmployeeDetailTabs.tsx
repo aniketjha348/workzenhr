@@ -86,7 +86,7 @@ export function ProfileTab({
   onEditPersonal: () => void;
 }) {
   return (
-    <TabsContent value="profile" className="mt-4 space-y-8">
+    <TabsContent value="profile" className="mt-4 space-y-4">
       <ProfileCompletenessCard employeeId={employee.id} onEditPersonal={onEditPersonal} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="shadow-xs">

@@ -47,11 +47,11 @@ export function AttendanceReport({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <KpiSkeleton count={5} className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" />
           <BarsSkeleton />
         </div>

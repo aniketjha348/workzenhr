@@ -12,7 +12,7 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, UserRound } from "lucide-react";
+import { Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, UserRound, Zap } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FadeIn } from "@/components/shared/Motion";
@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -55,6 +56,7 @@ import { EmptyWorkspaceCard } from "./EmptyWorkspaceCard";
 import {
   DASHBOARD_WIDGET_DEFINITIONS,
   dashboardPersona,
+  dashboardQuickActions,
   defaultDashboardLayoutFor,
   storageRoleFor,
   visibleDashboardWidgets,
@@ -79,7 +81,7 @@ function readChecklistDismissed(key: string): boolean {
 
 function CardListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <Card className="gap-0 rounded-lg p-6 shadow-xs">
+    <Card className="gap-0 rounded-lg p-5 shadow-xs">
       <CardHeader className="px-0 pb-4">
         <Skeleton className="h-5 w-36" />
         <Skeleton className="mt-1.5 h-3 w-48" />
@@ -99,30 +101,49 @@ function CardListSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-function DashboardQuickActions() {
-  const actions = [
-    { label: "My workspace", to: "/app/ess", icon: UserRound },
-    { label: "Apply for leave", to: "/app/leave", icon: CalendarDays },
-    { label: "Notifications", to: "/app/notifications", icon: Bell },
-  ];
+const QUICK_ACTION_ICONS = {
+  workspace: UserRound,
+  leave: CalendarDays,
+  notifications: Bell,
+} as const;
+
+function DashboardQuickActions({
+  permissions,
+  features,
+  planModules,
+}: {
+  permissions: string[];
+  features: Record<string, boolean>;
+  planModules: string[];
+}) {
+  const actions = dashboardQuickActions(permissions, features, planModules);
+  const colsClass =
+    actions.length <= 1
+      ? "grid-cols-1"
+      : actions.length === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : "grid-cols-1 sm:grid-cols-3";
   return (
     <FadeIn className="h-full">
-      <section className="flex h-full flex-col rounded-lg border border-border bg-card p-6 shadow-xs">
-        <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
-          <Bell className="h-5 w-5 text-warning" aria-hidden="true" />
+      <section className="flex h-full flex-col rounded-lg border border-border bg-card p-5 shadow-xs">
+        <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-foreground">
+          <Zap className="h-5 w-5 text-warning" aria-hidden="true" />
           Quick actions
         </h3>
-        <div className="grid flex-1 grid-cols-1 content-start gap-4 sm:grid-cols-3">
-          {actions.map(({ label, to, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center justify-center gap-2 rounded-lg border border-border bg-muted p-4 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              {label}
-            </Link>
-          ))}
+        <div className={`grid flex-1 content-start gap-4 ${colsClass}`}>
+          {actions.map(({ id, label, to }) => {
+            const Icon = QUICK_ACTION_ICONS[id];
+            return (
+              <Link
+                key={id}
+                to={to}
+                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-muted p-4 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                {label}
+              </Link>
+            );
+          })}
         </div>
       </section>
     </FadeIn>
@@ -195,7 +216,7 @@ function DashboardWidgetGrid({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-foreground">Your dashboard</h2>
+        <h2 className="text-lg font-semibold text-foreground">Dashboard widgets</h2>
         <div className="flex items-center gap-2">
           {visible.length > 1 && (
             <Button
@@ -223,7 +244,7 @@ function DashboardWidgetGrid({
       </div>
 
       {visible.length === 0 ? (
-        <Card className="rounded-lg p-6">
+        <Card className="rounded-lg p-5">
           <CardContent className="p-0">
             <EmptyState
               icon={LayoutGrid}
@@ -284,10 +305,15 @@ function DashboardWidgetGrid({
               </p>
             )}
           </div>
-          <div className="flex justify-end pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={resetToDefaults}>
               Reset to default
             </Button>
+            <DialogClose asChild>
+              <Button type="button" size="sm">
+                Done
+              </Button>
+            </DialogClose>
           </div>
         </DialogContent>
       </Dialog>
@@ -345,10 +371,12 @@ export default function DashboardPage() {
     );
   }
 
-  if (overview.isError) {
+  // Only a failed FIRST load replaces the page. A failed background refresh
+  // keeps the last loaded data visible with a non-blocking notice below.
+  if (overview.isError && !overview.data) {
     return (
       <>
-        <PageHeader title="Dashboard" description="Workforce overview for people managers." />
+        <PageHeader icon={LayoutGrid} animate title="Dashboard" description="Workforce overview for people managers." />
         <InlineErrorMessage message={overview.error.message} error={overview.error} onRetry={handleRetry} />
       </>
     );
@@ -368,7 +396,7 @@ export default function DashboardPage() {
       onboarding.isError ? (
         <InlineErrorMessage message={onboarding.error.message} error={onboarding.error} onRetry={handleOnboardingRetry} />
       ) : onboarding.isLoading ? (
-        <Card className="rounded-lg p-6">
+        <Card className="rounded-lg p-5">
           <CardContent className="space-y-3 p-0">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1.5">
@@ -390,6 +418,12 @@ export default function DashboardPage() {
       ) : null
     ) : null;
 
+  const quickActionProps = {
+    permissions,
+    features: session?.tenant.features ?? {},
+    planModules: session?.planModules ?? [],
+  };
+
   const renderWidget = (widgetId: string): ReactNode => {
     if (loading || !data) {
       switch (widgetId) {
@@ -402,7 +436,7 @@ export default function DashboardPage() {
             </ChartCard>
           );
         case "quick-actions":
-          return <DashboardQuickActions />;
+          return <DashboardQuickActions {...quickActionProps} />;
         default:
           return <CardListSkeleton />;
       }
@@ -441,7 +475,7 @@ export default function DashboardPage() {
       case "calendar":
         return <CelebrationsCard data={data} />;
       case "quick-actions":
-        return <DashboardQuickActions />;
+        return <DashboardQuickActions {...quickActionProps} />;
       default:
         return null;
     }
@@ -451,38 +485,50 @@ export default function DashboardPage() {
   const storageRole = storageRoleFor(persona, session?.user.id);
 
   return (
-    <div className="space-y-6">
-      {/* ERP-style page header: plain title + greeting/status subtitle. */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Hello, {firstName} · {todayLabel} — here&apos;s what&apos;s happening at{" "}
-            {session?.tenant.name ?? "your workspace"} today.
-          </p>
+    <div className="space-y-4">
+      <PageHeader
+        icon={LayoutGrid}
+        animate
+        title="Dashboard"
+        description={`Hello, ${firstName} · ${todayLabel} — here's what's happening at ${session?.tenant.name ?? "your workspace"} today.`}
+        actions={
+          !loading && (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-2xs font-medium tabular-nums text-muted-foreground shadow-xs">
+                <span
+                  className={overview.isError ? "h-1.5 w-1.5 shrink-0 rounded-full bg-warning" : "h-1.5 w-1.5 shrink-0 rounded-full bg-success"}
+                  aria-hidden="true"
+                />
+                Updated{" "}
+                {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleRetry}
+                disabled={overview.isFetching}
+                aria-label="Refresh dashboard data"
+                title="Refresh dashboard data"
+                className="h-9 w-9 max-sm:h-11 max-sm:w-11"
+              >
+                <RefreshCw className={overview.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" />
+              </Button>
+            </>
+          )
+        }
+      />
+      {!loading && overview.isError && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-subtle px-4 py-3 text-sm text-warning-foreground dark:text-warning"
+        >
+          <span>Refresh failed. Showing the last loaded data.</span>
+          <Button type="button" variant="outline" size="sm" onClick={handleRetry} disabled={overview.isFetching}>
+            Try again
+          </Button>
         </div>
-        {!loading && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-2xs font-medium tabular-nums shadow-xs">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
-              Updated{" "}
-              {new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleRetry}
-              disabled={overview.isFetching}
-              aria-label="Refresh dashboard data"
-              title="Refresh dashboard data"
-              className="h-8 w-8"
-            >
-              <RefreshCw className={overview.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden="true" />
-            </Button>
-          </div>
-        )}
-      </header>
+      )}
 
       {emptyWorkspace ? (
         <>

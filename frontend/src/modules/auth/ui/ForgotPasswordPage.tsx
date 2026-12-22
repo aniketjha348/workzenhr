@@ -14,7 +14,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { MutButton } from "@/components/shared/MutButton";
 import { Link } from "@/components/layout/router.client";
-import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+import { api } from "@/shared/middleware/client-api.client";
+import { authErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import { PasswordResetShell, passwordResetPaths, type AuthSurface } from "./PasswordResetShell";
 
 const forgotSchema = z.object({
@@ -45,7 +46,7 @@ export default function ForgotPasswordPage({ surface = "tenant" }: { surface?: A
     } catch (err) {
       // Only transport/rate-limit failures surface here; a real account is
       // indistinguishable from a missing one by design.
-      setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+      setServerError(authErrorMessage(err, "reset"));
     } finally {
       setSubmitting(false);
     }

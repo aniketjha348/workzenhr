@@ -159,7 +159,7 @@ export default function ReportsPage() {
   if (session?.tenant.features?.reports === false || !(session?.planModules ?? []).includes("reports")) {
     return (
       <>
-        <PageHeader title="Reports" description="Workforce analytics across every module." />
+        <PageHeader icon={BarChart3} title="Reports" description="Workforce analytics across every module." />
         <RestrictedState what="use reports — it is not enabled on your plan" />
       </>
     );
@@ -175,6 +175,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
+        icon={BarChart3}
         title="Reports"
         description="One library for workforce analytics: fixed packs, your own builder and saved reports."
       />

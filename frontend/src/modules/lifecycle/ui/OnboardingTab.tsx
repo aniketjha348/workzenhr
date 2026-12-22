@@ -184,13 +184,13 @@ export function OnboardingTab() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {stats.isError ? (
         <InlineErrorMessage message={stats.error.message} error={stats.error} onRetry={handleStatsRetry} />
       ) : !s ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i} className="shadow-xs">
+            <Card key={i} className="p-0 shadow-xs">
               <CardContent className="p-5">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="mt-3 h-7 w-24" />

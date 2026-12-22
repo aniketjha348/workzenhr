@@ -139,15 +139,15 @@ export default function GlobalHolidaysPage() {
         }
       />
 
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-2.5 shadow-xs">
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             aria-label="Search global holidays"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search holidays by name or type…"
-            className="pl-8"
+            className="h-10 bg-muted/40 pl-8"
           />
         </div>
         <Badge variant="outline">{filtered.length} holidays</Badge>

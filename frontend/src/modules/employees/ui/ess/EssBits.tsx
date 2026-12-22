@@ -59,7 +59,7 @@ export function QuickLink({ icon: Icon, label, onClick }: { icon: typeof Clock; 
 
 export function CardSkeleton({ className }: { className?: string }) {
   return (
-    <Card className={cn(className)}>
+    <Card className={cn("p-0", className)}>
       <CardContent className="space-y-3 p-5">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-8 w-24" />

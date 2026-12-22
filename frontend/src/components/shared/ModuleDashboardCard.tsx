@@ -40,7 +40,7 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
     <motion.div
       initial={reduced ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={reduced ? undefined : { y: -4, scale: 1.01 }}
+      whileHover={reduced || !onClick ? undefined : { y: -4, scale: 1.01 }}
       transition={{ duration: 0.2 }}
     >
       <div
@@ -68,7 +68,7 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
         <div className="mb-4 flex items-start justify-between">
           <motion.div
             className={cn("flex h-12 w-12 items-center justify-center rounded-lg", bgColor)}
-            whileHover={reduced ? undefined : { rotate: 8, scale: 1.05 }}
+            whileHover={reduced || !onClick ? undefined : { rotate: 8, scale: 1.05 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
             <Icon className={cn("h-6 w-6", color)} aria-hidden="true" />
@@ -90,13 +90,15 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
           </div>
         )}
 
-        <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-          <span className="flex items-center transition-colors group-hover:text-primary-strong">
-            Open Dashboard
-            <ChevronRight className="ml-1 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-        </div>
+        {onClick && (
+          <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+            <span className="flex items-center transition-colors group-hover:text-primary-strong">
+              Open dashboard
+              <ChevronRight className="ml-1 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+          </div>
+        )}
       </div>
     </motion.div>
   );

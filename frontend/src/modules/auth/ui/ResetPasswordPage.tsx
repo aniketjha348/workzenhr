@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { MutButton } from "@/components/shared/MutButton";
 import { Link, navigate } from "@/components/layout/router.client";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+import { authErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import { evaluatePasswordStrength } from "@/modules/auth/services/password-strength";
 import { PasswordResetShell, passwordResetPaths, type AuthSurface } from "./PasswordResetShell";
 
@@ -80,7 +81,7 @@ export default function ResetPasswordPage({
       if (err instanceof ApiClientError && err.status === 400) {
         setInvalidLink(true);
       } else {
-        setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+        setServerError(authErrorMessage(err, "reset"));
       }
     } finally {
       setSubmitting(false);

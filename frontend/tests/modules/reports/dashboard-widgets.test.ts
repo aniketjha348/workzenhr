@@ -4,6 +4,7 @@ import {
   DASHBOARD_WIDGET_DEFINITIONS,
   DASHBOARD_WIDGET_IDS,
   dashboardPersona,
+  dashboardQuickActions,
   dashboardWidgetRegistry,
   defaultDashboardLayoutFor,
   defaultDashboardWidgets,
@@ -76,5 +77,28 @@ describe("dashboard widget catalog", () => {
     expect(dashboardPersona("EMPLOYEE")).toBe("employee");
     expect(dashboardPersona("WEIRD")).toBe("employee");
     expect(dashboardPersona(null)).toBe("employee");
+  });
+});
+
+describe("dashboard quick actions", () => {
+  test("leave shortcut requires leave:request, an enabled feature and plan entitlement", () => {
+    const all = dashboardQuickActions(["leave:request"], { leave: true }, ["leave"]);
+    expect(all.map((a) => a.id)).toEqual(["workspace", "leave", "notifications"]);
+    expect(all.find((a) => a.id === "leave")?.to).toBe("/app/leave?action=new");
+
+    // Missing permission
+    expect(dashboardQuickActions([], { leave: true }, ["leave"]).map((a) => a.id)).toEqual([
+      "workspace",
+      "notifications",
+    ]);
+    // Feature flag off
+    expect(
+      dashboardQuickActions(["leave:request"], { leave: false }, ["leave"]).map((a) => a.id),
+    ).toEqual(["workspace", "notifications"]);
+    // Module not in the tenant plan
+    expect(dashboardQuickActions(["leave:request"], {}, []).map((a) => a.id)).toEqual([
+      "workspace",
+      "notifications",
+    ]);
   });
 });

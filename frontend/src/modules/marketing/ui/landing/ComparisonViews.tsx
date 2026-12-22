@@ -98,7 +98,7 @@ export function CompareHubView() {
               <tbody className="divide-y divide-border">
                 <tr className="bg-primary/5">
                   <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
-                  <td className="px-4 py-3 text-muted-foreground">Indian startups &amp; SMBs wanting fast setup &amp; compliance</td>
+                  <td className="px-4 py-3 text-muted-foreground">Indian startups &amp; SMBs wanting fast setup &amp; statutory payroll</td>
                   <td className="px-4 py-3 text-foreground">₹0 / ₹149 / ₹249 / ₹499</td>
                   <td className="px-4 py-3 font-medium text-primary-strong">Yes — 10 employees</td>
                 </tr>

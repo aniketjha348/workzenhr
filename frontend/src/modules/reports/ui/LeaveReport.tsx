@@ -38,11 +38,11 @@ export function LeaveReport({ queryString = "", year }: { queryString?: string; 
   const totalRequests = q.data?.byType.reduce((s, t) => s + t.requests, 0) ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
           <ReportGrid>
             <BarsSkeleton />

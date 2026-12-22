@@ -53,7 +53,7 @@ export function PageHeader({
           <button
             type="button"
             onClick={() => navigate(backTo)}
-            className="-mb-1 -ml-1.5 inline-flex min-h-6 w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="-mb-1 -ml-1.5 inline-flex min-h-6 w-fit max-sm:min-h-11 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back
           </button>
@@ -74,7 +74,7 @@ export function PageHeader({
           )}
           <div className="min-w-0 space-y-1">
             <h1 className="text-xl leading-7 text-balance font-bold tracking-tight break-words">{title}</h1>
-            {description && <p className="max-w-3xl text-pretty text-[13px] leading-5 text-muted-foreground">{description}</p>}
+            {description && <p className="max-w-3xl text-pretty text-compact leading-5 text-muted-foreground">{description}</p>}
           </div>
         </div>
         {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}

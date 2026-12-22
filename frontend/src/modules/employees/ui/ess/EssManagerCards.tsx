@@ -35,7 +35,7 @@ export function TeamPulseSection({ enabled = true }: { enabled?: boolean }) {
     return (
       <section aria-labelledby="ess-team-title" className="space-y-2">
         <h2 id="ess-team-title" className="text-sm font-semibold">Your team</h2>
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-4">
             <InlineErrorMessage
               message={teamQ.error instanceof Error ? teamQ.error.message : "Could not load your team pulse."}

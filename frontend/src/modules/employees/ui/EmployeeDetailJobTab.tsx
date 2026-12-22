@@ -121,7 +121,7 @@ export function JobTab({
             </CardContent>
           </Card>
         ) : (
-          <Card className="shadow-xs">
+          <Card className="p-0 shadow-xs">
             <CardContent className="flex flex-col items-center justify-center gap-2 py-10 text-center">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
                 <Lock className="h-4 w-4 text-muted-foreground" />

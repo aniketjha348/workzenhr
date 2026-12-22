@@ -135,7 +135,9 @@ describe("P1 — PlatformApp NAV + users-section guard (tier 1 UI filter only)",
     expect(await screen.findByText(/You do not have access/)).not.toBeNull();
     expect(screen.queryByRole("link", { name: "Users" }) === null).toBe(true);
     // SUPPORT-readable pages stay visible (mirrors server read minima).
-    expect(screen.queryByRole("link", { name: "Dashboard" }) === null).toBe(false);
+    // The mobile tab bar also renders a Dashboard link in the DOM (CSS-hidden
+    // on desktop), so assert presence rather than a single match.
+    expect(screen.queryAllByRole("link", { name: "Dashboard" }).length > 0).toBe(true);
   });
 
   test("SUPER_ADMIN session: Users nav present", async () => {

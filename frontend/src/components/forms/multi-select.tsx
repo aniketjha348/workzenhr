@@ -134,7 +134,7 @@ export function MultiSelect({
                   aria-label={`Remove ${label}`}
                   disabled={disabled}
                   onClick={() => removeValue(optionValue)}
-                  className="relative -mr-1 grid size-4 place-items-center rounded-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-2"
+                  className="relative -mr-1 grid size-4 place-items-center rounded-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-3.5"
                 >
                   <XIcon className="size-3" aria-hidden="true" />
                 </button>
@@ -212,7 +212,7 @@ export function MultiSelect({
                   <label
                     key={option.value}
                     className={cn(
-                      "flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground focus-within:bg-accent focus-within:text-accent-foreground",
+                      "flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground focus-within:bg-accent focus-within:text-accent-foreground max-sm:min-h-11",
                       optionDisabled &&
                         "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-inherit focus-within:bg-transparent focus-within:text-inherit",
                     )}

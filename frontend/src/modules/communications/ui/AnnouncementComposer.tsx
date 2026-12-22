@@ -103,7 +103,7 @@ export function Composer() {
       (form.audience === "CUSTOM" && audienceTargets.length > 0));
 
   return (
-    <Card className="shadow-xs">
+    <Card className="p-0 shadow-xs">
       <CardContent className="p-4">
         <form
           className="space-y-3"

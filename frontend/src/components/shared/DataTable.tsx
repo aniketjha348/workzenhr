@@ -463,7 +463,7 @@ function DataTableInner<T>({
   const resolvedEmptyAction =
     emptyAction ??
     (hasActiveFilter ? (
-      <Button variant="outline" size="sm" onClick={() => setColumnFilters([])}>
+      <Button type="button" variant="outline" size="sm" onClick={() => setColumnFilters([])}>
         Clear filters
       </Button>
     ) : undefined);
@@ -503,6 +503,11 @@ function DataTableInner<T>({
   const mobileActionColumns = useMemo(() => columns.filter((c) => c.key === "actions"), [columns]);
   return (
     <div className="space-y-3" aria-busy={loading || undefined}>
+      {loading && (
+        <span role="status" className="sr-only">
+          Loading…
+        </span>
+      )}
       {(filteringEnabled || exportSlot) && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-xs">
           {filteringEnabled && (
@@ -631,7 +636,7 @@ function DataTableInner<T>({
                         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{resolvedErrorDescription}</p>
                       </div>
                       {onRetry && (
-                        <Button variant="outline" size="sm" onClick={onRetry}>
+                        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
                           Try again
                         </Button>
                       )}
@@ -684,7 +689,7 @@ function DataTableInner<T>({
                 <p className="mt-1 text-sm text-muted-foreground">{resolvedErrorDescription}</p>
               </div>
               {onRetry && (
-                <Button variant="outline" size="sm" onClick={onRetry}>
+                <Button type="button" variant="outline" size="sm" onClick={onRetry}>
                   Try again
                 </Button>
               )}
@@ -734,14 +739,14 @@ function DataTableInner<T>({
           </span>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
-                <ChevronLeft className="h-4 w-4" />
+              <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
               <span className="inline-flex h-8 min-w-24 items-center justify-center rounded-lg bg-muted/60 px-3 text-center font-medium text-foreground tabular-nums" aria-live="polite">
                 Page {currentPage} of {totalPages}
               </span>
-              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Next page" disabled={currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
-                <ChevronRight className="h-4 w-4" />
+              <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Next page" disabled={currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           )}

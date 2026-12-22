@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+import { publicErrorMessage } from "@/shared/utils/public-error-copy";
 import { navigate, type RouteInfo } from "@/components/layout/router.client";
 import type { CareersJob, LookupState } from "./careers-types";
 import { ApplyDialog } from "./sections/CareersApplyDialog";
@@ -75,9 +76,7 @@ export function CareersPage({ route }: { route: RouteInfo }) {
         return;
       }
       toast.error(
-        err instanceof ApiClientError
-          ? err.message
-          : "Something went wrong. Please try again in a moment."
+        publicErrorMessage(err, "We couldn't load this careers page. Please try again in a moment.")
       );
       setState({ kind: "idle" });
     }

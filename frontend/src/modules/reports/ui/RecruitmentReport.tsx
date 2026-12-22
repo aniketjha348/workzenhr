@@ -23,7 +23,7 @@ export function RecruitmentReport() {
   if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <KpiSkeleton count={3} className="sm:grid-cols-2 lg:grid-cols-3" />
         <ReportGrid>
           <BarsSkeleton />
@@ -39,7 +39,7 @@ export function RecruitmentReport() {
     : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Hiring funnel and speed</h2>
       </div>

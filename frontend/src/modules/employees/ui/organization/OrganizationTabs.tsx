@@ -153,7 +153,7 @@ export function OrganizationTabs({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {departments.map((d) => (
-              <Card key={d.id} className="shadow-xs">
+              <Card key={d.id} className="p-0 shadow-xs">
                 <CardContent className="space-y-3 p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -253,7 +253,7 @@ export function OrganizationTabs({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {teams.map((t) => (
-              <Card key={t.id} className="shadow-xs">
+              <Card key={t.id} className="p-0 shadow-xs">
                 <CardContent className="space-y-3 p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -302,7 +302,7 @@ export function OrganizationTabs({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {locations.map((l) => (
-              <Card key={l.id} className="shadow-xs">
+              <Card key={l.id} className="p-0 shadow-xs">
                 <CardContent className="space-y-3 p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
