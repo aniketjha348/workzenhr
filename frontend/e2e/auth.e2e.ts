@@ -33,12 +33,17 @@ test.describe("tenant authentication", () => {
   test("unverified owner must verify email before workspace data loads", async ({ page }) => {
     type SessionFixture = {
       userType: "tenant";
-      tenant: { user: { email: string; emailVerified?: boolean }; [key: string]: unknown };
+      tenant: {
+        user: { email: string; emailVerified?: boolean; emailVerificationDelivered?: boolean };
+        [key: string]: unknown;
+      };
       platform: null;
     };
     const unverified = JSON.parse(JSON.stringify(TENANT_SESSIONS.hr)) as SessionFixture;
     unverified.tenant.user.email = "owner@acme.test";
     unverified.tenant.user.emailVerified = false;
+    // A verification mail was delivered, so the workspace gate applies.
+    unverified.tenant.user.emailVerificationDelivered = true;
     const verified = JSON.parse(JSON.stringify(unverified)) as SessionFixture;
     verified.tenant.user.emailVerified = true;
 
@@ -70,6 +75,34 @@ test.describe("tenant authentication", () => {
 
     expect(backend.calls.some((call) => call.url === "/api/v1/auth/resend-verification")).toBe(true);
     expect(backend.calls.some((call) => call.url === "/api/v1/auth/verify-email")).toBe(true);
+    expect(backend.calls.some((call) => call.url === "/api/v1/tenant/overview")).toBe(true);
+  });
+
+  test("unverified owner without a delivered mail keeps the workspace usable", async ({ page }) => {
+    type SessionFixture = {
+      userType: "tenant";
+      tenant: {
+        user: { email: string; emailVerified?: boolean; emailVerificationDelivered?: boolean };
+        [key: string]: unknown;
+      };
+      platform: null;
+    };
+    const unverified = JSON.parse(JSON.stringify(TENANT_SESSIONS.hr)) as SessionFixture;
+    unverified.tenant.user.email = "owner@acme.test";
+    unverified.tenant.user.emailVerified = false;
+    // No verification mail ever reached the transport: never gate the workspace.
+    unverified.tenant.user.emailVerificationDelivered = false;
+
+    const backend = await installBackend(page, { preAuthenticated: true });
+    backend.setMe(unverified);
+
+    await page.goto(`${TENANT_ORIGIN}/app/dashboard`);
+    await expect(page.getByRole("heading", { name: /Dashboard/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Your email isn't verified yet" }),
+    ).toBeVisible();
+    // Not gated: no redirect to the verify page and tenant data loads normally.
+    expect(new URL(page.url()).pathname).toBe("/app/dashboard");
     expect(backend.calls.some((call) => call.url === "/api/v1/tenant/overview")).toBe(true);
   });
 

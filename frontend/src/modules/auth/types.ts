@@ -13,7 +13,10 @@ export interface TenantSessionPayload {
     employeeId: string | null;
     mustChangePassword: boolean;
     emailVerified?: boolean;
-    /** True only when a verification mail actually reached this user. */
+    /**
+     * True once the mail transport accepted a verification email for this
+     * user. It records transport acceptance only, not proof of inbox delivery.
+     */
     emailVerificationDelivered?: boolean;
   };
   tenant: TenantInfo;

@@ -2,12 +2,15 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import VerifyEmailPage from "@/modules/auth/ui/VerifyEmailPage";
+import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import type { MePayload } from "@/modules/auth/types";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 
 const restores: Array<() => void> = [];
 
 afterEach(() => {
   while (restores.length) restores.pop()!();
+  useSessionStore.setState({ me: null, status: "loading" });
   window.history.pushState(null, "", "/");
 });
 
@@ -15,6 +18,49 @@ function mockPost(impl: (...args: unknown[]) => Promise<unknown>) {
   const spy = spyOn(api, "post").mockImplementation(impl as never);
   restores.push(() => spy.mockRestore());
   return spy;
+}
+
+function mockGet(impl: (...args: unknown[]) => Promise<unknown>) {
+  const spy = spyOn(api, "get").mockImplementation(impl as never);
+  restores.push(() => spy.mockRestore());
+  return spy;
+}
+
+function setSession(user: { emailVerified?: boolean; emailVerificationDelivered?: boolean }) {
+  const me: MePayload = {
+    userType: "tenant",
+    platform: null,
+    tenant: {
+      userType: "tenant",
+      user: {
+        id: "u1",
+        name: "Owner",
+        email: "owner@acme.test",
+        role: "OWNER",
+        status: "ACTIVE",
+        employeeId: null,
+        mustChangePassword: false,
+        ...user,
+      },
+      tenant: {
+        id: "t1",
+        name: "Acme Corp",
+        slug: "acme",
+        logoText: null,
+        brandColor: "#2563EB",
+        status: "ACTIVE",
+        planName: "Growth",
+        planKey: "growth",
+        trialEndsAt: null,
+        features: {},
+        maintenance: null,
+      },
+      permissions: ["*"],
+      planModules: [],
+    },
+  };
+  useSessionStore.setState({ me, status: "ready" });
+  return me;
 }
 
 describe("VerifyEmailPage", () => {
@@ -77,12 +123,14 @@ describe("VerifyEmailPage", () => {
   });
 
   test("shows a resend action for an unverified signed-in workspace owner", async () => {
-    const spy = mockPost(async () => ({
+    setSession({ emailVerified: false, emailVerificationDelivered: true });
+    const post = mockPost(async () => ({
       verified: false,
       email: "owner@acme.test",
       token: null,
       emailSent: true,
     }));
+    const get = mockGet(async () => useSessionStore.getState().me);
 
     render(<VerifyEmailPage token="" email="owner@acme.test" />);
 
@@ -92,7 +140,22 @@ describe("VerifyEmailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
 
     expect(await screen.findByRole("heading", { name: "Verification email sent" })).not.toBeNull();
-    expect(spy).toHaveBeenCalledWith("/api/v1/auth/resend-verification", {});
+    expect(post).toHaveBeenCalledWith("/api/v1/auth/resend-verification", {});
+    // The resend arms the server gate, so the cached session is refreshed.
+    expect(get).toHaveBeenCalledWith("/api/v1/auth/me");
+  });
+
+  test("uses non-blocking copy when no verification mail was delivered", () => {
+    setSession({ emailVerified: false, emailVerificationDelivered: false });
+
+    render(<VerifyEmailPage token="" email="owner@acme.test" />);
+
+    expect(screen.getByRole("heading", {
+      name: "Verify your email to keep full access",
+    })).not.toBeNull();
+    expect(
+      screen.getByText("Your workspace is usable, but some account actions need a verified email."),
+    ).not.toBeNull();
   });
 
   test("does not expose a token when email delivery is unavailable", async () => {

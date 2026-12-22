@@ -119,6 +119,13 @@ export default function VerifyEmailPage({
       } else if (result.emailSent) {
         setState("sent");
         setNotice("A fresh verification email has been sent. Check your inbox and spam folder.");
+        try {
+          // The resend just armed the delivery gate server-side; refresh the
+          // cached session so tenant calls are not rejected until a manual reload.
+          await useSessionStore.getState().refresh();
+        } catch {
+          // The mail went out; a failed session refresh must not hide that.
+        }
       } else {
         setState("error");
         setErrorMessage(
@@ -137,12 +144,21 @@ export default function VerifyEmailPage({
     }
   };
 
+  // Same delivery-aware predicate as AppRoot's workspace gate: only an
+  // unverified user whose verification mail was actually delivered is locked
+  // out. Reached from the banner, the workspace stays usable.
+  const sessionUser = useSessionStore.getState().me?.tenant?.user;
+  const verificationBlocksWorkspace =
+    sessionUser?.emailVerified === false && sessionUser.emailVerificationDelivered === true;
+
   const title = state === "verified"
     ? "Email verified"
     : state === "verifying"
       ? "Verifying your email"
       : state === "required"
-        ? "Verify your email to unlock your workspace"
+        ? verificationBlocksWorkspace
+          ? "Verify your email to unlock your workspace"
+          : "Verify your email to keep full access"
         : state === "sent"
           ? "Verification email sent"
           : state === "error"
@@ -154,7 +170,9 @@ export default function VerifyEmailPage({
     : state === "verifying"
       ? "Please keep this page open while we verify your one-time link."
       : state === "required"
-        ? "Workspace access is locked until you verify your email address."
+        ? verificationBlocksWorkspace
+          ? "Workspace access is locked until you verify your email address."
+          : "Your workspace is usable, but some account actions need a verified email."
         : state === "sent"
           ? notice ?? "Check your inbox for a fresh verification link."
           : state === "error"
