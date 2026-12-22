@@ -42,7 +42,7 @@ export function Integrations() {
         </p>
       </div>
 
-        <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {INTEGRATIONS.map((integration, i) => (
             <Reveal key={integration.name} delay={Math.min(i * 0.04, 0.2)} className="h-full">
               <div className="flex h-full items-center gap-3.5 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/40">

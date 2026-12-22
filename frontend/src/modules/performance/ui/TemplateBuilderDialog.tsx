@@ -179,11 +179,11 @@ function TemplateEditor({ template, onSaved, onCancel }: {
                       : row));
                   }} />
               </div>
-              <div className="col-span-4 space-y-1 sm:col-span-2">
+              <div className="col-span-6 space-y-1 sm:col-span-2">
                 <Label htmlFor={`perf-q-key-${index}`} className="text-xs">Key</Label>
                 <Input id={`perf-q-key-${index}`} value={question.key} onChange={(e) => patchQuestion(index, { key: e.target.value })} />
               </div>
-              <div className="col-span-4 space-y-1 sm:col-span-2">
+              <div className="col-span-6 space-y-1 sm:col-span-2">
                 <Label className="text-xs" id={`perf-q-type-${index}`}>Type</Label>
                 <Select value={question.type} onValueChange={(v) => patchQuestion(index, { type: v as TemplateQuestionDTO["type"], maxScore: v === "TEXT" ? null : (question.maxScore ?? scale) })}>
                   <SelectTrigger aria-labelledby={`perf-q-type-${index}`}><SelectValue /></SelectTrigger>
@@ -193,12 +193,12 @@ function TemplateEditor({ template, onSaved, onCancel }: {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="col-span-3 space-y-1 sm:col-span-1">
+              <div className="col-span-5 space-y-1 sm:col-span-1">
                 <Label htmlFor={`perf-q-weight-${index}`} className="text-xs">Weight</Label>
                 <Input id={`perf-q-weight-${index}`} type="number" min={0} max={100} value={question.weight}
                   onChange={(e) => patchQuestion(index, { weight: Number(e.target.value) })} />
               </div>
-              <div className="col-span-3 space-y-1 sm:col-span-1">
+              <div className="col-span-5 space-y-1 sm:col-span-1">
                 <Label htmlFor={`perf-q-max-${index}`} className="text-xs">Max</Label>
                 <Input id={`perf-q-max-${index}`} type="number" min={1} max={10} disabled={question.type === "TEXT"}
                   value={question.maxScore ?? ""} onChange={(e) => patchQuestion(index, { maxScore: e.target.value === "" ? null : Number(e.target.value) })} />

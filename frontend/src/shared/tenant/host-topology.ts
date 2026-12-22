@@ -31,6 +31,28 @@ const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 // the canonical (and only) platform console host is platform.<base>.
 const PLATFORM_LABELS = new Set(["platform"]);
 
+/**
+ * Resolve the apex marketing website URL from env vars or the current host.
+ * Prevents `platform.<base>` links from looping back into `/admin/login`.
+ */
+export function resolveMarketingUrl(configuredUrl?: string | null, baseDomain?: string | null): string {
+  const trimmed = configuredUrl?.trim();
+  if (trimmed) return trimmed;
+  const normBase = normalizeDomain(baseDomain);
+  if (normBase && normBase !== "localhost" && normBase !== "127.0.0.1") {
+    return `https://${normBase}`;
+  }
+  if (typeof window !== "undefined") {
+    const topology = parseHostTopology(window.location.hostname, baseDomain);
+    if (topology.surface === "platform" || topology.surface === "tenant") {
+      const port = window.location.port ? `:${window.location.port}` : "";
+      const proto = topology.base === "localhost" ? window.location.protocol : "https:";
+      return `${proto}//${topology.base}${port}`;
+    }
+  }
+  return "/";
+}
+
 /** Normalize a configured domain: strip scheme, path, port and edge dots. */
 export function normalizeDomain(value: string | null | undefined): string {
   if (!value) return "";

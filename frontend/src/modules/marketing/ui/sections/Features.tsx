@@ -213,7 +213,7 @@ function AnalyticsIllustration() {
       aria-hidden="true"
       className="mt-6 flex flex-col gap-5 rounded-lg border bg-muted/30 p-4 sm:flex-row sm:items-center"
     >
-      <div className="grid shrink-0 grid-cols-3 gap-6 sm:w-60">
+      <div className="grid shrink-0 grid-cols-3 gap-3 sm:w-60 sm:gap-6">
         {stats.map(([value, label]) => (
           <div key={label}>
             <p className="text-base font-semibold tabular-nums tracking-tight">{value}</p>

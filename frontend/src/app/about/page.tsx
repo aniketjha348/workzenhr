@@ -90,10 +90,12 @@ export default function AboutPage() {
           </LandingSection>
         ))}
 
-        <CtaBand
-          title="See the product for yourself"
-          text="Read the product evidence page for current functionality, or create an isolated workspace on the free plan for up to 10 employees."
-        />
+        <div className="pb-16 pt-4">
+          <CtaBand
+            title="See the product for yourself"
+            text="Read the product evidence page for current functionality, or create an isolated workspace on the free plan for up to 10 employees."
+          />
+        </div>
       </PageWrap>
     </LandingShell>
   );

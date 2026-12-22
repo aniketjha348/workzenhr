@@ -88,6 +88,7 @@ export function AppearanceControls({ compact = false, showMode = true }: { compa
             <button
               key={value}
               type="button"
+              data-compact=""
               data-no-press=""
               aria-pressed={prefs.themeMode === value}
               onClick={() => setThemeMode(value as ThemeMode)}

@@ -215,31 +215,21 @@ export default function TenantApp() {
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
                 aria-label="Open navigation"
               >
-                <Menu className="h-4 w-4" aria-hidden="true" />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
             </SheetTrigger>
 
-            {/* Issue #59: below sm the breadcrumb is hidden, so the current
-                page title takes its place — the sticky topbar keeps context. */}
-            {currentNav ? (
-              <p
-                className="min-w-0 truncate text-sm font-semibold text-foreground sm:hidden"
-                title={currentNav.label}
-                aria-hidden="true"
-              >
-                {currentNav.label}
-              </p>
-            ) : null}
+            {/* Issue #59: keep current page title visible across breakpoints. */}
             {CurrentNavIcon ? (
               <span
-                className="hidden shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1 text-primary-strong lg:flex"
+                className="hidden shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1 text-primary-strong sm:flex"
                 aria-hidden="true"
               >
                 <CurrentNavIcon className="h-4 w-4" />
               </span>
             ) : null}
             {currentNav ? (
-              <p className="hidden min-w-0 truncate text-sm font-semibold text-foreground sm:block" title={currentNav.label}>
+              <p className="min-w-0 truncate text-sm font-semibold text-foreground" title={currentNav.label}>
                 {currentNav.label}
               </p>
             ) : null}

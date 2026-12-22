@@ -84,6 +84,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
               <button
                 key={option.value}
                 type="button"
+                data-compact=""
                 aria-pressed={cycle === option.value}
                 onClick={() => setCycle(option.value)}
                 className={cn(
@@ -157,7 +158,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
                 <h3 className="text-base font-semibold tracking-tight">{plan.name}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
 
-                <div className="mt-5 flex items-baseline gap-1.5">
+                <div className="mt-5 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
                   {quote.kind === "overLimit" ? (
                     <>
                       <span className="text-4xl font-semibold tracking-tight">—</span>

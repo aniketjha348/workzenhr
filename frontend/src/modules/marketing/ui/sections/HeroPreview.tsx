@@ -107,7 +107,7 @@ export function HeroPreview() {
           <div className="mx-auto flex w-full max-w-sm items-center justify-center gap-1.5 rounded-md border bg-background px-2.5 py-1">
             <Lock className="h-3 w-3 shrink-0 text-primary-strong" />
             <span className="truncate font-mono text-xs text-muted-foreground">
-              acme.workzenhr.in
+              kaveri.workzenhr.in
             </span>
           </div>
           <div className="hidden w-10 sm:block" aria-hidden="true" />
@@ -122,7 +122,7 @@ export function HeroPreview() {
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-primary text-3xs font-bold text-primary-foreground">
                   W
                 </span>
-                <span className="text-xs font-semibold tracking-tight">Acme Inc</span>
+                <span className="text-xs font-semibold tracking-tight">Kaveri Labs</span>
               </div>
               <nav className="flex flex-col gap-0.5 p-2.5" aria-hidden="true">
                 {SIDEBAR_ITEMS.map((navItem) => (
@@ -150,7 +150,7 @@ export function HeroPreview() {
                   <p className="truncate text-compact font-semibold tracking-tight sm:text-sm">
                     Good morning, Priya
                   </p>
-                  <p className="truncate text-xs text-muted-foreground sm:text-xs">
+                  <p className="truncate text-xs text-muted-foreground">
                     Tuesday, 14 January · HR Admin
                   </p>
                 </div>

@@ -60,9 +60,9 @@ function Tile({
           "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:bg-muted/30 hover:shadow-pop",
       )}
     >
-      <span className="flex items-center justify-between gap-2">
+      <span className="flex items-start justify-between gap-2 sm:items-center">
         <span className="min-w-0">
-          <span title={label} className="block truncate text-compact font-medium text-muted-foreground">
+          <span title={label} className="block line-clamp-2 text-compact font-medium leading-snug text-muted-foreground sm:truncate">
             {label}
           </span>
           <span className={cn("mt-1 block text-xl font-bold tabular-nums tracking-tight", mutedValue ? "text-muted-foreground" : "text-foreground")}>
@@ -70,8 +70,8 @@ function Tile({
           </span>
         </span>
         {Icon && (
-          <span className={cn("flex shrink-0 items-center justify-center rounded-lg p-2", iconStyle[accent].chip)}>
-            <Icon aria-hidden="true" className={cn("h-5 w-5", iconStyle[accent].icon)} />
+          <span className={cn("flex shrink-0 items-center justify-center rounded-lg p-1.5 sm:p-2", iconStyle[accent].chip)}>
+            <Icon aria-hidden="true" className={cn("h-4 w-4 sm:h-5 sm:w-5", iconStyle[accent].icon)} />
           </span>
         )}
       </span>

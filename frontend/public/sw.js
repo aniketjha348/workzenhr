@@ -23,13 +23,16 @@
  * this exact file (tests/shared/pwa/service-worker.test.ts).
  */
 (function () {
-  var VERSION = "v2";
+  var VERSION = "v3";
   var CACHE_PREFIX = "wz-";
   var STATIC_CACHE = CACHE_PREFIX + "static-" + VERSION;
   var SHELL_CACHE = CACHE_PREFIX + "shell-" + VERSION;
   var SHELL_FALLBACK_KEY = "/__app-shell";
   var PRECACHE = [
     "/manifest.webmanifest",
+    "/icon.svg",
+    "/apple-icon.png",
+    "/favicon.ico",
     "/icon-192.png",
     "/icon-512.png",
     "/maskable-512.png",

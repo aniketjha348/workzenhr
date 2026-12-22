@@ -66,6 +66,7 @@ export function ChangePasswordScreen({ userType, email }: { userType: "tenant" |
               <Label htmlFor="cp-current">Temporary password</Label>
               <button
                 type="button"
+                data-compact=""
                 onClick={() => setShowPasswords((v) => !v)}
                 className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

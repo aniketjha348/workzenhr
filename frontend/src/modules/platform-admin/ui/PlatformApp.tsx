@@ -25,6 +25,7 @@ import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { hasPlatformRank } from "@/shared/permissions/permissions";
+import { resolveMarketingUrl } from "@/shared/tenant/host-topology";
 import { APP_NAME } from "@/config/app";
 import { cn } from "@/shared/utils/cn";
 import { initials, statusLabel } from "@/shared/utils/format";
@@ -172,17 +173,17 @@ export default function PlatformApp() {
             </Link>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <PlatformCommandPaletteTrigger />
             <a
-              href={process.env.NEXT_PUBLIC_MARKETING_URL ?? (process.env.NEXT_PUBLIC_BASE_DOMAIN ? `https://${process.env.NEXT_PUBLIC_BASE_DOMAIN}` : "/")}
+              href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 xl:flex"
             >
               <Globe className="h-4 w-4" aria-hidden="true" /> View website
             </a>
-            <ThemeSwitcher className="h-8 w-8 rounded-lg border border-border/40 bg-muted/40" />
+            <ThemeSwitcher className="h-9 w-9 rounded-lg border border-border/40 bg-muted/40" />
             <div className="mx-0.5 hidden h-7 w-px bg-border/60 sm:block" aria-hidden="true" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -221,6 +222,15 @@ export default function PlatformApp() {
                     className="gap-3 rounded-lg px-3 py-2 text-xs font-medium"
                   >
                     <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Account Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 text-xs font-medium xl:hidden">
+                    <a
+                      href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Globe className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> View website
+                    </a>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator className="my-1" />
                   <DropdownMenuItem

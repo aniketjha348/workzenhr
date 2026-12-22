@@ -44,7 +44,7 @@ export default function GlobalError({
               <button type="button" onClick={() => reset()} style={button}>
                 Try again
               </button>
-              <button type="button" onClick={() => window.location.reload()} style={{ ...button, background: "#3b82f6", color: "#fff", borderColor: "#3b82f6" }}>
+              <button type="button" onClick={() => window.location.reload()} style={{ ...button, background: "#2563eb", color: "#fff", borderColor: "#2563eb" }}>
                 Reload
               </button>
             </div>

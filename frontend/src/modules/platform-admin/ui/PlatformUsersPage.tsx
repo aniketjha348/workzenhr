@@ -100,7 +100,7 @@ export default function PlatformUsersPage() {
             <div className="text-right">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${u.name}`} onClick={(e) => e.stopPropagation()}>
+                  <Button variant="ghost" size="icon" data-compact="" className="h-8 w-8" aria-label={`Actions for ${u.name}`} onClick={(e) => e.stopPropagation()}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>

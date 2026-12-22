@@ -193,7 +193,7 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
       <Card className="border-danger/25 bg-danger-subtle shadow-xs dark:border-danger/25 dark:bg-danger-subtle">
         <CardHeader className="pb-4">
           <CardTitle as="h3" className="text-sm font-medium text-danger dark:text-danger">Maintenance mode</CardTitle>
-          <p className="mt-1 text-xs text-danger/80 dark:text-danger">
+          <p className="mt-1 text-xs text-danger dark:text-danger">
             While enabled, all tenant workspaces show a maintenance page and tenant APIs are paused. The platform console stays available.
           </p>
         </CardHeader>
@@ -218,7 +218,7 @@ export function MaintenanceSettingsSection({ settings, update, pendingTab, onSav
               onChange={(e) => update({ maintenance: { ...settings.maintenance, message: e.target.value } })}
               disabled={!canEdit}
               rows={3}
-              className="flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+              className="flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
           </div>
           <div className="flex justify-end border-t border-danger/25 pt-4 dark:border-danger/25">

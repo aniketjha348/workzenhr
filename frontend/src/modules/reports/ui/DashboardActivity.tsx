@@ -93,7 +93,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
               </div>
             ) : (
               <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                Available to roles with hiring access (<code className="text-xs">recruitment:read</code>).
+                Available to roles with hiring access.
               </p>
             )}
           </CardContent>

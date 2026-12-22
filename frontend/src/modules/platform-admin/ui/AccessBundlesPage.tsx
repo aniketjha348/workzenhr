@@ -134,6 +134,7 @@ export default function AccessBundlesPage() {
         <div className="inline-flex h-9 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
+            data-compact=""
             aria-label="Grid view"
             title="Grid view"
             aria-pressed={viewMode === "grid"}
@@ -147,6 +148,7 @@ export default function AccessBundlesPage() {
           </button>
           <button
             type="button"
+            data-compact=""
             aria-label="List view"
             title="List view"
             aria-pressed={viewMode === "list"}

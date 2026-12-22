@@ -108,6 +108,7 @@ export function Segmented({
         <button
           key={o.value}
           type="button"
+          data-compact=""
           data-no-press=""
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}

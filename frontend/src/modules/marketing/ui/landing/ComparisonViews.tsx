@@ -97,14 +97,14 @@ export function CompareHubView() {
               </thead>
               <tbody className="divide-y divide-border">
                 <tr className="bg-primary/5">
-                  <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
+                  <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
                   <td className="px-4 py-3 text-muted-foreground">Indian startups &amp; SMBs wanting fast setup &amp; compliance</td>
                   <td className="px-4 py-3 text-foreground">₹0 / ₹149 / ₹249 / ₹499</td>
                   <td className="px-4 py-3 font-medium text-primary-strong">Yes — 10 employees</td>
                 </tr>
                 {COMPARISONS.map((c) => (
                   <tr key={c.slug} className="hover:bg-muted/30">
-                    <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">
+                    <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card px-4 py-3 font-medium">
                       <a href={`/compare/${c.slug}`} className="text-foreground underline-offset-2 hover:text-primary-strong hover:underline">
                         {c.competitor}
                       </a>
@@ -201,7 +201,7 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
               <caption className="sr-only">Side-by-side comparison of WorkZen HR and {page.competitor}</caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th scope="col" className="sticky left-0 z-10 w-1/4 bg-muted/95 px-4 py-3 font-semibold text-foreground">Category</th>
+                  <th scope="col" className="sticky left-0 z-10 min-w-[116px] border-r border-border bg-muted/95 px-4 py-3 font-semibold text-foreground sm:w-1/4">Category</th>
                   <th scope="col" className="w-[37.5%] bg-primary/5 px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
                   <th scope="col" className="w-[37.5%] px-4 py-3 font-semibold text-foreground">{page.competitor}</th>
                 </tr>
@@ -209,7 +209,7 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
               <tbody className="divide-y divide-border">
                 {page.rows.map((row) => (
                   <tr key={row.dimension} className="hover:bg-muted/20">
-                    <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 font-medium text-foreground">{row.dimension}</th>
+                    <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card px-4 py-3 font-medium text-foreground">{row.dimension}</th>
                     <td className="bg-primary/[0.03] px-4 py-3 font-medium text-foreground">{row.workzen}</td>
                     <td className="px-4 py-3 text-muted-foreground">{row.competitor}</td>
                   </tr>
@@ -251,10 +251,12 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
           </div>
         </LandingSection>
 
-        <CtaBand
-          title="See WorkZen HR with your own team data"
-          text="Start free for up to 10 employees — no credit card, instant subdomain, full CSV export anytime."
-        />
+        <div className="pb-16 pt-4">
+          <CtaBand
+            title="See WorkZen HR with your own team data"
+            text="Start free for up to 10 employees — no credit card, instant subdomain, full CSV export anytime."
+          />
+        </div>
       </PageWrap>
     </LandingShell>
   );

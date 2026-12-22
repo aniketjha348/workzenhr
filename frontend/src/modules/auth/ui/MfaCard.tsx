@@ -200,7 +200,7 @@ export function MfaCard() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+            <div className="flex flex-wrap items-end gap-2 border-t pt-3">
               {!enabled && (
                 <>
                   <div className="space-y-1.5">
@@ -218,7 +218,6 @@ export function MfaCard() {
                     />
                   </div>
                   <Button
-                    size="sm"
                     variant={pending ? "outline" : "default"}
                     disabled={!setupPassword.trim() || setupMutation.isPending}
                     onClick={() => setupMutation.mutate()}
@@ -248,7 +247,6 @@ export function MfaCard() {
                     />
                   </div>
                   <Button
-                    size="sm"
                     variant="destructive"
                     disabled={!password || disableMutation.isPending}
                     onClick={() => disableMutation.mutate()}

@@ -226,6 +226,7 @@ export default function EmployeesPage() {
             <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
               <button
                 type="button"
+                data-compact=""
                 aria-label="Table view"
                 onClick={() => setViewMode("table")}
                 aria-pressed={viewMode === "table"}
@@ -239,6 +240,7 @@ export default function EmployeesPage() {
               </button>
               <button
                 type="button"
+                data-compact=""
                 aria-label="Card grid view"
                 onClick={() => setViewMode("card")}
                 aria-pressed={viewMode === "card"}
@@ -253,11 +255,11 @@ export default function EmployeesPage() {
             </div>
             {canWrite && (
               <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload className="mr-1 h-3.5 w-3.5" /> Import CSV
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import CSV
               </Button>
             )}
             <Button variant="outline" onClick={exportCsv} disabled={exporting} aria-busy={exporting || undefined}>
-              <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
             </Button>
             {canWrite && (
               <Button onClick={() => { setEditing(null); setFormOpen(true); }}>

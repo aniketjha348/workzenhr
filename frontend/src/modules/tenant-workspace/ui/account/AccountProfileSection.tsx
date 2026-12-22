@@ -151,11 +151,12 @@ export function AccountProfileSection({
             {canAccessEss && (
               <button
                 type="button"
+                data-compact=""
                 aria-label="Upload profile photo"
                 title="Change photo"
                 disabled={photoBusy}
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs outline-none transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="absolute -right-1 -bottom-1 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs outline-none transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:flex"
               >
                 {uploadPhoto.isPending ? (
                   <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
