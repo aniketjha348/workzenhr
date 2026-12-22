@@ -57,12 +57,12 @@ export function InvoiceDialog({
   const handleRetry = () => void refetch();
   const stampClassName =
     payment?.status === "PAID"
-      ? "border-emerald-700/40 text-emerald-700"
+      ? "border-success/40 text-success"
       : payment?.status === "FAILED"
-        ? "border-red-700/40 text-red-700"
+        ? "border-danger/40 text-danger"
         : payment?.status === "PENDING"
-          ? "border-amber-700/40 text-amber-800"
-          : "border-neutral-400 text-neutral-700";
+          ? "border-warning/40 text-warning-foreground dark:text-warning"
+          : "border-border text-muted-foreground";
 
   return (
     <Dialog open={!!paymentId} onOpenChange={(o) => !o && onClose()}>
@@ -85,34 +85,34 @@ export function InvoiceDialog({
         ) : !payment ? (
           <InlineErrorMessage message="Invoice details are unavailable." onRetry={handleRetry} />
         ) : (
-          <div className="print-root rounded-lg border border-neutral-200 bg-white p-6 text-neutral-900">
+          <div className="print-root rounded-lg border border-border bg-card p-6 text-card-foreground">
             {/* Letterhead */}
-            <div className="flex items-start justify-between border-b border-neutral-200 pb-4">
+            <div className="flex items-start justify-between border-b border-border pb-4">
               <div className="flex items-center gap-2.5">
                 <LogoMark className="h-9 w-9" />
                 <div>
                   <p className="text-base font-semibold leading-tight">WorkZen HR</p>
-                  <p className="text-xs text-neutral-600">Platform Billing · {BASE_DOMAIN}</p>
+                  <p className="text-xs text-muted-foreground">Platform Billing · {BASE_DOMAIN}</p>
                 </div>
               </div>
               <div className="text-right">
                 <p className="font-mono text-sm font-semibold">{payment.invoiceNumber}</p>
-                <p className="text-xs text-neutral-600">Issued {fmtDate(payment.createdAt)}</p>
-                {payment.paidAt && <p className="text-xs text-neutral-600">Paid {fmtDate(payment.paidAt)}</p>}
+                <p className="text-xs text-muted-foreground">Issued {fmtDate(payment.createdAt)}</p>
+                {payment.paidAt && <p className="text-xs text-muted-foreground">Paid {fmtDate(payment.paidAt)}</p>}
               </div>
             </div>
 
             {/* Bill to */}
-            <div className="grid gap-4 border-b border-neutral-200 py-4 sm:grid-cols-2">
+            <div className="grid gap-4 border-b border-border py-4 sm:grid-cols-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">Billed to</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Billed to</p>
                 <p className="mt-1 text-sm font-medium">{data.tenant?.name ?? payment.tenantName}</p>
-                <p className="text-xs text-neutral-600">{payment.tenantSlug}.{BASE_DOMAIN}</p>
+                <p className="text-xs text-muted-foreground">{payment.tenantSlug}.{BASE_DOMAIN}</p>
               </div>
               <div className="sm:text-right">
-                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">Billing period</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Billing period</p>
                 <p className="mt-1 text-sm font-medium">{periodLabel(payment.periodMonth, payment.periodYear)}</p>
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs text-muted-foreground">
                   {payment.method} · {payment.provider}
                   {payment.providerRef ? ` · ${payment.providerRef}` : ""}
                 </p>
@@ -123,18 +123,18 @@ export function InvoiceDialog({
             <div className="overflow-x-auto">
               <table aria-label="Invoice line items" className="w-full py-2 text-sm">
               <thead>
-                <tr className="border-b border-neutral-200 text-left text-xs uppercase tracking-wide text-neutral-600">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th scope="col" className="py-2 font-semibold">Description</th>
                   <th scope="col" className="py-2 text-right font-semibold">Amount</th>
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-b border-neutral-200">
+                <tr className="border-b border-border">
                   <td className="py-3">
                     <p className="font-medium">
                       {data.plan?.name ?? payment.planName ?? "Subscription"} plan subscription
                     </p>
-                    <p className="text-xs text-neutral-600">
+                    <p className="text-xs text-muted-foreground">
                       {payment.seats ?? data.subscription?.seats ?? "—"} seats · {periodLabel(payment.periodMonth, payment.periodYear)} ·{" "}
                       {data.subscription?.billingCycle === "YEARLY" ? "Yearly" : "Monthly"} billing
                     </p>
@@ -150,14 +150,14 @@ export function InvoiceDialog({
             </div>
 
             {payment.failureReason && (
-              <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+              <p className="mt-2 rounded-md border border-danger/25 bg-danger-subtle px-3 py-2 text-xs text-danger">
                 Failure reason: {payment.failureReason}
               </p>
             )}
 
             {/* Status stamp */}
-            <div className="flex items-center justify-between border-t border-neutral-200 pt-4">
-              <p className="text-xs text-neutral-600">This is a system-generated invoice.</p>
+            <div className="flex items-center justify-between border-t border-border pt-4">
+              <p className="text-xs text-muted-foreground">This is a system-generated invoice.</p>
               <span className={`inline-block -rotate-3 rounded-md border-[3px] px-3 py-1 text-sm font-bold uppercase tracking-widest ${stampClassName}`}>
                 {payment.status}
               </span>

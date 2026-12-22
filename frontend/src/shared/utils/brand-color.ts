@@ -6,9 +6,9 @@
 type Rgb = { r: number; g: number; b: number };
 
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
-// Matches `.dark` --card (oklch(0.196 0.009 255.5) ≈ #121519) so AA holds on
-// actual dark surfaces, not only pure black.
-const DARK_CARD: Rgb = { r: 18, g: 21, b: 25 };
+// Matches `.dark` --card in tokens.css (#1e293b) so AA holds on actual dark
+// card surfaces, not only pure black.
+const DARK_CARD: Rgb = { r: 30, g: 41, b: 59 };
 
 export function parseHex(input: string): Rgb | null {
   // Brand colour is optional on the wire (a workspace may have none yet), so a

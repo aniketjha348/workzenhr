@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OrganizationForm } from "./settings-types";
 
-// Dark surface the app's `.dark` card sits on (tokens.css --card dark ≈ #121519).
-const DARK_CARD_SURFACE = "#121519";
+// Dark surface the app's `.dark` card sits on (tokens.css --card dark = #1e293b).
+const DARK_CARD_SURFACE = "#1e293b";
 
 function AaCheck({ label, ratio }: { label: string; ratio: number | null }) {
   if (ratio === null) {
@@ -168,7 +168,7 @@ export function BrandingSection({
         )}
         {!derived && (
           <p className="mt-2 text-xs text-danger" role="status">
-            That colour cannot be parsed — the default emerald theme stays in effect.
+            That colour cannot be parsed — the default blue theme stays in effect.
           </p>
         )}
       </div>

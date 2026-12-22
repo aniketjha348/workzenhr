@@ -102,7 +102,7 @@ export default function TenantsPage() {
     placeholderData: keepPreviousData,
   });
 
-  const { data: plansData } = useQuery({
+  const { data: plansData, isError: plansError, error: plansErr, refetch: refetchPlans } = useQuery({
     queryKey: ["platform", "plans"],
     queryFn: () => api.get<{ rows: PlanDTO[] }>("/api/v1/platform/plans"),
   });
@@ -200,11 +200,12 @@ export default function TenantsPage() {
         <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
+            aria-label="Table view"
             onClick={() => setViewMode("table")}
             aria-pressed={viewMode === "table"}
             title="Table view"
             className={cn(
-              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               viewMode === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -212,11 +213,12 @@ export default function TenantsPage() {
           </button>
           <button
             type="button"
+            aria-label="Card grid view"
             onClick={() => setViewMode("card")}
             aria-pressed={viewMode === "card"}
             title="Card grid view"
             className={cn(
-              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               viewMode === "card" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -224,6 +226,14 @@ export default function TenantsPage() {
           </button>
         </div>
       </div>
+
+      {plansError && (
+        <InlineErrorMessage
+          message={`Could not load plan filters: ${(plansErr as Error)?.message ?? "Request failed"}`}
+          error={plansErr}
+          onRetry={() => void refetchPlans()}
+        />
+      )}
 
       {error ? (
         <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
@@ -239,39 +249,50 @@ export default function TenantsPage() {
             description="Try adjusting the filters, or provision a new workspace."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {(data?.rows ?? EMPTY_TENANTS).map((t) => (
-              <div
-                key={t.id}
-                className="flex flex-col rounded-lg border border-border bg-card p-3 shadow-xs transition-all hover:border-primary/35 hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-foreground">{t.name}</p>
-                      <p className="truncate text-[10px] text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</p>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {(data?.rows ?? EMPTY_TENANTS).map((t) => (
+                <div
+                  key={t.id}
+                  className="flex flex-col rounded-lg border border-border bg-card p-3.5 shadow-xs transition-all hover:border-primary/35 hover:shadow-pop"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">{t.name}</p>
+                        <p className="truncate text-2xs text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</p>
+                      </div>
+                    </div>
+                    <StatusBadge value={t.status} />
+                  </div>
+                  <div className="mt-2.5 space-y-1 text-2xs text-muted-foreground">
+                    <p className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 shrink-0" aria-hidden="true" /> {t.ownerEmail}</p>
+                    <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3 shrink-0" aria-hidden="true" /> {fmtDate(t.createdAt)} · {t.employeeCount ?? 0} emp</p>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-border/60 pt-2">
+                    <span className="truncate text-2xs font-medium text-muted-foreground">{t.planName ?? "No plan"}</span>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => setModulesTarget(t)}>
+                        <Boxes className="mr-1 h-3 w-3" aria-hidden="true" /> Modules
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handleRowClick(t)}>
+                        <ExternalLink className="mr-1 h-3 w-3" aria-hidden="true" /> Open
+                      </Button>
                     </div>
                   </div>
-                  <StatusBadge value={t.status} />
                 </div>
-                <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
-                  <p className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 shrink-0" /> {t.ownerEmail}</p>
-                  <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3 shrink-0" /> {fmtDate(t.createdAt)} · {t.employeeCount ?? 0} emp</p>
-                </div>
-                <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-border/60 pt-2">
-                  <span className="truncate text-[10px] font-medium text-muted-foreground">{t.planName ?? "No plan"}</span>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => setModulesTarget(t)} className="h-6 px-1.5 text-[10px]">
-                      <Boxes className="mr-1 h-3 w-3" /> Modules
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handleRowClick(t)} className="h-6 px-2 text-[10px]">
-                      <ExternalLink className="mr-1 h-2.5 w-2.5" /> Open
-                    </Button>
-                  </div>
+              ))}
+            </div>
+            {(data?.total ?? 0) > PAGE_SIZE && (
+              <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3.5 py-2 text-xs text-muted-foreground">
+                <span>Page {page} of {Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))} · {data?.total ?? 0} organizations</span>
+                <div className="flex items-center gap-1.5">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPageUrl(page - 1)}>Previous</Button>
+                  <Button variant="outline" size="sm" disabled={page * PAGE_SIZE >= (data?.total ?? 0)} onClick={() => setPageUrl(page + 1)}>Next</Button>
                 </div>
               </div>
-            ))}
+            )}
           </div>
         )
       ) : (

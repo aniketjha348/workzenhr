@@ -226,11 +226,12 @@ export default function EmployeesPage() {
             <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
               <button
                 type="button"
+                aria-label="Table view"
                 onClick={() => setViewMode("table")}
                 aria-pressed={viewMode === "table"}
                 title="Table view"
                 className={cn(
-                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   viewMode === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -238,11 +239,12 @@ export default function EmployeesPage() {
               </button>
               <button
                 type="button"
+                aria-label="Card grid view"
                 onClick={() => setViewMode("card")}
                 aria-pressed={viewMode === "card"}
                 title="Card grid view"
                 className={cn(
-                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   viewMode === "card" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -302,35 +304,63 @@ export default function EmployeesPage() {
                 ? "Try clearing the search or filters."
                 : "Add your first employee to get started."
             }
+            action={
+              deferredSearch || departmentId !== "ALL" || status !== "ALL" || employmentType !== "ALL" ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearchInput("");
+                    writeParams({ departmentId: undefined, status: undefined, employmentType: undefined, page: undefined });
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : canWrite ? (
+                <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
+                  <UserPlus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Add employee
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {employees.map((emp) => {
-              const fullName = emp.name ?? `${emp.firstName} ${emp.lastName}`.trim();
-              return (
-                <button
-                  key={emp.id}
-                  type="button"
-                  onClick={() => handleViewEmployee(emp)}
-                  className="flex flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-all hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <UserAvatar name={fullName} src={emp.avatarUrl ?? undefined} className="h-7 w-7 text-[10px]" />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-foreground">{fullName}</p>
-                        <p className="truncate text-[10px] text-muted-foreground">{emp.designationTitle ?? emp.employeeCode}</p>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {employees.map((emp) => {
+                const fullName = emp.name ?? `${emp.firstName} ${emp.lastName}`.trim();
+                return (
+                  <button
+                    key={emp.id}
+                    type="button"
+                    onClick={() => handleViewEmployee(emp)}
+                    className="flex flex-col rounded-lg border border-border bg-card p-3.5 text-left shadow-xs transition-all hover:border-primary/35 hover:shadow-pop focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <UserAvatar name={fullName} src={emp.avatarUrl ?? undefined} className="h-8 w-8 text-2xs" />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-foreground">{fullName}</p>
+                          <p className="truncate text-2xs text-muted-foreground">{emp.designationTitle ?? emp.employeeCode}</p>
+                        </div>
                       </div>
+                      <StatusBadge value={emp.employmentStatus} />
                     </div>
-                    <StatusBadge value={emp.employmentStatus} />
-                  </div>
-                  <div className="mt-2 space-y-0.5 text-[10px] text-muted-foreground">
-                    <p className="flex items-center gap-1 truncate"><Building2 className="h-3 w-3 shrink-0" /> {emp.departmentName ?? "—"} · {emp.employeeCode}</p>
-                    <p className="flex items-center gap-1 truncate"><Mail className="h-3 w-3 shrink-0" /> {emp.email ?? "—"}</p>
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="mt-2.5 space-y-1 text-2xs text-muted-foreground">
+                      <p className="flex items-center gap-1.5 truncate"><Building2 className="h-3 w-3 shrink-0" aria-hidden="true" /> {emp.departmentName ?? "—"} · {emp.employeeCode}</p>
+                      <p className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 shrink-0" aria-hidden="true" /> {emp.email ?? "—"}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {total > 15 && (
+              <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3.5 py-2 text-xs text-muted-foreground">
+                <span>Page {page} of {Math.max(1, Math.ceil(total / 15))} · {total} employees</span>
+                <div className="flex items-center gap-1.5">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+                  <Button variant="outline" size="sm" disabled={page * 15 >= total} onClick={() => setPage(page + 1)}>Next</Button>
+                </div>
+              </div>
+            )}
           </div>
         )
       ) : (

@@ -180,7 +180,7 @@ export default function TenantApp() {
     <div className="flex min-h-screen bg-canvas">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-(--layer-system) focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-pop focus:outline-none focus:ring-2 focus:ring-ring"
       >
         Skip to content
       </a>
@@ -191,7 +191,7 @@ export default function TenantApp() {
       <aside
         data-sidebar=""
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs transition-[width] duration-200 lg:flex",
+          "no-print sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs transition-[width] duration-200 lg:flex",
           collapsed ? "w-[64px]" : "w-[244px]"
         )}
       >
@@ -208,7 +208,7 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex h-14 items-center gap-2.5 border-b border-border bg-card px-4 lg:px-5">
+          <header data-topbar="" className="no-print sticky top-0 z-(--layer-sticky) flex h-14 items-center gap-1.5 border-b border-border bg-card px-3 sm:gap-2.5 sm:px-4 lg:px-5">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -223,7 +223,7 @@ export default function TenantApp() {
                 page title takes its place — the sticky topbar keeps context. */}
             {currentNav ? (
               <p
-                className="min-w-0 truncate text-xs font-semibold text-foreground sm:hidden"
+                className="min-w-0 truncate text-sm font-semibold text-foreground sm:hidden"
                 title={currentNav.label}
                 aria-hidden="true"
               >
@@ -255,9 +255,9 @@ export default function TenantApp() {
                 onClick={toggleFullscreen}
                 aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                 title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-                className="hidden h-7 w-7 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
               >
-                {isFullscreen ? <Minimize className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize className="h-3.5 w-3.5" aria-hidden="true" />}
+                {isFullscreen ? <Minimize className="h-[18px] w-[18px]" aria-hidden="true" /> : <Maximize className="h-[18px] w-[18px]" aria-hidden="true" />}
               </button>
               <button
                 type="button"
@@ -580,7 +580,7 @@ function SidebarContent({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex shrink-0 items-center justify-center rounded-md p-1 text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ChevronRight
               className={cn("h-3.5 w-3.5 transition-transform duration-200", !collapsed && "rotate-180")}
@@ -598,13 +598,13 @@ function SidebarContent({
                 <Shield className="h-3.5 w-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[9px] font-medium uppercase leading-none tracking-wider text-sidebar-foreground/60">Role</p>
+                <p className="text-2xs font-medium uppercase leading-none tracking-wider text-sidebar-foreground/60">Role</p>
                 <p className="mt-0.5 truncate text-xs font-semibold leading-none text-sidebar-foreground">{roleLabel}</p>
               </div>
             </div>
           </div>
         )}
-        <nav className="flex-1 space-y-2.5 overflow-y-auto px-2 py-2" role="navigation" aria-label="Workspace navigation">
+        <nav className="flex-1 space-y-2.5 overflow-y-auto px-2 py-2" aria-label="Workspace navigation">
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
@@ -625,7 +625,7 @@ function SidebarContent({
                   const isOpen = hasChildren && !collapsed && (openGroups[item.to] ?? (activeParentTo === item.to));
 
                   const mainClass = cn(
-                    "relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    "relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-compact font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                     active || childActive
                       ? hasChildren && !collapsed
                         ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
@@ -665,7 +665,7 @@ function SidebarContent({
                                   onFocus={() => preloadPage(child.to.split("?")[0])}
                                   aria-current={cActive ? "page" : undefined}
                                   className={cn(
-                                    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-10",
+                                    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                                     cActive
                                       ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs"
                                       : "text-sidebar-foreground/65 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"

@@ -21,7 +21,7 @@ export function CompareStrip() {
           />
         </Reveal>
 
-        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {COMPARISONS.map((c) => (
             <a
               key={c.slug}
@@ -33,22 +33,37 @@ export function CompareStrip() {
                   <Scale className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-foreground">vs {c.shortName}</p>
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{c.competitor}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  {c.slug === "rippling"
+                    ? "India-first INR & statutory payroll"
+                    : c.slug === "frappe-hr"
+                      ? "Managed cloud vs self-hosted ops"
+                      : c.slug === "keka"
+                        ? "Public INR pricing & free 10-seat plan"
+                        : c.slug === "greythr"
+                          ? "Modern UI, ATS & ID cards included"
+                          : "Instant self-serve setup & portability"}
+                </p>
               </div>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary-strong">
                 Compare <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
             </a>
           ))}
-        </div>
-
-        <div className="mt-6 text-center">
           <a
             href="/compare"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-strong underline-offset-4 hover:underline"
+            className="group flex flex-col justify-between rounded-xl border border-primary/30 bg-primary/5 p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
           >
-            View full side-by-side matrix
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary-strong">
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <p className="mt-3 text-sm font-semibold text-foreground">Full Matrix</p>
+              <p className="mt-1 text-xs text-muted-foreground">All 5 HRMS platforms side by side</p>
+            </div>
+            <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary-strong">
+              View all <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
           </a>
         </div>
       </div>

@@ -83,30 +83,32 @@ export function CompareHubView() {
           title="Quick comparison snapshot"
           intro="A factual overview of how WorkZen HR positions itself against common alternatives in India."
         >
+          <p className="mb-2 text-xs text-muted-foreground sm:hidden">Swipe horizontally to compare all columns →</p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <table aria-labelledby="snapshot" className="w-full min-w-[680px] border-collapse text-left text-sm">
+              <caption className="sr-only">Quick comparison of WorkZen HR against Keka, greytHR, HROne, Rippling and Frappe HR</caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="px-4 py-3 font-semibold text-foreground">Platform</th>
-                  <th className="px-4 py-3 font-semibold text-foreground">Best for</th>
-                  <th className="px-4 py-3 font-semibold text-foreground">Public INR Pricing</th>
-                  <th className="px-4 py-3 font-semibold text-foreground">Hosted Free Plan</th>
+                  <th scope="col" className="sticky left-0 z-10 bg-muted/95 px-4 py-3 font-semibold text-foreground">Platform</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-foreground">Best for</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-foreground">Public INR Pricing</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-foreground">Hosted Free Plan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 <tr className="bg-primary/5">
-                  <td className="px-4 py-3 font-semibold text-primary-strong">WorkZen HR</td>
+                  <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
                   <td className="px-4 py-3 text-muted-foreground">Indian startups &amp; SMBs wanting fast setup &amp; compliance</td>
                   <td className="px-4 py-3 text-foreground">₹0 / ₹149 / ₹249 / ₹499</td>
                   <td className="px-4 py-3 font-medium text-primary-strong">Yes — 10 employees</td>
                 </tr>
                 {COMPARISONS.map((c) => (
                   <tr key={c.slug} className="hover:bg-muted/30">
-                    <td className="px-4 py-3 font-medium">
+                    <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">
                       <a href={`/compare/${c.slug}`} className="text-foreground underline-offset-2 hover:text-primary-strong hover:underline">
                         {c.competitor}
                       </a>
-                    </td>
+                    </th>
                     <td className="px-4 py-3 text-muted-foreground">{c.bestForCompetitor}</td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {c.slug === "rippling" ? "Primarily USD quote" : c.slug === "frappe-hr" ? "Self-hosted / cloud" : "Quote / plan-based"}
@@ -193,19 +195,21 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
           title={`Side-by-side: WorkZen HR vs ${page.competitor}`}
           intro="Feature and platform facts based on WorkZen HR's current repository capabilities and publicly described competitor positioning."
         >
+          <p className="mb-2 text-xs text-muted-foreground sm:hidden">Swipe horizontally to compare all columns →</p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+            <table aria-labelledby="comparison-table" className="w-full min-w-[600px] border-collapse text-left text-sm">
+              <caption className="sr-only">Side-by-side comparison of WorkZen HR and {page.competitor}</caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="w-1/4 px-4 py-3 font-semibold text-foreground">Category</th>
-                  <th className="w-[37.5%] bg-primary/5 px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
-                  <th className="w-[37.5%] px-4 py-3 font-semibold text-foreground">{page.competitor}</th>
+                  <th scope="col" className="sticky left-0 z-10 w-1/4 bg-muted/95 px-4 py-3 font-semibold text-foreground">Category</th>
+                  <th scope="col" className="w-[37.5%] bg-primary/5 px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
+                  <th scope="col" className="w-[37.5%] px-4 py-3 font-semibold text-foreground">{page.competitor}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {page.rows.map((row) => (
                   <tr key={row.dimension} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-medium text-foreground">{row.dimension}</td>
+                    <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 font-medium text-foreground">{row.dimension}</th>
                     <td className="bg-primary/[0.03] px-4 py-3 font-medium text-foreground">{row.workzen}</td>
                     <td className="px-4 py-3 text-muted-foreground">{row.competitor}</td>
                   </tr>
