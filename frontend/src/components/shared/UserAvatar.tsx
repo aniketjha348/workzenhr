@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { cn } from "@/shared/utils/cn";
 import { initials } from "@/shared/utils/format";
 
@@ -14,12 +14,37 @@ const AVATAR_PALETTE = [
   "bg-neutral-subtle text-muted-foreground",
 ];
 
-export const UserAvatar = memo(function UserAvatar({ name, className }: { name: string | null | undefined; className?: string }) {
+export const UserAvatar = memo(function UserAvatar({
+  name,
+  src,
+  className,
+}: {
+  name: string | null | undefined;
+  src?: string | null;
+  className?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
+
   const label = (name ?? "").trim();
   const hash = Array.from(label || "?").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const palette = AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+
+  if (src && !broken) {
+    return (
+      <img
+        src={src}
+        alt={label ? `${label} photo` : "Profile photo"}
+        onError={() => setBroken(true)}
+        className={cn("h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-border/50", className)}
+      />
+    );
+  }
+
   return (
-    <div aria-hidden="true" className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold", palette, className)}>
+    <div aria-hidden="true" className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold", palette, className)}>
       {initials(label)}
     </div>
   );

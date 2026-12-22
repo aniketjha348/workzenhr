@@ -180,6 +180,15 @@ public class Employee {
     @Column(name = "previous_employment_id", length = 255)
     private String previousEmploymentId;
 
+    @Column(name = "avatar_key", length = 512)
+    private String avatarKey;
+
+    @Column(name = "avatar_content_type", length = 64)
+    private String avatarContentType;
+
+    @Column(name = "avatar_updated_at")
+    private Instant avatarUpdatedAt;
+
     @Column(name = "created_at")
     private Instant createdAt;
 
@@ -278,6 +287,12 @@ public class Employee {
     public void setShiftId(String shiftId) { this.shiftId = shiftId; }
     public String getPreviousEmploymentId() { return previousEmploymentId; }
     public void setPreviousEmploymentId(String previousEmploymentId) { this.previousEmploymentId = previousEmploymentId; }
+    public String getAvatarKey() { return avatarKey; }
+    public void setAvatarKey(String avatarKey) { this.avatarKey = avatarKey; }
+    public String getAvatarContentType() { return avatarContentType; }
+    public void setAvatarContentType(String avatarContentType) { this.avatarContentType = avatarContentType; }
+    public Instant getAvatarUpdatedAt() { return avatarUpdatedAt; }
+    public void setAvatarUpdatedAt(Instant avatarUpdatedAt) { this.avatarUpdatedAt = avatarUpdatedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

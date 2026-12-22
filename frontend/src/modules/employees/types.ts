@@ -109,6 +109,7 @@ export interface EmployeeDTO {
   epsEligible?: boolean;
   pfExempt?: boolean;
   hasLogin?: boolean;
+  avatarUrl?: string | null;
   createdAt: string;
   /** V15: office-location link + rehire lineage (null on non-rehire records). */
   locationId?: string | null;

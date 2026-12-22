@@ -114,21 +114,21 @@ const ErpStatsCard = memo(function ErpStatsCard({
   onClick?: () => void;
 }) {
   const content = (
-    <div className="flex h-full flex-col rounded-2xl border border-border bg-card p-6 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="truncate text-sm font-semibold text-muted-foreground">{title}</span>
+    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="truncate text-[11px] font-semibold text-muted-foreground">{title}</span>
         <span
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10",
             VARIANT_ICON[variant],
           )}
         >
-          <Icon className="h-5 w-5" aria-hidden="true" />
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </div>
-      <div className="mb-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
-      <div className="mt-auto flex items-center gap-2">
-        <span className="truncate rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+      <div className="mb-1 text-lg font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
+      <div className="mt-auto flex items-center gap-1.5">
+        <span className="truncate rounded-full bg-muted px-2 py-0 text-[10px] font-medium text-muted-foreground">
           {hint}
         </span>
       </div>
@@ -141,7 +141,7 @@ const ErpStatsCard = memo(function ErpStatsCard({
       type="button"
       data-no-press=""
       onClick={onClick}
-      className="block h-full w-full rounded-2xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="block h-full w-full rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {content}
     </button>

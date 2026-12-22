@@ -4,7 +4,7 @@
 // live slug availability check and temp-password handoff.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Plus, Search } from "lucide-react";
+import { Boxes, Building2, Calendar, ExternalLink, LayoutGrid, LayoutList, Mail, Plus, Search } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
 import { navigate, useRoute } from "@/components/layout/router.client";
@@ -22,6 +22,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreateTenantDialog } from "./CreateTenantDialog";
+import { TenantModulesModal } from "./TenantModulesModal";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/shared/utils/cn";
 import { hasPlatformRank } from "@/shared/permissions/platform-roles";
 import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { TenantLogoChip } from "./TenantLogoChip";
@@ -57,6 +61,8 @@ export default function TenantsPage() {
   const [pageParam, setPageUrl] = useUrlInt("page", 1);
   const page = Math.max(1, pageParam);
   const [createOpen, setCreateOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "card">("table");
+  const [modulesTarget, setModulesTarget] = useState<TenantDTO | null>(null);
   // Create-tenant is OPERATIONS+ on the backend (PlatformTenantController);
   // hide the entry for SUPPORT instead of letting them hit a 403.
   const canCreateTenant = hasPlatformRank(usePlatformSession()?.user.role, "OPERATIONS");
@@ -127,6 +133,23 @@ export default function TenantsPage() {
       { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "tabular-nums" },
       { key: "createdAt", header: "Created", render: (t) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(t.createdAt)}</span> },
       { key: "status", header: "Status", render: (t) => <StatusBadge value={t.status} /> },
+      {
+        key: "modules",
+        header: "",
+        render: (t) => (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              setModulesTarget(t);
+            }}
+            className="h-6 px-1.5 text-[10px]"
+          >
+            <Boxes className="mr-1 h-3 w-3" /> Modules
+          </Button>
+        ),
+      },
     ],
     [baseDomain],
   );
@@ -152,12 +175,12 @@ export default function TenantsPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-end">
-        <div className="flex-1 space-y-1.5">
-          <Label htmlFor="org-search" className="text-xs text-muted-foreground">Search</Label>
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-xs sm:flex-row sm:items-end">
+        <div className="flex-1 space-y-1">
+          <Label htmlFor="org-search" className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Search</Label>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
@@ -168,16 +191,89 @@ export default function TenantsPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="h-10 w-full bg-muted/40 pl-9"
+              className="h-8 w-full bg-muted/40 pl-8"
             />
           </div>
         </div>
         <FilterSelect label="Status" value={status} onChange={(v) => applyFilter({ status: v === "ALL" ? undefined : v, page: undefined })} options={STATUS_OPTIONS} />
         <FilterSelect label="Plan" value={planKey} onChange={(v) => applyFilter({ planKey: v === "ALL" ? undefined : v, page: undefined })} options={planOptions} placeholder="All plans" />
+        <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            aria-pressed={viewMode === "table"}
+            title="Table view"
+            className={cn(
+              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+              viewMode === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("card")}
+            aria-pressed={viewMode === "card"}
+            title="Card grid view"
+            className={cn(
+              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+              viewMode === "card" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {error ? (
         <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
+      ) : viewMode === "card" ? (
+        isLoading ? (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-lg" />)}
+          </div>
+        ) : (data?.rows ?? EMPTY_TENANTS).length === 0 ? (
+          <EmptyState
+            icon={Building2}
+            title="No organizations found"
+            description="Try adjusting the filters, or provision a new workspace."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {(data?.rows ?? EMPTY_TENANTS).map((t) => (
+              <div
+                key={t.id}
+                className="flex flex-col rounded-lg border border-border bg-card p-3 shadow-xs transition-all hover:border-primary/35 hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <TenantLogoChip logoText={t.logoText} name={t.name} brandColor={t.brandColor} />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-foreground">{t.name}</p>
+                      <p className="truncate text-[10px] text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</p>
+                    </div>
+                  </div>
+                  <StatusBadge value={t.status} />
+                </div>
+                <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
+                  <p className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 shrink-0" /> {t.ownerEmail}</p>
+                  <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3 shrink-0" /> {fmtDate(t.createdAt)} · {t.employeeCount ?? 0} emp</p>
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-border/60 pt-2">
+                  <span className="truncate text-[10px] font-medium text-muted-foreground">{t.planName ?? "No plan"}</span>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => setModulesTarget(t)} className="h-6 px-1.5 text-[10px]">
+                      <Boxes className="mr-1 h-3 w-3" /> Modules
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleRowClick(t)} className="h-6 px-2 text-[10px]">
+                      <ExternalLink className="mr-1 h-2.5 w-2.5" /> Open
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
       ) : (
         <DataTable<TenantDTO>
           columns={tenantColumns}
@@ -193,6 +289,8 @@ export default function TenantsPage() {
           emptyDescription="Try adjusting the filters, or provision a new workspace."
         />
       )}
+
+      <TenantModulesModal tenant={modulesTarget} canEdit={canCreateTenant} onClose={() => setModulesTarget(null)} />
 
       <CreateTenantDialog
         key={effectiveCreateOpen ? "create-open" : "create-closed"}

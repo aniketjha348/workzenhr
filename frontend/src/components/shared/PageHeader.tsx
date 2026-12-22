@@ -45,7 +45,7 @@ export function PageHeader({
 }) {
   const hasTrail = Array.isArray(breadcrumbs) && breadcrumbs.length > 0;
   const header = (
-    <header className={cn("flex flex-col gap-5 border-b border-border pb-6", className)}>
+    <header className={cn("flex flex-col gap-2.5 border-b border-border pb-3", className)}>
       {hasTrail ? (
         <Breadcrumbs items={breadcrumbs} />
       ) : (
@@ -59,25 +59,25 @@ export function PageHeader({
           </button>
         )
       )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3.5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-2.5">
           {Icon && (
             <span
               aria-hidden="true"
               className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]",
                 iconClassName,
               )}
             >
-              <Icon className="h-5 w-5" />
+              <Icon className="h-3.5 w-3.5" />
             </span>
           )}
-          <div className="min-w-0 space-y-1.5">
-            <h1 className="text-title text-balance font-bold tracking-tight break-words">{title}</h1>
-            {description && <p className="max-w-3xl text-pretty text-sm leading-6 text-muted-foreground">{description}</p>}
+          <div className="min-w-0 space-y-0.5">
+            <h1 className="text-lg leading-6 text-balance font-bold tracking-tight break-words">{title}</h1>
+            {description && <p className="max-w-3xl text-pretty text-xs leading-4 text-muted-foreground">{description}</p>}
           </div>
         </div>
-        {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
+        {actions && <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
       </div>
     </header>
   );

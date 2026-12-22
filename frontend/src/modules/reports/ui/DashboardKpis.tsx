@@ -53,29 +53,29 @@ function Tile({
   const body = (
     <span
       className={cn(
-        "relative flex h-full min-h-[148px] flex-col rounded-lg border border-border bg-card p-6 text-left shadow-xs",
+        "relative flex h-full min-h-[88px] flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs",
         "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard)",
         onClick &&
           "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:bg-muted/30 hover:shadow-pop",
       )}
     >
-      <span className="flex items-center justify-between gap-3">
+      <span className="flex items-center justify-between gap-2">
         <span className="min-w-0">
-          <span title={label} className="block text-sm text-muted-foreground">
+          <span title={label} className="block text-[11px] font-medium text-muted-foreground">
             {label}
           </span>
-          <span className="mt-1 block text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          <span className="mt-0.5 block text-lg font-bold tabular-nums tracking-tight text-foreground">
             {formattedValue}
           </span>
         </span>
         {Icon && (
-          <span className="flex shrink-0 items-center justify-center rounded-lg bg-muted p-3">
-            <Icon aria-hidden="true" className={cn("h-6 w-6", iconColor[accent])} />
+          <span className="flex shrink-0 items-center justify-center rounded-lg bg-muted p-1.5">
+            <Icon aria-hidden="true" className={cn("h-4 w-4", iconColor[accent])} />
           </span>
         )}
       </span>
-      <span className="mt-2 block text-xs leading-snug text-muted-foreground">{hint}</span>
-      <span className="mt-auto flex h-6 items-center pt-2">{footer ?? null}</span>
+      <span className="mt-1 block text-[10px] leading-tight text-muted-foreground">{hint}</span>
+      <span className="mt-auto flex h-4 items-center pt-1">{footer ?? null}</span>
     </span>
   );
 
