@@ -53,6 +53,10 @@ resource "aws_cloudwatch_log_group" "container_insights" {
 # subscriptions are deliberately not managed here yet.
 resource "aws_sns_topic" "alerts" {
   name = "workzenhr-alerts"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # The backend logs "Mail send failed tenant=... to=... subject=..."

@@ -32,3 +32,26 @@ plan files or generated config (`.gitignore` covers them).
 The budget alert email is supplied at plan/apply time via
 `TF_VAR_budget_alert_email` and must never be committed (the GitHub repository
 is public).
+
+## Pre-apply checklist
+
+CI never runs `terraform apply` (the infra job is fmt/validate only). Before
+any apply:
+
+- Run the full plan with the real `TF_VAR_budget_alert_email` and attach the
+  plan output to the PR.
+- Require the summary to be exactly
+  `9 to import / 4 to add / 0 to change / 2 to destroy`. The 2 destroys are
+  the ECR lifecycle policies only - no ECR repository, log group, SNS topic or
+  budget may show `forces replacement` or destroy.
+- Require the owner's explicit approval.
+
+## Operational notes
+
+- Name plan files `*.tfplan` (e.g. `terraform plan -out=prod.tfplan`); they are
+  gitignored and must never be committed.
+- Rollback depth is bounded by the ECR lifecycle policy: each repository keeps
+  only the last 10 tagged images, so a rollback can reach only an image still
+  retained in ECR.
+- The mail-failure alarm is tied to the literal log phrase `Mail send failed`
+  emitted by `SmtpMailPortAdapter`: if either changes, update both together.

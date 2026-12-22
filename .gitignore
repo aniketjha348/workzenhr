@@ -44,4 +44,4 @@ tools/biometric-connector/outbox/
 *.tfstate.*
 *.tfplan
 crash.log
-generated.tf
+generated*.tf
