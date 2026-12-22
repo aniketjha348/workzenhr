@@ -63,7 +63,7 @@ Role/status/userType stayed plain `String` codes (verbatim TS values).
 
 | Prisma model | Entity | Table | Key fields / notes |
 |---|---|---|---|
-| `TenantUser` | `domain/TenantUser` | `tenant_user` | `tenantId` (plain column, no Tenant relation), `email`, `passwordHash`, `role` (OWNER\|HR_ADMIN\|…\|CUSTOM), `customRoleId`, `status` (INVITED\|ACTIVE\|DISABLED), `mustChangePassword`, `emailVerified`, `employeeId` unique plain ref to employees module (no JPA relation), `lastLoginAt`, soft delete. Unique `(tenant_id, email)`. |
+| `TenantUser` | `domain/TenantUser` | `tenant_user` | `tenantId` (plain column, no Tenant relation), `email`, `passwordHash`, `role` (OWNER\|HR_ADMIN\|…\|CUSTOM), `customRoleId`, `status` (INVITED\|ACTIVE\|DISABLED), `mustChangePassword`, `emailVerified`, `emailVerificationDelivered` (DB column `email_verification_delivered`; monotonic: the transport accepted a verification mail), `employeeId` unique plain ref to employees module (no JPA relation), `lastLoginAt`, soft delete. Unique `(tenant_id, email)`. |
 | `PlatformUser` | `domain/PlatformUser` | `platform_user` | no `tenantId`; `role` (SUPER_ADMIN\|OPERATIONS\|SUPPORT), `status` (ACTIVE\|DISABLED), unique `email`. |
 | `TenantRole` | `domain/TenantRole` | `tenant_role` | `tenantId`, `name`, `description`, `permissions` = JSON string[] as TEXT (TS parses at use site). Prisma uniqueness of name is a partial index `WHERE deletedAt IS NULL` — migration-level only. |
 | `Session` | `domain/Session` | `session` | `userType` PLATFORM\|TENANT, `userId`, nullable `tenantId`/`role`, `expiresAt`, `revokedAt`, `userAgent`, `ip`. Indexes mirror Prisma `@@index`es. |

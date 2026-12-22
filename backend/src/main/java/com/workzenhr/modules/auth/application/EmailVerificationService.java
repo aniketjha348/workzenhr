@@ -82,6 +82,10 @@ final class EmailVerificationService {
         tenantUserRepository.save(user);
         MailPort.MailResult delivery = deliverVerificationMail(user, raw);
         boolean sent = delivery != null && delivery.isSent();
+        if (sent && !Boolean.TRUE.equals(user.getEmailVerificationDelivered())) {
+            user.setEmailVerificationDelivered(true);
+            tenantUserRepository.save(user);
+        }
         return new EmailVerificationResponse(false, user.getEmail(), null, sent);
     }
 

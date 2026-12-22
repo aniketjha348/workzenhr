@@ -46,7 +46,7 @@ forced password change (`ChangePasswordScreen`), MFA card in My Workspace, profi
 4. Sign in with the temporary password -> the workspace is replaced entirely by "Set a new password".
 
 ### Edge Cases
-- Email verification pending: login is refused; the resend action lives behind the API, not a visible login link.
+- Email verification pending: delivery-aware gate. When a verification mail was actually delivered, the workspace is blocked behind the verify page (tenant APIs answer 403); when no mail was delivered, the workspace stays usable with a verify banner, since the user may never have received it.
 
 ---
 

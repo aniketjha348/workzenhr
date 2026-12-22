@@ -13,11 +13,19 @@ public record TenantSessionUser(
         String status,
         String employeeId,
         boolean mustChangePassword,
-        boolean emailVerified
+        boolean emailVerified,
+        boolean emailVerificationDelivered
 ) {
     /** Backward-compatible constructor; legacy test fixtures represent verified accounts. */
     public TenantSessionUser(String id, String name, String email, String role,
                              String status, String employeeId, boolean mustChangePassword) {
-        this(id, name, email, role, status, employeeId, mustChangePassword, true);
+        this(id, name, email, role, status, employeeId, mustChangePassword, true, true);
+    }
+
+    /** Backward-compatible constructor for callers that predate delivery-aware payloads. */
+    public TenantSessionUser(String id, String name, String email, String role,
+                             String status, String employeeId, boolean mustChangePassword,
+                             boolean emailVerified) {
+        this(id, name, email, role, status, employeeId, mustChangePassword, emailVerified, true);
     }
 }

@@ -28,10 +28,10 @@ class ServerIdentityBoundaryFilterEmailVerificationTest {
         TenantContextHolder.clear();
     }
 
-    private static void bindUser(boolean emailVerified) {
+    private static void bindUser(boolean emailVerified, boolean delivered) {
         SessionContextHolder.set(new CurrentUser(
                 "u1", "t1", "owner@acme.test", "Owner", "OWNER", "ACTIVE", null,
-                false, List.of("*"), SessionScope.TENANT, emailVerified), "sess-1");
+                false, List.of("*"), SessionScope.TENANT, emailVerified, delivered), "sess-1");
         TenantContextHolder.set(new TenantContext(
                 "t1", "acme", "acme.example.com", ZoneId.of("UTC"), "ACTIVE"));
     }
@@ -44,7 +44,7 @@ class ServerIdentityBoundaryFilterEmailVerificationTest {
 
     @Test
     void unverifiedOwnerCannotReachTenantDataApis() throws Exception {
-        bindUser(false);
+        bindUser(false, true);
         AtomicBoolean chainCalled = new AtomicBoolean();
 
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -58,8 +58,21 @@ class ServerIdentityBoundaryFilterEmailVerificationTest {
     }
 
     @Test
+    void unverifiedOwnerWhoseMailFailedCanReachTenantDataApis() throws Exception {
+        bindUser(false, false);
+        AtomicBoolean chainCalled = new AtomicBoolean();
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        new ServerIdentityBoundaryFilter("admin.example.com")
+                .doFilter(request(), response, (FilterChain) (req, res) -> chainCalled.set(true));
+
+        assertThat(chainCalled).isTrue();
+        assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void verifiedOwnerCanReachTenantDataApis() throws Exception {
-        bindUser(true);
+        bindUser(true, true);
         AtomicBoolean chainCalled = new AtomicBoolean();
 
         MockHttpServletResponse response = new MockHttpServletResponse();
