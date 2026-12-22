@@ -96,6 +96,9 @@ export type StatusTone = keyof typeof STATUS_TONES;
 
 /** Lifecycle/approval/attendance state → semantic tone. */
 export const STATUS_TONE: Record<string, StatusTone> = {
+  // Custom domain verified flag
+  VERIFIED: "success",
+  UNVERIFIED: "warning",
   // Tenant lifecycle
   ACTIVE: "success",
   SUSPENDED: "warning",

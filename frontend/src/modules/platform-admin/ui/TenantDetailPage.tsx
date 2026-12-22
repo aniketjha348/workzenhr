@@ -4,11 +4,12 @@
 // and per-tenant overview, payments, users and activity tabs.
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Building2, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Ban, Boxes, Building2, Globe2, KeyRound, Pencil, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
 import type { PaymentDTO, SubscriptionDTO } from "@/modules/billing/types";
+import { paymentRetryHint, useCreateRenewalOrder } from "@/modules/billing/ui/renewal";
 import type { AuditLogDTO, TenantDTO, TenantUserDTO } from "@/modules/platform-admin/types";
 import type { Column } from "@/components/shared/DataTable";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -23,6 +24,8 @@ import { tenantAddress, useTenantBaseDomain } from "./tenant-address";
 import { TenantDetailTabs, periodLabel } from "./TenantDetailTabs";
 import { TenantDetailDialogs } from "./TenantDetailDialogs";
 import type { TenantLifecycleAction } from "./TenantDetailDialogs";
+import { TenantModulesModal } from "./TenantModulesModal";
+import { TenantDomainDialog, TenantProfileDialog, TenantResetAdminDialog } from "./TenantOperatorDialogs";
 
 interface TenantDetailPayload {
   tenant: TenantDTO;
@@ -41,6 +44,10 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
   const [confirmAction, setConfirmAction] = useState<"suspend" | "activate" | "restore" | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [domainOpen, setDomainOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [modulesOpen, setModulesOpen] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["platform", "tenant", tenantId],
@@ -54,11 +61,11 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
   const canOperate = hasPlatformRank(platformRole, "OPERATIONS");
   const canSuperAdmin = hasPlatformRank(platformRole, "SUPER_ADMIN");
 
-  const invalidate = () => {
+  const invalidate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["platform", "tenant", tenantId] });
     queryClient.invalidateQueries({ queryKey: ["platform", "tenants"] });
     queryClient.invalidateQueries({ queryKey: ["platform", "dashboard"] });
-  };
+  }, [queryClient, tenantId]);
 
   const actionMutation = useMutation({
     mutationFn: (action: string) => api.post<{ tenant: TenantDTO }>(`/api/v1/platform/tenants/${tenantId}/${action}`),
@@ -70,21 +77,18 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const retryMutation = useMutation({
-    mutationFn: (paymentId: string) => api.post<{ payment: PaymentDTO }>(`/api/v1/platform/payments/${paymentId}/retry`),
-    onSuccess: (res) => {
-      toast.success(`Invoice ${res.payment.invoiceNumber} retried — now ${res.payment.status}.`);
-      invalidate();
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  // Failed-payment recovery creates a fresh server-priced renewal order on the
+  // tenant's subscription (the old POST /payments/{id}/retry route is dead).
+  // Settlement still happens only after the gateway confirms the payment.
+  const renewalOrder = useCreateRenewalOrder();
+  const subscriptionId = data?.subscription?.id ?? null;
 
   // Memoized table inputs are declared BEFORE the error early-return below:
   // hooks cannot sit behind a conditional return (the previous plain consts
   // could). `mutate` is stable across renders, so the columns memo keys
-  // only on the primitive retryingId flag.
-  const retryMutate = retryMutation.mutate;
-  const retryingId = retryMutation.isPending ? retryMutation.variables : null;
+  // only on the primitive renewingPaymentId flag.
+  const createRenewalOrder = renewalOrder.mutate;
+  const renewingPaymentId = renewalOrder.isPending ? renewalOrder.variables?.paymentId ?? null : null;
   const payments = data?.payments ?? EMPTY_PAYMENTS;
   const tenantUsers = data?.users.rows ?? EMPTY_TENANT_USERS;
 
@@ -104,15 +108,23 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
             <MutButton
               variant="outline"
               size="sm"
-              loading={retryingId === p.id}
-              onClick={() => retryMutate(p.id)}
+              loading={renewingPaymentId === p.id}
+              disabled={!subscriptionId}
+              title={paymentRetryHint(subscriptionId) ?? "Create a fresh renewal order and complete payment in the gateway."}
+              onClick={() =>
+                subscriptionId &&
+                createRenewalOrder(
+                  { subscriptionId, paymentId: p.id },
+                  { onSuccess: invalidate }
+                )
+              }
             >
               Retry
             </MutButton>
           ) : null,
       },
     ],
-    [retryingId, retryMutate, canOperate]
+    [renewingPaymentId, createRenewalOrder, canOperate, subscriptionId, invalidate]
   );
   const paymentPreviewColumns = useMemo(
     () => paymentColumns.filter((c) => c.key !== "actions"),
@@ -179,6 +191,34 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
         actions={actionButtons}
       />
 
+      {tenant && canOperate && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-xs">
+          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Operations</span>
+          <Button variant="outline" size="sm" onClick={() => setProfileOpen(true)}>
+            <Pencil className="mr-1.5 h-4 w-4" /> Edit profile
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setDomainOpen(true)}>
+            <Globe2 className="mr-1.5 h-4 w-4" /> Custom domain
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setResetOpen(true)}>
+            <KeyRound className="mr-1.5 h-4 w-4" /> Reset admin
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setModulesOpen(true)}>
+            <Boxes className="mr-1.5 h-4 w-4" /> Feature access
+          </Button>
+          <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+            {tenant.customDomain ? (
+              <>
+                <span className="font-mono">{tenant.customDomain}</span>
+                <StatusBadge value={tenant.domainVerified ? "VERIFIED" : "UNVERIFIED"} />
+              </>
+            ) : (
+              "No custom domain"
+            )}
+          </span>
+        </div>
+      )}
+
       {isLoading || !tenant || !stats ? (
         <>
           <KpiSkeleton count={4} />
@@ -210,6 +250,34 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
         onDeleteInputChange={setDeleteInput}
         actionPending={actionMutation.isPending}
         onDelete={handleDeleteWorkspace}
+      />
+
+      <TenantProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        tenant={tenant ?? null}
+        onSaved={invalidate}
+      />
+      <TenantDomainDialog
+        open={domainOpen}
+        onOpenChange={setDomainOpen}
+        tenant={tenant ?? null}
+        onSaved={invalidate}
+      />
+      <TenantResetAdminDialog
+        open={resetOpen}
+        onOpenChange={setResetOpen}
+        tenant={tenant ?? null}
+        users={tenantUsers}
+        canSuperAdmin={canSuperAdmin}
+      />
+      <TenantModulesModal
+        tenant={modulesOpen && tenant ? tenant : null}
+        canEdit={canOperate}
+        onClose={() => {
+          setModulesOpen(false);
+          invalidate();
+        }}
       />
     </>
   );

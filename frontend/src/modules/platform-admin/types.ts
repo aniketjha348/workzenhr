@@ -17,6 +17,8 @@ export interface TenantDTO {
   logoText: string | null;
   brandColor: string;
   customDomain: string | null;
+  about: string | null;
+  domainVerified: boolean;
   createdAt: string;
   suspendedAt: string | null;
   deletedAt: string | null;

@@ -53,11 +53,11 @@
 - Produces: `TenantDto(..., String about, boolean domainVerified)` fields; JSON keys `about`, `domainVerified`.
 - Consumes: `Tenant#getAbout()`, `Tenant#isDomainVerified()`.
 
-- [ ] **Step 1: Write failing mapping test.** Assert both `PlatformAdminDtos.toTenantDto(tenant)` and the enriched overload produce `about` and `domainVerified` from the entity (verified true/false cases, null about).
-- [ ] **Step 2: Run test, confirm compile failure.**
-- [ ] **Step 3: Extend `TenantDto` record** by adding `String about` and `boolean domainVerified` (place after `customDomain` to align with entity/frontend ordering) and update both `PlatformAdminDtos.toTenantDto` paths (the 6-arg one builds the record; the subscription overload delegates to it).
-- [ ] **Step 4: Fix any record-constructor callers** (grep `new TenantDto(`) and rerun backend tests for platformadmin.
-- [ ] **Step 5: Commit** `Expose tenant about and domain verification in DTO`.
+- [x] **Step 1: Write failing mapping test.** Assert both `PlatformAdminDtos.toTenantDto(tenant)` and the enriched overload produce `about` and `domainVerified` from the entity (verified true/false cases, null about).
+- [x] **Step 2: Run test, confirm compile failure.**
+- [x] **Step 3: Extend `TenantDto` record** by adding `String about` and `boolean domainVerified` (place after `customDomain` to align with entity/frontend ordering) and update both `PlatformAdminDtos.toTenantDto` paths (the 6-arg one builds the record; the subscription overload delegates to it).
+- [x] **Step 4: Fix any record-constructor callers** (grep `new TenantDto(`) and rerun backend tests for platformadmin.
+- [x] **Step 5: Commit** `Expose tenant about and domain verification in DTO`.
 
 ---
 
@@ -78,14 +78,14 @@
 - `GET/PATCH /api/v1/platform/tenants/{id}/feature-overrides` via existing `TenantModulesModal` (`authEnabled` + `modules`/overrides shape as already implemented there).
 - Billing retry: `useCreateRenewalOrder()` from billing module (`renewal.ts`) using `subscription.id` from `TenantDetailPayload`.
 
-- [ ] **Step 1: Add failing frontend test** covering: profile edit opens prefilled, submits trimmed PATCH and invalidates detail query; domain dialog saves domain then Verify button POSTs verify-domain and shows verified badge; reset-admin selects a user, POSTs `{userId}` and renders returned `tempPassword`; feature overrides button opens `TenantModulesModal` and hidden/disabled for non-OPERATIONS; SUPPORT sees edit/domain/reset/overrides controls disabled or hidden (match existing role-gate convention); failed-payment Retry triggers renewal-order call (not `/payments/.../retry`).
-- [ ] **Step 2: Run test, confirm failures.**
-- [ ] **Step 3: Implement profile edit dialog** (`TenantProfileDialog`) with fields name/ownerName/ownerEmail/industry/companySize/about; prefill from `tenant`; PATCH only tenant fields; success toast + `queryClient.invalidateQueries(["platform","tenant",id])`; gate `hasPlatformRank(role,"OPERATIONS")`.
-- [ ] **Step 4: Implement custom domain dialog** (`TenantDomainDialog`) showing current domain + verified status; input normalizing hint (`host[:port]`, backend normalizes/rejects platform domain); Save calls PATCH `{ customDomain }`; Verify calls verify-domain endpoint; after domain change verification resets (reflect response); gate OPERATIONS.
-- [ ] **Step 5: Implement reset-admin dialog** (`TenantResetAdminDialog`) using `tenantUsers` list; user select shows name/email/role; disable OWNER selection with hint "Owner reset requires Super Admin" when role !== SUPER_ADMIN; on success show `tempPassword` in a one-time panel with copy button and warning to share securely; never persist password in query cache/toast; gate OPERATIONS.
-- [ ] **Step 6: Add feature overrides entry** button ("Feature access") on detail header (OPERATIONS+) toggling existing `TenantModulesModal` with `{tenant, canEdit, onClose}`; invalidate detail after close/save.
-- [ ] **Step 7: Replace dead payment retry** in `TenantDetailPage.tsx`: remove `POST /api/v1/platform/payments/{paymentId}/retry` mutation; wire failed-payment action to renewal order creation for `subscription.id` (OPERATIONS+ only; SUPPORT hidden/disabled). Reuse `paymentRetryHint`/`renewalOrderMessage` from `billing/ui/renewal.ts`; invalidate tenant detail + payments queries; show honest pending state (order created, awaits gateway confirmation — never shows PAID).
-- [ ] **Step 8: Run frontend gates** `npx tsc --noEmit`, `npx eslint .`, `bun test`; commit `Wire tenant detail operator actions and renewal retry`.
+- [x] **Step 1: Add failing frontend test** covering: profile edit opens prefilled, submits trimmed PATCH and invalidates detail query; domain dialog saves domain then Verify button POSTs verify-domain and shows verified badge; reset-admin selects a user, POSTs `{userId}` and renders returned `tempPassword`; feature overrides button opens `TenantModulesModal` and hidden/disabled for non-OPERATIONS; SUPPORT sees edit/domain/reset/overrides controls disabled or hidden (match existing role-gate convention); failed-payment Retry triggers renewal-order call (not `/payments/.../retry`).
+- [x] **Step 2: Run test, confirm failures.**
+- [x] **Step 3: Implement profile edit dialog** (`TenantProfileDialog`) with fields name/ownerName/ownerEmail/industry/companySize/about; prefill from `tenant`; PATCH only tenant fields; success toast + `queryClient.invalidateQueries(["platform","tenant",id])`; gate `hasPlatformRank(role,"OPERATIONS")`.
+- [x] **Step 4: Implement custom domain dialog** (`TenantDomainDialog`) showing current domain + verified status; input normalizing hint (`host[:port]`, backend normalizes/rejects platform domain); Save calls PATCH `{ customDomain }`; Verify calls verify-domain endpoint; after domain change verification resets (reflect response); gate OPERATIONS.
+- [x] **Step 5: Implement reset-admin dialog** (`TenantResetAdminDialog`) using `tenantUsers` list; user select shows name/email/role; disable OWNER selection with hint "Owner reset requires Super Admin" when role !== SUPER_ADMIN; on success show `tempPassword` in a one-time panel with copy button and warning to share securely; never persist password in query cache/toast; gate OPERATIONS.
+- [x] **Step 6: Add feature overrides entry** button ("Feature access") on detail header (OPERATIONS+) toggling existing `TenantModulesModal` with `{tenant, canEdit, onClose}`; invalidate detail after close/save.
+- [x] **Step 7: Replace dead payment retry** in `TenantDetailPage.tsx`: remove `POST /api/v1/platform/payments/{paymentId}/retry` mutation; wire failed-payment action to renewal order creation for `subscription.id` (OPERATIONS+ only; SUPPORT hidden/disabled). Reuse `paymentRetryHint`/`renewalOrderMessage` from `billing/ui/renewal.ts`; invalidate tenant detail + payments queries; show honest pending state (order created, awaits gateway confirmation — never shows PAID).
+- [x] **Step 8: Run frontend gates** `npx tsc --noEmit`, `npx eslint .`, `bun test`; commit `Wire tenant detail operator actions and renewal retry`.
 
 ---
 
