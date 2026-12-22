@@ -3,7 +3,12 @@
 // Employees directory — searchable, filterable, server-side sorted list with
 // import/export, create/edit, lifecycle actions and password resets.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Upload, UserPlus, Users } from "lucide-react";
+import { Building2, Download, LayoutGrid, LayoutList, Mail, Upload, UserPlus, Users } from "lucide-react";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/shared/utils/cn";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/DataTable";
@@ -58,6 +63,7 @@ export default function EmployeesPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
   // Pattern A (deferred server search): typing updates `searchInput` urgently
   // (input itself), while the settled/deferred value drives the query — so a
@@ -217,17 +223,43 @@ export default function EmployeesPage() {
         description={`${total} ${total === 1 ? "person" : "people"} in your workspace.`}
         actions={
           <>
+            <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                title="Table view"
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+                  viewMode === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("card")}
+                aria-pressed={viewMode === "card"}
+                title="Card grid view"
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+                  viewMode === "card" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
             {canWrite && (
               <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload className="mr-1.5 h-4 w-4" /> Import CSV
+                <Upload className="mr-1 h-3.5 w-3.5" /> Import CSV
               </Button>
             )}
             <Button variant="outline" onClick={exportCsv} disabled={exporting} aria-busy={exporting || undefined}>
-              <Download className="mr-1.5 h-4 w-4" /> Export CSV
+              <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
             </Button>
             {canWrite && (
               <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
-                <UserPlus className="mr-1.5 h-4 w-4" /> Add employee
+                <UserPlus className="mr-1 h-3.5 w-3.5" /> Add employee
               </Button>
             )}
           </>
@@ -256,6 +288,51 @@ export default function EmployeesPage() {
 
       {query.isError ? (
         <InlineErrorMessage message={query.error.message} error={query.error} onRetry={handleRetry} />
+      ) : viewMode === "card" ? (
+        query.isLoading ? (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-lg" />)}
+          </div>
+        ) : employees.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No employees found"
+            description={
+              deferredSearch || departmentId !== "ALL" || status !== "ALL" || employmentType !== "ALL"
+                ? "Try clearing the search or filters."
+                : "Add your first employee to get started."
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {employees.map((emp) => {
+              const fullName = emp.name ?? `${emp.firstName} ${emp.lastName}`.trim();
+              return (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => handleViewEmployee(emp)}
+                  className="flex flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-all hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <UserAvatar name={fullName} src={emp.avatarUrl ?? undefined} className="h-7 w-7 text-[10px]" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">{fullName}</p>
+                        <p className="truncate text-[10px] text-muted-foreground">{emp.designationTitle ?? emp.employeeCode}</p>
+                      </div>
+                    </div>
+                    <StatusBadge value={emp.employmentStatus} />
+                  </div>
+                  <div className="mt-2 space-y-0.5 text-[10px] text-muted-foreground">
+                    <p className="flex items-center gap-1 truncate"><Building2 className="h-3 w-3 shrink-0" /> {emp.departmentName ?? "—"} · {emp.employeeCode}</p>
+                    <p className="flex items-center gap-1 truncate"><Mail className="h-3 w-3 shrink-0" /> {emp.email ?? "—"}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )
       ) : (
         <DataTable
           columns={columns}

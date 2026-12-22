@@ -43,6 +43,7 @@ import { MobileTabBar } from "@/modules/tenant-workspace/ui/MobileTabBar";
 const DashboardPage = lazy(PAGE_LOADERS.dashboard);
 const EssPage = lazy(PAGE_LOADERS.ess);
 const EmployeesPage = lazy(PAGE_LOADERS.employees);
+const IdCardsPage = lazy(PAGE_LOADERS.idCards);
 const EmployeeDetailPage = lazy(PAGE_LOADERS.employeeDetail);
 const OrganizationPage = lazy(PAGE_LOADERS.organization);
 const AttendancePage = lazy(PAGE_LOADERS.attendance);
@@ -123,11 +124,24 @@ export default function TenantApp() {
     () =>
       NAV.map((g) => ({
         ...g,
-        items: g.items.filter(
-          (item) =>
-            (!item.perm || hasPerm(permissions, item.perm)) &&
-            (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)))
-        ),
+        items: g.items
+          .filter(
+            (item) =>
+              (!item.perm || hasPerm(permissions, item.perm)) &&
+              (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)))
+          )
+          .map((item) =>
+            item.children
+              ? {
+                  ...item,
+                  children: item.children.filter(
+                    (child) =>
+                      (!child.perm || hasPerm(permissions, child.perm)) &&
+                      (!child.feature || (features[child.feature] !== false && planModules.includes(child.feature)))
+                  ),
+                }
+              : item
+          ),
       })).filter((g) => g.items.length > 0),
     [permissions, features, planModules]
   );
@@ -178,13 +192,14 @@ export default function TenantApp() {
         data-sidebar=""
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[72px]" : "w-[280px]"
+          collapsed ? "w-[56px]" : "w-[216px]"
         )}
       >
         <SidebarContent
           nav={nav}
           collapsed={collapsed}
           path={effectivePath}
+          query={route.query}
           onToggle={toggleSidebar}
           onLogout={() => logout("tenant")}
         />
@@ -193,14 +208,14 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex h-16 items-center gap-3 border-b border-border bg-card px-4 lg:px-6">
+          <header data-topbar="" className="sticky top-0 z-(--layer-sticky) flex h-12 items-center gap-2 border-b border-border bg-card px-3 lg:px-4">
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 lg:hidden"
                 aria-label="Open navigation"
               >
-                <Menu className="h-5 w-5" aria-hidden="true" />
+                <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
             </SheetTrigger>
 
@@ -208,7 +223,7 @@ export default function TenantApp() {
                 page title takes its place — the sticky topbar keeps context. */}
             {currentNav ? (
               <p
-                className="min-w-0 truncate text-sm font-semibold text-foreground sm:hidden"
+                className="min-w-0 truncate text-xs font-semibold text-foreground sm:hidden"
                 title={currentNav.label}
                 aria-hidden="true"
               >
@@ -217,22 +232,22 @@ export default function TenantApp() {
             ) : null}
             {CurrentNavIcon ? (
               <span
-                className="hidden shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1.5 text-primary-strong lg:flex"
+                className="hidden shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1 text-primary-strong lg:flex"
                 aria-hidden="true"
               >
-                <CurrentNavIcon className="h-5 w-5" />
+                <CurrentNavIcon className="h-4 w-4" />
               </span>
             ) : null}
             {currentNav ? (
-              <p className="hidden min-w-0 truncate text-lg font-semibold text-foreground sm:block" title={currentNav.label}>
+              <p className="hidden min-w-0 truncate text-sm font-semibold text-foreground sm:block" title={currentNav.label}>
                 {currentNav.label}
               </p>
             ) : null}
 
-            <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+            <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
               <CommandPaletteTrigger />
               <QuickCreateMenu permissions={permissions} features={features} planModules={planModules} />
-              <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+              <div className="mx-0.5 hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
               <NotificationBell />
               <ThemeSwitcher className="hidden sm:flex" />
               <button
@@ -240,9 +255,9 @@ export default function TenantApp() {
                 onClick={toggleFullscreen}
                 aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                 title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-                className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
+                className="hidden h-7 w-7 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
               >
-                {isFullscreen ? <Minimize className="h-5 w-5" aria-hidden="true" /> : <Maximize className="h-5 w-5" aria-hidden="true" />}
+                {isFullscreen ? <Minimize className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize className="h-3.5 w-3.5" aria-hidden="true" />}
               </button>
               <button
                 type="button"
@@ -273,18 +288,19 @@ export default function TenantApp() {
               {/* RouteFade re-keys per route: one shared page entrance across
                   every tenant module (reduced-motion safe). */}
               <RouteFade dep={effectivePath}>
-                <Container className="space-y-6 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">{content}</Container>
+                <Container className="space-y-3 p-3 pb-20 sm:p-4 sm:pb-20 lg:p-4">{content}</Container>
               </RouteFade>
             </PullToRefresh>
           </main>
         </div>
-        <SheetContent side="left" className="w-[280px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[300px]">
+        <SheetContent side="left" className="w-[240px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[256px]">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Workspace navigation menu</SheetDescription>
           <SidebarContent
             nav={nav}
             collapsed={false}
             path={effectivePath}
+            query={route.query}
             onLogout={() => logout("tenant")}
             onNavigate={() => setMobileOpen(false)}
           />
@@ -385,6 +401,8 @@ function TenantRoutes({ path, permissions }: { path: string; permissions: string
       return <EssPage />;
     case "employees":
       return param ? <EmployeeDetailPage employeeId={param} /> : <EmployeesPage />;
+    case "id-cards":
+      return <RoleGate perm="employees:read"><IdCardsPage /></RoleGate>;
     case "organization":
       return <RoleGate perm="org:read"><OrganizationPage /></RoleGate>;
     case "lifecycle":
@@ -444,10 +462,25 @@ function TenantRoutes({ path, permissions }: { path: string; permissions: string
   }
 }
 
+function isTargetActive(to: string, effectivePath: string, query: Record<string, string>): boolean {
+  const [targetPath, targetSearch] = to.split("?");
+  const pathMatches =
+    effectivePath === targetPath ||
+    (targetPath !== "/app/dashboard" && targetPath !== "/app/ess" && effectivePath.startsWith(`${targetPath}/`));
+  if (!pathMatches) return false;
+  if (!targetSearch) return true;
+  const targetParams = new URLSearchParams(targetSearch);
+  for (const [k, v] of targetParams.entries()) {
+    if ((query[k] ?? "") !== v) return false;
+  }
+  return true;
+}
+
 function SidebarContent({
   nav,
   collapsed,
   path,
+  query,
   onNavigate,
   onToggle,
   onLogout,
@@ -455,6 +488,7 @@ function SidebarContent({
   nav: NavGroup[];
   collapsed: boolean;
   path: string;
+  query: Record<string, string>;
   onNavigate?: () => void;
   /** Desktop collapse/expand toggle, shown at the sidebar header's top-right. */
   onToggle?: () => void;
@@ -466,34 +500,69 @@ function SidebarContent({
   const isTrial = tenant?.status === "TRIAL" || Boolean(tenant?.trialEndsAt);
   const role = session?.user.role;
   const roleLabel = role ? (ROLE_LABELS[role] ?? statusLabel(role)) : "Member";
+
+  // Auto-expand whichever parent item owns the active route or child tab.
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const g of nav) {
+      for (const item of g.items) {
+        if (item.children?.length) {
+          const hasActive =
+            isTargetActive(item.to, effectivePath, query) ||
+            item.children.some((c) => isTargetActive(c.to, effectivePath, query));
+          if (hasActive) initial[item.to] = true;
+        }
+      }
+    }
+    return initial;
+  });
+
+  const activeParentTo = useMemo(() => {
+    for (const g of nav) {
+      for (const item of g.items) {
+        if (item.children?.length) {
+          if (
+            effectivePath === item.to ||
+            item.children.some((c) => isTargetActive(c.to, effectivePath, query))
+          ) {
+            return item.to;
+          }
+        }
+      }
+    }
+    return null;
+  }, [nav, effectivePath, query]);
+
+  const toggleGroup = (to: string) => {
+    setOpenGroups((prev) => ({ ...prev, [to]: !prev[to] }));
+  };
+
   return (
     <div className="flex h-full flex-col">
-      {/* ERP portal header: tinted monogram tile + workspace name/plan and the
-          collapse chevron. pr-10 (no toggle) keeps the name clear of the
-          mobile drawer's close button. */}
+      {/* Compact ERP portal header */}
       <div
         className={cn(
           "flex border-b border-sidebar-border",
           collapsed
-            ? "flex-col items-center gap-1.5 px-0 py-2.5"
-            : cn("h-16 items-center gap-3 px-3", onToggle ? "justify-between" : "pr-10"),
+            ? "flex-col items-center gap-1 px-0 py-2"
+            : cn("h-12 items-center gap-2 px-2.5", onToggle ? "justify-between" : "pr-8"),
         )}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2">
           <div
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary-strong",
-              collapsed ? "h-9 w-9" : "h-10 w-10",
+              "flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary-strong",
+              collapsed ? "h-7 w-7" : "h-7 w-7",
             )}
           >
             {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
           </div>
           {!collapsed && (
             <div className="min-w-0 overflow-hidden">
-              <p className="truncate text-sm font-semibold leading-tight text-sidebar-foreground">
+              <p className="truncate text-xs font-semibold leading-tight text-sidebar-foreground">
                 {tenant?.name ?? "Workspace"}
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-sidebar-foreground/60">
+              <p className="flex items-center gap-1 truncate text-[10px] text-sidebar-foreground/60">
                 <span
                   className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
                   aria-hidden="true"
@@ -511,10 +580,10 @@ function SidebarContent({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex shrink-0 items-center justify-center rounded-lg p-1.5 text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex shrink-0 items-center justify-center rounded-md p-1 text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ChevronRight
-              className={cn("h-4 w-4 transition-transform duration-200", !collapsed && "rotate-180")}
+              className={cn("h-3.5 w-3.5 transition-transform duration-200", !collapsed && "rotate-180")}
               aria-hidden="true"
             />
           </button>
@@ -523,31 +592,95 @@ function SidebarContent({
 
       <TooltipProvider delayDuration={150}>
         {!collapsed && (
-          <div className="border-b border-sidebar-border px-3 py-3">
-            <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent/60 p-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
-                <Shield className="h-4 w-4" aria-hidden="true" />
+          <div className="border-b border-sidebar-border px-2.5 py-2">
+            <div className="flex items-center gap-1.5 rounded-lg bg-sidebar-accent/60 px-2 py-1.5">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
+                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-2xs font-medium uppercase tracking-wider text-sidebar-foreground/60">Role</p>
-                <p className="truncate text-sm font-semibold text-sidebar-foreground">{roleLabel}</p>
+                <p className="text-[9px] font-medium uppercase leading-none tracking-wider text-sidebar-foreground/60">Role</p>
+                <p className="mt-0.5 truncate text-xs font-semibold leading-none text-sidebar-foreground">{roleLabel}</p>
               </div>
             </div>
           </div>
         )}
-        <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3" role="navigation" aria-label="Workspace navigation">
+        <nav className="flex-1 space-y-2.5 overflow-y-auto px-2 py-2" role="navigation" aria-label="Workspace navigation">
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
-                <p className="px-3 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/55">
+                <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">
                   {group.group}
                 </p>
               ) : groupIndex > 0 ? (
-                <div className="mx-2 mb-2 h-px bg-sidebar-border" aria-hidden="true" />
+                <div className="mx-1.5 mb-1.5 h-px bg-sidebar-border" aria-hidden="true" />
               ) : null}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {group.items.map((item) => {
-                  const active = effectivePath === item.to || (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`));
+                  const Icon = item.icon;
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const active =
+                    effectivePath === item.to ||
+                    (item.to !== "/app/dashboard" && effectivePath.startsWith(`${item.to}/`));
+                  const childActive = hasChildren && item.children!.some((c) => isTargetActive(c.to, effectivePath, query));
+                  const isOpen = hasChildren && !collapsed && (openGroups[item.to] ?? (activeParentTo === item.to));
+
+                  const mainClass = cn(
+                    "relative flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    active || childActive
+                      ? hasChildren && !collapsed
+                        ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                        : "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs shadow-primary/20"
+                      : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    collapsed && "justify-center px-0"
+                  );
+
+                  if (hasChildren && !collapsed) {
+                    return (
+                      <div key={item.to} className="space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(item.to)}
+                          onMouseEnter={() => preloadPage(item.to)}
+                          onFocus={() => preloadPage(item.to)}
+                          aria-expanded={isOpen}
+                          className={mainClass}
+                        >
+                          {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                          <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={cn("h-3 w-3 shrink-0 opacity-60 transition-transform duration-150", isOpen && "rotate-90")}
+                          />
+                        </button>
+                        {isOpen && (
+                          <div className="ml-3.5 space-y-0.5 border-l-2 border-sidebar-border pl-2">
+                            {item.children!.map((child) => {
+                              const cActive = isTargetActive(child.to, effectivePath, query);
+                              return (
+                                <Link
+                                  key={child.to}
+                                  to={child.to}
+                                  onClick={() => onNavigate?.()}
+                                  onMouseEnter={() => preloadPage(child.to.split("?")[0])}
+                                  onFocus={() => preloadPage(child.to.split("?")[0])}
+                                  aria-current={cActive ? "page" : undefined}
+                                  className={cn(
+                                    "flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-10",
+                                    cActive
+                                      ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs"
+                                      : "text-sidebar-foreground/65 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                                  )}
+                                >
+                                  <span className="truncate">{child.label}</span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
                   const link = (
                     <Link
                       key={item.to}
@@ -556,15 +689,9 @@ function SidebarContent({
                       onMouseEnter={() => preloadPage(item.to)}
                       onFocus={() => preloadPage(item.to)}
                       aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
-                        active
-                          ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-lg shadow-primary/20"
-                          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                        collapsed && "justify-center px-0"
-                      )}
+                      className={mainClass}
                     >
-                      <item.icon aria-hidden="true" className="h-5 w-5 shrink-0" />
+                      {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
                       {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                     </Link>
                   );
@@ -572,7 +699,7 @@ function SidebarContent({
                   return (
                     <Tooltip key={item.to}>
                       <TooltipTrigger asChild>{link}</TooltipTrigger>
-                      <TooltipContent side="right" sideOffset={8}>
+                      <TooltipContent side="right" sideOffset={8} className="text-xs">
                         {item.label}
                       </TooltipContent>
                     </Tooltip>
@@ -582,17 +709,17 @@ function SidebarContent({
             </div>
           ))}
         </nav>
-        <div className="border-t border-sidebar-border p-3">
+        <div className="border-t border-sidebar-border p-2">
           <button
             type="button"
             onClick={onLogout}
             title={collapsed ? "Logout" : undefined}
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-danger outline-none transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-danger outline-none transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
               collapsed && "justify-center px-0"
             )}
           >
-            <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {collapsed ? <span className="sr-only">Logout</span> : <span>Logout</span>}
           </button>
         </div>

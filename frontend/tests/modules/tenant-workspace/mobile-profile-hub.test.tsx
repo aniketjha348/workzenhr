@@ -50,6 +50,9 @@ function mockGet() {
         },
       };
     }
+    if (url === "/api/v1/tenant/employees/me/avatar/meta") {
+      return { hasAvatar: false, contentType: null, updatedAt: null, url: null };
+    }
     if (url === "/api/v1/auth/preferences") return { preferences: { theme: "light" } };
     if (url === "/api/v1/auth/mfa/status") return { enabled: false, pending: false };
     if (url === "/api/v1/tenant/notifications/preferences") return { prefs: {}, kinds: [] };
@@ -113,10 +116,12 @@ describe("Me / Profile hub (#62)", () => {
     expect(screen.getByRole("button", { name: /Preferences/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeTruthy();
 
-    // HR-managed fields are labelled and no photo upload / editable input is offered.
+    // HR-managed fields are labelled; photo upload uses the live avatar API
+    // while profile text fields remain HR-managed (no dead inline edit input).
     expect(screen.getAllByText("HR managed").length).toBeGreaterThanOrEqual(4);
-    expect(document.querySelector('input[type="file"]')).toBeNull();
-    expect(screen.queryByRole("button", { name: /upload|change photo|edit profile/i })).toBeNull();
+    expect(document.querySelector('input[type="file"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: /upload photo/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /edit profile/i })).toBeNull();
 
     // HR-managed correction path: Helpdesk ticket deep link when permitted.
     const request = screen.getByRole("button", { name: /Request a change/ });

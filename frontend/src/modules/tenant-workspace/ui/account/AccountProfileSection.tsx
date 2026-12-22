@@ -1,15 +1,15 @@
 "use client";
 
-// My account > Profile (#49, #62 mobile Me/Profile hub): a mobile-first
-// identity header plus grouped sections that make the ownership of each
-// field explicit — "Editable by you" links (sign-in security, preferences,
-// notification settings) versus HR-managed employee data, which offers a
-// request-to-HR path (Helpdesk ticket when the user may raise one, otherwise
-// a clear "contact HR" note) instead of a dead edit control. No photo upload
-// control is shown: there is no secure profile-photo upload/read API yet,
-// and no completeness score because the product has no defined model.
+// My account > Profile (#49, #62 mobile Me/Profile hub): a compact identity
+// header with live profile photo upload/replace/remove (POST/GET/DELETE
+// /api/v1/tenant/employees/me/avatar) plus grouped sections clarifying field
+// ownership ("Editable by you" vs HR-managed data).
 
-import { BadgeCheck, Briefcase, FileText, LockKeyhole, LifeBuoy, Settings2, SlidersHorizontal, Wallet } from "lucide-react";
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BadgeCheck, Briefcase, Camera, FileText, Loader2, LockKeyhole, LifeBuoy, Settings2, SlidersHorizontal, Trash2, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/shared/middleware/client-api.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,32 +74,143 @@ export function AccountProfileSection({
   const documentsOn = features.documents !== false && planModules.includes("documents");
   const payrollOn = features.payroll !== false && planModules.includes("payroll");
 
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
+
+  const avatarMeta = useQuery({
+    queryKey: ["employees", "me", "avatar-meta"],
+    queryFn: ({ signal }) =>
+      api.get<{ hasAvatar: boolean; contentType: string | null; updatedAt: string | null; url: string | null }>(
+        "/api/v1/tenant/employees/me/avatar/meta",
+        signal,
+      ),
+    enabled: canAccessEss,
+    retry: false,
+  });
+
+  const uploadPhoto = useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return api.postForm<{ hasAvatar: boolean; url: string | null }>("/api/v1/tenant/employees/me/avatar", fd);
+    },
+    onSuccess: () => {
+      setUploadErr(null);
+      toast.success("Profile photo updated");
+      void queryClient.invalidateQueries({ queryKey: ["employees", "me", "avatar-meta"] });
+    },
+    onError: (err: Error) => setUploadErr(err.message || "Could not upload photo."),
+  });
+
+  const removePhoto = useMutation({
+    mutationFn: () => api.del<{ hasAvatar: boolean }>("/api/v1/tenant/employees/me/avatar"),
+    onSuccess: () => {
+      setUploadErr(null);
+      toast.success("Profile photo removed");
+      void queryClient.invalidateQueries({ queryKey: ["employees", "me", "avatar-meta"] });
+    },
+    onError: (err: Error) => setUploadErr(err.message || "Could not remove photo."),
+  });
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setUploadErr("Choose a PNG, JPEG, or WebP image.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setUploadErr("Image must be 2 MB or smaller.");
+      return;
+    }
+    setUploadErr(null);
+    uploadPhoto.mutate(file);
+  };
+
   const requestChange = () => {
     if (canRaiseTicket) navigate("/app/helpdesk?action=new");
   };
 
   return (
-    <div className="grid gap-4 lg:max-w-4xl">
-      {/* Identity header: avatar/name/designation/department/employee code. */}
+    <div className="grid gap-3 lg:max-w-4xl">
+      {/* Compact identity header with profile photo upload/replace/remove */}
       <Card>
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
-          <UserAvatar name={user?.name ?? user?.email} className="h-16 w-16 text-lg" />
+        <CardContent className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4">
+          <div className="relative shrink-0 self-start">
+            <UserAvatar
+              name={user?.name ?? user?.email}
+              src={avatarMeta.data?.url}
+              className="h-12 w-12 text-sm ring-2 ring-border"
+            />
+            {canAccessEss && (
+              <button
+                type="button"
+                aria-label="Upload profile photo"
+                title="Change photo"
+                disabled={uploadPhoto.isPending}
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+              >
+                {uploadPhoto.isPending ? (
+                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                ) : (
+                  <Camera className="h-2.5 w-2.5" />
+                )}
+              </button>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleFileChange}
+              className="hidden"
+              aria-hidden="true"
+            />
+          </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-semibold">{user?.name ?? profile?.name ?? "—"}</p>
-            <p className="truncate text-sm text-muted-foreground">
+            <p className="truncate text-sm font-semibold">{user?.name ?? profile?.name ?? "—"}</p>
+            <p className="truncate text-xs text-muted-foreground">
               {[profile?.designation, profile?.department].filter(Boolean).join(" · ") || statusLabel(user?.role ?? "") || "Member"}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {profile?.employeeCode && (
                 <span className="inline-flex items-center gap-0.5">
-                  <Badge variant="outline" className="font-mono text-2xs">{profile.employeeCode}</Badge>
+                  <Badge variant="outline" className="font-mono">{profile.employeeCode}</Badge>
                   <CopyButton text={profile.employeeCode} label="employee code" />
                 </span>
               )}
-              {tenant?.name && <Badge variant="outline" className="text-2xs">{tenant.name}</Badge>}
-              {user?.role && <Badge variant="outline" className="text-2xs">{statusLabel(user.role)}</Badge>}
+              {tenant?.name && <Badge variant="outline">{tenant.name}</Badge>}
+              {user?.role && <Badge variant="outline">{statusLabel(user.role)}</Badge>}
             </div>
+            {uploadErr && <p role="alert" className="mt-1 text-[11px] text-danger">{uploadErr}</p>}
           </div>
+          {canAccessEss && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={uploadPhoto.isPending}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Camera className="mr-1 h-3 w-3" /> {avatarMeta.data?.hasAvatar ? "Change photo" : "Upload photo"}
+              </Button>
+              {avatarMeta.data?.hasAvatar && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  loading={removePhoto.isPending}
+                  onClick={() => removePhoto.mutate()}
+                  className="text-danger hover:bg-danger/10 hover:text-danger"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

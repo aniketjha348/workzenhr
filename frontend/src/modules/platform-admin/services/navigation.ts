@@ -1,12 +1,15 @@
 import {
   Activity,
+  Boxes,
   Building2,
+  Calendar,
   CreditCard,
   Layers,
   LayoutDashboard,
   Receipt,
   ScrollText,
   Settings,
+  Shield,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -38,6 +41,14 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { label: "Subscriptions", to: "/admin/subscriptions", icon: CreditCard, minRole: "SUPPORT" },
       { label: "Billing & Invoices", to: "/admin/billing", icon: Receipt, minRole: "SUPPORT" },
       { label: "Plans", to: "/admin/plans", icon: Layers, minRole: "SUPPORT" },
+    ],
+  },
+  {
+    group: "Catalog & Access",
+    items: [
+      { label: "Access Bundles", to: "/admin/access-bundles", icon: Boxes, minRole: "SUPPORT" },
+      { label: "Role Templates", to: "/admin/role-templates", icon: Shield, minRole: "SUPPORT" },
+      { label: "Global Holidays", to: "/admin/global-holidays", icon: Calendar, minRole: "SUPPORT" },
     ],
   },
   {

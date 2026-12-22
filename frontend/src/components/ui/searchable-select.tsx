@@ -197,7 +197,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             onKeyDown={handleKeyDown}
             tabIndex={disabled ? -1 : 0}
             className={cn(
-              "min-h-10 w-full px-3.5 py-1.5 flex flex-wrap gap-1.5 items-center",
+              "min-h-8 w-full px-2.5 py-1 flex flex-wrap gap-1 items-center",
               "bg-card hover:border-muted-foreground/50 disabled:hover:border-border dark:bg-input/30 border border-border rounded-lg cursor-pointer shadow-xs transition-[border-color,box-shadow] outline-none",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring",
               isOpen && "ring-[3px] ring-ring/50 border-ring",
@@ -206,7 +206,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             )}
           >
             {selectedOptions.length === 0 ? (
-              <span className="text-muted-foreground text-sm">{placeholder}</span>
+              <span className="text-muted-foreground text-xs">{placeholder}</span>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {multiple ? (
@@ -229,7 +229,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     </span>
                   ))
                 ) : (
-                  <span className="text-foreground text-sm font-medium">{selectedOptions[0].label}</span>
+                  <span className="text-foreground text-xs font-medium">{selectedOptions[0].label}</span>
                 )}
               </div>
             )}
@@ -278,7 +278,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 ref={inputRef}
                 type="text"
                 aria-label={searchPlaceholder}
-                className="w-full pl-8 pr-3 py-2 text-sm bg-muted/50 dark:bg-input/30 border border-border rounded-lg outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 transition-colors"
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-muted/50 dark:bg-input/30 border border-border rounded-lg outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 transition-colors"
                 placeholder={searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => {
@@ -311,7 +311,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     onClick={() => handleSelect(option)}
                     onMouseEnter={() => setActiveIndex(index)}
                     className={cn(
-                      "group flex items-start gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors duration-150",
+                      "group flex items-start gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors duration-150",
                       isActive ? "bg-primary/10 text-primary-strong" : "text-foreground hover:bg-muted hover:text-foreground",
                       option.disabled && "opacity-50 cursor-not-allowed"
                     )}

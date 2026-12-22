@@ -36,6 +36,9 @@ const TenantDetailPage = lazy(() => import("@/modules/platform-admin/ui/TenantDe
 const SubscriptionsPage = lazy(() => import("@/modules/billing/ui/SubscriptionsPage"));
 const BillingPage = lazy(() => import("@/modules/billing/ui/BillingPage"));
 const PlansPage = lazy(() => import("@/modules/billing/ui/PlansPage"));
+const AccessBundlesPage = lazy(() => import("@/modules/platform-admin/ui/AccessBundlesPage"));
+const RoleTemplatesPage = lazy(() => import("@/modules/platform-admin/ui/RoleTemplatesPage"));
+const GlobalHolidaysPage = lazy(() => import("@/modules/platform-admin/ui/GlobalHolidaysPage"));
 const PlatformUsersPage = lazy(() => import("@/modules/platform-admin/ui/PlatformUsersPage"));
 const AuditLogsPage = lazy(() => import("@/modules/platform-admin/ui/AuditLogsPage"));
 const MonitoringPage = lazy(() => import("@/modules/platform-admin/ui/MonitoringPage"));
@@ -95,6 +98,9 @@ export default function PlatformApp() {
     case "subscriptions": content = <SubscriptionsPage />; break;
     case "billing": content = <BillingPage />; break;
     case "plans": content = <PlansPage />; break;
+    case "access-bundles": content = <AccessBundlesPage />; break;
+    case "role-templates": content = <RoleTemplatesPage />; break;
+    case "global-holidays": content = <GlobalHolidaysPage />; break;
     case "users": content = hasPlatformRank(role, "SUPER_ADMIN") ? <PlatformUsersPage /> : <RestrictedState what="manage platform users" />; break;
     case "audit-logs": content = <AuditLogsPage />; break;
     case "monitoring": content = <MonitoringPage />; break;
@@ -118,7 +124,7 @@ export default function PlatformApp() {
         {/* ERP RootLayout full-width sticky top header */}
         <header
           data-topbar=""
-          className="sticky top-0 z-(--layer-sticky) flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-card px-4 py-3 lg:px-6"
+          className="sticky top-0 z-(--layer-sticky) flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-3 py-1.5 lg:px-4"
         >
           <div className="flex min-w-0 items-center gap-3">
             <SheetTrigger asChild>
@@ -146,12 +152,12 @@ export default function PlatformApp() {
             </button>
 
             <Link to="/admin/dashboard" className="group flex min-w-0 items-center gap-3 transition-all">
-              <LogoMark className="h-9 w-9 shrink-0 rounded-lg shadow-md shadow-primary/25 transition-transform group-hover:scale-105" />
+              <LogoMark className="h-7 w-7 shrink-0 rounded-lg shadow-xs shadow-primary/20 transition-transform group-hover:scale-105" />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-base font-bold leading-none tracking-tight text-foreground">
+                <span className="truncate text-sm font-bold leading-none tracking-tight text-foreground">
                   Platform Admin
                 </span>
-                <span className="mt-0.5 hidden truncate text-2xs leading-none text-muted-foreground sm:block">
+                <span className="mt-0.5 hidden truncate text-[10px] leading-none text-muted-foreground sm:block">
                   Organizations · Plans · Access
                 </span>
               </span>
@@ -176,7 +182,7 @@ export default function PlatformApp() {
             >
               <Globe className="h-4 w-4" aria-hidden="true" /> View website
             </a>
-            <ThemeSwitcher className="h-10 w-10 rounded-lg border border-border/40 bg-muted/40" />
+            <ThemeSwitcher className="h-8 w-8 rounded-lg border border-border/40 bg-muted/40" />
             <div className="mx-0.5 hidden h-7 w-px bg-border/60 sm:block" aria-hidden="true" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -193,7 +199,7 @@ export default function PlatformApp() {
                       {userEmail || statusLabel(role)}
                     </span>
                   </span>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary-strong transition-transform group-hover:scale-105">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary-strong transition-transform group-hover:scale-105">
                     {initials(userName)}
                   </span>
                 </button>
@@ -234,8 +240,8 @@ export default function PlatformApp() {
           <aside
             data-sidebar=""
             className={cn(
-              "sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 overflow-y-auto border-r border-border/40 bg-sidebar/70 px-4 py-6 backdrop-blur-xs transition-[width] duration-200 lg:block",
-              collapsed ? "w-[80px] px-2.5" : "w-[250px]",
+              "sticky top-12 hidden h-[calc(100vh-3rem)] shrink-0 overflow-y-auto border-r border-border/40 bg-sidebar/70 px-2.5 py-3 backdrop-blur-xs transition-[width] duration-200 lg:block",
+              collapsed ? "w-[56px] px-1.5" : "w-[208px]",
             )}
           >
             <PlatformSidebarNav nav={visibleNav} collapsed={collapsed} path={path} />
@@ -247,12 +253,12 @@ export default function PlatformApp() {
             </div>
             <div className="flex flex-1 flex-col">
               <RouteFade dep={path} className="flex-1">
-                <Container className="space-y-[var(--content-gap)] px-4 py-6 sm:px-6 lg:py-8">
+                <Container className="space-y-3 px-3 py-3 sm:px-4 lg:py-4">
                   <Suspense fallback={<PageLoading />}>{content}</Suspense>
                 </Container>
               </RouteFade>
-              <footer className="mt-auto border-t border-border/30 px-6 py-8 text-center">
-                <p className="text-2xs font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
+              <footer className="mt-auto border-t border-border/30 px-4 py-3 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
                   © {new Date().getFullYear()} {APP_NAME} Platform Admin · Internal use only
                 </p>
               </footer>
@@ -302,15 +308,15 @@ function PlatformSidebarNav({
   onNavigate?: () => void;
 }) {
   return (
-    <nav className="space-y-6" aria-label="Platform navigation">
+    <nav className="space-y-3" aria-label="Platform navigation">
       {nav.map((group) => (
         <div key={group.group}>
           {!collapsed && (
-            <h3 className="mb-2 px-3 text-2xs font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+            <h3 className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
               {group.group}
             </h3>
           )}
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {group.items.map((item) => {
               const active = path === item.to || path.startsWith(`${item.to}/`);
               return (
@@ -321,8 +327,8 @@ function PlatformSidebarNav({
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center rounded-lg text-sm font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
-                    collapsed ? "justify-center p-3" : "gap-3 px-3 py-2.5",
+                    "flex items-center rounded-lg text-xs font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    collapsed ? "justify-center p-2" : "gap-2 px-2.5 py-1.5",
                     active
                       ? "bg-primary/10 font-semibold text-primary-strong shadow-xs ring-1 ring-primary/15"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -330,7 +336,7 @@ function PlatformSidebarNav({
                 >
                   <item.icon
                     aria-hidden="true"
-                    className={cn("h-[18px] w-[18px] shrink-0", active ? "text-primary-strong" : "text-muted-foreground")}
+                    className={cn("h-4 w-4 shrink-0", active ? "text-primary-strong" : "text-muted-foreground")}
                   />
                   {!collapsed ? <span className="truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
                 </Link>

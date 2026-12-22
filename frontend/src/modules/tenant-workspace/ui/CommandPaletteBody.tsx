@@ -60,13 +60,25 @@ export function CommandPaletteBody() {
   const navItems = useMemo(
     () =>
       NAV.flatMap((g) =>
-        g.items
-          .filter(
-            (item) =>
-              (!item.perm || hasPerm(permissions, item.perm)) &&
-              (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)))
-          )
-          .map((item) => ({ ...item, group: g.group }))
+        g.items.flatMap((item) => {
+          const itemAllowed =
+            (!item.perm || hasPerm(permissions, item.perm)) &&
+            (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)));
+          if (!itemAllowed) return [];
+          const parentEntry = [{ ...item, group: g.group }];
+          const childEntries = (item.children ?? [])
+            .filter(
+              (child) =>
+                (!child.perm || hasPerm(permissions, child.perm)) &&
+                (!child.feature || (features[child.feature] !== false && planModules.includes(child.feature)))
+            )
+            .map((child) => ({
+              ...child,
+              icon: child.icon ?? item.icon,
+              group: `${g.group} · ${item.label}`,
+            }));
+          return [...parentEntry, ...childEntries];
+        })
       ),
     [permissions, features, planModules]
   );
@@ -135,13 +147,16 @@ export function CommandPaletteBody() {
         </CommandEmpty>
 
         <CommandGroup heading="Navigation">
-          {navItems.map((item) => (
-            <CommandItem key={item.to} value={`${item.label} ${item.group}`} onSelect={() => go(item.to)}>
-              <item.icon className="h-4 w-4" />
-              <span>{item.label}</span>
-              <span className="ml-auto text-xs text-muted-foreground">{item.group}</span>
-            </CommandItem>
-          ))}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <CommandItem key={`${item.group}-${item.to}`} value={`${item.label} ${item.group}`} onSelect={() => go(item.to)}>
+                {Icon && <Icon className="h-3.5 w-3.5" />}
+                <span>{item.label}</span>
+                <span className="ml-auto text-[10px] text-muted-foreground">{item.group}</span>
+              </CommandItem>
+            );
+          })}
         </CommandGroup>
 
         <CommandGroup heading="Quick Actions">
