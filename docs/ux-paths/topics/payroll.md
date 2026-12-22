@@ -27,7 +27,7 @@ Surface: `/app/payroll` (`PayrollPage`, tabs Runs / Structures / Rules / Tax pro
 
 ### Edge Cases
 - Duplicate period: server refuses with "A payroll run already exists for this period."
-- Attendance feed failure: fail-open by default (silent) unless the tenant sets fail-closed, which returns a loud 400.
+- Attendance feed failure: fail-closed by default (loud 400) unless the deployment opts out, in which case it fails open silently.
 - Negative net pay: allowed only when the run explicitly allows it.
 - Reverse after lock: LOCKED runs offer reverse, never a silent edit.
 

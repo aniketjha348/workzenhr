@@ -43,7 +43,7 @@ workzenhr:
       # ignoring unpaid leave. An accidental
       # WORKZENHR_PAYROLL_ATTENDANCE_FAIL_CLOSED=false must not re-enable
       # fail-open here; the env var is only honoured outside prod
-      # (application.yml default false).
+      # (application.yml default true).
       fail-closed: true
   custom-fields:
     # Required in prod: no `:` fallback (same pattern as the datasource and

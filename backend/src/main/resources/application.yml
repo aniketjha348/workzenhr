@@ -138,7 +138,7 @@ workzenhr:
       region: ${S3_REGION:ap-south-1}
   payroll:
     attendance-feed:
-      fail-closed: "${WORKZENHR_PAYROLL_ATTENDANCE_FAIL_CLOSED:false}"
+      fail-closed: "${WORKZENHR_PAYROLL_ATTENDANCE_FAIL_CLOSED:true}"
   billing:
     razorpay:
       # Razorpay gateway (signup checkout orders + signature verification).
