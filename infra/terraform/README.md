@@ -28,3 +28,7 @@ terraform validate
 Provider versions are pinned by the committed `.terraform.lock.hcl`; commit
 lock-file changes deliberately. Never commit `*.tfstate*`, `.terraform/`,
 plan files or generated config (`.gitignore` covers them).
+
+The budget alert email is supplied at plan/apply time via
+`TF_VAR_budget_alert_email` and must never be committed (the GitHub repository
+is public).
