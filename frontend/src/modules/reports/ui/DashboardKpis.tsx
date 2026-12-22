@@ -42,40 +42,41 @@ function Tile({
   icon?: LucideIcon;
   accent?: "primary" | "success" | "danger" | "warning" | "info";
 }) {
-  const iconColor: Record<NonNullable<typeof accent>, string> = {
-    primary: "text-primary",
-    success: "text-success",
-    danger: "text-danger",
-    warning: "text-warning",
-    info: "text-info",
+  const iconStyle: Record<NonNullable<typeof accent>, { chip: string; icon: string }> = {
+    primary: { chip: "bg-primary/10", icon: "text-primary-strong" },
+    success: { chip: "bg-success-subtle", icon: "text-success" },
+    danger: { chip: "bg-danger-subtle", icon: "text-danger" },
+    warning: { chip: "bg-warning-subtle", icon: "text-warning-foreground dark:text-warning" },
+    info: { chip: "bg-info-subtle", icon: "text-info" },
   };
   const formattedValue = typeof value === "number" ? formatNumber(value) : value;
+  const mutedValue = value === "—";
   const body = (
     <span
       className={cn(
-        "relative flex h-full min-h-[112px] flex-col rounded-lg border border-border bg-card p-4 text-left shadow-xs",
+        "relative flex h-full min-h-[104px] flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs sm:p-4",
         "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard)",
         onClick &&
           "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:bg-muted/30 hover:shadow-pop",
       )}
     >
-      <span className="flex items-center justify-between gap-2.5">
+      <span className="flex items-center justify-between gap-2">
         <span className="min-w-0">
-          <span title={label} className="block text-[13px] font-medium text-muted-foreground">
+          <span title={label} className="block truncate text-compact font-medium text-muted-foreground">
             {label}
           </span>
-          <span className="mt-1 block text-xl font-bold tabular-nums tracking-tight text-foreground">
+          <span className={cn("mt-1 block text-xl font-bold tabular-nums tracking-tight", mutedValue ? "text-muted-foreground" : "text-foreground")}>
             {formattedValue}
           </span>
         </span>
         {Icon && (
-          <span className="flex shrink-0 items-center justify-center rounded-lg bg-primary/10 p-2">
-            <Icon aria-hidden="true" className={cn("h-5 w-5", iconColor[accent])} />
+          <span className={cn("flex shrink-0 items-center justify-center rounded-lg p-2", iconStyle[accent].chip)}>
+            <Icon aria-hidden="true" className={cn("h-5 w-5", iconStyle[accent].icon)} />
           </span>
         )}
       </span>
-      <span className="mt-1.5 block text-[11px] leading-tight text-muted-foreground">{hint}</span>
-      <span className="mt-auto flex h-5 items-center pt-1.5">{footer ?? null}</span>
+      <span className="mt-1.5 block text-2xs leading-tight text-muted-foreground">{hint}</span>
+      {footer ? <span className="mt-auto flex min-h-6 items-center pt-1.5">{footer}</span> : null}
     </span>
   );
 
@@ -116,7 +117,7 @@ export function DashboardKpis({
   return (
     <StaggerContainer
       staggerDelay={0.08}
-      className="grid h-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+      className="grid h-full grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 2xl:grid-cols-6"
     >
       <StaggerItem className="h-full">
         <Tile
@@ -127,7 +128,7 @@ export function DashboardKpis({
           hint={`${attendanceRate}% of ${formatNumber(k.totalEmployees)}`}
           onClick={canViewAttendance ? () => navigate("/app/attendance?tab=today") : undefined}
           footer={
-            <span className="block w-full text-primary">
+            <span className="block w-full text-primary-strong">
               <MomentumSparkline values={presentTrend} height={24} label="Present headcount, last 14 days" />
             </span>
           }
@@ -190,7 +191,7 @@ export function DashboardKpis({
           icon={ClipboardCheck}
           label="Approvals pending"
           value={canViewLeave ? k.pendingApprovals : "—"}
-          hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "requires leave:read_all"}
+          hint={canViewLeave ? (k.pendingApprovals > 0 ? "awaiting decision" : "all caught up") : "Restricted — ask admin"}
           onClick={canViewLeave ? () => navigate("/app/inbox?tab=needs-action&module=LEAVE") : undefined}
         />
       </StaggerItem>
@@ -200,7 +201,7 @@ export function DashboardKpis({
           icon={Briefcase}
           label="Open positions"
           value={canViewRecruitment ? k.openPositions : "—"}
-          hint={canViewRecruitment ? "active requisitions" : "requires recruitment:read"}
+          hint={canViewRecruitment ? "active requisitions" : "Restricted — ask admin"}
           onClick={canViewRecruitment ? () => navigate("/app/recruitment") : undefined}
         />
       </StaggerItem>

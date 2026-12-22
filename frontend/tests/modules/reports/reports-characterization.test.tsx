@@ -51,8 +51,9 @@ describe("DashboardKpis permission gating", () => {
       <DashboardKpis data={overview} canViewRecruitment={false} canViewLeave={false} />,
     );
     const text = container.textContent ?? "";
-    expect(text).toContain("requires leave:read_all");
-    expect(text).toContain("requires recruitment:read");
+    expect(text).toContain("Restricted — ask admin");
+    expect(text).not.toContain("requires leave:read_all");
+    expect(text).not.toContain("requires recruitment:read");
     expect(text).not.toContain("awaiting decision");
     // Pending approvals value 7 must not leak when gated (label, then value).
     expect(text).not.toMatch(/Approvals pending\s*7/);
@@ -65,7 +66,7 @@ describe("DashboardKpis permission gating", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("awaiting decision");
     expect(text).toContain("active requisitions");
-    expect(text).not.toContain("requires leave:read_all");
+    expect(text).not.toContain("Restricted — ask admin");
   });
 
   test("all six KPI tiles are navigable when their gates are open", () => {

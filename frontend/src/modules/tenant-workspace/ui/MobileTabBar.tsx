@@ -202,7 +202,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-(--layer-navigation) border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden"
+      className="no-print fixed inset-x-0 bottom-0 z-(--layer-navigation) border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden"
     >
       <ul className={cn("mx-auto grid max-w-lg", GRID_COLS_CLASS[tabs.length + 1] ?? "grid-cols-6")}>
         {tabs.map((tab) => {

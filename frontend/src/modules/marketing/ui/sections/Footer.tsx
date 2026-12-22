@@ -25,20 +25,22 @@ const COMPANY_LINKS: FooterLinkItem[] = [
   { kind: "route", label: "Careers", to: "/careers" },
 ];
 
-const RESOURCE_LINKS: FooterLinkItem[] = [
-  { kind: "route", label: "HRMS software", to: "/hrms-software" },
-  { kind: "route", label: "Payroll software in India", to: "/payroll-software-india" },
-  { kind: "external", label: "Compare HRMS tools", href: "/compare" },
+const COMPARE_LINKS: FooterLinkItem[] = [
+  { kind: "external", label: "All comparisons", href: "/compare" },
   { kind: "external", label: "WorkZen vs Keka", href: "/compare/keka" },
   { kind: "external", label: "WorkZen vs greytHR", href: "/compare/greythr" },
   { kind: "external", label: "WorkZen vs HROne", href: "/compare/hrone" },
   { kind: "external", label: "WorkZen vs Rippling", href: "/compare/rippling" },
   { kind: "external", label: "WorkZen vs Frappe HR", href: "/compare/frappe-hr" },
+];
+
+const RESOURCE_LINKS: FooterLinkItem[] = [
+  { kind: "route", label: "HRMS software", to: "/hrms-software" },
+  { kind: "route", label: "Payroll software in India", to: "/payroll-software-india" },
   { kind: "external", label: "Guides", href: "/guides" },
   { kind: "external", label: "Free HRMS software", href: "/free-hrms-software-india" },
   { kind: "external", label: "Biometric attendance", href: "/biometric-attendance-software" },
   { kind: "route", label: "Product evidence", to: "/evidence" },
-  { kind: "route", label: "Pricing", to: "/pricing" },
 ];
 
 const LEGAL_LINKS: FooterLinkItem[] = [
@@ -54,7 +56,7 @@ export function Footer() {
   return (
     <footer className="mt-auto border-t bg-muted/20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-7">
           {/* Brand + contact block */}
           <div className="lg:col-span-2">
             <Link
@@ -80,21 +82,21 @@ export function Footer() {
           </div>
 
           <FooterColumn title="Product" links={PRODUCT_LINKS} />
-          <FooterColumn title="Company" links={COMPANY_LINKS} />
+          <FooterColumn title="Compare" links={COMPARE_LINKS} />
           <FooterColumn title="Resources" links={RESOURCE_LINKS} />
+          <FooterColumn title="Company" links={COMPANY_LINKS} />
           <FooterColumn title="Legal" links={LEGAL_LINKS} />
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 border-t py-6 sm:flex-row">
           <p className="text-xs text-muted-foreground">© {year} WorkZen HR. All rights reserved.</p>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/admin/login")}
-              className="rounded-md py-1 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            <Link
+              to="/admin/login"
+              className="rounded-md py-1 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2.5"
             >
               Platform admin
-            </button>
+            </Link>
           </div>
         </div>
       </div>
@@ -105,8 +107,8 @@ export function Footer() {
 function FooterColumn({ title, links }: { title: string; links: FooterLinkItem[] }) {
   return (
     <nav aria-label={`${title} links`}>
-      <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
-      <ul className="mt-4 space-y-2.5">
+      <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+      <ul className="mt-4 space-y-2.5 max-sm:space-y-0">
         {links.map((link) => (
           <li key={link.label}>
             {link.kind === "section" ? (

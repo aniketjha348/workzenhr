@@ -115,7 +115,7 @@ export default function PlatformApp() {
     <div className="flex min-h-screen flex-col bg-background font-sans selection:bg-primary/20 selection:text-primary-strong">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-(--layer-system) focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-pop focus:outline-none focus:ring-2 focus:ring-ring"
       >
         Skip to content
       </a>
@@ -124,7 +124,7 @@ export default function PlatformApp() {
         {/* ERP RootLayout full-width sticky top header */}
         <header
           data-topbar=""
-          className="sticky top-0 z-(--layer-sticky) flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border/60 bg-card px-4 py-2 lg:px-5"
+          className="no-print sticky top-0 z-(--layer-sticky) flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-3 py-2 sm:gap-2.5 sm:px-4 lg:px-5"
         >
           <div className="flex min-w-0 items-center gap-3">
             <SheetTrigger asChild>
@@ -204,7 +204,7 @@ export default function PlatformApp() {
                   </span>
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60 rounded-2xl border-border p-2 shadow-modal">
+              <DropdownMenuContent align="end" className="w-60 rounded-lg border-border p-2 shadow-modal">
                 <div className="mb-2 flex items-center gap-3 rounded-lg bg-muted/50 px-3 py-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/50 bg-background text-sm font-bold text-primary-strong shadow-xs">
                     {initials(userName)}
@@ -269,19 +269,9 @@ export default function PlatformApp() {
         <SheetContent side="left" className="w-72 border-sidebar-border bg-card p-5 text-sidebar-foreground shadow-modal">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Platform administration navigation menu</SheetDescription>
-          <div className="mb-6 flex items-center justify-between pr-6">
-            <div className="flex items-center gap-2.5">
-              <LogoMark className="h-8 w-8 shrink-0 shadow-xs" />
-              <span className="text-sm font-bold tracking-tight text-foreground">Platform Admin</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Close navigation"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+          <div className="mb-6 flex items-center gap-2.5">
+            <LogoMark className="h-8 w-8 shrink-0 shadow-xs" />
+            <span className="text-sm font-bold tracking-tight text-foreground">Platform Admin</span>
           </div>
           <PlatformSidebarNav
             nav={visibleNav}
@@ -312,9 +302,9 @@ function PlatformSidebarNav({
       {nav.map((group) => (
         <div key={group.group}>
           {!collapsed && (
-            <h3 className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+            <p className="mb-1 px-2 text-2xs font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
               {group.group}
-            </h3>
+            </p>
           )}
           <div className="space-y-0.5">
             {group.items.map((item) => {
@@ -327,7 +317,7 @@ function PlatformSidebarNav({
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center rounded-lg text-[13px] font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    "flex items-center rounded-lg text-compact font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                     collapsed ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2",
                     active
                       ? "bg-primary/10 font-semibold text-primary-strong shadow-xs ring-1 ring-primary/15"

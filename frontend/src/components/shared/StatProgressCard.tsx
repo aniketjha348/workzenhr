@@ -64,7 +64,7 @@ export const StatProgressCard = memo(function StatProgressCard({
       whileHover={reduced ? undefined : { y: -2 }}
       transition={{ duration: 0.3 }}
       className={cn(
-        "rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-card transition-shadow hover:shadow-pop",
+        "rounded-lg border border-border bg-card p-5 text-card-foreground shadow-card transition-shadow hover:shadow-pop",
         className
       )}
     >

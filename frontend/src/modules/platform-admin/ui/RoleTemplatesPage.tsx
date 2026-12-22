@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Plus, Search, Shield, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPlatformRank } from "@/shared/permissions/platform-roles";
 import { usePlatformSession } from "@/modules/auth/services/session-store.client";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -36,8 +38,11 @@ export default function RoleTemplatesPage() {
   const [roleType, setRoleType] = useState("CUSTOM");
   const [description, setDescription] = useState("");
   const [permsText, setPermsText] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RoleTemplate | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["platform", "role-templates"],
     queryFn: ({ signal }) => api.get<RoleTemplate[]>("/api/v1/platform/role-templates", signal),
   });
@@ -57,6 +62,7 @@ export default function RoleTemplatesPage() {
       setName("");
       setDescription("");
       setPermsText("");
+      setFormError(null);
       void queryClient.invalidateQueries({ queryKey: ["platform", "role-templates"] });
     },
     onError: (e: Error) => toast.error(e.message || "Failed to create template"),
@@ -64,6 +70,8 @@ export default function RoleTemplatesPage() {
 
   const duplicateMutation = useMutation({
     mutationFn: (id: string) => api.post(`/api/v1/platform/role-templates/${id}/duplicate`),
+    onMutate: (id) => setDuplicatingId(id),
+    onSettled: () => setDuplicatingId(null),
     onSuccess: () => {
       toast.success("Template duplicated");
       void queryClient.invalidateQueries({ queryKey: ["platform", "role-templates"] });
@@ -74,6 +82,7 @@ export default function RoleTemplatesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.del(`/api/v1/platform/role-templates/${id}`),
     onSuccess: () => {
+      setDeleteTarget(null);
       toast.success("Role template deleted");
       void queryClient.invalidateQueries({ queryKey: ["platform", "role-templates"] });
     },
@@ -92,6 +101,21 @@ export default function RoleTemplatesPage() {
     );
   }, [data, search]);
 
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setFormError("Template name is required.");
+      return;
+    }
+    const perms = permsText.split(",").map((s) => s.trim()).filter(Boolean);
+    if (perms.some((p) => !/^[a-z0-9_:*.-]+$/i.test(p))) {
+      setFormError("Permissions must be comma-separated keys like payroll:read.");
+      return;
+    }
+    setFormError(null);
+    createMutation.mutate();
+  };
+
   return (
     <>
       <PageHeader
@@ -101,52 +125,86 @@ export default function RoleTemplatesPage() {
         actions={
           canEdit ? (
             <Button size="sm" onClick={() => setOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> New template
+              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> New template
             </Button>
           ) : undefined
         }
       />
 
-      <div className="rounded-lg border border-border bg-card p-2 shadow-xs">
+      <div className="rounded-lg border border-border bg-card p-2.5 shadow-xs">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search role templates…" className="pl-8" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            aria-label="Search role templates"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search role templates…"
+            className="pl-8"
+          />
         </div>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-lg" />)}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-lg" />)}
         </div>
+      ) : isError ? (
+        <InlineErrorMessage message={(error as Error).message || "Failed to load role templates."} error={error} onRetry={() => void refetch()} />
       ) : filtered.length === 0 ? (
-        <EmptyState icon={Users} title="No role templates found" description="Create or adjust your search filter." />
+        <EmptyState
+          icon={Users}
+          title={search.trim() ? "No matching templates" : "No role templates yet"}
+          description={search.trim() ? "Try adjusting your search query." : "Create a role blueprint to get started."}
+          action={
+            search.trim() ? (
+              <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button>
+            ) : canEdit ? (
+              <Button size="sm" onClick={() => setOpen(true)}>
+                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> New template
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((t) => (
-            <div key={t.id} className="flex flex-col rounded-lg border border-border bg-card p-3 shadow-xs transition-all hover:border-primary/35">
+            <div key={t.id} className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-xs transition-all hover:border-primary/35 hover:shadow-pop">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Users className="h-3.5 w-3.5" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
+                  <Users className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="flex items-center gap-1">
                   {t.isSystem && <Badge variant="warning">System</Badge>}
                   <Badge variant="info">{t.roleType}</Badge>
                 </div>
               </div>
-              <h3 className="mt-2 truncate text-xs font-semibold text-foreground">{t.name}</h3>
-              <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{t.description || "No description"}</p>
-              <div className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                <Shield className="h-3 w-3" /> {t.permissions.length} permissions
+              <h2 className="mt-2.5 truncate text-sm font-semibold text-foreground">{t.name}</h2>
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{t.description || "No description"}</p>
+              <div className="mt-2.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
+                <Shield className="h-3.5 w-3.5" aria-hidden="true" /> {t.permissions.length} permissions
               </div>
-              <div className="mt-auto flex items-center justify-end gap-1 border-t border-border/60 pt-2">
+              <div className="mt-auto flex items-center justify-end gap-1 border-t border-border/60 pt-2.5">
                 {canEdit && (
                   <>
-                    <Button variant="ghost" size="sm" onClick={() => duplicateMutation.mutate(t.id)} className="h-6 px-1.5 text-[10px]">
-                      <Copy className="mr-1 h-2.5 w-2.5" /> Duplicate
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={duplicatingId === t.id || (deleteMutation.isPending && deleteTarget?.id === t.id)}
+                      loading={duplicatingId === t.id}
+                      onClick={() => duplicateMutation.mutate(t.id)}
+                    >
+                      <Copy className="mr-1 h-3 w-3" aria-hidden="true" /> Duplicate
                     </Button>
                     {!t.isSystem && (
-                      <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(t.id)} className="h-6 w-6 text-danger hover:bg-danger/10">
-                        <Trash2 className="h-3 w-3" />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete role template ${t.name}`}
+                        disabled={duplicatingId === t.id || (deleteMutation.isPending && deleteTarget?.id === t.id)}
+                        onClick={() => setDeleteTarget(t)}
+                        className="text-danger hover:bg-danger/10 hover:text-danger"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
                     )}
                   </>
@@ -157,36 +215,60 @@ export default function RoleTemplatesPage() {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setFormError(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-sm">New role template</DialogTitle>
             <DialogDescription className="text-xs">Define a reusable permission set for tenant roles.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-2.5">
+          <form onSubmit={onSubmit} noValidate className="space-y-3">
             <div className="space-y-1">
-              <Label htmlFor="rt-name" className="text-[11px]">Name</Label>
-              <Input id="rt-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Finance Reviewer" />
+              <Label htmlFor="rt-name" className="text-xs">Name</Label>
+              <Input id="rt-name" maxLength={120} required value={name} onChange={(e) => setName(e.target.value)} placeholder="Finance Reviewer" />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="rt-type" className="text-[11px]">Role type</Label>
-              <Input id="rt-type" value={roleType} onChange={(e) => setRoleType(e.target.value)} placeholder="MANAGER" />
+              <Label htmlFor="rt-type" className="text-xs">Role type</Label>
+              <select
+                id="rt-type"
+                value={roleType}
+                onChange={(e) => setRoleType(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-compact outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <option value="CUSTOM">CUSTOM</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="MANAGER">MANAGER</option>
+                <option value="SPECIALIST">SPECIALIST</option>
+                <option value="MEMBER">MEMBER</option>
+              </select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="rt-perms" className="text-[11px]">Permissions (comma-separated)</Label>
+              <Label htmlFor="rt-perms" className="text-xs">Permissions (comma-separated)</Label>
               <Input id="rt-perms" value={permsText} onChange={(e) => setPermsText(e.target.value)} placeholder="payroll:read,reports:read" />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="rt-desc" className="text-[11px]">Description</Label>
-              <Input id="rt-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Read-only finance access…" />
+              <Label htmlFor="rt-desc" className="text-xs">Description</Label>
+              <Input id="rt-desc" maxLength={512} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Read-only finance access…" />
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button size="sm" disabled={!name.trim()} loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Create</Button>
-          </DialogFooter>
+            {formError && <p role="alert" className="text-xs text-danger">{formError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" size="sm" loading={createMutation.isPending}>Create</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => { if (!next) setDeleteTarget(null); }}
+        title="Delete role template?"
+        description={`Template "${deleteTarget?.name ?? ""}" will be removed permanently.`}
+        confirmLabel="Delete template"
+        destructive
+        onConfirm={async () => {
+          if (deleteTarget) await deleteMutation.mutateAsync(deleteTarget.id);
+        }}
+      />
     </>
   );
 }

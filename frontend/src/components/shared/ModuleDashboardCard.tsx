@@ -58,7 +58,7 @@ export const ModuleDashboardCard = memo(function ModuleDashboardCard({
             : undefined
         }
         className={cn(
-          "group rounded-2xl border bg-gradient-to-br p-5 transition-all duration-300 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "group rounded-lg border bg-gradient-to-br p-5 transition-all duration-300 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           onClick && "cursor-pointer hover:shadow-pop",
           gradient,
           borderColor,

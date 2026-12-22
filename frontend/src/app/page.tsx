@@ -16,6 +16,7 @@ import { Hero } from "@/modules/marketing/ui/sections/Hero";
 import { Features } from "@/modules/marketing/ui/sections/Features";
 import { DashboardPreview } from "@/modules/marketing/ui/sections/DashboardPreview";
 import { Industries } from "@/modules/marketing/ui/sections/Industries";
+import { CompareStrip } from "@/modules/marketing/ui/sections/CompareStrip";
 import { Pricing } from "@/modules/marketing/ui/sections/Pricing";
 import { Faq } from "@/modules/marketing/ui/sections/Faq";
 import { Footer } from "@/modules/marketing/ui/sections/Footer";
@@ -89,6 +90,7 @@ export default async function Home() {
             <Features />
             <DashboardPreview />
             <Industries />
+            <CompareStrip />
             <Pricing initialPlans={plans} />
             <Faq />
           </main>

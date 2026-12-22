@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -77,6 +78,7 @@ export function AccountProfileSection({
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
 
   const avatarMeta = useQuery({
     queryKey: ["employees", "me", "avatar-meta"],
@@ -133,30 +135,32 @@ export function AccountProfileSection({
     if (canRaiseTicket) navigate("/app/helpdesk?action=new");
   };
 
+  const photoBusy = uploadPhoto.isPending || removePhoto.isPending;
+
   return (
     <div className="grid gap-3 lg:max-w-4xl">
       {/* Compact identity header with profile photo upload/replace/remove */}
       <Card>
-        <CardContent className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="relative shrink-0 self-start">
             <UserAvatar
               name={user?.name ?? user?.email}
               src={avatarMeta.data?.url}
-              className="h-12 w-12 text-sm ring-2 ring-border"
+              className="h-14 w-14 text-sm ring-2 ring-border"
             />
             {canAccessEss && (
               <button
                 type="button"
                 aria-label="Upload profile photo"
                 title="Change photo"
-                disabled={uploadPhoto.isPending}
+                disabled={photoBusy}
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+                className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs outline-none transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 {uploadPhoto.isPending ? (
-                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Camera className="h-2.5 w-2.5" />
+                  <Camera className="h-3 w-3" aria-hidden="true" />
                 )}
               </button>
             )}
@@ -184,7 +188,7 @@ export function AccountProfileSection({
               {tenant?.name && <Badge variant="outline">{tenant.name}</Badge>}
               {user?.role && <Badge variant="outline">{statusLabel(user.role)}</Badge>}
             </div>
-            {uploadErr && <p role="alert" className="mt-1 text-[11px] text-danger">{uploadErr}</p>}
+            {uploadErr && <p role="alert" className="mt-1 text-xs text-danger">{uploadErr}</p>}
           </div>
           {canAccessEss && (
             <div className="flex shrink-0 items-center gap-1.5">
@@ -192,21 +196,24 @@ export function AccountProfileSection({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={photoBusy}
                 loading={uploadPhoto.isPending}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Camera className="mr-1 h-3 w-3" /> {avatarMeta.data?.hasAvatar ? "Change photo" : "Upload photo"}
+                <Camera className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {avatarMeta.data?.hasAvatar ? "Change photo" : "Upload photo"}
               </Button>
               {avatarMeta.data?.hasAvatar && (
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
+                  aria-label="Remove profile photo"
+                  disabled={photoBusy}
                   loading={removePhoto.isPending}
-                  onClick={() => removePhoto.mutate()}
+                  onClick={() => setConfirmRemoveOpen(true)}
                   className="text-danger hover:bg-danger/10 hover:text-danger"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -214,10 +221,20 @@ export function AccountProfileSection({
         </CardContent>
       </Card>
 
+      <ConfirmDialog
+        open={confirmRemoveOpen}
+        onOpenChange={setConfirmRemoveOpen}
+        title="Remove profile photo?"
+        description="Your photo will be deleted and replaced with your initials."
+        confirmLabel="Remove photo"
+        destructive
+        onConfirm={async () => { await removePhoto.mutateAsync(); }}
+      />
+
       {/* Editable by you: one-tap access to security, preferences, notifications. */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
+          <CardTitle as="h2" className="flex items-center gap-2 text-sm">
             <SlidersHorizontal className="h-4 w-4 text-primary-strong" aria-hidden="true" />
             Editable by you
           </CardTitle>
@@ -265,7 +282,7 @@ export function AccountProfileSection({
       {/* HR-managed details: name/email/role + employment record. */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
+          <CardTitle as="h2" className="flex items-center gap-2 text-sm">
             <Briefcase className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Personal &amp; employment details
           </CardTitle>
@@ -338,7 +355,7 @@ export function AccountProfileSection({
       {(documentsOn || payrollOn || canAccessEss) && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle as="h3" className="flex items-center gap-2 text-sm">
+            <CardTitle as="h2" className="flex items-center gap-2 text-sm">
               <FileText className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Documents &amp; tax
             </CardTitle>

@@ -62,7 +62,7 @@ export function Hero() {
           >
             <motion.div variants={item}>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Now with ID cards, Hindi ESS &amp; PF/ESI/PT/TDS payroll
               </span>
             </motion.div>

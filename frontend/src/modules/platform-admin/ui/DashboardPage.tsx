@@ -1,7 +1,7 @@
 "use client";
 
 // Platform console dashboard — replicated from the ERP Platform Admin
-// DashboardPage layout pattern: welcome header with primary CTA, rounded-2xl
+// DashboardPage layout pattern: welcome header with primary CTA, rounded-lg
 // KPI cards with circular tinted icon chips, 2/3 recent activity + 1/3 quick
 // actions grid, growth + plan mix charts, recent organizations + demo requests,
 // and bottom glass platform status summary bar (all real WorkZen API data).
@@ -114,7 +114,7 @@ const ErpStatsCard = memo(function ErpStatsCard({
   onClick?: () => void;
 }) {
   const content = (
-    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
+    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop">
       <div className="mb-2.5 flex items-center justify-between gap-2.5">
         <span className="truncate text-xs font-semibold text-muted-foreground">{title}</span>
         <span
@@ -128,7 +128,7 @@ const ErpStatsCard = memo(function ErpStatsCard({
       </div>
       <div className="mb-1.5 text-xl font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
       <div className="mt-auto flex items-center gap-1.5">
-        <span className="truncate rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+        <span className="truncate rounded-full bg-muted px-2.5 py-0.5 text-2xs font-medium text-muted-foreground">
           {hint}
         </span>
       </div>
@@ -164,9 +164,9 @@ const QuickActionTile = memo(function QuickActionTile({
   return (
     <Link
       to={to}
-      className="group flex items-start gap-4 rounded-2xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group flex items-start gap-4 rounded-lg border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
-      <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform group-hover:scale-105", tint)}>
+      <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105", tint)}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </div>
       <div className="min-w-0">
@@ -210,7 +210,7 @@ export default function PlatformDashboard() {
       { key: "slug", header: "Address", render: (t) => <span className="text-muted-foreground">{tenantAddress(t.slug, baseDomain)}</span> },
       { key: "plan", header: "Plan", render: (t) => t.planName ?? "—" },
       { key: "subscriptionStatus", header: "Subscription", render: (t) => <StatusBadge value={t.subscriptionStatus} /> },
-      { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "tabular-nums" },
+      { key: "employees", header: "Employees", render: (t) => t.employeeCount ?? 0, className: "text-right tabular-nums" },
       { key: "createdAt", header: "Created", render: (t) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(t.createdAt)}</span> },
     ],
     [baseDomain],
@@ -243,21 +243,20 @@ export default function PlatformDashboard() {
       <FadeIn y={6} duration={0.3}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               Welcome back, {adminName}
             </h1>
-            <p className="mt-2 text-base font-medium text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               Here&apos;s what&apos;s happening across your platform today.
             </p>
           </div>
           {canCreateTenant && (
             <Button
               type="button"
-              size="lg"
               onClick={() => navigate("/admin/tenants?action=new")}
-              className="w-fit rounded-lg px-6 font-bold shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/30"
+              className="w-fit rounded-lg font-semibold shadow-xs"
             >
-              <Plus className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
+              <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
               New organization
             </Button>
           )}
@@ -273,13 +272,13 @@ export default function PlatformDashboard() {
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
         >
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-11 w-11 rounded-full" />
+            <div key={i} className="rounded-lg border border-border bg-card p-4 shadow-xs">
+              <div className="mb-2.5 flex items-center justify-between">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-9 w-9 rounded-full" />
               </div>
-              <Skeleton className="mb-3 h-7 w-20" />
-              <Skeleton className="h-5 w-28 rounded-full" />
+              <Skeleton className="mb-2 h-6 w-16" />
+              <Skeleton className="h-4 w-24 rounded-full" />
             </div>
           ))}
         </div>
@@ -343,7 +342,7 @@ export default function PlatformDashboard() {
 
       {/* ERP Main Content Grid: 2/3 Recent Activity + 1/3 Quick Actions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="rounded-2xl border-border bg-card shadow-xs lg:col-span-2">
+        <Card className="rounded-lg border-border bg-card shadow-xs lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle as="h2" className="text-lg font-semibold text-foreground">
               Recent Activity
@@ -397,7 +396,7 @@ export default function PlatformDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-border bg-card shadow-xs">
+        <Card className="rounded-lg border-border bg-card shadow-xs">
           <CardHeader className="pb-3">
             <CardTitle as="h2" className="text-lg font-semibold text-foreground">
               Quick Actions
@@ -405,10 +404,10 @@ export default function PlatformDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             <QuickActionTile
-              icon={canCreateTenant ? Plus : Building2}
-              title={canCreateTenant ? "Create Organization" : "View Organizations"}
-              description={canCreateTenant ? "Add a new tenant workspace" : "Browse active tenant workspaces"}
-              to={canCreateTenant ? "/admin/tenants?action=new" : "/admin/tenants"}
+              icon={Wallet}
+              title="Plans & Billing"
+              description="Review subscriptions and invoices"
+              to="/admin/billing"
               tint="bg-primary/10 text-primary-strong ring-1 ring-primary/15"
             />
             {canManageUsers && (
@@ -444,7 +443,7 @@ export default function PlatformDashboard() {
           title="Platform growth"
           headingLevel="h2"
           subtitle="Cumulative organizations and employees, last 12 months"
-          className="rounded-2xl lg:col-span-2"
+          className="rounded-lg lg:col-span-2"
           height={280}
           aria-label="Area chart showing cumulative organizations and employees over the last 12 months"
         >
@@ -484,7 +483,7 @@ export default function PlatformDashboard() {
           title="Plan mix"
           headingLevel="h2"
           subtitle={`${pieTotal} subscription${pieTotal === 1 ? "" : "s"} by plan`}
-          className="rounded-2xl"
+          className="rounded-lg"
           height={280}
           aria-label="Donut chart showing workspace subscriptions broken down by plan"
         >
@@ -517,15 +516,15 @@ export default function PlatformDashboard() {
 
       {/* Recent Organizations & Demo Requests */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="rounded-2xl border-border bg-card shadow-xs lg:col-span-2">
+        <Card className="rounded-lg border-border bg-card shadow-xs lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <div>
-              <CardTitle as="h2" className="text-lg font-semibold text-foreground">
+              <CardTitle as="h2" className="text-base font-semibold text-foreground">
                 Recent organizations
               </CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">Latest provisioned workspaces</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Latest provisioned workspaces</p>
             </div>
-            <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/admin/tenants")}>
+            <Button type="button" variant="link" size="sm" className="text-xs max-sm:min-h-11" onClick={() => navigate("/admin/tenants")}>
               View all
             </Button>
           </CardHeader>
@@ -543,15 +542,15 @@ export default function PlatformDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-border bg-card shadow-xs">
+        <Card className="rounded-lg border-border bg-card shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-            <CardTitle as="h2" className="text-lg font-semibold text-foreground">
+            <CardTitle as="h2" className="text-base font-semibold text-foreground">
               Demo requests
               {data ? (
                 <span className="ml-2 text-xs font-normal text-muted-foreground">{data.demoRequests.total} total</span>
               ) : null}
             </CardTitle>
-            <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/admin/monitoring")}>
+            <Button type="button" variant="link" size="sm" className="text-xs max-sm:min-h-11" onClick={() => navigate("/admin/monitoring")}>
               Manage
             </Button>
           </CardHeader>
@@ -581,7 +580,7 @@ export default function PlatformDashboard() {
       </div>
 
       {/* ERP Admin bottom glass status bar (real live counts only) */}
-      <Card className="glass rounded-2xl p-6 shadow-xs">
+      <Card className="glass rounded-lg p-6 shadow-xs">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-success-subtle p-3">

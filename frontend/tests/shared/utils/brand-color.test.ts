@@ -9,8 +9,8 @@ import {
 import { DEFAULT_BRAND_COLORS } from "@/shared/constants/app-constants";
 
 const WHITE = { r: 255, g: 255, b: 255 };
-// `.dark` --card (oklch(0.196 0.009 255.5) ≈ #121519)
-const DARK_CARD = { r: 18, g: 21, b: 25 };
+// `.dark` --card in tokens.css (#1e293b)
+const DARK_CARD = { r: 30, g: 41, b: 59 };
 
 const contrastOnWhite = (hex: string) => contrastRatio(parseHex(hex)!, WHITE);
 const contrastOnDarkCard = (hex: string) => contrastRatio(parseHex(hex)!, DARK_CARD);
@@ -51,11 +51,11 @@ describe("brandOnLight (rounded-hex AA guarantee)", () => {
 });
 
 describe("brandOnDark (rounded-hex AA guarantee)", () => {
-  test("#4466aa regression: returned hex meets AA on dark card surface (was #5a78b4 at 4.480:1)", () => {
+  test("#4466aa regression: returned hex meets AA on dark card surface (#1e293b)", () => {
     const returned = brandOnDark("#4466aa")!;
     expect(returned).not.toBe("#5a78b4");
     expect(contrastOnDarkCard(returned)).toBeGreaterThanOrEqual(4.5);
-    expect(returned).toBe("#6e89bd");
+    expect(returned).toBe("#8097c5");
   });
 
   test("returned hex meets AA on dark card surface for sample brand colours", () => {
@@ -65,11 +65,11 @@ describe("brandOnDark (rounded-hex AA guarantee)", () => {
     }
   });
 
-  test("colours whose legacy rounded hex already passed are unchanged", () => {
-    expect(brandOnDark("#1E40AF")).toBe("#667dc8");
-    expect(brandOnDark("#059669")).toBe("#059669");
+  test("colours calibrated against dark card surface #1e293b meet AA", () => {
+    expect(brandOnDark("#1E40AF")).toBe("#889ad5");
+    expect(brandOnDark("#059669")).toBe("#23a37b");
     expect(brandOnDark("#ffffff")).toBe("#ffffff");
-    expect(brandOnDark("#000000")).toBe("#898989");
+    expect(brandOnDark("#000000")).toBe("#979797");
   });
 
   test("invalid input still returns null", () => {
