@@ -32,9 +32,9 @@ export function FilterSelect({
   const labelId = label ? `filter-${uid}` : undefined;
   const triggerId = label ? `${labelId}-trigger` : undefined;
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-1", className)}>
       {label && (
-        <Label id={labelId} htmlFor={triggerId} className="text-xs text-muted-foreground">
+        <Label id={labelId} htmlFor={triggerId} className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">
           {label}
         </Label>
       )}

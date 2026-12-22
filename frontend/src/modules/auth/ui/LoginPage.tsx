@@ -26,6 +26,7 @@ import { brandOnLight } from "@/shared/utils/brand-color";
 import { WorkspaceNotFoundPage } from "@/components/shared/ErrorPages";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
+import { authErrorMessage, secondFactorErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import type { TenantSessionPayload } from "@/modules/auth/types";
 import { LoginBrandPanel } from "./LoginBrandPanel";
 
@@ -138,14 +139,20 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
         setMfaRequired(true);
-        setServerError(err.message);
+        // Fixed copy: a backend message naming the missing factor would leak
+        // account state to whoever typed the address.
+        setServerError("Enter the 6-digit code from your authenticator app.");
       } else if (err instanceof ApiClientError && err.code === "EMAIL_OTP_REQUIRED") {
         // Second step: the backend mailed a 6-digit code; ask for it instead
         // of showing a scary "couldn't sign in" alert.
         setEmailOtpRequired(true);
         setServerError(null);
       } else {
-        setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+        setServerError(
+          mfaRequired || emailOtpRequired
+            ? secondFactorErrorMessage(err)
+            : authErrorMessage(err, "login")
+        );
         // A rejected code should leave the caret in the code field for an
         // immediate retry instead of on the submit button.
         if (mfaRequired || emailOtpRequired) setFocusTick((n) => n + 1);

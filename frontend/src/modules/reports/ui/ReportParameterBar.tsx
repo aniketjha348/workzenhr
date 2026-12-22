@@ -104,7 +104,7 @@ export function ReportParameterBar({
   };
 
   return (
-    <Card>
+    <Card className="p-0">
       <CardContent className="space-y-4 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

@@ -47,7 +47,7 @@ export function SurveyCard({ survey, canManage }: { survey: SurveyDTO; canManage
 
   return (
     <>
-      <Card className="shadow-xs">
+      <Card className="p-0 shadow-xs">
         <CardContent className="space-y-3 p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">

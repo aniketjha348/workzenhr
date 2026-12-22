@@ -79,23 +79,23 @@ export default function AuditLogsPage() {
         description="Immutable record of every administrative action taken in the platform console."
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="space-y-1.5">
-          <Label htmlFor="audit-search" className="text-xs text-muted-foreground">Search</Label>
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs sm:flex-row sm:items-end">
+        <div className="space-y-1">
+          <Label htmlFor="audit-search" className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Search</Label>
           <Input id="audit-search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Summary or action"
-            className="h-9 w-full bg-card sm:w-72"
+            className="h-10 w-full bg-muted/40 sm:w-72"
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="audit-actor" className="text-xs text-muted-foreground">Actor</Label>
+        <div className="space-y-1">
+          <Label htmlFor="audit-actor" className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Actor</Label>
           <Input id="audit-actor"
             value={actorInput}
             onChange={(e) => setActorInput(e.target.value)}
             placeholder="Actor email"
-            className="h-9 w-full bg-card sm:w-72"
+            className="h-10 w-full bg-muted/40 sm:w-72"
           />
         </div>
       </div>

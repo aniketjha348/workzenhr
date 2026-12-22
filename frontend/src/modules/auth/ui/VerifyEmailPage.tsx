@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Link, navigate } from "@/components/layout/router.client";
 import { ApiClientError, api } from "@/shared/middleware/client-api.client";
+import { authErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 
@@ -84,7 +85,7 @@ export default function VerifyEmailPage({
       } else {
         setErrorMessage(
           error instanceof ApiClientError
-            ? error.message
+            ? authErrorMessage(error, "reset")
             : "We could not contact the verification service. Please try again.",
         );
         setState("error");
@@ -129,7 +130,7 @@ export default function VerifyEmailPage({
       setState("error");
       setErrorMessage(
         error instanceof ApiClientError
-          ? error.message
+          ? authErrorMessage(error, "reset")
           : "We could not contact the verification service. Please try again.",
       );
     } finally {
@@ -167,7 +168,7 @@ export default function VerifyEmailPage({
         <div className="flex justify-center">
           <Logo />
         </div>
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="space-y-4 p-6 sm:p-8">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
               {state === "verified" ? (

@@ -145,7 +145,7 @@ export function ExitsTab() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold">In progress ({active.length})</h2>

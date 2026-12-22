@@ -148,7 +148,7 @@ export function MyLeaveTab({ canRequest = false }: { canRequest?: boolean }) {
   const openRequests = (requests?.rows ?? []).filter((r) => r.status === "PENDING").length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!balancesLoading && !balancesIsError && balanceRows.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard

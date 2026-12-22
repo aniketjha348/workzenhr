@@ -23,7 +23,7 @@ export function EmptyWorkspaceCard({
         aria-labelledby="empty-workspace-title"
         className="overflow-hidden rounded-lg border border-border bg-card shadow-xs"
       >
-        <div className="p-6 pb-4">
+        <div className="p-5 pb-4">
           <p className="flex items-center gap-2 text-sm font-medium text-primary-strong">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             Getting started
@@ -37,7 +37,7 @@ export function EmptyWorkspaceCard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-border px-6 py-5">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-4">
           {canAddEmployees && (
             <Button type="button" onClick={() => navigate("/app/employees?action=new")}>
               <UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />

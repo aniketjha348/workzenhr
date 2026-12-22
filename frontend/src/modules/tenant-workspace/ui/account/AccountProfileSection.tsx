@@ -140,7 +140,7 @@ export function AccountProfileSection({
   return (
     <div className="grid gap-3 lg:max-w-4xl">
       {/* Compact identity header with profile photo upload/replace/remove */}
-      <Card>
+      <Card className="p-0">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="relative shrink-0 self-start">
             <UserAvatar

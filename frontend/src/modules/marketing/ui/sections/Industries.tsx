@@ -75,12 +75,12 @@ export function Industries() {
 
         <Reveal className="mt-10">
           <Tabs defaultValue="technology" className="w-full">
-            <TabsList className="mx-auto h-auto w-full max-w-2xl flex-wrap justify-center gap-1 rounded-full p-1">
+            <TabsList className="mx-auto w-fit max-w-full flex-wrap justify-center gap-1 overflow-visible rounded-lg border-0 border-b-0 bg-muted p-1 max-sm:pr-1 max-sm:[mask-image:none]">
               {INDUSTRIES.map((industry) => (
                 <TabsTrigger
                   key={industry.key}
                   value={industry.key}
-                  className="flex-none rounded-full px-4 py-2"
+                  className="h-8 flex-none rounded-full border-0 border-b-0 px-4 py-2 text-sm data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
                 >
                   {industry.label}
                 </TabsTrigger>

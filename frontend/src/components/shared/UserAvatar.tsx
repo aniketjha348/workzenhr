@@ -44,7 +44,7 @@ export const UserAvatar = memo(function UserAvatar({
   }
 
   return (
-    <div aria-hidden="true" className={cn("flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", palette, className)}>
+    <div aria-hidden="true" className={cn("flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full text-2xs font-semibold", palette, className)}>
       {initials(label)}
     </div>
   );

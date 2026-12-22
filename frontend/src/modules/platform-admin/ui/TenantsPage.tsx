@@ -176,9 +176,9 @@ export default function TenantsPage() {
         }
       />
 
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-xs sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1">
-          <Label htmlFor="org-search" className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Search</Label>
+          <Label htmlFor="org-search" className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Search</Label>
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
@@ -192,13 +192,13 @@ export default function TenantsPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="h-8 w-full bg-muted/40 pl-8"
+              className="h-10 w-full bg-muted/40 pl-8"
             />
           </div>
         </div>
         <FilterSelect label="Status" value={status} onChange={(v) => applyFilter({ status: v === "ALL" ? undefined : v, page: undefined })} options={STATUS_OPTIONS} />
         <FilterSelect label="Plan" value={planKey} onChange={(v) => applyFilter({ planKey: v === "ALL" ? undefined : v, page: undefined })} options={planOptions} placeholder="All plans" />
-        <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
+        <div className="inline-flex h-10 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
             data-compact=""
@@ -242,7 +242,7 @@ export default function TenantsPage() {
         <InlineErrorMessage message={(error as Error).message} error={error} onRetry={handleRetry} />
       ) : viewMode === "card" ? (
         isLoading ? (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-lg" />)}
           </div>
         ) : (data?.rows ?? EMPTY_TENANTS).length === 0 ? (
@@ -253,7 +253,7 @@ export default function TenantsPage() {
           />
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {(data?.rows ?? EMPTY_TENANTS).map((t) => (
                 <div
                   key={t.id}

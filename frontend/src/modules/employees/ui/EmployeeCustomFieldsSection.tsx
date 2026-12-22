@@ -152,7 +152,7 @@ export function EmployeeCustomFieldsSection({
         )}
       </div>
 
-      <Card className="shadow-xs">
+      <Card className="p-0 shadow-xs">
         <CardContent className="p-5">
           {query.isPending ? (
             <div className="space-y-3 py-4" aria-busy="true">

@@ -71,7 +71,7 @@ export function ReportGrid({ children }: { children: React.ReactNode }) {
 
 export function BarsSkeleton() {
   return (
-    <Card>
+    <Card className="p-0">
       <CardContent className="space-y-3 p-5">
         <Skeleton className="h-4 w-36" />
         {Array.from({ length: 5 }).map((_, i) => (

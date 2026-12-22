@@ -337,7 +337,7 @@ export function FileUpload({
                 aria-label={`Remove ${file.name}`}
                 disabled={disabled}
                 onClick={() => removeAt(index)}
-                className="relative grid size-6 shrink-0 place-items-center rounded-md outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-2"
+                className="relative grid size-6 shrink-0 place-items-center rounded-md outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-3"
               >
                 <XIcon className="size-4" aria-hidden="true" />
               </button>

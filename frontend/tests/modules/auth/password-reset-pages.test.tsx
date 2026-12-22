@@ -53,7 +53,8 @@ describe("ForgotPasswordPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
 
-    expect(await screen.findByText("Too many reset requests. Try again later.")).not.toBeNull();
+    expect(await screen.findByText("Too many attempts. Wait a few minutes and try again.")).not.toBeNull();
+    expect(screen.queryByText("Too many reset requests. Try again later.")).toBeNull();
     expect(screen.queryByText(/If an account exists for/i)).toBeNull();
   });
 });
@@ -125,6 +126,28 @@ describe("ResetPasswordPage", () => {
 
     expect(await screen.findByText(/Request a new link to continue/i)).not.toBeNull();
     expect(screen.queryByLabelText("New password")).toBeNull();
+  });
+
+  test("a rejected password rule shows fixed copy instead of backend wording", async () => {
+    mockPost(async () => {
+      throw new ApiClientError(
+        422,
+        "VALIDATION_FAILED",
+        "New password must differ from the current password.",
+      );
+    });
+    render(<ResetPasswordPage surface="tenant" token="raw-token" />);
+
+    fireEvent.change(screen.getByLabelText("New password"), {
+      target: { value: "newPass123" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), {
+      target: { value: "newPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+
+    expect(await screen.findByText(/Choose a password you haven't used before/)).not.toBeNull();
+    expect(screen.queryByText("New password must differ from the current password.")).toBeNull();
   });
 });
 

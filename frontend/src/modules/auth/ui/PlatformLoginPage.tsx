@@ -14,6 +14,7 @@ import { Link, navigate } from "@/components/layout/router.client";
 import { resolveMarketingUrl } from "@/shared/tenant/host-topology";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
+import { authErrorMessage, secondFactorErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import { APP_NAME } from "@/config/app";
 import type { PlatformSessionPayload } from "@/modules/auth/types";
 
@@ -70,9 +71,11 @@ export default function PlatformLoginPage() {
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
         setMfaRequired(true);
-        setServerError(err.message);
+        // Fixed copy (see auth-error-copy): never echo backend text on an
+        // identity boundary, where it can confirm account state.
+        setServerError("Enter the 6-digit code from your authenticator app.");
       } else {
-        setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+        setServerError(mfaRequired ? secondFactorErrorMessage(err) : authErrorMessage(err, "login"));
         if (mfaRequired) setFocusTick((n) => n + 1);
       }
     } finally {

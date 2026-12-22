@@ -96,7 +96,7 @@ export default function PayrollSoftwareIndiaPage() {
         />
         <div className="pb-4 pt-12 sm:pt-16">
           <h1 className="max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
-            Payroll software in India, compliant by design
+            Payroll software in India, built on versioned rule packs
           </h1>
           <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
             WorkZen HR computes Indian payroll — PF, ESI, professional tax, TDS, gratuity and bonus — from

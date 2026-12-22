@@ -18,6 +18,7 @@ import { SLUG_REGEX } from "@/shared/constants/app-constants";
 import { api, ApiClientError } from "@/shared/middleware/client-api.client";
 import { navigate, Link, type RouteInfo } from "@/components/layout/router.client";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
+import { authErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import type { TenantSessionPayload } from "@/modules/auth/types";
 import { AccountStep } from "./signup/AccountStep";
 import { StepIndicator } from "./signup/StepIndicator";
@@ -156,18 +157,25 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
       navigate("/app");
     } catch (err) {
       if (err instanceof ApiClientError) {
-        if (err.status === 409 && err.code === "SLUG_TAKEN") {
-          setSlugCheck({ state: "unavailable", message: err.message });
-          setStepError(err.message);
+        if (err.status === 409 && (err.code === "SLUG_TAKEN" || err.code === "CONFLICT")) {
+          // Slug availability is public (the live probe asks the same question),
+          // so naming the address is safe; the copy is ours, not the backend's.
+          const message = `"${slug}" is already in use.`;
+          setSlugCheck({ state: "unavailable", message });
+          setStepError(message);
           setStep(0);
         } else if (err.status === 422) {
+          // Field-level validation messages are safe to show: they describe
+          // the submitted values, not whether an account already exists.
           const issues = (err.details as { issues?: ValidationIssue[] } | undefined)?.issues;
-          setStepError(issues?.length ? issues.map((i) => i.message).join(" ") : err.message);
+          setStepError(issues?.length ? issues.map((i) => i.message).join(" ") : authErrorMessage(err, "signup"));
           if (issues?.some((i) => i.path === "slug" || i.path === "orgName")) setStep(0);
         } else {
-          // 429 rate limited, or anything unexpected.
-          setStepError(err.message);
-          toast.error(err.message);
+          // 409 (other than slug) and 429: neutral copy only. Echoing the
+          // backend message here would confirm a registered email address.
+          const message = authErrorMessage(err, "signup");
+          setStepError(message);
+          toast.error(message);
         }
       } else {
         setStepError("Something went wrong while provisioning your workspace. Please try again.");
@@ -199,7 +207,7 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
 
         <StepIndicator active={activeStep} />
 
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-5 sm:p-8">
             <Form {...form}>
               {step === 0 && (

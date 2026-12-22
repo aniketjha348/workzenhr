@@ -49,11 +49,12 @@ export default function LeavePage() {
   return (
     <>
       <PageHeader
+        icon={CalendarDays}
         title="Leave"
         description={canApprove ? "Your balance and requests, the approval queue and the team calendar." : "Your leave balance, requests and approvals."}
       />
       <Tabs value={tab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList aria-label="Leave views" className="h-auto flex-wrap">
+        <TabsList aria-label="Leave views">
           <TabsTrigger value="my">My leave</TabsTrigger>
           {canApprove && <TabsTrigger value="approvals">Approvals</TabsTrigger>}
           {readAll && <TabsTrigger value="calendar">Team calendar</TabsTrigger>}

@@ -48,6 +48,7 @@ export default function LettersPage() {
   return (
     <>
       <PageHeader
+        icon={Mail}
         title="Letters"
         description={
           canRequest
@@ -56,7 +57,7 @@ export default function LettersPage() {
         }
       />
       <Tabs value={tab} onValueChange={(v) => setTabParam(v)}>
-        <TabsList aria-label="Letters views" className="h-auto flex-wrap">
+        <TabsList aria-label="Letters views">
           {canRequest && <TabsTrigger value="mine">My requests</TabsTrigger>}
           {canManage && <TabsTrigger value="all">All requests</TabsTrigger>}
           {canManage && <TabsTrigger value="templates">Templates</TabsTrigger>}

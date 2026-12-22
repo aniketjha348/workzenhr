@@ -15,13 +15,19 @@ import {
   Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug, Inbox, ClipboardList,
   MessageSquare, Palette, IdCard,
 } from "lucide-react";
+import { hasPerm } from "@/shared/permissions/permissions";
 
 export interface NavItem {
   label: string;
   to: string;
   icon?: typeof Users;
+  /** Visible only when the user holds this permission. */
   perm?: string;
+  /** Visible when the user holds at least one of these permissions. */
+  anyPerm?: string[];
   feature?: string;
+  /** Developer/design surface; hidden from production navigation. */
+  devOnly?: boolean;
   /** Optional nested sub-items rendered inside an expandable accordion tree. */
   children?: NavItem[];
 }
@@ -41,7 +47,7 @@ export const NAV: NavGroup[] = [
         to: "/app/ess",
         icon: UserRound,
         children: [
-          { label: "Self Service", to: "/app/ess" },
+          { label: "Self Service", to: "/app/ess", perm: "ess:access" },
           { label: "My Profile & Photo", to: "/app/account" },
           { label: "My Attendance", to: "/app/attendance?tab=me", feature: "attendance" },
           { label: "My Leave", to: "/app/leave?tab=my", feature: "leave" },
@@ -60,7 +66,7 @@ export const NAV: NavGroup[] = [
       { label: "Onboarding & Exit", to: "/app/lifecycle", icon: ClipboardCheck, perm: "lifecycle:manage" },
       { label: "Organization", to: "/app/organization", icon: Network, perm: "org:read" },
       { label: "Team feed", to: "/app/feed", icon: MessageSquare, perm: "announcements:read" },
-      { label: "Announcements", to: "/app/announcements", icon: Megaphone },
+      { label: "Announcements", to: "/app/announcements", icon: Megaphone, perm: "announcements:read" },
       { label: "Polls", to: "/app/polls", icon: Vote, perm: "polls:vote" },
       { label: "Surveys", to: "/app/surveys", icon: ClipboardList, perm: "surveys:respond" },
     ],
@@ -77,12 +83,12 @@ export const NAV: NavGroup[] = [
           { label: "Today", to: "/app/attendance?tab=today", perm: "attendance:read_all" },
           { label: "Records", to: "/app/attendance?tab=records" },
           { label: "My Attendance", to: "/app/attendance?tab=me" },
-          { label: "Work from Home", to: "/app/attendance?tab=wfh" },
+          { label: "Work from Home", to: "/app/attendance?tab=wfh", anyPerm: ["attendance:request_wfh", "attendance:approve_wfh"] },
           { label: "Corrections", to: "/app/attendance?tab=corrections" },
           { label: "Shift Swaps", to: "/app/attendance?tab=shift-swaps" },
-          { label: "Shifts", to: "/app/attendance?tab=shifts", perm: "shifts:manage" },
-          { label: "Holidays", to: "/app/attendance?tab=holidays", perm: "holidays:manage" },
-          { label: "Biometric", to: "/app/attendance?tab=biometric", perm: "biometric:manage" },
+          { label: "Shifts", to: "/app/attendance?tab=shifts", perm: "attendance:manage_shifts" },
+          { label: "Holidays", to: "/app/attendance?tab=holidays", perm: "attendance:manage_holidays" },
+          { label: "Biometric", to: "/app/attendance?tab=biometric", perm: "attendance:manage_devices" },
         ],
       },
       {
@@ -134,16 +140,32 @@ export const NAV: NavGroup[] = [
         icon: Wallet,
         feature: "payroll",
         children: [
-          { label: "Payroll Runs", to: "/app/payroll?tab=runs" },
+          { label: "Payroll Runs", to: "/app/payroll?tab=runs", perm: "payroll:read_all" },
           { label: "My Payslips", to: "/app/payroll?tab=mine" },
-          { label: "Salary Structures", to: "/app/payroll?tab=structures" },
-          { label: "TDS & Tax", to: "/app/payroll?tab=tds" },
-          { label: "Loans & Advances", to: "/app/payroll?tab=loans" },
-          { label: "Contractors", to: "/app/payroll?tab=contractors" },
+          { label: "Salary Structures", to: "/app/payroll?tab=structures", perm: "payroll:read_all" },
+          { label: "TDS & Tax", to: "/app/payroll?tab=tds", perm: "payroll:read_all" },
+          { label: "Loans & Advances", to: "/app/payroll?tab=loans", perm: "payroll:read_all" },
+          { label: "Contractors", to: "/app/payroll?tab=contractors", perm: "payroll:read_all" },
         ],
       },
-      { label: "Expenses", to: "/app/expenses", icon: Receipt },
-      { label: "Approvals", to: "/app/approvals", icon: ListChecks },
+      {
+        label: "Expenses",
+        to: "/app/expenses",
+        icon: Receipt,
+        anyPerm: ["expenses:request", "expenses:approve", "expenses:read_all"],
+      },
+      {
+        label: "Approvals",
+        to: "/app/approvals",
+        icon: ListChecks,
+        anyPerm: [
+          "approvals:manage",
+          "leave:approve",
+          "expenses:approve",
+          "attendance:approve_corrections",
+          "payroll:approve",
+        ],
+      },
       {
         label: "Reports",
         to: "/app/reports",
@@ -163,26 +185,81 @@ export const NAV: NavGroup[] = [
     group: "Workplace",
     items: [
       { label: "Documents", to: "/app/documents", icon: FolderLock, feature: "documents" },
-      { label: "Letters", to: "/app/letters", icon: FileText },
+      { label: "Letters", to: "/app/letters", icon: FileText, anyPerm: ["letters:request", "letters:manage"] },
       { label: "Assets", to: "/app/assets", icon: Laptop, perm: "assets:read" },
-      { label: "Helpdesk", to: "/app/helpdesk", icon: LifeBuoy, perm: "helpdesk:request" },
+      { label: "Helpdesk", to: "/app/helpdesk", icon: LifeBuoy, anyPerm: ["helpdesk:request", "helpdesk:manage"] },
     ],
   },
   {
     group: "Admin",
     items: [
-      { label: "Integrations", to: "/app/integrations", icon: Plug },
+      {
+        label: "Integrations",
+        to: "/app/integrations",
+        icon: Plug,
+        anyPerm: ["attendance:manage_devices", "notifications:manage_webhooks"],
+      },
       {
         label: "Settings",
         to: "/app/settings",
         icon: Settings,
+        anyPerm: ["settings:manage", "roles:manage", "audit:read"],
         children: [
-          { label: "Organization", to: "/app/settings?tab=organization" },
-          { label: "Roles & Permissions", to: "/app/settings?tab=roles" },
-          { label: "Audit Log", to: "/app/settings?tab=audit" },
+          { label: "Organization", to: "/app/settings?tab=organization", perm: "settings:manage" },
+          { label: "Roles & Permissions", to: "/app/settings?tab=roles", perm: "roles:manage" },
+          { label: "Audit Log", to: "/app/settings?tab=audit", perm: "audit:read" },
         ],
       },
-      { label: "UI Kit", to: "/app/ui-kit", icon: Palette },
+      { label: "UI Kit", to: "/app/ui-kit", icon: Palette, devOnly: true },
     ],
   },
 ];
+
+export interface NavFilterContext {
+  permissions: readonly string[];
+  features?: Record<string, boolean>;
+  planModules?: readonly string[];
+  /** Show developer-only destinations (UI Kit). Defaults to non-production. */
+  devTools?: boolean;
+}
+
+/** Visibility rule for one navigation item: perm/anyPerm + feature + plan. */
+export function isNavItemVisible(item: NavItem, context: NavFilterContext): boolean {
+  const permissions = [...context.permissions];
+  const devTools =
+    context.devTools ?? (typeof process !== "undefined" && process.env.NODE_ENV !== "production");
+  if (item.devOnly && !devTools) return false;
+  if (item.perm && !hasPerm(permissions, item.perm)) return false;
+  if (item.anyPerm && !item.anyPerm.some((perm) => hasPerm(permissions, perm))) return false;
+  if (item.feature) {
+    const features = context.features ?? {};
+    const planModules = context.planModules ?? [];
+    if (features[item.feature] === false) return false;
+    if (!planModules.includes(item.feature)) return false;
+  }
+  return true;
+}
+
+/**
+ * Filter the sidebar/command-palette tree with the same rules everywhere.
+ * A parent with `children` is hidden when every child is filtered out, so a
+ * dead expandable section never renders.
+ */
+export function visibleNavGroups(groups: NavGroup[], context: NavFilterContext): NavGroup[] {
+  return groups
+    .map((group) => {
+      const items: NavItem[] = [];
+      for (const item of group.items) {
+        if (!isNavItemVisible(item, context)) continue;
+        if (item.children && item.children.length > 0) {
+          const children = item.children.filter((child) => isNavItemVisible(child, context));
+          if (children.length === 0) continue;
+          items.push({ ...item, children });
+        } else {
+          items.push(item);
+        }
+      }
+      return { ...group, items };
+    })
+    .filter((group) => group.items.length > 0);
+}

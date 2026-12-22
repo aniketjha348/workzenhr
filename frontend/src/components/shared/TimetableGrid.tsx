@@ -185,7 +185,7 @@ export function TimetableGrid({
                               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                             </div>
                             {!isLocked && (
-                              <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                              <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100">
                                 {onSlotShift && (
                                   <Button
                                     variant="ghost"
@@ -234,7 +234,7 @@ export function TimetableGrid({
                           )}
                         </div>
                       ) : (
-                        <div className="flex h-full items-center justify-center opacity-0 transition-all group-hover:opacity-100">
+                        <div className="flex h-full items-center justify-center opacity-0 transition-all group-hover:opacity-100 max-lg:opacity-100">
                           <div className="rounded-full bg-primary/10 p-2">
                             <Plus className="h-5 w-5 text-primary-strong" aria-hidden="true" />
                           </div>

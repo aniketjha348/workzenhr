@@ -342,7 +342,7 @@ export function BiometricTab() {
   }, [dashboard, devices, connectors]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           Physical terminals feed this workspace through a LAN connector. Punch logs only — no biometric templates are stored.

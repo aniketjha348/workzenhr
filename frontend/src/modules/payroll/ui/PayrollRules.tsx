@@ -126,7 +126,7 @@ export function RulesTab() {
       ) : isError ? (
         <InlineErrorMessage message="Couldn't load payroll rules." error={error} onRetry={handleRetry} />
       ) : !current ? (
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-6 text-sm text-muted-foreground">
             No payroll rule published yet. {canProcess ? "Publish version 1 to enable payroll runs." : "Ask payroll processing to publish a rule version."}
           </CardContent>

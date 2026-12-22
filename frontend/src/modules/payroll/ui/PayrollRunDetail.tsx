@@ -255,9 +255,9 @@ export function RunDetail({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors duration-(--motion-duration-fast) hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
+        <button type="button" onClick={onBack} className="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors duration-(--motion-duration-fast) hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 max-sm:min-h-11">
           <ChevronLeft className="h-4 w-4" /> All runs
         </button>
         {run && (
@@ -297,7 +297,7 @@ export function RunDetail({
         <>
           <PayrollRunSummary run={run} stepIndex={stepIndex} payGroupName={payGroupName} />
 
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2">
             <RunValidationPanel
               runId={run.id}
               runStatus={run.status}

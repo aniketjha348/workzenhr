@@ -64,7 +64,7 @@ function IntegrationCard({
   children?: ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="p-0">
       <CardContent className="flex h-full flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -164,13 +164,13 @@ export default function IntegrationsPage() {
         description="What connects to your workspace today, what is coming, and what the platform manages for you."
       />
 
-      <div className="space-y-8">
+      <div className="space-y-4">
         <section className="space-y-3">
           <SectionHeading
             title="Available now"
             description="Shipped connections with a real setup surface."
           />
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <BiometricCard canManage={canManageDevices} />
             <IntegrationCard
               icon={Webhook}
@@ -210,7 +210,7 @@ export default function IntegrationsPage() {
             title="Coming soon"
             description="On the roadmap - nothing to connect yet, so no buttons pretend otherwise."
           />
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {[
               { icon: Calendar, name: "Google Workspace", note: "Calendar sync" },
               { icon: MessageSquare, name: "Slack", note: "Notifications" },
@@ -234,7 +234,7 @@ export default function IntegrationsPage() {
             title="Managed for you"
             description="Platform-level services - nothing to connect inside a workspace."
           />
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <IntegrationCard
               icon={Mail}
               name="Email delivery"

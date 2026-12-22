@@ -18,7 +18,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+import { api } from "@/shared/middleware/client-api.client";
+import { publicErrorMessage } from "@/shared/utils/public-error-copy";
 import type { CareersJob } from "../careers-types";
 
 interface ApplyApiResult {
@@ -111,9 +112,7 @@ export function ApplyDialog({
       setReference(typeof res.applicationId === "string" ? res.applicationId : null);
     } catch (err) {
       toast.error(
-        err instanceof ApiClientError
-          ? err.message
-          : "Something went wrong. Please try again in a moment."
+        publicErrorMessage(err, "We couldn't send your application. Please try again in a moment.")
       );
     } finally {
       setSubmitting(false);

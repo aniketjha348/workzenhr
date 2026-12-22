@@ -37,7 +37,7 @@ interface PerformanceOverview {
 function CycleCard({ cycle: c }: { cycle: PerformanceOverview["cycles"][number] }) {
   const pct = c.total ? Math.round((c.submitted / c.total) * 100) : 0;
   return (
-    <Card className="shadow-xs">
+    <Card className="p-0 shadow-xs">
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">{c.cycleName}</h3>
@@ -60,7 +60,7 @@ function CycleCard({ cycle: c }: { cycle: PerformanceOverview["cycles"][number] 
 
 function CycleEngineCard({ cycle, onOpen }: { cycle: ReviewCycleDTO; onOpen: () => void }) {
   return (
-    <Card className="shadow-xs">
+    <Card className="p-0 shadow-xs">
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -128,7 +128,7 @@ export function CyclesTab() {
   const cycles = cyclesQ.data ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Active cycles" value={data.cycles.length} icon={ClipboardCheck} iconClassName="text-primary-strong" />
         <StatCard label="Reviews total" value={totalReviews} icon={Users2} iconClassName="text-primary-strong" />
@@ -205,7 +205,7 @@ export function CyclesTab() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <Target className="h-4 w-4 text-primary-strong" />
@@ -228,7 +228,7 @@ export function CyclesTab() {
             )}
           </CardContent>
         </Card>
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <Award className="h-4 w-4 text-primary-strong" />

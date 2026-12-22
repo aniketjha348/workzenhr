@@ -44,7 +44,7 @@ export function RevealValue({
         aria-label={toggleLabel}
         aria-pressed={revealed}
         title={toggleLabel}
-        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="relative rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:after:absolute max-sm:after:-inset-3"
       >
         {revealed ? (
           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />

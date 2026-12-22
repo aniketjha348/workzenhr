@@ -241,7 +241,7 @@ export function SavedReports({ focusId }: { focusId?: string }) {
         return (
           <Card
             key={row.id}
-            className={focused ? "border-primary/60 ring-1 ring-primary/30" : undefined}
+            className={focused ? "border-primary/60 p-0 ring-1 ring-primary/30" : "p-0"}
           >
             <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
               <div className="min-w-0 space-y-1">

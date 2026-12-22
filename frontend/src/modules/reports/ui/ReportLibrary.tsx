@@ -44,7 +44,7 @@ function ReportCard({
 }) {
   const Icon = CATEGORY_ICONS[definition.category] ?? Wrench;
   return (
-    <Card className="h-full transition-colors hover:border-primary/40">
+    <Card className="h-full p-0 transition-colors hover:border-primary/40">
       <CardContent className="flex h-full flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
@@ -93,8 +93,8 @@ export function ReportLibrary({
 }) {
   const hidden = new Set(hiddenKeys ?? []);
   return (
-    <div className="space-y-6">
-      <Card className="border-primary/30">
+    <div className="space-y-4">
+      <Card className="border-primary/30 p-0">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
@@ -122,7 +122,7 @@ export function ReportLibrary({
             >
               {category.label}
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {reports.map((definition) => (
                 <ReportCard key={definition.key} definition={definition} onOpen={onOpenReport} />
               ))}

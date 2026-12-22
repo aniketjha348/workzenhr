@@ -190,22 +190,22 @@ export function DatePicker(props: DatePickerProps) {
     months: "flex flex-col sm:flex-row gap-4",
     month: "space-y-3",
     month_caption:
-      "flex h-8 items-center justify-center text-sm font-medium",
+      "flex h-8 items-center justify-center text-sm font-medium max-sm:h-10",
     caption_label: "text-sm font-medium",
     nav: "pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between",
     button_previous:
-      "pointer-events-auto inline-flex size-8 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+      "pointer-events-auto inline-flex size-8 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:size-10",
     button_next:
-      "pointer-events-auto inline-flex size-8 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+      "pointer-events-auto inline-flex size-8 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:size-10",
     chevron: "size-4",
     weekdays: "flex",
-    weekday: "w-9 text-center text-xs font-normal text-muted-foreground",
+    weekday: "w-9 text-center text-xs font-normal text-muted-foreground max-sm:w-10",
     month_grid: "w-full border-collapse space-y-1",
     weeks: "",
     week: "flex w-full mt-1",
     day: "relative p-0 text-center text-sm",
     day_button:
-      "inline-flex size-9 items-center justify-center whitespace-nowrap rounded-md font-normal outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+      "inline-flex size-9 items-center justify-center whitespace-nowrap rounded-md font-normal outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:size-10",
     selected:
       "bg-primary text-primary-foreground rounded-md hover:bg-primary hover:text-primary-foreground",
     today: "font-semibold text-primary-strong",

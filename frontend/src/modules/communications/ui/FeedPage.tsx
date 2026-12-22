@@ -135,7 +135,7 @@ function FeedModule() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {greetings.map((greeting) => (
-                  <Card key={`${greeting.type}-${greeting.employeeId}-${greeting.date}`} className="shadow-xs">
+                  <Card key={`${greeting.type}-${greeting.employeeId}-${greeting.date}`} className="p-0 shadow-xs">
                     <CardContent className="flex items-start gap-3 p-4">
                       <span className="mt-0.5 text-primary-strong" aria-hidden="true">
                         {greeting.type === "BIRTHDAY" ? (
@@ -196,7 +196,7 @@ function FeedModule() {
               </div>
               <div className="space-y-3">
                 {(feed?.pinnedAnnouncements ?? []).map((announcement) => (
-                  <Card key={announcement.id} className="border-primary/40 bg-primary/5 shadow-xs">
+                  <Card key={announcement.id} className="border-primary/40 bg-primary/5 p-0 shadow-xs">
                     <CardContent className="space-y-1.5 p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary-strong">
@@ -217,7 +217,7 @@ function FeedModule() {
             </section>
           )}
 
-          <Card className="shadow-xs">
+          <Card className="p-0 shadow-xs">
             <CardContent className="space-y-2 p-4">
               <Label htmlFor="feed-post-body">Share something with your team</Label>
               <Textarea
@@ -259,7 +259,7 @@ function FeedModule() {
                 );
                 const canDelete = canWrite || post.authorEmail === session?.user.email;
                 return (
-                  <Card key={post.id} className="shadow-xs">
+                  <Card key={post.id} className="p-0 shadow-xs">
                     <CardContent className="space-y-2.5 p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">

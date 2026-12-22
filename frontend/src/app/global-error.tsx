@@ -35,7 +35,8 @@ export default function GlobalError({
             <p style={{ margin: 0, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "#64748b" }}>500</p>
             <h1 style={{ margin: "8px 0", fontSize: 24 }}>Something went wrong</h1>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#475569" }}>
-              An unexpected error occurred while loading the application. Your data is safe.
+              An unexpected error occurred while loading the application. Try again, or reload the
+              page. If the problem continues, contact support with the reference below.
             </p>
             {error.digest && (
               <p style={{ marginTop: 8, fontSize: 12, color: "#94a3b8" }}>Reference: {error.digest}</p>

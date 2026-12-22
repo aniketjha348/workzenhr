@@ -12,7 +12,7 @@ export function DefaultRolesSection({ defaults }: { defaults: RolesPayload["defa
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold">Default roles</h2>
-      <Card className="shadow-xs">
+      <Card className="p-0 shadow-xs">
         <CardContent className="p-2 sm:p-4">
           <Accordion type="multiple" className="w-full">
             {defaults.map((r) => (

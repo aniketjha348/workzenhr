@@ -25,10 +25,10 @@ export function WhosOutCard({
   const more = Math.max(0, whosOutTotal - whosOut.length);
   return (
     <FadeIn className="h-full">
-      <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
+      <Card className="h-full gap-0 rounded-lg p-5 shadow-xs">
         <CardHeader className="flex flex-row items-start justify-between space-y-0 px-0 pb-4">
           <div>
-            <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
+            <CardTitle as="h3" className="flex items-center gap-2 text-base font-semibold">
               <CalendarOff className="h-5 w-5 shrink-0 text-info" aria-hidden="true" />
               Who&apos;s out today
             </CardTitle>

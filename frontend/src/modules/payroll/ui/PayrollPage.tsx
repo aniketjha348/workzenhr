@@ -249,12 +249,9 @@ export default function PayrollPage() {
           if (!(group.tabs as readonly string[]).includes(tab)) setTabParam(group.tabs[0]);
         }}
       >
-        <TabsList
-          aria-label="Payroll areas"
-          className="grid h-auto w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto sm:flex-nowrap"
-        >
+        <TabsList aria-label="Payroll areas">
           {PAYROLL_GROUPS.map((group) => (
-            <TabsTrigger key={group.id} value={group.id} className="w-full sm:w-auto">
+            <TabsTrigger key={group.id} value={group.id}>
               {group.label}
             </TabsTrigger>
           ))}
@@ -262,12 +259,9 @@ export default function PayrollPage() {
         {PAYROLL_GROUPS.map((group) => (
           <TabsContent key={group.id} value={group.id} className="mt-4">
             <Tabs value={tab} onValueChange={(value) => setTabParam(value)}>
-              <TabsList
-                aria-label={`${group.label} payroll tabs`}
-                className="h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto"
-              >
+              <TabsList aria-label={`${group.label} payroll tabs`}>
                 {group.tabs.map((groupTab) => (
-                  <TabsTrigger key={groupTab} value={groupTab} className="shrink-0">
+                  <TabsTrigger key={groupTab} value={groupTab}>
                     {PAYROLL_TAB_LABELS[groupTab]}
                   </TabsTrigger>
                 ))}

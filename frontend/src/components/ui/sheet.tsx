@@ -75,7 +75,7 @@ function SheetContent({
         <SheetPrimitive.Close
           data-slot="sheet-close"
           data-compact=""
-          className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-secondary absolute top-3.5 right-3.5 inline-flex size-8 items-center justify-center rounded-md opacity-70 transition-opacity hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none"
+          className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-secondary absolute top-3.5 right-3.5 inline-flex size-8 items-center justify-center max-sm:size-11 rounded-md opacity-70 transition-opacity hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none"
         >
           <XIcon className="size-4" aria-hidden="true" />
           <span className="sr-only">Close</span>

@@ -37,7 +37,7 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
     <FadeIn>
       <section
         aria-labelledby="setup-checklist-title"
-        className="rounded-lg border border-border bg-card p-6 shadow-xs"
+        className="rounded-lg border border-border bg-card p-5 shadow-xs"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

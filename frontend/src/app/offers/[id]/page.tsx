@@ -11,6 +11,8 @@
 
 import { use, useEffect, useState, type FormEvent } from "react";
 import { readPublicToken, scrubPublicToken } from "@/shared/utils/public-token";
+import { publicFetch } from "@/shared/utils/public-fetch";
+import { publicErrorMessage } from "@/shared/utils/public-error-copy";
 
 interface PublicOfferView {
   candidateName: string | null;
@@ -23,22 +25,6 @@ interface PublicOfferView {
   joiningDate: string | null;
   expiresAt: string | null;
   status: string | null;
-}
-
-interface ApiEnvelope<T> {
-  success?: boolean;
-  data?: T;
-  error?: string | null;
-  errorCode?: string | null;
-}
-
-async function publicFetch<T>(path: string, init: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
-  const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
-  if (!res.ok || !json || json.success === false) {
-    throw new Error(json?.error ?? `Request failed (${res.status}). Please try again in a moment.`);
-  }
-  return json.data as T;
 }
 
 export default function PublicOfferPage({ params }: { params: Promise<{ id: string }> }) {
@@ -77,7 +63,12 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
       if (view.status && view.status !== "SENT") setDone(view.status);
     } catch (err) {
       setOffer(null);
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.");
+      setError(
+        publicErrorMessage(
+          err,
+          "We couldn't open this offer link. Check that it is complete, or ask your hiring team for a new link.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -101,7 +92,9 @@ export default function PublicOfferPage({ params }: { params: Promise<{ id: stri
       setOffer(view);
       setDone(view.status ?? (action === "ACCEPT" ? "ACCEPTED" : "DECLINED"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.");
+      setError(
+        publicErrorMessage(err, "We couldn't record your response. Please try again in a moment."),
+      );
     } finally {
       setResponding(null);
     }

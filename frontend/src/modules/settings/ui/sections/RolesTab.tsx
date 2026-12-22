@@ -57,7 +57,7 @@ export function RolesTab() {
   if (!data) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <MembersSection members={data.members} onChangeRole={setMemberDialog} />
 
       <CustomRolesSection

@@ -172,6 +172,7 @@ export default function TenantDetailPage({ tenantId }: { tenantId: string }) {
   return (
     <>
       <PageHeader
+        icon={Building2}
         title={tenant?.name ?? "Organization"}
         description={tenant ? `${tenantAddress(tenant.slug, baseDomain)} · Owner ${tenant.ownerName} (${tenant.ownerEmail})` : undefined}
         backTo="/admin/tenants"

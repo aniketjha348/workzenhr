@@ -15,10 +15,10 @@ const BENEFITS: { icon: LucideIcon; title: string; lines: string[] }[] = [
   },
   {
     icon: Scale,
-    title: "Compliance-ready payroll",
+    title: "Traceable payroll rules",
     lines: [
       "PF, ESI, professional tax and TDS are modeled as configurable, versioned rule sets — never hard-coded formulas.",
-      "Our team reviews every statutory update before it reaches production, and each payslip traces back to the exact rule set that produced it.",
+      "Our team reviews every statutory update before it reaches production, and each payslip traces back to the exact rule set that produced it. Your company and its advisor remain responsible for reviewing final filings.",
     ],
   },
   {

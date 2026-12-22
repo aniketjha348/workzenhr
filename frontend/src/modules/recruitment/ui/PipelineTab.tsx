@@ -549,7 +549,7 @@ function CandidateCardShell({
     <Card
       ref={rootRef}
       style={rootStyle}
-      className={`shadow-xs transition-shadow hover:shadow-md focus-within:shadow-md ${
+      className={`p-0 shadow-xs transition-shadow hover:shadow-md focus-within:shadow-md ${
         dragging ? "opacity-40" : ""
       } ${overlay ? "rotate-1 shadow-lg" : ""}`}
       onClick={() => onOpen(candidate.id)}
