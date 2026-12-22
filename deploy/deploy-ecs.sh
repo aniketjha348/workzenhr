@@ -49,6 +49,7 @@ if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
   docker push "$REGISTRY/workzenhr/core:$TAG"
   docker buildx build --platform "$PLATFORM" --load \
     --build-arg NEXT_PUBLIC_BASE_DOMAIN="$BASE_DOMAIN" \
+    --build-arg NEXT_PUBLIC_SITE_ORIGIN="${NEXT_PUBLIC_SITE_ORIGIN:-https://$BASE_DOMAIN}" \
     -t "$REGISTRY/workzenhr/web:$TAG" frontend
   docker push "$REGISTRY/workzenhr/web:$TAG"
 fi

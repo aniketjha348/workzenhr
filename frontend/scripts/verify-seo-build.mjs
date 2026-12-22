@@ -14,7 +14,7 @@ function fail(message) {
   process.exit(1);
 }
 
-const rawDomain = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? process.env.NEXT_PUBLIC_BASE_DOMAIN;
+const rawDomain = process.env.NEXT_PUBLIC_SITE_ORIGIN || process.env.NEXT_PUBLIC_BASE_DOMAIN;
 if (!rawDomain || !rawDomain.trim()) {
   fail("NEXT_PUBLIC_SITE_ORIGIN or NEXT_PUBLIC_BASE_DOMAIN must be set for production builds.");
 }
