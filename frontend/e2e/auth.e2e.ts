@@ -102,7 +102,10 @@ test.describe("tenant authentication", () => {
       page.getByRole("status").filter({ hasText: "Your email isn't verified yet" }),
     ).toBeVisible();
     // Not gated: no redirect to the verify page and tenant data loads normally.
-    expect(new URL(page.url()).pathname).toBe("/app/dashboard");
+    // The SPA normalizes /app/dashboard to /dashboard, so match the surface.
+    const pathname = new URL(page.url()).pathname;
+    expect(pathname).not.toContain("verify-email");
+    expect(pathname).toMatch(/dashboard$/);
     expect(backend.calls.some((call) => call.url === "/api/v1/tenant/overview")).toBe(true);
   });
 
