@@ -33,11 +33,12 @@ permissions:
   contents: write  # release/tag the deployed commit (#28)
   id-token: write  # GitHub OIDC role assumption for AWS (#18)
 
-# One production deploy at a time; a newer deploy cancels an older pending one
-# so two overlapping rolls can never leave the services on an older revision.
+# One production deploy at a time. A queued deploy waits for the in-flight
+# rollout instead of cancelling it, so an ECS roll is never aborted midway;
+# only the newest pending run is kept.
 concurrency:
   group: deploy-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   AWS_REGION: ${{ secrets.AWS_REGION }}

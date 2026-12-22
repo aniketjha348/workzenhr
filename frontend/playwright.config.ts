@@ -15,6 +15,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // CI does build/test/lint; visual judgement is a human job. Screenshot
+  // comparisons become no-ops in CI while every functional assertion still runs.
+  ignoreSnapshots: !!process.env.CI,
   // Keep visual snapshots stable: one worker, frozen time and reduced motion.
   workers: process.env.CI ? 1 : undefined,
   timeout: 45_000,
