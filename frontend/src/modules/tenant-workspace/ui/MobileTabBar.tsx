@@ -220,12 +220,17 @@ export function MobileTabBar({
                   active ? "text-primary-strong" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span className="relative">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+                <span
+                  className={cn(
+                    "relative flex items-center justify-center rounded-full px-3 py-1 transition-colors duration-(--motion-duration-fast)",
+                    active && "bg-primary/10",
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                   {count > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-semibold leading-none text-danger-foreground"
+                      className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-semibold leading-none text-danger-foreground"
                     >
                       {count > 99 ? "99+" : count}
                     </span>
