@@ -29,7 +29,7 @@ export const InlineErrorMessage = memo(function InlineErrorMessage({
         live="off"
         title={copy.title}
         description={copy.description}
-        action={onRetry && <Button variant="outline" onClick={onRetry}>Try again</Button>}
+        action={onRetry && <Button type="button" variant="outline" onClick={onRetry}>Try again</Button>}
       />
     </div>
   );

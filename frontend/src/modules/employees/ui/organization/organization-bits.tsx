@@ -61,7 +61,7 @@ export function CardSkeletonGrid() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {[1, 2, 3].map((i) => (
-        <Card key={i} className="shadow-xs">
+        <Card key={i} className="p-0 shadow-xs">
           <CardContent className="space-y-3 p-5">
             <div className="h-4 w-24 animate-pulse rounded bg-muted" />
             <div className="h-3 w-full animate-pulse rounded bg-muted" />

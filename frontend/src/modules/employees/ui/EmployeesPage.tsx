@@ -294,7 +294,7 @@ export default function EmployeesPage() {
         <InlineErrorMessage message={query.error.message} error={query.error} onRetry={handleRetry} />
       ) : viewMode === "card" ? (
         query.isLoading ? (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-lg" />)}
           </div>
         ) : employees.length === 0 ? (
@@ -326,7 +326,7 @@ export default function EmployeesPage() {
           />
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {employees.map((emp) => {
                 const fullName = emp.name ?? `${emp.firstName} ${emp.lastName}`.trim();
                 return (

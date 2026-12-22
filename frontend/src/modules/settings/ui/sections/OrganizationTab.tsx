@@ -149,7 +149,7 @@ export function OrganizationTab() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="shadow-xs lg:col-span-2">
+      <Card className="p-0 shadow-xs lg:col-span-2">
         <CardContent className="space-y-5 p-5">
           <OrganizationProfileSection form={form} setForm={setForm} />
 

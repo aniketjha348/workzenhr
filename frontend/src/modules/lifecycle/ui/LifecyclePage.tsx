@@ -36,7 +36,7 @@ export default function LifecyclePage() {
         description="Offers, preboarding, onboarding checklists, probation tracking, exits and full & final settlements."
       />
       <Tabs value={tab} onValueChange={(v) => startTransition(() => setTabParam(v))}>
-        <TabsList aria-label="Lifecycle views" className="h-auto flex-wrap">
+        <TabsList aria-label="Lifecycle views">
           <TabsTrigger value="offers">Offers</TabsTrigger>
           <TabsTrigger value="preboarding">Preboarding</TabsTrigger>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>

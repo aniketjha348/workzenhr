@@ -120,18 +120,18 @@ export default function AccessBundlesPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2.5 shadow-xs">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="relative min-w-48 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             aria-label="Search access bundles"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search bundles…"
-            className="pl-8"
+            className="h-10 bg-muted/40 pl-8"
           />
         </div>
-        <div className="inline-flex h-9 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
+        <div className="inline-flex h-10 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
             data-compact=""
@@ -164,7 +164,7 @@ export default function AccessBundlesPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-lg" />)}
         </div>
       ) : isError ? (
@@ -185,7 +185,7 @@ export default function AccessBundlesPage() {
           }
         />
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((b) => (
             <div key={b.id} className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-xs transition-all hover:border-primary/35 hover:shadow-pop">
               <div className="flex items-start justify-between gap-2">

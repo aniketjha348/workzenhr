@@ -125,7 +125,7 @@ function DocumentsModule() {
       />
 
       <Tabs value={view === "vault" ? "vault" : "library"} onValueChange={(v) => setView(v)}>
-        <TabsList aria-label="Documents views" className="h-auto flex-wrap">
+        <TabsList aria-label="Documents views">
           <TabsTrigger value="library">Library</TabsTrigger>
           <TabsTrigger value="vault">My documents</TabsTrigger>
         </TabsList>
@@ -140,7 +140,7 @@ function DocumentsModule() {
                 options={CATEGORY_OPTIONS}
                 placeholder="All categories"
               />
-              <div className="flex h-9 items-center gap-2 pb-0.5">
+              <div className="flex h-10 items-center gap-2">
                 <Switch
                   id="expiring-toggle"
                   checked={expiring}
@@ -161,7 +161,7 @@ function DocumentsModule() {
                     setPage(1, { replace: true });
                   }}
                   placeholder="Search documents…"
-                  className="h-9 pl-8"
+                  className="h-10 pl-8"
                   aria-label="Search documents"
                 />
               </div>

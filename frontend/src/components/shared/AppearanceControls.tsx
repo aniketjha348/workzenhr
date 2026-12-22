@@ -77,7 +77,7 @@ export function AppearanceControls({ compact = false, showMode = true }: { compa
       {showMode && (
       <div className="space-y-2">
         <SectionLabel>Mode</SectionLabel>
-        <div className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px]" role="group" aria-label="Colour mode">
+        <div className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px] max-sm:h-11" role="group" aria-label="Colour mode">
           {(
             [
               { value: "light", label: "Light", icon: Sun },
@@ -131,14 +131,14 @@ export function AppearanceControls({ compact = false, showMode = true }: { compa
             aria-label="Primary accent colour"
             value={activePrimary}
             onChange={(e) => setPrimaryColor(e.target.value)}
-            className="h-9 w-12 cursor-pointer rounded-lg border border-input bg-background p-1"
+            className="h-9 w-12 cursor-pointer rounded-lg border border-input bg-background p-1 max-sm:h-11 max-sm:w-14"
           />
           <code className="rounded-md bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">{activePrimary}</code>
           {prefs.primaryColor && (
             <button
               type="button"
               onClick={() => setPrimaryColor("")}
-              className="text-xs font-medium text-primary-strong underline-offset-2 hover:underline"
+              className="inline-flex items-center text-xs font-medium text-primary-strong underline-offset-2 hover:underline max-sm:min-h-11"
             >
               Use theme colour
             </button>

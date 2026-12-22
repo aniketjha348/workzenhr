@@ -24,6 +24,7 @@ import type {
   PlacedWidget,
   WidgetDefinition,
 } from "@/lib/widgets/types";
+import { hasPerm } from "@/shared/permissions/permissions";
 
 /**
  * The widgets the tenant dashboard can show, in picker order. Permissions
@@ -195,4 +196,47 @@ export function visibleDashboardWidgets(
 /** Persona for the signed-in role string (unknown -> least privilege). */
 export function dashboardPersona(role: string | null | undefined): RoleKey {
   return roleKeyForUserRole(role);
+}
+
+/** Quick actions rendered by the tenant dashboard quick-actions widget. */
+export interface DashboardQuickAction {
+  id: "workspace" | "leave" | "notifications";
+  label: string;
+  to: string;
+}
+
+const DASHBOARD_QUICK_ACTIONS: readonly (
+  DashboardQuickAction & { perm?: string; feature?: string }
+)[] = [
+  { id: "workspace", label: "My workspace", to: "/app/ess" },
+  {
+    id: "leave",
+    label: "Apply for leave",
+    to: "/app/leave?action=new",
+    // Mirrors the sidebar/quick-create gates so a user without leave access
+    // never sees a dead shortcut.
+    perm: "leave:request",
+    feature: "leave",
+  },
+  { id: "notifications", label: "Notifications", to: "/app/notifications" },
+];
+
+/**
+ * Permission-, feature- and plan-aware quick actions for the dashboard.
+ * "Apply for leave" is dropped when the user lacks leave:request or the leave
+ * module is disabled / not in the tenant plan.
+ */
+export function dashboardQuickActions(
+  permissions: readonly string[],
+  features: Record<string, boolean> = {},
+  planModules: readonly string[] = [],
+): DashboardQuickAction[] {
+  return DASHBOARD_QUICK_ACTIONS.filter((action) => {
+    if (action.perm && !hasPerm([...permissions], action.perm)) return false;
+    if (action.feature) {
+      if (features[action.feature] === false) return false;
+      if (!planModules.includes(action.feature)) return false;
+    }
+    return true;
+  }).map(({ id, label, to }) => ({ id, label, to }));
 }

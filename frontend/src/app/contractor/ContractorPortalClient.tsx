@@ -14,6 +14,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { readPublicToken, scrubPublicToken } from "@/shared/utils/public-token";
+import { publicFetch } from "@/shared/utils/public-fetch";
+import { publicErrorMessage } from "@/shared/utils/public-error-copy";
 
 interface ContractorPayslip {
   id: string;
@@ -32,12 +34,6 @@ interface SessionView {
   sessionToken: string;
   contractorName: string | null;
   expiresAt: string | null;
-}
-
-interface ApiEnvelope<T> {
-  success?: boolean;
-  data?: T;
-  error?: string | null;
 }
 
 const SESSION_KEY = "wzh-contractor-session";
@@ -62,15 +58,6 @@ function fmtDate(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-IN");
-}
-
-async function publicFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, init);
-  const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
-  if (!res.ok || !json || json.success === false) {
-    throw new Error(json?.error ?? `Request failed (${res.status}). Please try again in a moment.`);
-  }
-  return json.data as T;
 }
 
 function readStoredSession(): SessionView | null {
@@ -145,7 +132,7 @@ export function ContractorPortalClient() {
         try {
           await loadPayslips(stored.sessionToken);
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Could not load your payslips.");
+          setError(publicErrorMessage(err, "Could not load your payslips."));
         } finally {
           if (!cancelled) setReady(true);
         }
@@ -164,7 +151,7 @@ export function ContractorPortalClient() {
           });
           await startSession(view);
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Could not open the portal from this link.");
+          setError(publicErrorMessage(err, "Could not open the portal from this link."));
         } finally {
           setLoading(false);
           setReady(true);
@@ -191,7 +178,7 @@ export function ContractorPortalClient() {
       });
       await startSession(view);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not open the portal.");
+      setError(publicErrorMessage(err, "Could not open the portal."));
     } finally {
       setLoading(false);
     }
@@ -212,7 +199,7 @@ export function ContractorPortalClient() {
       });
       await startSession(view);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sign in. Check the code and password.");
+      setError(publicErrorMessage(err, "Could not sign in. Check the code and password."));
     } finally {
       setLoading(false);
     }

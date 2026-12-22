@@ -37,11 +37,11 @@ export function PayrollReport({ queryString = "", year }: { queryString?: string
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {q.error ? (
         <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isLoading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
           <BarsSkeleton />
         </div>

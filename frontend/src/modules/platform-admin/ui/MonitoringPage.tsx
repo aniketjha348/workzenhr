@@ -142,6 +142,7 @@ export default function MonitoringPage() {
   return (
     <>
       <PageHeader
+        icon={Activity}
         title="Monitoring"
         description="Live platform health, tenant resource usage and the demo-request pipeline."
       />

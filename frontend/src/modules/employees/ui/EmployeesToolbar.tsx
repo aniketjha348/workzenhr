@@ -36,9 +36,9 @@ export function EmployeesToolbar({
   onFilterChange: (patch: Record<string, string | undefined>, opts?: { replace?: boolean }) => void;
 }) {
   return (
-    <div className="grid gap-2.5 rounded-lg border border-border bg-card p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 rounded-lg border border-border bg-card p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-1">
-        <Label htmlFor="emp-search" className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Search employees</Label>
+        <Label htmlFor="emp-search" className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Search employees</Label>
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -49,7 +49,7 @@ export function EmployeesToolbar({
             value={searchInput}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search name, email or code…"
-            className="h-9 bg-muted/40 pl-9"
+            className="h-10 bg-muted/40 pl-9"
           />
         </div>
       </div>

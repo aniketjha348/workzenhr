@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { PLATFORM_NAV } from "@/modules/platform-admin/services/navigation";
 import { PlatformCommandPalette, PlatformCommandPaletteTrigger } from "@/modules/platform-admin/ui/PlatformCommandPalette";
+import { PlatformMobileTabBar } from "@/modules/platform-admin/ui/PlatformMobileTabBar";
 import { Link, navigate, useRoute } from "@/components/layout/router.client";
 import { Container } from "@/components/layout/Container";
 import { LogoMark } from "@/components/shared/Logo";
@@ -25,6 +26,7 @@ import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RestrictedState } from "@/components/shared/RestrictedState";
 import { hasPlatformRank } from "@/shared/permissions/permissions";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { resolveMarketingUrl } from "@/shared/tenant/host-topology";
 import { APP_NAME } from "@/config/app";
 import { cn } from "@/shared/utils/cn";
@@ -125,7 +127,7 @@ export default function PlatformApp() {
         {/* ERP RootLayout full-width sticky top header */}
         <header
           data-topbar=""
-          className="no-print sticky top-0 z-(--layer-sticky) flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-3 py-2 sm:gap-2.5 sm:px-4 lg:px-5"
+          className="no-print sticky top-0 z-(--layer-sticky) flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-2 sm:gap-2.5 sm:px-5 lg:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
             <SheetTrigger asChild>
@@ -158,7 +160,7 @@ export default function PlatformApp() {
                 <span className="truncate text-[15px] font-bold leading-none tracking-tight text-foreground">
                   Platform Admin
                 </span>
-                <span className="mt-0.5 hidden truncate text-[11px] leading-none text-muted-foreground sm:block">
+                <span className="mt-0.5 hidden truncate text-2xs leading-none text-muted-foreground sm:block">
                   Organizations · Plans · Access
                 </span>
               </span>
@@ -176,7 +178,7 @@ export default function PlatformApp() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <PlatformCommandPaletteTrigger />
             <a
-              href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
+              href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, BASE_DOMAIN)}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 xl:flex"
@@ -200,7 +202,7 @@ export default function PlatformApp() {
                       {userEmail || statusLabel(role)}
                     </span>
                   </span>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary-strong transition-transform group-hover:scale-105">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-2xs font-bold text-primary-strong transition-transform group-hover:scale-105">
                     {initials(userName)}
                   </span>
                 </button>
@@ -219,13 +221,13 @@ export default function PlatformApp() {
                 <div className="space-y-0.5">
                   <DropdownMenuItem
                     onClick={() => navigate("/admin/settings")}
-                    className="gap-3 rounded-lg px-3 py-2 text-xs font-medium"
+                    className="gap-3 rounded-lg px-3 py-2 text-xs font-medium max-sm:min-h-11"
                   >
                     <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Account Settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 text-xs font-medium xl:hidden">
+                  <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 text-xs font-medium max-sm:min-h-11 xl:hidden">
                     <a
-                      href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, process.env.NEXT_PUBLIC_BASE_DOMAIN)}
+                      href={resolveMarketingUrl(process.env.NEXT_PUBLIC_MARKETING_URL, BASE_DOMAIN)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -235,7 +237,7 @@ export default function PlatformApp() {
                   <DropdownMenuSeparator className="my-1" />
                   <DropdownMenuItem
                     onClick={() => logout("platform")}
-                    className="gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-danger focus:bg-danger/10 focus:text-danger"
+                    className="gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-danger focus:bg-danger/10 focus:text-danger max-sm:min-h-11"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" /> Sign Out
                   </DropdownMenuItem>
@@ -257,17 +259,17 @@ export default function PlatformApp() {
             <PlatformSidebarNav nav={visibleNav} collapsed={collapsed} path={path} />
           </aside>
 
-          <main id="main-content" ref={mainRef} tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-muted/20 outline-none">
+          <main id="main-content" ref={mainRef} tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-muted/20 pb-24 outline-none lg:pb-0">
             <div className="sr-only" aria-live="polite" aria-atomic="true">
               {currentNav ? `${currentNav.group}: ${currentNav.label}` : "Platform Console"}
             </div>
             <div className="flex flex-1 flex-col">
               <RouteFade dep={path} className="flex-1">
-                <Container className="space-y-4 px-4 py-4 sm:px-5 lg:py-5">
+                <Container padded={false} className="space-y-4 px-4 py-4 sm:px-5 sm:py-5 lg:px-6 lg:py-6">
                   <Suspense fallback={<PageLoading />}>{content}</Suspense>
                 </Container>
               </RouteFade>
-              <footer className="mt-auto border-t border-border/30 px-4 py-3 text-center">
+              <footer className="mt-auto border-t border-border/30 px-4 py-3 text-center sm:px-5 lg:px-6">
                 <p className="text-2xs font-medium uppercase tracking-[0.16em] text-muted-foreground/70">
                   © {new Date().getFullYear()} {APP_NAME} Platform Admin · Internal use only
                 </p>
@@ -276,7 +278,7 @@ export default function PlatformApp() {
           </main>
         </div>
 
-        <SheetContent side="left" className="w-72 border-sidebar-border bg-card p-5 text-sidebar-foreground shadow-modal">
+        <SheetContent side="left" className="w-72 overflow-y-auto border-sidebar-border bg-card p-5 text-sidebar-foreground shadow-modal">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Platform administration navigation menu</SheetDescription>
           <div className="mb-6 flex items-center gap-2.5">
@@ -291,6 +293,11 @@ export default function PlatformApp() {
           />
         </SheetContent>
       </Sheet>
+      <PlatformMobileTabBar
+        path={path}
+        onOpenMore={() => setMobileOpen(true)}
+        moreOpen={mobileOpen}
+      />
       <PlatformCommandPalette />
     </div>
   );

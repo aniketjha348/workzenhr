@@ -55,7 +55,7 @@ export const StatsCard = memo(function StatsCard({
 
   if (loading) {
     return (
-      <div className={cn("rounded-lg border border-border bg-card p-6", className)} aria-busy="true">
+      <div className={cn("rounded-lg border border-border bg-card p-5", className)} aria-busy="true">
         <div className="animate-pulse">
           <div className="mb-3 flex items-center justify-between">
             <div className="h-4 w-24 rounded bg-muted" />
@@ -74,7 +74,7 @@ export const StatsCard = memo(function StatsCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.3 }}
       className={cn(
-        "rounded-lg border border-border bg-card p-6 text-card-foreground shadow-card transition-shadow hover:shadow-pop",
+        "rounded-lg border border-border bg-card p-5 text-card-foreground shadow-card transition-shadow hover:shadow-pop",
         className
       )}
     >

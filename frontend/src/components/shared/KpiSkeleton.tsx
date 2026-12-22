@@ -23,18 +23,21 @@ export function KpiSkeleton({
         role="status"
         aria-label="Loading metrics"
         aria-busy="true"
-        className={cn("grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6", className)}
+        className={cn("grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 2xl:grid-cols-6", className)}
       >
         {Array.from({ length: safeCount }).map((_, i) => (
-          <div key={i} className="flex min-h-[148px] flex-col rounded-lg border border-border bg-card p-6 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-7 w-16" />
+          <div key={i} className="flex min-h-[104px] flex-col rounded-lg border border-border bg-card p-3 shadow-xs sm:p-4">
+            <div className="flex items-start justify-between gap-2 sm:items-center">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-7 w-14" />
               </div>
-              <Skeleton className="h-12 w-12 rounded-lg" />
+              <Skeleton className="h-8 w-8 shrink-0 rounded-lg sm:h-9 sm:w-9" />
             </div>
-            <Skeleton className="mt-auto h-3 w-24" />
+            <Skeleton className="mt-1.5 h-3 w-24" />
+            <div className="mt-auto flex min-h-6 items-center pt-1.5">
+              <Skeleton className="h-2.5 w-24" />
+            </div>
           </div>
         ))}
       </div>

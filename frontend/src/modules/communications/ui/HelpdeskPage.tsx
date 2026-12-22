@@ -80,6 +80,7 @@ export default function HelpdeskPage() {
   return (
     <>
       <PageHeader
+        icon={LifeBuoy}
         title="Helpdesk"
         description={
           canManage ? "Raise requests and work the workspace support queue." : "Raise requests and track their resolution."
@@ -93,7 +94,7 @@ export default function HelpdeskPage() {
         }
       />
       <Tabs value={scope} onValueChange={(v) => setScopeParam(v)}>
-        <TabsList aria-label="Helpdesk views" className="h-auto flex-wrap">
+        <TabsList aria-label="Helpdesk views">
           {canRequest && <TabsTrigger value="mine">My tickets</TabsTrigger>}
           {canManage && <TabsTrigger value="all">All tickets</TabsTrigger>}
         </TabsList>

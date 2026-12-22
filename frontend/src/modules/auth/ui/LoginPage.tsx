@@ -4,7 +4,7 @@
 // Split screen: a workspace sign-in form on the left, a dark brand panel on the
 // right. The workspace field resolves live against GET /api/v1/auth/workspace.
 
-import { normalizeBaseDomain } from "@/config/base-domain";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,16 +26,16 @@ import { brandOnLight } from "@/shared/utils/brand-color";
 import { WorkspaceNotFoundPage } from "@/components/shared/ErrorPages";
 import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { readLoginNext, readSessionExpired } from "@/modules/auth/services/login-redirect.client";
+import { authErrorMessage, secondFactorErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import type { TenantSessionPayload } from "@/modules/auth/types";
 import { LoginBrandPanel } from "./LoginBrandPanel";
 
 // Deployment base domain for workspace hints (must match the platform setting).
-const BASE_DOMAIN = normalizeBaseDomain(process.env.NEXT_PUBLIC_BASE_DOMAIN);
 
 /** Tenant slug when the page is served from a workspace subdomain. */
 function hostWorkspaceSlug(): string | null {
   if (typeof window === "undefined") return null;
-  const topology = parseHostTopology(window.location.hostname, process.env.NEXT_PUBLIC_BASE_DOMAIN);
+  const topology = parseHostTopology(window.location.hostname, BASE_DOMAIN);
   return topology.surface === "tenant" ? topology.slug : null;
 }
 
@@ -138,14 +138,20 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "MFA_REQUIRED") {
         setMfaRequired(true);
-        setServerError(err.message);
+        // Fixed copy: a backend message naming the missing factor would leak
+        // account state to whoever typed the address.
+        setServerError("Enter the 6-digit code from your authenticator app.");
       } else if (err instanceof ApiClientError && err.code === "EMAIL_OTP_REQUIRED") {
         // Second step: the backend mailed a 6-digit code; ask for it instead
         // of showing a scary "couldn't sign in" alert.
         setEmailOtpRequired(true);
         setServerError(null);
       } else {
-        setServerError(err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.");
+        setServerError(
+          mfaRequired || emailOtpRequired
+            ? secondFactorErrorMessage(err)
+            : authErrorMessage(err, "login")
+        );
         // A rejected code should leave the caret in the code field for an
         // immediate retry instead of on the submit button.
         if (mfaRequired || emailOtpRequired) setFocusTick((n) => n + 1);

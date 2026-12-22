@@ -126,7 +126,7 @@ export function TicketsTab({ scope, onRaise }: { scope: "mine" | "all"; onRaise?
   const hasFilters = status !== "ALL";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {list.isError ? (
         <InlineErrorMessage message={list.error.message} error={list.error} onRetry={handleRetry} />
       ) : !stats ? (

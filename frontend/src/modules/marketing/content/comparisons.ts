@@ -68,8 +68,8 @@ export const COMPARISONS: ComparisonPage[] = [
         a: "Yes. Export your employee CSV from Keka and map columns using WorkZen HR's CSV import wizard with live row validation and preview before committing.",
       },
       {
-        q: "Does WorkZen HR include PF, ESI, PT and TDS compliance?",
-        a: "Yes. Paid payroll plans include versioned rule packs for PF, ESI, professional tax, TDS, LWF, gratuity provisions, statutory exports and Form 16 support.",
+        q: "Does WorkZen HR include PF, ESI, PT and TDS payroll?",
+        a: "Yes. Paid payroll plans include versioned rule packs for PF, ESI, professional tax, TDS, LWF, gratuity provisions, statutory exports and Form 16 support. WorkZen computes the deductions and prepares the exports; your company and its advisor remain responsible for reviewing final filings, and WorkZen does not promise compliance outcomes.",
       },
     ],
     updated: UPDATED,
@@ -166,7 +166,7 @@ export const COMPARISONS: ComparisonPage[] = [
     summary:
       "Rippling excels as a global IT + HR + Finance suite priced primarily in USD for US-headquartered companies. WorkZen HR is purpose-built for India — INR billing, native PF/ESI/PT/TDS/LWF/Form 16 payroll, biometric attendance hardware sync, and Hindi employee self-service.",
     bestForWorkzen:
-      "India-based companies (and global teams operating Indian entities) that need native Indian statutory compliance, biometric hardware sync and INR pricing.",
+      "India-based companies (and global teams operating Indian entities) that need native Indian statutory payroll, biometric hardware sync and INR pricing.",
     bestForCompetitor:
       "US-headquartered enterprises that prioritize unified global IT/MDM device management and corporate cards alongside US payroll.",
     rows: [
@@ -186,7 +186,7 @@ export const COMPARISONS: ComparisonPage[] = [
     faqs: [
       {
         q: "Is WorkZen HR a good Rippling alternative for Indian startups?",
-        a: "Yes — if your team primarily operates in India and wants PF/ESI/PT/TDS compliance, biometric attendance, INR pricing and a free 10-seat Starter plan without USD modular billing.",
+        a: "Yes — if your team primarily operates in India and wants Indian statutory payroll (PF, ESI, PT and TDS as versioned rule packs), biometric attendance, INR pricing and a free 10-seat Starter plan without USD modular billing.",
       },
       {
         q: "Does WorkZen HR include IT device / MDM management like Rippling?",

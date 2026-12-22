@@ -8,14 +8,14 @@ export type PageLoadingVariant = "dashboard" | "table" | "detail" | "form";
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="space-y-2">
         <Skeleton className="h-8 w-52" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="rounded-lg border border-border bg-card p-6 shadow-xs">
+          <div key={i} className="rounded-lg border border-border bg-card p-5 shadow-xs">
             <div className="mb-4 flex items-center justify-between gap-3">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-10 w-10 rounded-full" />
@@ -25,7 +25,7 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Skeleton className="h-64 rounded-lg lg:col-span-2" />
         <Skeleton className="h-64 rounded-lg" />
       </div>
@@ -35,7 +35,7 @@ function DashboardSkeleton() {
 
 function TableSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
           <Skeleton className="h-8 w-48" />
@@ -74,7 +74,7 @@ function TableSkeleton() {
 
 function DetailSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Skeleton className="h-4 w-24" />
       <div className="flex items-center gap-4">
         <Skeleton className="h-14 w-14 rounded-full" />
@@ -88,7 +88,7 @@ function DetailSkeleton() {
           <Skeleton key={i} className="h-9 w-24" />
         ))}
       </div>
-      <div className="grid gap-5 rounded-lg border border-border bg-card p-6 shadow-xs sm:grid-cols-2">
+      <div className="grid gap-4 rounded-lg border border-border bg-card p-5 shadow-xs sm:grid-cols-2">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="space-y-2">
             <Skeleton className="h-3.5 w-24" />
@@ -102,12 +102,12 @@ function DetailSkeleton() {
 
 function FormSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="space-y-2">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="space-y-5 rounded-lg border border-border bg-card p-6 shadow-xs">
+      <div className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-xs">
         <Skeleton className="h-5 w-40" />
         <div className="grid gap-4 sm:grid-cols-2">
           {[0, 1, 2, 3, 4, 5].map((i) => (

@@ -436,7 +436,7 @@ export function FbpTab() {
   }, [canProcess, componentLabelFor, deleteAllocation, employeeLabelById, openEditAllocation]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">

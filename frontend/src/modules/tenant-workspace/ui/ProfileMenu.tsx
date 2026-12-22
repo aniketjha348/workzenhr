@@ -24,12 +24,18 @@ export function ProfileMenu({
   name,
   email,
   role,
+  canOpenSettings = true,
+  canOpenEss = true,
 }: {
   onLogout: () => void;
   onOpenHelp?: () => void;
   name?: string;
   email?: string;
   role?: string;
+  /** Hide Settings when the user has no settings/roles/audit permission. */
+  canOpenSettings?: boolean;
+  /** Hide My workspace when the user lacks ess:access. */
+  canOpenEss?: boolean;
 }) {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const isDark = (resolvedTheme ?? theme) === "dark";
@@ -60,21 +66,25 @@ export function ProfileMenu({
           </div>
         </DropdownMenuLabel>
         <div className="py-1">
-          <DropdownMenuItem onClick={() => navigate("/app/ess")} className="gap-3 px-3 py-2">
-            <UserRound className="h-4 w-4" aria-hidden="true" /> My workspace
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("/app/account")} className="gap-3 px-3 py-2">
+          {canOpenEss && (
+            <DropdownMenuItem onClick={() => navigate("/app/ess")} className="gap-3 px-3 py-2 max-sm:min-h-11">
+              <UserRound className="h-4 w-4" aria-hidden="true" /> My workspace
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onClick={() => navigate("/app/account")} className="gap-3 px-3 py-2 max-sm:min-h-11">
             <UserCog className="h-4 w-4" aria-hidden="true" /> My account
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("/app/settings")} className="gap-3 px-3 py-2">
-            <Settings className="h-4 w-4" aria-hidden="true" /> Settings
-          </DropdownMenuItem>
-          <DropdownMenuItem className="gap-3 px-3 py-2 sm:hidden" onClick={() => setTheme(isDark ? "light" : "dark")}>
+          {canOpenSettings && (
+            <DropdownMenuItem onClick={() => navigate("/app/settings")} className="gap-3 px-3 py-2 max-sm:min-h-11">
+              <Settings className="h-4 w-4" aria-hidden="true" /> Settings
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem className="gap-3 px-3 py-2 max-sm:min-h-11 sm:hidden" onClick={() => setTheme(isDark ? "light" : "dark")}>
             {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
             {isDark ? "Light theme" : "Dark theme"}
           </DropdownMenuItem>
           {onOpenHelp && (
-            <DropdownMenuItem className="gap-3 px-3 py-2 sm:hidden" onClick={onOpenHelp}>
+            <DropdownMenuItem className="gap-3 px-3 py-2 max-sm:min-h-11 sm:hidden" onClick={onOpenHelp}>
               <HelpCircle className="h-4 w-4" aria-hidden="true" /> Help & shortcuts
             </DropdownMenuItem>
           )}
@@ -83,7 +93,7 @@ export function ProfileMenu({
         <div className="py-1">
           <DropdownMenuItem
             onClick={onLogout}
-            className="gap-3 px-3 py-2 text-danger focus:bg-danger/10 focus:text-danger"
+            className="gap-3 px-3 py-2 max-sm:min-h-11 text-danger focus:bg-danger/10 focus:text-danger"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" /> Sign out
           </DropdownMenuItem>

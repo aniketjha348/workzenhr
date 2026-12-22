@@ -18,6 +18,7 @@ import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import { subscribeToSessionSync } from "@/modules/auth/services/session-sync.client";
 import { TenantLocaleProvider } from "@/modules/auth/services/account-preferences.client";
 import { Splash } from "@/components/layout/Splash";
+import { BASE_DOMAIN } from "@/config/base-domain";
 import { parseHostTopology } from "@/shared/tenant/host-topology";
 import { AppErrorBoundary } from "@/components/shared/ErrorPages";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
@@ -158,7 +159,7 @@ function Router() {
   // keeps the classic hash dispatch untouched.
   const topology = parseHostTopology(
     typeof window !== "undefined" ? window.location.hostname : "",
-    process.env.NEXT_PUBLIC_BASE_DOMAIN
+    BASE_DOMAIN
   );
 
   if (!mounted) return <Splash />;

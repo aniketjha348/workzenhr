@@ -22,7 +22,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiClientError } from "@/shared/middleware/client-api.client";
+import { api } from "@/shared/middleware/client-api.client";
+import { publicErrorMessage } from "@/shared/utils/public-error-copy";
 import { Link, navigate } from "@/components/layout/router.client";
 import { Logo } from "@/components/shared/Logo";
 
@@ -66,11 +67,9 @@ export function DemoRequestPage() {
       await api.post("/api/v1/public/demo-request", values);
       setSubmitted(true);
     } catch (err) {
-      const message =
-        err instanceof ApiClientError
-          ? err.message
-          : "Something went wrong. Please try again in a moment.";
-      toast.error(message);
+      toast.error(
+        publicErrorMessage(err, "We couldn't send your request. Please try again in a moment."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -246,7 +245,7 @@ function Field({
 
 function SuccessCard() {
   return (
-    <Card className="shadow-lg shadow-primary/5 dark:shadow-black/40">
+    <Card className="p-0 shadow-lg shadow-primary/5 dark:shadow-black/40">
       <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center sm:px-10">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
           <CircleCheck className="h-6 w-6" aria-hidden="true" />

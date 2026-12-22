@@ -54,8 +54,8 @@ export function PlanCard({ plan, onEdit, onDelete }: PlanCardProps) {
       whileHover={reduced ? undefined : { y: -5 }}
       transition={{ duration: 0.3 }}
     >
-      <Card className="flex h-full flex-col overflow-hidden border-2 border-transparent transition-all duration-300 hover:border-primary/25 hover:shadow-pop">
-        <div className="flex flex-grow flex-col p-6">
+      <Card className="flex h-full flex-col gap-0 overflow-hidden rounded-lg border-2 border-transparent p-0 transition-all duration-300 hover:border-primary/25 hover:shadow-pop">
+        <div className="flex flex-grow flex-col p-5">
           <div className="mb-4 flex items-start justify-between">
             <div>
               <h3 className="text-xl font-semibold text-foreground">{plan.name}</h3>
@@ -83,7 +83,7 @@ export function PlanCard({ plan, onEdit, onDelete }: PlanCardProps) {
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <Box className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Included Modules</span>
+                  <span>Included modules</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {plan.modules.map((m) => (
@@ -113,7 +113,7 @@ export function PlanCard({ plan, onEdit, onDelete }: PlanCardProps) {
         </div>
 
         {(onEdit || onDelete) && (
-          <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-4">
+          <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-4">
             {onEdit && (
               <Button variant="outline" size="sm" onClick={() => onEdit(plan)}>
                 <Edit className="h-3.5 w-3.5" aria-hidden="true" /> Edit

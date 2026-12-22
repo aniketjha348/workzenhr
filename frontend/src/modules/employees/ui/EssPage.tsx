@@ -144,7 +144,7 @@ export default function EssPage() {
       <SegmentedTabs tabs={essTabs} active={section} onChange={(k) => setSectionParam(k)} />
 
       {section === "overview" && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* 1. Primary workday card: today's shift + punch state/action. */}
           {attendanceOn && (
             <div>{data ? <CheckInCard record={data.todayAttendance} /> : <CardSkeleton />}</div>
@@ -154,7 +154,7 @@ export default function EssPage() {
           {quickActions.length > 0 && (
             <section aria-labelledby="ess-quick-actions-title">
               <h2 id="ess-quick-actions-title" className="mb-2 text-sm font-semibold">Quick actions</h2>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {quickActions.map((action) => (
                   <Link
                     key={action.id}
@@ -212,7 +212,7 @@ export default function EssPage() {
       )}
 
       {section === "tax-benefits" && (
-        <div className="max-w-4xl space-y-5">
+        <div className="max-w-4xl space-y-4">
           <TaxCertificatesCard enabled={canAccessEss} />
           <TaxDeclarationsCard employeeId={profile?.employeeId ?? null} enabled={canAccessEss} />
           <FbpCard employeeId={profile?.employeeId ?? null} employeeIdKnown={!!ess.data} />

@@ -43,6 +43,7 @@ env:
   AWS_REGION: ${{ secrets.AWS_REGION }}
   REGISTRY: 040356032709.dkr.ecr.ap-south-1.amazonaws.com
   NEXT_PUBLIC_BASE_DOMAIN: workzenhr.in
+  NEXT_PUBLIC_SITE_ORIGIN: https://workzenhr.in
 
 jobs:
   # #17 release gate: an automatic deploy must come from a merged PR into main.

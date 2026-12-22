@@ -214,7 +214,7 @@ function GoalTree({ goalsLoading, treeQ }: {
     );
   }
   return (
-    <Card className="shadow-xs">
+    <Card className="p-0 shadow-xs">
       <CardContent className="p-4">
         <ul className="space-y-2">
           {roots.map((node) => <GoalTreeNode key={node.goal.id} node={node} />)}
@@ -274,7 +274,7 @@ function GoalCard({
   onUpdate: () => void;
 }) {
   return (
-    <Card className="flex flex-col shadow-xs">
+    <Card className="flex flex-col p-0 shadow-xs">
       <CardContent className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

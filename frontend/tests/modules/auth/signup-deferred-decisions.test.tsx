@@ -103,4 +103,28 @@ describe("SignupPage — deferred decisions", () => {
     expect(await screen.findByText(/paid plan you picked on the pricing page/i)).not.toBeNull();
     expect(screen.getByText(/free Starter plan/i)).not.toBeNull();
   });
+
+  test("a signup conflict hides backend details that could confirm an email", async () => {
+    const backendMessage = "An account with priya@acme.test already exists.";
+    mockPost((url) => {
+      if (url === "/api/v1/auth/slug-check") return { available: true };
+      throw new ApiClientError(409, "EMAIL_TAKEN", backendMessage);
+    });
+
+    render(<SignupPage route={route()} />);
+    fillWorkspaceStep();
+    await screen.findByText(/Available at/);
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByRole("button", { name: "Create workspace" });
+    fillAccountStep();
+    fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+
+    expect(
+      await screen.findByText(
+        "We couldn't create the workspace with those details. Check the values and try again.",
+      ),
+    ).not.toBeNull();
+    expect(screen.queryByText(backendMessage)).toBeNull();
+    expect(screen.queryByText(/already exists/i)).toBeNull();
+  });
 });

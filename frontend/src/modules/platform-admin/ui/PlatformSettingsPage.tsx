@@ -69,7 +69,7 @@ export default function PlatformSettingsPage() {
   if (isLoading || !settings) {
     return (
       <>
-        <PageHeader title="Platform settings" description="Global configuration for the WorkZen HR platform." />
+        <PageHeader icon={Settings} title="Platform settings" description="Global configuration for the WorkZen HR platform." />
         <div className="space-y-4">
           <Skeleton className="h-9 w-72" />
           <Skeleton className="h-64 w-full" />
@@ -90,6 +90,7 @@ export default function PlatformSettingsPage() {
   return (
     <>
       <PageHeader
+        icon={Settings}
         title="Platform settings"
         description="Global configuration for the WorkZen HR platform. Changes apply to every workspace."
       />
@@ -101,7 +102,7 @@ export default function PlatformSettingsPage() {
       )}
 
       <Tabs defaultValue="branding">
-        <TabsList aria-label="Platform settings sections" className="flex-wrap">
+        <TabsList aria-label="Platform settings sections">
           <TabsTrigger value="branding">Branding & general</TabsTrigger>
           <TabsTrigger value="email">Email</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
@@ -130,7 +131,7 @@ export default function PlatformSettingsPage() {
       </Tabs>
 
       {/* Per-operator security (V40): platform accounts were password-only. */}
-      <section className="mt-6 max-w-xl space-y-3">
+      <section className="max-w-xl space-y-3">
         <h2 className="text-sm font-semibold">Your account security</h2>
         <MfaCard />
       </section>

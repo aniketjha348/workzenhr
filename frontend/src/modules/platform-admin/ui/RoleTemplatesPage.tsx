@@ -131,21 +131,21 @@ export default function RoleTemplatesPage() {
         }
       />
 
-      <div className="rounded-lg border border-border bg-card p-2.5 shadow-xs">
+      <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             aria-label="Search role templates"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search role templates…"
-            className="pl-8"
+            className="h-10 bg-muted/40 pl-8"
           />
         </div>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-lg" />)}
         </div>
       ) : isError ? (
@@ -166,7 +166,7 @@ export default function RoleTemplatesPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((t) => (
             <div key={t.id} className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-xs transition-all hover:border-primary/35 hover:shadow-pop">
               <div className="flex items-start justify-between gap-2">

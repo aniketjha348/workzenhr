@@ -56,14 +56,14 @@ export function ChartCard({
       role="region"
       aria-label={resolvedLabel}
       className={cn(
-        "gap-0 rounded-lg p-6",
+        "gap-0 rounded-lg p-5",
         isEmbedded && "border-0 bg-transparent p-0 shadow-none",
         className,
       )}
     >
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 px-0 pb-4">
         <div className="min-w-0">
-          <Heading className="flex items-center gap-2 break-words text-lg font-semibold leading-tight tracking-tight">
+          <Heading className="flex items-center gap-2 break-words text-base font-semibold leading-tight tracking-tight">
             {Icon ? <Icon className={cn("h-5 w-5 shrink-0", iconClassName)} aria-hidden="true" /> : null}
             {title}
           </Heading>

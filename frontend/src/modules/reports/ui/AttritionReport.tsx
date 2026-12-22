@@ -26,7 +26,7 @@ export function AttritionReport({ queryString = "" }: { queryString?: string }) 
   if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
         <ReportGrid>
           <BarsSkeleton />
@@ -40,7 +40,7 @@ export function AttritionReport({ queryString = "" }: { queryString?: string }) 
   const chartData = data.chart.map((m) => ({ ...m, label: monthLabel(m.month) }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Exits (12 months)" value={data.summary.exits12m} icon={TrendingDown} iconClassName="text-danger" />
         <StatCard label="Avg. tenure" value={`${data.summary.avgTenureMonths} mo`} icon={UserRoundCheck} iconClassName="text-primary-strong" />

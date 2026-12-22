@@ -107,7 +107,7 @@ export function PipsTab() {
               .filter((c) => c.status === "PENDING")
               .sort((a, b) => a.date.localeCompare(b.date))[0];
             return (
-              <Card key={pip.id} className="shadow-xs">
+              <Card key={pip.id} className="p-0 shadow-xs">
                 <CardContent className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">

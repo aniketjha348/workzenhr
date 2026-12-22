@@ -16,7 +16,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Briefcase, FileText, Loader2, Megaphone } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
-import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import {
@@ -27,7 +26,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { NAV } from "@/modules/tenant-workspace/services/navigation";
+import { NAV, visibleNavGroups } from "@/modules/tenant-workspace/services/navigation";
 import { quickActionsFor } from "@/modules/tenant-workspace/services/quick-actions";
 import { useCommandPaletteStore } from "@/modules/tenant-workspace/services/command-palette-store.client";
 import type { GlobalSearchResult } from "@/modules/reports/types";
@@ -56,27 +55,17 @@ export function CommandPaletteBody() {
     staleTime: 15_000,
   });
 
-  // Same gating as the sidebar: permission + feature flag + plan entitlement.
+  // Same gating as the sidebar via the shared navigation filter.
   const navItems = useMemo(
     () =>
-      NAV.flatMap((g) =>
+      visibleNavGroups(NAV, { permissions, features, planModules }).flatMap((g) =>
         g.items.flatMap((item) => {
-          const itemAllowed =
-            (!item.perm || hasPerm(permissions, item.perm)) &&
-            (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)));
-          if (!itemAllowed) return [];
           const parentEntry = [{ ...item, group: g.group }];
-          const childEntries = (item.children ?? [])
-            .filter(
-              (child) =>
-                (!child.perm || hasPerm(permissions, child.perm)) &&
-                (!child.feature || (features[child.feature] !== false && planModules.includes(child.feature)))
-            )
-            .map((child) => ({
-              ...child,
-              icon: child.icon ?? item.icon,
-              group: `${g.group} · ${item.label}`,
-            }));
+          const childEntries = (item.children ?? []).map((child) => ({
+            ...child,
+            icon: child.icon ?? item.icon,
+            group: `${g.group} · ${item.label}`,
+          }));
           return [...parentEntry, ...childEntries];
         })
       ),
@@ -153,7 +142,7 @@ export function CommandPaletteBody() {
               <CommandItem key={`${item.group}-${item.to}`} value={`${item.label} ${item.group}`} onSelect={() => go(item.to)}>
                 {Icon && <Icon className="h-3.5 w-3.5" />}
                 <span>{item.label}</span>
-                <span className="ml-auto text-[10px] text-muted-foreground">{item.group}</span>
+                <span className="ml-auto text-2xs text-muted-foreground">{item.group}</span>
               </CommandItem>
             );
           })}

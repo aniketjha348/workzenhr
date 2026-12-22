@@ -74,7 +74,7 @@ function DialogContent({
           <DialogPrimitive.Close
             data-slot="dialog-close"
             data-compact=""
-            className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-3.5 right-3.5 inline-flex size-7.5 cursor-pointer items-center justify-center rounded-md opacity-70 transition-all hover:bg-muted hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-3.5 right-3.5 inline-flex size-7.5 cursor-pointer max-sm:size-11 items-center justify-center rounded-md opacity-70 transition-all hover:bg-muted hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon aria-hidden="true" />
             <span className="sr-only">Close</span>
@@ -89,7 +89,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-1 pr-7 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-1 pr-11 text-center sm:pr-7 sm:text-left", className)}
       {...props}
     />
   )

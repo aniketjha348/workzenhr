@@ -197,7 +197,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             onKeyDown={handleKeyDown}
             tabIndex={disabled ? -1 : 0}
             className={cn(
-              "min-h-9 w-full px-3 py-1.5 flex flex-wrap gap-1.5 items-center",
+              "min-h-9 max-sm:min-h-11 w-full px-3 py-1.5 flex flex-wrap gap-1.5 items-center",
               "bg-card hover:border-muted-foreground/50 disabled:hover:border-border dark:bg-input/30 border border-border rounded-lg cursor-pointer shadow-xs transition-[border-color,box-shadow] outline-none",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring",
               isOpen && "ring-[3px] ring-ring/50 border-ring",
@@ -206,7 +206,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             )}
           >
             {selectedOptions.length === 0 ? (
-              <span className="text-muted-foreground text-[13px]">{placeholder}</span>
+              <span className="text-muted-foreground text-compact">{placeholder}</span>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {multiple ? (
@@ -222,14 +222,14 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                         aria-label={`Remove ${opt.label}`}
                         disabled={disabled}
                         onClick={(e) => removeValue(opt.value, e)}
-                        className="relative inline-flex size-4 items-center justify-center rounded-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:after:absolute max-sm:after:-inset-2"
+                        className="relative inline-flex size-4 items-center justify-center rounded-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:after:absolute max-sm:after:-inset-3"
                       >
                         <X size={12} aria-hidden="true" />
                       </button>
                     </span>
                   ))
                 ) : (
-                  <span className="text-foreground text-[13px] font-medium">{selectedOptions[0].label}</span>
+                  <span className="text-foreground text-compact font-medium">{selectedOptions[0].label}</span>
                 )}
               </div>
             )}
@@ -245,7 +245,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     onChange("");
                     triggerRef.current?.focus();
                   }}
-                  className="relative inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:after:absolute max-sm:after:-inset-2"
+                  className="relative inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:after:absolute max-sm:after:-inset-3"
                 >
                   <X size={14} aria-hidden="true" />
                 </button>
@@ -278,7 +278,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 ref={inputRef}
                 type="text"
                 aria-label={searchPlaceholder}
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-muted/50 dark:bg-input/30 border border-border rounded-lg outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 transition-colors"
+                className="w-full pl-8 pr-2.5 py-1.5 text-base sm:text-sm max-sm:min-h-11 bg-muted/50 dark:bg-input/30 border border-border rounded-lg outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 transition-colors"
                 placeholder={searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => {
@@ -311,7 +311,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     onClick={() => handleSelect(option)}
                     onMouseEnter={() => setActiveIndex(index)}
                     className={cn(
-                      "group flex items-start gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors duration-150",
+                      "group flex items-start gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors duration-150 max-sm:min-h-11",
                       isActive ? "bg-primary/10 text-primary-strong" : "text-foreground hover:bg-muted hover:text-foreground",
                       option.disabled && "opacity-50 cursor-not-allowed"
                     )}

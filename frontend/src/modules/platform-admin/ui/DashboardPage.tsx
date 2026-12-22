@@ -14,6 +14,7 @@ import {
   FlaskConical,
   LayoutDashboard,
   Plus,
+  RefreshCw,
   Server,
   Settings,
   Users,
@@ -31,7 +32,7 @@ import { ChartCard } from "@/components/shared/ChartCard";
 import { DataTable } from "@/components/shared/DataTable";
 import type { Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { FadeIn, StaggerContainer, StaggerItem } from "@/components/shared/Motion";
+import { StaggerContainer, StaggerItem } from "@/components/shared/Motion";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -114,19 +115,19 @@ const ErpStatsCard = memo(function ErpStatsCard({
   onClick?: () => void;
 }) {
   const content = (
-    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop">
+    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop sm:p-4">
       <div className="mb-2.5 flex items-center justify-between gap-2.5">
-        <span className="truncate text-xs font-semibold text-muted-foreground">{title}</span>
+        <span className="truncate text-compact font-medium text-muted-foreground">{title}</span>
         <span
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10",
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10 sm:h-9 sm:w-9",
             VARIANT_ICON[variant],
           )}
         >
           <Icon className="h-4.5 w-4.5" aria-hidden="true" />
         </span>
       </div>
-      <div className="mb-1.5 text-xl font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
+      <div className="mb-1.5 text-lg font-semibold tabular-nums tracking-tight text-foreground sm:text-xl">{value}</div>
       <div className="mt-auto flex items-center gap-1.5">
         <span className="truncate rounded-full bg-muted px-2.5 py-0.5 text-2xs font-medium text-muted-foreground">
           {hint}
@@ -184,7 +185,7 @@ export default function PlatformDashboard() {
   const canManageUsers = hasPlatformRank(role, "SUPER_ADMIN");
   const adminName = (session?.user.name ?? "Admin").split(" ")[0];
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["platform", "dashboard"],
     queryFn: () => api.get<DashboardPayload>("/api/v1/platform/dashboard"),
   });
@@ -216,7 +217,9 @@ export default function PlatformDashboard() {
     [baseDomain],
   );
 
-  if (error) {
+  // Only a failed FIRST load replaces the page; a failed manual refresh keeps
+  // the last loaded snapshot and shows a non-blocking notice instead.
+  if (error && !data) {
     return (
       <>
         <PageHeader
@@ -238,30 +241,60 @@ export default function PlatformDashboard() {
   const latestDemos = (data?.demoRequests.latest ?? []).slice(0, 4);
 
   return (
-    <div className="space-y-6">
-      {/* ERP Admin welcome header + primary CTA */}
-      <FadeIn y={6} duration={0.3}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              Welcome back, {adminName}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Here&apos;s what&apos;s happening across your platform today.
-            </p>
-          </div>
-          {canCreateTenant && (
+    <div className="space-y-4">
+      <PageHeader
+        icon={LayoutDashboard}
+        animate
+        title="Platform dashboard"
+        description={`Welcome back, ${adminName}. Here's what's happening across every workspace today.`}
+        actions={
+          <>
             <Button
               type="button"
-              onClick={() => navigate("/admin/tenants?action=new")}
-              className="w-fit rounded-lg font-semibold shadow-xs"
+              variant="outline"
+              size="icon"
+              onClick={handleRetry}
+              disabled={isFetching}
+              aria-label="Refresh dashboard"
+              title="Refresh dashboard"
+              className="h-9 w-9 rounded-lg max-sm:h-11 max-sm:w-11"
             >
-              <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-              New organization
+              <RefreshCw
+                className={cn("h-4 w-4", isFetching && "animate-spin")}
+                aria-hidden="true"
+              />
             </Button>
-          )}
+            {canCreateTenant && (
+              <Button
+                type="button"
+                onClick={() => navigate("/admin/tenants?action=new")}
+                className="rounded-lg font-semibold shadow-xs"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                New organization
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-subtle px-4 py-3 text-sm text-warning-foreground dark:text-warning"
+        >
+          <span>Couldn&apos;t refresh. Showing the last loaded data.</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRetry}
+            disabled={isFetching}
+          >
+            Try again
+          </Button>
         </div>
-      </FadeIn>
+      )}
 
       {/* ERP StatsCard KPI grid */}
       {isLoading || !kpis ? (
@@ -269,23 +302,23 @@ export default function PlatformDashboard() {
           role="status"
           aria-label="Loading metrics"
           aria-busy="true"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+          className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5"
         >
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="rounded-lg border border-border bg-card p-4 shadow-xs">
-              <div className="mb-2.5 flex items-center justify-between">
-                <Skeleton className="h-3.5 w-24" />
-                <Skeleton className="h-9 w-9 rounded-full" />
+            <div key={i} className="rounded-lg border border-border bg-card p-3 shadow-xs sm:p-4">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <Skeleton className="h-3.5 w-20 sm:w-24" />
+                <Skeleton className="h-8 w-8 rounded-full sm:h-9 sm:w-9" />
               </div>
               <Skeleton className="mb-2 h-6 w-16" />
-              <Skeleton className="h-4 w-24 rounded-full" />
+              <Skeleton className="h-4 w-20 rounded-full sm:w-24" />
             </div>
           ))}
         </div>
       ) : (
         <StaggerContainer
           staggerDelay={0.07}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+          className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5"
         >
           <StaggerItem>
             <ErpStatsCard
@@ -340,12 +373,12 @@ export default function PlatformDashboard() {
         </StaggerContainer>
       )}
 
-      {/* ERP Main Content Grid: 2/3 Recent Activity + 1/3 Quick Actions */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="rounded-lg border-border bg-card shadow-xs lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-            <CardTitle as="h2" className="text-lg font-semibold text-foreground">
-              Recent Activity
+      {/* ERP Main Content Grid: 2/3 Recent activity + 1/3 Quick actions */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="gap-0 rounded-lg border-border bg-card shadow-xs lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+            <CardTitle as="h2" className="text-base font-semibold text-foreground">
+              Recent activity
             </CardTitle>
             <Badge variant="outline" className="rounded-full bg-info-subtle px-2.5 py-0.5 text-xs font-medium text-info border-info/20">
               {recentAudit.length} recent
@@ -396,16 +429,16 @@ export default function PlatformDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg border-border bg-card shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle as="h2" className="text-lg font-semibold text-foreground">
-              Quick Actions
+        <Card className="gap-0 rounded-lg border-border bg-card shadow-xs">
+          <CardHeader className="pb-4">
+            <CardTitle as="h2" className="text-base font-semibold text-foreground">
+              Quick actions
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <QuickActionTile
               icon={Wallet}
-              title="Plans & Billing"
+              title="Plans & billing"
               description="Review subscriptions and invoices"
               to="/admin/billing"
               tint="bg-primary/10 text-primary-strong ring-1 ring-primary/15"
@@ -413,7 +446,7 @@ export default function PlatformDashboard() {
             {canManageUsers && (
               <QuickActionTile
                 icon={Users}
-                title="Manage Users"
+                title="Manage users"
                 description="Add or modify platform operators"
                 to="/admin/users"
                 tint="bg-info-subtle text-info ring-1 ring-info/20"
@@ -421,14 +454,14 @@ export default function PlatformDashboard() {
             )}
             <QuickActionTile
               icon={Activity}
-              title="System Monitoring"
+              title="System monitoring"
               description="Review health and demo requests"
               to="/admin/monitoring"
               tint="bg-success-subtle text-success ring-1 ring-success/20"
             />
             <QuickActionTile
               icon={Settings}
-              title="Platform Settings"
+              title="Platform settings"
               description="Configure branding and modules"
               to="/admin/settings"
               tint="bg-warning-subtle text-warning-foreground dark:text-warning ring-1 ring-warning/20"
@@ -438,7 +471,7 @@ export default function PlatformDashboard() {
       </div>
 
       {/* Growth & Plan Mix Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <ChartCard
           title="Platform growth"
           headingLevel="h2"
@@ -515,9 +548,9 @@ export default function PlatformDashboard() {
       </div>
 
       {/* Recent Organizations & Demo Requests */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="rounded-lg border-border bg-card shadow-xs lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="gap-0 rounded-lg border-border bg-card shadow-xs lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
             <div>
               <CardTitle as="h2" className="text-base font-semibold text-foreground">
                 Recent organizations
@@ -542,8 +575,8 @@ export default function PlatformDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg border-border bg-card shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+        <Card className="gap-0 rounded-lg border-border bg-card shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle as="h2" className="text-base font-semibold text-foreground">
               Demo requests
               {data ? (
@@ -580,14 +613,14 @@ export default function PlatformDashboard() {
       </div>
 
       {/* ERP Admin bottom glass status bar (real live counts only) */}
-      <Card className="glass rounded-lg p-6 shadow-xs">
+      <Card className="glass rounded-lg p-5 shadow-xs">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-success-subtle p-3">
               <Server className="h-6 w-6 text-success" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="font-semibold text-foreground">Platform Status</h2>
+              <h2 className="font-semibold text-foreground">Platform status</h2>
               <p className="text-sm text-muted-foreground">Live workspace &amp; account counts</p>
             </div>
           </div>
@@ -604,12 +637,21 @@ export default function PlatformDashboard() {
               <p className="text-xs text-muted-foreground">Workspace users</p>
               <p className="font-semibold tabular-nums text-foreground">{kpis ? kpis.totalUsers : "—"}</p>
             </div>
-            <Badge variant="outline" className="border-success/25 bg-success-subtle px-3 py-1 text-xs font-semibold text-success">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-                Live
-              </span>
-            </Badge>
+            {kpis ? (
+              <Badge variant="outline" className="border-success/25 bg-success-subtle px-3 py-1 text-xs font-semibold text-success">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+                  Live
+                </span>
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="border-border bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-muted-foreground" aria-hidden="true" />
+                  Loading
+                </span>
+              </Badge>
+            )}
           </div>
         </div>
       </Card>

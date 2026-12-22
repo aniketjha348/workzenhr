@@ -12,6 +12,8 @@
 
 import { use, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { readPublicToken, scrubPublicToken } from "@/shared/utils/public-token";
+import { publicFetch } from "@/shared/utils/public-fetch";
+import { publicErrorMessage } from "@/shared/utils/public-error-copy";
 
 interface PublicPreboardingView {
   firstName: string | null;
@@ -47,22 +49,6 @@ interface PublicPreboardingReview {
   comment: string;
   /** OPEN | RESOLVED */
   status: string;
-}
-
-interface ApiEnvelope<T> {
-  success?: boolean;
-  data?: T;
-  error?: string | null;
-  errorCode?: string | null;
-}
-
-async function publicFetch<T>(path: string, init: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
-  const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
-  if (!res.ok || !json || json.success === false) {
-    throw new Error(json?.error ?? `Request failed (${res.status}). Please try again in a moment.`);
-  }
-  return json.data as T;
 }
 
 // Only editable fields are submitted; blanks are omitted so the backend
@@ -167,7 +153,12 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
       applyView(data);
     } catch (err) {
       setView(null);
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.");
+      setError(
+        publicErrorMessage(
+          err,
+          "We couldn't open this preboarding form. Check that the link is complete, or ask your HR contact for a new link.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -214,7 +205,9 @@ export default function PublicPreboardingPage({ params }: { params: Promise<{ id
       setHrNote("");
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.");
+      setError(
+        publicErrorMessage(err, "We couldn't save your details. Please try again in a moment."),
+      );
     } finally {
       setSubmitting(false);
     }

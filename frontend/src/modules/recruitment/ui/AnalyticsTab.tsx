@@ -26,7 +26,7 @@ export function AnalyticsTab({
   if (loading || !data) return <KpiSkeleton count={4} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatsCard title="Open jobs" value={data.openJobs} icon={<Briefcase className="h-5 w-5" />} variant="primary" />
         <StatsCard title="Active candidates" value={data.activeCandidates} icon={<Users2 className="h-5 w-5" />} variant="primary" />
@@ -37,7 +37,7 @@ export function AnalyticsTab({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-5">
             <h3 className="text-sm font-medium">Hiring funnel</h3>
             <p className="mt-1 text-xs text-muted-foreground">Candidates per stage across all openings.</p>
@@ -59,7 +59,7 @@ export function AnalyticsTab({
             </div>
           </CardContent>
         </Card>
-        <Card className="shadow-xs">
+        <Card className="p-0 shadow-xs">
           <CardContent className="p-5">
             <h3 className="text-sm font-medium">Open jobs by department</h3>
             <p className="mt-1 text-xs text-muted-foreground">Where the current openings sit.</p>

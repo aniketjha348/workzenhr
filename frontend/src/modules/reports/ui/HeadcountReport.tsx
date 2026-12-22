@@ -26,7 +26,7 @@ export function HeadcountReport({ queryString = "" }: { queryString?: string }) 
   if (q.error) return <InlineErrorMessage message={q.error.message} error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isLoading)
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <KpiSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-4" />
         <BarsSkeleton />
         <ReportGrid>
@@ -41,7 +41,7 @@ export function HeadcountReport({ queryString = "" }: { queryString?: string }) 
   const chartData = data.chart.map((m) => ({ ...m, label: monthLabel(m.month) }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Current headcount" value={data.summary.current} icon={Users2} iconClassName="text-primary-strong" />
         <StatCard label="Joins this year" value={data.summary.joinsThisYear} icon={TrendingUp} iconClassName="text-primary-strong" />

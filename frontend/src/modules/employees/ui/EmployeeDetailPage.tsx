@@ -126,7 +126,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
     const notFound = query.error instanceof ApiClientError && query.error.status === 404;
     return (
       <>
-        <PageHeader title="Employee" backTo="/app/employees" />
+        <PageHeader icon={Users} title="Employee" backTo="/app/employees" />
         {notFound ? (
           <EmptyState
             title="Employee not found"
@@ -143,8 +143,8 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
   if (query.isLoading || !query.data) {
     return (
       <>
-        <PageHeader title="Employee" backTo="/app/employees" />
-        <Card className="shadow-xs">
+        <PageHeader icon={Users} title="Employee" backTo="/app/employees" />
+        <Card className="p-0 shadow-xs">
           <CardContent className="space-y-3 p-6">
             <Skeleton className="h-6 w-56" />
             <Skeleton className="h-4 w-full max-w-80" />
@@ -189,7 +189,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
         }
       />
 
-      <Card className="mt-4">
+      <Card className="mt-4 p-0">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
           <UserAvatar name={name} className="h-14 w-14 text-lg" />
           <div className="min-w-0 flex-1 space-y-2">
@@ -272,7 +272,7 @@ export default function EmployeeDetailPage({ employeeId }: { employeeId: string 
       </div>
 
       <Tabs value={detailTab} onValueChange={(v) => setTabParam(v)} className="mt-4">
-        <TabsList aria-label="Employee sections" className="max-w-full justify-start overflow-x-auto">
+        <TabsList aria-label="Employee sections">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="job">Job &amp; salary</TabsTrigger>
           {canView360Attendance && <TabsTrigger value="attendance">Attendance</TabsTrigger>}

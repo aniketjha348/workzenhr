@@ -307,7 +307,7 @@ export function OrgChartSection({ canOpenProfile }: { canOpenProfile: boolean })
             No employees match your search.
           </p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Employee directory">
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Employee directory">
             {directoryRows.map((node) => (
               <li key={node.id}>
                 <DirectoryCard node={node} canOpenProfile={canOpenProfile} />

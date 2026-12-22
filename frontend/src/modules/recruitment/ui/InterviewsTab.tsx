@@ -74,7 +74,7 @@ export function InterviewsTab({
   if (error) return <InlineErrorMessage message={error} onRetry={onRetry} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Upcoming ({upcoming.length})</h2>
         {loading ? (
@@ -92,7 +92,7 @@ export function InterviewsTab({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {upcoming.map((i) => (
-              <Card key={i.id} className="shadow-xs">
+              <Card key={i.id} className="p-0 shadow-xs">
                 <CardContent className="space-y-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">

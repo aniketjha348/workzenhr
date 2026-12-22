@@ -20,9 +20,9 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
 
   return (
     <FadeIn className="h-full">
-      <Card className="h-full gap-0 rounded-lg p-6 shadow-xs">
+      <Card className="h-full gap-0 rounded-lg p-5 shadow-xs">
         <CardHeader className="px-0 pb-4">
-          <CardTitle as="h3" className="flex items-center gap-2 text-lg font-semibold">
+          <CardTitle as="h3" className="flex items-center gap-2 text-base font-semibold">
             <Cake className="h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
             Upcoming celebrations
           </CardTitle>

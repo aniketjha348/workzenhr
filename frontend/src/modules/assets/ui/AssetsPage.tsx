@@ -187,6 +187,7 @@ export default function AssetsPage() {
   return (
     <>
       <PageHeader
+        icon={Boxes}
         title="Assets"
         description="Register laptops, phones and other equipment — track who holds what."
         actions={

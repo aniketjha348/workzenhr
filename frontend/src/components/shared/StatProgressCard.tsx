@@ -84,7 +84,14 @@ export const StatProgressCard = memo(function StatProgressCard({
 
       {showProgress && (
         <div className="space-y-1.5">
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
+          <div
+            role="progressbar"
+            aria-label={`${title} progress`}
+            aria-valuenow={Math.round(percentage)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 overflow-hidden rounded-full bg-muted"
+          >
             <motion.div
               initial={reduced ? false : { width: 0 }}
               animate={{ width: `${percentage}%` }}

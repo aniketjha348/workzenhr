@@ -63,11 +63,11 @@ export function NotificationBell() {
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between border-b px-3 py-2.5">
           <p className="text-sm font-semibold">Notifications</p>
           {unread > 0 && (
-            <button type="button" onClick={markAll} className="text-xs font-medium text-primary-strong hover:underline">
+            <button type="button" onClick={markAll} className="inline-flex items-center px-1 text-xs font-medium text-primary-strong hover:underline max-sm:min-h-11">
               Mark all read
             </button>
           )}
@@ -75,7 +75,7 @@ export function NotificationBell() {
         <div className="border-b px-3 py-2">
           <Link
             to="/app/notifications"
-            className="text-xs font-medium text-primary-strong hover:underline"
+            className="inline-flex items-center text-xs font-medium text-primary-strong hover:underline max-sm:min-h-11"
             onClick={() => setOpen(false)}
           >
             View all notifications

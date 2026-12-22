@@ -26,7 +26,7 @@ import { NotificationBell } from "@/modules/notifications/ui/NotificationBell";
 import { ProfileMenu } from "@/modules/tenant-workspace/ui/ProfileMenu";
 import { QuickCreateMenu } from "@/modules/tenant-workspace/ui/QuickCreateMenu";
 import { BrandTheme } from "@/modules/tenant-workspace/ui/BrandTheme";
-import { NAV } from "@/modules/tenant-workspace/services/navigation";
+import { NAV, visibleNavGroups } from "@/modules/tenant-workspace/services/navigation";
 import type { NavGroup } from "@/modules/tenant-workspace/services/navigation";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -107,6 +107,10 @@ export default function TenantApp() {
   const permissions = session?.permissions ?? EMPTY_PERMISSIONS;
   const features = session?.tenant.features ?? EMPTY_FEATURES;
   const planModules = session?.planModules ?? EMPTY_MODULES;
+  const canOpenSettings = ["settings:manage", "roles:manage", "audit:read"].some((perm) =>
+    hasPerm(permissions, perm)
+  );
+  const canOpenEss = hasPerm(permissions, "ess:access");
 
   // Default landing route by role
   const effectivePath = route.path === "/app" || route.path === "/app/" ? defaultRouteFor(permissions) : route.path;
@@ -122,28 +126,7 @@ export default function TenantApp() {
   }, [effectivePath]);
 
   const nav = useMemo(
-    () =>
-      NAV.map((g) => ({
-        ...g,
-        items: g.items
-          .filter(
-            (item) =>
-              (!item.perm || hasPerm(permissions, item.perm)) &&
-              (!item.feature || (features[item.feature] !== false && planModules.includes(item.feature)))
-          )
-          .map((item) =>
-            item.children
-              ? {
-                  ...item,
-                  children: item.children.filter(
-                    (child) =>
-                      (!child.perm || hasPerm(permissions, child.perm)) &&
-                      (!child.feature || (features[child.feature] !== false && planModules.includes(child.feature)))
-                  ),
-                }
-              : item
-          ),
-      })).filter((g) => g.items.length > 0),
+    () => visibleNavGroups(NAV, { permissions, features, planModules }),
     [permissions, features, planModules]
   );
 
@@ -209,7 +192,7 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-topbar="" className="no-print sticky top-0 z-(--layer-sticky) flex h-14 items-center gap-1.5 border-b border-border/80 bg-card/90 px-3 backdrop-blur-sm sm:gap-2.5 sm:px-4 lg:px-5">
+          <header data-topbar="" className="no-print sticky top-0 z-(--layer-sticky) flex h-14 items-center gap-1.5 border-b border-border/80 bg-card/90 px-4 backdrop-blur-sm sm:gap-2.5 sm:px-5 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -259,7 +242,15 @@ export default function TenantApp() {
                 <HelpCircle className="h-5 w-5" aria-hidden="true" />
               </button>
               <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-              <ProfileMenu onLogout={() => logout("tenant")} onOpenHelp={() => setHelpOpen(true)} name={session?.user.name} email={session?.user.email} role={session?.user.role} />
+              <ProfileMenu
+                onLogout={() => logout("tenant")}
+                onOpenHelp={() => setHelpOpen(true)}
+                name={session?.user.name}
+                email={session?.user.email}
+                role={session?.user.role}
+                canOpenSettings={canOpenSettings}
+                canOpenEss={canOpenEss}
+              />
             </div>
           </header>
           {/* Unverified but usable (no verification mail delivered): inform
@@ -282,7 +273,7 @@ export default function TenantApp() {
               {/* RouteFade re-keys per route: one shared page entrance across
                   every tenant module (reduced-motion safe). */}
               <RouteFade dep={effectivePath}>
-                <Container className="space-y-4 p-4 pb-24 sm:p-5 sm:pb-24 lg:p-6">{content}</Container>
+                <Container padded={false} className="space-y-4 p-4 pb-24 sm:p-5 sm:pb-24 lg:p-6">{content}</Container>
               </RouteFade>
             </PullToRefresh>
           </main>
@@ -538,15 +529,15 @@ function SidebarContent({
         className={cn(
           "flex border-b border-sidebar-border",
           collapsed
-            ? "flex-col items-center gap-1 px-0 py-2"
-            : cn("h-14 items-center gap-2.5 px-3", onToggle ? "justify-between" : "pr-8"),
+              ? "h-14 flex-col items-center justify-center gap-0.5 px-0 py-0"
+              : cn("h-14 items-center gap-2.5 px-3", onToggle ? "justify-between" : "pr-12"),
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
           <div
             className={cn(
               "flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary-strong",
-              collapsed ? "h-7 w-7" : "h-7 w-7",
+              collapsed ? "h-6 w-6" : "h-7 w-7",
             )}
           >
             {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
@@ -556,7 +547,7 @@ function SidebarContent({
               <p className="truncate text-xs font-semibold leading-tight text-sidebar-foreground">
                 {tenant?.name ?? "Workspace"}
               </p>
-              <p className="flex items-center gap-1 truncate text-[10px] text-sidebar-foreground/60">
+              <p className="flex items-center gap-1 truncate text-2xs text-sidebar-foreground/60">
                 <span
                   className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
                   aria-hidden="true"
@@ -574,7 +565,8 @@ function SidebarContent({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            data-collapsed={collapsed}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[collapsed=true]:h-6 data-[collapsed=true]:w-6"
           >
             <ChevronRight
               className={cn("h-3.5 w-3.5 transition-transform duration-200", !collapsed && "rotate-180")}
