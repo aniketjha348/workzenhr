@@ -223,63 +223,59 @@ export default function EmployeesPage() {
         description={`${total} ${total === 1 ? "person" : "people"} in your workspace.`}
         actions={
           <>
+            <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                title="Table view"
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+                  viewMode === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("card")}
+                aria-pressed={viewMode === "card"}
+                title="Card grid view"
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
+                  viewMode === "card" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
             {canWrite && (
               <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload className="mr-1.5 h-4 w-4" /> Import CSV
+                <Upload className="mr-1 h-3.5 w-3.5" /> Import CSV
               </Button>
             )}
             <Button variant="outline" onClick={exportCsv} disabled={exporting} aria-busy={exporting || undefined}>
-              <Download className="mr-1.5 h-4 w-4" /> Export CSV
+              <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
             </Button>
             {canWrite && (
               <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
-                <UserPlus className="mr-1.5 h-4 w-4" /> Add employee
+                <UserPlus className="mr-1 h-3.5 w-3.5" /> Add employee
               </Button>
             )}
           </>
         }
       />
 
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <EmployeesToolbar
-            searchInput={searchInput}
-            onSearchChange={setSearchInput}
-            canReadOrg={canReadOrg}
-            departmentId={departmentId}
-            status={status}
-            employmentType={employmentType}
-            departments={org.data?.departments ?? []}
-            onFilterChange={writeParams}
-          />
-        </div>
-        <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="View mode">
-          <button
-            type="button"
-            onClick={() => setViewMode("table")}
-            aria-pressed={viewMode === "table"}
-            title="Table view"
-            className={cn(
-              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
-              viewMode === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("card")}
-            aria-pressed={viewMode === "card"}
-            title="Card grid view"
-            className={cn(
-              "inline-flex h-full items-center justify-center rounded-md px-2 text-xs transition-colors",
-              viewMode === "card" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <EmployeesToolbar
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        canReadOrg={canReadOrg}
+        departmentId={departmentId}
+        status={status}
+        employmentType={employmentType}
+        departments={org.data?.departments ?? []}
+        onFilterChange={writeParams}
+      />
 
       {org.isError && (
         <p role="alert" className="text-xs text-destructive">

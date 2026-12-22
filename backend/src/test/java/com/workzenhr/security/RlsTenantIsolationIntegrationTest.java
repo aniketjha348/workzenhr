@@ -210,7 +210,8 @@ class RlsTenantIsolationIntegrationTest {
         //    catalogue") ENABLEs biometric_device_models (lines 47-49), no FORCE.
         // Everything else in public must carry a tenant_id column.
         Set<String> globals = new LinkedHashSet<>(List.of(
-                "biometric_device_models", "demo_request", "plans", "platform_audit_log",
+                "biometric_device_models", "demo_request", "plans", "platform_access_bundle",
+                "platform_audit_log", "platform_global_holiday", "platform_role_template",
                 "platform_setting", "platform_user", "tenant"));
         try (Connection conn = connect()) {
             Set<String> tenantTables = tenantTables(conn);
@@ -231,7 +232,9 @@ class RlsTenantIsolationIntegrationTest {
             //   survey_answers = 130.
             // + V70__engagement_feed.sql adds three tenant-scoped tables:
             //   feed_posts, feed_post_reactions, engagement_settings = 133.
-            assertThat(tenantTables).as("tenant table count (V70 baseline)").hasSize(133);
+            // + V73__employee_id_cards.sql adds two tenant-scoped tables:
+            //   id_card_template, id_card_issuance = 135.
+            assertThat(tenantTables).as("tenant table count (V73 baseline)").hasSize(135);
 
             Set<String> unclassified = new TreeSet<>(allTables);
             unclassified.removeAll(globals);

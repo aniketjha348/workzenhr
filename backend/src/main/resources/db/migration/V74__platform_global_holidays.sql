@@ -23,6 +23,11 @@ create index idx_platform_global_holiday_year on platform_global_holiday (holida
 
 grant select, insert, update, delete on platform_global_holiday to workzenhr_app;
 
+alter table platform_global_holiday enable row level security;
+create policy rls_platform_global_holiday on platform_global_holiday for all
+    using (current_setting('app.scope', true) = 'platform')
+    with check (current_setting('app.scope', true) = 'platform');
+
 insert into platform_global_holiday (id, holiday_key, name, holiday_date, holiday_year, country_code, type, description, created_at, updated_at)
 values
     ('gh-in-2026-republic', 'republic-day', 'Republic Day', '2026-01-26', 2026, 'IN', 'NATIONAL', 'India Republic Day', now(), now()),

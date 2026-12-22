@@ -35,6 +35,16 @@ create table platform_role_template (
 grant select, insert, update, delete on platform_access_bundle to workzenhr_app;
 grant select, insert, update, delete on platform_role_template to workzenhr_app;
 
+alter table platform_access_bundle enable row level security;
+create policy rls_platform_access_bundle on platform_access_bundle for all
+    using (current_setting('app.scope', true) = 'platform')
+    with check (current_setting('app.scope', true) = 'platform');
+
+alter table platform_role_template enable row level security;
+create policy rls_platform_role_template on platform_role_template for all
+    using (current_setting('app.scope', true) = 'platform')
+    with check (current_setting('app.scope', true) = 'platform');
+
 insert into platform_access_bundle (id, slug, name, description, category, modules_csv, is_active, created_at, updated_at)
 values
     ('ab-core-hr', 'core-hr', 'Core HR Suite', 'Employee directory, org structure, ID cards, self-service & documents.', 'core', 'employees,organization,ess,documents,letters', true, now(), now()),

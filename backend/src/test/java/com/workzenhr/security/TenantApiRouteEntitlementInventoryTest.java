@@ -59,6 +59,7 @@ class TenantApiRouteEntitlementInventoryTest {
             Map.entry("approvals", "approvals"),
             Map.entry("assets", "assets"),
             Map.entry("employees", "employees"),
+            Map.entry("id-cards", "employees"),
             Map.entry("ess", "ess"),
             Map.entry("expenses", "expenses"),
             Map.entry("feed", "announcements"),
