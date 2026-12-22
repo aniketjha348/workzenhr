@@ -268,7 +268,7 @@ export default function PlatformApp() {
                 </Container>
               </RouteFade>
               <footer className="mt-auto border-t border-border/30 px-4 py-3 text-center">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+                <p className="text-2xs font-medium uppercase tracking-[0.16em] text-muted-foreground/70">
                   © {new Date().getFullYear()} {APP_NAME} Platform Admin · Internal use only
                 </p>
               </footer>
@@ -327,11 +327,14 @@ function PlatformSidebarNav({
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center rounded-lg text-compact font-medium outline-none transition-all duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    "relative flex items-center rounded-lg text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                     collapsed ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2",
                     active
-                      ? "bg-primary/10 font-semibold text-primary-strong shadow-xs ring-1 ring-primary/15"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ? cn(
+                          "bg-primary/10 font-semibold text-primary-strong ring-1 ring-inset ring-primary/15",
+                          !collapsed && "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-primary",
+                        )
+                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                   )}
                 >
                   <item.icon
