@@ -41,6 +41,20 @@ class EmailVerificationServiceTest {
         return new EmailVerificationService(repo, mailPort, "");
     }
 
+    /** Fake mail port whose delivery result a test can change; defaults to a successful send. */
+    private static final class MutableMailPort implements MailPort {
+        private MailResult result = MailResult.sent();
+
+        void set(MailResult result) {
+            this.result = result;
+        }
+
+        @Override
+        public MailResult send(MailRequest request) {
+            return result;
+        }
+    }
+
     @Test
     void resendFailedMailKeepsOutOfBandToken() {
         TenantUser user = tenantUser();
@@ -121,5 +135,30 @@ class EmailVerificationServiceTest {
         String mailedToken = captured.get().textBody().split("verification token:\n")[1].split("\\s")[0];
         assertEquals(EmailVerificationTokens.hash(mailedToken), user.getEmailVerificationTokenHash(),
                 "mailed token must be the token whose hash is stored");
+    }
+
+    @Test
+    void resendMarksDeliveredOnlyAfterSuccessfulSend() {
+        TenantUser user = tenantUser();
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        MutableMailPort mail = new MutableMailPort();
+        mail.set(MailPort.MailResult.sent());
+
+        service(repo, mail).resendVerification(user);
+
+        assertEquals(Boolean.TRUE, user.getEmailVerificationDelivered());
+    }
+
+    @Test
+    void failedResendNeverClearsDelivered() {
+        TenantUser user = tenantUser();
+        user.setEmailVerificationDelivered(true);
+        TenantUserRepository repo = mock(TenantUserRepository.class);
+        MutableMailPort mail = new MutableMailPort();
+        mail.set(MailPort.MailResult.failed("554 mailbox unavailable"));
+
+        service(repo, mail).resendVerification(user);
+
+        assertEquals(Boolean.TRUE, user.getEmailVerificationDelivered());
     }
 }

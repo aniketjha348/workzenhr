@@ -58,6 +58,14 @@ public class TenantUser {
     @Column(name = "email_verified")
     private Boolean emailVerified;
 
+    /**
+     * True once a verification mail was accepted by the mail transport;
+     * monotonic (never cleared). Defaults false so a failed first delivery
+     * does not lock a new owner out of the workspace they just created.
+     */
+    @Column(name = "email_verification_delivered")
+    private Boolean emailVerificationDelivered = Boolean.FALSE;
+
     /** Consecutive failed logins (reset on success); Wave AE account lockout. */
     @Column(name = "failed_login_count")
     private Integer failedLoginCount;
@@ -205,6 +213,11 @@ public class TenantUser {
 
     public void setEmailVerified(Boolean emailVerified) {
         this.emailVerified = emailVerified;
+    }
+
+    public Boolean getEmailVerificationDelivered() { return emailVerificationDelivered; }
+    public void setEmailVerificationDelivered(Boolean emailVerificationDelivered) {
+        this.emailVerificationDelivered = emailVerificationDelivered;
     }
 
     public Integer getFailedLoginCount() { return failedLoginCount; }

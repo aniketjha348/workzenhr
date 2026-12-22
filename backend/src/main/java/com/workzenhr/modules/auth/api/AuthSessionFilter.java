@@ -230,7 +230,8 @@ public class AuthSessionFilter extends OncePerRequestFilter {
                 user.getRole(), user.getStatus(), user.getEmployeeId(),
                 Boolean.TRUE.equals(user.getMustChangePassword()),
                 permissions, SessionScope.TENANT,
-                user.getEmailVerified() == null || Boolean.TRUE.equals(user.getEmailVerified()));
+                user.getEmailVerified() == null || Boolean.TRUE.equals(user.getEmailVerified()),
+                Boolean.TRUE.equals(user.getEmailVerificationDelivered()));
         return Optional.of(currentUser);
     }
 
