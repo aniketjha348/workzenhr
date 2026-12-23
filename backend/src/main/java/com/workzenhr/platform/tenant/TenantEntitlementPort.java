@@ -27,6 +27,18 @@ public interface TenantEntitlementPort {
      */
     Optional<Entitlement> provisionTrial(String tenantId, String planKey, Instant now);
 
+    /**
+     * True when {@code planKey} names an existing, active plan that carries no
+     * charge at all (both canonical per-seat paise rates and both legacy rupee
+     * prices are zero or less). Unknown/inactive keys are false, never free.
+     *
+     * <p>Used by self-serve signup: a public signup may only provision the free
+     * plan; paid plans are purchased later from the tenant Billing surface.
+     */
+    default boolean isFreePlan(String planKey) {
+        return false;
+    }
+
     /** Current entitlement of a tenant, empty when no subscription exists. */
     Optional<Entitlement> findByTenantId(String tenantId);
 

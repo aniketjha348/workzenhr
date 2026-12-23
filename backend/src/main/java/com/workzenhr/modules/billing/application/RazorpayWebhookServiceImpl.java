@@ -71,6 +71,19 @@ public class RazorpayWebhookServiceImpl implements RazorpayWebhookService {
                         && subscriptionService.settleVerifiedRenewal(orderId, paymentId, amount);
                 return new RazorpayWebhookResult(eventType, settled ? "SETTLED" : "IGNORED");
             }
+            case "payment_link.paid": {
+                JsonNode link = event.path("payload").path("payment_link").path("entity");
+                String linkId = text(link.path("id"));
+                JsonNode chosen = firstPaymentWithId(link.path("payments"));
+                String paymentId = chosen == null ? null : text(chosen.path("payment_id"));
+                long amount = chosen == null ? 0 : chosen.path("amount").asLong(0);
+                if (linkId == null || paymentId == null) {
+                    return new RazorpayWebhookResult(eventType, "IGNORED");
+                }
+                boolean settled = subscriptionService != null
+                        && subscriptionService.settleVerifiedRenewal(linkId, paymentId, amount);
+                return new RazorpayWebhookResult(eventType, settled ? "SETTLED" : "IGNORED");
+            }
             case "payment.failed": {
                 String orderId = text(payment.path("order_id"));
                 String reason = text(payment.path("error_description"));
@@ -89,5 +102,18 @@ public class RazorpayWebhookServiceImpl implements RazorpayWebhookService {
         }
         String value = node.asText();
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** First payment element that actually carries a payment id (amount comes from it). */
+    private static JsonNode firstPaymentWithId(JsonNode payments) {
+        if (payments == null || !payments.isArray()) {
+            return null;
+        }
+        for (JsonNode payment : payments) {
+            if (text(payment.path("payment_id")) != null) {
+                return payment;
+            }
+        }
+        return null;
     }
 }

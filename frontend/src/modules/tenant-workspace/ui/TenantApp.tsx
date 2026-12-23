@@ -57,6 +57,7 @@ const AnnouncementsPage = lazy(PAGE_LOADERS.announcements);
 const DocumentsPage = lazy(PAGE_LOADERS.documents);
 const ReportsPage = lazy(PAGE_LOADERS.reports);
 const SettingsPage = lazy(PAGE_LOADERS.settings);
+const BillingPage = lazy(PAGE_LOADERS.billing);
 const AccountPage = lazy(PAGE_LOADERS.account);
 const IntegrationsPage = lazy(PAGE_LOADERS.integrations);
 const LifecyclePage = lazy(PAGE_LOADERS.lifecycle);
@@ -430,6 +431,8 @@ function TenantRoutes({ path, permissions }: { path: string; permissions: string
       return <RoleGate perm="reports:read"><ReportsPage /></RoleGate>;
     case "settings":
       return <SettingsPage />;
+    case "billing":
+      return <RoleGate perm="billing:manage"><BillingPage /></RoleGate>;
     case "account":
       return <AccountPage />;
     case "integrations":

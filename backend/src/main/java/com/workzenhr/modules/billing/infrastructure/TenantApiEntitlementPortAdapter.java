@@ -28,6 +28,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class TenantApiEntitlementPortAdapter implements TenantApiEntitlementPort {
 
+    /** Tenant self-serve billing surface exempt from the subscription denial. */
+    private static final String TENANT_BILLING_PREFIX = "/api/v1/tenant/billing";
+
     private final TenantEntitlementPort entitlementPort;
     private final ModuleCatalogService moduleCatalog;
     private final SubscriptionPolicyService subscriptionPolicy;
@@ -78,9 +81,23 @@ public class TenantApiEntitlementPortAdapter implements TenantApiEntitlementPort
         if (tenantId == null || tenantId.isBlank()) {
             return Optional.of(new Denial("TENANT_NOT_RESOLVED", "A tenant is required."));
         }
+        if (isTenantBillingPath(requestPath)) {
+            // Billing is the self-serve recovery surface: it stays reachable
+            // when the subscription has expired or been cancelled. Only THIS
+            // denial is bypassed - auth, tenant binding, ACTIVE-tenant,
+            // verification, CSRF and maintenance stay in the boundary filter.
+            return Optional.empty();
+        }
 
         Optional<String> gatedModule = moduleCatalog.gatedModuleFromPath(requestPath);
         return evaluate(tenantId, gatedModule);
+    }
+
+    /** Exact segment match: {@code /billing} and {@code /billing/**} only. */
+    private static boolean isTenantBillingPath(String requestPath) {
+        return requestPath != null
+                && (requestPath.equals(TENANT_BILLING_PREFIX)
+                        || requestPath.startsWith(TENANT_BILLING_PREFIX + "/"));
     }
 
     @Override

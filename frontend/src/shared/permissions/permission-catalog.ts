@@ -51,6 +51,7 @@ export const PERMISSION_CATALOG: Record<string, string> = {
   "settings:manage": "Manage organization profile and branding",
   "roles:manage": "Manage users, roles and permissions",
   "audit:read": "View audit log",
+  "billing:manage": "Manage billing, plan, seats and invoices",
   "notifications:manage_webhooks": "Manage webhook subscriptions and deliveries",
   "ess:access": "Employee self-service",
 };

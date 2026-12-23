@@ -48,6 +48,7 @@ class SelfServeProvisioningAdapterTest {
         auditPort = mock(TenantAuditPort.class);
         adapter = new SelfServeProvisioningAdapter(
                 tenantRepository, tenantUserRepository, entitlementPort, auditPort);
+        when(entitlementPort.isFreePlan(anyString())).thenReturn(true);
         when(tenantRepository.save(any(Tenant.class))).thenAnswer(invocation -> {
             Tenant tenant = invocation.getArgument(0);
             tenant.setId("t-new");
@@ -65,7 +66,7 @@ class SelfServeProvisioningAdapterTest {
         TenantProvisioningPort.ProvisionedOwner owner = adapter.provisionWorkspace(
                 new TenantProvisioningPort.ProvisionRequest(
                         "  Acme Pvt Ltd ", "ACME", "IT", "11-50",
-                        "Asha", "Owner@Acme.Test", "bcrypt-hash", "growth"));
+                        "Asha", "Owner@Acme.Test", "bcrypt-hash", "starter"));
 
         assertEquals("t-new", owner.tenantId());
         assertEquals("u-owner", owner.userId());
@@ -80,7 +81,7 @@ class SelfServeProvisioningAdapterTest {
         assertEquals("ACTIVE", tenant.getValue().getStatus());
         assertEquals("owner@acme.test", tenant.getValue().getOwnerEmail());
 
-        verify(entitlementPort).provisionTrial(eq("t-new"), eq("growth"), any(Instant.class));
+        verify(entitlementPort).provisionTrial(eq("t-new"), eq("starter"), any(Instant.class));
 
         ArgumentCaptor<TenantUser> user = ArgumentCaptor.forClass(TenantUser.class);
         verify(tenantUserRepository).save(user.capture());
@@ -150,7 +151,7 @@ class SelfServeProvisioningAdapterTest {
         BusinessException failure = assertThrows(BusinessException.class,
                 () -> adapter.provisionWorkspace(new TenantProvisioningPort.ProvisionRequest(
                         "Acme", "acme", null, null, "Asha", "owner@acme.test",
-                        "bcrypt-hash", "growth")));
+                        "bcrypt-hash", "starter")));
 
         assertEquals(409, failure.status());
         verify(tenantRepository, never()).save(any());
@@ -158,17 +159,19 @@ class SelfServeProvisioningAdapterTest {
     }
 
     @Test
-    void unknownPlanPropagatesAndLeavesNoOwner() {
-        when(entitlementPort.provisionTrial(anyString(), anyString(), any(Instant.class)))
-                .thenThrow(new BusinessException("VALIDATION_FAILED", 400,
-                        "Plan 'nope' does not exist or is inactive."));
+    void paidPlanIsRejectedBeforeAnyWrite() {
+        when(entitlementPort.isFreePlan("professional")).thenReturn(false);
 
-        assertThrows(BusinessException.class,
+        BusinessException failure = assertThrows(BusinessException.class,
                 () -> adapter.provisionWorkspace(new TenantProvisioningPort.ProvisionRequest(
                         "Acme", "acme", null, null, "Asha", "owner@acme.test",
-                        "bcrypt-hash", "nope")));
+                        "bcrypt-hash", "professional")));
 
+        assertEquals("FREE_PLAN_REQUIRED", failure.errorCode());
+        assertEquals(422, failure.status());
+        verify(tenantRepository, never()).save(any());
         verify(tenantUserRepository, never()).save(any());
+        verify(entitlementPort, never()).provisionTrial(anyString(), anyString(), any(Instant.class));
         verify(auditPort, never()).write(any(), any(), any(), any(), any(), any(), any(), any());
     }
 

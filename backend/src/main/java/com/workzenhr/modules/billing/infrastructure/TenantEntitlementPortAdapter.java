@@ -3,6 +3,7 @@ package com.workzenhr.modules.billing.infrastructure;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.billing.application.ModuleCatalogService;
+import com.workzenhr.modules.billing.calculators.PlanPricingFacts;
 import com.workzenhr.modules.billing.domain.Plan;
 import com.workzenhr.modules.billing.domain.Subscription;
 import com.workzenhr.modules.billing.domain.SubscriptionSnapshot;
@@ -26,6 +27,8 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
 
     private static final long TRIAL_DAYS = 14;
     private static final long PERIOD_DAYS = 30;
+    /** Perpetual free-plan horizon (~10 years); the lifecycle job tops it up. */
+    private static final long PERPETUAL_DAYS = 3650;
 
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
@@ -68,15 +71,41 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
         Subscription sub = new Subscription();
         sub.setTenantId(tenantId);
         sub.setPlanId(plan.getId());
-        sub.setStatus("TRIAL");
         sub.setBillingCycle("MONTHLY");
-        sub.setSeats(plan.getIncludedSeats() > 0 ? plan.getIncludedSeats() : plan.getMaxSeats());
         sub.setStartedAt(start);
-        sub.setTrialEndsAt(start.plus(TRIAL_DAYS, ChronoUnit.DAYS));
-        sub.setCurrentPeriodEnd(start.plus(PERIOD_DAYS, ChronoUnit.DAYS));
         sub.setCreatedAt(start);
         sub.setUpdatedAt(start);
+        if (isFreePlan(plan)) {
+            // Starter (any zero-priced plan) is a perpetual free workspace:
+            // ACTIVE with no trial, so trial expiry can never lock it out.
+            sub.setStatus("ACTIVE");
+            sub.setTrialEndsAt(null);
+            sub.setSeats(plan.getMaxSeats() > 0
+                    ? plan.getMaxSeats() : Math.max(1, plan.getIncludedSeats()));
+            sub.setCurrentPeriodEnd(start.plus(PERPETUAL_DAYS, ChronoUnit.DAYS));
+        } else {
+            sub.setStatus("TRIAL");
+            sub.setSeats(plan.getIncludedSeats() > 0 ? plan.getIncludedSeats() : plan.getMaxSeats());
+            sub.setTrialEndsAt(start.plus(TRIAL_DAYS, ChronoUnit.DAYS));
+            sub.setCurrentPeriodEnd(start.plus(PERIOD_DAYS, ChronoUnit.DAYS));
+        }
         return Optional.of(toEntitlement(subscriptionRepository.save(sub)));
+    }
+
+    @Override
+    public boolean isFreePlan(String planKey) {
+        if (planKey == null || planKey.isBlank()) {
+            return false;
+        }
+        return planRepository.findByKey(planKey.trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(Plan::isActive)
+                .map(TenantEntitlementPortAdapter::isFreePlan)
+                .orElse(false);
+    }
+
+    /** True only when every canonical and legacy price field is zero. */
+    static boolean isFreePlan(Plan plan) {
+        return PlanPricingFacts.isFree(plan);
     }
 
     @Override

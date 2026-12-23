@@ -1,10 +1,6 @@
 package com.workzenhr.modules.billing.application;
 
 import com.workzenhr.common.BusinessException;
-import com.workzenhr.common.ErrorCodes;
-import com.workzenhr.modules.billing.domain.Plan;
-import com.workzenhr.modules.billing.infrastructure.PlanRepository;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -23,56 +19,26 @@ import org.springframework.stereotype.Service;
 @Service
 public class RazorpayOrderServiceImpl implements RazorpayOrderService {
 
-    private final PlanRepository planRepository;
-    private final RazorpayService razorpayService;
-
-    /** Legacy/test construction: unconfigured gateway (fail-closed). */
+    /** Legacy/test construction kept for wiring compatibility (no gateway use). */
     public RazorpayOrderServiceImpl() {
-        this(null, null);
     }
 
     @Autowired
-    public RazorpayOrderServiceImpl(PlanRepository planRepository, RazorpayService razorpayService) {
-        this.planRepository = planRepository;
-        this.razorpayService = razorpayService;
+    public RazorpayOrderServiceImpl(
+            com.workzenhr.modules.billing.infrastructure.PlanRepository planRepository,
+            RazorpayService razorpayService) {
+        // Dependencies are intentionally unused: this service never prices or
+        // creates an order while signup checkout is disabled. The constructor
+        // stays so existing bean wiring and tests keep compiling.
     }
 
     @Override
     public RazorpaySignupOrderResponseDTO createRazorpaySignupOrder(RazorpayOrderRequest request) {
-        if (planRepository == null || razorpayService == null) {
-            throw RazorpayServiceImpl.notConfigured();
-        }
-        if (request == null || request.planKey() == null || request.planKey().isBlank()) {
-            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422, "A plan key is required.");
-        }
-        if (request.seats() <= 0) {
-            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
-                    "At least one seat is required.");
-        }
-        String planKey = request.planKey().trim().toLowerCase(java.util.Locale.ROOT);
-        Plan plan = planRepository.findByKey(planKey)
-                .filter(Plan::isActive)
-                .orElseThrow(() -> new BusinessException(
-                        "PLAN_NOT_FOUND", 404, "The selected plan is not available."));
-        long perSeatPaise = plan.getPerSeatMonthlyPaise() > 0
-                ? plan.getPerSeatMonthlyPaise()
-                : (long) plan.getPriceMonthly() * 100;
-        if (perSeatPaise <= 0) {
-            throw new BusinessException("FREE_PLAN", 422,
-                    "The free plan does not need a payment.");
-        }
-        long amountPaise = perSeatPaise * request.seats();
-        RazorpayOrderDTO order = razorpayService.createOrder(new CreateRazorpayOrderRequestDTO(
-                amountPaise,
-                "signup_" + System.currentTimeMillis(),
-                Map.of("planKey", plan.getKey(), "seats", String.valueOf(request.seats()))));
-        String keyId = razorpayService.publicKeyId();
-        return new RazorpaySignupOrderResponseDTO(
-                order.id(),
-                order.amount(),
-                order.currency(),
-                keyId,
-                new RazorpayOrderPlanDTO(plan.getKey(), plan.getName()),
-                request.seats());
+        // Paid signup is not a product path any more: signup always provisions
+        // the free plan and paid plans are bought from the tenant Billing page
+        // after a verified gateway payment. Keep the endpoint wire-compatible
+        // but fail closed instead of starting a second payment surface.
+        throw new BusinessException("SIGNUP_CHECKOUT_DISABLED", 422,
+                "Paid plans are purchased from Billing inside your workspace, not at signup.");
     }
 }

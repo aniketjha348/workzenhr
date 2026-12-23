@@ -200,6 +200,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         if (safeRequest.seats() != null && safeRequest.seats() != sub.getSeats()) {
             sub.setSeats(safeRequest.seats());
         }
+        if (safeRequest.planKey() != null || safeRequest.status() != null
+                || safeRequest.billingCycle() != null || safeRequest.seats() != null) {
+            // Operator-driven change: recorded as a manual assignment on the
+            // subscription, never presented as a paid invoice.
+            sub.setAssignmentSource("MANUAL");
+        }
 
         // Seat-cap guard: when snapshot terms govern entitlement (an
         // existing snapshot, or the MIGRATION snapshot this request would
@@ -207,7 +213,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // Legacy subscriptions without any snapshot stay uncapped (TS).
         int resultingSeats = safeRequest.seats() != null ? safeRequest.seats() : sub.getSeats();
         Integer seatCap = migratedPlan != null
-                ? migratedPlan.getMaxSeats()
+                ? Integer.valueOf(migratedPlan.getMaxSeats())
                 : snapshotRepository.findTopBySubscriptionIdOrderByCreatedAtDesc(sub.getId())
                         .map(SubscriptionSnapshot::getMaxSeats)
                         .orElse(null);
@@ -400,7 +406,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         if (isBlank(orderId) || isBlank(paymentId)) {
             return false;
         }
-        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId.trim()).orElse(null);
+        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId.trim())
+                .orElseGet(() -> paymentRepository.findFirstByProviderLinkId(orderId.trim())
+                        .orElse(null));
         if (payment == null) {
             return false;
         }
@@ -413,7 +421,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return false;
         }
         long expected = expectedPaise(payment);
-        if (amountPaise > 0 && amountPaise != expected) {
+        if (amountPaise <= 0) {
+            // No positive gateway amount proof (an incomplete webhook payload
+            // must never settle a priced invoice).
+            return false;
+        }
+        if (amountPaise != expected) {
             paymentRepository.markPendingPaymentFailed(payment.getId(),
                     "Gateway amount " + amountPaise + " paise does not match invoice "
                             + expected + " paise.");
@@ -430,10 +443,40 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 ? null
                 : subscriptionRepository.findById(payment.getSubscriptionId()).orElse(null);
         if (sub != null) {
-            sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
-                    sub.getCurrentPeriodEnd(), sub.getBillingCycle(), now));
-            if ("TRIAL".equals(sub.getStatus()) || "PAST_DUE".equals(sub.getStatus())) {
+            if (!isBlank(payment.getPendingPlanId())) {
+                // This invoice paid for a plan change: apply it now, in the
+                // same transaction that won the settlement claim, starting a
+                // full cycle from today.
+                sub.setPlanId(payment.getPendingPlanId());
+                if (payment.getPendingSeats() != null && payment.getPendingSeats() > 0) {
+                    sub.setSeats(payment.getPendingSeats());
+                }
+                if (!isBlank(payment.getPendingBillingCycle())) {
+                    sub.setBillingCycle(payment.getPendingBillingCycle());
+                }
                 sub.setStatus("ACTIVE");
+                sub.setTrialEndsAt(null);
+                sub.setGraceEndsAt(null);
+                sub.setCancelAtPeriodEnd(false);
+                sub.setScheduledPlanId(null);
+                sub.setScheduledSeats(null);
+                sub.setScheduledBillingCycle(null);
+                sub.setTrialReminderSentAt(null);
+                sub.setRenewalReminderSentAt(null);
+                sub.setPaymentFailedReminderSentAt(null);
+                sub.setExpiryReminderSentAt(null);
+                sub.setAssignmentSource(null);
+                sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
+                        now, sub.getBillingCycle(), now));
+            } else {
+                sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
+                        sub.getCurrentPeriodEnd(), sub.getBillingCycle(), now));
+                if ("TRIAL".equals(sub.getStatus()) || "PAST_DUE".equals(sub.getStatus())) {
+                    sub.setStatus("ACTIVE");
+                }
+                sub.setGraceEndsAt(null);
+                sub.setRenewalReminderSentAt(null);
+                sub.setPaymentFailedReminderSentAt(null);
             }
             sub.setUpdatedAt(now);
             subscriptionRepository.save(sub);

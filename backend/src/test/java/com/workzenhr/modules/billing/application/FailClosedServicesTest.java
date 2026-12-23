@@ -41,12 +41,17 @@ class FailClosedServicesTest {
     }
 
     @Test
-    void razorpaySignupOrderThrowsNotConfigured() {
+    void razorpaySignupOrderIsDisabled() {
         RazorpayOrderServiceImpl service = new RazorpayOrderServiceImpl();
 
         assertThatThrownBy(() -> service.createRazorpaySignupOrder(
                         new RazorpayOrderRequest("pro", 10)))
-                .isInstanceOf(BusinessException.class).satisfies(FailClosedServicesTest::assertNotConfigured);
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException failure = (BusinessException) ex;
+                    assertThat(failure.errorCode()).isEqualTo("SIGNUP_CHECKOUT_DISABLED");
+                    assertThat(failure.status()).isEqualTo(422);
+                });
     }
 
     @Test

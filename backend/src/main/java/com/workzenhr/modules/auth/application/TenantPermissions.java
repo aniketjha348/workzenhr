@@ -16,6 +16,9 @@ public final class TenantPermissions {
     /** Webhook subscription/delivery management (notifications module). */
     public static final String NOTIFICATIONS_MANAGE_WEBHOOKS = "notifications:manage_webhooks";
 
+    /** Tenant billing surface: plan, seats, cycle, cancellation and invoices (OWNER by wildcard in v1). */
+    public static final String BILLING_MANAGE = "billing:manage";
+
     private static final List<String> EMPLOYEE = List.of(
             "ess:access", "leave:request", "attendance:request_wfh", "announcements:read",
             "expenses:request", "letters:request", "helpdesk:request", "polls:vote", "surveys:respond");

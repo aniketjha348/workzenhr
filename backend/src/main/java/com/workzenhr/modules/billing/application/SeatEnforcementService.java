@@ -19,6 +19,13 @@ public interface SeatEnforcementService {
     /** Seats left, or {@code null} when no limit is known / no subscription row. */
     Integer remainingSeats(String tenantId);
 
+    /**
+     * Effective seat limit for a tenant (purchased seats bounded by the latest
+     * snapshot cap, else the plan's employee cap), or {@code null} when
+     * unknown. Used by the tenant Billing summary.
+     */
+    Integer effectiveSeatLimit(String tenantId);
+
     /** Cheap pre-check. Throws {@link BusinessException} (TS: 403 SEAT_LIMIT) when full. */
     void assertSeatAvailable(String tenantId, int needed);
 

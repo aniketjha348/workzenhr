@@ -24,6 +24,10 @@ class RazorpayWebhookServiceImplTest {
     private static final String FAILED = """
             {"event":"payment.failed","payload":{"payment":{"entity":
             {"order_id":"order_1","error_description":"card declined"}}}}""";
+    private static final String LINK_PAID = """
+            {"event":"payment_link.paid","payload":{"payment_link":{"entity":
+            {"id":"plink_1","reference_id":"upgrade_1","status":"paid",
+             "payments":[{"payment_id":"pay_1","amount":149000}]}}}}""";
 
     private RazorpayService razorpayService;
     private SubscriptionService subscriptionService;
@@ -82,6 +86,17 @@ class RazorpayWebhookServiceImplTest {
 
         assertThat(result.eventType()).isEqualTo("payment.failed");
         assertThat(result.outcome()).isEqualTo("RECORDED");
+    }
+
+    @Test
+    void paidPaymentLinkSettlesTheMatchingInvoice() {
+        when(razorpayService.verifyWebhookSignature(LINK_PAID, "sig")).thenReturn(true);
+        when(subscriptionService.settleVerifiedRenewal("plink_1", "pay_1", 149_000)).thenReturn(true);
+
+        RazorpayWebhookResult result = service.handle(LINK_PAID, "sig");
+
+        assertThat(result.eventType()).isEqualTo("payment_link.paid");
+        assertThat(result.outcome()).isEqualTo("SETTLED");
     }
 
     @Test

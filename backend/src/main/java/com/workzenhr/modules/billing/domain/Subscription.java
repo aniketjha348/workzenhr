@@ -51,6 +51,40 @@ public class Subscription {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    /** Cancel requested: access continues until the period ends, then Starter. */
+    @Column(name = "cancel_at_period_end", nullable = false)
+    private boolean cancelAtPeriodEnd;
+
+    /** Downgrade scheduled for the end of the current period. */
+    @Column(name = "scheduled_plan_id")
+    private String scheduledPlanId;
+
+    @Column(name = "scheduled_seats")
+    private Integer scheduledSeats;
+
+    @Column(name = "scheduled_billing_cycle")
+    private String scheduledBillingCycle;
+
+    /** End of the dunning grace window after a failed/expired payment. */
+    @Column(name = "grace_ends_at")
+    private Instant graceEndsAt;
+
+    @Column(name = "trial_reminder_sent_at")
+    private Instant trialReminderSentAt;
+
+    @Column(name = "renewal_reminder_sent_at")
+    private Instant renewalReminderSentAt;
+
+    @Column(name = "payment_failed_reminder_sent_at")
+    private Instant paymentFailedReminderSentAt;
+
+    @Column(name = "expiry_reminder_sent_at")
+    private Instant expiryReminderSentAt;
+
+    /** How the current plan was assigned: null = self-serve/legacy, MANUAL or COMPED. */
+    @Column(name = "assignment_source")
+    private String assignmentSource;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -154,5 +188,85 @@ public class Subscription {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public boolean isCancelAtPeriodEnd() {
+        return cancelAtPeriodEnd;
+    }
+
+    public void setCancelAtPeriodEnd(boolean cancelAtPeriodEnd) {
+        this.cancelAtPeriodEnd = cancelAtPeriodEnd;
+    }
+
+    public String getScheduledPlanId() {
+        return scheduledPlanId;
+    }
+
+    public void setScheduledPlanId(String scheduledPlanId) {
+        this.scheduledPlanId = scheduledPlanId;
+    }
+
+    public Integer getScheduledSeats() {
+        return scheduledSeats;
+    }
+
+    public void setScheduledSeats(Integer scheduledSeats) {
+        this.scheduledSeats = scheduledSeats;
+    }
+
+    public String getScheduledBillingCycle() {
+        return scheduledBillingCycle;
+    }
+
+    public void setScheduledBillingCycle(String scheduledBillingCycle) {
+        this.scheduledBillingCycle = scheduledBillingCycle;
+    }
+
+    public Instant getGraceEndsAt() {
+        return graceEndsAt;
+    }
+
+    public void setGraceEndsAt(Instant graceEndsAt) {
+        this.graceEndsAt = graceEndsAt;
+    }
+
+    public Instant getTrialReminderSentAt() {
+        return trialReminderSentAt;
+    }
+
+    public void setTrialReminderSentAt(Instant trialReminderSentAt) {
+        this.trialReminderSentAt = trialReminderSentAt;
+    }
+
+    public Instant getRenewalReminderSentAt() {
+        return renewalReminderSentAt;
+    }
+
+    public void setRenewalReminderSentAt(Instant renewalReminderSentAt) {
+        this.renewalReminderSentAt = renewalReminderSentAt;
+    }
+
+    public Instant getPaymentFailedReminderSentAt() {
+        return paymentFailedReminderSentAt;
+    }
+
+    public void setPaymentFailedReminderSentAt(Instant paymentFailedReminderSentAt) {
+        this.paymentFailedReminderSentAt = paymentFailedReminderSentAt;
+    }
+
+    public Instant getExpiryReminderSentAt() {
+        return expiryReminderSentAt;
+    }
+
+    public void setExpiryReminderSentAt(Instant expiryReminderSentAt) {
+        this.expiryReminderSentAt = expiryReminderSentAt;
+    }
+
+    public String getAssignmentSource() {
+        return assignmentSource;
+    }
+
+    public void setAssignmentSource(String assignmentSource) {
+        this.assignmentSource = assignmentSource;
     }
 }
