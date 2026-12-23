@@ -83,7 +83,7 @@ export function CompareHubView() {
           title="Quick comparison snapshot"
           intro="A factual overview of how WorkZen HR positions itself against common alternatives in India."
         >
-          <p className="mb-2 text-xs text-muted-foreground sm:hidden">Swipe horizontally to compare all columns →</p>
+          <p className="mb-2 text-xs text-muted-foreground sm:hidden">Scroll the table sideways to see all columns →</p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
             <table aria-labelledby="snapshot-heading" className="w-full min-w-[680px] border-collapse text-left text-sm">
               <caption className="sr-only">Quick comparison of WorkZen HR against Keka, greytHR, HROne, Rippling and Frappe HR</caption>
@@ -192,13 +192,14 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
 
         <LandingSection
           id="comparison-table"
-          title={`Side-by-side: WorkZen HR vs ${page.competitor}`}
-          intro="Feature and platform facts based on WorkZen HR's current repository capabilities and publicly described competitor positioning."
+          title="Feature-by-feature comparison"
+          intro={
+            "WorkZen HR prices every plan in Indian rupees on its pricing page, runs PF, ESI, professional tax and TDS on versioned rule sets, and gives every new company a free workspace for up to 10 employees. Competitor rows describe publicly stated platform positioning; check each vendor's current plans before deciding."
+          }
         >
-          <p className="mb-2 text-xs text-muted-foreground sm:hidden">Swipe horizontally to compare all columns →</p>
+          <p className="mb-2 text-xs text-muted-foreground sm:hidden">Scroll the table sideways to see all columns →</p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
             <table aria-labelledby="comparison-table-heading" className="w-full min-w-[600px] border-collapse text-left text-sm">
-              <caption className="sr-only">Side-by-side comparison of WorkZen HR and {page.competitor}</caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th scope="col" className="sticky left-0 z-10 min-w-[116px] border-r border-border bg-muted/95 px-4 py-3 font-semibold text-foreground sm:w-1/4">Category</th>
@@ -238,7 +239,7 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
         </LandingSection>
 
         <LandingSection id="more-comparisons" title="Compare more HRMS platforms">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {COMPARISONS.filter((c) => c.slug !== page.slug).map((c) => (
               <a
                 key={c.slug}
@@ -248,6 +249,47 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
                 WorkZen HR vs {c.shortName} →
               </a>
             ))}
+          </div>
+        </LandingSection>
+
+        <LandingSection id="explore-workzen" title="See WorkZen HR for yourself">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <a
+              href="/pricing"
+              className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary-strong"
+            >
+              Pricing in Indian rupees — free plan up to 10 employees, paid plans from ₹149 per employee/month →
+            </a>
+            <a
+              href="/biometric-attendance-software"
+              className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary-strong"
+            >
+              Biometric attendance sync (ZKTeco/eSSL, Matrix, Hikvision) →
+            </a>
+            <a
+              href="/guides/pf-esi-professional-tax-tds-explained"
+              className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary-strong"
+            >
+              PF, ESI, professional tax and TDS explained for employers →
+            </a>
+            <a
+              href="/employee-self-service-software"
+              className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary-strong"
+            >
+              Employee self-service in English and Hindi →
+            </a>
+            <a
+              href="/guides"
+              className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary-strong"
+            >
+              HRMS and payroll guides for Indian companies →
+            </a>
+            <a
+              href="/about"
+              className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary-strong"
+            >
+              About WorkZen HR — official domain workzenhr.in →
+            </a>
           </div>
         </LandingSection>
 

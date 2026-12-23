@@ -113,8 +113,10 @@ export function LandingShell({ children }: { children: ReactNode }) {
               <span>WorkZen</span>
             </a>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-              HRMS software in India — employees, attendance, leave, payroll, recruitment and performance in one
-              secure workspace.
+              <span className="font-medium text-foreground">WorkZen HR</span> is the
+              official HRMS and payroll software at workzenhr.in for Indian companies —
+              employees, attendance, leave, PF/ESI/PT/TDS payroll, recruitment and
+              performance in one secure workspace.
             </p>
           </div>
           {FOOTER_COLS.map((col) => (

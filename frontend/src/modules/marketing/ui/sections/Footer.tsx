@@ -35,8 +35,10 @@ const COMPARE_LINKS: FooterLinkItem[] = [
 ];
 
 const RESOURCE_LINKS: FooterLinkItem[] = [
-  { kind: "route", label: "HRMS software", to: "/hrms-software" },
+  { kind: "route", label: "HRMS software in India", to: "/hrms-software" },
   { kind: "route", label: "Payroll software in India", to: "/payroll-software-india" },
+  { kind: "external", label: "PF, ESI, PT & TDS guide", href: "/guides/pf-esi-professional-tax-tds-explained" },
+  { kind: "external", label: "Biometric sync guide", href: "/guides/biometric-attendance-integration-guide" },
   { kind: "external", label: "Guides", href: "/guides" },
   { kind: "external", label: "Free HRMS software", href: "/free-hrms-software-india" },
   { kind: "external", label: "Biometric attendance", href: "/biometric-attendance-software" },
@@ -67,7 +69,10 @@ export function Footer() {
               <Logo />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              {APP_TAGLINE}. Built for Indian companies — PF, ESI, PT and TDS handled.
+              {APP_TAGLINE}.{" "}
+              <span className="font-medium text-foreground">WorkZen HR</span> is the
+              official HRMS and payroll software at workzenhr.in for Indian companies —
+              PF, ESI, PT and TDS handled.
             </p>
             <a
               href="mailto:support@workzenhr.in"

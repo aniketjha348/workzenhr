@@ -119,7 +119,7 @@ export const COMPARISONS: ComparisonPage[] = [
     slug: "hrone",
     competitor: "HROne",
     shortName: "HROne",
-    metaTitle: "WorkZen HR vs HROne — Pricing, Self-Serve Setup & Feature Comparison",
+    metaTitle: "WorkZen HR vs HROne — Pricing, Self-Serve Setup & Feature Comparison (India)",
     metaDescription:
       "Compare WorkZen HR vs HROne for Indian teams: public per-employee INR pricing, free 10-seat Starter plan, self-serve signup, biometric attendance, ID cards and database-level tenant isolation.",
     h1: "WorkZen HR vs HROne",

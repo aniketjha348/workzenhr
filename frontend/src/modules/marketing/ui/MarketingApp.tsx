@@ -20,6 +20,7 @@ import { preferredScrollBehavior } from "@/shared/utils/scroll";
 
 import { Navbar } from "./sections/Navbar";
 import { Hero } from "./sections/Hero";
+import { ProductFacts } from "./sections/ProductFacts";
 
 // Demo/careers are real navigations (footer <Link> targets), so their
 // loaders live in the shared lazy-pages registry: <Link> hover/focus
@@ -148,6 +149,7 @@ function MarketingHome({ anchor }: { anchor: string | null }) {
 
       <main id="main-content" className="flex-1">
         <Hero />
+        <ProductFacts />
         <Suspense fallback={<SectionFallback />}>
           <Features />
         </Suspense>

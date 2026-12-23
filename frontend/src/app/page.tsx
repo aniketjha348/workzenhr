@@ -17,6 +17,7 @@ import { Features } from "@/modules/marketing/ui/sections/Features";
 import { DashboardPreview } from "@/modules/marketing/ui/sections/DashboardPreview";
 import { Industries } from "@/modules/marketing/ui/sections/Industries";
 import { CompareStrip } from "@/modules/marketing/ui/sections/CompareStrip";
+import { ProductFacts } from "@/modules/marketing/ui/sections/ProductFacts";
 import { Pricing } from "@/modules/marketing/ui/sections/Pricing";
 import { Faq } from "@/modules/marketing/ui/sections/Faq";
 import { Footer } from "@/modules/marketing/ui/sections/Footer";
@@ -29,9 +30,12 @@ import { HomeSpaBridge } from "@/modules/marketing/ui/landing/HomeSpaBridge.clie
 // through the legacy SPA navigate() helper, which HomeSpaBridge completes
 // via the Next router on this page.
 export const metadata: Metadata = {
-  title: "WorkZen HR — HRMS Software in India | Payroll, Attendance & Leave",
+  // Brand-first: "WorkZen HR" leads so the brand query matches the title head,
+  // followed by the India HRMS modifier that separates this product from other
+  // "WorkZen" entities.
+  title: "WorkZen HR — Indian HRMS & Payroll Software | Free for 10 Employees",
   description:
-    "Manage employee records, attendance, leave, Indian payroll, recruitment and performance in one cloud-based HRMS for Indian teams.",
+    "WorkZen HR (workzenhr.in) is Indian HRMS and payroll software for SMEs: employee records, attendance with biometric sync, leave, PF/ESI/PT/TDS payroll, recruitment and performance. Free forever for up to 10 employees.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "WorkZen HR — HRMS Software in India",
@@ -87,6 +91,7 @@ export default async function Home() {
 
           <main id="main-content" className="flex-1">
             <Hero />
+            <ProductFacts />
             <Features />
             <DashboardPreview />
             <Industries />
