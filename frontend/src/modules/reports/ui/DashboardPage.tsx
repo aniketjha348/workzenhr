@@ -221,7 +221,7 @@ function DashboardWidgetGrid({
           {visible.length > 1 && (
             <Button
               type="button"
-              variant={editingLayout ? "default" : "outline"}
+              variant={editingLayout ? "secondary" : "outline"}
               size="sm"
               aria-pressed={editingLayout}
               onClick={() => setEditingLayout((v) => !v)}
@@ -237,7 +237,7 @@ function DashboardWidgetGrid({
               )}
             </Button>
           )}
-          <Button type="button" variant="outline" size="sm" onClick={() => setCustomizeOpen(true)}>
+          <Button type="button" variant="default" size="sm" onClick={() => setCustomizeOpen(true)}>
             <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Customize
           </Button>
         </div>
@@ -388,8 +388,6 @@ export default function DashboardPage() {
   const emptyWorkspace = !loading && data.kpis.totalEmployees === 0;
   const dataUpdatedAt = overview.dataUpdatedAt;
   const firstName = (session?.user.name ?? "there").split(" ")[0];
-  const now = new Date();
-  const todayLabel = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
   const onboardingSection =
     isOwner && !checklistDismissed ? (
@@ -490,7 +488,7 @@ export default function DashboardPage() {
         icon={LayoutGrid}
         animate
         title="Dashboard"
-        description={`Hello, ${firstName} · ${todayLabel} — here's what's happening at ${session?.tenant.name ?? "your workspace"} today.`}
+        description={`Hello, ${firstName}. Here is what is happening at ${session?.tenant.name ?? "your workspace"} today.`}
         actions={
           !loading && (
             <>

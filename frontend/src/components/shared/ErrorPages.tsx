@@ -99,11 +99,10 @@ export function ErrorFallback({
     <div role="alert" className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="flex max-w-md flex-col items-start gap-4">
         <Logo />
-        <p className="font-mono text-xs font-medium text-muted-foreground">500</p>
+        <p className="font-mono text-xs font-medium text-muted-foreground">Error code: 500</p>
         <h1 className="text-title font-semibold">Something went wrong</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          This view could not load right now. Try again, or reload the view. If the problem
-          continues, contact support.
+          We could not load this page. Please try again, or contact support if the issue persists.
         </p>
         {reference && (
           <p className="font-mono text-xs text-muted-foreground">Reference: {reference}</p>
@@ -114,8 +113,8 @@ export function ErrorFallback({
               Try again
             </Button>
           )}
-          <Button type="button" onClick={() => window.location.reload()}>
-            Reload
+          <Button type="button" variant="outline" onClick={() => navigate("/contact")}>
+            Contact support
           </Button>
           <Button type="button" variant="outline" onClick={() => navigate("/")}>
             Go to homepage

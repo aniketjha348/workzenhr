@@ -31,7 +31,7 @@ export function CelebrationsCard({ data }: { data: OverviewDTO }) {
         <CardContent className="space-y-5 px-0">
           {upcomingBirthdays.length === 0 && upcomingAnniversaries.length === 0 ? (
             <p className="rounded-lg bg-muted p-4 text-center text-sm text-muted-foreground">
-              No upcoming celebrations in the next 30 days.
+              No upcoming celebrations
             </p>
           ) : (
             <div className={cn("grid gap-5", upcomingBirthdays.length > 0 && upcomingAnniversaries.length > 0 && "md:grid-cols-2")}>

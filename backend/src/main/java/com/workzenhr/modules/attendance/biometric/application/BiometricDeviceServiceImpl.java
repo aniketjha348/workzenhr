@@ -105,8 +105,16 @@ public class BiometricDeviceServiceImpl implements BiometricDeviceService {
         if (connectorId != null) {
             link(tenantId, connectorId, saved.getId());
         }
+        String vendor = model.getVendor() == null ? "" : model.getVendor().trim();
+        String modelName = model.getModel() == null ? "" : model.getModel().trim();
+        // The catalogue model may already start with the vendor (e.g. "eSSL ..."):
+        // never render "eSSL eSSL".
+        String modelLabel = modelName.toLowerCase(java.util.Locale.ROOT)
+                .startsWith(vendor.toLowerCase(java.util.Locale.ROOT))
+                ? modelName
+                : (vendor + " " + modelName).trim();
         audit(context, "biometric.device.created", saved.getId(),
-                "Registered biometric device " + serial + " (" + model.getVendor() + " " + model.getModel() + ").");
+                "Registered biometric device " + serial + " (" + modelLabel + ").");
         return DeviceDto.from(saved, model);
     }
 

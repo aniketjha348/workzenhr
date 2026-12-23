@@ -57,7 +57,7 @@ public class OnboardingServiceImpl implements OnboardingService {
         {"salaryStructures", "Set up a salary structure",
             "Assign pay to an employee so payroll can produce their first payslip."},
         {"payrollRule", "Set up payroll rules",
-            "Statutory configuration (PF, ESI, PT, TDS) used by payroll runs."},
+            "Configure standard tax deductions and compliance contributions for your payroll runs."},
     };
 
     /** Optional cross-module setup counts: turns the five checklist items into real done flags. */
@@ -85,7 +85,7 @@ public class OnboardingServiceImpl implements OnboardingService {
                 "profile",
                 "Complete your organization profile",
                 profileDone,
-                "Add your industry and a short description under Settings -> Organization."));
+                "Add your industry and a short description under Settings > Organization."));
         OnboardingCountsReader.SetupCounts counts = setupCounts(ctx.tenantId());
         for (String[] deferred : DEFERRED_ITEMS) {
             // done is the real cross-module count > 0 when the count reader is

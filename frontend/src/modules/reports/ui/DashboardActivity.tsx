@@ -45,7 +45,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
             </CardTitle>
             {items.length > 0 && (
               <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
-                latest {items.length}
+                Latest {items.length}
               </span>
             )}
           </CardHeader>
@@ -80,7 +80,7 @@ export function DashboardActivity({ data, canViewRecruitment }: { data: Overview
             </CardTitle>
             {canViewRecruitment && (
               <Button type="button" variant="link" size="sm" data-compact="" className="h-auto p-0 text-xs" onClick={() => navigate("/app/recruitment")}>
-                Open recruitment
+                View recruitment
               </Button>
             )}
           </CardHeader>

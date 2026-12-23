@@ -28,6 +28,12 @@ const ROUTES: Record<string, string> = {
   payrollRule: "/app/payroll?tab=rules",
 };
 
+// Specific verbs for actions whose generic "Go" was ambiguous.
+const ACTION_LABELS: Record<string, string> = {
+  profile: "Complete profile",
+  payrollRule: "Set up payroll",
+};
+
 export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; onDismiss: () => void }) {
   const done = items.filter((i) => i.done).length;
   const total = items.length;
@@ -98,11 +104,11 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
                   variant="link"
                   size="sm"
                   data-compact=""
-                  aria-label={`Go to ${item.label}`}
+                  aria-label={ACTION_LABELS[item.key] ?? `Go to ${item.label}`}
                   onClick={() => navigate(ROUTES[item.key] ?? "/app/dashboard")}
-                  className="mt-0.5 h-auto shrink-0 gap-0.5 p-0 text-xs font-semibold"
+                  className="mt-0.5 h-auto shrink-0 gap-0.5 whitespace-nowrap p-0 text-xs font-semibold"
                 >
-                  Go <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                  {ACTION_LABELS[item.key] ?? "Go"} <ChevronRight className="h-3 w-3" aria-hidden="true" />
                 </Button>
               )}
             </li>
