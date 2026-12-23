@@ -115,7 +115,7 @@ const ErpStatsCard = memo(function ErpStatsCard({
   onClick?: () => void;
 }) {
   const content = (
-    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop sm:p-4">
+    <div className="flex h-full flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop sm:p-4">
       <div className="mb-2.5 flex items-center justify-between gap-2.5">
         <span className="truncate text-compact font-medium text-muted-foreground">{title}</span>
         <span
@@ -165,7 +165,7 @@ const QuickActionTile = memo(function QuickActionTile({
   return (
     <Link
       to={to}
-      className="group flex items-start gap-4 rounded-lg border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group flex items-start gap-4 rounded-lg border border-border bg-card p-4 transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-pop focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105", tint)}>
         <Icon className="h-5 w-5" aria-hidden="true" />

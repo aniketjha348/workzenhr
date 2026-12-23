@@ -69,7 +69,10 @@ export function SetupChecklist({ items, onDismiss }: { items: OnboardingItem[]; 
           aria-valuemax={100}
           aria-label={`Workspace setup: ${done} of ${total} complete`}
         >
-          <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${(done / total) * 100}%` }} />
+          <div
+            className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-(--motion-duration-standard) motion-reduce:transition-none"
+            style={{ transform: `scaleX(${done / total})` }}
+          />
         </div>
 
         <ul className="mt-5 grid gap-3 sm:grid-cols-2">

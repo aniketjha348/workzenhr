@@ -55,14 +55,14 @@ export function GuidesIndexView() {
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {guide.readingMinutes} min read
                 </p>
-                <h2 className="mt-2 text-lg font-semibold">
+                <h3 className="mt-2 text-lg font-semibold">
                   <a
                     href={`/guides/${guide.slug}`}
                     className="underline-offset-4 hover:underline"
                   >
                     {guide.title}
                   </a>
-                </h2>
+                </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{guide.excerpt}</p>
                 <p className="mt-4 text-sm">
                   <a

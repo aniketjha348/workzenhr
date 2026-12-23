@@ -301,7 +301,10 @@ function GoalCard({
             aria-valuenow={Math.min(100, Math.max(0, goal.progress))}
             aria-label={`Progress on ${goal.title}`}
           >
-            <div className={cn(goalProgressColor(goal.status), "h-full rounded-full transition-[width] duration-200")} style={{ width: `${Math.min(100, Math.max(0, goal.progress))}%` }} />
+            <div
+              className={cn(goalProgressColor(goal.status), "h-full w-full origin-left rounded-full transition-transform duration-(--motion-duration-standard) motion-reduce:transition-none")}
+              style={{ transform: `scaleX(${Math.min(100, Math.max(0, goal.progress)) / 100})` }}
+            />
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">Metric: {goal.metric}</p>
         </div>

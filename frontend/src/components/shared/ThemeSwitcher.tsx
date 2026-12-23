@@ -24,7 +24,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
           <Palette className="h-5 w-5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(92vw,360px)] p-0">
+      <PopoverContent align="end" aria-label="Theme and appearance" className="w-[min(92vw,360px)] p-0">
         <div className="border-b px-4 py-3">
           <p className="text-sm font-semibold">Theme &amp; appearance</p>
           <p className="text-xs text-muted-foreground">Personalise palettes, type, density and sidebar style.</p>

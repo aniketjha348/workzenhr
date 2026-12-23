@@ -182,7 +182,7 @@ export default function VerifyEmailPage({
             : "This link may have expired, already been used, or be incomplete.";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
       <div className="w-full max-w-md space-y-6">
         <div className="flex justify-center">
           <Logo />
@@ -200,7 +200,9 @@ export default function VerifyEmailPage({
                 <MailCheck className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
               )}
             </div>
-            <div className="space-y-1">
+            {/* Async verify/resend outcomes swap this text in place; announce
+                them instead of leaving screen-reader users on the old state. */}
+            <div className="space-y-1" role="status" aria-live="polite">
               <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
               <p className="text-sm text-muted-foreground">{description}</p>
             </div>

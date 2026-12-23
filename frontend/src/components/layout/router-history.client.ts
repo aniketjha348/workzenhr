@@ -64,7 +64,9 @@ export function useRoute(): RouteInfo {
         SECTION_TITLES[second ?? ""] ??
         (first === "admin" ? SECTION_TITLES[second ?? ""] : undefined) ??
         SECTION_TITLES[first ?? ""];
-      if (label) document.title = `${label} · WorkZen HR`;
+      // Reset when no section matches: otherwise a title from the previous
+      // route (e.g. "Sign in") survives navigation back to the marketing page.
+      document.title = label ? `${label} · WorkZen HR` : "WorkZen HR";
       // On a real navigation (not the mount sync): reset scroll and move
       // focus to the page landmark so keyboard/screen-reader users land at
       // the top of the new page instead of mid-scroll on the old one.

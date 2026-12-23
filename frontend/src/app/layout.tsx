@@ -23,14 +23,15 @@ export const instant = false;
 // mount here was dead weight — nothing called useToast().
 
 // ERP typography options (FontStyle in src/lib/theming/appearance.ts) are all
-// loaded here so AppearanceProvider can switch the UI font at runtime without
-// a network request. Outfit is the default; Inter/Roboto/Poppins/Lexend are
-// selectable in Appearance settings.
+// loaded here so AppearanceProvider can switch the UI font at runtime. Only
+// the default UI font (Inter, the tokens.css default) is preloaded; the
+// selectable alternates keep their @font-face rules but are fetched on demand
+// when a user actually picks them, instead of costing every visitor a preload.
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
-const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const lexend = Lexend({ variable: "--font-lexend", subsets: ["latin"] });
+const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], preload: false });
+const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin"], weight: ["400", "500", "600", "700"], preload: false });
+const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["400", "500", "600", "700"], preload: false });
+const lexend = Lexend({ variable: "--font-lexend", subsets: ["latin"], preload: false });
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   weight: ["400", "500", "600"],
@@ -45,6 +46,8 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
+  // Only Hindi content needs these glyphs; English pages should not preload them.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -67,10 +70,10 @@ export const metadata: Metadata = {
     images: [SOCIAL_IMAGE],
     locale: "en_IN",
   },
+  // Only the card type: Next fills title/description/images per page from that
+  // page's openGraph, so subpages do not share the homepage's X preview.
   twitter: {
     card: "summary_large_image",
-    title: "WorkZen HR — HRMS Software in India | Payroll, Attendance & Leave",
-    description: "Cloud HRMS software in India: attendance, leave, payroll with PF/ESI/PT/TDS, recruitment and performance in one workspace.",
   },
 };
 

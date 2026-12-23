@@ -126,13 +126,13 @@ This branch adds base tokens in `tokens.css` for motion duration/easing and laye
 - Every programmatic smooth scroll must respect `prefers-reduced-motion`.
 - Existing global reduced-motion CSS remains in force; the new helper also handles JavaScript-driven scrolling.
 
-Layer conventions:
-- Sticky headers: 30.
-- Primary navigation / bottom navigation: 40.
-- Popover / overlay: 50.
-- Modal: 60.
-- Toast: 70.
-- Emergency/system banner: 100.
+Layer conventions (names are historical; roles are what the code uses):
+- Sticky headers: 30 (`--layer-sticky`).
+- Primary navigation / bottom navigation: 40 (`--layer-navigation`).
+- Modal dialogs and their backdrops: 50 (`--layer-modal`).
+- Portalled popovers, dropdowns, selects and tooltips that must sit above a dialog: 60 (`--layer-overlay`).
+- Toast: 70 (`--layer-toast`).
+- Emergency/system banner and focused skip links: 100 (`--layer-system`).
 
 These are conventions for new/touched code; old z-index utility classes should be migrated incrementally after overlay stacking has been tested.
 

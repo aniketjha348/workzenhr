@@ -166,9 +166,10 @@ const PayslipRowAction = memo(function PayslipRowAction({
         e.stopPropagation();
         onOpen(payslip);
       }}
+      aria-label={`View payslip ${payslip.periodMonth ?? ""}/${payslip.periodYear ?? ""} for ${payslip.employeeName ?? payslip.employeeCode ?? "employee"}`}
       className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-primary-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
     >
-      <FileText className="h-3.5 w-3.5" /> View
+      <FileText className="h-3.5 w-3.5" aria-hidden="true" /> View
     </button>
   );
 });

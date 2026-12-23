@@ -54,7 +54,7 @@ export function PlanCard({ plan, onEdit, onDelete }: PlanCardProps) {
       whileHover={reduced ? undefined : { y: -5 }}
       transition={{ duration: 0.3 }}
     >
-      <Card className="flex h-full flex-col gap-0 overflow-hidden rounded-lg border-2 border-transparent p-0 transition-all duration-300 hover:border-primary/25 hover:shadow-pop">
+      <Card className="flex h-full flex-col gap-0 overflow-hidden rounded-lg border-2 border-transparent p-0 transition-[border-color,box-shadow,transform] duration-300 hover:border-primary/25 hover:shadow-pop">
         <div className="flex flex-grow flex-col p-5">
           <div className="mb-4 flex items-start justify-between">
             <div>

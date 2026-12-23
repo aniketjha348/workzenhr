@@ -267,7 +267,7 @@ function ThemeCard({
       aria-pressed={active}
       title={t.name}
       className={cn(
-        "group relative flex flex-col items-center gap-1.5 rounded-lg border-2 p-2 text-center outline-none transition-all duration-200 hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group relative flex flex-col items-center gap-1.5 rounded-lg border-2 p-2 text-center outline-none transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/50",
         active ? "border-primary shadow-xs" : "border-border hover:border-primary/40"
       )}
       style={{ backgroundColor: t.colors.surface }}

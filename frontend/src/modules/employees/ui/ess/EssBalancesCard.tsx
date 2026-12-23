@@ -58,8 +58,8 @@ export function BalancesCard({ balances, className, canApply = false }: { balanc
                   aria-valuemax={b.entitled}
                 >
                   <div
-                    className="h-full rounded-full transition-[width] duration-(--motion-duration-standard) ease-(--motion-ease-standard)"
-                    style={{ width: `${usedPct}%`, backgroundColor: leaveHex(b.colorKey) }}
+                    className="h-full w-full origin-left rounded-full transition-transform duration-(--motion-duration-standard) ease-(--motion-ease-standard) motion-reduce:transition-none"
+                    style={{ transform: `scaleX(${usedPct / 100})`, backgroundColor: leaveHex(b.colorKey) }}
                   />
                 </div>
                 <p className="mt-1 text-xs tabular-nums text-muted-foreground">

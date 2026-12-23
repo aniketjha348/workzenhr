@@ -69,10 +69,10 @@ export default function AppRoot() {
       <AppearanceProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
+          <OfflineBanner />
           <RouteErrorBoundary>
             <Router />
           </RouteErrorBoundary>
-          <OfflineBanner />
           <InstallPrompt />
           <ServiceWorkerManager />
           <Toaster richColors position="top-right" closeButton />

@@ -25,7 +25,7 @@ export function PasswordResetShell({
 }) {
   if (surface === "platform") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-subtle px-4 py-10">
+      <div id="main-content" className="flex min-h-screen items-center justify-center bg-neutral-subtle px-4 py-10">
         <div className="w-full max-w-sm space-y-5">
           <div className="rounded-lg border border-border bg-card p-6 shadow-pop sm:p-8">
             <div className="flex items-center gap-3.5">
@@ -49,7 +49,7 @@ export function PasswordResetShell({
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div id="main-content" className="flex min-h-screen bg-background">
       <div className="flex w-full flex-col lg:w-[480px] lg:shrink-0 lg:border-r">
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7 px-6 py-10 sm:px-8">
           <div className="space-y-3">

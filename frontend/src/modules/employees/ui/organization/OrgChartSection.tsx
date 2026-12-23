@@ -495,7 +495,7 @@ function NodeDetails({
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-64 p-3 text-left">
+      <PopoverContent align="center" aria-label={`Employee details: ${node.name}`} className="w-64 p-3 text-left">
         <p className="text-sm font-semibold">{node.name}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">

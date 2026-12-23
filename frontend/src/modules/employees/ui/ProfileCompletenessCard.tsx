@@ -68,8 +68,8 @@ export function ProfileCompletenessCard({
                 className="h-2 w-full overflow-hidden rounded-full bg-muted"
               >
                 <div
-                  className="h-full rounded-full bg-primary transition-[width]"
-                  style={{ width: `${query.data?.percent ?? 0}%` }}
+                  className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-(--motion-duration-standard) motion-reduce:transition-none"
+                  style={{ transform: `scaleX(${(query.data?.percent ?? 0) / 100})` }}
                 />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">

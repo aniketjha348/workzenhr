@@ -140,14 +140,20 @@ export const CalendarHeatmap = memo(function CalendarHeatmap({
               <div key={weekIndex} className="flex flex-col" style={{ gap: cellGap }}>
                 {week.map((day, dayIndex) => {
                   const isOutOfRange = day.date < startDate || day.date > endDate;
+                  const hasValue = !isOutOfRange && day.value >= 0;
                   const tooltipContent =
                     day.value >= 0 ? `${day.date.toLocaleDateString()}: ${day.label || `${day.value}%`}` : "";
                   const cell = (
                     <div
+                      // The value lives only in the tooltip, so keyboard and
+                      // screen-reader users need the cell itself focusable and
+                      // named; Radix opens the tooltip on focus.
+                      tabIndex={hasValue ? 0 : undefined}
+                      aria-label={hasValue ? tooltipContent : undefined}
                       className={cn(
                         "rounded-sm transition-colors motion-safe:transition-transform",
                         getColor(isOutOfRange ? -1 : day.value),
-                        !isOutOfRange && day.value >= 0 && "cursor-pointer motion-safe:hover:scale-110"
+                        hasValue && "cursor-pointer motion-safe:hover:scale-110"
                       )}
                       style={{ width: cellSize, height: cellSize }}
                     />

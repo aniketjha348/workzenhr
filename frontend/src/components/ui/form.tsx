@@ -144,6 +144,9 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="form-message"
       id={formMessageId}
+      // Announced when validation fails after submit: the message mounts
+      // asynchronously, so without a live region screen readers miss it.
+      role="alert"
       className={cn("text-destructive text-xs font-medium", className)}
       {...props}
     >

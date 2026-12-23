@@ -55,6 +55,11 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
     [sourcePlans]
   );
 
+  // The badge must not promise "2 months free" when a plan's annual policy is
+  // TWELVE_MONTHS or CUSTOM.
+  const annualTwoMonthsFree =
+    plans.length > 0 && plans.every((plan) => plan.pricing.annualPolicy === "TWO_MONTHS_FREE");
+
   return (
     <section
       id="pricing"
@@ -106,7 +111,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
                 : "border-border text-muted-foreground"
             )}
           >
-            2 months free
+            {annualTwoMonthsFree ? "2 months free" : "Annual billing available"}
           </span>
         </Reveal>
 
@@ -118,10 +123,12 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
             id="pricing-seats-range"
             type="range"
             min={1}
-            max={500}
-            value={Math.min(seats, 500)}
+            // Same maximum as the number input and the `seats` clamp: a lower
+            // slider cap silently dropped the quote when touched.
+            max={100000}
+            value={seats}
             onChange={(e) => setSeatsText(e.target.value)}
-            aria-label="Team size slider"
+            aria-label="Employees slider"
             className="w-56 rounded-sm accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
@@ -131,7 +138,6 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
             max={100000}
             value={seatsText}
             onChange={(e) => setSeatsText(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-            aria-label="Team size"
             className="h-9 w-24 rounded-md border border-input bg-card px-2 text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
           <span className="text-xs text-muted-foreground">Live quote for your team size</span>

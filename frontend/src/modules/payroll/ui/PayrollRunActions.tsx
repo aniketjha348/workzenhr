@@ -100,7 +100,7 @@ export function PayrollRunActions({
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-2">
+          <PopoverContent align="end" aria-label="Run actions" className="w-72 p-2">
             <div className="space-y-1">
               <MenuGroup title="Run">
                 {run.status === "DRAFT" && canProcess && (

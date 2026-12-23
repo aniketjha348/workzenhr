@@ -36,7 +36,8 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-(--layer-modal) bg-black/45 backdrop-blur-[2px] dark:bg-black/65",
+        // Same scrim as Dialog/Sheet: one overlay treatment, no arbitrary blur.
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-(--layer-modal) bg-black/60 backdrop-blur-xs",
         className
       )}
       {...props}

@@ -54,7 +54,7 @@ export function CompareHubView() {
             <a
               key={c.slug}
               href={`/compare/${c.slug}`}
-              className="group flex flex-col rounded-xl border border-border bg-card p-6 shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+              className="group flex flex-col rounded-xl border border-border bg-card p-6 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-primary-strong">
@@ -85,7 +85,7 @@ export function CompareHubView() {
         >
           <p className="mb-2 text-xs text-muted-foreground sm:hidden">Swipe horizontally to compare all columns →</p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-            <table aria-labelledby="snapshot" className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <table aria-labelledby="snapshot-heading" className="w-full min-w-[680px] border-collapse text-left text-sm">
               <caption className="sr-only">Quick comparison of WorkZen HR against Keka, greytHR, HROne, Rippling and Frappe HR</caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">
@@ -99,7 +99,7 @@ export function CompareHubView() {
                 <tr className="bg-primary/5">
                   <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card px-4 py-3 font-semibold text-primary-strong">WorkZen HR</th>
                   <td className="px-4 py-3 text-muted-foreground">Indian startups &amp; SMBs wanting fast setup &amp; statutory payroll</td>
-                  <td className="px-4 py-3 text-foreground">₹0 / ₹149 / ₹249 / ₹499</td>
+                  <td className="px-4 py-3 text-foreground">Free plan + per-employee paid plans</td>
                   <td className="px-4 py-3 font-medium text-primary-strong">Yes — 10 employees</td>
                 </tr>
                 {COMPARISONS.map((c) => (
@@ -197,7 +197,7 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
         >
           <p className="mb-2 text-xs text-muted-foreground sm:hidden">Swipe horizontally to compare all columns →</p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-            <table aria-labelledby="comparison-table" className="w-full min-w-[600px] border-collapse text-left text-sm">
+            <table aria-labelledby="comparison-table-heading" className="w-full min-w-[600px] border-collapse text-left text-sm">
               <caption className="sr-only">Side-by-side comparison of WorkZen HR and {page.competitor}</caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">

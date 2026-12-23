@@ -150,7 +150,7 @@ export function TenantModulesModal({
                       aria-pressed={enabled}
                       onClick={() => toggle(m.key)}
                       className={cn(
-                        "flex items-start gap-2 rounded-lg border p-2.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex items-start gap-2 rounded-lg border p-2.5 text-left transition-[color,background-color,border-color] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         enabled
                           ? "border-primary/40 bg-primary/5"
                           : "border-border bg-card opacity-75",

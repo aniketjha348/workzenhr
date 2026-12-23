@@ -19,14 +19,16 @@ import {
 } from "@/modules/marketing/ui/landing/LandingSections";
 
 export const metadata: Metadata = {
-  title: "HRMS Pricing in India — Free Plan & Paid Plans from ₹149",
+  // No per-plan amounts here: prices come from the live public catalog and
+  // would silently contradict this metadata after any admin price change.
+  title: "HRMS Pricing in India — Free Plan & Transparent Per-Employee Plans",
   description:
-    "WorkZen HR pricing in India: Starter free forever (up to 10 employees), Professional ₹149, Business ₹249 and Enterprise ₹499 per employee per month. See what each HRMS plan includes.",
+    "WorkZen HR pricing in India: a free Starter plan for up to 10 employees, plus per-employee Professional, Business and Enterprise plans. See live prices and what each HRMS plan includes.",
   alternates: { canonical: "/pricing" },
   openGraph: {
     title: "HRMS Pricing in India | WorkZen HR",
     description:
-      "Free Starter plan for up to 10 employees; Professional ₹149, Business ₹249, Enterprise ₹499 per employee per month (INR, excl. taxes).",
+      "Free Starter plan for up to 10 employees, plus per-employee Professional, Business and Enterprise plans. Live INR pricing, exclusive of taxes.",
     url: `${SITE_URL}/pricing`,
     images: [SOCIAL_IMAGE],
     siteName: "WorkZen HR",
@@ -137,7 +139,11 @@ export default async function PricingPage() {
                   </ul>
                   <a
                     href={ctaHref}
-                    className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                    className={
+                      plan.isPopular || monthlyInr === 0
+                        ? "mt-6 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                        : "mt-6 inline-flex h-10 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+                    }
                   >
                     {ctaLabel}
                   </a>

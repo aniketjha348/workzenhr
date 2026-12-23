@@ -7,7 +7,9 @@
 // The contact address and governing details are centralised here so every
 // page updates together.
 export const LEGAL_CONTACT_EMAIL = "support@workzenhr.in";
-export const LEGAL_LAST_UPDATED = "9 December 2026";
+export const LEGAL_LAST_UPDATED = "23 December 2026";
+/** ISO form of LEGAL_LAST_UPDATED for sitemap lastmod values. */
+export const LEGAL_LAST_UPDATED_ISO = "2026-12-23";
 
 export type LegalDocKey = "privacy" | "terms" | "security" | "dpa";
 
@@ -59,6 +61,16 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, LegalDocument> = {
         paragraphs: ["We do not sell personal data or use it for third-party advertising."],
       },
       {
+        heading: "Cookies and similar technologies",
+        bullets: [
+          "Strictly necessary cookies only: a session cookie keeps you signed in, and a CSRF token cookie is read by the web client to protect state-changing requests. The service cannot work without them.",
+          "We do not set advertising, cross-site tracking or third-party analytics cookies, so there is no non-essential cookie to opt in to or out of.",
+          "Appearance preferences (theme, font, density) are stored in your browser's local storage, not in cookies.",
+          "The web app may install a service worker that caches static app assets for offline use; it never caches HR or payroll API responses. You can clear it from your browser settings.",
+          "Most browsers let you block or delete cookies, but blocking strictly necessary cookies prevents sign-in.",
+        ],
+      },
+      {
         heading: "Retention",
         paragraphs: [
           "Customer data is retained for the subscription term and deleted or returned on request after termination, subject to legal retention duties. " + RETENTION_NOTE,
@@ -74,6 +86,18 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, LegalDocument> = {
         heading: "Security, sharing and transfers",
         paragraphs: [
           "Data is encrypted in transit, isolated per customer workspace at the application and database layers, and accessed on a least-privilege basis with audit logging. We share data only with sub-processors that support the service (hosting, email delivery), professional advisers where required, or authorities when legally compelled. See the Security page for details.",
+        ],
+      },
+      {
+        heading: "Contact and grievance redressal",
+        paragraphs: [
+          "For privacy questions, data-principal requests or grievances, contact " + LEGAL_CONTACT_EMAIL + ". Employees should normally raise requests with their employer first, because the employer is the Data Fiduciary for workspace data. We may need to verify your identity before acting on a request.",
+        ],
+      },
+      {
+        heading: "Changes to this policy",
+        paragraphs: [
+          "We update this policy when our processing changes. The current version and its date are always published on this page. Material changes are announced in the product or by email to account administrators.",
         ],
       },
     ],

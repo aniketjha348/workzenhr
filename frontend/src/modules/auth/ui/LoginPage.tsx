@@ -165,7 +165,7 @@ export default function LoginPage() {
   if (resolution.state === "missing") return <WorkspaceNotFoundPage slug={hostSlug} />;
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div id="main-content" className="flex min-h-screen bg-background">
       {/* ---- Left: sign-in form ---- */}
       <div className="flex w-full flex-col lg:w-[480px] lg:shrink-0 lg:border-r">
         <div className="flex justify-end px-4 pt-4">
@@ -261,8 +261,8 @@ export default function LoginPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <div className="relative">
+                    <div className="relative">
+                      <FormControl>
                         <Input
                           type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
@@ -270,7 +270,8 @@ export default function LoginPage() {
                           className="h-10 pr-10"
                           {...field}
                         />
-                        <button
+                      </FormControl>
+                      <button
                           type="button"
                           data-compact=""
                           onClick={() => setShowPassword((v) => !v)}
@@ -283,9 +284,8 @@ export default function LoginPage() {
                           ) : (
                             <Eye className="h-4 w-4" aria-hidden="true" />
                           )}
-                        </button>
-                      </div>
-                    </FormControl>
+                      </button>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -322,7 +322,9 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {emailOtpRequired && !mfaRequired && (
+              {/* Independent of mfaRequired: the backend can require both
+                  factors in sequence, and hiding one trapped users in a loop. */}
+              {emailOtpRequired && (
                 <div className="space-y-2">
                   <Label htmlFor="login-email-otp">Email sign-in code</Label>
                   <Input

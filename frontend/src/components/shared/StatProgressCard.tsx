@@ -93,10 +93,12 @@ export const StatProgressCard = memo(function StatProgressCard({
             className="h-2 overflow-hidden rounded-full bg-muted"
           >
             <motion.div
-              initial={reduced ? false : { width: 0 }}
-              animate={{ width: `${percentage}%` }}
-              transition={{ duration: reduced ? 0 : 0.8, ease: "easeOut" }}
-              className={cn("h-full rounded-full", progressColor || styles.progressBg)}
+              // scaleX instead of width: a transform skips layout on every frame.
+              initial={reduced ? false : { scaleX: 0 }}
+              animate={{ scaleX: percentage / 100 }}
+              style={{ transformOrigin: "left" }}
+              transition={{ duration: reduced ? 0 : 0.24, ease: "easeOut" }}
+              className={cn("h-full w-full rounded-full", progressColor || styles.progressBg)}
             />
           </div>
           <div className="flex items-center justify-between text-xs">

@@ -52,10 +52,12 @@
   --secondary: #f1f5f9;
   --secondary-foreground: #1e293b;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  /* 6.92:1 on --muted and ~7.5:1 on the page surface (was #64748b, 4.34:1). */
+  --muted-foreground: #475569;
   --accent: #f1f5f9;
   --accent-foreground: #1e293b;
-  --destructive: #ef4444;
+  /* Single red for error text and destructive fills; resolves to --danger. */
+  --destructive: var(--danger);
   --border: #e2e8f0;
   --input: #e2e8f0;
   --ring: var(--brand-primary, var(--app-primary, #2563eb));
@@ -78,17 +80,20 @@
   --destructive-foreground: #ffffff;
 
   /* ---------- Semantic status ---------- */
-  --success: #10b981;
+  /* Status text tokens are AA-checked against BOTH white and their own
+     -subtle background (tests/styles/contrast.test.ts): success 5.21/5.48,
+     info 5.57/5.93, danger 5.91/6.47, warning 5.18/4.70. */
+  --success: #047857;
   --success-foreground: #ffffff;
   --success-subtle: #ecfdf5;
   --warning: oklch(0.54 0.14 72); /* ~5.18:1 on white; ~4.70:1 on pale neutral */
   --warning-foreground: #78350f;
   --warning-subtle: #fffbeb;
-  --info: #0ea5e9;
+  --info: #0369a1;
   --info-foreground: #ffffff;
   --info-subtle: #f0f9ff;
-  /* Deepened from the raw destructive red so text-danger clears AA on danger-subtle. */
-  --danger: #dc2626;
+  /* Deep enough that text-danger clears AA on danger-subtle too. */
+  --danger: #b91c1c;
   --danger-foreground: #ffffff;
   --danger-subtle: #fef2f2;
   --neutral: #475569;
@@ -123,10 +128,11 @@
   --secondary: #334155;
   --secondary-foreground: #f1f5f9;
   --muted: #334155;
-  --muted-foreground: #94a3b8;
+  /* 5.02:1 on --muted, 8.65:1 on the dark page surface (was #94a3b8, 4.04:1). */
+  --muted-foreground: #a8b6c6;
   --accent: #334155;
   --accent-foreground: #f1f5f9;
-  --destructive: #f87171;
+  --destructive: var(--danger);
   --border: #334155;
   --input: #475569;
   --ring: var(--brand-primary-dark, var(--app-primary-dark, #60a5fa));
