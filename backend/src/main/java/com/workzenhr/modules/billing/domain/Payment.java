@@ -59,6 +59,20 @@ public class Payment {
     @Column(name = "provider_payment_id")
     private String providerPaymentId;
 
+    /** Gateway payment-link id (Razorpay {@code plink_x}); unique when set (V79). */
+    @Column(name = "provider_link_id")
+    private String providerLinkId;
+
+    /** Plan change this invoice pays for; applied only after verified settlement. */
+    @Column(name = "pending_plan_id")
+    private String pendingPlanId;
+
+    @Column(name = "pending_seats")
+    private Integer pendingSeats;
+
+    @Column(name = "pending_billing_cycle")
+    private String pendingBillingCycle;
+
     @Column(name = "period_month", nullable = false)
     private int periodMonth;
 
@@ -211,5 +225,37 @@ public class Payment {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getProviderLinkId() {
+        return providerLinkId;
+    }
+
+    public void setProviderLinkId(String providerLinkId) {
+        this.providerLinkId = providerLinkId;
+    }
+
+    public String getPendingPlanId() {
+        return pendingPlanId;
+    }
+
+    public void setPendingPlanId(String pendingPlanId) {
+        this.pendingPlanId = pendingPlanId;
+    }
+
+    public Integer getPendingSeats() {
+        return pendingSeats;
+    }
+
+    public void setPendingSeats(Integer pendingSeats) {
+        this.pendingSeats = pendingSeats;
+    }
+
+    public String getPendingBillingCycle() {
+        return pendingBillingCycle;
+    }
+
+    public void setPendingBillingCycle(String pendingBillingCycle) {
+        this.pendingBillingCycle = pendingBillingCycle;
     }
 }
