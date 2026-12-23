@@ -84,7 +84,7 @@
 - [x] **Step 4: Implement custom domain dialog** (`TenantDomainDialog`) showing current domain + verified status; input normalizing hint (`host[:port]`, backend normalizes/rejects platform domain); Save calls PATCH `{ customDomain }`; Verify calls verify-domain endpoint; after domain change verification resets (reflect response); gate OPERATIONS.
 - [x] **Step 5: Implement reset-admin dialog** (`TenantResetAdminDialog`) using `tenantUsers` list; user select shows name/email/role; disable OWNER selection with hint "Owner reset requires Super Admin" when role !== SUPER_ADMIN; on success show `tempPassword` in a one-time panel with copy button and warning to share securely; never persist password in query cache/toast; gate OPERATIONS.
 - [x] **Step 6: Add feature overrides entry** button ("Feature access") on detail header (OPERATIONS+) toggling existing `TenantModulesModal` with `{tenant, canEdit, onClose}`; invalidate detail after close/save.
-- [x] **Step 7: Replace dead payment retry** in `TenantDetailPage.tsx`: remove `POST /api/v1/platform/payments/{paymentId}/retry` mutation; wire failed-payment action to renewal order creation for `subscription.id` (OPERATIONS+ only; SUPPORT hidden/disabled). Reuse `paymentRetryHint`/`renewalOrderMessage` from `billing/ui/renewal.ts`; invalidate tenant detail + payments queries; show honest pending state (order created, awaits gateway confirmation ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â never shows PAID).
+- [x] **Step 7: Replace dead payment retry** in `TenantDetailPage.tsx`: remove `POST /api/v1/platform/payments/{paymentId}/retry` mutation; wire failed-payment action to renewal order creation for `subscription.id` (OPERATIONS+ only; SUPPORT hidden/disabled). Reuse `paymentRetryHint`/`renewalOrderMessage` from `billing/ui/renewal.ts`; invalidate tenant detail + payments queries; show honest pending state (order created, awaits gateway confirmation ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â never shows PAID).
 - [x] **Step 8: Run frontend gates** `npx tsc --noEmit`, `npx eslint .`, `bun test`; commit `Wire tenant detail operator actions and renewal retry`.
 
 ---
@@ -171,7 +171,7 @@
 
 ---
 
-### Task 6: Settings honesty ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â remove dead email/notification settings
+### Task 6: Settings honesty ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â remove dead email/notification settings
 
 **Files (backend):**
 - Modify: `backend/src/main/java/com/workzenhr/modules/platformadmin/application/PlatformSettingsDto.java` (drop `email`, `notifications` and nested records)
@@ -215,19 +215,19 @@
 - `MonitoringServiceImpl` reads `JobQueueExecution.queue().depths()` keys `pending`/`processing`/`dead` (missing -> 0), `deadLetters(5)`, `getLastRun()` (`Optional`); `WorkerScheduler.getLastRun()`; any exception -> `available=false`/empty/null rather than failing `/monitoring`.
 - Frontend card shows counts as StatCards/inline tiles for Pending/Processing/Dead, a dead-letter sample list/table (job, trigger, tenant, attempts, enqueued time), last worker run (status badge success/failed, finished time, message, trigger), last queued run (job, success/failed, finished time, tenant, message); graceful "No worker run recorded yet" / "Queue telemetry unavailable" states.
 
-- [ ] **Step 1: Write failing backend monitoring test** with fake queue + worker scheduler wired via optional setters; assert counts/dead letters/last runs serialize; assert null beans yield `queue.available=false`, counts 0, null runs.
-- [ ] **Step 2: Implement `MonitoringDto` + `MonitoringServiceImpl` changes; keep existing `MonitoringServiceImpl` 4-arg constructor and optional setter pattern so existing tests compile with additive assertions.**
-- [ ] **Step 3: Run backend tests.**
-- [ ] **Step 4: Write failing frontend monitoring test** with payload containing queue/runs and with absent fields: assert card content and graceful fallbacks.
-- [ ] **Step 5: Implement MonitoringPage card** using existing Card/StatCard/StatusBadge/DataTable patterns; keep demo-request triage gate unchanged.
-- [ ] **Step 6: Run gates; commit** `Surface queue and worker telemetry in monitoring`.
+- [x] **Step 1: Write failing backend monitoring test** with fake queue + worker scheduler wired via optional setters; assert counts/dead letters/last runs serialize; assert null beans yield `queue.available=false`, counts 0, null runs.
+- [x] **Step 2: Implement `MonitoringDto` + `MonitoringServiceImpl` changes; keep existing `MonitoringServiceImpl` 4-arg constructor and optional setter pattern so existing tests compile with additive assertions.**
+- [x] **Step 3: Run backend tests.**
+- [x] **Step 4: Write failing frontend monitoring test** with payload containing queue/runs and with absent fields: assert card content and graceful fallbacks.
+- [x] **Step 5: Implement MonitoringPage card** using existing Card/StatCard/StatusBadge/DataTable patterns; keep demo-request triage gate unchanged.
+- [x] **Step 6: Run gates; commit** `Surface queue and worker telemetry in monitoring`.
 
 ---
 
 ### Task 8: Docs, gap documentation, full verification
 
 **Files:**
-- Modify: `docs/modules/platform-admin.md` (document Phase 1 console capabilities, role gates, mail diagnostics/test-send, monitoring queue/worker fields, deployment-managed mail env config, manual/comped plan assignment semantics, gateway-confirmed settlement, known gap: no platform-admin session list/revoke API ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â sessions only revoked via suspend/delete/reset flows).
+- Modify: `docs/modules/platform-admin.md` (document Phase 1 console capabilities, role gates, mail diagnostics/test-send, monitoring queue/worker fields, deployment-managed mail env config, manual/comped plan assignment semantics, gateway-confirmed settlement, known gap: no platform-admin session list/revoke API ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â sessions only revoked via suspend/delete/reset flows).
 - Optionally modify `docs/docs.md` if it indexes platform-admin behavior (keep minimal).
 
 - [ ] **Step 1: Update documentation** accurately reflecting implemented routes/UI.
@@ -238,7 +238,7 @@
 
 ## Self-Review
 
-- **Spec coverage:** Tenant detail profile/domain/verify/reset/overrides (Task 1ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ2); dead payment retry replaced with renewal-order (Task 2); billing role gates + manual/comped labeling (Task 3); bundle/template/holiday edit dialogs (Task 4); mail health + send-test + deployment-managed email honesty (Task 5); remove notification settings + email/patch honesty (Task 6); monitoring queue/dead letters/worker depth (Task 7); sessions list/revoke documented gap + final gates (Task 8). Signup stays free-plan-only because no signup/checkout UI is touched; Phase 2 Billing purchase remains open; no settlement fabrication introduced.
+- **Spec coverage:** Tenant detail profile/domain/verify/reset/overrides (Task 1ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“2); dead payment retry replaced with renewal-order (Task 2); billing role gates + manual/comped labeling (Task 3); bundle/template/holiday edit dialogs (Task 4); mail health + send-test + deployment-managed email honesty (Task 5); remove notification settings + email/patch honesty (Task 6); monitoring queue/dead letters/worker depth (Task 7); sessions list/revoke documented gap + final gates (Task 8). Signup stays free-plan-only because no signup/checkout UI is touched; Phase 2 Billing purchase remains open; no settlement fabrication introduced.
 - **Architecture compliance:** New foundation `MailDiagnosticsRecorder` in `platform.tenant`; platformadmin depends only on allowed foundations; `platform.infrastructure`/`platform.tenant` do not import business modules. MonitoringServiceImpl already lives in platformadmin and imports `platform.worker` foundation classes (allowed).
 - **Constructor/test stability:** Existing 4-arg `MonitoringServiceImpl` constructor kept; optional setters follow existing pattern. Adapter constructors keep old signatures via delegating overloads; `MailPortConfiguration.selectMailPort` keeps old overload. `PlatformSettingsDto`/`TenantDto`/`MonitoringDto` record-shape changes are compiled and tests updated in same commits.
 - **Unknowns to verify during execution:** exact existing `ManageSubscriptionDialog`/`PlanEditorDialog` prop wiring and inline dialog JSX in Subscriptions/Plans pages; `PlatformAccessBundleController`/`PlatformRoleTemplateController`/`PlatformGlobalHolidayController` PUT field requirements (slug ignored on PUT) and frontend payload builders; exact `WorkerJobResult`/`DailyOpsSummary` accessor names; `PlatformSettingsServiceImplTest` constructor call updates; whether `MailPortAdaptersTest` asserts constructor visibility; whether `TenantDetailPage` defines `TenantDetailPayload` inline or in types file. Verify with grep/read before editing each file.

@@ -6,6 +6,10 @@ import com.workzenhr.modules.platformadmin.domain.Tenant;
 import com.workzenhr.modules.platformadmin.infrastructure.DemoRequestRepository;
 import com.workzenhr.modules.platformadmin.infrastructure.InMemoryApiErrorRecorder;
 import com.workzenhr.modules.platformadmin.infrastructure.TenantRepository;
+import com.workzenhr.platform.worker.application.JobQueuePort;
+import com.workzenhr.platform.worker.application.WorkerJobResult;
+import com.workzenhr.platform.worker.infrastructure.JobQueueExecution;
+import com.workzenhr.platform.worker.infrastructure.WorkerScheduler;
 import java.lang.management.ManagementFactory;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,6 +38,11 @@ import org.springframework.transaction.annotation.Transactional;
  *       max 60; empty without a recorder).</li>
  *   <li>{@code demoRequests} is the latest-50 triage list from the demo
  *       repository (TS cap).</li>
+ *   <li>{@code queue}, {@code lastWorkerRun} and {@code lastQueuedRun} surface
+ *       optional worker telemetry from {@link JobQueueExecution} and
+ *       {@link WorkerScheduler}. Each is guarded: absent beans or exceptions
+ *       yield {@code available=false} with zeros / {@code null} runs instead
+ *       of failing {@code /monitoring}.</li>
  * </ul>
  */
 @Service
@@ -49,6 +58,9 @@ public class MonitoringServiceImpl implements MonitoringService {
     // Optional cross-module read projection + recent-errors ring buffer.
     private PlatformInsightsReader insightsReader;
     private InMemoryApiErrorRecorder apiErrorRecorder;
+    // Optional background worker telemetry.
+    private JobQueueExecution jobQueueExecution;
+    private WorkerScheduler workerScheduler;
 
     public MonitoringServiceImpl(TenantRepository tenantRepository,
                                  TenantUserRepository tenantUserRepository,
@@ -68,6 +80,16 @@ public class MonitoringServiceImpl implements MonitoringService {
     @Autowired(required = false)
     public void setApiErrorRecorder(InMemoryApiErrorRecorder apiErrorRecorder) {
         this.apiErrorRecorder = apiErrorRecorder;
+    }
+
+    @Autowired(required = false)
+    public void setJobQueueExecution(JobQueueExecution jobQueueExecution) {
+        this.jobQueueExecution = jobQueueExecution;
+    }
+
+    @Autowired(required = false)
+    public void setWorkerScheduler(WorkerScheduler workerScheduler) {
+        this.workerScheduler = workerScheduler;
     }
 
     @Override
@@ -100,7 +122,10 @@ public class MonitoringServiceImpl implements MonitoringService {
                 health,
                 tenantUsage,
                 recentErrors(),
-                demoRequests);
+                demoRequests,
+                queueTelemetry(),
+                lastWorkerRun(),
+                lastQueuedRun());
     }
 
     private MonitoringDto.TenantUsageDto toTenantUsage(Tenant tenant,
@@ -147,6 +172,94 @@ public class MonitoringServiceImpl implements MonitoringService {
                 .map(error -> new MonitoringDto.RecentApiErrorDto(
                         error.method(), error.path(), error.code(), error.message(), error.at()))
                 .toList();
+    }
+
+    private MonitoringDto.QueueDto queueTelemetry() {
+        if (jobQueueExecution == null) {
+            return unavailableQueue();
+        }
+        try {
+            JobQueuePort queue = jobQueueExecution.queue();
+            if (queue == null) {
+                return unavailableQueue();
+            }
+            Map<String, Long> depths = queue.depths();
+            Map<String, Long> resolved = depths == null ? Map.of() : depths;
+            List<JobQueuePort.JobEnvelope> deadLetters = queue.deadLetters(5);
+            List<MonitoringDto.DeadLetterDto> dead = deadLetters == null
+                    ? List.of()
+                    : deadLetters.stream()
+                            .map(envelope -> new MonitoringDto.DeadLetterDto(
+                                    envelope.id(),
+                                    envelope.jobName(),
+                                    envelope.trigger(),
+                                    envelope.tenantId(),
+                                    envelope.attempts(),
+                                    envelope.enqueuedAt()))
+                            .toList();
+            return new MonitoringDto.QueueDto(
+                    true,
+                    depth(resolved, "pending"),
+                    depth(resolved, "processing"),
+                    depth(resolved, "dead"),
+                    dead);
+        } catch (RuntimeException ex) {
+            return unavailableQueue();
+        }
+    }
+
+    private static MonitoringDto.QueueDto unavailableQueue() {
+        return new MonitoringDto.QueueDto(false, 0L, 0L, 0L, List.of());
+    }
+
+    private static long depth(Map<String, Long> depths, String key) {
+        Long value = depths.get(key);
+        return value == null ? 0L : value;
+    }
+
+    private MonitoringDto.WorkerRunDto lastWorkerRun() {
+        if (workerScheduler == null) {
+            return null;
+        }
+        try {
+            return workerScheduler.getLastRun()
+                    .map(run -> {
+                        WorkerJobResult result = run.result();
+                        return new MonitoringDto.WorkerRunDto(
+                                result.jobName(),
+                                result.success(),
+                                result.message(),
+                                result.finishedAt(),
+                                run.startedAt(),
+                                run.trigger());
+                    })
+                    .orElse(null);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private MonitoringDto.QueuedRunDto lastQueuedRun() {
+        if (jobQueueExecution == null) {
+            return null;
+        }
+        try {
+            return jobQueueExecution.getLastRun()
+                    .map(run -> {
+                        JobQueuePort.JobEnvelope job = run.job();
+                        WorkerJobResult result = run.result();
+                        return new MonitoringDto.QueuedRunDto(
+                                job.jobName(),
+                                job.trigger(),
+                                job.tenantId(),
+                                result.success(),
+                                result.message(),
+                                run.finishedAt());
+                    })
+                    .orElse(null);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private long activeSessionCount() {

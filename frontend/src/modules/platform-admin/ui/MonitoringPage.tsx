@@ -50,6 +50,36 @@ interface MonitoringPayload {
     createdAt: string;
     status: string;
   }[];
+  queue?: {
+    available: boolean;
+    pending: number;
+    processing: number;
+    dead: number;
+    deadLetters: {
+      id: string;
+      jobName: string;
+      trigger: string;
+      tenantId: string | null;
+      attempts: number;
+      enqueuedAt: string;
+    }[];
+  };
+  lastWorkerRun?: {
+    jobName: string;
+    success: boolean;
+    message: string;
+    finishedAt: string;
+    startedAt: string;
+    trigger: string;
+  } | null;
+  lastQueuedRun?: {
+    jobName: string;
+    trigger: string;
+    tenantId: string | null;
+    success: boolean;
+    message: string;
+    finishedAt: string;
+  } | null;
 }
 
 const DEMO_STATUS_OPTIONS = [
@@ -126,6 +156,11 @@ export default function MonitoringPage() {
   });
 
   const health = data?.health;
+  const queue = data?.queue;
+  const queueAvailable = queue?.available === true;
+  const deadLetters = queue?.deadLetters ?? [];
+  const lastWorkerRun = data?.lastWorkerRun ?? null;
+  const lastQueuedRun = data?.lastQueuedRun ?? null;
 
   if (error && !data) {
     return (
@@ -255,6 +290,102 @@ export default function MonitoringPage() {
           </Card>
         </div>
       </div>
+
+      <Card className="shadow-xs">
+        <CardHeader className="pb-3">
+          <CardTitle as="h3" className="flex items-center gap-2 text-sm font-medium">
+            <Clock className="h-4 w-4 text-muted-foreground" /> Background jobs
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isLoading ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-16 animate-pulse rounded-lg bg-muted" />
+              ))}
+            </div>
+          ) : (
+            <>
+              {!queueAvailable ? (
+                <p className="text-sm text-muted-foreground">Queue telemetry unavailable.</p>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Pending</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">{queue?.pending ?? 0}</p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Processing</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">{queue?.processing ?? 0}</p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Dead</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">{queue?.dead ?? 0}</p>
+                    </div>
+                  </div>
+                  {deadLetters.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No dead letters.</p>
+                  ) : (
+                    <ul aria-label="Dead-lettered jobs" className="space-y-2">
+                      {deadLetters.map((d) => (
+                        <li key={d.id} className="rounded-lg border p-2.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium">{d.jobName}</span>
+                            <span className="text-muted-foreground">{d.trigger}</span>
+                          </div>
+                          <p className="mt-1 text-muted-foreground">
+                            {d.attempts} attempts{d.tenantId ? ` · tenant ${d.tenantId}` : ""}
+                          </p>
+                          <p className="text-muted-foreground">Enqueued {timeAgo(d.enqueuedAt)}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              <div className="grid gap-4 md:grid-cols-2">
+                <section aria-label="Last worker run" className="rounded-lg border p-3">
+                  <p className="text-xs font-medium text-muted-foreground">Last worker run</p>
+                  {!lastWorkerRun ? (
+                    <p className="mt-2 text-sm text-muted-foreground">No worker run recorded yet.</p>
+                  ) : (
+                    <div className="mt-2 space-y-1 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">{lastWorkerRun.jobName}</span>
+                        <StatusBadge value={lastWorkerRun.success ? "SUCCESS" : "FAILED"} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        <span>{lastWorkerRun.trigger}</span> · Finished {timeAgo(lastWorkerRun.finishedAt)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{lastWorkerRun.message}</p>
+                    </div>
+                  )}
+                </section>
+                <section aria-label="Last queued run" className="rounded-lg border p-3">
+                  <p className="text-xs font-medium text-muted-foreground">Last queued run</p>
+                  {!lastQueuedRun ? (
+                    <p className="mt-2 text-sm text-muted-foreground">No queued job has run yet.</p>
+                  ) : (
+                    <div className="mt-2 space-y-1 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">{lastQueuedRun.jobName}</span>
+                        <StatusBadge value={lastQueuedRun.success ? "SUCCESS" : "FAILED"} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        <span>{lastQueuedRun.trigger}</span>
+                        {lastQueuedRun.tenantId ? <span>{` · tenant ${lastQueuedRun.tenantId}`}</span> : null}
+                        {" · "}Finished {timeAgo(lastQueuedRun.finishedAt)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{lastQueuedRun.message}</p>
+                    </div>
+                  )}
+                </section>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }
