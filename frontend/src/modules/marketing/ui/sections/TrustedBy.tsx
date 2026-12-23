@@ -28,7 +28,7 @@ export function TrustedBy() {
           {CAPABILITIES.map((item) => (
             <li
               key={item}
-              className="inline-flex h-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground shadow-xs transition-[border-color,box-shadow] duration-(--motion-duration-fast) hover:border-primary/35 hover:shadow-sm"
+              className="inline-flex h-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground shadow-xs transition-[border-color,box-shadow] duration-(--motion-duration-fast) hover:border-primary/35 hover:shadow-md"
             >
               <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-success" />
               {item}

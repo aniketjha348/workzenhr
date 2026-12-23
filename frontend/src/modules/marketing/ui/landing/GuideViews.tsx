@@ -51,7 +51,7 @@ export function GuidesIndexView() {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             {GUIDES.map((guide) => (
-              <article key={guide.slug} className="rounded-xl border bg-card p-5 shadow-sm">
+              <article key={guide.slug} className="rounded-lg border bg-card p-5 shadow-sm">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {guide.readingMinutes} min read
                 </p>

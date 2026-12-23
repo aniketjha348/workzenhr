@@ -135,7 +135,7 @@ export function Hero() {
             {/* Floating stat cards for depth (decorative duplicates of the mock). */}
             <div
               aria-hidden="true"
-              className="animate-float absolute -right-3 -top-6 hidden items-center gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-right-8"
+              className="animate-float absolute -right-3 -top-6 hidden items-center gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-right-8"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
                 <UserCheck className="h-5 w-5" />
@@ -147,7 +147,7 @@ export function Hero() {
             </div>
             <div
               aria-hidden="true"
-              className="animate-float-fast absolute -bottom-5 -left-3 hidden items-center gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-left-8"
+              className="animate-float-fast absolute -bottom-5 -left-3 hidden items-center gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-pop backdrop-blur lg:flex xl:-left-8"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
                 <Wallet className="h-5 w-5" />
