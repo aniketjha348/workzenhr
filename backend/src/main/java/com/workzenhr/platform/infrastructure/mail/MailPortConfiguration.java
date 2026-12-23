@@ -5,9 +5,11 @@ import com.workzenhr.platform.tenant.MailPort;
 import java.util.Optional;
 import java.util.Properties;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -45,7 +47,7 @@ public class MailPortConfiguration {
         return new MailDiagnosticsRecorder();
     }
 
-    @Bean
+    @Bean("mailTransport")
     public MailPort mailPort(ObjectProvider<JavaMailSender> mailSenderProvider,
                              Environment environment,
                              MailDiagnosticsRecorder mailDiagnosticsRecorder,
@@ -77,6 +79,20 @@ public class MailPortConfiguration {
                     effectiveHost, effectivePort);
         }
         return port;
+    }
+
+    /**
+     * The application-facing mail port: the transport wrapped in the outbox
+     * retry decorator. {@code @Primary} so every unqualified injection keeps
+     * getting this one; the retry worker asks for {@code mailTransport}
+     * explicitly.
+     */
+    @Bean
+    @Primary
+    public MailPort outboxMailPort(
+            @Qualifier("mailTransport") MailPort mailTransport,
+            MailOutboxStore mailOutboxStore) {
+        return new OutboxMailPort(mailTransport, mailOutboxStore);
     }
 
     /**

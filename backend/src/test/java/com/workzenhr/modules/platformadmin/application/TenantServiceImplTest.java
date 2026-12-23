@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -23,6 +24,7 @@ import com.workzenhr.modules.platformadmin.infrastructure.PlatformSettingReposit
 import com.workzenhr.modules.platformadmin.infrastructure.TenantRepository;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
 import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
+import com.workzenhr.platform.tenant.MailPort;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -118,6 +120,63 @@ class TenantServiceImplTest {
         assertEquals("ACTIVE", response.tenant().status());
         // Legacy ctor (no ports): no owner login minted, tempPassword honestly null.
         assertNull(response.tempPassword());
+    }
+
+    @Test
+    void createTenantEmailsTheOwnerInvitation() {
+        stubSaveWithId();
+        MailPort mail = mock(MailPort.class);
+        when(mail.send(any(MailPort.MailRequest.class))).thenReturn(MailPort.MailResult.sent());
+        when(tenantUserRepository.findByTenantIdAndEmailAndDeletedAtIsNull(any(), any()))
+                .thenReturn(Optional.empty());
+        TenantServiceImpl withPorts = new TenantServiceImpl(tenantRepository, auditRepository,
+                tenantUserRepository, tenantRoleRepository, sessionRepository, passwordHasher,
+                settingRepository, mock(TenantEntitlementPort.class), null);
+        withPorts.setMailPort(mail);
+        withPorts.setTenantSuffix("workzenhr.in");
+
+        CreateTenantResponseDto response = withPorts.createTenant(OPERATOR,
+                new CreateTenantRequestDto("Acme Co", "acme-co", "Owner One", "owner@example.com",
+                        "starter", null),
+                "203.0.113.7");
+
+        assertNotNull(response.tempPassword());
+        ArgumentCaptor<MailPort.MailRequest> sent = ArgumentCaptor.forClass(MailPort.MailRequest.class);
+        verify(mail).send(sent.capture());
+        assertEquals("owner@example.com", sent.getValue().to());
+        assertEquals(MailPort.INVITATION, sent.getValue().category());
+        assertTrue(sent.getValue().textBody().contains("https://acme-co.workzenhr.in/login"));
+        assertTrue(sent.getValue().textBody().contains(response.tempPassword()));
+    }
+
+    @Test
+    void failedOwnerInvitationMailDoesNotFailCreation() {
+        stubSaveWithId();
+        MailPort mail = mock(MailPort.class);
+        when(mail.send(any(MailPort.MailRequest.class)))
+                .thenThrow(new IllegalStateException("smtp down"));
+        when(tenantUserRepository.findByTenantIdAndEmailAndDeletedAtIsNull(any(), any()))
+                .thenReturn(Optional.empty());
+        TenantServiceImpl withPorts = new TenantServiceImpl(tenantRepository, auditRepository,
+                tenantUserRepository, tenantRoleRepository, sessionRepository, passwordHasher,
+                settingRepository, mock(TenantEntitlementPort.class), null);
+        withPorts.setMailPort(mail);
+
+        CreateTenantResponseDto response = withPorts.createTenant(OPERATOR,
+                new CreateTenantRequestDto("Acme Co", "acme-co", "Owner One", "owner@example.com",
+                        "starter", null),
+                "203.0.113.7");
+
+        // Mail is best-effort; the operator still gets the one-time password.
+        assertNotNull(response.tempPassword());
+    }
+
+    private void stubSaveWithId() {
+        when(tenantRepository.save(any(Tenant.class))).thenAnswer(inv -> {
+            Tenant tenant = inv.getArgument(0);
+            tenant.setId("t-new");
+            return tenant;
+        });
     }
 
     @Test

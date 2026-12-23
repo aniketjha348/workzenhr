@@ -11,14 +11,20 @@ import com.workzenhr.modules.lifecycle.infrastructure.HrTaskRepository;
 import com.workzenhr.modules.lifecycle.infrastructure.HrTaskTemplateRepository;
 import com.workzenhr.modules.lifecycle.infrastructure.PreboardingFieldReviewRepository;
 import com.workzenhr.modules.lifecycle.infrastructure.PreboardingRecordRepository;
+import com.workzenhr.platform.tenant.MailPort;
 import com.workzenhr.platform.tenant.PreboardingHirePort;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +67,10 @@ public class PreboardingServiceImpl implements PreboardingService {
     private final PreboardingViewSupport viewSupport;
     /** Optional RLS binder: present in production, null in plain unit tests. */
     private final TenantRlsBinder rlsBinder;
+    /** Optional invitation mail; absent in minimal/test wiring. */
+    private MailPort mailPort;
+    private String appBaseUrl = "";
+    private static final Logger log = LoggerFactory.getLogger(PreboardingServiceImpl.class);
 
     @Autowired
     public PreboardingServiceImpl(PreboardingRecordRepository recordRepository,
@@ -135,6 +145,61 @@ public class PreboardingServiceImpl implements PreboardingService {
         return new PreboardingDetailResponseDto(toDTO(record, tenantId), dtos);
     }
 
+    /** Optional invitation mail transport (foundation MailPort). */
+    @Autowired(required = false)
+    public void setMailPort(MailPort mailPort) {
+        this.mailPort = mailPort;
+    }
+
+    /** Public app origin used for the one-time preboarding link ("" = token-only mail). */
+    @Value("${workzenhr.mail.verification.base-url:}")
+    public void setAppBaseUrl(String appBaseUrl) {
+        this.appBaseUrl = appBaseUrl == null ? "" : appBaseUrl.trim();
+    }
+
+    /**
+     * Best-effort invitation mail carrying the one-time token (link uses the
+     * URL fragment, so the token never reaches server logs). The raw token is
+     * never logged; a mail failure never fails the invite.
+     */
+    private void sendInviteMail(PreboardingRecord record, String rawToken) {
+        if (mailPort == null || record == null || record.getEmail() == null
+                || record.getEmail().isBlank() || rawToken == null) {
+            return;
+        }
+        try {
+            String base = appBaseUrl;
+            while (base.endsWith("/")) {
+                base = base.substring(0, base.length() - 1);
+            }
+            String link = base.isEmpty()
+                    ? null
+                    : base + "/preboarding/" + record.getId() + "#t="
+                            + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
+            String name = record.getFirstName() == null || record.getFirstName().isBlank()
+                    ? "there" : record.getFirstName().trim();
+            String text = "Hi " + name + ",\n\n"
+                    + "WorkZen HR has invited you to complete your preboarding details.\n\n"
+                    + (link == null
+                            ? "Use this one-time token:\n" + rawToken + "\n"
+                            : "Open this one-time link:\n" + link + "\n\nOr use this token:\n"
+                                    + rawToken + "\n")
+                    + "\nThis invitation is valid until " + record.getInviteExpiresAt()
+                    + ". Do not share it.";
+            MailPort.MailResult result = mailPort.send(new MailPort.MailRequest(
+                    record.getTenantId(), record.getEmail(),
+                    "Complete your WorkZenHR preboarding", null, text, MailPort.INVITATION));
+            if (result == null || !result.isSent()) {
+                log.warn("Preboarding invitation mail not sent tenant={} record={} status={}",
+                        record.getTenantId(), record.getId(),
+                        result == null ? "NO_RESULT" : result.status());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Preboarding invitation mail failed tenant={} record={} error={}",
+                    record.getTenantId(), record.getId(), ex.getClass().getSimpleName());
+        }
+    }
+
     @Override
     @Transactional
     public PreboardingInviteResponseDto invite(LifecycleActorContext ctx, PreboardingInviteRequestDto body) {
@@ -168,6 +233,7 @@ public class PreboardingServiceImpl implements PreboardingService {
         record.setInviteExpiresAt(Instant.now().plus(Duration.ofDays(days)));
         PreboardingRecord saved = recordRepository.save(record);
         PreboardingRecord persisted = saved != null ? saved : record;
+        sendInviteMail(persisted, rawToken);
         return new PreboardingInviteResponseDto(toDTO(persisted, tenantId), rawToken);
     }
 
@@ -188,7 +254,9 @@ public class PreboardingServiceImpl implements PreboardingService {
             record.setStatus("INVITED");
         }
         PreboardingRecord saved = recordRepository.save(record);
-        return new PreboardingInviteResponseDto(toDTO(saved != null ? saved : record, tenantId), rawToken);
+        PreboardingRecord persisted = saved != null ? saved : record;
+        sendInviteMail(persisted, rawToken);
+        return new PreboardingInviteResponseDto(toDTO(persisted, tenantId), rawToken);
     }
 
     @Override

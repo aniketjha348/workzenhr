@@ -186,3 +186,13 @@ adapter is OfferEsignPortAdapter in lifecycle infrastructure. The Offers tab
 shows the status and opens the shared signature dialog; no lifecycle class
 imports documents. A real DocuSign/Adobe/Zoho Sign adapter plugs into the
 documents ESignatureProvider port without changing either module.
+
+## Preboarding invitation mail (Phase 3)
+
+`invite`/`reinvite` now also email the one-time preboarding link to the
+candidate address on the record through the foundation `MailPort` (category
+`INVITATION`). The link puts the token in the URL fragment
+(`/preboarding/{id}#t={token}`), so it never reaches server logs; when no app
+base URL is configured the mail carries the token only. The raw token is still
+returned in the response exactly once, blank candidate email is skipped, and a
+mail failure never fails the invite (it is logged without the token).

@@ -22,6 +22,7 @@ import com.workzenhr.modules.lifecycle.infrastructure.HrTaskTemplateRepository;
 import com.workzenhr.modules.lifecycle.infrastructure.PreboardingFieldReviewRepository;
 import com.workzenhr.modules.lifecycle.infrastructure.PreboardingRecordRepository;
 import com.workzenhr.platform.tenant.PreboardingHirePort;
+import com.workzenhr.platform.tenant.MailPort;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -329,6 +330,49 @@ class PreboardingServiceImplTest {
         assertEquals(sha256(response.inviteToken()), invited.getInviteTokenHash());
         assertTrue(!oldHash.equals(invited.getInviteTokenHash()));
         assertTrue(invited.getInviteExpiresAt().isAfter(Instant.now()));
+    }
+
+    @Test
+    void inviteAndReinviteEmailTheOneTimeLink() {
+        MailPort mail = mock(MailPort.class);
+        when(mail.send(any(MailPort.MailRequest.class))).thenReturn(MailPort.MailResult.sent());
+        service.setMailPort(mail);
+        service.setAppBaseUrl("https://app.workzenhr.in/");
+
+        PreboardingInviteResponseDto invited = service.invite(ctx(),
+                new PreboardingInviteRequestDto(
+                        null, "Asha", null, "asha@example.com", null, null, null,
+                        null, null, null, null, null, null, null));
+
+        ArgumentCaptor<MailPort.MailRequest> sent = ArgumentCaptor.forClass(MailPort.MailRequest.class);
+        verify(mail).send(sent.capture());
+        assertEquals("asha@example.com", sent.getValue().to());
+        assertEquals(MailPort.INVITATION, sent.getValue().category());
+        assertTrue(sent.getValue().textBody().contains(
+                "https://app.workzenhr.in/preboarding/pre-1#t=" + invited.inviteToken()));
+
+        PreboardingRecord invitedRecord = record("INVITED", Instant.now().plusSeconds(3600));
+        stubFind(invitedRecord);
+        PreboardingInviteResponseDto reinvited = service.reinvite(ctx(), "pre-1");
+
+        verify(mail, org.mockito.Mockito.times(2)).send(sent.capture());
+        assertTrue(sent.getAllValues().stream()
+                .anyMatch(request -> request.textBody().contains(reinvited.inviteToken())));
+    }
+
+    @Test
+    void invitationMailFailuresNeverFailTheInvite() {
+        MailPort mail = mock(MailPort.class);
+        when(mail.send(any(MailPort.MailRequest.class)))
+                .thenThrow(new IllegalStateException("smtp down"));
+        service.setMailPort(mail);
+
+        PreboardingInviteResponseDto response = service.invite(ctx(),
+                new PreboardingInviteRequestDto(
+                        null, "Asha", null, "asha@example.com", null, null, null,
+                        null, null, null, null, null, null, null));
+
+        assertNotNull(response.inviteToken());
     }
 
     @Test
