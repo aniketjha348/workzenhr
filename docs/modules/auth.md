@@ -296,3 +296,16 @@ service-side, as in TS.
   in the response).
 - Known gap: SES bounce/complaint handling needs a production SES identity and
   an SNS subscription; it is not wired yet.
+
+## Session/device management
+
+- `GET /api/v1/auth/sessions?scope=TENANT|PLATFORM` - the caller's own live
+  sessions (current first, expired hidden, token hash never exposed).
+- `DELETE /api/v1/auth/sessions/{id}?scope=...` - revoke one of the caller's
+  sessions; another user's or another domain's session is a 404. Revoking the
+  current session clears the request identity.
+- `POST /api/v1/auth/sessions/revoke-others?scope=...` - revoke every other
+  live session of the caller in that domain.
+- The requested scope must match the caller's current session scope (403
+  otherwise). The UI lives in My account > Sign-in & security > Sessions &
+  devices.
