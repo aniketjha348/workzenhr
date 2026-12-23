@@ -30,13 +30,16 @@ export function ProductFacts() {
         </Reveal>
 
         <Reveal delay={0.05}>
-          <dl className="mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {PRODUCT_DEFINITION_FACTS.map((fact) => (
-              <div key={fact.label} className="border-l-2 border-primary/30 pl-4">
-                <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div
+                key={fact.label}
+                className="rounded-xl border border-border bg-card p-4 shadow-xs transition-[border-color,box-shadow,transform] duration-(--motion-duration-fast) ease-(--motion-ease-standard) hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm"
+              >
+                <dt className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {fact.label}
                 </dt>
-                <dd className="mt-1 text-sm font-medium leading-relaxed text-foreground">
+                <dd className="mt-1.5 text-sm font-medium leading-relaxed text-foreground">
                   {fact.value}
                 </dd>
               </div>
