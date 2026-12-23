@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,11 +54,9 @@ class ExpenseClaimServiceImplTest {
             }
             return claim;
         });
-        // Issue #115 guarded companion writes (workflow entry timestamp and
-        // payroll hand-off): happy path wins the guard.
+        // Issue #115 guarded companion write (workflow entry timestamp):
+        // happy path wins the guard.
         when(repository.markSubmitted(anyString(), anyString(), any(Instant.class))).thenReturn(1);
-        when(repository.updatePayrollInclusion(anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(),
-                org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(1);
     }
 
     private static ExpenseActorContext employeeCtx() {
@@ -642,45 +641,34 @@ class ExpenseClaimServiceImplTest {
     }
 
     @Test
-    void reimburseRecordsThePayrollHandOff() {
+    void reimburseRejectsThePayrollHandOff() {
+        ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
+        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.applyExpenseClaimAction(approverCtx(), "claim-1",
+                        new ExpenseClaimActionRequest("reimburse", null, true, "2027-01")));
+
+        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
+        assertEquals(422, ex.status());
+        verify(repository, never()).transitionStatus(anyString(), anyString(), anyString(), anyString(),
+                any(), any(), any(), any());
+    }
+
+    @Test
+    void reimburseWithoutThePayrollFlagStillTransitions() {
         ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
         when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
         when(repository.transitionStatus(anyString(), anyString(), anyString(), anyString(),
                 any(), any(), any(), any())).thenReturn(1);
 
         ExpenseClaimDTO dto = service.applyExpenseClaimAction(approverCtx(), "claim-1",
-                new ExpenseClaimActionRequest("reimburse", null, true, "2027-01"));
-
-        verify(repository).updatePayrollInclusion("claim-1", "tenant-1", true, "2027-01");
-        assertTrue(Boolean.TRUE.equals(dto.includeInPayroll()));
-        assertEquals("2027-01", dto.payrollMonth());
-    }
-
-    @Test
-    void reimburseWithoutPayrollClearsAnyMonth() {
-        ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
-        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
-        when(repository.transitionStatus(anyString(), anyString(), anyString(), anyString(),
-                any(), any(), any(), any())).thenReturn(1);
-
-        service.applyExpenseClaimAction(approverCtx(), "claim-1",
                 new ExpenseClaimActionRequest("reimburse", null, false, "2027-01"));
 
-        verify(repository).updatePayrollInclusion("claim-1", "tenant-1", false, null);
-    }
-
-    @Test
-    void reimburseWithPayrollInclusionRequiresAMonth() {
-        ExpenseClaim claim = claim(ExpenseClaim.STATUS_APPROVED, "emp-1");
-        when(repository.findByIdAndTenantIdAndDeletedAtIsNull("claim-1", "tenant-1")).thenReturn(Optional.of(claim));
-
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.applyExpenseClaimAction(approverCtx(), "claim-1",
-                        new ExpenseClaimActionRequest("reimburse", null, true, null)));
-
-        assertEquals(ErrorCodes.VALIDATION_FAILED, ex.errorCode());
-        verify(repository, never()).transitionStatus(anyString(), anyString(), anyString(), anyString(),
-                any(), any(), any(), any());
+        assertEquals(ExpenseClaim.STATUS_REIMBURSED, dto.status());
+        // The historical flag is never written by the action any more.
+        assertFalse(Boolean.TRUE.equals(dto.includeInPayroll()));
+        assertNull(dto.payrollMonth());
     }
 
     @Test

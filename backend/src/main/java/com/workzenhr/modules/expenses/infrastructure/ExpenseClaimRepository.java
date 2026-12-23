@@ -76,22 +76,6 @@ public interface ExpenseClaimRepository extends JpaRepository<ExpenseClaim, Stri
             @Param("tenantId") String tenantId,
             @Param("submittedAt") Instant submittedAt);
 
-    /**
-     * Finance hand-off recorded after the reimbursement transition: whether
-     * the payout rides the payroll run and for which month. Guarded on the
-     * REIMBURSED status so a concurrent change rolls the whole action back.
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update ExpenseClaim e set e.includeInPayroll = :includeInPayroll, "
-            + "e.payrollMonth = :payrollMonth "
-            + "where e.id = :id and e.tenantId = :tenantId "
-            + "and e.deletedAt is null and e.status = 'REIMBURSED'")
-    int updatePayrollInclusion(
-            @Param("id") String id,
-            @Param("tenantId") String tenantId,
-            @Param("includeInPayroll") boolean includeInPayroll,
-            @Param("payrollMonth") String payrollMonth);
-
     long countByTenantIdAndEmployeeIdAndStatusAndDeletedAtIsNull(
             String tenantId, String employeeId, String status);
 

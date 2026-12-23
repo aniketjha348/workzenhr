@@ -14,7 +14,7 @@ export interface ClaimTimelineStep {
   state: TimelineState;
   /** ISO timestamp when the step happened (null while pending). */
   at: string | null;
-  /** Short context (payroll month, reviewer, rejection note). */
+  /** Short context (reviewer, rejection note). */
   detail?: string;
 }
 
@@ -25,8 +25,6 @@ export type ClaimTimelineSource = Pick<
   | "submittedAt"
   | "decidedAt"
   | "reimbursedAt"
-  | "includeInPayroll"
-  | "payrollMonth"
   | "approverEmail"
   | "reviewNote"
 >;
@@ -39,7 +37,6 @@ export function claimTimeline(claim: ClaimTimelineSource): ClaimTimelineStep[] {
   const submitted = !isDraft;
   const decided = status === "APPROVED" || status === "REIMBURSED" || isRejected;
   const paid = status === "REIMBURSED";
-  const inPayroll = Boolean(claim.includeInPayroll);
 
   const steps: ClaimTimelineStep[] = [
     {
@@ -77,7 +74,7 @@ export function claimTimeline(claim: ClaimTimelineSource): ClaimTimelineStep[] {
 
   const financeState: TimelineState = isRejected
     ? "upcoming"
-    : paid || inPayroll
+    : paid
       ? "done"
       : decided
         ? "current"
@@ -86,18 +83,14 @@ export function claimTimeline(claim: ClaimTimelineSource): ClaimTimelineStep[] {
     key: "finance",
     label: "Finance review",
     state: financeState,
-    at: inPayroll ? claim.reimbursedAt ?? null : null,
-    detail: inPayroll
-      ? `Include in payroll${claim.payrollMonth ? ` · ${claim.payrollMonth}` : ""}`
-      : undefined,
+    at: paid ? claim.reimbursedAt ?? null : null,
   });
 
   steps.push({
     key: "paid",
-    label: paid && inPayroll ? "Paid via payroll" : "Paid",
-    state: paid ? "done" : isRejected ? "upcoming" : decided ? "upcoming" : "upcoming",
+    label: "Paid",
+    state: paid ? "done" : "upcoming",
     at: paid ? claim.reimbursedAt : null,
-    detail: paid && inPayroll && claim.payrollMonth ? claim.payrollMonth : undefined,
   });
 
   return steps;
@@ -111,17 +104,11 @@ export function claimStage(claim: ClaimTimelineSource): { label: string; state: 
     case "SUBMITTED":
       return { label: "Awaiting approval", state: "current" };
     case "APPROVED":
-      return {
-        label: claim.includeInPayroll && claim.payrollMonth ? `Payroll ${claim.payrollMonth}` : "Finance review",
-        state: "current",
-      };
+      return { label: "Finance review", state: "current" };
     case "REJECTED":
       return { label: "Rejected", state: "rejected" };
     case "REIMBURSED":
-      return {
-        label: claim.includeInPayroll ? "Paid via payroll" : "Paid",
-        state: "done",
-      };
+      return { label: "Paid", state: "done" };
     default:
       return { label: claim.status, state: "upcoming" };
   }
