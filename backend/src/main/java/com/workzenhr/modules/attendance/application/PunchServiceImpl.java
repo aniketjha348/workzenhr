@@ -153,6 +153,7 @@ public class PunchServiceImpl implements PunchService {
             // ABSENT/ON_LEAVE/HOLIDAY rows, as in TS.
             boolean clearNote = existing.getStatus() == AttendanceStatus.ABSENT
                     || existing.getStatus() == AttendanceStatus.ON_LEAVE
+                    || existing.getStatus() == AttendanceStatus.WFH
                     || existing.getStatus() == AttendanceStatus.HOLIDAY;
             int claimed = attendanceRecordRepository.claimCheckIn(
                     existing.getId(),

@@ -153,6 +153,7 @@ public class OverviewServiceImpl implements OverviewService {
                     long[] bucket = buckets.computeIfAbsent(date, d -> new long[5]);
                     switch (rs.getString(2) == null ? "" : rs.getString(2)) {
                         case "PRESENT" -> bucket[0]++;
+                        case "WFH" -> bucket[0]++;
                         case "LATE" -> bucket[1]++;
                         case "ABSENT" -> bucket[2]++;
                         case "ON_LEAVE" -> bucket[3]++;

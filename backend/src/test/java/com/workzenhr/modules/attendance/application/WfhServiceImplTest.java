@@ -26,6 +26,7 @@ import com.workzenhr.platform.tenant.EmployeeWfhRequestLockPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
 import com.workzenhr.platform.tenant.TenantProfile;
 import com.workzenhr.platform.tenant.TenantProfilePort;
+import com.workzenhr.platform.tenant.WfhAttendanceMarkingPort;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -77,6 +78,8 @@ class WfhServiceImplTest {
     private EmployeeNotificationPort notificationPort;
     @Mock
     private TenantProfilePort tenantProfilePort;
+    @Mock
+    private WfhAttendanceMarkingPort wfhAttendanceMarkingPort;
 
     private WfhServiceImpl service;
 
@@ -84,6 +87,7 @@ class WfhServiceImplTest {
     void setUp() {
         service = new WfhServiceImpl(requestRepository, policyRepository, holidayRepository, CLOCK,
                 employeeWfhRequestLockPort, chainPort, directory, leaveOverlap, auditPort, notificationPort, tenantProfilePort);
+        service.setWfhAttendanceMarkingPort(wfhAttendanceMarkingPort);
         lenient().when(policyRepository.findByTenantId(TENANT)).thenReturn(Optional.empty());
         lenient().when(employeeWfhRequestLockPort.lockEmployeeForWfhRequest(TENANT, EMPLOYEE)).thenReturn(true);
         lenient().when(requestRepository.save(any(WfhRequest.class))).thenAnswer(inv -> {
@@ -473,5 +477,45 @@ class WfhServiceImplTest {
                 new WfhPolicyUpdateRequest(null, 0, null, null, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("maxDaysPerRequest");
+    }
+
+    @Test
+    void approvingWfhMarksWorkingDaysOnAttendance() {
+        LocalDate start = LocalDate.parse("2026-12-21"); // Monday
+        LocalDate end = LocalDate.parse("2026-12-22");   // Tuesday
+        WfhRequest pending = new WfhRequest(TENANT, EMPLOYEE, start, end);
+        pending.setId("wfh-1");
+        pending.setDays(BigDecimal.valueOf(2));
+        pending.setStatus(WfhStatus.PENDING);
+        when(requestRepository.findByIdAndTenantId("wfh-1", TENANT)).thenReturn(Optional.of(pending));
+        when(requestRepository.claimDecide(eq("wfh-1"), eq(TENANT), eq(WfhStatus.PENDING),
+                eq(WfhStatus.APPROVED), any(), any(), any(), any())).thenReturn(1);
+
+        service.decideRequest(approver(), "wfh-1", new WfhActionRequest("approve", null));
+
+        ArgumentCaptor<WfhAttendanceMarkingPort.WfhAttendanceNotice> notice =
+                ArgumentCaptor.forClass(WfhAttendanceMarkingPort.WfhAttendanceNotice.class);
+        verify(wfhAttendanceMarkingPort).markApprovedWfh(notice.capture());
+        // Sunday (weekly off) is excluded; both requested weekdays are marked.
+        assertThat(notice.getValue().dates())
+                .containsExactly("2026-12-21", "2026-12-22");
+        assertThat(notice.getValue().requestId()).isEqualTo("wfh-1");
+        assertThat(notice.getValue().employeeId()).isEqualTo(EMPLOYEE);
+    }
+
+    @Test
+    void rejectingWfhDoesNotMarkAttendance() {
+        LocalDate day = LocalDate.parse("2026-12-21");
+        WfhRequest pending = new WfhRequest(TENANT, EMPLOYEE, day, day);
+        pending.setId("wfh-1");
+        pending.setDays(BigDecimal.ONE);
+        pending.setStatus(WfhStatus.PENDING);
+        when(requestRepository.findByIdAndTenantId("wfh-1", TENANT)).thenReturn(Optional.of(pending));
+        when(requestRepository.claimDecide(eq("wfh-1"), eq(TENANT), eq(WfhStatus.PENDING),
+                eq(WfhStatus.REJECTED), any(), any(), any(), any())).thenReturn(1);
+
+        service.decideRequest(approver(), "wfh-1", new WfhActionRequest("reject", "Not eligible"));
+
+        verify(wfhAttendanceMarkingPort, never()).markApprovedWfh(any());
     }
 }

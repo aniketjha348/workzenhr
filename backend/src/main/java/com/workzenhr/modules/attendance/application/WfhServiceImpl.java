@@ -18,6 +18,7 @@ import com.workzenhr.platform.tenant.EmployeeWfhRequestLockPort;
 import com.workzenhr.platform.tenant.TenantAuditPort;
 import com.workzenhr.platform.tenant.TenantProfile;
 import com.workzenhr.platform.tenant.TenantProfilePort;
+import com.workzenhr.platform.tenant.WfhAttendanceMarkingPort;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -75,6 +76,8 @@ public class WfhServiceImpl implements WfhService {
     private final ObjectProvider<TenantAuditPort> auditProvider;
     private final ObjectProvider<EmployeeNotificationPort> notificationProvider;
     private final ObjectProvider<TenantProfilePort> tenantProfileProvider;
+    /** Optional attendance marker for approved WFH days (setter-injected). */
+    private WfhAttendanceMarkingPort wfhAttendanceMarkingPort;
 
     @Autowired
     public WfhServiceImpl(WfhRequestRepository requestRepository,
@@ -135,6 +138,12 @@ public class WfhServiceImpl implements WfhService {
                 return value;
             }
         };
+    }
+
+    /** Optional WFH attendance marker; absent keeps the workflow unchanged. */
+    @Autowired(required = false)
+    public void setWfhAttendanceMarkingPort(WfhAttendanceMarkingPort wfhAttendanceMarkingPort) {
+        this.wfhAttendanceMarkingPort = wfhAttendanceMarkingPort;
     }
 
     private <T> T port(ObjectProvider<T> provider) {
@@ -368,6 +377,9 @@ public class WfhServiceImpl implements WfhService {
         WfhRequest updated = requestRepository.findByIdAndTenantId(entity.getId(), tenantId)
                 .orElseThrow(() -> new BusinessException(ErrorCodes.NOT_FOUND, 404,
                         "Work from home request not found."));
+        if (approve) {
+            markApprovedWfh(updated);
+        }
         String label = approve ? "approved" : "rejected";
         audit(context, "wfh.request." + label, updated.getId(),
                 "Work from home request " + label + " for " + rangeLabel(updated));
@@ -601,6 +613,39 @@ public class WfhServiceImpl implements WfhService {
             working++;
         }
         return working;
+    }
+
+    /**
+     * Best-effort attendance marker for an approved WFH range: working dates
+     * only (holidays and weekly offs excluded). Marking never rolls back the
+     * already-approved decision.
+     */
+    private void markApprovedWfh(WfhRequest entity) {
+        if (wfhAttendanceMarkingPort == null || entity == null
+                || entity.getStartDate() == null || entity.getEndDate() == null) {
+            return;
+        }
+        try {
+            Set<LocalDate> holidays = holidaysInRange(
+                    entity.getTenantId(), entity.getStartDate(), entity.getEndDate());
+            Set<Integer> weeklyOff = weeklyOffDays(entity.getTenantId());
+            List<String> dates = new ArrayList<>();
+            for (LocalDate day = entity.getStartDate();
+                    !day.isAfter(entity.getEndDate()); day = day.plusDays(1)) {
+                if (holidays.contains(day)
+                        || weeklyOff.contains(day.getDayOfWeek().getValue() % 7)) {
+                    continue;
+                }
+                dates.add(day.toString());
+            }
+            if (!dates.isEmpty()) {
+                wfhAttendanceMarkingPort.markApprovedWfh(new WfhAttendanceMarkingPort.WfhAttendanceNotice(
+                        entity.getTenantId(), entity.getEmployeeId(), dates,
+                        entity.isHalfDay(), entity.getId()));
+            }
+        } catch (RuntimeException ignored) {
+            // Attendance marking is best-effort; the decision is persisted.
+        }
     }
 
     private void startApprovalChainIfConfigured(String tenantId, WfhRequest entity) {
