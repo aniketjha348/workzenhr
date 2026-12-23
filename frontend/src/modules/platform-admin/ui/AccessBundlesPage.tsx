@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, LayoutGrid, LayoutList, Package, Plus, Search, Trash2 } from "lucide-react";
+import { Boxes, LayoutGrid, LayoutList, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPlatformRank } from "@/shared/permissions/platform-roles";
@@ -35,6 +35,7 @@ export default function AccessBundlesPage() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<AccessBundle | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("core");
   const [description, setDescription] = useState("");
@@ -47,25 +48,54 @@ export default function AccessBundlesPage() {
     queryFn: ({ signal }) => api.get<AccessBundle[]>("/api/v1/platform/access-bundles", signal),
   });
 
+  const resetForm = () => {
+    setEditing(null);
+    setName("");
+    setCategory("core");
+    setDescription("");
+    setModulesText("");
+    setFormError(null);
+  };
+
+  const openCreate = () => {
+    resetForm();
+    setOpen(true);
+  };
+
+  const openEdit = (b: AccessBundle) => {
+    setEditing(b);
+    setName(b.name);
+    setCategory(b.category);
+    setDescription(b.description ?? "");
+    setModulesText(b.modules.join(", "));
+    setFormError(null);
+    setOpen(true);
+  };
+
+  const closeDialog = () => {
+    setOpen(false);
+    resetForm();
+  };
+
   const createMutation = useMutation({
-    mutationFn: () =>
-      api.post<AccessBundle>("/api/v1/platform/access-bundles", {
+    mutationFn: () => {
+      const payload = {
         name: name.trim(),
         category: category.trim() || "core",
         description: description.trim() || null,
         modules: modulesText.split(",").map((s) => s.trim()).filter(Boolean),
-        isActive: true,
-      }),
+        isActive: editing ? editing.isActive : true,
+      };
+      return editing
+        ? api.put<AccessBundle>(`/api/v1/platform/access-bundles/${editing.id}`, payload)
+        : api.post<AccessBundle>("/api/v1/platform/access-bundles", payload);
+    },
     onSuccess: () => {
-      toast.success("Access bundle created");
-      setOpen(false);
-      setName("");
-      setDescription("");
-      setModulesText("");
-      setFormError(null);
+      toast.success(editing ? "Access bundle updated" : "Access bundle created");
+      closeDialog();
       void queryClient.invalidateQueries({ queryKey: ["platform", "access-bundles"] });
     },
-    onError: (e: Error) => toast.error(e.message || "Failed to create bundle"),
+    onError: (e: Error) => toast.error(e.message || (editing ? "Failed to update bundle" : "Failed to create bundle")),
   });
 
   const deleteMutation = useMutation({
@@ -92,6 +122,7 @@ export default function AccessBundlesPage() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     if (!name.trim()) {
       setFormError("Bundle name is required.");
       return;
@@ -113,7 +144,7 @@ export default function AccessBundlesPage() {
         description="Reusable module packages used across plans and tenant provisioning."
         actions={
           canEdit ? (
-            <Button size="sm" onClick={() => setOpen(true)}>
+            <Button size="sm" onClick={openCreate}>
               <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> New bundle
             </Button>
           ) : undefined
@@ -178,7 +209,7 @@ export default function AccessBundlesPage() {
             search.trim() ? (
               <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button>
             ) : canEdit ? (
-              <Button size="sm" onClick={() => setOpen(true)}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> New bundle
               </Button>
             ) : undefined
@@ -208,16 +239,26 @@ export default function AccessBundlesPage() {
               <div className="mt-auto flex items-center justify-between border-t border-border/60 pt-2.5 text-2xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Package className="h-3.5 w-3.5" aria-hidden="true" /> {b.modules.length} modules</span>
                 {canEdit && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Delete bundle ${b.name}`}
-                    disabled={deleteMutation.isPending && deleteTarget?.id === b.id}
-                    onClick={() => setDeleteTarget(b)}
-                    className="text-danger hover:bg-danger/10 hover:text-danger"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit bundle ${b.name}`}
+                      onClick={() => openEdit(b)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete bundle ${b.name}`}
+                      disabled={deleteMutation.isPending && deleteTarget?.id === b.id}
+                      onClick={() => setDeleteTarget(b)}
+                      className="text-danger hover:bg-danger/10 hover:text-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>
@@ -235,16 +276,26 @@ export default function AccessBundlesPage() {
                 <Badge variant="outline">{b.category}</Badge>
                 <Badge variant={b.isActive ? "success" : "neutral"}>{b.isActive ? "Active" : "Off"}</Badge>
                 {canEdit && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Delete bundle ${b.name}`}
-                    disabled={deleteMutation.isPending && deleteTarget?.id === b.id}
-                    onClick={() => setDeleteTarget(b)}
-                    className="text-danger hover:bg-danger/10 hover:text-danger"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit bundle ${b.name}`}
+                      onClick={() => openEdit(b)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete bundle ${b.name}`}
+                      disabled={deleteMutation.isPending && deleteTarget?.id === b.id}
+                      onClick={() => setDeleteTarget(b)}
+                      className="text-danger hover:bg-danger/10 hover:text-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
@@ -252,11 +303,15 @@ export default function AccessBundlesPage() {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setFormError(null); }}>
+      <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : closeDialog())}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">New access bundle</DialogTitle>
-            <DialogDescription className="text-xs">Group workspace modules into a reusable bundle.</DialogDescription>
+            <DialogTitle className="text-sm">{editing ? "Edit access bundle" : "New access bundle"}</DialogTitle>
+            <DialogDescription className="text-xs">
+              {editing
+                ? `Update "${editing.name}" — changes apply to future assignments.`
+                : "Group workspace modules into a reusable bundle."}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={onSubmit} noValidate className="space-y-3">
             <div className="space-y-1">
@@ -277,8 +332,10 @@ export default function AccessBundlesPage() {
             </div>
             {formError && <p role="alert" className="text-xs text-danger">{formError}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" size="sm" loading={createMutation.isPending}>Create</Button>
+              <Button type="button" variant="outline" size="sm" onClick={closeDialog}>Cancel</Button>
+              <Button type="submit" size="sm" loading={createMutation.isPending} disabled={!canEdit}>
+                {editing ? "Save changes" : "Create"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

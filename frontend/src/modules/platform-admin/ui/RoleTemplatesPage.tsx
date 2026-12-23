@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Plus, Search, Shield, Trash2, Users } from "lucide-react";
+import { Copy, Pencil, Plus, Search, Shield, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPlatformRank } from "@/shared/permissions/platform-roles";
@@ -34,6 +34,7 @@ export default function RoleTemplatesPage() {
   const canEdit = hasPlatformRank(usePlatformSession()?.user.role, "OPERATIONS");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<RoleTemplate | null>(null);
   const [name, setName] = useState("");
   const [roleType, setRoleType] = useState("CUSTOM");
   const [description, setDescription] = useState("");
@@ -47,25 +48,54 @@ export default function RoleTemplatesPage() {
     queryFn: ({ signal }) => api.get<RoleTemplate[]>("/api/v1/platform/role-templates", signal),
   });
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      api.post<RoleTemplate>("/api/v1/platform/role-templates", {
+  const resetForm = () => {
+    setEditing(null);
+    setName("");
+    setRoleType("CUSTOM");
+    setDescription("");
+    setPermsText("");
+    setFormError(null);
+  };
+
+  const openCreate = () => {
+    resetForm();
+    setOpen(true);
+  };
+
+  const openEdit = (t: RoleTemplate) => {
+    setEditing(t);
+    setName(t.name);
+    setRoleType(t.roleType);
+    setDescription(t.description ?? "");
+    setPermsText(t.permissions.join(", "));
+    setFormError(null);
+    setOpen(true);
+  };
+
+  const closeDialog = () => {
+    setOpen(false);
+    resetForm();
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
         name: name.trim(),
         roleType: roleType.trim() || "CUSTOM",
         description: description.trim() || null,
         permissions: permsText.split(",").map((s) => s.trim()).filter(Boolean),
-        isActive: true,
-      }),
+        isActive: editing ? editing.isActive : true,
+      };
+      return editing
+        ? api.put<RoleTemplate>(`/api/v1/platform/role-templates/${editing.id}`, payload)
+        : api.post<RoleTemplate>("/api/v1/platform/role-templates", payload);
+    },
     onSuccess: () => {
-      toast.success("Role template created");
-      setOpen(false);
-      setName("");
-      setDescription("");
-      setPermsText("");
-      setFormError(null);
+      toast.success(editing ? "Role template updated" : "Role template created");
+      closeDialog();
       void queryClient.invalidateQueries({ queryKey: ["platform", "role-templates"] });
     },
-    onError: (e: Error) => toast.error(e.message || "Failed to create template"),
+    onError: (e: Error) => toast.error(e.message || (editing ? "Failed to update template" : "Failed to create template")),
   });
 
   const duplicateMutation = useMutation({
@@ -103,6 +133,7 @@ export default function RoleTemplatesPage() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     if (!name.trim()) {
       setFormError("Template name is required.");
       return;
@@ -113,7 +144,7 @@ export default function RoleTemplatesPage() {
       return;
     }
     setFormError(null);
-    createMutation.mutate();
+    saveMutation.mutate();
   };
 
   return (
@@ -124,7 +155,7 @@ export default function RoleTemplatesPage() {
         description="Standard RBAC role blueprints available across all workspaces."
         actions={
           canEdit ? (
-            <Button size="sm" onClick={() => setOpen(true)}>
+            <Button size="sm" onClick={openCreate}>
               <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> New template
             </Button>
           ) : undefined
@@ -159,7 +190,7 @@ export default function RoleTemplatesPage() {
             search.trim() ? (
               <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button>
             ) : canEdit ? (
-              <Button size="sm" onClick={() => setOpen(true)}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> New template
               </Button>
             ) : undefined
@@ -189,6 +220,15 @@ export default function RoleTemplatesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Edit role template ${t.name}`}
+                      disabled={duplicatingId === t.id || (deleteMutation.isPending && deleteTarget?.id === t.id)}
+                      onClick={() => openEdit(t)}
+                    >
+                      <Pencil className="h-3 w-3" aria-hidden="true" /> Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       disabled={duplicatingId === t.id || (deleteMutation.isPending && deleteTarget?.id === t.id)}
                       loading={duplicatingId === t.id}
                       onClick={() => duplicateMutation.mutate(t.id)}
@@ -215,11 +255,15 @@ export default function RoleTemplatesPage() {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setFormError(null); }}>
+      <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : closeDialog())}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">New role template</DialogTitle>
-            <DialogDescription className="text-xs">Define a reusable permission set for tenant roles.</DialogDescription>
+            <DialogTitle className="text-sm">{editing ? "Edit role template" : "New role template"}</DialogTitle>
+            <DialogDescription className="text-xs">
+              {editing
+                ? `Update "${editing.name}" — changes apply to tenants using this blueprint.`
+                : "Define a reusable permission set for tenant roles."}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={onSubmit} noValidate className="space-y-3">
             <div className="space-y-1">
@@ -234,6 +278,9 @@ export default function RoleTemplatesPage() {
                 onChange={(e) => setRoleType(e.target.value)}
                 className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-compact outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
+                {!["CUSTOM", "ADMIN", "MANAGER", "SPECIALIST", "MEMBER"].includes(roleType) && (
+                  <option value={roleType}>{roleType}</option>
+                )}
                 <option value="CUSTOM">CUSTOM</option>
                 <option value="ADMIN">ADMIN</option>
                 <option value="MANAGER">MANAGER</option>
@@ -251,8 +298,10 @@ export default function RoleTemplatesPage() {
             </div>
             {formError && <p role="alert" className="text-xs text-danger">{formError}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" size="sm" loading={createMutation.isPending}>Create</Button>
+              <Button type="button" variant="outline" size="sm" onClick={closeDialog}>Cancel</Button>
+              <Button type="submit" size="sm" loading={saveMutation.isPending} disabled={!canEdit}>
+                {editing ? "Save changes" : "Create"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

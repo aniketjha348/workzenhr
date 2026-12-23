@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Plus, Search, Trash2 } from "lucide-react";
+import { Calendar, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPlatformRank } from "@/shared/permissions/platform-roles";
@@ -42,6 +42,7 @@ export default function GlobalHolidaysPage() {
   const [year, setYear] = useState(currentYear);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<GlobalHoliday | null>(null);
   const [name, setName] = useState("");
   const [date, setDate] = useState(`${currentYear}-01-01`);
   const [type, setType] = useState("NATIONAL");
@@ -55,30 +56,59 @@ export default function GlobalHolidaysPage() {
     queryFn: ({ signal }) => api.get<GlobalHoliday[]>(`/api/v1/platform/global-holidays?year=${year}`, signal),
   });
 
-  const openAddDialog = () => {
+  const resetForm = () => {
+    setEditing(null);
+    setName("");
     setDate(`${year}-01-01`);
+    setType("NATIONAL");
+    setCountryCode("IN");
+    setDescription("");
+    setFormError(null);
+  };
+
+  const openAddDialog = () => {
+    resetForm();
+    setOpen(true);
+  };
+
+  const openEdit = (h: GlobalHoliday) => {
+    setEditing(h);
+    setName(h.name);
+    setDate(h.date);
+    setType(h.type);
+    setCountryCode(h.countryCode);
+    setDescription(h.description ?? "");
     setFormError(null);
     setOpen(true);
   };
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      api.post<GlobalHoliday>("/api/v1/platform/global-holidays", {
+  const closeDialog = () => {
+    setOpen(false);
+    resetForm();
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const base = {
         name: name.trim(),
         date,
         type: type.trim() || "NATIONAL",
         countryCode: countryCode.trim() || "IN",
         description: description.trim() || null,
-      }),
+      };
+      return editing
+        ? api.put<GlobalHoliday>(`/api/v1/platform/global-holidays/${editing.id}`, {
+            ...base,
+            holidayKey: editing.holidayKey,
+          })
+        : api.post<GlobalHoliday>("/api/v1/platform/global-holidays", base);
+    },
     onSuccess: () => {
-      toast.success("Global holiday added");
-      setOpen(false);
-      setName("");
-      setDescription("");
-      setFormError(null);
+      toast.success(editing ? "Global holiday updated" : "Global holiday added");
+      closeDialog();
       void queryClient.invalidateQueries({ queryKey: ["platform", "global-holidays"] });
     },
-    onError: (e: Error) => toast.error(e.message || "Failed to add holiday"),
+    onError: (e: Error) => toast.error(e.message || (editing ? "Failed to update holiday" : "Failed to add holiday")),
   });
 
   const deleteMutation = useMutation({
@@ -100,6 +130,7 @@ export default function GlobalHolidaysPage() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     if (!name.trim()) {
       setFormError("Holiday name is required.");
       return;
@@ -109,7 +140,7 @@ export default function GlobalHolidaysPage() {
       return;
     }
     setFormError(null);
-    createMutation.mutate();
+    saveMutation.mutate();
   };
 
   return (
@@ -206,16 +237,27 @@ export default function GlobalHolidaysPage() {
                   <TableCell className="font-mono text-2xs text-muted-foreground">{h.holidayKey}</TableCell>
                   {canEdit && (
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete holiday ${h.name}`}
-                        disabled={deleteMutation.isPending && deleteTarget?.id === h.id}
-                        onClick={() => setDeleteTarget(h)}
-                        className="text-danger hover:bg-danger/10 hover:text-danger"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-0.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Edit holiday ${h.name}`}
+                          disabled={deleteMutation.isPending && deleteTarget?.id === h.id}
+                          onClick={() => openEdit(h)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete holiday ${h.name}`}
+                          disabled={deleteMutation.isPending && deleteTarget?.id === h.id}
+                          onClick={() => setDeleteTarget(h)}
+                          className="text-danger hover:bg-danger/10 hover:text-danger"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>
@@ -225,11 +267,15 @@ export default function GlobalHolidaysPage() {
         )}
       </div>
 
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setFormError(null); }}>
+      <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : closeDialog())}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">Add global holiday</DialogTitle>
-            <DialogDescription className="text-xs">Published to the system-wide holiday catalog.</DialogDescription>
+            <DialogTitle className="text-sm">{editing ? "Edit global holiday" : "Add global holiday"}</DialogTitle>
+            <DialogDescription className="text-xs">
+              {editing
+                ? `Update "${editing.name}" — changes apply to the system-wide catalog.`
+                : "Published to the system-wide holiday catalog."}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={onSubmit} noValidate className="space-y-3">
             <div className="space-y-1">
@@ -265,8 +311,10 @@ export default function GlobalHolidaysPage() {
             </div>
             {formError && <p role="alert" className="text-xs text-danger">{formError}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" size="sm" loading={createMutation.isPending}>Save</Button>
+              <Button type="button" variant="outline" size="sm" onClick={closeDialog}>Cancel</Button>
+              <Button type="submit" size="sm" loading={saveMutation.isPending} disabled={!canEdit}>
+                {editing ? "Save changes" : "Save"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
