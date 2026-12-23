@@ -200,6 +200,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         if (safeRequest.seats() != null && safeRequest.seats() != sub.getSeats()) {
             sub.setSeats(safeRequest.seats());
         }
+        if (safeRequest.planKey() != null || safeRequest.status() != null
+                || safeRequest.billingCycle() != null || safeRequest.seats() != null) {
+            // Operator-driven change: recorded as a manual assignment on the
+            // subscription, never presented as a paid invoice.
+            sub.setAssignmentSource("MANUAL");
+        }
 
         // Seat-cap guard: when snapshot terms govern entitlement (an
         // existing snapshot, or the MIGRATION snapshot this request would
@@ -207,7 +213,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // Legacy subscriptions without any snapshot stay uncapped (TS).
         int resultingSeats = safeRequest.seats() != null ? safeRequest.seats() : sub.getSeats();
         Integer seatCap = migratedPlan != null
-                ? migratedPlan.getMaxSeats()
+                ? Integer.valueOf(migratedPlan.getMaxSeats())
                 : snapshotRepository.findTopBySubscriptionIdOrderByCreatedAtDesc(sub.getId())
                         .map(SubscriptionSnapshot::getMaxSeats)
                         .orElse(null);
@@ -415,7 +421,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return false;
         }
         long expected = expectedPaise(payment);
-        if (amountPaise > 0 && amountPaise != expected) {
+        if (amountPaise <= 0) {
+            // No positive gateway amount proof (an incomplete webhook payload
+            // must never settle a priced invoice).
+            return false;
+        }
+        if (amountPaise != expected) {
             paymentRepository.markPendingPaymentFailed(payment.getId(),
                     "Gateway amount " + amountPaise + " paise does not match invoice "
                             + expected + " paise.");
@@ -454,6 +465,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 sub.setRenewalReminderSentAt(null);
                 sub.setPaymentFailedReminderSentAt(null);
                 sub.setExpiryReminderSentAt(null);
+                sub.setAssignmentSource(null);
                 sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
                         now, sub.getBillingCycle(), now));
             } else {

@@ -230,6 +230,12 @@ public class BillingLifecycleServiceImpl implements BillingLifecycleService {
             sub.setCancelAtPeriodEnd(false);
             changed = true;
         }
+        if (sub.getTrialReminderSentAt() != null || sub.getRenewalReminderSentAt() != null
+                || sub.getPaymentFailedReminderSentAt() != null
+                || sub.getExpiryReminderSentAt() != null) {
+            clearReminders(sub);
+            changed = true;
+        }
         if (sub.getCurrentPeriodEnd() == null
                 || sub.getCurrentPeriodEnd().isBefore(at.plus(30, ChronoUnit.DAYS))) {
             sub.setCurrentPeriodEnd(at.plus(PERPETUAL_DAYS, ChronoUnit.DAYS));
@@ -298,13 +304,16 @@ public class BillingLifecycleServiceImpl implements BillingLifecycleService {
                 sub.setSeats(sub.getScheduledSeats());
             }
             sub.setBillingCycle(cycle);
-            sub.setStatus("ACTIVE");
             sub.setTrialEndsAt(null);
-            sub.setGraceEndsAt(null);
-            sub.setCurrentPeriodEnd(PlanPricingFacts.isFree(target)
-                    ? at.plus(PERPETUAL_DAYS, ChronoUnit.DAYS)
-                    : SubscriptionPeriodCalculator.nextPeriodEnd(
-                            sub.getCurrentPeriodEnd(), cycle, at));
+            if (PlanPricingFacts.isFree(target)) {
+                sub.setStatus("ACTIVE");
+                sub.setCurrentPeriodEnd(at.plus(PERPETUAL_DAYS, ChronoUnit.DAYS));
+            } else {
+                // The new cycle is not paid yet: dunning, never a free cycle.
+                sub.setStatus("PAST_DUE");
+                sub.setCurrentPeriodEnd(at);
+                sub.setGraceEndsAt(at.plus(GRACE_DAYS, ChronoUnit.DAYS));
+            }
         }
         sub.setCancelAtPeriodEnd(false);
         sub.setScheduledPlanId(null);

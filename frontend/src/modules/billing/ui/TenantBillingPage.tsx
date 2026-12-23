@@ -21,6 +21,8 @@ import { Label } from "@/components/ui/label";
 import { fmtDate, inr } from "@/shared/utils/format";
 import type { PaymentDTO, TenantBillingPlanDTO } from "@/modules/billing/types";
 import {
+  isFreePlanEntry,
+  planPriceLabel,
   readCheckoutReturn,
   useCancelTenantPlan,
   useChangeTenantPlan,
@@ -33,14 +35,6 @@ import {
 } from "./tenant-billing";
 
 const PAGE_SIZE = 10;
-
-function isFreePlan(entry: TenantBillingPlanDTO | undefined): boolean {
-  const plan = entry?.plan;
-  if (!plan) return false;
-  return (plan.perSeatMonthlyPaise ?? 1) <= 0
-    && (plan.perSeatYearlyPaise ?? 1) <= 0
-    && plan.priceMonthly <= 0;
-}
 
 export default function TenantBillingPage() {
   const route = useRoute();
@@ -55,7 +49,7 @@ export default function TenantBillingPage() {
     () => plans.find((entry) => entry.plan.id === summary?.planId),
     [plans, summary?.planId],
   );
-  const freePlan = isFreePlan(currentPlanEntry);
+  const freePlan = isFreePlanEntry(currentPlanEntry);
 
   const [seatInput, setSeatInput] = useState<string | null>(null);
   const [cycle, setCycle] = useState<"MONTHLY" | "YEARLY" | null>(null);
@@ -248,9 +242,7 @@ export default function TenantBillingPage() {
                     {entry.plan.description}
                   </p>
                   <p className="mt-2 text-lg font-semibold tabular-nums">
-                    {entry.quote.listAmountPaise <= 0
-                      ? "Free"
-                      : `${inr(entry.quote.listAmountPaise / 100)}/${entry.quote.billingCycle === "YEARLY" ? "yr" : "mo"}`}
+                    {planPriceLabel(entry.quote)}
                   </p>
                   <p className="text-2xs text-muted-foreground">
                     Up to {entry.plan.maxEmployees} employees · {entry.plan.maxSeats} seats

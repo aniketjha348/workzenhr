@@ -14,7 +14,8 @@ import type {
   TenantBillingSummaryDTO,
 } from "@/modules/billing/types";
 import TenantBillingPage from "@/modules/billing/ui/TenantBillingPage";
-import { checkout } from "@/modules/billing/ui/tenant-billing";
+import { checkout, isFreePlanEntry, planPriceLabel } from "@/modules/billing/ui/tenant-billing";
+import { RoleGate } from "@/modules/tenant-workspace/ui/RoleGate";
 
 type Restore = () => void;
 const restores: Restore[] = [];
@@ -275,5 +276,70 @@ describe("TenantBillingPage", () => {
         paymentId: "pay_1",
         signature: "sig",
       }));
+  });
+
+  test("plan helpers are honest about free vs blocked vs yearly pricing", () => {
+    const yearlyOnly = plan("plan-y", "yearly", "Yearly", 50, 50);
+    yearlyOnly.priceMonthly = 0;
+    yearlyOnly.perSeatMonthlyPaise = 0;
+    yearlyOnly.perSeatYearlyPaise = 12000;
+    expect(isFreePlanEntry({ plan: yearlyOnly, quote: quote() })).toBe(false);
+
+    const free = plan("plan-f", "free", "Free", 10, 10);
+    free.priceMonthly = 0;
+    free.priceYearly = 0;
+    free.perSeatMonthlyPaise = 0;
+    free.perSeatYearlyPaise = 0;
+    expect(isFreePlanEntry({ plan: free, quote: quote() })).toBe(true);
+
+    expect(planPriceLabel(quote({ blockedReason: "Too many employees", listAmountPaise: 0 })))
+      .toBe("Unavailable");
+    expect(planPriceLabel(quote({ planKey: "starter", listAmountPaise: 0, blockedReason: null })))
+      .toBe("Free");
+    expect(planPriceLabel(quote())).toContain("/mo");
+  });
+
+  test("RoleGate hides billing from a role without billing:manage", async () => {
+    setTenantSession("HR_ADMIN", ["employees:read"]);
+    const get = mockGet(() => {
+      throw new Error("must not fetch");
+    });
+
+    render(
+      <RoleGate perm="billing:manage"><TenantBillingPage /></RoleGate>,
+      { wrapper: makeWrapper() },
+    );
+
+    expect(await screen.findByText("You do not have access")).toBeTruthy();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  test("downgrade is scheduled from the quote dialog", async () => {
+    setTenantSession();
+    silenceConsoleError();
+    mockBillingReads();
+    const post = mockPost((url) => {
+      if (url === "/api/v1/tenant/billing/quote") {
+        return quote({
+          planKey: "starter", planName: "Starter", listAmountPaise: 0,
+          creditPaise: 190000, duePaise: 0, downgrade: true,
+        });
+      }
+      if (url === "/api/v1/tenant/billing/change") {
+        return {
+          mode: "SCHEDULED", summary, orderId: null, checkoutUrl: null, paymentId: null,
+          invoiceNumber: null, amountPaise: 0, message: "Scheduled.",
+        };
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+
+    render(<TenantBillingPage />, { wrapper: makeWrapper() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Switch to Starter" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Schedule change" }));
+
+    await waitFor(() =>
+      expect(post.mock.calls.some(([url]) => url === "/api/v1/tenant/billing/change")).toBe(true));
   });
 });

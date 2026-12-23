@@ -244,4 +244,35 @@ class BillingLifecycleServiceImplTest {
         assertThat(mail.getValue().category()).isEqualTo(BillingLifecycleServiceImpl.RENEWAL_DUE);
         assertThat(subscription.getRenewalReminderSentAt()).isEqualTo(NOW);
     }
+
+    @Test
+    void scheduledPaidPlanAtPeriodEndStartsDunningInsteadOfAFreeCycle() {
+        subscription.setStatus("ACTIVE");
+        subscription.setCurrentPeriodEnd(NOW.minus(1, ChronoUnit.HOURS));
+        subscription.setScheduledPlanId("plan-pro");
+        subscription.setScheduledSeats(5);
+        subscription.setScheduledBillingCycle("MONTHLY");
+
+        service.runForTenant(TENANT, NOW);
+
+        assertThat(subscription.getSeats()).isEqualTo(5);
+        assertThat(subscription.getStatus()).isEqualTo("PAST_DUE");
+        assertThat(subscription.getGraceEndsAt()).isEqualTo(NOW.plus(7, ChronoUnit.DAYS));
+        // The unpaid cycle is not granted: no future period end.
+        assertThat(subscription.getCurrentPeriodEnd()).isBeforeOrEqualTo(NOW);
+        assertThat(subscription.getScheduledPlanId()).isNull();
+    }
+
+    @Test
+    void freePlanRepairClearsStaleReminderStamps() {
+        subscription.setPlanId("plan-starter");
+        subscription.setStatus("ACTIVE");
+        subscription.setTrialReminderSentAt(NOW.minus(5, ChronoUnit.DAYS));
+        subscription.setPaymentFailedReminderSentAt(NOW.minus(5, ChronoUnit.DAYS));
+
+        service.runForTenant(TENANT, NOW);
+
+        assertThat(subscription.getTrialReminderSentAt()).isNull();
+        assertThat(subscription.getPaymentFailedReminderSentAt()).isNull();
+    }
 }

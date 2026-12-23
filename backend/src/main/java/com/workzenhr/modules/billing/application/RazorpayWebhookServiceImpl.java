@@ -74,10 +74,9 @@ public class RazorpayWebhookServiceImpl implements RazorpayWebhookService {
             case "payment_link.paid": {
                 JsonNode link = event.path("payload").path("payment_link").path("entity");
                 String linkId = text(link.path("id"));
-                JsonNode payments = link.path("payments");
-                JsonNode first = payments.isArray() && payments.size() > 0 ? payments.get(0) : null;
-                String paymentId = first == null ? null : text(first.path("payment_id"));
-                long amount = first == null ? 0 : first.path("amount").asLong(0);
+                JsonNode chosen = firstPaymentWithId(link.path("payments"));
+                String paymentId = chosen == null ? null : text(chosen.path("payment_id"));
+                long amount = chosen == null ? 0 : chosen.path("amount").asLong(0);
                 if (linkId == null || paymentId == null) {
                     return new RazorpayWebhookResult(eventType, "IGNORED");
                 }
@@ -103,5 +102,18 @@ public class RazorpayWebhookServiceImpl implements RazorpayWebhookService {
         }
         String value = node.asText();
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** First payment element that actually carries a payment id (amount comes from it). */
+    private static JsonNode firstPaymentWithId(JsonNode payments) {
+        if (payments == null || !payments.isArray()) {
+            return null;
+        }
+        for (JsonNode payment : payments) {
+            if (text(payment.path("payment_id")) != null) {
+                return payment;
+            }
+        }
+        return null;
     }
 }

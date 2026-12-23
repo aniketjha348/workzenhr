@@ -92,6 +92,7 @@ class TenantEntitlementPortAdapterTest {
         when(plans.findByKey("legacy")).thenReturn(Optional.of(inactive));
 
         assertThat(adapter.isFreePlan("starter")).isTrue();
+        assertThat(adapter.isFreePlan(" Starter ")).isTrue();
         assertThat(adapter.isFreePlan("professional")).isFalse();
         assertThat(adapter.isFreePlan("legacy")).isFalse();
         assertThat(adapter.isFreePlan("missing")).isFalse();

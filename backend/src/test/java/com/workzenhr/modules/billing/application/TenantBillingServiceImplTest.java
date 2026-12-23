@@ -374,4 +374,69 @@ class TenantBillingServiceImplTest {
         verify(paymentRepository).markPendingPaymentFailed(eq("pay-row-1"), any());
         verify(subscriptionService, never()).settleVerifiedRenewal(any(), any(), anyLong());
     }
+
+    @Test
+    void cancelledTrialSamePlanChangeOnlyResumes() {
+        Plan pro = plan("plan-pro", "professional", "Professional", 10_000, 100_000, 100, 100);
+        stubPlans(pro);
+        subscription.setStatus("TRIAL");
+        subscription.setCancelAtPeriodEnd(true);
+        subscription.setTrialEndsAt(NOW.plusSeconds(5 * 86_400));
+        subscription.setCurrentPeriodEnd(NOW.plusSeconds(10 * 86_400));
+        Instant periodEnd = subscription.getCurrentPeriodEnd();
+        Instant trialEnd = subscription.getTrialEndsAt();
+
+        TenantBillingChangeResultDTO result = service.change(TENANT,
+                new TenantBillingChangeRequest("professional", 10, "MONTHLY"),
+                "owner@acme.test", "OWNER");
+
+        assertThat(result.mode()).isEqualTo("APPLIED");
+        assertThat(subscription.getStatus()).isEqualTo("TRIAL");
+        assertThat(subscription.getTrialEndsAt()).isEqualTo(trialEnd);
+        assertThat(subscription.getCurrentPeriodEnd()).isEqualTo(periodEnd);
+        assertThat(subscription.isCancelAtPeriodEnd()).isFalse();
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void newChangeSupersedesAnExistingPendingLink() {
+        Plan pro = plan("plan-pro", "professional", "Professional", 10_000, 100_000, 100, 100);
+        Plan business = plan("plan-biz", "business", "Business", 20_000, 200_000, 500, 500);
+        stubPlans(pro, business);
+        when(employeeDirectoryPort.countActiveEmployees(TENANT)).thenReturn(10L);
+        when(razorpayService.razorpayConfigured()).thenReturn(true);
+        when(razorpayService.createPaymentLink(any(CreatePaymentLinkRequestDTO.class)))
+                .thenReturn(new RazorpayPaymentLinkDTO(
+                        "plink_new", "https://rzp.io/i/new", "created", 100_000, "upgrade_2"));
+        Payment old = new Payment();
+        old.setId("pay-old");
+        old.setTenantId(TENANT);
+        old.setSubscriptionId("sub-1");
+        old.setStatus("PENDING");
+        old.setProviderLinkId("plink_old");
+        when(paymentRepository.findAllBySubscriptionIdAndStatus("sub-1", "PENDING"))
+                .thenReturn(List.of(old));
+
+        service.change(TENANT, new TenantBillingChangeRequest("business", 10, "MONTHLY"),
+                "owner@acme.test", "OWNER");
+
+        // The abandoned link can never settle: its invoice is no longer PENDING.
+        assertThat(old.getStatus()).isEqualTo("FAILED");
+        assertThat(old.getFailureReason()).contains("Superseded");
+        verify(paymentRepository).save(old);
+    }
+
+    @Test
+    void quoteRejectsNonPositiveSeats() {
+        Plan pro = plan("plan-pro", "professional", "Professional", 10_000, 100_000, 100, 100);
+        stubPlans(pro);
+
+        assertThatThrownBy(() -> service.quote(TENANT,
+                new TenantBillingQuoteRequest("professional", 0, "MONTHLY")))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> {
+                    assertThat(((BusinessException) e).errorCode()).isEqualTo("VALIDATION_FAILED");
+                    assertThat(((BusinessException) e).status()).isEqualTo(422);
+                });
+    }
 }

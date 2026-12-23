@@ -242,6 +242,7 @@ class VerifiedRenewalTest {
     void paymentLinkSettlementAppliesThePendingPlanChangeOnce() {
         Subscription sub = subscription("PAST_DUE", "MONTHLY", 10, NOW.plusSeconds(86_400));
         sub.setTrialEndsAt(NOW.minusSeconds(10));
+        sub.setAssignmentSource("MANUAL");
         Payment invoice = pendingPayment("2980.00");
         invoice.setProviderOrderId(null);
         invoice.setProviderLinkId("plink_1");
@@ -262,6 +263,7 @@ class VerifiedRenewalTest {
         assertThat(sub.getTrialEndsAt()).isNull();
         assertThat(sub.getCurrentPeriodEnd())
                 .isEqualTo(SubscriptionPeriodCalculator.addMonthsClamped(NOW, 12));
+        assertThat(sub.getAssignmentSource()).isNull();
         verify(subscriptionRepository).save(sub);
     }
 
@@ -359,6 +361,33 @@ class VerifiedRenewalTest {
 
         pending.setStatus("PAID");
         assertThat(service.markRenewalPaymentFailed("order-1", "card declined")).isFalse();
+    }
+
+    @Test
+    void settlementRefusesAZeroAmountForAPricedInvoice() {
+        Payment pending = pendingPayment("1490.00");
+        when(paymentRepository.findFirstByProviderOrderId("order-1")).thenReturn(Optional.of(pending));
+        when(paymentRepository.claimVerifiedPayment(eq("pay-row-1"), eq("pay-1"), any())).thenReturn(1);
+        Subscription sub = subscription("ACTIVE", "MONTHLY", 10, NOW.plusSeconds(86_400));
+        when(subscriptionRepository.findById("sub-1")).thenReturn(Optional.of(sub));
+
+        assertThat(service.settleVerifiedRenewal("order-1", "pay-1", 0)).isFalse();
+
+        verify(paymentRepository, never()).claimVerifiedPayment(any(), any(), any());
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @Test
+    void operatorSeatChangeRecordsAManualAssignment() {
+        Subscription sub = subscription("ACTIVE", "MONTHLY", 10, NOW.plusSeconds(86_400));
+        when(subscriptionRepository.findById("sub-1")).thenReturn(Optional.of(sub));
+        when(subscriptionRepository.save(any(Subscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.patchSubscription("sub-1", new SubscriptionPatchRequest(null, null, null, 20));
+
+        assertThat(sub.getSeats()).isEqualTo(20);
+        assertThat(sub.getAssignmentSource()).isEqualTo("MANUAL");
     }
 
     /** Subscription + gateway order lookup shared by the confirmation tests. */

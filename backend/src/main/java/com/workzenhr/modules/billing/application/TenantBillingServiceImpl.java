@@ -159,6 +159,10 @@ public class TenantBillingServiceImpl implements TenantBillingService {
         Subscription sub = requireSubscription(tenantId);
         Plan target = requireActivePlan(request == null ? null : request.planKey());
         int seats = request != null && request.seats() != null ? request.seats() : sub.getSeats();
+        if (seats < 1) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "At least one seat is required.");
+        }
         String cycle = normalizeCycle(request == null ? null : request.billingCycle(),
                 sub.getBillingCycle());
         return quoteFor(sub, target, seats, cycle, activeEmployees(tenantId));
@@ -175,6 +179,10 @@ public class TenantBillingServiceImpl implements TenantBillingService {
         Subscription sub = requireSubscription(tenantId);
         Plan target = requireActivePlan(request.planKey());
         int seats = request.seats() != null ? request.seats() : sub.getSeats();
+        if (seats < 1) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "At least one seat is required.");
+        }
         String cycle = normalizeCycle(request.billingCycle(), sub.getBillingCycle());
         TenantBillingQuoteDTO quote = quoteFor(sub, target, seats, cycle, activeEmployees(tenantId));
         if (quote.blockedReason() != null) {
@@ -182,12 +190,25 @@ public class TenantBillingServiceImpl implements TenantBillingService {
         }
         Instant now = Instant.now(clock);
 
-        boolean noChange = target.getId().equals(sub.getPlanId())
+        // Same plan, seats and cycle: this is a resume (or a no-op), never a
+        // new paid cycle. Re-applying would clear a live trial/grace or extend
+        // the period without a settled payment.
+        boolean sameSelection = target.getId().equals(sub.getPlanId())
                 && quote.seats() == sub.getSeats()
-                && cycle.equals(sub.getBillingCycle())
-                && !sub.isCancelAtPeriodEnd()
-                && sub.getScheduledPlanId() == null;
-        if (noChange) {
+                && cycle.equals(sub.getBillingCycle());
+        if (sameSelection) {
+            if (sub.isCancelAtPeriodEnd() || sub.getScheduledPlanId() != null) {
+                sub.setCancelAtPeriodEnd(false);
+                sub.setScheduledPlanId(null);
+                sub.setScheduledSeats(null);
+                sub.setScheduledBillingCycle(null);
+                sub.setUpdatedAt(now);
+                subscriptionRepository.save(sub);
+                audit(tenantId, actorEmail, actorRole, "billing.resumed", "SUBSCRIPTION",
+                        sub.getId(), "Pending cancellation/change cleared; the plan continues.");
+                return new TenantBillingChangeResultDTO("APPLIED", summary(tenantId),
+                        null, null, null, null, 0, "Your plan continues unchanged.");
+            }
             return new TenantBillingChangeResultDTO("APPLIED", summary(tenantId),
                     null, null, null, null, 0, "Your plan is already up to date.");
         }
@@ -222,6 +243,17 @@ public class TenantBillingServiceImpl implements TenantBillingService {
         if (!gatewayConfigured()) {
             throw new BusinessException("PAYMENTS_NOT_CONFIGURED", 503,
                     "Payments are not configured for this workspace.");
+        }
+        // One live link per subscription: an abandoned link must never be
+        // payable after a newer change, or the tenant could be charged twice
+        // and the older plan could overwrite the newer one at settlement.
+        for (Payment pending : paymentRepository.findAllBySubscriptionIdAndStatus(
+                sub.getId(), "PENDING")) {
+            if (pending.getProviderLinkId() != null) {
+                pending.setStatus("FAILED");
+                pending.setFailureReason("Superseded by a newer billing change.");
+                paymentRepository.save(pending);
+            }
         }
         String reference = paymentReference(sub, now);
         RazorpayPaymentLinkDTO link = razorpayService.createPaymentLink(
@@ -439,6 +471,7 @@ public class TenantBillingServiceImpl implements TenantBillingService {
         sub.setSeats(seats);
         sub.setBillingCycle(cycle);
         sub.setStatus("ACTIVE");
+        sub.setAssignmentSource(null);
         sub.setTrialEndsAt(null);
         sub.setGraceEndsAt(null);
         sub.setCancelAtPeriodEnd(false);

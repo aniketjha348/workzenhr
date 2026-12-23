@@ -1,16 +1,22 @@
 package com.workzenhr.modules.billing.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.CurrentUserProvider;
 import com.workzenhr.modules.auth.domain.SessionScope;
+import com.workzenhr.modules.billing.application.PaymentListResponseDTO;
 import com.workzenhr.modules.billing.application.TenantBillingChangeRequest;
 import com.workzenhr.modules.billing.application.TenantBillingChangeResultDTO;
 import com.workzenhr.modules.billing.application.TenantBillingConfirmRequest;
+import com.workzenhr.modules.billing.application.TenantBillingQuoteDTO;
+import com.workzenhr.modules.billing.application.TenantBillingQuoteRequest;
 import com.workzenhr.modules.billing.application.TenantBillingService;
 import com.workzenhr.modules.billing.application.TenantBillingSummaryDTO;
 import java.util.List;
@@ -82,5 +88,25 @@ class TenantBillingControllerTest {
 
         verify(provider).requireTenantUser("billing:manage");
         verify(service).confirm("tenant-4", request);
+    }
+
+    @Test
+    void everyReadAndLifecycleEndpointGoesThroughTheBillingPermission() {
+        when(service.plans("tenant-4")).thenReturn(List.of());
+        when(service.quote(eq("tenant-4"), any())).thenReturn(new TenantBillingQuoteDTO(
+                "professional", "Professional", "MONTHLY", 10,
+                100_000, 0, 100_000, "INR", false, null));
+        when(service.cancel("tenant-4", "owner@acme.test", "OWNER")).thenReturn(summary());
+        when(service.resume("tenant-4", "owner@acme.test", "OWNER")).thenReturn(summary());
+        when(service.invoices("tenant-4", 1, 15))
+                .thenReturn(new PaymentListResponseDTO(List.of(), 0, 1, 15));
+
+        controller.plans();
+        controller.quote(new TenantBillingQuoteRequest("professional", 10, "MONTHLY"));
+        controller.cancel();
+        controller.resume();
+        controller.invoices(1, 15);
+
+        verify(provider, times(5)).requireTenantUser("billing:manage");
     }
 }

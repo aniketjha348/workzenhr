@@ -20,6 +20,9 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 
     Page<Payment> findAllByStatusAndTenantIdIn(String status, Iterable<String> tenantIds, Pageable pageable);
 
+    /** Pending invoices of one subscription (superseded before a new link). */
+    java.util.List<Payment> findAllBySubscriptionIdAndStatus(String subscriptionId, String status);
+
     /**
      * Atomic retry claim (TS {@code claimPaymentRetry}): only a still-FAILED
      * row flips to PAID. Returns the number of rows updated (0 = lost race).

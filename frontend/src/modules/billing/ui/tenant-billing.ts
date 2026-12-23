@@ -6,6 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
+import { inr } from "@/shared/utils/format";
 import type { ListResponse } from "@/shared/types/common.types";
 import type {
   PaymentDTO,
@@ -15,6 +16,26 @@ import type {
   TenantBillingQuoteDTO,
   TenantBillingSummaryDTO,
 } from "@/modules/billing/types";
+
+/**
+ * True only when every price field is zero. A plan priced just yearly is NOT
+ * free, so the page never hides cancellation for it.
+ */
+export function isFreePlanEntry(entry: TenantBillingPlanDTO | undefined): boolean {
+  const plan = entry?.plan;
+  if (!plan) return false;
+  return (plan.perSeatMonthlyPaise ?? 1) <= 0
+    && (plan.perSeatYearlyPaise ?? 1) <= 0
+    && plan.priceMonthly <= 0
+    && plan.priceYearly <= 0;
+}
+
+/** Honest price label: a blocked/failed quote is never rendered as "Free". */
+export function planPriceLabel(quote: TenantBillingQuoteDTO): string {
+  if (quote.blockedReason) return "Unavailable";
+  if (quote.listAmountPaise <= 0) return "Free";
+  return `${inr(quote.listAmountPaise / 100)}/${quote.billingCycle === "YEARLY" ? "yr" : "mo"}`;
+}
 
 export const tenantBillingPaths = {
   summary: "/api/v1/tenant/billing/summary",

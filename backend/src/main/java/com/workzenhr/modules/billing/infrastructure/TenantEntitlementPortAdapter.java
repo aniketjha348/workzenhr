@@ -97,7 +97,7 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
         if (planKey == null || planKey.isBlank()) {
             return false;
         }
-        return planRepository.findByKey(planKey.trim())
+        return planRepository.findByKey(planKey.trim().toLowerCase(java.util.Locale.ROOT))
                 .filter(Plan::isActive)
                 .map(TenantEntitlementPortAdapter::isFreePlan)
                 .orElse(false);
