@@ -78,6 +78,14 @@ public class SeatEnforcementServiceImpl implements SeatEnforcementService {
     }
 
     @Override
+    public Integer effectiveSeatLimit(String tenantId) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return null;
+        }
+        return effectiveLimit(tenantId);
+    }
+
+    @Override
     public void assertSeatAvailable(String tenantId, int needed) {
         check(tenantId, needed, false);
     }

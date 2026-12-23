@@ -71,6 +71,20 @@ public class RazorpayWebhookServiceImpl implements RazorpayWebhookService {
                         && subscriptionService.settleVerifiedRenewal(orderId, paymentId, amount);
                 return new RazorpayWebhookResult(eventType, settled ? "SETTLED" : "IGNORED");
             }
+            case "payment_link.paid": {
+                JsonNode link = event.path("payload").path("payment_link").path("entity");
+                String linkId = text(link.path("id"));
+                JsonNode payments = link.path("payments");
+                JsonNode first = payments.isArray() && payments.size() > 0 ? payments.get(0) : null;
+                String paymentId = first == null ? null : text(first.path("payment_id"));
+                long amount = first == null ? 0 : first.path("amount").asLong(0);
+                if (linkId == null || paymentId == null) {
+                    return new RazorpayWebhookResult(eventType, "IGNORED");
+                }
+                boolean settled = subscriptionService != null
+                        && subscriptionService.settleVerifiedRenewal(linkId, paymentId, amount);
+                return new RazorpayWebhookResult(eventType, settled ? "SETTLED" : "IGNORED");
+            }
             case "payment.failed": {
                 String orderId = text(payment.path("order_id"));
                 String reason = text(payment.path("error_description"));

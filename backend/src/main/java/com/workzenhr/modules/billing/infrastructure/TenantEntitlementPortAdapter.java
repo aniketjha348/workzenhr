@@ -3,6 +3,7 @@ package com.workzenhr.modules.billing.infrastructure;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.billing.application.ModuleCatalogService;
+import com.workzenhr.modules.billing.calculators.PlanPricingFacts;
 import com.workzenhr.modules.billing.domain.Plan;
 import com.workzenhr.modules.billing.domain.Subscription;
 import com.workzenhr.modules.billing.domain.SubscriptionSnapshot;
@@ -104,11 +105,7 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
 
     /** True only when every canonical and legacy price field is zero. */
     static boolean isFreePlan(Plan plan) {
-        return plan != null
-                && plan.getPerSeatMonthlyPaise() <= 0
-                && plan.getPerSeatYearlyPaise() <= 0
-                && plan.getPriceMonthly() <= 0
-                && plan.getPriceYearly() <= 0;
+        return PlanPricingFacts.isFree(plan);
     }
 
     @Override

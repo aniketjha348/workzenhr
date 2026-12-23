@@ -47,6 +47,9 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
     /** Settlement evidence for a gateway payment id (replay detection). */
     java.util.Optional<Payment> findFirstByProviderPaymentId(String providerPaymentId);
 
+    /** Pending invoice for a hosted payment link (payment-link settlement lookup). */
+    java.util.Optional<Payment> findFirstByProviderLinkId(String providerLinkId);
+
     /**
      * Idempotent verified settlement: only a still-PENDING row is marked PAID,
      * with the gateway payment id as evidence. Returns rows updated

@@ -153,6 +153,54 @@ class RazorpayServiceImplTest {
     }
 
     @Test
+    void createsHostedPaymentLinkAndVerifiesItsSignature() {
+        FakeTransport transport = new FakeTransport();
+        transport.response = new RazorpayTransport.Response(200,
+                "{\"id\":\"plink_1\",\"short_url\":\"https://rzp.io/i/abc\",\"status\":\"created\","
+                        + "\"amount\":149000,\"reference_id\":\"upgrade_1\"}");
+        RazorpayServiceImpl service = configured(transport);
+
+        RazorpayPaymentLinkDTO link = service.createPaymentLink(new CreatePaymentLinkRequestDTO(
+                149_000L, "INR", "upgrade_1", "Plan upgrade",
+                "https://acme.workzenhr.in/app/billing",
+                Map.of("tenantId", "tenant-1"), 1_893_456_000L));
+
+        assertEquals("POST", transport.lastMethod);
+        assertEquals("https://api.razorpay.com/v1/payment_links/", transport.lastUrl);
+        assertTrue(transport.lastBody.contains("\"amount\":149000"));
+        assertTrue(transport.lastBody.contains("\"reference_id\":\"upgrade_1\""));
+        assertTrue(transport.lastBody.contains("\"callback_method\":\"get\""));
+        assertTrue(transport.lastBody.contains(
+                "\"callback_url\":\"https://acme.workzenhr.in/app/billing\""));
+        assertTrue(transport.lastBody.contains("\"expire_by\":1893456000"));
+        assertEquals("plink_1", link.id());
+        assertEquals("https://rzp.io/i/abc", link.shortUrl());
+        assertEquals("created", link.status());
+        assertEquals(149_000L, link.amountPaise());
+        assertEquals("upgrade_1", link.referenceId());
+
+        String valid = RazorpayServiceImpl.hmacSha256Hex(
+                KEY_SECRET, "plink_1|upgrade_1|paid|pay_1");
+        assertTrue(service.verifyPaymentLinkSignature("plink_1", "upgrade_1", "paid", "pay_1", valid));
+        assertFalse(service.verifyPaymentLinkSignature("plink_1", "upgrade_1", "paid", "pay_1", "deadbeef"));
+        assertFalse(service.verifyPaymentLinkSignature("plink_1", "upgrade_1", "paid", "pay_1", null));
+        assertFalse(service.verifyPaymentLinkSignature("plink_1", "upgrade_1", "paid", null, valid));
+    }
+
+    @Test
+    void paymentLinkMinimumAmountIsRejectedBeforeCallingGateway() {
+        FakeTransport transport = new FakeTransport();
+        RazorpayServiceImpl service = configured(transport);
+
+        BusinessException tooSmall = assertThrows(BusinessException.class,
+                () -> service.createPaymentLink(new CreatePaymentLinkRequestDTO(
+                        99L, "INR", "r", null, null, Map.of(), null)));
+        assertEquals("INVALID_AMOUNT", tooSmall.errorCode());
+        assertEquals(422, tooSmall.status());
+        assertTrue(transport.calls.isEmpty());
+    }
+
+    @Test
     void webhookSignatureUsesWebhookSecretAndFailsClosedWithoutIt() {
         FakeTransport transport = new FakeTransport();
         RazorpayServiceImpl service = configured(transport);

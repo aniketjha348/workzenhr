@@ -239,6 +239,49 @@ class VerifiedRenewalTest {
     }
 
     @Test
+    void paymentLinkSettlementAppliesThePendingPlanChangeOnce() {
+        Subscription sub = subscription("PAST_DUE", "MONTHLY", 10, NOW.plusSeconds(86_400));
+        sub.setTrialEndsAt(NOW.minusSeconds(10));
+        Payment invoice = pendingPayment("2980.00");
+        invoice.setProviderOrderId(null);
+        invoice.setProviderLinkId("plink_1");
+        invoice.setPendingPlanId("plan-2");
+        invoice.setPendingSeats(5);
+        invoice.setPendingBillingCycle("YEARLY");
+        when(paymentRepository.findFirstByProviderOrderId("plink_1")).thenReturn(Optional.empty());
+        when(paymentRepository.findFirstByProviderLinkId("plink_1")).thenReturn(Optional.of(invoice));
+        when(paymentRepository.claimVerifiedPayment("pay-row-1", "pay-1", NOW)).thenReturn(1);
+        when(subscriptionRepository.findById("sub-1")).thenReturn(Optional.of(sub));
+
+        assertThat(service.settleVerifiedRenewal("plink_1", "pay-1", 298_000)).isTrue();
+
+        assertThat(sub.getPlanId()).isEqualTo("plan-2");
+        assertThat(sub.getSeats()).isEqualTo(5);
+        assertThat(sub.getBillingCycle()).isEqualTo("YEARLY");
+        assertThat(sub.getStatus()).isEqualTo("ACTIVE");
+        assertThat(sub.getTrialEndsAt()).isNull();
+        assertThat(sub.getCurrentPeriodEnd())
+                .isEqualTo(SubscriptionPeriodCalculator.addMonthsClamped(NOW, 12));
+        verify(subscriptionRepository).save(sub);
+    }
+
+    @Test
+    void paymentLinkReplayWithTheSamePaymentIdDoesNotApplyAgain() {
+        Payment settled = pendingPayment("2980.00");
+        settled.setStatus("PAID");
+        settled.setProviderPaymentId("pay-1");
+        settled.setProviderLinkId("plink_1");
+        settled.setPendingPlanId("plan-2");
+        when(paymentRepository.findFirstByProviderOrderId("plink_1")).thenReturn(Optional.empty());
+        when(paymentRepository.findFirstByProviderLinkId("plink_1")).thenReturn(Optional.of(settled));
+
+        assertThat(service.settleVerifiedRenewal("plink_1", "pay-1", 298_000)).isTrue();
+
+        verify(paymentRepository, never()).claimVerifiedPayment(any(), any(), any());
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @Test
     void confirmationReplayReturnsSuccessWithoutExtendingAgain() {
         Subscription sub = subscription("ACTIVE", "MONTHLY", 10, NOW.plusSeconds(86_400));
         Instant originalEnd = sub.getCurrentPeriodEnd();

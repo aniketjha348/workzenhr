@@ -128,6 +128,50 @@ public class RazorpayServiceImpl implements RazorpayService {
     }
 
     @Override
+    public RazorpayPaymentLinkDTO createPaymentLink(CreatePaymentLinkRequestDTO request) {
+        if (request == null) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "Payment link request is required.");
+        }
+        if (request.amountPaise() < 100) {
+            throw new BusinessException("INVALID_AMOUNT", 422,
+                    "The payment amount must be at least ₹1.");
+        }
+        requireConfigured();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("amount", request.amountPaise());
+        payload.put("currency", isBlank(request.currency()) ? "INR" : request.currency().trim());
+        if (!isBlank(request.referenceId())) {
+            payload.put("reference_id", request.referenceId().trim());
+        }
+        if (!isBlank(request.description())) {
+            payload.put("description", request.description().trim());
+        }
+        if (!isBlank(request.callbackUrl())) {
+            payload.put("callback_url", request.callbackUrl().trim());
+            payload.put("callback_method", "get");
+        }
+        if (request.notes() != null && !request.notes().isEmpty()) {
+            payload.put("notes", request.notes());
+        }
+        if (request.expireByEpochSeconds() != null && request.expireByEpochSeconds() > 0) {
+            payload.put("expire_by", request.expireByEpochSeconds());
+        }
+        JsonNode response = call("POST", "/payment_links/", writeJson(payload));
+        RazorpayPaymentLinkDTO link = new RazorpayPaymentLinkDTO(
+                text(response, "id"),
+                text(response, "short_url"),
+                text(response, "status"),
+                longValue(response, "amount"),
+                text(response, "reference_id"));
+        if (isBlank(link.id()) || isBlank(link.shortUrl())) {
+            // A link without its hosted URL cannot be handed to the browser.
+            throw gatewayError();
+        }
+        return link;
+    }
+
+    @Override
     public RazorpayPaymentDTO fetchPayment(String paymentId) {
         if (paymentId == null || paymentId.isBlank()) {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422, "Payment id is required.");
@@ -155,6 +199,19 @@ public class RazorpayServiceImpl implements RazorpayService {
             return false;
         }
         String expected = hmacSha256Hex(keySecret, orderId + "|" + paymentId);
+        return constantTimeEquals(expected, signature.trim());
+    }
+
+    @Override
+    public boolean verifyPaymentLinkSignature(String linkId, String referenceId, String linkStatus,
+                                              String paymentId, String signature) {
+        requireConfigured();
+        if (isBlank(linkId) || isBlank(referenceId) || isBlank(linkStatus)
+                || isBlank(paymentId) || isBlank(signature)) {
+            return false;
+        }
+        String expected = hmacSha256Hex(keySecret,
+                linkId + "|" + referenceId + "|" + linkStatus + "|" + paymentId);
         return constantTimeEquals(expected, signature.trim());
     }
 

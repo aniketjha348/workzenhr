@@ -23,9 +23,22 @@ public interface RazorpayService {
 
     RazorpayOrderDTO createOrder(CreateRazorpayOrderRequestDTO request);
 
+    /**
+     * Creates a hosted payment link. The returned {@code shortUrl} is the
+     * gateway-hosted page (no embedded checkout script, no CSP change).
+     */
+    RazorpayPaymentLinkDTO createPaymentLink(CreatePaymentLinkRequestDTO request);
+
     RazorpayPaymentDTO fetchPayment(String paymentId);
 
     boolean verifyPaymentSignature(String orderId, String paymentId, String signature);
+
+    /**
+     * Verifies the query parameters Razorpay appends to a payment-link
+     * callback: {@code HMAC_SHA256(key_secret, linkId|referenceId|status|paymentId)}.
+     */
+    boolean verifyPaymentLinkSignature(String linkId, String referenceId, String linkStatus,
+                                       String paymentId, String signature);
 
     boolean verifyWebhookSignature(String rawBody, String signature);
 }

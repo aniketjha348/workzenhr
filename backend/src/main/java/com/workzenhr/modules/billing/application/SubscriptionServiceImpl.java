@@ -400,7 +400,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         if (isBlank(orderId) || isBlank(paymentId)) {
             return false;
         }
-        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId.trim()).orElse(null);
+        Payment payment = paymentRepository.findFirstByProviderOrderId(orderId.trim())
+                .orElseGet(() -> paymentRepository.findFirstByProviderLinkId(orderId.trim())
+                        .orElse(null));
         if (payment == null) {
             return false;
         }
@@ -430,10 +432,39 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 ? null
                 : subscriptionRepository.findById(payment.getSubscriptionId()).orElse(null);
         if (sub != null) {
-            sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
-                    sub.getCurrentPeriodEnd(), sub.getBillingCycle(), now));
-            if ("TRIAL".equals(sub.getStatus()) || "PAST_DUE".equals(sub.getStatus())) {
+            if (!isBlank(payment.getPendingPlanId())) {
+                // This invoice paid for a plan change: apply it now, in the
+                // same transaction that won the settlement claim, starting a
+                // full cycle from today.
+                sub.setPlanId(payment.getPendingPlanId());
+                if (payment.getPendingSeats() != null && payment.getPendingSeats() > 0) {
+                    sub.setSeats(payment.getPendingSeats());
+                }
+                if (!isBlank(payment.getPendingBillingCycle())) {
+                    sub.setBillingCycle(payment.getPendingBillingCycle());
+                }
                 sub.setStatus("ACTIVE");
+                sub.setTrialEndsAt(null);
+                sub.setGraceEndsAt(null);
+                sub.setCancelAtPeriodEnd(false);
+                sub.setScheduledPlanId(null);
+                sub.setScheduledSeats(null);
+                sub.setScheduledBillingCycle(null);
+                sub.setTrialReminderSentAt(null);
+                sub.setRenewalReminderSentAt(null);
+                sub.setPaymentFailedReminderSentAt(null);
+                sub.setExpiryReminderSentAt(null);
+                sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
+                        now, sub.getBillingCycle(), now));
+            } else {
+                sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
+                        sub.getCurrentPeriodEnd(), sub.getBillingCycle(), now));
+                if ("TRIAL".equals(sub.getStatus()) || "PAST_DUE".equals(sub.getStatus())) {
+                    sub.setStatus("ACTIVE");
+                }
+                sub.setGraceEndsAt(null);
+                sub.setRenewalReminderSentAt(null);
+                sub.setPaymentFailedReminderSentAt(null);
             }
             sub.setUpdatedAt(now);
             subscriptionRepository.save(sub);
