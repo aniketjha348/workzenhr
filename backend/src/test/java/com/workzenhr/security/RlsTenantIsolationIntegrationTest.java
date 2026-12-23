@@ -234,7 +234,8 @@ class RlsTenantIsolationIntegrationTest {
             //   feed_posts, feed_post_reactions, engagement_settings = 133.
             // + V73__employee_id_cards.sql adds two tenant-scoped tables:
             //   id_card_template, id_card_issuance = 135.
-            assertThat(tenantTables).as("tenant table count (V73 baseline)").hasSize(135);
+            // + V81__mail_outbox.sql adds the tenant-scoped mail_outbox = 136.
+            assertThat(tenantTables).as("tenant table count (V81 baseline)").hasSize(136);
 
             Set<String> unclassified = new TreeSet<>(allTables);
             unclassified.removeAll(globals);

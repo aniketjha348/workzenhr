@@ -27,6 +27,9 @@ public interface MailPort {
     /** Category for self-service password-reset deliveries (auth consumer). */
     String PASSWORD_RESET = "PASSWORD_RESET";
 
+    /** Category for one-time invitation mail (owner workspace invite, preboarding). */
+    String INVITATION = "INVITATION";
+
     /**
      * One outgoing message. {@code tenantId} is the server-resolved tenant
      * the message belongs to (nullable for platform-wide mail); {@code

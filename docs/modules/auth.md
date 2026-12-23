@@ -278,3 +278,21 @@ service-side, as in TS.
 - `api/`: `AuthController` (9 methods), `TenantRoleController` (4),
   `MemberRoleController` (1)
 - `docs/modules/auth.md` (this file)
+
+## Mail outbox and invitation mail (Phase 3)
+
+- `MailPort` stays synchronous: the application-facing bean is an
+  `OutboxMailPort` wrapping the real `mailTransport` (SMTP or log-only). Only a
+  transport `FAILED` result for non-credential mail is persisted to
+  `mail_outbox` (V81) and retried by the `mail-outbox` worker with exponential
+  backoff (5m doubling to a 6h cap, 8 attempts total). Email-verification and
+  password-reset mail are never queued: their callers set delivery-aware flags
+  only on a real `SENT`, and a bounce never sets them.
+- `NOT_CONFIGURED`/`INVALID` sends are not retried (nothing to deliver until the
+  deployment is fixed), and a failed enqueue never changes the transport result.
+- Operator-created owners receive an `INVITATION` mail with the workspace login
+  URL and the one-time temporary password; the password is never logged and a
+  mail failure never fails workspace creation (the operator still gets it once
+  in the response).
+- Known gap: SES bounce/complaint handling needs a production SES identity and
+  an SNS subscription; it is not wired yet.

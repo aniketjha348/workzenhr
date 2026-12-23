@@ -19,8 +19,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
+import com.workzenhr.platform.tenant.MailPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -78,6 +82,12 @@ public class TenantServiceImpl implements TenantService {
     private final TenantDetailAssembler detailAssembler;
     private final TenantSessionRevoker sessionRevoker;
     private final TenantDomainSupport domainSupport;
+    /** Optional owner-invitation mail; absent in minimal/test wiring. */
+    private MailPort mailPort;
+    /** Tenant subdomain suffix used for the invitation login URL. */
+    private String tenantSuffix = "example.com";
+
+    private static final Logger log = LoggerFactory.getLogger(TenantServiceImpl.class);
     // Optional cross-module read projection (billing/employees/attendance/documents SQL).
     private PlatformInsightsReader insightsReader;
 
@@ -210,6 +220,48 @@ public class TenantServiceImpl implements TenantService {
         return detailAssembler.assemble(tenant, id, insightsReader);
     }
 
+    /** Optional owner-invitation mail transport (foundation MailPort). */
+    @Autowired(required = false)
+    public void setMailPort(MailPort mailPort) {
+        this.mailPort = mailPort;
+    }
+
+    @Value("${workzenhr.tenant.suffix:example.com}")
+    public void setTenantSuffix(String tenantSuffix) {
+        this.tenantSuffix = tenantSuffix == null || tenantSuffix.isBlank()
+                ? "example.com" : tenantSuffix.trim();
+    }
+
+    /**
+     * Best-effort invitation mail for a freshly minted owner. The temporary
+     * password is in the body only: it is never logged, and a mail failure
+     * never fails workspace creation (the operator still receives it once in
+     * the response).
+     */
+    private void sendOwnerInvitation(Tenant tenant, String email, String tempPassword) {
+        if (mailPort == null || tempPassword == null || email == null || email.isBlank()) {
+            return;
+        }
+        String loginUrl = "https://" + tenant.getSlug() + "." + tenantSuffix + "/login";
+        try {
+            String text = "Your WorkZen HR workspace \"" + tenant.getName() + "\" is ready.\n\n"
+                    + "Sign in: " + loginUrl + "\n"
+                    + "Email: " + email + "\n"
+                    + "Temporary password: " + tempPassword + "\n\n"
+                    + "You must change this password after your first sign-in.";
+            MailPort.MailResult result = mailPort.send(new MailPort.MailRequest(
+                    tenant.getId(), email, "Your WorkZen HR workspace is ready",
+                    null, text, MailPort.INVITATION));
+            if (result == null || !result.isSent()) {
+                log.warn("Owner invitation mail not sent tenant={} status={}", tenant.getId(),
+                        result == null ? "NO_RESULT" : result.status());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Owner invitation mail failed tenant={} error={}", tenant.getId(),
+                    ex.getClass().getSimpleName());
+        }
+    }
+
     @Override
     @Transactional
     public CreateTenantResponseDto createTenant(PlatformActorContextDto actor, CreateTenantRequestDto body, String ip) {
@@ -272,6 +324,7 @@ public class TenantServiceImpl implements TenantService {
                     }
                 }
                 tenantUserRepository.save(owner);
+                sendOwnerInvitation(saved, ownerEmailNorm, tempPassword);
                 if (leaveDefaultsPort != null) {
                     leaveDefaultsPort.seedDefaults(saved.getId());
                 }
