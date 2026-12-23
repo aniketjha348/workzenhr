@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { inr } from "@/shared/utils/format";
+import { useSessionStore } from "@/modules/auth/services/session-store.client";
 import type { ListResponse } from "@/shared/types/common.types";
 import type {
   PaymentDTO,
@@ -65,6 +66,16 @@ export const tenantBillingKeys = {
 export const checkout = {
   start(url: string) {
     window.location.assign(url);
+  },
+};
+
+/**
+ * Refreshes the signed-in session after a billing change so plan modules and
+ * permissions in the shell stop being stale. Never throws into the mutation.
+ */
+export const sessionSync = {
+  refresh() {
+    void useSessionStore.getState().refresh().catch(() => undefined);
   },
 };
 
@@ -150,6 +161,7 @@ export function useChangeTenantPlan(onSettled?: (result: TenantBillingChangeResu
         checkout.start(result.checkoutUrl);
       } else {
         toast.success(result.message);
+        sessionSync.refresh();
       }
       onSettled?.(result);
     },
@@ -167,6 +179,7 @@ function useTenantBillingAction(
     onSuccess: () => {
       toast.success(successMessage);
       queryClient.invalidateQueries({ queryKey: tenantBillingKeys.all });
+      sessionSync.refresh();
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -191,6 +204,7 @@ export function useConfirmTenantPayment(onConfirmed?: () => void) {
     onSuccess: () => {
       toast.success("Payment confirmed. Your plan is updated.");
       queryClient.invalidateQueries({ queryKey: tenantBillingKeys.all });
+      sessionSync.refresh();
       onConfirmed?.();
     },
     onError: (err: Error) => toast.error(err.message),

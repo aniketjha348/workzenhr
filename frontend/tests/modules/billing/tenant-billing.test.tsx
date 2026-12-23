@@ -14,7 +14,7 @@ import type {
   TenantBillingSummaryDTO,
 } from "@/modules/billing/types";
 import TenantBillingPage from "@/modules/billing/ui/TenantBillingPage";
-import { checkout, isFreePlanEntry, planPriceLabel } from "@/modules/billing/ui/tenant-billing";
+import { checkout, isFreePlanEntry, planPriceLabel, sessionSync } from "@/modules/billing/ui/tenant-billing";
 import { RoleGate } from "@/modules/tenant-workspace/ui/RoleGate";
 
 type Restore = () => void;
@@ -235,6 +235,8 @@ describe("TenantBillingPage", () => {
     setTenantSession();
     silenceConsoleError();
     mockBillingReads();
+    const refresh = spyOn(sessionSync, "refresh").mockImplementation(() => {});
+    restores.push(() => refresh.mockRestore());
     const post = mockPost((url) => {
       if (url === "/api/v1/tenant/billing/cancel") return summary;
       throw new Error(`unexpected POST ${url}`);
@@ -247,6 +249,8 @@ describe("TenantBillingPage", () => {
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/tenant/billing/cancel"));
+    // Plan modules in the shell must not stay stale after a billing change.
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
   test("a gateway return shows the confirm panel and settles through the API", async () => {

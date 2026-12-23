@@ -65,6 +65,7 @@ public class TenantBillingServiceImpl implements TenantBillingService {
     private final RazorpayService razorpayService;
     private final SubscriptionService subscriptionService;
     private final PaymentService paymentService;
+    private final SubscriptionSnapshotWriter snapshotWriter;
     private final Clock clock;
     private final String tenantSuffix;
     private TenantAuditPort tenantAuditPort; // optional (unit tests)
@@ -82,6 +83,7 @@ public class TenantBillingServiceImpl implements TenantBillingService {
             RazorpayService razorpayService,
             SubscriptionService subscriptionService,
             PaymentService paymentService,
+            SubscriptionSnapshotWriter snapshotWriter,
             Clock clock,
             @Value("${workzenhr.tenant.suffix:example.com}") String tenantSuffix) {
         this.subscriptionRepository = subscriptionRepository;
@@ -95,6 +97,7 @@ public class TenantBillingServiceImpl implements TenantBillingService {
         this.razorpayService = razorpayService;
         this.subscriptionService = subscriptionService;
         this.paymentService = paymentService;
+        this.snapshotWriter = snapshotWriter;
         this.clock = clock == null ? Clock.systemUTC() : clock;
         this.tenantSuffix = tenantSuffix == null ? "" : tenantSuffix.trim();
     }
@@ -486,6 +489,10 @@ public class TenantBillingServiceImpl implements TenantBillingService {
                 ? now.plus(Duration.ofDays(PERPETUAL_DAYS))
                 : SubscriptionPeriodCalculator.nextPeriodEnd(now, cycle, now));
         sub.setUpdatedAt(now);
+        // Freeze the new terms so seat enforcement/modules stop reading the old plan.
+        if (snapshotWriter != null) {
+            snapshotWriter.writeMigrationSnapshot(sub, plan, now);
+        }
     }
 
     // ------------------------------------------------------------------

@@ -53,6 +53,7 @@ public class BillingLifecycleServiceImpl implements BillingLifecycleService {
     private final PlanRepository planRepository;
     private final TenantContactPort tenantContactPort;
     private final MailPort mailPort;
+    private final SubscriptionSnapshotWriter snapshotWriter;
     private final Clock clock;
     private final String tenantSuffix;
 
@@ -62,12 +63,14 @@ public class BillingLifecycleServiceImpl implements BillingLifecycleService {
             PlanRepository planRepository,
             TenantContactPort tenantContactPort,
             MailPort mailPort,
+            SubscriptionSnapshotWriter snapshotWriter,
             Clock clock,
             @Value("${workzenhr.tenant.suffix:example.com}") String tenantSuffix) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
         this.tenantContactPort = tenantContactPort;
         this.mailPort = mailPort;
+        this.snapshotWriter = snapshotWriter;
         this.clock = clock == null ? Clock.systemUTC() : clock;
         this.tenantSuffix = tenantSuffix == null ? "" : tenantSuffix.trim();
     }
@@ -288,6 +291,10 @@ public class BillingLifecycleServiceImpl implements BillingLifecycleService {
         }
         sub.setUpdatedAt(at);
         subscriptionRepository.save(sub);
+        if (starter != null && snapshotWriter != null) {
+            // The free terms now govern (old paid modules/caps drop).
+            snapshotWriter.writeMigrationSnapshot(sub, starter, at);
+        }
     }
 
     private void applyScheduled(Subscription sub, Instant at) {
@@ -322,6 +329,9 @@ public class BillingLifecycleServiceImpl implements BillingLifecycleService {
         clearReminders(sub);
         sub.setUpdatedAt(at);
         subscriptionRepository.save(sub);
+        if (target != null && snapshotWriter != null) {
+            snapshotWriter.writeMigrationSnapshot(sub, target, at);
+        }
     }
 
     private static void clearReminders(Subscription sub) {

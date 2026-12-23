@@ -468,6 +468,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 sub.setAssignmentSource(null);
                 sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
                         now, sub.getBillingCycle(), now));
+                Plan pendingPlan = planRepository.findById(payment.getPendingPlanId()).orElse(null);
+                if (pendingPlan != null && snapshotRepository != null && planConfigService != null) {
+                    // The paid plan's terms become the governing snapshot, so
+                    // seat enforcement and modules stop reading the old plan.
+                    snapshotRepository.save(newSnapshot(sub, pendingPlan, "MIGRATION", now));
+                }
             } else {
                 sub.setCurrentPeriodEnd(SubscriptionPeriodCalculator.nextPeriodEnd(
                         sub.getCurrentPeriodEnd(), sub.getBillingCycle(), now));
