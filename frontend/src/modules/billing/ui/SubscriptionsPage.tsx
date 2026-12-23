@@ -9,6 +9,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate } from "@/shared/utils/format";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import { navigate, useRoute } from "@/components/layout/router.client";
 import { buildQueryString, useUrlInt, useUrlString } from "@/shared/utils/use-url-state.client";
 import type { ListResponse } from "@/shared/types/common.types";
@@ -40,6 +42,7 @@ function cycleLabel(value: string): string {
 
 export default function SubscriptionsPage() {
   const queryClient = useQueryClient();
+  const canManage = hasPlatformRank(usePlatformSession()?.user.role, "OPERATIONS");
   const [searchInput, setSearchInput] = useState("");
   // Pattern A (deferred server search): the settled/deferred value drives
   // the query; the page reset below fires once per settled change (employees.tsx
@@ -110,8 +113,8 @@ export default function SubscriptionsPage() {
   const renewBusyId = renewOrder.isPending ? (renewOrder.variables?.subscriptionId ?? null) : null;
   const repriceBusyId = repriceMutation.isPending ? (repriceMutation.variables ?? null) : null;
 
-  const columns = useMemo<Column<SubscriptionDTO>[]>(
-    () => [
+  const columns = useMemo<Column<SubscriptionDTO>[]>(() => {
+    const base: Column<SubscriptionDTO>[] = [
       {
         key: "tenant",
         header: "Organization",
@@ -128,6 +131,10 @@ export default function SubscriptionsPage() {
       { key: "status", header: "Status", render: (s) => <StatusBadge value={s.status} /> },
       { key: "currentPeriodEnd", header: "Period ends", render: (s) => <span className="whitespace-nowrap">{fmtDate(s.currentPeriodEnd)}</span> },
       { key: "trialEndsAt", header: "Trial ends", render: (s) => <span className="whitespace-nowrap text-muted-foreground">{fmtDate(s.trialEndsAt)}</span> },
+    ];
+    if (!canManage) return base;
+    return [
+      ...base,
       {
         key: "actions",
         header: "",
@@ -156,9 +163,8 @@ export default function SubscriptionsPage() {
         ),
         className: "text-right",
       },
-    ],
-    [renewBusyId, repriceBusyId, setManageId, setRenewId, setRepriceId]
-  );
+    ];
+  }, [canManage, renewBusyId, repriceBusyId, setManageId, setRenewId, setRepriceId]);
 
   const handleRetry = useCallback(() => {
     void refetch();
@@ -205,6 +211,7 @@ export default function SubscriptionsPage() {
         key={manageId ?? "none"}
         subscription={managed}
         planOptions={planOptions}
+        canManage={canManage}
         onClose={() => setManageId(null)}
         onSaved={() => {
           queryClient.invalidateQueries({ queryKey: ["platform", "subscriptions"] });
@@ -213,7 +220,7 @@ export default function SubscriptionsPage() {
       />
 
       <ConfirmDialog
-        open={!!renewed}
+        open={!!renewed && canManage}
         onOpenChange={(o) => !o && setRenewId(null)}
         title="Create a renewal payment order?"
         description={
@@ -222,13 +229,14 @@ export default function SubscriptionsPage() {
             : undefined
         }
         confirmLabel="Create order"
+        confirmDisabled={!canManage}
         onConfirm={async () => {
-          if (renewed) await renewOrder.mutateAsync({ subscriptionId: renewed.id });
+          if (canManage && renewed) await renewOrder.mutateAsync({ subscriptionId: renewed.id });
         }}
       />
 
       <ConfirmDialog
-        open={!!repricing}
+        open={!!repricing && canManage}
         onOpenChange={(o) => !o && setRepriceId(null)}
         title="Reprice subscription?"
         description={
@@ -237,8 +245,9 @@ export default function SubscriptionsPage() {
             : undefined
         }
         confirmLabel="Reprice now"
+        confirmDisabled={!canManage}
         onConfirm={async () => {
-          if (repricing) await repriceMutation.mutateAsync(repricing.id);
+          if (canManage && repricing) await repriceMutation.mutateAsync(repricing.id);
         }}
       />
     </>

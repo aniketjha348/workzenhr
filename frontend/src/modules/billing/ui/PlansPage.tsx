@@ -8,6 +8,8 @@ import { Check, CreditCard, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { inr } from "@/shared/utils/format";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import type { PlanDTO } from "@/modules/billing/types";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -21,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 
 export default function PlansPage() {
   const queryClient = useQueryClient();
+  const canEdit = hasPlatformRank(usePlatformSession()?.user.role, "SUPER_ADMIN");
   const [editing, setEditing] = useState<PlanDTO | "new" | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -52,9 +55,11 @@ export default function PlansPage() {
         title="Plans"
         description="Pricing tiers offered to organizations during signup and provisioning."
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New plan
-          </Button>
+          canEdit ? (
+            <Button onClick={() => setEditing("new")}>
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New plan
+            </Button>
+          ) : undefined
         }
       />
 
@@ -78,9 +83,11 @@ export default function PlansPage() {
           title="No plans yet"
           description="Create your first pricing tier to start onboarding organizations."
           action={
-            <Button onClick={() => setEditing("new")}>
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New plan
-            </Button>
+            canEdit ? (
+              <Button onClick={() => setEditing("new")}>
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> New plan
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -136,15 +143,19 @@ export default function PlansPage() {
                   <div className="flex items-center gap-2">
                     <Switch
                       checked={plan.isActive}
-                      disabled={toggling}
-                      onCheckedChange={(checked) => toggleMutation.mutate({ id: plan.id, isActive: checked })}
+                      disabled={!canEdit || toggling}
+                      onCheckedChange={(checked) => {
+                        if (canEdit) toggleMutation.mutate({ id: plan.id, isActive: checked });
+                      }}
                       aria-label={plan.isActive ? "Deactivate plan" : "Activate plan"}
                     />
                     <span className="text-xs text-muted-foreground">{plan.isActive ? "Active" : "Activate"}</span>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => setEditing(plan)}>
-                    Edit
-                  </Button>
+                  {canEdit && (
+                    <Button variant="outline" size="sm" onClick={() => setEditing(plan)}>
+                      Edit
+                    </Button>
+                  )}
                 </CardFooter>
               </Card>
             );
@@ -155,6 +166,7 @@ export default function PlansPage() {
       <PlanEditorDialog
         key={editing === "new" ? "new" : editing?.id ?? "none"}
         plan={editing}
+        canEdit={canEdit}
         onClose={() => setEditing(null)}
         onSaved={() => {
           invalidate();

@@ -24,6 +24,7 @@ export function ConfirmDialog({
   description,
   confirmLabel = "Confirm",
   destructive,
+  confirmDisabled = false,
   onConfirm,
 }: {
   open: boolean;
@@ -32,6 +33,7 @@ export function ConfirmDialog({
   description?: string;
   confirmLabel?: string;
   destructive?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -71,8 +73,10 @@ export function ConfirmDialog({
               type="button"
               variant={destructive ? "destructive" : "default"}
               loading={busy}
+              disabled={confirmDisabled}
               onClick={async (e) => {
                 e.preventDefault();
+                if (confirmDisabled) return;
                 try {
                   setBusy(true);
                   await onConfirm();

@@ -9,16 +9,18 @@ import { Badge } from "@/components/ui/badge";
 export function PlanModulePicker({
   selected,
   onChange,
+  disabled = false,
 }: {
   selected: string[];
   onChange: (next: string[]) => void;
+  disabled?: boolean;
 }) {
   const selectedSet = new Set(selected);
   const optional = MODULE_CATALOG.filter((m) => !ALWAYS_ON_MODULES.includes(m.key));
   const selectedOptional = optional.filter((m) => selectedSet.has(m.key)).length;
 
   const toggle = (key: string) => {
-    if (ALWAYS_ON_MODULES.includes(key)) return;
+    if (disabled || ALWAYS_ON_MODULES.includes(key)) return;
     const next = new Set(selectedSet);
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -26,6 +28,7 @@ export function PlanModulePicker({
   };
 
   const setCategory = (keys: string[], on: boolean) => {
+    if (disabled) return;
     const next = new Set(selectedSet);
     for (const key of keys) {
       if (ALWAYS_ON_MODULES.includes(key)) next.add(key);
@@ -53,10 +56,10 @@ export function PlanModulePicker({
             <legend className="flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {category}
               <span className="flex gap-2 normal-case">
-                <button type="button" className="text-xs font-normal text-primary-strong hover:underline" onClick={() => setCategory(keys, true)}>
+                <button type="button" disabled={disabled} className="text-xs font-normal text-primary-strong hover:underline disabled:pointer-events-none disabled:opacity-50" onClick={() => setCategory(keys, true)}>
                   select all
                 </button>
-                <button type="button" className="text-xs font-normal text-muted-foreground hover:underline" onClick={() => setCategory(keys, false)}>
+                <button type="button" disabled={disabled} className="text-xs font-normal text-muted-foreground hover:underline disabled:pointer-events-none disabled:opacity-50" onClick={() => setCategory(keys, false)}>
                   clear
                 </button>
               </span>
@@ -77,7 +80,7 @@ export function PlanModulePicker({
                       type="checkbox"
                       className="mt-0.5 h-4 w-4 accent-primary"
                       checked={checked}
-                      disabled={locked}
+                      disabled={locked || disabled}
                       onChange={() => toggle(module.key)}
                     />
                     <span className="min-w-0">

@@ -7,6 +7,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/shared/middleware/client-api.client";
 import { fmtDate, inr } from "@/shared/utils/format";
+import { hasPlatformRank } from "@/shared/permissions/platform-roles";
+import { usePlatformSession } from "@/modules/auth/services/session-store.client";
 import type { SubscriptionDTO } from "@/modules/billing/types";
 import { MutButton } from "@/components/shared/MutButton";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
@@ -32,14 +34,19 @@ const SUB_STATUSES = STATUS_OPTIONS.map((o) => o.value);
 export function ManageSubscriptionDialog({
   subscription,
   planOptions,
+  canManage,
   onClose,
   onSaved,
 }: {
   subscription: SubscriptionDTO | null;
   planOptions: { value: string; label: string }[];
+  /** Gate for OPERATIONS+; falls back to the signed-in platform session. */
+  canManage?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const session = usePlatformSession();
+  const allowed = canManage ?? hasPlatformRank(session?.user.role, "OPERATIONS");
   const [planKey, setPlanKey] = useState(subscription?.planKey ?? "");
   const [status, setStatus] = useState(subscription?.status ?? "TRIAL");
   const [billingCycle, setBillingCycle] = useState(subscription?.billingCycle ?? "MONTHLY");
@@ -84,9 +91,21 @@ export function ManageSubscriptionDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
+          <div className="rounded-lg border border-warning/30 bg-warning-subtle px-3 py-2.5 text-xs text-warning-foreground dark:text-warning">
+            <p className="font-medium">Manual/comped assignment — not a paid invoice</p>
+            <p className="mt-0.5">
+              Changing a tenant&apos;s plan here updates the subscription record directly. No payment is collected or
+              marked paid; renewal settlement remains gateway-confirmed.
+            </p>
+          </div>
+          {!allowed && (
+            <p className="text-xs text-muted-foreground">
+              Subscription changes require an Operations or Super Admin platform session.
+            </p>
+          )}
           <div className="grid gap-1.5">
             <Label id="sub-plan-label">Plan</Label>
-            <Select value={planKey} onValueChange={setPlanKey}>
+            <Select value={planKey} onValueChange={setPlanKey} disabled={!allowed}>
               <SelectTrigger id="sub-plan" aria-labelledby="sub-plan-label" className="w-full">
                 <SelectValue placeholder="Choose a plan" />
               </SelectTrigger>
@@ -102,7 +121,7 @@ export function ManageSubscriptionDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label id="sub-status-label">Status</Label>
-              <Select value={status} onValueChange={setStatus}>
+              <Select value={status} onValueChange={setStatus} disabled={!allowed}>
                 <SelectTrigger id="sub-status" aria-labelledby="sub-status-label" className="w-full">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -117,7 +136,7 @@ export function ManageSubscriptionDialog({
             </div>
             <div className="grid gap-1.5">
               <Label id="sub-billing-cycle-label">Billing cycle</Label>
-              <Select value={billingCycle} onValueChange={setBillingCycle}>
+              <Select value={billingCycle} onValueChange={setBillingCycle} disabled={!allowed}>
                 <SelectTrigger id="sub-billing-cycle" aria-labelledby="sub-billing-cycle-label" className="w-full">
                   <SelectValue placeholder="Cycle" />
                 </SelectTrigger>
@@ -136,6 +155,7 @@ export function ManageSubscriptionDialog({
               min={1}
               value={seats}
               onChange={(e) => setSeats(e.target.value)}
+              disabled={!allowed}
               className="w-36"
             />
             <p className="text-xs text-muted-foreground">Licensed employee seats billed each cycle.</p>
@@ -164,7 +184,7 @@ export function ManageSubscriptionDialog({
           <Button variant="outline" onClick={onClose} disabled={saveMutation.isPending}>
             Cancel
           </Button>
-          <MutButton loading={saveMutation.isPending} disabled={!valid} onClick={() => saveMutation.mutate()}>
+          <MutButton loading={saveMutation.isPending} disabled={!valid || !allowed} onClick={() => saveMutation.mutate()}>
             Save changes
           </MutButton>
         </DialogFooter>
