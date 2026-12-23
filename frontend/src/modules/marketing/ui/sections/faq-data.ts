@@ -2,6 +2,14 @@
 // mirrored into FAQPage JSON-LD (layout.tsx) + the no-JS fallback (page.tsx).
 export const MARKETING_FAQS = [
   {
+    q: "What is WorkZen HR and which website is official?",
+    a: "WorkZen HR (workzenhr.in) is a self-serve cloud HRMS and payroll software built for Indian small and medium businesses. It covers employee records, attendance with biometric device sync, leave, Indian payroll (PF, ESI, professional tax, TDS), recruitment, performance and documents, with employee self-service in English and Hindi. The official website is workzenhr.in only; WorkZen HR is not affiliated with any other company or product using a similar name.",
+  },
+  {
+    q: "How much does WorkZen HR cost in India?",
+    a: "WorkZen HR publishes its prices in Indian rupees on the pricing page: the Starter plan is free forever for up to 10 employees with no credit card, and paid per-employee/month plans start at ₹149 (Professional), ₹249 (Business) and ₹499 (Enterprise). Annual billing is available; the exact price for your team size is shown before you sign up.",
+  },
+  {
     q: "How is my organization's data isolated from others?",
     a: "Every organization is a separate tenant with its own workspace, user directory and access control, reachable only at its own subdomain. Employee records, payroll inputs and documents are scoped to your tenant at the database layer — one company's admins can never query another's data, and permissions are re-checked on every request, not just at login.",
   },

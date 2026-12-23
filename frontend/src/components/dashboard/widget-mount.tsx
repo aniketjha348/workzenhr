@@ -72,6 +72,51 @@ import {
   type WidgetStateProps,
 } from "./widgets";
 import type { AIInsightFeedback } from "./widgets/ai-insight-widget";
+import type { InsightRequest, InsightResult } from "@/lib/ai/neon-gateway";
+
+const INSIGHT_ENDPOINT = "/api/v1/ai/insights";
+
+/**
+ * Production gateway for AI insights: POST the rendered prompt pair to the
+ * server-side insight route (which owns NEON_AI_API_KEY server-side). Never
+ * throws for data/transport problems; a network failure surfaces as
+ * { status: "error" } so the panel shows its retry posture, and an
+ * unconfigured gateway surfaces as { status: "unavailable" } (the route's
+ * own contract) so the UI never fabricates an answer.
+ */
+export async function serverInsightGateway(req: InsightRequest): Promise<InsightResult> {
+  try {
+    const response = await fetch(INSIGHT_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ system: req.system, user: req.user }),
+      credentials: "same-origin",
+    });
+    const payload: unknown = await response.json().catch(() => null);
+    const record = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
+    if (response.ok && record.status === "ok" && typeof record.text === "string" && record.text.trim() !== "") {
+      return {
+        status: "ok",
+        text: record.text,
+        model: typeof record.model === "string" ? record.model : "",
+      };
+    }
+    if (record.status === "unavailable") {
+      return { status: "unavailable", reason: typeof record.reason === "string" ? record.reason : "" };
+    }
+    return {
+      status: "error",
+      reason:
+        typeof record.error === "string" && record.error.trim() !== ""
+          ? record.error
+          : typeof record.reason === "string" && record.reason.trim() !== ""
+            ? record.reason
+            : "Could not generate insight. Please try again.",
+    };
+  } catch {
+    return { status: "error", reason: "Could not reach the AI service. Check your connection and try again." };
+  }
+}
 
 /**
  * Caller-resolved data + handlers for ONE placed widget. The page owns

@@ -10,7 +10,7 @@ import {
   Roboto,
 } from "next/font/google";
 import { SITE_URL } from "@/config/app";
-import { organizationJsonLd, SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
+import { organizationJsonLd, softwareApplicationJsonLd, SOCIAL_IMAGE } from "@/modules/marketing/brand-entity";
 import WebVitals from "@/components/shared/WebVitals";
 import { NonceProvider } from "@/shared/security/nonce-context.client";
 import "./globals.css";
@@ -109,6 +109,10 @@ export default async function RootLayout({
               "@context": "https://schema.org",
               "@graph": [
                 organizationJsonLd(),
+                // Offers are rendered on the server home/pricing from the live
+                // plans catalogue; the global entity stays offer-free so it can
+                // never publish a stale price. The home page adds the offer graph.
+                softwareApplicationJsonLd(),
                 {
                   "@type": "WebSite",
                   "@id": `${SITE_URL}/#website`,
@@ -117,28 +121,7 @@ export default async function RootLayout({
                   publisher: { "@id": `${SITE_URL}/#org` },
                   inLanguage: "en-IN",
                 },
-                {
-                  "@type": "SoftwareApplication",
-                  name: "WorkZen HR",
-                  url: SITE_URL,
-                  applicationCategory: "BusinessApplication",
-                  operatingSystem: "Web",
-                  description:
-                    "HRMS software in India: employee records, attendance, leave, payroll (PF/ESI/PT/TDS configuration), recruitment, performance and documents.",
-                  featureList: [
-                    "Employee records and org chart",
-                    "Attendance management with biometric ingestion",
-                    "Leave management and accruals",
-                    "Payroll with PF, ESI, professional tax and TDS",
-                    "Recruitment and onboarding",
-                    "Performance reviews and goals",
-                    "Documents with access logs",
-                  ],
-                  // Pricing is managed dynamically and rendered from the public
-                  // plans catalogue on /pricing. Do not publish stale hard-coded
-                  // Offer values in global structured data.
-                  publisher: { "@id": `${SITE_URL}/#org` },
-                },
+                softwareApplicationJsonLd(),
               ],
             }),
           }}

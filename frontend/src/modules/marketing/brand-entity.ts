@@ -174,6 +174,54 @@ export function organizationJsonLd() {
   };
 }
 
+/**
+ * SoftwareApplication entity for WorkZen HR. Offers come from the published
+ * plan catalogue (free Starter up to 10 employees; paid per-employee/month
+ * tiers) so answer engines get explicit INR facts. Keep in sync with
+ * PLAN_CATALOG_FALLBACK / the public plans API.
+ */
+export function softwareApplicationJsonLd(offers?: readonly { name: string; price: number; maxEmployees?: number }[]) {
+  const offerList =
+    offers && offers.length > 0
+      ? offers.map((plan) => ({
+          "@type": "Offer",
+          name: `${BRAND.name} ${plan.name}`,
+          price: plan.price,
+          priceCurrency: "INR",
+          category: plan.price === 0 ? "free" : "paid",
+          ...(plan.maxEmployees ? { eligibilityRestriction: `Up to ${plan.maxEmployees} employees` } : {}),
+        }))
+      : undefined;
+  return {
+    "@type": "SoftwareApplication",
+    "@id": `${BRAND.siteUrl}/#software`,
+    name: BRAND.name,
+    alternateName: BRAND.alternateName,
+    url: BRAND.siteUrl,
+    applicationCategory: "BusinessApplication",
+    applicationSubCategory: "Human Resource Management System",
+    operatingSystem: "Web",
+    softwareVersion: "2.2",
+    inLanguage: ["en-IN", "hi-IN"],
+    description:
+      "WorkZen HR (workzenhr.in) is a self-serve Indian HRMS and payroll software for small and medium businesses: employee records, attendance, leave, PF/ESI/PT/TDS payroll, recruitment, performance and documents.",
+    featureList: [
+      "Employee records and org chart",
+      "Attendance management with biometric ingestion (ZKTeco/eSSL, Matrix, Hikvision)",
+      "Leave management, accruals and multi-level approvals",
+      "Indian payroll with PF, ESI, professional tax, TDS, LWF, gratuity and Form 16",
+      "Recruitment and onboarding",
+      "Performance reviews, goals and 360 feedback",
+      "Documents with access logs and employee ID cards",
+      "Employee self-service in English and Hindi",
+    ],
+    availableOnLocale: "en-IN",
+    areaServed: { "@type": "Country", name: BRAND.country },
+    publisher: { "@id": BRAND.orgId },
+    ...(offerList ? { offers: offerList } : {}),
+  };
+}
+
 export function brandWebPageJsonLd(input: {
   path: string;
   name: string;
@@ -193,6 +241,27 @@ export function brandWebPageJsonLd(input: {
     inLanguage: "en-IN",
   };
 }
+
+/**
+ * Plain-text product definition (AEO): one self-contained sentence pair that
+ * search engines and AI answer engines can quote verbatim. Rendered as a
+ * visible paragraph on the home page (not sr-only): a definition that only
+ * exists for crawlers is a trust risk, and visible copy is what gets cited.
+ */
+export const PRODUCT_DEFINITION =
+  "WorkZen HR (workzenhr.in) is a self-serve Indian HRMS and payroll software built for small and medium businesses. " +
+  "It covers employee records, attendance with biometric device sync, leave, Indian payroll (PF, ESI, professional tax, TDS), " +
+  "recruitment, performance and documents, with employee self-service in English and Hindi.";
+
+export const PRODUCT_DEFINITION_FACTS: { label: string; value: string }[] = [
+  { label: "Official website", value: "workzenhr.in" },
+  { label: "Built for", value: "Indian SMEs, 10 to 1000+ employees" },
+  { label: "Free plan", value: "Free forever for up to 10 employees, no credit card" },
+  { label: "Paid plans", value: "From ₹149 per employee/month (₹149 / ₹249 / ₹499 tiers)" },
+  { label: "Indian payroll", value: "PF, ESI, professional tax, TDS, LWF, gratuity, Form 16" },
+  { label: "Biometric sync", value: "ZKTeco/eSSL, Matrix and Hikvision devices" },
+  { label: "Languages", value: "English and Hindi employee self-service" },
+];
 
 /** Verified contact surface facts shared by the Contact page and llms.txt. */
 export const CONTACT_PAGE_FAQ: { q: string; a: string }[] = [

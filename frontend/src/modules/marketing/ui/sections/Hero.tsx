@@ -71,16 +71,22 @@ export function Hero() {
               variants={item}
               className="mt-6 text-balance text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
             >
-              The HRMS software your whole company{" "}
+              Indian HRMS &amp; payroll software your whole company{" "}
               <span className="text-gradient">actually uses.</span>
             </motion.h1>
 
+            {/* Self-contained fact sentence for search engines and AI answer
+                engines: brand + official domain + what it is + who it is for,
+                in plain text right under the H1. */}
             <motion.p
               variants={item}
               className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg lg:mx-0"
             >
-              Employee records, attendance, leave, payroll, recruitment and performance —
-              one source of truth for teams across India.
+              <strong className="font-semibold text-foreground">WorkZen HR (workzenhr.in)</strong>{" "}
+              is a self-serve Indian HRMS and payroll software for small and medium
+              businesses: employee records, attendance, leave, PF/ESI/PT/TDS payroll,
+              recruitment and performance — with a free-forever plan for up to 10
+              employees and biometric device sync.
             </motion.p>
 
             <motion.div

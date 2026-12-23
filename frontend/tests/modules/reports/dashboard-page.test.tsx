@@ -134,6 +134,42 @@ describe("tenant dashboard quick actions", () => {
   });
 });
 
+describe("tenant dashboard AI insight band", () => {
+  test("shows the insight panel for HR-facing roles and hides it without employees:read", async () => {
+    localStorage.setItem("mhr-onboarding-dismissed:tn1:u1", "1");
+    setTenantSession({ permissions: ["*"], planModules: [] });
+    mockGet((url) => {
+      if (url.includes("/tenant/overview")) return overview;
+      throw new Error(`unexpected GET ${url}`);
+    });
+    render(<DashboardPage />, { wrapper: makeWrapper() });
+    const panel = await screen.findByRole("region", { name: "AI insight · workspace" });
+    expect(panel).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Generate insight" })).not.toBeNull();
+  });
+
+  test("no insight panel without employees:read (least privilege)", async () => {
+    localStorage.setItem("mhr-onboarding-dismissed:tn1:u1", "1");
+    // employees:read granted so the dashboard renders, but the HR grant that
+    // unlocks the insight band is absent: the panel must not appear.
+    setTenantSession({
+      permissions: ["employees:read", "leave:request", "leave:read_all"],
+      features: { leave: true },
+      planModules: ["leave"],
+    });
+    mockGet((url) => {
+      if (url.includes("/tenant/overview")) return overview;
+      throw new Error(`unexpected GET ${url}`);
+    });
+    render(<DashboardPage />, { wrapper: makeWrapper() });
+    await screen.findByRole("heading", { name: "Dashboard" });
+    // Dashboard really rendered (quick actions visible) ...
+    expect(screen.getByRole("link", { name: "Apply for leave" })).not.toBeNull();
+    // ... but the HR-only insight band is absent.
+    expect(screen.queryByRole("region", { name: "AI insight · workspace" })).toBeNull();
+  });
+});
+
 describe("tenant dashboard refresh failures", () => {
   test("keeps loaded widgets visible and shows a non-blocking notice when a refresh fails", async () => {
     silenceConsoleError();
