@@ -175,6 +175,7 @@ export function MultiSelect({
         </div>
         <PopoverContent
           align="start"
+          aria-label="Select options"
           className="w-64 min-w-[var(--radix-popover-trigger-width)] max-w-sm p-2"
           // Return focus to the trigger on close (e.g. Escape from the
           // search input) rather than dropping it on <body> (I4).

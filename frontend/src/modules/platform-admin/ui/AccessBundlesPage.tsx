@@ -218,7 +218,7 @@ export default function AccessBundlesPage() {
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((b) => (
-            <div key={b.id} className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-xs transition-all hover:border-primary/35 hover:shadow-pop">
+            <div key={b.id} className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-xs transition-[border-color,box-shadow,transform] hover:border-primary/35 hover:shadow-pop">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
                   <Boxes className="h-4 w-4" aria-hidden="true" />

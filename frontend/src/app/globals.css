@@ -5,6 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Bare transition-* utilities use the project motion scale instead of
+     Tailwind's stock 150ms/ease defaults. */
+  --default-transition-duration: var(--motion-duration-standard);
+  --default-transition-timing-function: var(--motion-ease-standard);
   --color-background: var(--background);
   --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);

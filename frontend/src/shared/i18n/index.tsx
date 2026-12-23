@@ -13,7 +13,7 @@
 // and is non-empty, otherwise en[key], otherwise the key itself - a missing
 // translation can never render blank text.
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { en, type MessageKey } from "./messages/en";
 import { hi } from "./messages/hi";
 
@@ -61,6 +61,11 @@ const fallbackValue: I18nValue = {
 const I18nContext = createContext<I18nValue>(fallbackValue);
 
 export function I18nProvider({ locale, children }: { locale: SupportedLocale; children: ReactNode }) {
+  // The server-rendered document is en-IN. When a signed-in user switches to
+  // Hindi, screen readers must be told the page language changed too.
+  useEffect(() => {
+    document.documentElement.lang = LOCALE_TAGS[locale];
+  }, [locale]);
   const value = useMemo<I18nValue>(() => {
     const tag = LOCALE_TAGS[locale];
     return {

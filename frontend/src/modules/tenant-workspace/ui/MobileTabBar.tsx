@@ -23,6 +23,7 @@ import { Link } from "@/components/layout/router.client";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { canApproveAny } from "@/modules/approvals/services/approval-queries";
+import { useNotificationBell } from "@/modules/notifications/services/notification-queries";
 import { cn } from "@/shared/utils/cn";
 
 interface TabDef {
@@ -179,13 +180,10 @@ export function MobileTabBar({
 }) {
   const tabs = mobileTabsFor(permissions, features, planModules);
 
-  // Reuses the bell's query key, so no extra request when the bell is mounted.
-  const unread = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => api.get<{ unread: number }>("/api/v1/tenant/notifications?limit=12"),
-    select: (d) => d.unread,
-    staleTime: 60_000,
-  });
+  // Same query key AND fetcher as the topbar bell: one request, one cache
+  // entry, and root invalidation refreshes both.
+  const { data: bell } = useNotificationBell(12);
+  const unread = bell?.unread ?? 0;
   // Privacy: only callers who can act on approvals (or configure them) may
   // read the approvals inbox; plain employees never hit the endpoint.
   const canSeeApprovals =
@@ -208,7 +206,7 @@ export function MobileTabBar({
       <ul className={cn("mx-auto grid max-w-lg", GRID_COLS_CLASS[tabs.length + 1] ?? "grid-cols-6")}>
         {tabs.map((tab) => {
           const active = tab.match(path);
-          const count = badgeCount(tab, unread.data ?? 0, waiting.data ?? 0);
+          const count = badgeCount(tab, unread, waiting.data ?? 0);
           const Icon = tab.icon;
           return (
             <li key={tab.key} className="min-w-0">

@@ -118,8 +118,15 @@ export default function TenantApp() {
 
   // Accessibility: on route change, move focus to the main region and scroll
   // to top so keyboard/screen-reader users land on the new page instead of
-  // staying on the nav link that triggered the navigation.
+  // staying on the nav link that triggered the navigation. The first run is
+  // skipped: focusing main on mount would place focus past the skip link and
+  // header controls, making them reachable only with Shift+Tab.
+  const didMount = useRef(false);
   useEffect(() => {
+    if (!didMount.current) {
+      didMount.current = true;
+      return;
+    }
     const main = mainRef.current;
     if (!main) return;
     main.focus({ preventScroll: true });
@@ -136,7 +143,14 @@ export default function TenantApp() {
   const currentNav = useMemo(() => {
     // Use the permission-filtered nav so a manually typed, forbidden route
     // never names a module the user cannot open.
-    const flat = nav.flatMap((g) => g.items.map((item) => ({ ...item, group: g.group })));
+    // Include child destinations (e.g. /app/account under "My Workspace") so
+    // the topbar context is not empty on pages that only exist as children.
+    const flat = nav.flatMap((g) =>
+      g.items.flatMap((item) => [
+        { ...item, group: g.group },
+        ...(item.children ?? []).map((child) => ({ ...child, group: g.group })),
+      ])
+    );
     return (
       flat
         .filter(

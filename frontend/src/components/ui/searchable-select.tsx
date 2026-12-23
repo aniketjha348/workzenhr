@@ -261,6 +261,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
         <PopoverContent
           align="start"
+          aria-label={label ?? placeholder ?? "Select an option"}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             inputRef.current?.focus();

@@ -257,7 +257,7 @@ export default function TenantsPage() {
               {(data?.rows ?? EMPTY_TENANTS).map((t) => (
                 <div
                   key={t.id}
-                  className="flex flex-col rounded-lg border border-border bg-card p-3.5 shadow-xs transition-all hover:border-primary/35 hover:shadow-pop"
+                  className="flex flex-col rounded-lg border border-border bg-card p-3.5 shadow-xs transition-[border-color,box-shadow,transform] hover:border-primary/35 hover:shadow-pop"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">

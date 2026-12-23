@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { GUIDES } from "@/modules/marketing/content/guides";
 import { COMPARISONS } from "@/modules/marketing/content/comparisons";
 import { LANDING_PAGES } from "@/modules/marketing/content/landing-pages";
+import { LEGAL_LAST_UPDATED_ISO } from "@/modules/marketing/legal-content";
 
 type SitemapEntryDefinition = {
   path: string;
@@ -48,10 +49,12 @@ export const SITEMAP_ENTRY_DEFINITIONS: SitemapEntryDefinition[] = [
   { path: "/about", changeFrequency: "monthly", priority: 0.7, lastModified: SITE_CONTENT_UPDATED },
   { path: "/contact", changeFrequency: "monthly", priority: 0.6, lastModified: SITE_CONTENT_UPDATED },
   { path: "/evidence", changeFrequency: "monthly", priority: 0.7, lastModified: SITE_CONTENT_UPDATED },
-  { path: "/privacy", changeFrequency: "yearly", priority: 0.3, lastModified: SITE_CONTENT_UPDATED },
-  { path: "/terms", changeFrequency: "yearly", priority: 0.3, lastModified: SITE_CONTENT_UPDATED },
-  { path: "/security", changeFrequency: "yearly", priority: 0.3, lastModified: SITE_CONTENT_UPDATED },
-  { path: "/dpa", changeFrequency: "yearly", priority: 0.3, lastModified: SITE_CONTENT_UPDATED },
+  // Legal pages track their own revision date (LEGAL_LAST_UPDATED), not the
+  // shared marketing copy date.
+  { path: "/privacy", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_LAST_UPDATED_ISO },
+  { path: "/terms", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_LAST_UPDATED_ISO },
+  { path: "/security", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_LAST_UPDATED_ISO },
+  { path: "/dpa", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_LAST_UPDATED_ISO },
 ];
 
 export function buildSitemapEntries(

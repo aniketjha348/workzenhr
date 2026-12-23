@@ -281,6 +281,8 @@ function MobileRowInner<T>({
         <div className="space-y-1">
           {primaryColumns.map((col) => (
             <div key={col.key} className="min-w-0 text-sm">
+              {/* Primary values are unlabelled visually; name them for AT. */}
+              <span className="sr-only">{mobileLabelOf(col)}: </span>
               {cell(col)}
             </div>
           ))}
@@ -444,6 +446,8 @@ function DataTableInner<T>({
     : [];
   const allPageSelected =
     selectableOnPage.length > 0 && selectableOnPage.every((key) => selection!.selected.has(key));
+  const somePageSelected =
+    !allPageSelected && selectableOnPage.some((key) => selection!.selected.has(key));
   const togglePageSelection = () => {
     if (!selection) return;
     const next = new Set(selection.selected);
@@ -558,6 +562,7 @@ function DataTableInner<T>({
                     <span className="sr-only">Select</span>
                     <Checkbox
                       checked={allPageSelected}
+                      indeterminate={somePageSelected}
                       disabled={selectableOnPage.length === 0}
                       aria-label="Select all rows on this page"
                       onCheckedChange={togglePageSelection}

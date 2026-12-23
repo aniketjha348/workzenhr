@@ -95,7 +95,7 @@ export default function EssPage() {
       <Link
         to="/app/account"
         aria-label="My account"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:w-11"
       >
         <UserAvatar name={displayName} className="h-8 w-8" />
       </Link>
@@ -141,7 +141,12 @@ export default function EssPage() {
         </div>
       </EssGreeting>
 
-      <SegmentedTabs tabs={essTabs} active={section} onChange={(k) => setSectionParam(k)} />
+      <SegmentedTabs
+        tabs={essTabs}
+        active={section}
+        onChange={(k) => setSectionParam(k)}
+        aria-label="Employee self-service sections"
+      />
 
       {section === "overview" && (
         <div className="space-y-4">

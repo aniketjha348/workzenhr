@@ -172,7 +172,14 @@ export function MfaCard() {
                     Shown only once — save it now (or re-run setup while disabled to mint a new one).
                   </p>
                 </div>
-                <div className="flex flex-wrap items-end gap-2">
+                {/* A real form so Enter in the code field submits, not just Tab+click. */}
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (code.trim().length === 6 && !confirmMutation.isPending) confirmMutation.mutate();
+                  }}
+                  className="flex flex-wrap items-end gap-2"
+                >
                   <div className="space-y-1.5">
                     <Label htmlFor="mfa-code" className="text-xs text-muted-foreground">
                       2 · Enter the 6-digit code
@@ -190,13 +197,13 @@ export function MfaCard() {
                     />
                   </div>
                   <Button
+                    type="submit"
                     size="sm"
                     disabled={code.trim().length !== 6 || confirmMutation.isPending}
-                    onClick={() => confirmMutation.mutate()}
                   >
                     {confirmMutation.isPending ? "Confirming…" : "Confirm & enable"}
                   </Button>
-                </div>
+                </form>
               </div>
             )}
 

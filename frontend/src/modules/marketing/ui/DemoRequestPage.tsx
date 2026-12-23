@@ -54,6 +54,12 @@ type DemoFormValues = z.infer<typeof demoSchema>;
 export function DemoRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const successRef = React.useRef<HTMLHeadingElement>(null);
+  // The form is replaced by the confirmation card; move focus so keyboard and
+  // screen-reader users are not left on a removed submit button.
+  React.useEffect(() => {
+    if (submitted) successRef.current?.focus();
+  }, [submitted]);
 
   const form = useForm<DemoFormValues>({
     resolver: zodResolver(demoSchema),
@@ -91,7 +97,7 @@ export function DemoRequestPage() {
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:py-14">
         <div className="w-full max-w-lg">
           {submitted ? (
-            <SuccessCard />
+            <SuccessCard headingRef={successRef} />
           ) : (
             <Card className="shadow-lg shadow-primary/5 dark:shadow-black/40">
               <CardHeader className="flex flex-col items-center text-center">
@@ -166,6 +172,10 @@ export function DemoRequestPage() {
                             <SelectTrigger
                               id="demo-size"
                               aria-invalid={!!errors.companySize}
+                              // Controller does not forward Field's cloned
+                              // aria-describedby, so wire the error id here.
+                              aria-describedby={errors.companySize ? "demo-size-error" : undefined}
+                              aria-required="true"
                               className="w-full"
                             >
                               <SelectValue placeholder="Select headcount" />
@@ -243,14 +253,14 @@ function Field({
   );
 }
 
-function SuccessCard() {
+function SuccessCard({ headingRef }: { headingRef?: React.RefObject<HTMLHeadingElement | null> }) {
   return (
     <Card className="p-0 shadow-lg shadow-primary/5 dark:shadow-black/40">
       <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center sm:px-10">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
           <CircleCheck className="h-6 w-6" aria-hidden="true" />
         </span>
-        <h1 className="text-xl font-semibold tracking-tight">
+        <h1 ref={headingRef} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">
           Thanks — our team will reach out within one business day.
         </h1>
         <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">

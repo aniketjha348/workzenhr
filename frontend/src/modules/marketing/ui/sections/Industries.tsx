@@ -75,7 +75,7 @@ export function Industries() {
 
         <Reveal className="mt-10">
           <Tabs defaultValue="technology" className="w-full">
-            <TabsList className="mx-auto w-fit max-w-full flex-wrap justify-center gap-1 overflow-visible rounded-lg border-0 border-b-0 bg-muted p-1 max-sm:pr-1 max-sm:[mask-image:none]">
+            <TabsList aria-labelledby="industries-heading" className="mx-auto w-fit max-w-full flex-wrap justify-center gap-1 overflow-visible rounded-lg border-0 border-b-0 bg-muted p-1 max-sm:pr-1 max-sm:[mask-image:none]">
               {INDUSTRIES.map((industry) => (
                 <TabsTrigger
                   key={industry.key}

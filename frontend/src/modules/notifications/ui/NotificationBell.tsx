@@ -63,7 +63,7 @@ export function NotificationBell() {
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-0">
+      <PopoverContent align="end" aria-label="Notifications" className="w-[min(20rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between border-b px-3 py-2.5">
           <p className="text-sm font-semibold">Notifications</p>
           {unread > 0 && (

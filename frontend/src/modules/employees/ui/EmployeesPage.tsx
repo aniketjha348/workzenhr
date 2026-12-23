@@ -334,7 +334,7 @@ export default function EmployeesPage() {
                     key={emp.id}
                     type="button"
                     onClick={() => handleViewEmployee(emp)}
-                    className="flex flex-col rounded-lg border border-border bg-card p-3.5 text-left shadow-xs transition-all hover:border-primary/35 hover:shadow-pop focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="flex flex-col rounded-lg border border-border bg-card p-3.5 text-left shadow-xs transition-[border-color,box-shadow,transform] hover:border-primary/35 hover:shadow-pop focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">

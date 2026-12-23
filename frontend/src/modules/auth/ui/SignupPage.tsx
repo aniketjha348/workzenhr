@@ -102,7 +102,9 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
             : { state: "unavailable", message: res.error ?? `"${value}" is already in use.` }
         );
       } catch {
-        if (!cancelled) setSlugCheck({ state: "idle" }); // transient — the server re-checks on submit
+        // Surface the failure; goToAccount already allows continuing, and the
+        // server re-checks the slug on submit.
+        if (!cancelled) setSlugCheck({ state: "failed" });
       }
     }, 450);
     return () => {
@@ -189,7 +191,7 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <main className="mx-auto flex w-full max-w-2xl flex-col px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+      <main id="main-content" className="mx-auto flex w-full max-w-2xl flex-col px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
         <div className="flex items-center justify-between">
           <button
             type="button"

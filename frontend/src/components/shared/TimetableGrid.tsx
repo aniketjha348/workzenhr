@@ -170,7 +170,7 @@ export function TimetableGrid({
                         }
                       }}
                       className={cn(
-                        "group relative min-h-[90px] rounded-lg border-2 p-2 transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        "group relative min-h-[90px] rounded-lg border-2 p-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                         slot
                           ? cn(config?.bg, "border-transparent shadow-xs")
                           : "cursor-pointer border-dashed border-border hover:border-primary/30 hover:bg-primary/5",
@@ -234,7 +234,7 @@ export function TimetableGrid({
                           )}
                         </div>
                       ) : (
-                        <div className="flex h-full items-center justify-center opacity-0 transition-all group-hover:opacity-100 max-lg:opacity-100">
+                        <div className="flex h-full items-center justify-center opacity-0 transition-[color,background-color,border-color,box-shadow,transform,opacity] group-hover:opacity-100 max-lg:opacity-100">
                           <div className="rounded-full bg-primary/10 p-2">
                             <Plus className="h-5 w-5 text-primary-strong" aria-hidden="true" />
                           </div>

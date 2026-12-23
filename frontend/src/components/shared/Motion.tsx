@@ -21,6 +21,9 @@ import { cn } from "@/shared/utils/cn";
 //   content gated behind animation (reduced-motion users see everything).
 
 const EASE = [0.2, 0, 0, 1] as const;
+// JS mirrors of --motion-duration-* (CSS vars cannot be read synchronously
+// during render). Keep in sync with tokens.css.
+const MOTION_SLOW = 0.24;
 
 function useMotionDuration(seconds: number) {
   const reduced = useReducedMotion();
@@ -31,7 +34,7 @@ function useMotionDuration(seconds: number) {
 export function FadeIn({
   children,
   delay = 0,
-  duration = 0.35,
+  duration = MOTION_SLOW,
   y = 8,
   className,
 }: {
@@ -63,7 +66,7 @@ export function FadeIn({
  */
 export function RouteFade({ dep, children, className }: { dep: string; children: ReactNode; className?: string }) {
   return (
-    <FadeIn key={dep} y={6} duration={0.3} className={className}>
+    <FadeIn key={dep} y={6} duration={MOTION_SLOW} className={className}>
       {children}
     </FadeIn>
   );
@@ -102,7 +105,7 @@ export function StaggerItem({ children, className }: { children: ReactNode; clas
     <motion.div
       variants={{
         hidden: reduced ? { opacity: 1 } : { opacity: 0, y: 10 },
-        visible: { opacity: 1, y: 0, transition: { duration: reduced ? 0 : 0.32, ease: EASE } },
+        visible: { opacity: 1, y: 0, transition: { duration: reduced ? 0 : MOTION_SLOW, ease: EASE } },
       }}
       className={cn(className)}
     >

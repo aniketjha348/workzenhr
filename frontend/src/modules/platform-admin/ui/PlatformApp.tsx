@@ -146,7 +146,7 @@ export default function PlatformApp() {
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-expanded={!collapsed}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-all hover:bg-muted hover:text-primary-strong focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95 lg:flex"
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-muted hover:text-primary-strong focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95 lg:flex"
             >
               <ChevronLeft
                 className={cn("h-5 w-5 transition-transform duration-200", collapsed && "rotate-180")}
@@ -154,7 +154,7 @@ export default function PlatformApp() {
               />
             </button>
 
-            <Link to="/admin/dashboard" className="group flex min-w-0 items-center gap-3 transition-all">
+            <Link to="/admin/dashboard" className="group flex min-w-0 items-center gap-3 transition-[color,background-color,border-color,box-shadow,transform,opacity]">
               <LogoMark className="h-8 w-8 shrink-0 rounded-lg shadow-xs shadow-primary/20 transition-transform group-hover:scale-105" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[15px] font-bold leading-none tracking-tight text-foreground">
@@ -191,7 +191,7 @@ export default function PlatformApp() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="group flex items-center gap-3 rounded-lg py-1 pl-1 pr-1 text-left outline-none transition-all hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0 sm:pl-2"
+                  className="group flex items-center gap-3 rounded-lg py-1 pl-1 pr-1 text-left outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:p-0 sm:pl-2"
                   aria-label="Account menu"
                 >
                   <span className="hidden flex-col items-end md:flex">

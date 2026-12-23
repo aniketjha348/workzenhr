@@ -244,6 +244,7 @@ export function DatePicker(props: DatePickerProps) {
         </PopoverTrigger>
         <PopoverContent
           align="start"
+          aria-label="Choose a date"
           className="w-auto p-3"
           // Programmatic close (selection) unmounts the focused day button;
           // explicitly return focus to the trigger instead of relying on

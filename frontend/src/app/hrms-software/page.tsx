@@ -144,18 +144,13 @@ export default function HrmsSoftwarePage() {
           title="HRMS pricing in India"
           intro="Per-employee pricing in INR, exclusive of taxes. Start free — upgrade when you outgrow the Starter plan."
         >
+          {/* Amounts live in the public plans catalog only (see /pricing);
+              repeating them here drifted from the live prices. */}
           <ul className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Starter", "₹0"],
-              ["Professional", "₹149"],
-              ["Business", "₹249"],
-              ["Enterprise", "₹499"],
-            ].map(([name, price]) => (
+            {["Starter", "Professional", "Business", "Enterprise"].map((name) => (
               <li key={name} className="rounded-lg border bg-card p-4 shadow-xs">
                 <span className="font-semibold">{name}</span>{" "}
-                <span className="text-muted-foreground">
-                  — {price} / employee / month
-                </span>
+                <span className="text-muted-foreground">— priced per employee, per month</span>
               </li>
             ))}
           </ul>

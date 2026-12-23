@@ -287,8 +287,8 @@ function PollResults({ poll }: { poll: PollDTO }) {
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-muted">
               <div
-                className={cn("h-full rounded-full transition-[width]", mine ? "bg-primary" : "bg-primary/55")}
-                style={{ width: `${pct}%` }}
+                className={cn("h-full w-full origin-left rounded-full transition-transform duration-(--motion-duration-standard) motion-reduce:transition-none", mine ? "bg-primary" : "bg-primary/55")}
+                style={{ transform: `scaleX(${pct / 100})` }}
               />
             </div>
           </div>

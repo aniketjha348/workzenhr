@@ -150,7 +150,7 @@ export const LANDING_PAGES: LandingPageContent[] = [
   },
   {
     slug: "biometric-attendance-software",
-    metaTitle: "Biometric Attendance Software for Indian Offices — WorkZen HR",
+    metaTitle: "Biometric Attendance Software for Indian Offices",
     metaDescription:
       "Connect ZKTeco/eSSL, Matrix and Hikvision biometric devices to payroll-ready attendance. Shift rules, corrections with approvals, raw event audit and failed-event visibility. Web punch included.",
     ogTitle: "Biometric Attendance Software | WorkZen HR",
@@ -254,7 +254,7 @@ export const LANDING_PAGES: LandingPageContent[] = [
   },
   {
     slug: "employee-self-service-software",
-    metaTitle: "Employee Self-Service Software in India — Mobile-First ESS | WorkZen HR",
+    metaTitle: "Employee Self-Service Software in India - Mobile-First ESS",
     metaDescription:
       "Employee self-service for Indian teams: phone-friendly attendance punch, leave and WFH requests, payslips, tax declarations, approval inbox and English/Hindi self-service.",
     ogTitle: "Employee Self-Service Software | WorkZen HR",
@@ -344,7 +344,7 @@ export const LANDING_PAGES: LandingPageContent[] = [
   },
   {
     slug: "payroll-software-for-small-business-india",
-    metaTitle: "Payroll Software for Small Businesses in India — WorkZen HR",
+    metaTitle: "Payroll Software for Small Businesses in India",
     metaDescription:
       "Run monthly payroll for a small Indian company: salary structures, pay runs with maker-checker approval, PF/ESI/PT/TDS rule packs, payslips, bank advice and statutory exports.",
     ogTitle: "Payroll Software for Small Businesses in India | WorkZen HR",
@@ -502,7 +502,7 @@ export const LANDING_PAGES: LandingPageContent[] = [
   },
   {
     slug: "hrms-for-small-business-india",
-    metaTitle: "HRMS for Small Businesses and Startups in India — WorkZen HR",
+    metaTitle: "HRMS for Small Businesses and Startups in India",
     metaDescription:
       "An HRMS for 10–100 person Indian companies: employee records, attendance, leave, self-service, payroll with PF/ESI/PT/TDS, hiring and performance — starting free for 10 employees.",
     ogTitle: "HRMS for Small Businesses and Startups in India | WorkZen HR",
