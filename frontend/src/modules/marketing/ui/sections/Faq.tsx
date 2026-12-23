@@ -26,7 +26,7 @@ export function Faq() {
           />
 
           <Reveal className="mx-auto mt-10 max-w-3xl">
-            <Accordion type="single" collapsible className="rounded-xl border bg-card px-6 shadow-sm">
+            <Accordion type="single" collapsible className="rounded-lg border bg-card px-6 shadow-sm">
               {FAQS.map((faq, i) => (
                 <AccordionItem key={faq.q} value={`faq-${i}`}>
                   <AccordionTrigger className="text-left text-sm font-semibold hover:no-underline">

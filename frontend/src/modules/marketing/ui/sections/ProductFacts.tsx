@@ -34,7 +34,7 @@ export function ProductFacts() {
             {PRODUCT_DEFINITION_FACTS.map((fact) => (
               <div
                 key={fact.label}
-                className="rounded-xl border border-border bg-card p-4 shadow-xs transition-[border-color,box-shadow,transform] duration-(--motion-duration-fast) ease-(--motion-ease-standard) hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm"
+                className="rounded-lg border border-border bg-card p-4 shadow-xs transition-[border-color,box-shadow,transform] duration-(--motion-duration-fast) ease-(--motion-ease-standard) hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md"
               >
                 <dt className="text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {fact.label}

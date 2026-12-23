@@ -126,10 +126,10 @@ export function Features() {
                 delay={Math.min(i * 0.05, 0.25)}
                 className={cn("h-full", feature.span)}
               >
-                <article className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                <article className="group flex h-full flex-col rounded-lg border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
                   <div
                     className={cn(
-                      "flex h-14 w-14 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110",
+                      "flex h-14 w-14 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110",
                       tone.chip,
                     )}
                   >
