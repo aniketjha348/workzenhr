@@ -18,12 +18,12 @@ const BENEFITS: { icon: LucideIcon; title: string; lines: string[] }[] = [
     title: "Traceable payroll rules",
     lines: [
       "PF, ESI, professional tax and TDS are modeled as configurable, versioned rule sets — never hard-coded formulas.",
-      "Our team reviews every statutory update before it reaches production, and each payslip traces back to the exact rule set that produced it. Your company and its advisor remain responsible for reviewing final filings.",
+      "Our team reviews every statutory update before release, and each payslip traces back to the exact rule set that produced it.",
     ],
   },
   {
     icon: Zap,
-    title: "Feels like a product, not software",
+    title: "Designed for people, not just processes",
     lines: [
       "A calm, minimalist interface your whole company will enjoy using — from the HR desk to the shop floor.",
       "Fast, consistent and considered across every module, on desktop and mobile.",

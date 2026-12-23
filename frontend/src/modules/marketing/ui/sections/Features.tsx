@@ -74,7 +74,7 @@ const FEATURES: Feature[] = [
     icon: UserPlus,
     title: "Recruitment",
     description:
-      "A calm pipeline from requisition to offer — scorecards, interview panels and candidate email in one thread.",
+      "Streamlined hiring from requisition to offer: scorecards, interview panels, and candidate communication in one shared thread.",
     tone: "warning",
   },
   {
@@ -95,7 +95,7 @@ const FEATURES: Feature[] = [
     icon: BarChart3,
     title: "Analytics",
     description:
-      "Headcount, attrition, attendance and payroll-cost trends in live dashboards leadership will actually open.",
+      "Headcount, attrition, attendance, and payroll-cost trends in live dashboards built for executive decisions.",
     tone: "info",
     span: "lg:col-span-3",
     illustration: "analytics",

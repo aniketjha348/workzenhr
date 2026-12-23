@@ -74,7 +74,7 @@ export function Integrations() {
               to="/demo"
               className="font-medium text-primary-strong underline-offset-4 hover:underline"
             >
-              tell us what you need
+              Tell us what you are looking for
             </Link>
             .
           </p>
