@@ -26,6 +26,8 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
 
     private static final long TRIAL_DAYS = 14;
     private static final long PERIOD_DAYS = 30;
+    /** Perpetual free-plan horizon (~10 years); the lifecycle job tops it up. */
+    private static final long PERPETUAL_DAYS = 3650;
 
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
@@ -68,14 +70,24 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
         Subscription sub = new Subscription();
         sub.setTenantId(tenantId);
         sub.setPlanId(plan.getId());
-        sub.setStatus("TRIAL");
         sub.setBillingCycle("MONTHLY");
-        sub.setSeats(plan.getIncludedSeats() > 0 ? plan.getIncludedSeats() : plan.getMaxSeats());
         sub.setStartedAt(start);
-        sub.setTrialEndsAt(start.plus(TRIAL_DAYS, ChronoUnit.DAYS));
-        sub.setCurrentPeriodEnd(start.plus(PERIOD_DAYS, ChronoUnit.DAYS));
         sub.setCreatedAt(start);
         sub.setUpdatedAt(start);
+        if (isFreePlan(plan)) {
+            // Starter (any zero-priced plan) is a perpetual free workspace:
+            // ACTIVE with no trial, so trial expiry can never lock it out.
+            sub.setStatus("ACTIVE");
+            sub.setTrialEndsAt(null);
+            sub.setSeats(plan.getMaxSeats() > 0
+                    ? plan.getMaxSeats() : Math.max(1, plan.getIncludedSeats()));
+            sub.setCurrentPeriodEnd(start.plus(PERPETUAL_DAYS, ChronoUnit.DAYS));
+        } else {
+            sub.setStatus("TRIAL");
+            sub.setSeats(plan.getIncludedSeats() > 0 ? plan.getIncludedSeats() : plan.getMaxSeats());
+            sub.setTrialEndsAt(start.plus(TRIAL_DAYS, ChronoUnit.DAYS));
+            sub.setCurrentPeriodEnd(start.plus(PERIOD_DAYS, ChronoUnit.DAYS));
+        }
         return Optional.of(toEntitlement(subscriptionRepository.save(sub)));
     }
 

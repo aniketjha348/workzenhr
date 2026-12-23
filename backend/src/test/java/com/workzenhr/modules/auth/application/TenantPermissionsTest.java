@@ -54,6 +54,17 @@ class TenantPermissionsTest {
     }
 
     @Test
+    void billingManageIsOwnerOnlyByDefault() {
+        // OWNER holds the wildcard, which covers every permission including billing.
+        assertTrue(TenantPermissions.resolve("OWNER").contains("*"));
+        assertFalse(TenantPermissions.resolve("HR_ADMIN").contains(TenantPermissions.BILLING_MANAGE));
+        assertFalse(TenantPermissions.resolve("HR_MANAGER").contains(TenantPermissions.BILLING_MANAGE));
+        // A custom role can be granted it explicitly (v2 path, no code change).
+        assertTrue(TenantPermissions.resolve("CUSTOM", List.of("billing:manage"))
+                .contains("billing:manage"));
+    }
+
+    @Test
     void platformRoleRankOrdering() {
         assertTrue(TenantPermissions.platformRoleRank("SUPER_ADMIN")
                 > TenantPermissions.platformRoleRank("OPERATIONS"));
