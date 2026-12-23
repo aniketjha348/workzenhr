@@ -11,9 +11,13 @@
 //   Quick Actions — perm-gated shortcuts that navigate to the target page.
 //   Search        — deferred (useDeferredValue) global search via /api/v1/tenant/search;
 //                   the API already filters each section by permissions.
+//   Ask AI        — typing "?" opens a real AI answer dialog backed by
+//                   /api/v1/ai/insights (server-side gateway). When that
+//                   route is not configured the dialog says so honestly;
+//                   it never fabricates an answer.
 import { useDeferredValue, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Briefcase, FileText, Loader2, Megaphone } from "lucide-react";
+import { Briefcase, FileText, Loader2, Megaphone, Sparkles } from "lucide-react";
 import { api } from "@/shared/middleware/client-api.client";
 import { navigate } from "@/components/layout/router.client";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
@@ -26,6 +30,10 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AIInsightPanel } from "@/components/ai/ai-insight-panel";
+import { serverInsightGateway } from "@/components/dashboard/widget-mount";
+import type { InsightContextInput } from "@/lib/ai/context";
 import { NAV, visibleNavGroups } from "@/modules/tenant-workspace/services/navigation";
 import { quickActionsFor } from "@/modules/tenant-workspace/services/quick-actions";
 import { useCommandPaletteStore } from "@/modules/tenant-workspace/services/command-palette-store.client";
@@ -33,6 +41,21 @@ import type { GlobalSearchResult } from "@/modules/reports/types";
 
 const EMPTY_FEATURES: Record<string, boolean> = {};
 const EMPTY_PLAN_MODULES: string[] = [];
+
+/**
+ * Context for a free-text AI question. Deliberately aggregate-only: the
+ * question text goes in as the metric label (truncated by D1), the user's
+ * role frames the answer, and NO employee records are attached — the
+ * palette question runs before any search result is selected.
+ */
+function askContext(question: string, role: string): InsightContextInput {
+  return {
+    widgetId: "command-palette",
+    metricLabel: question,
+    role,
+    periodLabel: "as of this workspace view",
+  };
+}
 
 export function CommandPaletteBody() {
   const open = useCommandPaletteStore((s) => s.open);
@@ -42,9 +65,14 @@ export function CommandPaletteBody() {
   const features = session?.tenant.features ?? EMPTY_FEATURES;
   const planModules = session?.planModules ?? EMPTY_PLAN_MODULES;
   const [search, setSearch] = useState("");
+  // "Ask AI" dialog: the question typed when the user picks the Ask AI item.
+  const [askQuestion, setAskQuestion] = useState<string | null>(null);
   // The input stays urgent (raw `search`); the deferred value drives the
   // query, so keystrokes never wait on the search render/fetch cycle.
   const deferredQ = useDeferredValue(search.trim());
+  // Ask AI answers workspace questions; gate it on the same grant the
+  // global search needs (the /search API filters by it), not on a module.
+  const canAskAi = permissions.includes("*") || permissions.includes("employees:read");
 
   const canQuery = open && deferredQ.length >= 2;
   const { data, isFetching, isError, refetch } = useQuery({
@@ -80,6 +108,13 @@ export function CommandPaletteBody() {
   function close() {
     setOpen(false);
     setSearch("");
+    setAskQuestion(null);
+  }
+  function askAi() {
+    const question = search.trim();
+    if (question.length < 4) return;
+    setAskQuestion(question);
+    setOpen(false);
   }
   function go(to: string) {
     navigate(to);
@@ -134,6 +169,18 @@ export function CommandPaletteBody() {
             emptyText
           )}
         </CommandEmpty>
+
+        {canAskAi && deferredQ.trim().length >= 4 && (
+          <CommandGroup heading="AI">
+            <CommandItem value={`Ask AI about ${deferredQ.trim()}`} onSelect={askAi}>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span className="truncate font-medium">Ask AI: “{deferredQ.trim()}”</span>
+              <span className="ml-auto hidden shrink-0 text-xs text-muted-foreground sm:inline">AI-generated answer</span>
+            </CommandItem>
+          </CommandGroup>
+        )}
 
         <CommandGroup heading="Navigation">
           {navItems.map((item) => {
@@ -229,6 +276,35 @@ export function CommandPaletteBody() {
           to close
         </span>
       </div>
+
+      {/* Ask AI: a real dialog over the server-side insight route. The panel
+          owns every state (loading / unavailable / error / answer with the
+          AI-generated label); an unconfigured gateway shows its honest
+          unavailable posture instead of a fabricated answer. */}
+      <Dialog open={askQuestion !== null} onOpenChange={(next) => { if (!next) setAskQuestion(null); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+              Ask AI
+            </DialogTitle>
+            <DialogDescription>
+              {askQuestion ? `“${askQuestion}”` : ""} Answers are AI-generated from workspace context and may be wrong.
+            </DialogDescription>
+          </DialogHeader>
+          {askQuestion && (
+            <AIInsightPanel
+              key={askQuestion}
+              title="Answer"
+              hideHeader
+              embedded
+              templateKey="action"
+              context={askContext(askQuestion, session?.user.role ?? "HR")}
+              gateway={serverInsightGateway}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </CommandDialog>
   );
 }

@@ -12,7 +12,7 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, UserRound, Zap } from "lucide-react";
+import { Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, Sparkles, UserRound, Zap } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FadeIn } from "@/components/shared/Motion";
@@ -41,6 +41,10 @@ import {
   saveLayout,
 } from "@/components/dashboard/dashboard-grid";
 import { SetupChecklist, type OnboardingItem } from "@/modules/lifecycle/ui/SetupChecklist";
+import { AIInsightPanel } from "@/components/ai/ai-insight-panel";
+import { serverInsightGateway } from "@/components/dashboard/widget-mount";
+import type { InsightContextInput } from "@/lib/ai/context";
+import { buildInsightContext } from "@/lib/ai/context";
 import { api } from "@/shared/middleware/client-api.client";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { useTenantSession, usePermissions } from "@/modules/auth/services/session-store.client";
@@ -51,7 +55,7 @@ import { DashboardCharts } from "./DashboardCharts";
 import { DashboardKpis } from "./DashboardKpis";
 import { PendingLeavesCard } from "./PendingLeavesCard";
 import { WhosOutCard } from "./WhosOutCard";
-import { ChartFallback } from "./DashboardShared";
+import { ChartFallback, type OverviewDTO } from "./DashboardShared";
 import { EmptyWorkspaceCard } from "./EmptyWorkspaceCard";
 import {
   DASHBOARD_WIDGET_DEFINITIONS,
@@ -321,6 +325,53 @@ function DashboardWidgetGrid({
   );
 }
 
+/**
+ * Build the AI insight contexts from the overview DTO. Pure (no hooks): the
+ * dashboard calls it before its conditional returns so hook order never
+ * changes. Aggregate, PII-free numbers only: buildInsightContext (D1) drops
+ * anything non-finite and truncates series, so a prompt can only ever
+ * contain values the dashboard actually shows.
+ */
+function buildDashboardInsightContext(
+  data: OverviewDTO | undefined,
+  canViewInsights: boolean,
+  role: string | undefined,
+): { anomalyContext: InsightContextInput; actionContext: InsightContextInput } | null {
+  if (!data || !canViewInsights) return null;
+  const k = data.kpis;
+  const trend = data.attendanceTrend.slice(-14);
+  const series = trend.map((point) => ({
+    label: point.date,
+    value: point.present + point.absent + point.onLeave,
+  }));
+  const base = {
+    widgetId: "dashboard-insight",
+    metricLabel: "Daily attendance (present + absent + on leave)",
+    role: role ?? "HR",
+    periodLabel: `last ${series.length || 1} days`,
+    series,
+  };
+  const anomalyContext: InsightContextInput = {
+    ...base,
+    currentValue: series.length > 0 ? series[series.length - 1].value : undefined,
+    previousValue: series.length > 1 ? series[series.length - 2].value : undefined,
+  };
+  const actionContext: InsightContextInput = {
+    ...base,
+    metricLabel: "Workspace workforce snapshot",
+    currentValue: k.totalEmployees,
+    previousValue: k.presentToday + k.absentToday + k.onLeaveToday,
+    series: [
+      { label: "Present today", value: k.presentToday },
+      { label: "Absent today", value: k.absentToday },
+      { label: "On leave today", value: k.onLeaveToday },
+      { label: "Pending approvals", value: k.pendingApprovals },
+      { label: "Open positions", value: k.openPositions },
+    ],
+  };
+  return { anomalyContext, actionContext };
+}
+
 export default function DashboardPage() {
   const session = useTenantSession();
   const permissions = usePermissions();
@@ -362,6 +413,18 @@ export default function DashboardPage() {
     setChecklistDismissed(true);
   }, [dismissKey]);
 
+  // AI insight band: HR-facing roles only, and only when the dashboard
+  // already shows org-wide numbers (employees:read). Employees and anyone
+  // without that grant never see workspace-wide aggregates here. Declared
+  // with the other plain values ABOVE the early returns; the context memo
+  // below sits after them (hooks must run unconditionally, so it reads the
+  // possibly-absent overview data instead of an early-return guard).
+  const canViewInsights = canViewEmployees && (isOwner || hasPerm(permissions, "employees:read_all"));
+  // Hook-safe insight context: reads the (possibly absent) overview data and
+  // runs BEFORE every conditional return, so hook order never changes. The
+  // data is only rendered once loaded, so an empty here is harmless.
+  const insightContext = buildDashboardInsightContext(overview.data, canViewInsights, session?.user.role);
+
   if (!hasPerm(permissions, "employees:read")) {
     return (
       <>
@@ -388,6 +451,7 @@ export default function DashboardPage() {
   const emptyWorkspace = !loading && data.kpis.totalEmployees === 0;
   const dataUpdatedAt = overview.dataUpdatedAt;
   const firstName = (session?.user.name ?? "there").split(" ")[0];
+
 
   const onboardingSection =
     isOwner && !checklistDismissed ? (
@@ -546,6 +610,16 @@ export default function DashboardPage() {
             permissions={permissions}
             renderWidget={renderWidget}
           />
+          {canViewInsights && insightContext && (
+            <FadeIn delay={0.05}>
+              <AIInsightPanel
+                title="AI insight · workspace"
+                templateKey="anomaly"
+                context={insightContext.anomalyContext}
+                gateway={serverInsightGateway}
+              />
+            </FadeIn>
+          )}
         </>
       )}
     </div>
