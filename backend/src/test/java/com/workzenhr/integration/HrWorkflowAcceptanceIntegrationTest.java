@@ -331,9 +331,13 @@ class HrWorkflowAcceptanceIntegrationTest {
                         leaveActor(tenant, "DEPT_MANAGER", "manager@qa.test", userManager, empManager),
                         pending.id(), new LeaveRequestActionRequest("approve", "ok")),
                 "permission to approve");
-        // HR_EXECUTIVE is not a known role code: it degrades to the EMPLOYEE set.
+        // HR_EXECUTIVE has an explicit operational set (no payroll approval,
+        // no settings), but the direct leave-decision path still requires an
+        // HR_ADMIN/OWNER role, so it is refused here like DEPT_MANAGER.
         assertThat(TenantPermissions.resolve("HR_EXECUTIVE"))
-                .isEqualTo(TenantPermissions.resolve("EMPLOYEE"));
+                .isNotEqualTo(TenantPermissions.resolve("EMPLOYEE"))
+                .contains("leave:approve")
+                .doesNotContain("payroll:approve", "settings:manage");
         assertBusinessError(() -> leaveRequestService.decideLeaveRequest(
                         leaveActor(tenant, "HR_EXECUTIVE", "exec@qa.test", "u-exec-" + run, empHr),
                         pending.id(), new LeaveRequestActionRequest("approve", "ok")),

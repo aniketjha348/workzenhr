@@ -2,6 +2,7 @@ package com.workzenhr.modules.auth.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -62,6 +63,20 @@ class TenantPermissionsTest {
         // A custom role can be granted it explicitly (v2 path, no code change).
         assertTrue(TenantPermissions.resolve("CUSTOM", List.of("billing:manage"))
                 .contains("billing:manage"));
+    }
+
+    @Test
+    void hrExecutiveHasAnExplicitOperationalSet() {
+        List<String> perms = TenantPermissions.resolve("HR_EXECUTIVE");
+
+        assertNotEquals(TenantPermissions.resolve("EMPLOYEE"), perms);
+        assertTrue(perms.containsAll(List.of("reports:read", "payroll:read_all",
+                "leave:approve", "attendance:approve_wfh", "approvals:manage", "employees:read")));
+        // No payroll approval/processing and no settings management.
+        assertFalse(perms.contains("payroll:approve"));
+        assertFalse(perms.contains("payroll:process"));
+        assertFalse(perms.contains("settings:manage"));
+        assertFalse(perms.contains("*"));
     }
 
     @Test
