@@ -331,6 +331,8 @@ public class AttendanceRecordServiceImpl implements AttendanceRecordService {
                 case ON_LEAVE -> onLeave++;
                 case HALF_DAY -> halfDay++;
                 case HOLIDAY -> holiday++;
+                // Approved WFH is a present-day marker, never an absence.
+                case WFH -> present++;
             }
         }
     }

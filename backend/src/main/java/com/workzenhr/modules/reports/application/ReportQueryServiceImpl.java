@@ -180,7 +180,7 @@ public class ReportQueryServiceImpl implements ReportQueryService {
             long[] emp = perEmployee.computeIfAbsent(row.employeeId(), id -> new long[5]);
             employeeNames.put(row.employeeId(), row.name());
             switch (row.status() == null ? "" : row.status()) {
-                case "PRESENT" -> {
+                case "PRESENT", "WFH" -> {
                     day[0]++;
                     emp[0]++;
                     present++;

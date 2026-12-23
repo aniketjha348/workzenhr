@@ -56,6 +56,20 @@ public final class TenantPermissions {
                     "surveys:manage", "surveys:respond",
                     "reports:read", "approvals:manage", "settings:manage",
                     NOTIFICATIONS_MANAGE_WEBHOOKS))),
+            // Builder-check resolution 11: HR_MANAGER-equivalent operations,
+            // no settings management and no payroll approval, plus payroll
+            // read and reports. Pinned explicitly instead of degrading to
+            // EMPLOYEE.
+            Map.entry("HR_EXECUTIVE", concat(HR_CORE, List.of(
+                    "lifecycle:manage", "attendance:write_all", "attendance:manage_devices",
+                    "attendance:approve_corrections", "attendance:approve_wfh",
+                    "leave:approve", "recruitment:read", "recruitment:write",
+                    "performance:read_all", "performance:write", "expenses:approve",
+                    "expenses:read_all", "announcements:write", "documents:read_all",
+                    "documents:write", "assets:read", "assets:manage", "letters:manage",
+                    "helpdesk:manage", "helpdesk:request", "polls:manage", "polls:vote",
+                    "surveys:manage", "surveys:respond", "reports:read", "payroll:read_all",
+                    "approvals:manage", NOTIFICATIONS_MANAGE_WEBHOOKS))),
             Map.entry("DEPT_MANAGER", List.of(
                     "employees:read", "org:read", "attendance:read_all", "leave:read_all",
                     "attendance:approve_wfh", "leave:approve", "leave:request",
