@@ -127,7 +127,7 @@ export default function PlatformApp() {
         {/* ERP RootLayout full-width sticky top header */}
         <header
           data-topbar=""
-          className="no-print sticky top-0 z-(--layer-sticky) flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-2 sm:gap-2.5 sm:px-5 lg:px-6"
+          className="no-print sticky top-0 z-(--layer-sticky) flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))] sm:gap-2.5 sm:px-5 lg:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
             <SheetTrigger asChild>
@@ -278,7 +278,11 @@ export default function PlatformApp() {
           </main>
         </div>
 
-        <SheetContent side="left" className="w-72 overflow-y-auto border-sidebar-border bg-card p-5 text-sidebar-foreground shadow-modal">
+        {/* Bottom sheet on phones, side drawer from sm up: same nav content. */}
+        <SheetContent
+          side="left"
+          className="w-72 overflow-y-auto border-sidebar-border bg-card p-5 text-sidebar-foreground shadow-modal max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:h-[85dvh] max-sm:w-full max-sm:rounded-t-xl max-sm:border-t max-sm:border-r-0 max-sm:pb-[env(safe-area-inset-bottom)]"
+        >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Platform administration navigation menu</SheetDescription>
           <div className="mb-6 flex items-center gap-2.5">

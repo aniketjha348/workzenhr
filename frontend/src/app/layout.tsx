@@ -82,6 +82,12 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#2563eb" },
     { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
   ],
+  // Let the app paint under the notch/home-indicator so the installed PWA
+  // reads as a native app; the shell's safe-area insets keep content clear.
+  viewportFit: "cover",
+  // On iOS the address bar resizes the viewport instead of overlaying it,
+  // which keeps the sticky header and fixed tab bar from jumping.
+  interactiveWidget: "resizes-content",
 };
 
 export default async function RootLayout({

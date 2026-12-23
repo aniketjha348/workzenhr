@@ -123,4 +123,26 @@ describe("MobileTabBar rendering (issue #60)", () => {
     fireEvent.click(more);
     expect(opened).toBe(1);
   });
+
+  test("tab bar sits above the home indicator and hides from desktop", () => {
+    mockGet();
+    const { container } = render(
+      <MobileTabBar
+        path="/app/dashboard"
+        permissions={["employees:read"]}
+        features={{}}
+        planModules={ALL}
+        onOpenMore={() => {}}
+        moreOpen={false}
+      />,
+      { wrapper: makeWrapper() },
+    );
+    const nav = container.querySelector("nav");
+    expect(nav?.className).toContain("fixed");
+    expect(nav?.className).toContain("bottom-0");
+    // Home-indicator clearance: the installed PWA must not put tabs under iOS.
+    expect(nav?.className).toContain("pb-[env(safe-area-inset-bottom)]");
+    // Desktop keeps its sidebar instead of the phone tab bar.
+    expect(nav?.className).toContain("lg:hidden");
+  });
 });

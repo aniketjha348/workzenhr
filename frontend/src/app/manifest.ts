@@ -6,6 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "en-IN",
     dir: "ltr",
     short_name: "WorkZen",
+    // Android/Chrome honour display_override when it lists standalone; older
+    // Chromium ignores the key entirely and falls back to `display`.
+    display_override: ["standalone", "minimal-ui", "browser"],
     description:
       "Cloud HRMS software in India: employee records, attendance, leave, payroll with PF, ESI, PT & TDS, recruitment and performance in one secure workspace.",
     id: "/",
