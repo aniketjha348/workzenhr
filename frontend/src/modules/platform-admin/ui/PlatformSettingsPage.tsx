@@ -1,7 +1,8 @@
 "use client";
 
-// Platform settings — branding, email delivery, notifications, tenant module
-// feature flags and maintenance mode. Each tab saves its own slice.
+// Platform settings — branding, deployment-managed mail delivery diagnostics,
+// tenant module feature flags, data retention and maintenance mode. Each
+// editable tab saves its own slice.
 import { useCallback, useState } from "react";
 import { Settings } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { PlatformSettingsShape } from "./PlatformSettingsGeneralSections";
-import { BrandingSettingsSection, NotificationsSettingsSection } from "./PlatformSettingsGeneralSections";
+import { BrandingSettingsSection } from "./PlatformSettingsGeneralSections";
 import { MailDeliveryCard } from "./MailDeliveryCard";
 import {
   MaintenanceSettingsSection,
@@ -102,7 +103,6 @@ export default function PlatformSettingsPage() {
         <TabsList aria-label="Platform settings sections">
           <TabsTrigger value="branding">Branding & general</TabsTrigger>
           <TabsTrigger value="email">Email</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="modules">Modules</TabsTrigger>
           <TabsTrigger value="retention">Data retention</TabsTrigger>
           <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
@@ -115,9 +115,6 @@ export default function PlatformSettingsPage() {
         <TabsContent value="email" className="mt-4">
           <MailDeliveryCard />
         </TabsContent>
-
-        {/* ---------- Notifications ---------- */}
-        <NotificationsSettingsSection {...sectionProps} />
 
         {/* ---------- Modules ---------- */}
         <ModulesSettingsSection {...sectionProps} />

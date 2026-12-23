@@ -49,8 +49,6 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
             "WorkZen HR",
             "support@workzenhr.example",
             "workzenhr.example",
-            new PlatformSettingsDto.EmailSettingsDto("console", "no-reply@workzenhr.example", null, null),
-            new PlatformSettingsDto.NotificationSettingsDto(true, true, false),
             defaultFeatures(),
             new PlatformSettingsDto.MaintenanceSettingsDto(false,
                     "We are performing scheduled maintenance. Please check back shortly."),
@@ -89,9 +87,6 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
             }
         }
 
-        PlatformSettingsDto.EmailSettingsDto email = parseEmail(rows.get("email"), DEFAULTS.email());
-        PlatformSettingsDto.NotificationSettingsDto notifications =
-                parseNotifications(rows.get("notifications"), DEFAULTS.notifications());
         Map<String, Boolean> features = parseFeatures(rows.get("features"), DEFAULTS.features());
         PlatformSettingsDto.MaintenanceSettingsDto maintenance =
                 parseMaintenance(rows.get("maintenance"), DEFAULTS.maintenance());
@@ -102,8 +97,6 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
                 parseText(rows.get("platformName"), DEFAULTS.platformName()),
                 parseText(rows.get("supportEmail"), DEFAULTS.supportEmail()),
                 parseText(rows.get("baseDomain"), DEFAULTS.baseDomain()),
-                email,
-                notifications,
                 features,
                 maintenance,
                 demoRetention);
@@ -132,21 +125,6 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
             }
             if (patch.baseDomain() != null) {
                 upserts.add(Map.entry("baseDomain", toJson(patch.baseDomain())));
-            }
-            if (patch.email() != null) {
-                Map<String, Object> email = new LinkedHashMap<>();
-                putNonNull(email, "driver", patch.email().driver());
-                putNonNull(email, "from", patch.email().from());
-                putNonNull(email, "host", patch.email().host());
-                putNonNull(email, "port", patch.email().port());
-                upserts.add(Map.entry("email", toJson(email)));
-            }
-            if (patch.notifications() != null) {
-                Map<String, Object> notifications = new LinkedHashMap<>();
-                putNonNull(notifications, "leaveEmails", patch.notifications().leaveEmails());
-                putNonNull(notifications, "payrollEmails", patch.notifications().payrollEmails());
-                putNonNull(notifications, "weeklyDigest", patch.notifications().weeklyDigest());
-                upserts.add(Map.entry("notifications", toJson(notifications)));
             }
             if (patch.features() != null) {
                 upserts.add(Map.entry("features", toJson(new LinkedHashMap<>(patch.features()))));
@@ -231,33 +209,6 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
     private static Boolean boolField(JsonNode object, String field, Boolean fallback) {
         JsonNode value = object == null ? null : object.get(field);
         return value != null && value.isBoolean() ? value.booleanValue() : fallback;
-    }
-
-    private static PlatformSettingsDto.EmailSettingsDto parseEmail(
-            String raw, PlatformSettingsDto.EmailSettingsDto fallback) {
-        JsonNode node = parseObject(raw);
-        if (node == null) {
-            return fallback;
-        }
-        JsonNode port = node.get("port");
-        Integer portValue = port != null && port.isIntegralNumber() ? port.intValue() : fallback.port();
-        return new PlatformSettingsDto.EmailSettingsDto(
-                textField(node, "driver", fallback.driver()),
-                textField(node, "from", fallback.from()),
-                textField(node, "host", fallback.host()),
-                portValue);
-    }
-
-    private static PlatformSettingsDto.NotificationSettingsDto parseNotifications(
-            String raw, PlatformSettingsDto.NotificationSettingsDto fallback) {
-        JsonNode node = parseObject(raw);
-        if (node == null) {
-            return fallback;
-        }
-        return new PlatformSettingsDto.NotificationSettingsDto(
-                boolField(node, "leaveEmails", fallback.leaveEmails()),
-                boolField(node, "payrollEmails", fallback.payrollEmails()),
-                boolField(node, "weeklyDigest", fallback.weeklyDigest()));
     }
 
     private static Map<String, Boolean> parseFeatures(String raw, Map<String, Boolean> fallback) {

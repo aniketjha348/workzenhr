@@ -93,8 +93,6 @@ const settingsPayload = {
   platformName: "WorkZen HR",
   supportEmail: "support@workzenhr.in",
   baseDomain: "workzenhr.in",
-  email: { driver: "console", from: "no-reply@workzenhr.in" },
-  notifications: { leaveEmails: true, payrollEmails: true, weeklyDigest: false },
   features: { attendance: true, leave: true, payroll: true },
   maintenance: { enabled: false, message: "Down for maintenance" },
   demoRetention: { enabled: true, retentionDays: 180, mode: "ANONYMIZE" },
