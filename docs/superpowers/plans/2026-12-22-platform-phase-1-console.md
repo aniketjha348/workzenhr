@@ -230,10 +230,10 @@
 - Modify: `docs/modules/platform-admin.md` (document Phase 1 console capabilities, role gates, mail diagnostics/test-send, monitoring queue/worker fields, deployment-managed mail env config, manual/comped plan assignment semantics, gateway-confirmed settlement, known gap: no platform-admin session list/revoke API ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â sessions only revoked via suspend/delete/reset flows).
 - Optionally modify `docs/docs.md` if it indexes platform-admin behavior (keep minimal).
 
-- [ ] **Step 1: Update documentation** accurately reflecting implemented routes/UI.
-- [ ] **Step 2: Run full backend gate** `cd backend && bash ./mvnw -B -ntp test`.
-- [ ] **Step 3: Run full frontend gates** `cd frontend && npx tsc --noEmit` then `npx eslint .` then `bun test`.
-- [ ] **Step 4: Check `git status`** for untracked files imported by changes, then commit docs and any fixes (`Document phase 1 operator console and known gaps`).
+- [x] **Step 1: Update documentation** accurately reflecting implemented routes/UI.
+- [x] **Step 2: Run full backend gate** `cd backend && bash ./mvnw -B -ntp test`.
+- [x] **Step 3: Run full frontend gates** `cd frontend && npx tsc --noEmit` then `npx eslint .` then `bun test`.
+- [x] **Step 4: Check `git status`** for untracked files imported by changes, then commit docs and any fixes (`Document phase 1 operator console and known gaps`).
 - [ ] **Step 5: Push branch `feat/platform-phase-1`, open PR** with summary + test evidence, no generated footer; merge when CI green (per repo workflow, only after all checks pass).
 
 ## Self-Review
