@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { SLUG_REGEX } from "@/shared/constants/app-constants";
 
-export const STEP_LABELS = ["Workspace", "Your account", "Done"];
+export const STEP_LABELS = ["Workspace", "Team size", "Your account", "Done"];
 
 /**
  * Every self-serve signup starts on the free plan. Paid plans need a verified
