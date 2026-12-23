@@ -291,15 +291,16 @@ describe("RestrictedState (A6 audit)", () => {
 });
 
 describe("ErrorFallback (A6 audit)", () => {
-  test("renders the 500 surface as an alert with retry and reload paths", () => {
+  test("renders the 500 surface as an alert with retry and support paths", () => {
     let retried = 0;
     render(<ErrorFallback message="kaboom" onRetry={() => (retried += 1)} />);
     const alertRegion = screen.getByRole("alert");
-    expect(alertRegion.textContent).toContain("500");
+    expect(alertRegion.textContent).toContain("Error code: 500");
+    expect(alertRegion.textContent).toContain("We could not load this page.");
     expect(screen.getByRole("heading", { level: 1, name: "Something went wrong" })).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retried).toBe(1);
-    expect(screen.getByRole("button", { name: "Reload" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Contact support" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Go to homepage" })).not.toBeNull();
   });
 });

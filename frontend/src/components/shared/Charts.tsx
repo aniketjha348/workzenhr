@@ -519,7 +519,9 @@ export function SeriesPieChart({
         <PieChart title={resolvedLabel} desc={description ?? resolvedLabel}>
           <Pie data={data} dataKey={dataKey} nameKey={nameKey} innerRadius={innerRadius} outerRadius={outerRadius} paddingAngle={2} strokeWidth={0} isAnimationActive={false}>
             {data.map((entry, i) => (
-              <Cell key={String(entry[nameKey] ?? i)} fill={CHART.series[i % CHART.series.length]} />
+              <Cell key={String(entry[nameKey] ?? i)}
+                fill={CHART.series[i % CHART.series.length]}
+                aria-label={`${String(entry[nameKey] ?? "Segment")}: ${entry[dataKey]}`} />
             ))}
           </Pie>
           <Tooltip contentStyle={TOOLTIP_STYLE} formatter={tooltipFormatter} />

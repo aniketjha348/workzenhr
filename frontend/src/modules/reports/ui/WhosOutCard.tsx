@@ -32,7 +32,7 @@ export function WhosOutCard({
               <CalendarOff className="h-5 w-5 shrink-0 text-info" aria-hidden="true" />
               Who&apos;s out today
             </CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">Employees on approved leave covering today</p>
+            <p className="mt-1 text-sm text-muted-foreground">Employees on leave today</p>
           </div>
           <Button
             type="button"
@@ -50,8 +50,8 @@ export function WhosOutCard({
             <EmptyState
               icon={CalendarCheck}
               title="Everyone's in today"
-              description="No approved leave covers today."
-              className="border-0 bg-transparent py-8"
+              description="No one is scheduled off today."
+              className="border-0 bg-transparent py-4"
             />
           ) : (
             <>

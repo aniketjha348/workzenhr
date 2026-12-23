@@ -219,7 +219,7 @@ export default function TenantApp() {
             </SheetTrigger>
 
             {/* Issue #59: keep current page title visible across breakpoints. */}
-            {CurrentNavIcon ? (
+            {CurrentNavIcon && effectivePath !== "/app/dashboard" ? (
               <span
                 className="hidden shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1 text-primary-strong sm:flex"
                 aria-hidden="true"
@@ -227,7 +227,7 @@ export default function TenantApp() {
                 <CurrentNavIcon className="h-4 w-4" />
               </span>
             ) : null}
-            {currentNav ? (
+            {currentNav && effectivePath !== "/app/dashboard" ? (
               <p className="min-w-0 truncate text-sm font-semibold text-foreground" title={currentNav.label}>
                 {currentNav.label}
               </p>
@@ -564,7 +564,7 @@ function SidebarContent({
               <p className="truncate text-xs font-semibold leading-tight text-sidebar-foreground">
                 {tenant?.name ?? "Workspace"}
               </p>
-              <p className="flex items-center gap-1 truncate text-2xs text-sidebar-foreground/60">
+              <p className="flex items-center gap-1 truncate text-2xs text-sidebar-foreground/80">
                 <span
                   className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
                   aria-hidden="true"
@@ -601,17 +601,17 @@ function SidebarContent({
                 <Shield className="h-3.5 w-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-2xs font-medium uppercase leading-none tracking-wider text-sidebar-foreground/60">Role</p>
+                <p className="text-2xs font-medium uppercase leading-none tracking-wider text-sidebar-foreground/80">Role</p>
                 <p className="mt-0.5 truncate text-xs font-semibold leading-none text-sidebar-foreground">{roleLabel}</p>
               </div>
             </div>
           </div>
         )}
-        <nav className="flex-1 space-y-2.5 overflow-y-auto px-2 py-2" aria-label="Workspace navigation">
+        <nav className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2 py-2" aria-label="Workspace navigation">
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
-                <p className="px-2 pb-1 text-2xs font-medium uppercase tracking-[0.12em] text-sidebar-foreground/45">
+                <p className="px-2 pb-1 text-2xs font-medium uppercase tracking-[0.12em] text-sidebar-foreground/75">
                   {group.group}
                 </p>
               ) : groupIndex > 0 ? (
@@ -731,7 +731,7 @@ function SidebarContent({
             </div>
           ))}
         </nav>
-        <div className="border-t border-sidebar-border p-2">
+        <div className="mt-auto shrink-0 border-t border-sidebar-border p-2">
           <button
             type="button"
             onClick={onLogout}
