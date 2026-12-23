@@ -287,8 +287,14 @@ resource "aws_lb_listener_rule" "api_path" {
   priority     = 5
 
   action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.core.arn
+    type = "forward"
+
+    forward {
+      target_group {
+        arn    = aws_lb_target_group.core.arn
+        weight = 1
+      }
+    }
   }
 
   condition {
@@ -303,8 +309,14 @@ resource "aws_lb_listener_rule" "api_host" {
   priority     = 16
 
   action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.core.arn
+    type = "forward"
+
+    forward {
+      target_group {
+        arn    = aws_lb_target_group.core.arn
+        weight = 1
+      }
+    }
   }
 
   condition {
