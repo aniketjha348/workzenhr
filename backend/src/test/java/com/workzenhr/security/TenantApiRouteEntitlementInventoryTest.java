@@ -86,7 +86,9 @@ class TenantApiRouteEntitlementInventoryTest {
      * {@link TenantApiEntitlementPort#denialForModule(String, String)}.
      */
     private static final Map<String, String> CROSS_MODULE_ROUTE_EXCEPTIONS = Map.of(
-            "search", "Documents and recruitment search sections require the documents and recruitment module entitlements");
+            "search", "Documents and recruitment search sections require the documents and recruitment module entitlements",
+            "billing", "Self-serve billing is not a catalog module: it is deliberately reachable when the "
+                    + "subscription has expired and every handler gates on the dedicated billing:manage permission");
 
     @Test
     void everyTenantRoutePrefixIsClassified() {

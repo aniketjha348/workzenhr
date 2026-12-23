@@ -69,7 +69,15 @@ plus page-size capping (max 100) in the list controllers.
 | `GET /api/v1/platform/payments` | `api/payments/route.ts` GET | `PaymentController#listPayments` | SUPPORT | `{rows,total,page,pageSize}` |
 | `GET /api/v1/platform/payments/{id}` | `api/payments/[id]/route.ts` GET | `PaymentController#getPayment` | SUPPORT | `{payment,tenant,subscription,plan}` |
 | `POST /api/v1/platform/payments/{id}/retry` | `api/payments/[id]/retry/route.ts` POST | `PaymentController#retryPayment` | OPERATIONS | `{payment}` |
-| `POST /api/v1/auth/razorpay-order` | auth module route + `razorpay-order.service.server.ts` (billing pricing/gateway) | `RazorpayOrderController#createRazorpaySignupOrder` | none (public; host-surface + rate-limit gates in TS auth layer) | `{orderId,amount,currency,keyId,plan:{key,name},seats}` |
+| `POST /api/v1/auth/razorpay-order` | auth module route + `razorpay-order.service.server.ts` (billing pricing/gateway) | `RazorpayOrderController#createRazorpaySignupOrder` | none (public; host-surface + rate-limit gates in TS auth layer) | always `422 SIGNUP_CHECKOUT_DISABLED` in Phase 2 �?" paid purchase moved to tenant Billing, no order is created |
+| `GET /api/v1/tenant/billing/summary` | (Phase 2 Java addition) | `TenantBillingController#summary` | tenant `billing:manage` | current plan/seats/period/scheduled/usage summary |
+| `GET /api/v1/tenant/billing/plans` | (Phase 2 Java addition) | `TenantBillingController#plans` | tenant `billing:manage` | active plans + live quote per plan |
+| `POST /api/v1/tenant/billing/quote` | (Phase 2 Java addition) | `TenantBillingController#quote` | tenant `billing:manage` | `{planKey,planName,billingCycle,seats,listAmountPaise,creditPaise,duePaise,currency,downgrade,blockedReason}` |
+| `POST /api/v1/tenant/billing/change` | (Phase 2 Java addition) | `TenantBillingController#change` | tenant `billing:manage` | `{mode,summary,orderId,checkoutUrl,paymentId,invoiceNumber,amountPaise,message}` |
+| `POST /api/v1/tenant/billing/cancel` | (Phase 2 Java addition) | `TenantBillingController#cancel` | tenant `billing:manage` | summary (cancel at period end) |
+| `POST /api/v1/tenant/billing/resume` | (Phase 2 Java addition) | `TenantBillingController#resume` | tenant `billing:manage` | summary (cancel withdrawn) |
+| `GET /api/v1/tenant/billing/invoices` | (Phase 2 Java addition) | `TenantBillingController#invoices` | tenant `billing:manage` | `{rows,total,page,pageSize}` (tenant-scoped) |
+| `POST /api/v1/tenant/billing/confirm` | (Phase 2 Java addition) | `TenantBillingController#confirm` | tenant `billing:manage` | summary after verified payment-link settlement |
 
 There is **no** TS webhook route and no single-plan/single-subscription
 `GET` in the TS source. The Java port adds one Razorpay webhook receiver under
@@ -207,3 +215,105 @@ can be reused by client-safe callers, exactly as the TS core is.
   explicit values; Java request records use `null` for omitted. An
   explicit JSON `null` (e.g. clearing `Plan.modules` to uninitialized)
   cannot be expressed — same caveat as the zod layer, note for impl.
+
+## Tenant self-serve billing (Phase 2)
+
+### Signup and the free plan
+
+- Public signup is free-plan-only, enforced server-side in
+  `SelfServeProvisioningAdapter#provisionWorkspace`: it asks the foundation
+  `TenantEntitlementPort#isFreePlan(planKey)` (billing adapter: an existing,
+  active plan whose per-seat paise and legacy rupee prices are all zero) and
+  rejects anything else with `422 FREE_PLAN_REQUIRED` before any tenant write.
+  The operator console keeps its ability to assign any plan directly.
+- `POST /api/v1/auth/razorpay-order` is kept wire-compatible but always
+  returns `422 SIGNUP_CHECKOUT_DISABLED`; paid purchase happens on the tenant
+  Billing page after sign-in. `AuthServiceImpl#createRazorpayOrder` still maps
+  whatever the foundation `SignupPaymentPort` returns, so the auth mapping is
+  unit-tested independently of the disabled billing implementation.
+- Starter (any zero-priced plan) is provisioned `ACTIVE` with no trial and a
+  ~10-year period (`TenantEntitlementPortAdapter#provisionTrial`): trial
+  expiry can never lock a free workspace out. Paid plans keep the 14-day
+  trial + 30-day period.
+
+### Permission and reachability
+
+- `TenantPermissions.BILLING_MANAGE = "billing:manage"` is the dedicated
+  tenant permission. OWNER holds it through the `*` wildcard; no HR role gets
+  it by default; a CUSTOM role can be granted it. Every
+  `TenantBillingController` handler calls
+  `CurrentUserProvider#requireTenantUser("billing:manage")` and derives the
+  tenant/actor from that session only.
+- `/api/v1/tenant/billing` and `/api/v1/tenant/billing/**` are exempt from the
+  subscription-access denial in `TenantApiEntitlementPortAdapter#denialFor`
+  (exact segment boundary, so `/billing-extra` is not exempt). This is the
+  only bypass: `ServerIdentityBoundaryFilter` still enforces authentication,
+  tenant binding, ACTIVE tenant, CSRF, verification-delivered and maintenance.
+
+### Pricing, changes and settlement
+
+- Quotes use `PricingService` on the live plan config (`PlanConfigService`),
+  so the browser never supplies an amount. `BillingProrationCalculator`
+  credits the unused value of the current cycle (`price * remaining /
+  cycleLength`, 30-day monthly / 365-day yearly approximation, zero unless
+  the subscription is ACTIVE and paid).
+- Target price below today's price = **downgrade**: stored on the
+  subscription (`scheduled_plan_id/seats/billing_cycle`) and applied by the
+  lifecycle job at period end. It is refused while active employees exceed
+  the target `maxSeats`/`maxEmployees` and while seats would fall below the
+  active employee count. Nothing is deleted; modules outside the target plan
+  simply stay hidden through existing entitlement rules.
+- Otherwise the change is an **upgrade**: a fully credited change applies
+  immediately; a positive amount due creates a Razorpay **Payment Link**
+  (`POST /payment_links/`, hosted `short_url`) and a PENDING invoice with
+  `provider_link_id` plus `pending_plan_id/seats/billing_cycle`. The browser
+  is redirected to the hosted page - no `checkout.js`, so the strict CSP is
+  unchanged. Callback URL is
+  `https://{tenantSlug}.{workzenhr.tenant.suffix}/app/billing`.
+- The gateway callback signature is
+  `HMAC_SHA256(key_secret, payment_link_id|payment_link_reference_id|payment_link_status|payment_id)`.
+  `POST /tenant/billing/confirm` (and the `payment_link.paid` webhook) verifies
+  it, re-reads the payment from Razorpay (captured + exact invoice amount),
+  then settles through the same exactly-once claim as renewals. The winning
+  transaction applies the pending plan/seats/cycle, sets ACTIVE, clears
+  trial/grace/cancel/scheduled state and starts a full cycle. Replays are
+  no-ops.
+- Cancel sets `cancel_at_period_end` (never an immediate `CANCELLED` status),
+  clears any scheduled change and is refused on the free plan (409). Resume
+  clears it. At period end the lifecycle job moves the tenant to Starter.
+
+### Lifecycle job (`billing-lifecycle`, `WorkerJobPort`)
+
+`BillingLifecycleWorkerJob` fans out over `TenantDirectoryPort#activeTenantIds`
+and `BillingLifecycleServiceImpl` runs one idempotent transaction per tenant:
+
+1. `PAST_DUE`: grace window (`grace_ends_at`, else period end + 7 days); on
+   expiry downgrade to Starter, otherwise send the payment-failed reminder.
+2. Period end: cancel -> Starter; scheduled plan -> applied; live paid plan
+   without payment -> `PAST_DUE` + grace.
+3. Free plan: forced `ACTIVE`, trial/grace/cancel cleared, period topped up to
+   the perpetual horizon. No reminders.
+4. `TRIAL`: 3-day ending reminder; at `trial_ends_at` -> `PAST_DUE` + grace.
+5. `ACTIVE` paid within 7 days of period end: renewal reminder.
+
+Reminder stamps (`trial/renewal/payment_failed/expiry_reminder_sent_at`) are
+written only after `MailPort` reports `SENT`, so a mail outage retries next
+run instead of losing the reminder. Mail goes to the tenant owner through the
+foundation `TenantContactPort`. A missing Starter plan row keeps the tenant
+ACTIVE on its current plan for 30 more days (logged) - never a lockout.
+
+### Migration
+
+`V79__billing_tenant_self_serve.sql` adds the scheduling/dunning/reminder
+columns to `subscriptions`, the payment-link/pending-plan columns to
+`payments`, and their indexes. Both tables already have RLS from V2, so new
+columns inherit the existing policies; no new policy is created.
+
+### Known gaps
+
+- No mandates/auto-charge: renewal stays customer-initiated (reminder + pay).
+- Abandoned hosted payment links are not auto-cancelled; their PENDING
+  invoice simply never settles and a new attempt creates a new link.
+- Razorpay production keys and webhook registration (`payment.captured`,
+  `order.paid`, `payment.failed`, `payment_link.paid`) are deployment tasks,
+  not code.
