@@ -95,7 +95,7 @@ export function Navbar() {
             className="hidden sm:inline-flex"
             onClick={() => navigate("/demo")}
           >
-            Book now
+            Book a demo
           </Button>
           <Button size="sm" onClick={() => navigate("/signup")}>
             Start free
@@ -144,7 +144,7 @@ export function Navbar() {
                   </Button>
                 )}
                 <SignInMenu variant="outline" size="default" className="w-full" />
-                <Button variant="outline" onClick={() => navigate("/demo")}>Book now</Button>
+                <Button variant="outline" onClick={() => navigate("/demo")}>Book a demo</Button>
                 <Button onClick={() => navigate("/signup")}>Start free</Button>
               </div>
             </SheetContent>
