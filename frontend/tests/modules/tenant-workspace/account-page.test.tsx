@@ -79,6 +79,25 @@ function mockApi(overrides: Record<string, unknown> = {}) {
       return { prefs: { LEAVE: true }, kinds: ["LEAVE"] };
     }
     if (url === "/api/v1/auth/mfa/status") return { enabled: false, pending: false };
+    if (url === "/api/v1/auth/sessions?scope=TENANT") {
+      return {
+        rows: [
+          {
+            id: "s-current", userType: "TENANT", role: "EMPLOYEE", ip: "198.51.100.4",
+            userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/120",
+            createdAt: "2026-12-20T10:00:00", lastUsedAt: "2026-12-23T09:00:00",
+            expiresAt: "2027-01-01T00:00:00", current: true,
+          },
+          {
+            id: "s-mobile", userType: "TENANT", role: "EMPLOYEE", ip: "203.0.113.7",
+            userAgent: "Mozilla/5.0 (iPhone) Safari/605",
+            createdAt: "2026-12-19T10:00:00", lastUsedAt: "2026-12-22T09:00:00",
+            expiresAt: "2027-01-01T00:00:00", current: false,
+          },
+        ],
+        total: 2,
+      };
+    }
     if (url === "/api/v1/tenant/ess") {
       return {
         profile: {
@@ -105,7 +124,21 @@ function mockApi(overrides: Record<string, unknown> = {}) {
   }) as never);
   restores.push(() => getSpy.mockRestore());
   restores.push(() => putSpy.mockRestore());
-  return { getSpy, putSpy };
+  const postSpy = spyOn(api, "post").mockImplementation((async (url: string) => {
+    if (url === "/api/v1/auth/sessions/revoke-others?scope=TENANT") {
+      return { revoked: 1, currentRevoked: false };
+    }
+    throw new Error(`unexpected POST ${url}`);
+  }) as never);
+  const delSpy = spyOn(api, "del").mockImplementation((async (url: string) => {
+    if (url === "/api/v1/auth/sessions/s-mobile?scope=TENANT") {
+      return { revoked: 1, currentRevoked: false };
+    }
+    throw new Error(`unexpected DELETE ${url}`);
+  }) as never);
+  restores.push(() => postSpy.mockRestore());
+  restores.push(() => delSpy.mockRestore());
+  return { getSpy, putSpy, postSpy, delSpy };
 }
 
 describe("My Account page", () => {
@@ -150,14 +183,23 @@ describe("My Account page", () => {
     expect(screen.getByText(/always delivered and cannot be turned off/i)).not.toBeNull();
   });
 
-  test("security tab reuses the real MFA card and explains session limits", async () => {
+  test("security tab lists real sessions and signs out devices", async () => {
     setTenantSession();
-    mockApi();
+    const { postSpy, delSpy } = mockApi();
     window.history.pushState(null, "", "/app/account?tab=security");
     render(<AccountPage />, { wrapper: wrapper() });
 
     expect(await screen.findByText("Two-factor authentication")).not.toBeNull();
-    expect(screen.getByText(/Changing your password signs you out on\s+every other device/i)).not.toBeNull();
+    expect(await screen.findByText("This device")).not.toBeNull();
+    expect(await screen.findByText("Mobile browser")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(delSpy).toHaveBeenCalledWith(
+      "/api/v1/auth/sessions/s-mobile?scope=TENANT"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out other devices" }));
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith(
+      "/api/v1/auth/sessions/revoke-others?scope=TENANT"));
   });
 });
 

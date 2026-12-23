@@ -2,7 +2,11 @@ package com.workzenhr.modules.auth.application;
 
 import com.workzenhr.modules.auth.domain.SessionScope;
 import com.workzenhr.modules.auth.infrastructure.SessionRepository;
+import com.workzenhr.modules.auth.domain.Session;
+import com.workzenhr.common.BusinessException;
+import com.workzenhr.common.ErrorCodes;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -72,6 +76,103 @@ public class SessionServiceImpl implements SessionService {
         Optional<CurrentUser> current = SessionContextHolder.currentUser()
                 .filter(user -> user.scope() == scope);
         return current.isPresent() ? SessionContextHolder.currentSessionId() : Optional.empty();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SessionListResponse listSessions(SessionScope scope) {
+        CurrentUser current = requireCurrent(scope);
+        LocalDateTime now = LocalDateTime.now();
+        List<Session> live = sessionRepository.findByUserTypeAndUserIdAndRevokedAtIsNull(
+                scope.name(), current.userId());
+        String currentId = SessionContextHolder.currentSessionId().orElse(null);
+        List<SessionDTO> rows = (live == null ? List.<Session>of() : live).stream()
+                .filter(session -> session != null)
+                .filter(session -> session.getExpiresAt() == null
+                        || session.getExpiresAt().isAfter(now))
+                .sorted(Comparator
+                        .comparing((Session session) -> !session.getId().equals(currentId))
+                        .thenComparing(Session::getLastUsedAt,
+                                Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Session::getCreatedAt,
+                                Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(session -> toDTO(session, currentId))
+                .toList();
+        return new SessionListResponse(rows, rows.size());
+    }
+
+    @Override
+    @Transactional
+    public RevokeSessionsResponse revokeSession(SessionScope scope, String sessionId) {
+        CurrentUser current = requireCurrent(scope);
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "A session id is required.");
+        }
+        // Ownership is checked here, not trusted from the path: another user's
+        // or another domain's session answers 404 without revealing existence.
+        Session session = sessionRepository.findById(sessionId.trim())
+                .filter(found -> scope.name().equals(found.getUserType()))
+                .filter(found -> current.userId().equals(found.getUserId()))
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404,
+                        "Session not found."));
+        if (session.getRevokedAt() != null) {
+            return new RevokeSessionsResponse(0, false);
+        }
+        session.setRevokedAt(LocalDateTime.now());
+        sessionRepository.save(session);
+        boolean currentRevoked = SessionContextHolder.currentSessionId()
+                .map(id -> id.equals(session.getId()))
+                .orElse(false);
+        if (currentRevoked) {
+            SessionContextHolder.clear();
+        }
+        return new RevokeSessionsResponse(1, currentRevoked);
+    }
+
+    @Override
+    @Transactional
+    public RevokeSessionsResponse revokeOtherSessions(SessionScope scope) {
+        CurrentUser current = requireCurrent(scope);
+        List<Session> live = sessionRepository.findByUserTypeAndUserIdAndRevokedAtIsNull(
+                scope.name(), current.userId());
+        if (live == null || live.isEmpty()) {
+            return new RevokeSessionsResponse(0, false);
+        }
+        String currentId = SessionContextHolder.currentSessionId().orElse(null);
+        LocalDateTime now = LocalDateTime.now();
+        int revoked = 0;
+        for (Session session : live) {
+            if (session == null || session.getRevokedAt() != null
+                    || (currentId != null && currentId.equals(session.getId()))) {
+                continue;
+            }
+            session.setRevokedAt(now);
+            sessionRepository.save(session);
+            revoked++;
+        }
+        return new RevokeSessionsResponse(revoked, false);
+    }
+
+    /** The caller's identity for this scope; 403 when the request is signed in elsewhere. */
+    private static CurrentUser requireCurrent(SessionScope scope) {
+        return SessionContextHolder.currentUser()
+                .filter(user -> user.scope() == scope)
+                .orElseThrow(() -> new BusinessException(ErrorCodes.FORBIDDEN, 403,
+                        "You are not signed in to this session scope."));
+    }
+
+    private static SessionDTO toDTO(Session session, String currentId) {
+        return new SessionDTO(
+                session.getId(),
+                session.getUserType(),
+                session.getRole(),
+                session.getIp(),
+                session.getUserAgent(),
+                session.getCreatedAt(),
+                session.getLastUsedAt(),
+                session.getExpiresAt(),
+                session.getId() != null && session.getId().equals(currentId));
     }
 
     private TenantSessionResponse tenantPayload(CurrentUser user) {

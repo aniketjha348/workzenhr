@@ -6,13 +6,14 @@
 // instead of pretending.
 
 import { useState } from "react";
-import { Eye, EyeOff, KeyRound, Loader2, MonitorSmartphone } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/shared/middleware/client-api.client";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
+import { SessionsCard } from "./SessionsCard";
 
 function ChangePasswordCard() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -141,21 +142,7 @@ export function AccountSecuritySection() {
     <div className="grid gap-4 lg:max-w-4xl">
       <MfaCard />
       <ChangePasswordCard />
-      <Card>
-        <CardHeader>
-          <CardTitle as="h3" className="flex items-center gap-2 text-sm">
-            <MonitorSmartphone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            Sessions & devices
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
-          <p>You are signed in on this device.</p>
-          <p>
-            Managing other devices is not available yet. Changing your password signs you out on
-            every other device.
-          </p>
-        </CardContent>
-      </Card>
+      <SessionsCard />
     </div>
   );
 }

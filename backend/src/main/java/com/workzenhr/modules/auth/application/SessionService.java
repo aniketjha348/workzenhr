@@ -24,4 +24,13 @@ public interface SessionService {
 
     /** Id of the caller's current session in {@code scope}, if signed in there. */
     Optional<String> currentSessionId(SessionScope scope);
+
+    /** Live sessions/devices of the caller in {@code scope}, current first. */
+    SessionListResponse listSessions(SessionScope scope);
+
+    /** Revokes one of the caller's own sessions (404 for anyone else's). */
+    RevokeSessionsResponse revokeSession(SessionScope scope, String sessionId);
+
+    /** Revokes every other live session of the caller in {@code scope}. */
+    RevokeSessionsResponse revokeOtherSessions(SessionScope scope);
 }

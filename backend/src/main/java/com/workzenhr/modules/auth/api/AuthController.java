@@ -20,6 +20,8 @@ import com.workzenhr.modules.auth.application.PlatformLoginRequest;
 import com.workzenhr.modules.auth.application.PlatformSessionResponse;
 import com.workzenhr.modules.auth.application.ResetPasswordRequest;
 import com.workzenhr.modules.auth.application.ResetPasswordResponse;
+import com.workzenhr.modules.auth.application.RevokeSessionsResponse;
+import com.workzenhr.modules.auth.application.SessionListResponse;
 import com.workzenhr.modules.auth.application.SessionService;
 import com.workzenhr.modules.auth.application.SignupRequest;
 import com.workzenhr.modules.auth.application.SlugCheckRequest;
@@ -39,6 +41,8 @@ import jakarta.validation.Valid;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -160,6 +164,28 @@ public class AuthController {
     @GetMapping("/me")
     public ApiResponse<MeResponse> me() {
         return ApiResponse.ok(sessionService.getMe());
+    }
+
+    /** GET /api/v1/auth/sessions - live sessions/devices of the caller in one scope. */
+    @GetMapping("/sessions")
+    public ApiResponse<SessionListResponse> sessions(
+            @RequestParam(name = "scope", required = false, defaultValue = "TENANT") String scope) {
+        return ApiResponse.ok(sessionService.listSessions(SessionScope.fromApiValue(scope)));
+    }
+
+    /** DELETE /api/v1/auth/sessions/{id} - revoke one of the caller's own sessions. */
+    @DeleteMapping("/sessions/{id}")
+    public ApiResponse<RevokeSessionsResponse> revokeSession(
+            @PathVariable String id,
+            @RequestParam(name = "scope", required = false, defaultValue = "TENANT") String scope) {
+        return ApiResponse.ok(sessionService.revokeSession(SessionScope.fromApiValue(scope), id));
+    }
+
+    /** POST /api/v1/auth/sessions/revoke-others - sign out every other device. */
+    @PostMapping("/sessions/revoke-others")
+    public ApiResponse<RevokeSessionsResponse> revokeOtherSessions(
+            @RequestParam(name = "scope", required = false, defaultValue = "TENANT") String scope) {
+        return ApiResponse.ok(sessionService.revokeOtherSessions(SessionScope.fromApiValue(scope)));
     }
 
     /**
