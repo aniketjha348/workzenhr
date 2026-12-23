@@ -8,8 +8,6 @@ const claim = (over: Partial<ClaimTimelineSource>): ClaimTimelineSource => ({
   submittedAt: "2026-12-02T09:00:00Z",
   decidedAt: null,
   reimbursedAt: null,
-  includeInPayroll: false,
-  payrollMonth: null,
   approverEmail: null,
   reviewNote: null,
   ...over,
@@ -49,17 +47,6 @@ describe("claimTimeline", () => {
     expect(result.paid).toBe("upcoming");
   });
 
-  it("shows the payroll month on the finance step when included in payroll", () => {
-    const steps = claimTimeline(claim({
-      status: "APPROVED",
-      decidedAt: "2026-12-03T09:00:00Z",
-      includeInPayroll: true,
-      payrollMonth: "2027-01",
-    }));
-    expect(steps[2].state).toBe("done");
-    expect(steps[2].detail).toContain("2027-01");
-  });
-
   it("shows the rejected branch with the reviewer's note", () => {
     const steps = claimTimeline(claim({
       status: "REJECTED",
@@ -78,11 +65,9 @@ describe("claimTimeline", () => {
       status: "REIMBURSED",
       decidedAt: "2026-12-03T09:00:00Z",
       reimbursedAt: "2026-12-05T09:00:00Z",
-      includeInPayroll: true,
-      payrollMonth: "2027-01",
     }));
     expect(steps.map((s) => s.state)).toEqual(["done", "done", "done", "done"]);
-    expect(steps[3].label).toBe("Paid via payroll");
+    expect(steps[3].label).toBe("Paid");
     expect(steps[3].at).toBe("2026-12-05T09:00:00Z");
   });
 });
@@ -92,11 +77,8 @@ describe("claimStage", () => {
     expect(claimStage(claim({ status: "DRAFT" })).label).toBe("Draft");
     expect(claimStage(claim({ status: "SUBMITTED" })).label).toBe("Awaiting approval");
     expect(claimStage(claim({ status: "APPROVED" })).label).toBe("Finance review");
-    expect(claimStage(claim({ status: "APPROVED", includeInPayroll: true, payrollMonth: "2027-01" })).label)
-      .toBe("Payroll 2027-01");
     expect(claimStage(claim({ status: "REJECTED" })).state).toBe("rejected");
     expect(claimStage(claim({ status: "REIMBURSED" })).label).toBe("Paid");
-    expect(claimStage(claim({ status: "REIMBURSED", includeInPayroll: true })).label).toBe("Paid via payroll");
   });
 });
 

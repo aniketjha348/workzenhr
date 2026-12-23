@@ -68,11 +68,6 @@ export function ClaimDetailDialog({
             <div className="flex flex-wrap items-center gap-3">
               <StatusBadge value={claim.status} />
               <span className="text-sm text-muted-foreground">Amount {inr(claim.amount, { decimals: 2 })}</span>
-              {claim.includeInPayroll && (
-                <span className="text-xs text-muted-foreground">
-                  Payroll{claim.payrollMonth ? ` · ${claim.payrollMonth}` : ""}
-                </span>
-              )}
             </div>
 
             <ClaimTimeline claim={claim} />

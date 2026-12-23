@@ -3,8 +3,6 @@ import type { ExpensePolicyCheckDTO, ExpensePolicyDTO } from "@/modules/expenses
 import {
   evaluateExpensePolicy,
   isOverPolicyLimit,
-  isPayrollMonth,
-  payrollMonthOptions,
   policyForCategory,
   receiptRequiredFor,
 } from "./expense-policy";
@@ -72,21 +70,5 @@ describe("policyForCategory", () => {
     expect(policyForCategory(rows, "TRAVEL")?.configured).toBe(false);
     expect(policyForCategory(rows, "TEAM")).toBeUndefined();
     expect(policyForCategory(undefined, "FOOD")).toBeUndefined();
-  });
-});
-
-describe("payroll month helpers", () => {
-  it("lists the current month first and rolls over the year", () => {
-    const options = payrollMonthOptions(new Date(2026, 10, 15), 3);
-    expect(options.map((o) => o.value)).toEqual(["2026-11", "2026-12", "2027-01"]);
-    expect(options[0].label).toContain("November");
-    expect(options[0].label).toContain("2026");
-  });
-
-  it("validates YYYY-MM shape and range", () => {
-    expect(isPayrollMonth("2027-01")).toBe(true);
-    expect(isPayrollMonth("2027-13")).toBe(false);
-    expect(isPayrollMonth("2027-1")).toBe(false);
-    expect(isPayrollMonth(null)).toBe(false);
   });
 });

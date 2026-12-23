@@ -204,16 +204,6 @@ final class ExpenseClaimGuards {
                 Instant.now(), claim.getReimbursedAt());
     }
 
-    /** Finance hand-off month: required when the claim is included in payroll. */
-    static String requirePayrollMonth(String value) {
-        String month = blankToNull(value);
-        if (month == null || !month.matches("^\\d{4}-(0[1-9]|1[0-2])$")) {
-            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
-                    "A payroll month (YYYY-MM) is required when including the claim in payroll.");
-        }
-        return month;
-    }
-
     /** Delete guards: owner-only, draft-only (the guarded write re-checks). */
     static void assertCanDelete(ExpenseActorContext ctx, ExpenseClaim claim) {
         if (ctx.employeeId() == null || !ctx.employeeId().equals(claim.getEmployeeId())) {

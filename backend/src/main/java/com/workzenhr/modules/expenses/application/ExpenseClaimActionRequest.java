@@ -12,11 +12,12 @@ import jakarta.validation.constraints.Size;
  * {@code reviewNote} is at most 300 chars and is only persisted on
  * approve/reject decisions.
  *
- * <p>Issue #115 adds the finance hand-off fields, honoured only on
- * {@code reimburse}: {@code includeInPayroll} records that the payout rides the
- * payroll run and {@code payrollMonth} ({@code YYYY-MM}) says which month. A
- * month is required when the flag is true; the payroll run does not consume
- * the flag yet (documented in docs/modules/expenses.md).
+ * <p>Issue #115 added the finance hand-off fields, honoured only on
+ * {@code reimburse}: {@code includeInPayroll} and {@code payrollMonth}
+ * ({@code YYYY-MM}). Payroll never consumed them, so the server now rejects
+ * {@code includeInPayroll=true} (422) instead of storing a promise it cannot
+ * keep. The fields stay on the record for wire compatibility and historical
+ * rows keep their stored values (read-only in the DTO).
  */
 public record ExpenseClaimActionRequest(
         @NotBlank @Pattern(regexp = "submit|approve|reject|reimburse",

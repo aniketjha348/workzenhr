@@ -30,8 +30,9 @@ export interface ExpenseClaimDTO {
   /** Sniffed media type of the stored receipt (PDF/PNG/JPEG/WebP). */
   receiptMime?: string | null;
   receiptSize?: number | null;
-  /** Finance hand-off: the payout rides the payroll run for payrollMonth (YYYY-MM). */
+  /** @deprecated Historical only: payroll never consumed this flag and the reimburse action now rejects it. */
   includeInPayroll?: boolean;
+  /** @deprecated Historical only (YYYY-MM); no longer written by the reimburse action. */
   payrollMonth?: string | null;
 }
 

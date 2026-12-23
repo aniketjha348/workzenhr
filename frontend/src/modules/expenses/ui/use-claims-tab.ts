@@ -151,20 +151,14 @@ export function useClaimsTab(scope: "mine" | "all") {
       id,
       action,
       reviewNote,
-      includeInPayroll,
-      payrollMonth,
     }: {
       id: string;
       action: "approve" | "reject" | "reimburse";
       reviewNote?: string;
-      includeInPayroll?: boolean;
-      payrollMonth?: string;
     }) =>
       api.patch<ExpenseClaimDTO>(`${EXPENSES_URL}/${id}`, {
         action,
         reviewNote,
-        includeInPayroll,
-        payrollMonth,
       }),
     onSuccess: (data, vars) => {
       // An intermediate approval-chain decision keeps the claim SUBMITTED until
@@ -182,9 +176,7 @@ export function useClaimsTab(scope: "mine" | "all") {
           ? "Claim approved."
           : vars.action === "reject"
             ? "Claim rejected."
-            : vars.includeInPayroll
-              ? `Claim reimbursed via payroll${vars.payrollMonth ? ` (${vars.payrollMonth})` : ""}.`
-              : "Claim marked reimbursed."
+            : "Claim marked reimbursed."
       );
       setReview(null);
       setReimbursing(null);

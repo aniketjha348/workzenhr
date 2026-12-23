@@ -355,13 +355,17 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
         ExpenseClaimGuards.TransitionPlan plan = ExpenseClaimGuards.planTransition(ctx, action, claim, body);
 
         // Issue #115: the receipt-mandatory policy is checked at submit (entry),
-        // not at approval. Payroll hand-off fields are validated up front so a
-        // bad month never leaves a half-applied reimbursement.
+        // not at approval. The payroll hand-off fields are rejected: nothing
+        // in payroll consumes them, so accepting them would promise a payout
+        // that never happens. Historical rows keep their stored values.
         if ("submit".equals(action)) {
             assertReceiptGate(ctx, claim);
         }
-        boolean includeInPayroll = "reimburse".equals(action) && Boolean.TRUE.equals(body.includeInPayroll());
-        String payrollMonth = includeInPayroll ? ExpenseClaimGuards.requirePayrollMonth(body.payrollMonth()) : null;
+        if ("reimburse".equals(action) && body != null
+                && Boolean.TRUE.equals(body.includeInPayroll())) {
+            throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 422,
+                    "Payroll hand-off is not available; record the reimbursement directly.");
+        }
 
         // Approval chain: an approver decision is recorded on the current step
         // first. A non-final approval keeps the claim SUBMITTED and reports the
@@ -407,15 +411,6 @@ public class ExpenseClaimServiceImpl implements ExpenseClaimService {
                         "The claim changed state meanwhile; refresh and retry.");
             }
             claim.setSubmittedAt(submittedAt);
-        }
-        if ("reimburse".equals(action)) {
-            if (expenseClaimRepository.updatePayrollInclusion(
-                    claim.getId(), tenantId, includeInPayroll, payrollMonth) != 1) {
-                throw new BusinessException(ErrorCodes.CONFLICT, 409,
-                        "The claim changed state meanwhile; refresh and retry.");
-            }
-            claim.setIncludeInPayroll(includeInPayroll);
-            claim.setPayrollMonth(payrollMonth);
         }
 
         if (!"submit".equals(action)) {

@@ -151,10 +151,12 @@ Implemented (backend + frontend, migration `V68__expense_policy_receipts_payroll
   is shown on the claim card next to the claim timeline.
 - **Status timeline** (`ClaimTimeline`): submitted → approved → finance → paid,
   derived purely from the claim row (`submittedAt`, `decidedAt`,
-  `reimbursedAt`, payroll fields); the approvals levels stay in
+  `reimbursedAt`); the approvals levels stay in
   `ApprovalProgress`.
-- **Finance hand-off** (`ReimburseDialog`): marking a claim reimbursed can set
-  `includeInPayroll` + a `YYYY-MM` payroll month, stored on the claim.
+- **Reimbursement confirm** (`ReimburseDialog`): marking a claim reimbursed
+  records the payout. The former payroll-inclusion fields are rejected by the
+  server (`includeInPayroll=true` -> 422) because no payroll code consumed
+  them; historical rows keep their stored values read-only.
 - **Bulk actions + filter chips** for approvers: row selection on SUBMITTED
   claims with bulk approve/reject (client-side fan-out over the existing PATCH,
   so each claim's chain and self-approval guard still apply) and status/
@@ -171,9 +173,10 @@ Deferred deliberately (documented, not faked):
   `reimburse` action (gated by `expenses:approve`) carrying the payroll
   hand-off; the status machine stays
   `DRAFT → SUBMITTED → APPROVED/REJECTED → REIMBURSED`.
-- **Payroll run consumption of the inclusion flag.** The flag and month are
-  stored and shown, but the payroll engine does not read them yet -- the issue
-  itself scopes this to "once payroll inclusion backend lands".
+- **Payroll run consumption of the inclusion flag -- removed in Phase 3.**
+  Payroll never read the flag, so the reimburse action no longer offers or
+  writes it (422 when requested). Payouts made outside the product are
+  recorded by the reimbursement action itself.
 - **Server-side over-limit enforcement.** Intentionally absent: limits warn.
 - **A bulk API endpoint.** Bulk is a UI fan-out over per-claim PATCHes.
 

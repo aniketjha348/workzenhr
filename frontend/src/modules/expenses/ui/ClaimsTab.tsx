@@ -326,14 +326,9 @@ export function ClaimsTab({ scope, onNewClaim }: { scope: "mine" | "all"; onNewC
         open={Boolean(reimbursing)}
         onOpenChange={(o) => !o && setReimbursing(null)}
         loading={act.isPending}
-        onConfirm={(decision) => {
+        onConfirm={() => {
           if (reimbursing) {
-            act.mutate({
-              id: reimbursing.id,
-              action: "reimburse",
-              includeInPayroll: decision.includeInPayroll,
-              payrollMonth: decision.payrollMonth,
-            });
+            act.mutate({ id: reimbursing.id, action: "reimburse" });
           }
         }}
       />

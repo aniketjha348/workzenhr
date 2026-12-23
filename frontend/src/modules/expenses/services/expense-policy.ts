@@ -64,20 +64,3 @@ export function isOverPolicyLimit(check: ExpensePolicyCheckDTO | null | undefine
 export function receiptRequiredFor(check: ExpensePolicyCheckDTO | null | undefined): boolean {
   return Boolean(check?.receiptRequired);
 }
-
-/** `YYYY-MM` options for the finance payroll-month picker (current month first). */
-export function payrollMonthOptions(now: Date = new Date(), count = 4): { value: string; label: string }[] {
-  const options: { value: string; label: string }[] = [];
-  for (let offset = 0; offset < Math.max(1, count); offset++) {
-    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const label = d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-    options.push({ value, label });
-  }
-  return options;
-}
-
-/** True when `value` is a valid `YYYY-MM` payroll month. */
-export function isPayrollMonth(value: string | null | undefined): boolean {
-  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-}
