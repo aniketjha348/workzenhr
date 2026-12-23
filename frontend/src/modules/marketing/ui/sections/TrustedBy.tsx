@@ -24,11 +24,11 @@ export function TrustedBy() {
         <p className="text-center text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
           What WorkZen covers today, for teams of 10 to 5,000
         </p>
-        <ul className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <ul className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {CAPABILITIES.map((item) => (
             <li
               key={item}
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium text-foreground shadow-xs"
+              className="inline-flex h-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground shadow-xs transition-[border-color,box-shadow] duration-(--motion-duration-fast) hover:border-primary/35 hover:shadow-sm"
             >
               <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-success" />
               {item}
