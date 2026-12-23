@@ -66,6 +66,33 @@ class TenantApiEntitlementPortAdapterTest {
     }
 
     @Test
+    void billingPathsStayReachableWhenTheSubscriptionHasExpired() {
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.minusSeconds(60 * 86_400L), null)));
+
+        // Billing is the recovery surface: exempt from the access denial only.
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/billing")).isEmpty();
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/billing/summary")).isEmpty();
+        assertThat(adapter.denialFor(TENANT, "/api/v1/tenant/billing/invoices")).isEmpty();
+
+        // Every other tenant API keeps the denial.
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/attendance/register"),
+                "SUBSCRIPTION_ACCESS_DENIED");
+    }
+
+    @Test
+    void billingExemptionIsSegmentBoundedAndStillNeedsATenant() {
+        assertDenialCode(adapter.denialFor(null, "/api/v1/tenant/billing/summary"),
+                "TENANT_NOT_RESOLVED");
+
+        when(entitlements.findByTenantId(TENANT))
+                .thenReturn(Optional.of(entitlement("ACTIVE", NOW.minusSeconds(60 * 86_400L), null)));
+        // A lookalike prefix is not the billing surface.
+        assertDenialCode(adapter.denialFor(TENANT, "/api/v1/tenant/billing-extra"),
+                "SUBSCRIPTION_ACCESS_DENIED");
+    }
+
+    @Test
     void allowsFeatureModuleIncludedInCurrentPlan() {
         when(entitlements.findByTenantId(TENANT))
                 .thenReturn(Optional.of(entitlement("TRIAL", NOW.plusSeconds(86_400), null)));
