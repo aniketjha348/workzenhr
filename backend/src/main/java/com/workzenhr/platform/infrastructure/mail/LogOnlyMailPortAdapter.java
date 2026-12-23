@@ -1,5 +1,6 @@
 package com.workzenhr.platform.infrastructure.mail;
 
+import com.workzenhr.platform.tenant.MailDiagnosticsRecorder;
 import com.workzenhr.platform.tenant.MailPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,8 +24,26 @@ public class LogOnlyMailPortAdapter implements MailPort {
     public static final String NOT_CONFIGURED_DETAIL =
             "mail is not configured (workzenhr.mail.enabled/smtp); message not sent";
 
+    private final MailDiagnosticsRecorder recorder;
+
+    public LogOnlyMailPortAdapter() {
+        this(null);
+    }
+
+    public LogOnlyMailPortAdapter(MailDiagnosticsRecorder recorder) {
+        this.recorder = recorder;
+    }
+
     @Override
     public MailResult send(MailRequest request) {
+        MailResult result = sendInternal(request);
+        if (recorder != null) {
+            recorder.record(request, result);
+        }
+        return result;
+    }
+
+    private MailResult sendInternal(MailRequest request) {
         String invalid = SmtpMailPortAdapter.validate(request);
         if (invalid != null) {
             return MailResult.invalid(invalid);

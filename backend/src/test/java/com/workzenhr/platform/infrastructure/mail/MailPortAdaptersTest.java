@@ -10,14 +10,20 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.workzenhr.platform.tenant.MailDiagnosticsRecorder;
 import com.workzenhr.platform.tenant.MailPort;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -188,5 +194,115 @@ class MailPortAdaptersTest {
         MimeMessage message = mimeMessage();
         message.setSubject("sanity");
         assertEquals("sanity", message.getSubject());
+    }
+
+    // -- diagnostics recording -------------------------------------------------
+
+    @Test
+    void smtpAdapterRecordsSentAndFailedAttemptsWithoutBody() {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenReturn(mimeMessage());
+        MailDiagnosticsRecorder recorder = new MailDiagnosticsRecorder();
+        SmtpMailPortAdapter adapter =
+                new SmtpMailPortAdapter(sender, "noreply@workzenhr.test", null, recorder);
+
+        adapter.send(request());
+
+        MailDiagnosticsRecorder.Attempt sent = recorder.snapshot().recentAttempts().get(0);
+        assertEquals("SENT", sent.status());
+        assertEquals(MailPort.EMAIL_VERIFICATION, sent.category());
+        assertEquals("user@corp.test", sent.to());
+        assertEquals("Verify your WorkZenHR email", sent.subject());
+        assertFalse(sent.detail() == null || sent.detail().isBlank());
+        assertFalse(sent.toString().contains("html-marker"));
+        assertFalse(sent.toString().contains("text-marker"));
+
+        JavaMailSender failing = mock(JavaMailSender.class);
+        when(failing.createMimeMessage()).thenReturn(mimeMessage());
+        doThrow(new MailSendException("smtp down")).when(failing).send(any(MimeMessage.class));
+        SmtpMailPortAdapter failingAdapter =
+                new SmtpMailPortAdapter(failing, "noreply@workzenhr.test", null, recorder);
+
+        failingAdapter.send(request());
+
+        MailDiagnosticsRecorder.Attempt failed = recorder.snapshot().recentAttempts().get(0);
+        assertEquals("FAILED", failed.status());
+        assertTrue(failed.detail().contains("MailSendException"));
+    }
+
+    @Test
+    void logOnlyAdapterWithRecorderRecordsNotConfigured() {
+        MailDiagnosticsRecorder recorder = new MailDiagnosticsRecorder();
+        LogOnlyMailPortAdapter adapter = new LogOnlyMailPortAdapter(recorder);
+
+        MailPort.MailResult result = adapter.send(request());
+
+        assertEquals(MailPort.MailResult.Status.NOT_CONFIGURED, result.status());
+        MailDiagnosticsRecorder.Attempt attempt = recorder.snapshot().recentAttempts().get(0);
+        assertEquals("NOT_CONFIGURED", attempt.status());
+        assertEquals(MailPort.EMAIL_VERIFICATION, attempt.category());
+        assertTrue(attempt.detail().contains("not configured"));
+    }
+
+    @Test
+    void selectionOverloadWiresRecorderIntoChosenAdapter() {
+        MailDiagnosticsRecorder recorder = new MailDiagnosticsRecorder();
+
+        MailPort port = MailPortConfiguration.selectMailPort(
+                false, Optional.empty(), null, null, recorder);
+
+        assertTrue(port instanceof LogOnlyMailPortAdapter);
+        assertEquals(MailPort.MailResult.Status.NOT_CONFIGURED, port.send(request()).status());
+        assertEquals(1, recorder.snapshot().recentAttempts().size());
+    }
+
+    @Test
+    void mailPortBeanRecordsEffectiveDeploymentConfigWithoutPassword() {
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(null);
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
+                "spring.mail.host", "smtp.boot.test",
+                "spring.mail.port", "2525")));
+        MailDiagnosticsRecorder recorder = new MailDiagnosticsRecorder();
+        MailPortConfiguration configuration = new MailPortConfiguration();
+
+        MailPort port = configuration.mailPort(provider, environment, recorder,
+                false, "from@workzenhr.test", "WorkZen HR", "", 587, "",
+                "super-secret-password", true, true);
+
+        assertTrue(port instanceof LogOnlyMailPortAdapter);
+        MailDiagnosticsRecorder.Snapshot snapshot = recorder.snapshot();
+        assertEquals("LOG_ONLY", snapshot.adapter());
+        assertFalse(snapshot.enabled());
+        assertEquals("from@workzenhr.test", snapshot.fromAddress());
+        assertEquals("smtp.boot.test", snapshot.smtpHost());
+        assertEquals(Integer.valueOf(2525), snapshot.smtpPort());
+        assertFalse(Arrays.stream(MailDiagnosticsRecorder.Snapshot.class.getRecordComponents())
+                .anyMatch(component -> component.getName().toLowerCase().contains("password")));
+        assertFalse(Arrays.stream(MailDiagnosticsRecorder.Attempt.class.getRecordComponents())
+                .anyMatch(component -> component.getName().toLowerCase().contains("password")));
+    }
+
+    @Test
+    void mailPortBeanPrefersExplicitWorkzenhrSmtpValuesOverSpringFallback() {
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(null);
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
+                "spring.mail.host", "smtp.boot.test",
+                "spring.mail.port", "2525")));
+        MailDiagnosticsRecorder recorder = new MailDiagnosticsRecorder();
+        MailPortConfiguration configuration = new MailPortConfiguration();
+
+        configuration.mailPort(provider, environment, recorder,
+                false, "from@workzenhr.test", "WorkZen HR", "smtp.workzenhr.test", 465,
+                "", "super-secret-password", true, true);
+
+        MailDiagnosticsRecorder.Snapshot snapshot = recorder.snapshot();
+        assertEquals("smtp.workzenhr.test", snapshot.smtpHost());
+        assertEquals(Integer.valueOf(465), snapshot.smtpPort());
     }
 }

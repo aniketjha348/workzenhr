@@ -1,5 +1,6 @@
 package com.workzenhr.platform.infrastructure.mail;
 
+import com.workzenhr.platform.tenant.MailDiagnosticsRecorder;
 import com.workzenhr.platform.tenant.MailPort;
 import java.util.Optional;
 import java.util.Properties;
@@ -32,14 +33,22 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
  *
  * <p>Secrets (SMTP password) come only from the environment via
  * {@code ${WORKZENHR_MAIL_SMTP_PASSWORD:}} placeholders in application.yml;
- * nothing secret is committed.
+ * nothing secret is committed. The {@link MailDiagnosticsRecorder} bean
+ * records the effective adapter/config for the platform console, never the
+ * password.
  */
 @Configuration
 public class MailPortConfiguration {
 
     @Bean
+    public MailDiagnosticsRecorder mailDiagnosticsRecorder() {
+        return new MailDiagnosticsRecorder();
+    }
+
+    @Bean
     public MailPort mailPort(ObjectProvider<JavaMailSender> mailSenderProvider,
                              Environment environment,
+                             MailDiagnosticsRecorder mailDiagnosticsRecorder,
                              @Value("${workzenhr.mail.enabled:false}") boolean enabled,
                              @Value("${workzenhr.mail.from:}") String from,
                              @Value("${workzenhr.mail.from-name:}") String fromName,
@@ -57,7 +66,17 @@ public class MailPortConfiguration {
         String resolvedFrom = firstNonBlank(from,
                 environment == null ? null : environment.getProperty("spring.mail.username"),
                 smtpUsername);
-        return selectMailPort(enabled, Optional.ofNullable(sender), resolvedFrom, fromName);
+        MailPort port = selectMailPort(enabled, Optional.ofNullable(sender), resolvedFrom,
+                fromName, mailDiagnosticsRecorder);
+        if (mailDiagnosticsRecorder != null) {
+            String adapter = port instanceof SmtpMailPortAdapter ? "SMTP" : "LOG_ONLY";
+            String effectiveHost = firstNonBlank(smtpHost,
+                    environment == null ? null : environment.getProperty("spring.mail.host"));
+            Integer effectivePort = resolvePort(smtpHost, smtpPort, environment);
+            mailDiagnosticsRecorder.configure(adapter, enabled, resolvedFrom,
+                    effectiveHost, effectivePort);
+        }
+        return port;
     }
 
     /**
@@ -66,10 +85,17 @@ public class MailPortConfiguration {
      */
     static MailPort selectMailPort(boolean enabled, Optional<JavaMailSender> sender,
                                    String fromAddress, String fromName) {
+        return selectMailPort(enabled, sender, fromAddress, fromName, null);
+    }
+
+    /** Selection overload that wires the diagnostics recorder into the chosen adapter. */
+    static MailPort selectMailPort(boolean enabled, Optional<JavaMailSender> sender,
+                                   String fromAddress, String fromName,
+                                   MailDiagnosticsRecorder recorder) {
         if (!enabled || sender.isEmpty() || isBlank(fromAddress)) {
-            return new LogOnlyMailPortAdapter();
+            return new LogOnlyMailPortAdapter(recorder);
         }
-        return new SmtpMailPortAdapter(sender.get(), fromAddress, fromName);
+        return new SmtpMailPortAdapter(sender.get(), fromAddress, fromName, recorder);
     }
 
     /** Builds a sender from {@code workzenhr.mail.smtp.*} when Boot did not provide one. */
@@ -90,6 +116,21 @@ public class MailPortConfiguration {
         props.setProperty("mail.smtp.starttls.enable", Boolean.toString(startTls));
         sender.setJavaMailProperties(props);
         return sender;
+    }
+
+    private static Integer resolvePort(String smtpHost, int smtpPort, Environment environment) {
+        if (!isBlank(smtpHost) || environment == null) {
+            return smtpPort;
+        }
+        String springPort = environment.getProperty("spring.mail.port");
+        if (!isBlank(springPort)) {
+            try {
+                return Integer.parseInt(springPort.trim());
+            } catch (NumberFormatException ignored) {
+                // Fall through to the workzenhr default.
+            }
+        }
+        return smtpPort;
     }
 
     private static boolean isBlank(String value) {

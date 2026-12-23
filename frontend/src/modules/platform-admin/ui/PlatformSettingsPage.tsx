@@ -13,13 +13,10 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { PlatformSettingsShape } from "./PlatformSettingsGeneralSections";
-import {
-  BrandingSettingsSection,
-  EmailSettingsSection,
-  NotificationsSettingsSection,
-} from "./PlatformSettingsGeneralSections";
+import { BrandingSettingsSection, NotificationsSettingsSection } from "./PlatformSettingsGeneralSections";
+import { MailDeliveryCard } from "./MailDeliveryCard";
 import {
   MaintenanceSettingsSection,
   ModulesSettingsSection,
@@ -115,7 +112,9 @@ export default function PlatformSettingsPage() {
         <BrandingSettingsSection {...sectionProps} />
 
         {/* ---------- Email ---------- */}
-        <EmailSettingsSection {...sectionProps} />
+        <TabsContent value="email" className="mt-4">
+          <MailDeliveryCard />
+        </TabsContent>
 
         {/* ---------- Notifications ---------- */}
         <NotificationsSettingsSection {...sectionProps} />

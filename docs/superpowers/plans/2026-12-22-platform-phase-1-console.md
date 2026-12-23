@@ -84,7 +84,7 @@
 - [x] **Step 4: Implement custom domain dialog** (`TenantDomainDialog`) showing current domain + verified status; input normalizing hint (`host[:port]`, backend normalizes/rejects platform domain); Save calls PATCH `{ customDomain }`; Verify calls verify-domain endpoint; after domain change verification resets (reflect response); gate OPERATIONS.
 - [x] **Step 5: Implement reset-admin dialog** (`TenantResetAdminDialog`) using `tenantUsers` list; user select shows name/email/role; disable OWNER selection with hint "Owner reset requires Super Admin" when role !== SUPER_ADMIN; on success show `tempPassword` in a one-time panel with copy button and warning to share securely; never persist password in query cache/toast; gate OPERATIONS.
 - [x] **Step 6: Add feature overrides entry** button ("Feature access") on detail header (OPERATIONS+) toggling existing `TenantModulesModal` with `{tenant, canEdit, onClose}`; invalidate detail after close/save.
-- [x] **Step 7: Replace dead payment retry** in `TenantDetailPage.tsx`: remove `POST /api/v1/platform/payments/{paymentId}/retry` mutation; wire failed-payment action to renewal order creation for `subscription.id` (OPERATIONS+ only; SUPPORT hidden/disabled). Reuse `paymentRetryHint`/`renewalOrderMessage` from `billing/ui/renewal.ts`; invalidate tenant detail + payments queries; show honest pending state (order created, awaits gateway confirmation Ã¢â‚¬â€ never shows PAID).
+- [x] **Step 7: Replace dead payment retry** in `TenantDetailPage.tsx`: remove `POST /api/v1/platform/payments/{paymentId}/retry` mutation; wire failed-payment action to renewal order creation for `subscription.id` (OPERATIONS+ only; SUPPORT hidden/disabled). Reuse `paymentRetryHint`/`renewalOrderMessage` from `billing/ui/renewal.ts`; invalidate tenant detail + payments queries; show honest pending state (order created, awaits gateway confirmation ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â never shows PAID).
 - [x] **Step 8: Run frontend gates** `npx tsc --noEmit`, `npx eslint .`, `bun test`; commit `Wire tenant detail operator actions and renewal retry`.
 
 ---
@@ -161,17 +161,17 @@
 - Frontend `MailDeliveryCard`: loads `/api/v1/platform/mail/status`; shows deployment-managed notice ("Outbound mail is configured via deployment environment variables (`workzenhr.mail.*`); values here are read-only."), effective adapter badge, From, SMTP host/port, recent attempts table/list (time, status, category, recipient, detail); test-send form (email input + Send test email button) enabled only for OPERATIONS+ and disabled/short-circuited when adapter `LOG_ONLY` with honest hint (still allowed to call? better disable with hint "Log-only: configure deployment SMTP and workzenhr.mail.enabled=true"); on click POST `/test-email`, toast + refresh status; errors via `InlineErrorMessage`.
 - ArchUnit check: recorder lives in `platform.tenant`; adapters/config in `platform.infrastructure`; controller/service in `modules.platformadmin` importing only foundation classes.
 
-- [ ] **Step 1: Write failing backend tests** for recorder ring buffer bound/order, recorder configured snapshot (no password field exists), adapters recording SENT/FAILED/NOT_CONFIGURED, controller role gates (SUPPORT GET ok, POST requires OPERATIONS), test-email returns MailPort result verbatim (including NOT_CONFIGURED) and audits without password.
-- [ ] **Step 2: Implement recorder + adapter/config wiring.** Ensure `MailPortAdaptersTest` existing assertions remain green.
-- [ ] **Step 3: Implement `MailStatusService` + `PlatformMailController`.** Use existing controller/actor-resolver patterns and `PlatformAuditLogs`.
-- [ ] **Step 4: Run backend tests.**
-- [ ] **Step 5: Write failing frontend test** for MailDeliveryCard rendering status, deployment-managed copy, recent attempts, test-send POST and disabled states by role/adapter.
-- [ ] **Step 6: Implement `MailDeliveryCard` and embed in settings email tab.** Use `Card`/`Badge`/`Button`/`Input` with `rounded-lg`/`shadow-xs`, semantic tokens only.
-- [ ] **Step 7: Run frontend gates; commit** `Add mail delivery diagnostics and test send`.
+- [x] **Step 1: Write failing backend tests** for recorder ring buffer bound/order, recorder configured snapshot (no password field exists), adapters recording SENT/FAILED/NOT_CONFIGURED, controller role gates (SUPPORT GET ok, POST requires OPERATIONS), test-email returns MailPort result verbatim (including NOT_CONFIGURED) and audits without password.
+- [x] **Step 2: Implement recorder + adapter/config wiring.** Ensure `MailPortAdaptersTest` existing assertions remain green.
+- [x] **Step 3: Implement `MailStatusService` + `PlatformMailController`.** Use existing controller/actor-resolver patterns and `PlatformAuditLogs`.
+- [x] **Step 4: Run backend tests.**
+- [x] **Step 5: Write failing frontend test** for MailDeliveryCard rendering status, deployment-managed copy, recent attempts, test-send POST and disabled states by role/adapter.
+- [x] **Step 6: Implement `MailDeliveryCard` and embed in settings email tab.** Use `Card`/`Badge`/`Button`/`Input` with `rounded-lg`/`shadow-xs`, semantic tokens only.
+- [x] **Step 7: Run frontend gates; commit** `Add mail delivery diagnostics and test send`.
 
 ---
 
-### Task 6: Settings honesty Ã¢â‚¬â€ remove dead email/notification settings
+### Task 6: Settings honesty ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â remove dead email/notification settings
 
 **Files (backend):**
 - Modify: `backend/src/main/java/com/workzenhr/modules/platformadmin/application/PlatformSettingsDto.java` (drop `email`, `notifications` and nested records)
@@ -227,7 +227,7 @@
 ### Task 8: Docs, gap documentation, full verification
 
 **Files:**
-- Modify: `docs/modules/platform-admin.md` (document Phase 1 console capabilities, role gates, mail diagnostics/test-send, monitoring queue/worker fields, deployment-managed mail env config, manual/comped plan assignment semantics, gateway-confirmed settlement, known gap: no platform-admin session list/revoke API Ã¢â‚¬â€ sessions only revoked via suspend/delete/reset flows).
+- Modify: `docs/modules/platform-admin.md` (document Phase 1 console capabilities, role gates, mail diagnostics/test-send, monitoring queue/worker fields, deployment-managed mail env config, manual/comped plan assignment semantics, gateway-confirmed settlement, known gap: no platform-admin session list/revoke API ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â sessions only revoked via suspend/delete/reset flows).
 - Optionally modify `docs/docs.md` if it indexes platform-admin behavior (keep minimal).
 
 - [ ] **Step 1: Update documentation** accurately reflecting implemented routes/UI.
@@ -238,7 +238,7 @@
 
 ## Self-Review
 
-- **Spec coverage:** Tenant detail profile/domain/verify/reset/overrides (Task 1Ã¢â‚¬â€œ2); dead payment retry replaced with renewal-order (Task 2); billing role gates + manual/comped labeling (Task 3); bundle/template/holiday edit dialogs (Task 4); mail health + send-test + deployment-managed email honesty (Task 5); remove notification settings + email/patch honesty (Task 6); monitoring queue/dead letters/worker depth (Task 7); sessions list/revoke documented gap + final gates (Task 8). Signup stays free-plan-only because no signup/checkout UI is touched; Phase 2 Billing purchase remains open; no settlement fabrication introduced.
+- **Spec coverage:** Tenant detail profile/domain/verify/reset/overrides (Task 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“2); dead payment retry replaced with renewal-order (Task 2); billing role gates + manual/comped labeling (Task 3); bundle/template/holiday edit dialogs (Task 4); mail health + send-test + deployment-managed email honesty (Task 5); remove notification settings + email/patch honesty (Task 6); monitoring queue/dead letters/worker depth (Task 7); sessions list/revoke documented gap + final gates (Task 8). Signup stays free-plan-only because no signup/checkout UI is touched; Phase 2 Billing purchase remains open; no settlement fabrication introduced.
 - **Architecture compliance:** New foundation `MailDiagnosticsRecorder` in `platform.tenant`; platformadmin depends only on allowed foundations; `platform.infrastructure`/`platform.tenant` do not import business modules. MonitoringServiceImpl already lives in platformadmin and imports `platform.worker` foundation classes (allowed).
 - **Constructor/test stability:** Existing 4-arg `MonitoringServiceImpl` constructor kept; optional setters follow existing pattern. Adapter constructors keep old signatures via delegating overloads; `MailPortConfiguration.selectMailPort` keeps old overload. `PlatformSettingsDto`/`TenantDto`/`MonitoringDto` record-shape changes are compiled and tests updated in same commits.
 - **Unknowns to verify during execution:** exact existing `ManageSubscriptionDialog`/`PlanEditorDialog` prop wiring and inline dialog JSX in Subscriptions/Plans pages; `PlatformAccessBundleController`/`PlatformRoleTemplateController`/`PlatformGlobalHolidayController` PUT field requirements (slug ignored on PUT) and frontend payload builders; exact `WorkerJobResult`/`DailyOpsSummary` accessor names; `PlatformSettingsServiceImplTest` constructor call updates; whether `MailPortAdaptersTest` asserts constructor visibility; whether `TenantDetailPage` defines `TenantDetailPayload` inline or in types file. Verify with grep/read before editing each file.

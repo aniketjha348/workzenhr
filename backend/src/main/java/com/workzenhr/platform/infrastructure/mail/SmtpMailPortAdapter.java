@@ -1,5 +1,6 @@
 package com.workzenhr.platform.infrastructure.mail;
 
+import com.workzenhr.platform.tenant.MailDiagnosticsRecorder;
 import com.workzenhr.platform.tenant.MailPort;
 import jakarta.mail.MessagingException;
 import java.io.IOException;
@@ -20,7 +21,9 @@ import org.springframework.mail.javamail.MimeMessageHelper;
  *
  * <p>Transport failures are returned as {@link MailResult.Status#FAILED},
  * never thrown and never reported as sent. Message bodies are never logged
- * (they can carry verification tokens).
+ * (they can carry verification tokens); the optional
+ * {@link MailDiagnosticsRecorder} likewise records routing metadata and
+ * result detail only.
  */
 public class SmtpMailPortAdapter implements MailPort {
 
@@ -29,19 +32,34 @@ public class SmtpMailPortAdapter implements MailPort {
     private final JavaMailSender mailSender;
     private final String fromAddress;
     private final String fromName;
+    private final MailDiagnosticsRecorder recorder;
 
     public SmtpMailPortAdapter(JavaMailSender mailSender, String fromAddress) {
-        this(mailSender, fromAddress, null);
+        this(mailSender, fromAddress, null, null);
     }
 
     public SmtpMailPortAdapter(JavaMailSender mailSender, String fromAddress, String fromName) {
+        this(mailSender, fromAddress, fromName, null);
+    }
+
+    public SmtpMailPortAdapter(JavaMailSender mailSender, String fromAddress, String fromName,
+                               MailDiagnosticsRecorder recorder) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
         this.fromName = fromName;
+        this.recorder = recorder;
     }
 
     @Override
     public MailResult send(MailRequest request) {
+        MailResult result = sendMessage(request);
+        if (recorder != null) {
+            recorder.record(request, result);
+        }
+        return result;
+    }
+
+    private MailResult sendMessage(MailRequest request) {
         String invalid = validate(request);
         if (invalid != null) {
             return MailResult.invalid(invalid);
