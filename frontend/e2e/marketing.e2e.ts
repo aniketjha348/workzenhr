@@ -27,7 +27,11 @@ test.describe("marketing → pricing → signup → workspace", () => {
     await expect(page.getByText(/Available at acme-labs/i)).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
 
-    // Step 1 (Your account): fill the owner account and provision the tenant.
+    // Step 1 (Team size): informational estimate, defaults to one employee.
+    await expect(page.getByLabel("Employees")).toHaveValue("1");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Step 2 (Your account): fill the owner account and provision the tenant.
     await page.getByLabel("Full name").fill("Aarav Sharma");
     await page.getByLabel(/Work email/i).fill("aarav@acmelabs.test");
     const passwordInputs = page.locator('input[autocomplete="new-password"]');

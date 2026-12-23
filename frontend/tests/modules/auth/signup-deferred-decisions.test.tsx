@@ -41,9 +41,15 @@ function fillAccountStep() {
   fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Priya Sharma" } });
   fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "Priya@Acme.test" } });
   // The password fields wrap the input in a relative div, so FormControl puts
-  // the label id on that div — query by placeholder instead.
+  // the label id on that div - query by placeholder instead.
   fireEvent.change(screen.getByPlaceholderText("Create a password"), { target: { value: "secret123" } });
   fireEvent.change(screen.getByPlaceholderText("Repeat your password"), { target: { value: "secret123" } });
+}
+
+/** Team-size step sits between the workspace and the owner account. */
+async function passTeamSizeStep() {
+  await screen.findByRole("heading", { name: /How many employees will use WorkZen HR/i });
+  fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
 }
 
 describe("SignupPage — deferred decisions", () => {
@@ -70,6 +76,7 @@ describe("SignupPage — deferred decisions", () => {
     fillWorkspaceStep();
     await screen.findByText(/Available at/);
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await passTeamSizeStep();
 
     // Step transition is async (slug re-validation before advancing).
     await screen.findByRole("button", { name: "Create workspace" });
@@ -99,6 +106,7 @@ describe("SignupPage — deferred decisions", () => {
     fillWorkspaceStep();
     await screen.findByText(/Available at/);
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await passTeamSizeStep();
 
     expect(await screen.findByText(/paid plan you picked on the pricing page/i)).not.toBeNull();
     expect(screen.getByText(/free Starter plan/i)).not.toBeNull();
@@ -115,6 +123,7 @@ describe("SignupPage — deferred decisions", () => {
     fillWorkspaceStep();
     await screen.findByText(/Available at/);
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await passTeamSizeStep();
     await screen.findByRole("button", { name: "Create workspace" });
     fillAccountStep();
     fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
@@ -126,5 +135,28 @@ describe("SignupPage — deferred decisions", () => {
     ).not.toBeNull();
     expect(screen.queryByText(backendMessage)).toBeNull();
     expect(screen.queryByText(/already exists/i)).toBeNull();
+  });
+
+  test("team size step defaults to one employee and estimates the monthly total", async () => {
+    mockPost((url) => {
+      if (url === "/api/v1/auth/slug-check") return { available: true };
+      return {};
+    });
+
+    render(<SignupPage route={route()} />);
+    fillWorkspaceStep();
+    await screen.findByText(/Available at/);
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+
+    const seats = await screen.findByLabelText("Employees");
+    expect((seats as HTMLInputElement).value).toBe("1");
+    expect(screen.getByText(/Estimated monthly price for 1 employee/)).not.toBeNull();
+
+    fireEvent.change(seats, { target: { value: "12" } });
+
+    expect(screen.getByText(/Estimated monthly price for 12 employees/)).not.toBeNull();
+    // Professional: 12 seats x ₹149; Business: 12 x ₹249.
+    expect(screen.getByText("₹1,788/mo")).not.toBeNull();
+    expect(screen.getByText("₹2,988/mo")).not.toBeNull();
   });
 });

@@ -22,6 +22,7 @@ import { authErrorMessage } from "@/modules/auth/services/auth-error-copy";
 import type { TenantSessionPayload } from "@/modules/auth/types";
 import { AccountStep } from "./signup/AccountStep";
 import { StepIndicator } from "./signup/StepIndicator";
+import { TeamSizeStep } from "./signup/TeamSizeStep";
 import { WorkspaceStep } from "./signup/WorkspaceStep";
 import {
   SELF_SERVE_PLAN_KEY,
@@ -33,7 +34,8 @@ import {
 import { tenantSubdomainLoginUrl } from "./signup/tenant-subdomain";
 
 export default function SignupPage({ route }: { route: RouteInfo }) {
-  const [step, setStep] = useState(0); // 0 Workspace · 1 Your account
+  const [step, setStep] = useState(0); // 0 Workspace -> 1 Team size -> 2 Your account
+  const [seats, setSeats] = useState(1);
   const previousStep = useRef(step);
 
   // Move focus to the new step context after the previous step is replaced.
@@ -113,7 +115,7 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
     };
   }, [slug]);
 
-  const goToAccount = async () => {
+  const goToTeamSize = async () => {
     setStepError(null);
     const ok = await form.trigger(["orgName", "slug"]);
     if (!ok) return;
@@ -187,7 +189,7 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
     }
   };
 
-  const activeStep = submitting ? 3 : step; // "Done" lights up while provisioning
+  const activeStep = submitting ? 4 : step; // "Done" lights up while provisioning
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -221,11 +223,21 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
                   submitting={submitting}
                   onSlugEdited={() => setSlugEdited(true)}
                   onBack={() => navigate("/")}
-                  onContinue={goToAccount}
+                  onContinue={goToTeamSize}
                 />
               )}
 
               {step === 1 && (
+                <TeamSizeStep
+                  seats={seats}
+                  onSeatsChange={setSeats}
+                  onBack={() => setStep(0)}
+                  onContinue={() => setStep(2)}
+                  submitting={submitting}
+                />
+              )}
+
+              {step === 2 && (
                 <AccountStep
                   form={form}
                   submitting={submitting}
@@ -234,7 +246,7 @@ export default function SignupPage({ route }: { route: RouteInfo }) {
                   setShowPassword={setShowPassword}
                   passwordStrong={passwordStrong}
                   requestedPlan={requestedPlan || undefined}
-                  onBack={() => setStep(0)}
+                  onBack={() => setStep(1)}
                   onSubmit={onSubmit}
                 />
               )}

@@ -44,8 +44,9 @@ function PricingWithQuery() {
 
 function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
-  const [seatsText, setSeatsText] = useState("10");
-  const seats = Math.min(100000, Math.max(1, Number.parseInt(seatsText, 10) || 1));
+  // Marketing shows the per-employee entry price; the team-size total lives
+  // in the signup wizard, so no seat counter is pre-selected here.
+  const seats = 1;
 
   const plans = useMemo<MarketingPlan[]>(
     () =>
@@ -115,34 +116,6 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
           </span>
         </Reveal>
 
-        <Reveal className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <label htmlFor="pricing-seats" className="text-sm font-medium">
-            Employees
-          </label>
-          <input
-            id="pricing-seats-range"
-            type="range"
-            min={1}
-            // Same maximum as the number input and the `seats` clamp: a lower
-            // slider cap silently dropped the quote when touched.
-            max={100000}
-            value={seats}
-            onChange={(e) => setSeatsText(e.target.value)}
-            aria-label="Employees slider"
-            className="w-56 rounded-sm accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <input
-            id="pricing-seats"
-            type="number"
-            min={1}
-            max={100000}
-            value={seatsText}
-            onChange={(e) => setSeatsText(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-            className="h-9 w-24 rounded-md border border-input bg-card px-2 text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          />
-          <span className="text-xs text-muted-foreground">Live quote for your team size</span>
-        </Reveal>
-
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {plans.map((plan, i) => {
             const quote = planQuote(plan, cycle, seats);
@@ -181,9 +154,8 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
                         {inr(quote.kind === "invalid" ? quote.legacyRupees : quote.totalRupees)}
                       </span>
                       <span className="text-xs leading-tight text-muted-foreground">
-                        for {seats.toLocaleString("en-IN")} employees
+                        per employee
                         <br />/ {cycle === "monthly" ? "month" : "year"}
-                        {quote.kind === "priced" && ` · ${inr(quote.effectivePerSeat)}/employee`}
                       </span>
                     </>
                   )}

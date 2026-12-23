@@ -17,7 +17,7 @@ describe("plan catalog fallback", () => {
       [499, 4990, 100000],
     ]);
     expect(PLAN_CATALOG_FALLBACK.map((p) => p.isPopular)).toEqual([false, true, false, false]);
-    expect(PLAN_CATALOG_FALLBACK.map((p) => p.pricing.includedSeats)).toEqual([10, 25, 100, 500]);
+    expect(PLAN_CATALOG_FALLBACK.map((p) => p.pricing.includedSeats)).toEqual([10, 0, 0, 0]);
     expect(PLAN_CATALOG_FALLBACK.map((p) => p.pricing.annualPolicy)).toEqual([
       "TWELVE_MONTHS",
       "TWO_MONTHS_FREE",
@@ -35,13 +35,13 @@ describe("plan catalog fallback", () => {
     }
   });
 
-  test("quotes bill only seats above the included allowance", () => {
+  test("quotes every paid seat (V47 set included seats to zero on paid plans)", () => {
     const professional = PLAN_CATALOG_FALLBACK[1]!;
     const outcome = monthlyPrice(professional.pricing, 30);
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
-      expect(outcome.billableSeats).toBe(5);
-      expect(outcome.amountPaise).toBe(5 * 14900);
+      expect(outcome.billableSeats).toBe(30);
+      expect(outcome.amountPaise).toBe(30 * 14900);
     }
     const starter = PLAN_CATALOG_FALLBACK[0]!;
     const free = monthlyPrice(starter.pricing, 10);

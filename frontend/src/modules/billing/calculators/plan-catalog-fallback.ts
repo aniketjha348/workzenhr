@@ -1,10 +1,11 @@
 // Single source of truth for the offline plan catalog used by the marketing
 // pricing page and the signup wizard when the live plans API is unreachable
 // (or still loading). Mirrors the default catalog seeded by migration
-// V39__seed_default_plans.sql (with V44's legacy price backfill): prices,
-// included/max seats, annual policy, popularity and feature copy all match
-// the database rows, so a fallback render cannot show pricing or feature
-// lists that differ from what signup will actually charge/provision.
+// V39__seed_default_plans.sql (with V44's legacy price backfill and V47's
+// zeroed included seats on paid plans): prices, included/max seats, annual
+// policy, popularity and feature copy all match the database rows, so a
+// fallback render cannot show pricing or feature lists that differ from what
+// signup will actually charge/provision.
 import type { AnnualPolicy, PlanPricing } from "./pricing-core";
 
 export interface CanonicalFallbackPlan {
@@ -72,7 +73,7 @@ export const PLAN_CATALOG_FALLBACK: readonly CanonicalFallbackPlan[] = [
       "Documents & reports",
     ],
     isPopular: true,
-    pricing: pricing(149, 1490, 25, 100, "TWO_MONTHS_FREE"),
+    pricing: pricing(149, 1490, 0, 100, "TWO_MONTHS_FREE"),
   },
   {
     key: "business",
@@ -89,7 +90,7 @@ export const PLAN_CATALOG_FALLBACK: readonly CanonicalFallbackPlan[] = [
       "Priority support",
     ],
     isPopular: false,
-    pricing: pricing(249, 2490, 100, 500, "TWO_MONTHS_FREE"),
+    pricing: pricing(249, 2490, 0, 500, "TWO_MONTHS_FREE"),
   },
   {
     key: "enterprise",
@@ -106,6 +107,6 @@ export const PLAN_CATALOG_FALLBACK: readonly CanonicalFallbackPlan[] = [
       "Custom employee tiers",
     ],
     isPopular: false,
-    pricing: pricing(499, 4990, 500, 100000, "CUSTOM"),
+    pricing: pricing(499, 4990, 0, 100000, "CUSTOM"),
   },
 ];
