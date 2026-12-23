@@ -80,6 +80,26 @@ public class TenantEntitlementPortAdapter implements TenantEntitlementPort {
     }
 
     @Override
+    public boolean isFreePlan(String planKey) {
+        if (planKey == null || planKey.isBlank()) {
+            return false;
+        }
+        return planRepository.findByKey(planKey.trim())
+                .filter(Plan::isActive)
+                .map(TenantEntitlementPortAdapter::isFreePlan)
+                .orElse(false);
+    }
+
+    /** True only when every canonical and legacy price field is zero. */
+    static boolean isFreePlan(Plan plan) {
+        return plan != null
+                && plan.getPerSeatMonthlyPaise() <= 0
+                && plan.getPerSeatYearlyPaise() <= 0
+                && plan.getPriceMonthly() <= 0
+                && plan.getPriceYearly() <= 0;
+    }
+
+    @Override
     public Optional<Entitlement> findByTenantId(String tenantId) {
         if (tenantId == null || tenantId.isBlank()) {
             return Optional.empty();

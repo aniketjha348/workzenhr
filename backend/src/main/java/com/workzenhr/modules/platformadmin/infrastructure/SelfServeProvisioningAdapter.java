@@ -102,6 +102,13 @@ public class SelfServeProvisioningAdapter implements TenantProvisioningPort {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
                     "Organization, owner and plan details are required.");
         }
+        // Self-serve signup is free-plan-only, enforced here on the server
+        // (the form is not the authority). Paid plans are bought later from
+        // the tenant Billing surface after a verified gateway payment.
+        if (!tenantEntitlementPort.isFreePlan(planKey)) {
+            throw new BusinessException("FREE_PLAN_REQUIRED", 422,
+                    "Self-serve signup creates a free workspace. Buy a paid plan from Billing after signing in.");
+        }
         if (tenantRepository.existsBySlugIgnoreCase(slug)) {
             throw new BusinessException(ErrorCodes.CONFLICT, 409,
                     "That workspace address is already taken.");
