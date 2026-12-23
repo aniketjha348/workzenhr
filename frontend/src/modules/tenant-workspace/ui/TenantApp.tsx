@@ -207,7 +207,14 @@ export default function TenantApp() {
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-topbar="" className="no-print sticky top-0 z-(--layer-sticky) flex h-14 items-center gap-1.5 border-b border-border/80 bg-card/90 px-4 backdrop-blur-sm sm:gap-2.5 sm:px-5 lg:px-6">
+          {/* Sticky app bar: h-14 stays the layout box; the top safe-area
+              inset (status bar / notch in an installed PWA) is added via the
+              calc so content is never hidden under it. In a normal browser
+              tab the inset is 0 and nothing changes. */}
+          <header
+            data-topbar=""
+            className="no-print sticky top-0 z-(--layer-sticky) flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1.5 border-b border-border/80 bg-card/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:gap-2.5 sm:px-5 lg:px-6"
+          >
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -293,7 +300,12 @@ export default function TenantApp() {
             </PullToRefresh>
           </main>
         </div>
-        <SheetContent side="left" className="w-[240px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[256px]">
+        {/* Bottom sheet on phones (thumb reach + safe area), side drawer on
+            tablets/desktop. Same SidebarContent either way. */}
+        <SheetContent
+          side="left"
+          className="w-[240px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:w-[256px] max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:h-[85dvh] max-sm:w-full max-sm:rounded-t-xl max-sm:border-t max-sm:border-r-0 max-sm:pb-[env(safe-area-inset-bottom)]"
+        >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Workspace navigation menu</SheetDescription>
           <SidebarContent
