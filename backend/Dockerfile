@@ -3,7 +3,7 @@
 # JAR is architecture-independent; only the runtime stage is the target
 # platform. This keeps ARM64 image builds as fast as x86 instead of emulating
 # Maven under QEMU.
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25 AS builder
+FROM --platform=$BUILDPLATFORM maven:3.10.2-eclipse-temurin-27 AS builder
 WORKDIR /app
 COPY pom.xml ./
 RUN mvn -q dependency:go-offline
