@@ -278,6 +278,14 @@ can be reused by client-safe callers, exactly as the TS core is.
   transaction applies the pending plan/seats/cycle, sets ACTIVE, clears
   trial/grace/cancel/scheduled state and starts a full cycle. Replays are
   no-ops.
+- Every applied plan/seat/cycle change writes a `MIGRATION` snapshot for the
+  new plan (`SubscriptionSnapshotWriter`), including lifecycle downgrades and
+  payment-link settlement. Seat enforcement and module entitlement read the
+  latest snapshot, so a stale one would silently keep the old cap/modules.
+- The lifecycle job only processes `ACTIVE` tenants: suspended workspaces get
+  no reminder mail and no background plan changes until reactivated.
+- The Billing page refreshes the signed-in session after a change so the
+  shell's plan modules and permissions are not stale.
 - Cancel sets `cancel_at_period_end` (never an immediate `CANCELLED` status),
   clears any scheduled change and is refused on the free plan (409). Resume
   clears it. At period end the lifecycle job moves the tenant to Starter.

@@ -60,6 +60,22 @@ public class BillingLifecycleWorkerJob implements WorkerJobPort {
         if (tenants == null || tenants.isEmpty()) {
             return WorkerJobResult.ok(JOB_NAME, "no live tenants");
         }
+        // Only ACTIVE workspaces: suspended tenants get no reminder mail and
+        // no background plan changes (they regain maintenance on reactivation).
+        List<com.workzenhr.platform.tenant.TenantDirectoryEntry> entries =
+                tenantDirectoryPort.findByIds(tenants);
+        java.util.Set<String> activeIds = new java.util.HashSet<>();
+        if (entries != null) {
+            for (com.workzenhr.platform.tenant.TenantDirectoryEntry entry : entries) {
+                if (entry != null && entry.id() != null && "ACTIVE".equalsIgnoreCase(entry.status())) {
+                    activeIds.add(entry.id());
+                }
+            }
+        }
+        tenants = tenants.stream().filter(activeIds::contains).toList();
+        if (tenants.isEmpty()) {
+            return WorkerJobResult.ok(JOB_NAME, "no active tenants");
+        }
         Instant now = Instant.now(clock);
         BillingLifecycleSummary total = BillingLifecycleSummary.empty();
         int failed = 0;

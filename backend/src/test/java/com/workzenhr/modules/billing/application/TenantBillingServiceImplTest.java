@@ -52,6 +52,7 @@ class TenantBillingServiceImplTest {
     private RazorpayService razorpayService;
     private SubscriptionService subscriptionService;
     private PaymentService paymentService;
+    private SubscriptionSnapshotWriter snapshotWriter;
     private TenantAuditPort auditPort;
     private TenantBillingServiceImpl service;
     private Subscription subscription;
@@ -68,6 +69,7 @@ class TenantBillingServiceImplTest {
         razorpayService = mock(RazorpayService.class);
         subscriptionService = mock(SubscriptionService.class);
         paymentService = mock(PaymentService.class);
+        snapshotWriter = mock(SubscriptionSnapshotWriter.class);
         auditPort = mock(TenantAuditPort.class);
 
         when(planConfigService.planConfigOf(any(Plan.class))).thenAnswer(invocation -> {
@@ -96,7 +98,7 @@ class TenantBillingServiceImplTest {
                 subscriptionRepository, planRepository, paymentRepository, planConfigService,
                 new PricingServiceImpl(), seatEnforcementService, employeeDirectoryPort,
                 tenantDirectoryPort, razorpayService, subscriptionService, paymentService,
-                Clock.fixed(NOW, ZoneOffset.UTC), "workzenhr.in");
+                snapshotWriter, Clock.fixed(NOW, ZoneOffset.UTC), "workzenhr.in");
         service.setTenantAuditPort(auditPort);
     }
 
@@ -271,17 +273,22 @@ class TenantBillingServiceImplTest {
     @Test
     void fullyCreditedChangeAppliesImmediatelyAndClearsCancellation() {
         Plan pro = plan("plan-pro", "professional", "Professional", 10_000, 100_000, 100, 100);
-        stubPlans(pro);
+        Plan business = plan("plan-biz", "business", "Business", 20_000, 200_000, 500, 500);
+        stubPlans(pro, business);
         subscription.setCurrentPeriodEnd(NOW.plusSeconds(30 * 86_400));
         subscription.setCancelAtPeriodEnd(true);
 
+        // 10 seats x 10000 = 100000 credit; 5 Business seats x 20000 = 100000 due 0.
         TenantBillingChangeResultDTO result = service.change(TENANT,
-                new TenantBillingChangeRequest("professional", 10, "MONTHLY"),
+                new TenantBillingChangeRequest("business", 5, "MONTHLY"),
                 "owner@acme.test", "OWNER");
 
         assertThat(result.mode()).isEqualTo("APPLIED");
         assertThat(subscription.isCancelAtPeriodEnd()).isFalse();
+        assertThat(subscription.getPlanId()).isEqualTo("plan-biz");
         verify(paymentRepository, never()).save(any());
+        // Terms migration is frozen so seat enforcement/modules see the new plan.
+        verify(snapshotWriter).writeMigrationSnapshot(subscription, business, NOW);
     }
 
     @Test

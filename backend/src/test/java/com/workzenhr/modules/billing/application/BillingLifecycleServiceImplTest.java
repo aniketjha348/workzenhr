@@ -38,6 +38,7 @@ class BillingLifecycleServiceImplTest {
     private PlanRepository planRepository;
     private TenantContactPort tenantContactPort;
     private MailPort mailPort;
+    private SubscriptionSnapshotWriter snapshotWriter;
     private BillingLifecycleServiceImpl service;
     private Subscription subscription;
     private Plan pro;
@@ -49,6 +50,7 @@ class BillingLifecycleServiceImplTest {
         planRepository = mock(PlanRepository.class);
         tenantContactPort = mock(TenantContactPort.class);
         mailPort = mock(MailPort.class);
+        snapshotWriter = mock(SubscriptionSnapshotWriter.class);
 
         pro = plan("plan-pro", "professional", 10_000, 100, 100);
         starter = plan("plan-starter", "starter", 0, 10, 10);
@@ -75,7 +77,8 @@ class BillingLifecycleServiceImplTest {
         when(subscriptionRepository.findByTenantId(TENANT)).thenReturn(Optional.of(subscription));
 
         service = new BillingLifecycleServiceImpl(subscriptionRepository, planRepository,
-                tenantContactPort, mailPort, Clock.fixed(NOW, ZoneOffset.UTC), "workzenhr.in");
+                tenantContactPort, mailPort, snapshotWriter,
+                Clock.fixed(NOW, ZoneOffset.UTC), "workzenhr.in");
     }
 
     private static Plan plan(String id, String key, int monthlyPaise, int maxSeats, int maxEmployees) {
@@ -158,6 +161,8 @@ class BillingLifecycleServiceImplTest {
         assertThat(subscription.getCurrentPeriodEnd())
                 .isAfter(NOW.plus(3000, ChronoUnit.DAYS));
         assertThat(lastMail().category()).isEqualTo(BillingLifecycleServiceImpl.PLAN_EXPIRED);
+        // The free-plan terms become the governing snapshot (old paid modules/caps drop).
+        verify(snapshotWriter).writeMigrationSnapshot(subscription, starter, NOW);
     }
 
     @Test
@@ -188,6 +193,7 @@ class BillingLifecycleServiceImplTest {
         assertThat(subscription.getSeats()).isEqualTo(8);
         assertThat(subscription.getStatus()).isEqualTo("ACTIVE");
         assertThat(subscription.getScheduledPlanId()).isNull();
+        verify(snapshotWriter).writeMigrationSnapshot(subscription, starter, NOW);
     }
 
     @Test

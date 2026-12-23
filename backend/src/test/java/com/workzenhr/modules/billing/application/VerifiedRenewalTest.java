@@ -14,6 +14,7 @@ import com.workzenhr.modules.billing.calculators.SubscriptionPeriodCalculator;
 import com.workzenhr.modules.billing.domain.Payment;
 import com.workzenhr.modules.billing.domain.Plan;
 import com.workzenhr.modules.billing.domain.Subscription;
+import com.workzenhr.modules.billing.domain.SubscriptionSnapshot;
 import com.workzenhr.modules.billing.infrastructure.PaymentRepository;
 import com.workzenhr.modules.billing.infrastructure.PlanRepository;
 import com.workzenhr.modules.billing.infrastructure.SubscriptionRepository;
@@ -39,6 +40,8 @@ class VerifiedRenewalTest {
     private SubscriptionRepository subscriptionRepository;
     private PlanRepository planRepository;
     private PaymentRepository paymentRepository;
+    private SubscriptionSnapshotRepository snapshotRepository;
+    private PlanConfigService planConfigService;
     private RazorpayService razorpayService;
     private SubscriptionServiceImpl service;
 
@@ -47,9 +50,11 @@ class VerifiedRenewalTest {
         subscriptionRepository = mock(SubscriptionRepository.class);
         planRepository = mock(PlanRepository.class);
         paymentRepository = mock(PaymentRepository.class);
+        snapshotRepository = mock(SubscriptionSnapshotRepository.class);
+        planConfigService = mock(PlanConfigService.class);
         razorpayService = mock(RazorpayService.class);
         service = new SubscriptionServiceImpl(subscriptionRepository, planRepository,
-                mock(SubscriptionSnapshotRepository.class), mock(PlanConfigService.class),
+                snapshotRepository, planConfigService,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         service.setPaymentRepository(paymentRepository);
         service.setRazorpayService(razorpayService);
@@ -253,6 +258,10 @@ class VerifiedRenewalTest {
         when(paymentRepository.findFirstByProviderLinkId("plink_1")).thenReturn(Optional.of(invoice));
         when(paymentRepository.claimVerifiedPayment("pay-row-1", "pay-1", NOW)).thenReturn(1);
         when(subscriptionRepository.findById("sub-1")).thenReturn(Optional.of(sub));
+        when(planRepository.findById("plan-2")).thenReturn(Optional.of(plan("plan-2", 20_000, 200_000)));
+        when(planConfigService.snapshotFromPlan(any(Plan.class))).thenReturn(
+                new SubscriptionSnapshotValuesDTO(2, "FIXED_PER_SEAT", 20_000, 200_000,
+                        0, 500, "TWELVE_MONTHS", "[]", "[\"attendance\"]"));
 
         assertThat(service.settleVerifiedRenewal("plink_1", "pay-1", 298_000)).isTrue();
 
@@ -265,6 +274,8 @@ class VerifiedRenewalTest {
                 .isEqualTo(SubscriptionPeriodCalculator.addMonthsClamped(NOW, 12));
         assertThat(sub.getAssignmentSource()).isNull();
         verify(subscriptionRepository).save(sub);
+        // The new plan's terms become the governing snapshot.
+        verify(snapshotRepository).save(any(SubscriptionSnapshot.class));
     }
 
     @Test
