@@ -123,7 +123,7 @@ function PricingView({ plans: sourcePlans }: { plans: MarketingPlan[] }) {
             <Reveal key={plan.key} delay={i * 0.06} className="h-full">
               <article
                 className={cn(
-                  "relative flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm",
+                  "relative flex h-full flex-col rounded-lg border bg-card p-6 shadow-sm",
                   plan.isPopular &&
                     "border-primary shadow-md shadow-primary/10 lg:-translate-y-2 dark:shadow-primary/20"
                 )}

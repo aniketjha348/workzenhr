@@ -95,7 +95,7 @@ export function HeroPreview() {
       <div
         role="img"
         aria-label="Preview of the WorkZen HR workspace: a dashboard with headcount, attendance, a growth chart and pending leave requests"
-        className="relative overflow-hidden rounded-2xl border border-border bg-card/90 shadow-2xl backdrop-blur-xl"
+        className="relative overflow-hidden rounded-xl border border-border bg-card/90 shadow-2xl backdrop-blur-xl"
       >
         {/* Browser chrome */}
         <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-2.5">

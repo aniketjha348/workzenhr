@@ -26,7 +26,7 @@ export function CompareStrip() {
             <a
               key={c.slug}
               href={`/compare/${c.slug}`}
-              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+              className="group flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
             >
               <div>
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
@@ -52,7 +52,7 @@ export function CompareStrip() {
           ))}
           <a
             href="/compare"
-            className="group flex flex-col justify-between rounded-xl border border-primary/30 bg-primary/5 p-4 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+            className="group flex flex-col justify-between rounded-lg border border-primary/30 bg-primary/5 p-4 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg"
           >
             <div>
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary-strong">

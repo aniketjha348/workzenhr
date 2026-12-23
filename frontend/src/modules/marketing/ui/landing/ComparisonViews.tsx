@@ -54,7 +54,7 @@ export function CompareHubView() {
             <a
               key={c.slug}
               href={`/compare/${c.slug}`}
-              className="group flex flex-col rounded-xl border border-border bg-card p-6 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+              className="group flex flex-col rounded-lg border border-border bg-card p-6 shadow-xs transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-primary-strong">
@@ -84,7 +84,7 @@ export function CompareHubView() {
           intro="A factual overview of how WorkZen HR positions itself against common alternatives in India."
         >
           <p className="mb-2 text-xs text-muted-foreground sm:hidden">Scroll the table sideways to see all columns →</p>
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+          <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
             <table aria-labelledby="snapshot-heading" className="w-full min-w-[680px] border-collapse text-left text-sm">
               <caption className="sr-only">Quick comparison of WorkZen HR against Keka, greytHR, HROne, Rippling and Frappe HR</caption>
               <thead>
@@ -174,14 +174,14 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
         </div>
 
         <div className="grid gap-4 pb-8 md:grid-cols-2">
-          <div className="rounded-xl border border-primary/30 bg-primary/5 p-5">
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-5">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary-strong">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Best fit for WorkZen HR
             </p>
             <p className="mt-2 text-sm leading-relaxed text-foreground">{page.bestForWorkzen}</p>
           </div>
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-lg border border-border bg-card p-5">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               Best fit for {page.competitor}
@@ -198,7 +198,7 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
           }
         >
           <p className="mb-2 text-xs text-muted-foreground sm:hidden">Scroll the table sideways to see all columns →</p>
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+          <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
             <table aria-labelledby="comparison-table-heading" className="w-full min-w-[600px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
@@ -226,7 +226,7 @@ export function ComparisonDetailView({ page }: { page: ComparisonPage }) {
         >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {page.whySwitch.map((item) => (
-              <div key={item.title} className="rounded-xl border border-border bg-card p-5 shadow-xs">
+              <div key={item.title} className="rounded-lg border border-border bg-card p-5 shadow-xs">
                 <h3 className="text-base font-semibold text-foreground">{item.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
               </div>

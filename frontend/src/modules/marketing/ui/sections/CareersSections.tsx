@@ -296,7 +296,7 @@ export function CareersOpenRoles({
       {state.kind === "searching" && (
         <div className="space-y-4" aria-label="Loading open roles">
           {[0, 1].map((i) => (
-            <div key={i} className="rounded-xl border bg-card p-6 shadow-sm">
+            <div key={i} className="rounded-lg border bg-card p-6 shadow-sm">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="mt-3 h-4 w-1/2" />
               <Skeleton className="mt-5 h-4 w-full" />
@@ -383,7 +383,7 @@ export function CareersOpenRoles({
               <div
                 id="careers-filters"
                 className={cn(
-                  "rounded-xl border bg-card p-4",
+                  "rounded-lg border bg-card p-4",
                   filtersOpen ? "block" : "hidden md:block",
                 )}
               >
@@ -514,7 +514,7 @@ export function CareersOpenRoles({
 
 function JobCard({ job, onApply }: { job: CareersJob; onApply: () => void }) {
   return (
-    <article className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+    <article className="rounded-lg border bg-card p-5 shadow-sm sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h3 className="text-base font-semibold tracking-tight sm:text-lg">{job.title}</h3>
