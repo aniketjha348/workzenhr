@@ -24,8 +24,6 @@ class PlatformSettingsAdapterTest {
                                                 PlatformSettingsDto.MaintenanceSettingsDto maintenance) {
         return new PlatformSettingsDto(
                 "WorkZenHR", "support@example.com", "example.com",
-                new PlatformSettingsDto.EmailSettingsDto("smtp", "noreply@example.com", "smtp.example.com", 587),
-                new PlatformSettingsDto.NotificationSettingsDto(true, true, false),
                 features,
                 maintenance,
                 new PlatformSettingsDto.DemoRetentionSettingsDto(true, 7, "nightly"));

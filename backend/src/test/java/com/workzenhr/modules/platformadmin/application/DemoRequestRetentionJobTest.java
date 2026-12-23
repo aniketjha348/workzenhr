@@ -36,7 +36,7 @@ class DemoRequestRetentionJobTest {
     private void policy(boolean enabled, Integer days, String mode) {
         PlatformSettingsDto settings = new PlatformSettingsDto(
                 "WorkZen HR", "support@workzenhr.example", "workzenhr.example",
-                null, null, Map.of(), null,
+                Map.of(), null,
                 new PlatformSettingsDto.DemoRetentionSettingsDto(enabled, days, mode));
         when(settingsService.getPlatformSettings())
                 .thenReturn(new PlatformSettingsResponseDto(settings));

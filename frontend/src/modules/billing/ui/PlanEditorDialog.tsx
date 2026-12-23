@@ -24,10 +24,12 @@ const KEY_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 
 export function PlanEditorDialog({
   plan,
+  canEdit,
   onClose,
   onSaved,
 }: {
   plan: PlanDTO | "new" | null;
+  canEdit: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -120,24 +122,30 @@ export function PlanEditorDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {!canEdit && (
+          <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            Plan editing requires a Super Admin platform session. Fields are read-only.
+          </p>
+        )}
+
         <div className="space-y-6">
           <section className="space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">1 · Basic information</h3>
             {isNew && (
               <Field label="Plan key" id="plan-key" hint="Lowercase letters, numbers and hyphens.">
-                <Input id="plan-key" value={key} onChange={(e) => setKey(e.target.value.trim().toLowerCase())} placeholder="professional" className="font-mono" />
+                <Input id="plan-key" value={key} onChange={(e) => setKey(e.target.value.trim().toLowerCase())} placeholder="professional" className="font-mono" disabled={!canEdit} />
               </Field>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Name" id="plan-name">
-                <Input id="plan-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Professional" />
+                <Input id="plan-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Professional" disabled={!canEdit} />
               </Field>
               <Field label="Sort order" id="plan-sort">
-                <Input id="plan-sort" type="number" min={0} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
+                <Input id="plan-sort" type="number" min={0} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} disabled={!canEdit} />
               </Field>
             </div>
             <Field label="Description" id="plan-description">
-              <Input id="plan-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="For growing companies" maxLength={200} />
+              <Input id="plan-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="For growing companies" maxLength={200} disabled={!canEdit} />
             </Field>
           </section>
 
@@ -145,7 +153,7 @@ export function PlanEditorDialog({
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">2 · Pricing configuration</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Pricing model" id="plan-model">
-                <Select value={pricingModel} onValueChange={setPricingModel}>
+                <Select value={pricingModel} onValueChange={setPricingModel} disabled={!canEdit}>
                   <SelectTrigger id="plan-model"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="FIXED_PER_SEAT">Fixed per seat</SelectItem>
@@ -154,7 +162,7 @@ export function PlanEditorDialog({
                 </Select>
               </Field>
               <Field label="Annual billing policy" id="plan-annual-policy">
-                <Select value={annualPolicy} onValueChange={setAnnualPolicy}>
+                <Select value={annualPolicy} onValueChange={setAnnualPolicy} disabled={!canEdit}>
                   <SelectTrigger id="plan-annual-policy"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="TWELVE_MONTHS">12 × monthly</SelectItem>
@@ -164,15 +172,15 @@ export function PlanEditorDialog({
                 </Select>
               </Field>
               <Field label="₹ per employee / month" id="plan-monthly">
-                <Input id="plan-monthly" type="number" min={0} step={1} value={priceMonthly} onChange={(e) => setPriceMonthly(e.target.value)} />
+                <Input id="plan-monthly" type="number" min={0} step={1} value={priceMonthly} onChange={(e) => setPriceMonthly(e.target.value)} disabled={!canEdit} />
               </Field>
               <Field label="₹ per employee / year" id="plan-yearly" hint="Used by the CUSTOM annual policy.">
-                <Input id="plan-yearly" type="number" min={0} step={1} value={priceYearly} onChange={(e) => setPriceYearly(e.target.value)} />
+                <Input id="plan-yearly" type="number" min={0} step={1} value={priceYearly} onChange={(e) => setPriceYearly(e.target.value)} disabled={!canEdit} />
               </Field>
             </div>
             {pricingModel === "GRADUATED_TIERS" && (
               <Field label="Pricing tiers (JSON)" id="plan-tiers" hint='e.g. [{"fromSeats":1,"toSeats":50,"perSeatMonthlyPaise":14900},{"fromSeats":51,"toSeats":null,"perSeatMonthlyPaise":12900}]'>
-                <Textarea id="plan-tiers" value={tiersText} onChange={(e) => setTiersText(e.target.value)} rows={5} className="font-mono text-xs" />
+                <Textarea id="plan-tiers" value={tiersText} onChange={(e) => setTiersText(e.target.value)} rows={5} className="font-mono text-xs" disabled={!canEdit} />
               </Field>
             )}
             {tiersError && <p className="text-xs text-destructive">{tiersError}</p>}
@@ -183,10 +191,10 @@ export function PlanEditorDialog({
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">3 · Employee limits</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Included seats" id="plan-included" hint="Free seats before per-seat billing starts.">
-                <Input id="plan-included" type="number" min={0} value={includedSeats} onChange={(e) => setIncludedSeats(e.target.value)} />
+                <Input id="plan-included" type="number" min={0} value={includedSeats} onChange={(e) => setIncludedSeats(e.target.value)} disabled={!canEdit} />
               </Field>
               <Field label="Maximum seats" id="plan-max">
-                <Input id="plan-max" type="number" min={1} value={maxSeats} onChange={(e) => setMaxSeats(e.target.value)} />
+                <Input id="plan-max" type="number" min={1} value={maxSeats} onChange={(e) => setMaxSeats(e.target.value)} disabled={!canEdit} />
               </Field>
             </div>
             {!seatsValid && <p className="text-xs text-destructive">Maximum seats must be at least 1 and not below included seats.</p>}
@@ -199,28 +207,28 @@ export function PlanEditorDialog({
                 Modules are not configured for this plan yet. Changing the selection will set them (core modules are always included).
               </p>
             )}
-            <PlanModulePicker selected={modules ?? [...ALWAYS_ON_MODULES]} onChange={setModules} />
+            <PlanModulePicker selected={modules ?? [...ALWAYS_ON_MODULES]} onChange={setModules} disabled={!canEdit} />
           </section>
 
           <section className="space-y-3 border-t pt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">5 · Marketing description</h3>
             <Field label="Features (one per line)" id="plan-features" hint="Shown on the public pricing page; not a permission source.">
-              <Textarea id="plan-features" value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} rows={5} placeholder={"Employee management\nAttendance & leave\nPayroll & payslips"} />
+              <Textarea id="plan-features" value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} rows={5} placeholder={"Employee management\nAttendance & leave\nPayroll & payslips"} disabled={!canEdit} />
             </Field>
           </section>
 
           <section className="space-y-3 border-t pt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">6 · Plan status</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <ToggleRow label="Active" hint="Offered for new subscriptions." checked={isActive} onChange={setIsActive} disabled={isNew} id="plan-active" />
-              <ToggleRow label="Most popular" hint="Highlighted during signup." checked={isPopular} onChange={setIsPopular} id="plan-popular" />
+              <ToggleRow label="Active" hint="Offered for new subscriptions." checked={isActive} onChange={setIsActive} disabled={!canEdit || isNew} id="plan-active" />
+              <ToggleRow label="Most popular" hint="Highlighted during signup." checked={isPopular} onChange={setIsPopular} disabled={!canEdit} id="plan-popular" />
             </div>
           </section>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saveMutation.isPending}>Cancel</Button>
-          <MutButton loading={saveMutation.isPending} disabled={!valid} onClick={() => saveMutation.mutate()}>
+          <MutButton loading={saveMutation.isPending} disabled={!valid || !canEdit} onClick={() => saveMutation.mutate()}>
             {isNew ? "Create plan" : "Save changes"}
           </MutButton>
         </DialogFooter>

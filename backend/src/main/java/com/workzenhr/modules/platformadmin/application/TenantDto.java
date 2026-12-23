@@ -20,6 +20,8 @@ public record TenantDto(
         String logoText,
         String brandColor,
         String customDomain,
+        boolean domainVerified,
+        String about,
         Instant createdAt,
         Instant suspendedAt,
         Instant deletedAt,

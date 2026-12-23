@@ -6,29 +6,19 @@ import java.util.Map;
  * Port of {@code PlatformSettings} ({@code platform-settings.server.ts}) as
  * sanitized for the console by {@code platform-settings.service.server.ts}:
  * only the known client-safe keys are ever returned.
+ *
+ * <p>Mail delivery is configured only through deployment environment
+ * variables and surfaced read-only by {@code /api/v1/platform/mail/status};
+ * notification-style toggles have no backend consumers, so neither is part
+ * of this payload.
  */
 public record PlatformSettingsDto(
         String platformName,
         String supportEmail,
         String baseDomain,
-        EmailSettingsDto email,
-        NotificationSettingsDto notifications,
         Map<String, Boolean> features,
         MaintenanceSettingsDto maintenance,
         DemoRetentionSettingsDto demoRetention) {
-
-    public record EmailSettingsDto(
-            String driver,
-            String from,
-            String host,
-            Integer port) {
-    }
-
-    public record NotificationSettingsDto(
-            Boolean leaveEmails,
-            Boolean payrollEmails,
-            Boolean weeklyDigest) {
-    }
 
     public record MaintenanceSettingsDto(
             Boolean enabled,

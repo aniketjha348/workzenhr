@@ -1,7 +1,8 @@
 "use client";
 
-// Platform settings — branding, email delivery, notifications, tenant module
-// feature flags and maintenance mode. Each tab saves its own slice.
+// Platform settings — branding, deployment-managed mail delivery diagnostics,
+// tenant module feature flags, data retention and maintenance mode. Each
+// editable tab saves its own slice.
 import { useCallback, useState } from "react";
 import { Settings } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,13 +14,10 @@ import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MfaCard } from "@/modules/auth/ui/MfaCard";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { PlatformSettingsShape } from "./PlatformSettingsGeneralSections";
-import {
-  BrandingSettingsSection,
-  EmailSettingsSection,
-  NotificationsSettingsSection,
-} from "./PlatformSettingsGeneralSections";
+import { BrandingSettingsSection } from "./PlatformSettingsGeneralSections";
+import { MailDeliveryCard } from "./MailDeliveryCard";
 import {
   MaintenanceSettingsSection,
   ModulesSettingsSection,
@@ -105,7 +103,6 @@ export default function PlatformSettingsPage() {
         <TabsList aria-label="Platform settings sections">
           <TabsTrigger value="branding">Branding & general</TabsTrigger>
           <TabsTrigger value="email">Email</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="modules">Modules</TabsTrigger>
           <TabsTrigger value="retention">Data retention</TabsTrigger>
           <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
@@ -115,10 +112,9 @@ export default function PlatformSettingsPage() {
         <BrandingSettingsSection {...sectionProps} />
 
         {/* ---------- Email ---------- */}
-        <EmailSettingsSection {...sectionProps} />
-
-        {/* ---------- Notifications ---------- */}
-        <NotificationsSettingsSection {...sectionProps} />
+        <TabsContent value="email" className="mt-4">
+          <MailDeliveryCard />
+        </TabsContent>
 
         {/* ---------- Modules ---------- */}
         <ModulesSettingsSection {...sectionProps} />

@@ -1,6 +1,7 @@
 package com.workzenhr.modules.platformadmin.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,6 +14,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.auth.infrastructure.SessionRepository;
 import com.workzenhr.modules.auth.infrastructure.TenantRoleRepository;
@@ -27,6 +31,12 @@ import com.workzenhr.modules.platformadmin.infrastructure.TenantRepository;
 import com.workzenhr.modules.auth.application.PasswordHasher;
 import com.workzenhr.platform.tenant.EmployeeDirectoryPort;
 import com.workzenhr.platform.tenant.TenantEntitlementPort;
+import com.workzenhr.platform.worker.application.DailyOpsSummary;
+import com.workzenhr.platform.worker.application.JobQueuePort;
+import com.workzenhr.platform.worker.application.WorkerJobResult;
+import com.workzenhr.platform.worker.infrastructure.JobQueueExecution;
+import com.workzenhr.platform.worker.infrastructure.LastWorkerRun;
+import com.workzenhr.platform.worker.infrastructure.WorkerScheduler;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -543,5 +553,130 @@ class PlatformCompletionInsightsTest {
         assertTrue(detail.payments().isEmpty());
         assertTrue(detail.auditLogs().isEmpty());
         verify(auditRepo).findAllByEntityTypeAndEntityIdOrderByCreatedAtDesc("TENANT", "t1");
+    }
+
+    // ---------- Monitoring: queue + worker telemetry ----------
+
+    private static MonitoringServiceImpl bareMonitoringService() {
+        TenantRepository tenantRepo = mock(TenantRepository.class);
+        TenantUserRepository userRepo = mock(TenantUserRepository.class);
+        DemoRequestRepository demoRepo = mock(DemoRequestRepository.class);
+        SessionRepository sessionRepo = mock(SessionRepository.class);
+        when(tenantRepo.countByStatusNot("DELETED")).thenReturn(0L);
+        when(tenantRepo.findAllByStatusNotOrderByCreatedAtAsc("DELETED")).thenReturn(List.of());
+        when(sessionRepo.countByRevokedAtIsNullAndExpiresAtAfter(any(LocalDateTime.class))).thenReturn(0L);
+        when(demoRepo.findTop50ByOrderByCreatedAtDesc()).thenReturn(List.of());
+        return new MonitoringServiceImpl(tenantRepo, userRepo, demoRepo, sessionRepo);
+    }
+
+    @Test
+    void monitoringReportsQueueDeadLettersAndLastWorkerRuns() throws Exception {
+        JobQueueExecution execution = mock(JobQueueExecution.class);
+        JobQueuePort queue = mock(JobQueuePort.class);
+        when(execution.queue()).thenReturn(queue);
+        when(queue.depths()).thenReturn(Map.of("pending", 4L, "processing", 1L, "dead", 2L));
+        Instant deadEnqueued = Instant.parse("2026-12-20T01:00:00Z");
+        when(queue.deadLetters(5)).thenReturn(List.of(new JobQueuePort.JobEnvelope(
+                "dead-1", "leave-accrual", "scheduled", deadEnqueued, 3, "t1")));
+
+        JobQueuePort.JobEnvelope job = new JobQueuePort.JobEnvelope(
+                "job-1", "leave-accrual", "manual", Instant.parse("2026-12-21T01:00:00Z"), 0, "t1");
+        WorkerJobResult jobResult = WorkerJobResult.fail(
+                "leave-accrual", "boom", Instant.parse("2026-12-21T01:01:00Z"));
+        Instant queuedFinished = Instant.parse("2026-12-21T01:02:00Z");
+        when(execution.getLastRun()).thenReturn(Optional.of(
+                new JobQueueExecution.LastQueuedRun(job, jobResult, queuedFinished)));
+
+        WorkerScheduler scheduler = mock(WorkerScheduler.class);
+        Instant workerStarted = Instant.parse("2026-12-21T01:59:59Z");
+        WorkerJobResult daily = WorkerJobResult.ok(
+                "daily-ops", "1 handler(s)", Instant.parse("2026-12-21T02:00:00Z"));
+        DailyOpsSummary summary = new DailyOpsSummary(List.of(daily), workerStarted, daily.finishedAt());
+        when(scheduler.getLastRun()).thenReturn(Optional.of(
+                new LastWorkerRun(summary, daily, workerStarted, "scheduled")));
+
+        MonitoringServiceImpl service = bareMonitoringService();
+        service.setJobQueueExecution(execution);
+        service.setWorkerScheduler(scheduler);
+
+        MonitoringDto monitoring = service.getMonitoring();
+
+        MonitoringDto.QueueDto queueDto = monitoring.queue();
+        assertTrue(queueDto.available());
+        assertEquals(4L, queueDto.pending());
+        assertEquals(1L, queueDto.processing());
+        assertEquals(2L, queueDto.dead());
+        assertEquals(1, queueDto.deadLetters().size());
+        MonitoringDto.DeadLetterDto dead = queueDto.deadLetters().get(0);
+        assertEquals("dead-1", dead.id());
+        assertEquals("leave-accrual", dead.jobName());
+        assertEquals("scheduled", dead.trigger());
+        assertEquals("t1", dead.tenantId());
+        assertEquals(3, dead.attempts());
+        assertEquals(deadEnqueued, dead.enqueuedAt());
+
+        MonitoringDto.WorkerRunDto worker = monitoring.lastWorkerRun();
+        assertNotNull(worker);
+        assertEquals("daily-ops", worker.jobName());
+        assertTrue(worker.success());
+        assertEquals("1 handler(s)", worker.message());
+        assertEquals(daily.finishedAt(), worker.finishedAt());
+        assertEquals(workerStarted, worker.startedAt());
+        assertEquals("scheduled", worker.trigger());
+
+        MonitoringDto.QueuedRunDto queued = monitoring.lastQueuedRun();
+        assertNotNull(queued);
+        assertEquals("leave-accrual", queued.jobName());
+        assertEquals("manual", queued.trigger());
+        assertEquals("t1", queued.tenantId());
+        assertFalse(queued.success());
+        assertEquals("boom", queued.message());
+        assertEquals(queuedFinished, queued.finishedAt());
+
+        ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
+        JsonNode json = mapper.readTree(mapper.writeValueAsString(monitoring));
+        assertTrue(json.has("queue"));
+        assertEquals(4, json.get("queue").get("pending").asInt());
+        assertEquals(1, json.get("queue").get("processing").asInt());
+        assertEquals(2, json.get("queue").get("dead").asInt());
+        assertEquals("dead-1", json.get("queue").get("deadLetters").get(0).get("id").asText());
+        assertEquals("leave-accrual",
+                json.get("queue").get("deadLetters").get(0).get("jobName").asText());
+        assertEquals("daily-ops", json.get("lastWorkerRun").get("jobName").asText());
+        assertEquals("leave-accrual", json.get("lastQueuedRun").get("jobName").asText());
+    }
+
+    @Test
+    void monitoringQueueTelemetryIsUnavailableWithoutBeansOrOnFailure() {
+        MonitoringServiceImpl bare = bareMonitoringService();
+        MonitoringDto noBeans = bare.getMonitoring();
+
+        assertFalse(noBeans.queue().available());
+        assertEquals(0L, noBeans.queue().pending());
+        assertEquals(0L, noBeans.queue().processing());
+        assertEquals(0L, noBeans.queue().dead());
+        assertTrue(noBeans.queue().deadLetters().isEmpty());
+        assertNull(noBeans.lastWorkerRun());
+        assertNull(noBeans.lastQueuedRun());
+
+        JobQueueExecution execution = mock(JobQueueExecution.class);
+        JobQueuePort queue = mock(JobQueuePort.class);
+        when(execution.queue()).thenReturn(queue);
+        when(queue.depths()).thenThrow(new IllegalStateException("redis down"));
+        when(execution.getLastRun()).thenThrow(new IllegalStateException("queue state failed"));
+        WorkerScheduler scheduler = mock(WorkerScheduler.class);
+        when(scheduler.getLastRun()).thenThrow(new IllegalStateException("scheduler failed"));
+        bare.setJobQueueExecution(execution);
+        bare.setWorkerScheduler(scheduler);
+
+        MonitoringDto failed = bare.getMonitoring();
+
+        assertFalse(failed.queue().available());
+        assertEquals(0L, failed.queue().pending());
+        assertEquals(0L, failed.queue().processing());
+        assertEquals(0L, failed.queue().dead());
+        assertTrue(failed.queue().deadLetters().isEmpty());
+        assertNull(failed.lastWorkerRun());
+        assertNull(failed.lastQueuedRun());
     }
 }

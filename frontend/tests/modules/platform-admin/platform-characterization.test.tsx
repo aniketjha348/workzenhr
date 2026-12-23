@@ -88,8 +88,6 @@ const settingsShape = (over: Partial<PlatformSettingsShape> = {}): PlatformSetti
   platformName: "WorkZen HR",
   supportEmail: "support@workzenhr.example",
   baseDomain: "workzenhr.example",
-  email: { driver: "console", from: "no-reply@workzenhr.example" },
-  notifications: { leaveEmails: true, payrollEmails: true, weeklyDigest: false },
   features: {
     attendance: true,
     leave: true,
@@ -437,6 +435,8 @@ describe("P6 — tenantAddress helper + rendered address from settings base doma
     logoText: null,
     brandColor: "#111111",
     customDomain: null,
+    about: null,
+    domainVerified: false,
     createdAt: "2026-01-01T00:00:00Z",
     suspendedAt: null,
     deletedAt: null,

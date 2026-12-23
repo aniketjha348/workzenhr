@@ -1,8 +1,10 @@
 # platform-admin module (Java port)
 
 Java package: `com.workzenhr.platformadmin` (no hyphen). Layers: `api/`,
-`application/` (service interfaces + DTO records, **no implementations in this wave**),
-`domain/` (JPA entities), `infrastructure/` (Spring Data repositories).
+`application/` (services, implementations, DTO records), `domain/` (JPA entities),
+`infrastructure/` (Spring Data repositories). The sections below preserve the original
+TS→Java porting map; see "Phase 1 operator console (as implemented)" at the end for
+what the running console currently exposes and its known gaps.
 Stack: Java 25, Spring Boot 3.5.16, `jakarta.*`, Spring Data JPA, no Lombok.
 Envelope: every controller returns `com.workzenhr.common.ApiResponse<T>` (`ok`/`fail`);
 business-rule failures in the future impls use `com.workzenhr.common.BusinessException`.
@@ -188,3 +190,130 @@ demo inbox top-5/50 and retention candidates).
   write; do not expose it publicly until infra rate-limiting + honeypot (already in controller) are live.
 - **`updatedAt` maintenance:** entities carry the fields but no `@EntityListeners`/auditing is wired
   in this wave (audit infra import rules); impl phase must maintain them (TS `@updatedAt` semantics).
+
+## Phase 1 operator console (as implemented)
+
+### Endpoints and role gates
+
+Platform roles are ordered `SUPPORT` < `OPERATIONS` < `SUPER_ADMIN`. Backend gates
+are enforced by `PlatformActorResolver` (platformadmin) and `CurrentUserProvider`
+(billing); the console mirrors them with `hasPlatformRank` so lower roles never see
+buttons that would return 403.
+
+| Surface | Read | Write / actions |
+|---|---|---|
+| Tenants (`/api/v1/platform/tenants`) | list, detail, feature-overrides: `SUPPORT+` | create, update profile/domain, activate, suspend, verify-domain, reset-admin, feature-overrides PATCH: `OPERATIONS+` (resetting an `OWNER` user additionally requires `SUPER_ADMIN` in the service); delete, restore: `SUPER_ADMIN` |
+| Access bundles, role templates, global holidays (`/access-bundles`, `/role-templates`, `/global-holidays`) | `SUPPORT+` | POST/PUT/DELETE/duplicate: `OPERATIONS+`; system role templates cannot be deleted (409) but remain editable |
+| Mail diagnostics (`/api/v1/platform/mail`) | `GET /status`: `SUPPORT+` | `POST /test-email`: `OPERATIONS+` |
+| Monitoring (`GET /api/v1/platform/monitoring`) | `SUPPORT+` | — |
+| Platform settings (`/api/v1/platform/settings`) | `SUPPORT+` | `PATCH`: `SUPER_ADMIN` |
+| Demo requests (`PATCH /api/v1/platform/demo-requests/{id}`) | — | `OPERATIONS+` |
+| Platform users (`/api/v1/platform/users/**`) | `SUPER_ADMIN` | `SUPER_ADMIN` |
+| Plans (`/api/v1/platform/plans`) | `SUPPORT+` | create/patch: `SUPER_ADMIN` |
+| Subscriptions (`/api/v1/platform/subscriptions`) | list, snapshots: `SUPPORT+` | patch, renew, renew/order, renew/confirm, reprice: `OPERATIONS+` |
+| Payments (`/api/v1/platform/payments`) | list, detail: `SUPPORT+` | retry: `OPERATIONS+` |
+
+### Console capabilities
+
+- **Tenant detail:** lifecycle actions (activate/suspend/restore/delete with confirmation),
+  workspace profile edit (`PATCH /tenants/{id}` for name, owner name/email, industry,
+  company size, about; blank strings clear nullable fields), custom domain edit plus
+  DNS TXT verification (`POST /tenants/{id}/verify-domain`; changing the domain clears
+  `domainVerified`, and the verification TXT record must contain the tenant id),
+  one-time admin password reset (`POST /tenants/{id}/reset-admin` returns
+  `tempPassword`), and the per-tenant feature-overrides editor. `TenantDto` exposes
+  `about` and `domainVerified` so the detail page reflects saved state.
+- **Catalog edit dialogs:** access bundles, role templates and global holidays can be
+  edited via `PUT` with the same validation as create. Bundle edits preserve
+  `isActive`, holiday edits preserve `holidayKey`, and edit buttons are hidden below
+  `OPERATIONS+`.
+- **Settings:** tabs are Branding & general, Email, Modules, Data retention and
+  Maintenance. The settings payload contains only live fields:
+  `platformName`, `supportEmail`, `baseDomain`, `features`, `maintenance`,
+  `demoRetention`. Legacy stored `email`/`notifications` rows are ignored on read;
+  a patch carrying only retired/unknown keys is rejected with 400
+  (`At least one settings slice must be provided.`). Notification toggles
+  (`leaveEmails`, `payrollEmails`, `weeklyDigest`) were removed because they had no
+  backend consumers; there are no saved-but-inert settings controls.
+- **Mail delivery:** the Email tab embeds a read-only status card plus an
+  `OPERATIONS+` test-send form. `GET /api/v1/platform/mail/status` returns the
+  effective adapter (`SMTP` or `LOG_ONLY`), enabled flag, from address, SMTP host/port
+  and the last 20 in-memory attempts (no passwords or message bodies).
+  `POST /api/v1/platform/mail/test-email` accepts `{to}` (validated email, max 120),
+  rejects blank recipients with 400 before sending or auditing, and returns the
+  `MailPort` result verbatim: `SENT`, `NOT_CONFIGURED`, `FAILED` or `INVALID`. The UI
+  shows success only for `SENT`; test sends are audited as
+  `platform.mail_test_email` on entity type `PLATFORM_MAIL` with the recipient masked
+  (`u***@domain`).
+- **Monitoring:** the Background jobs card surfaces queue depth (pending / processing /
+  dead), up to 5 dead letters (job, trigger, tenant, attempts, enqueued time), the last
+  worker run (job, success/failed, trigger, message, finished time) and the last queued
+  run (job, trigger, tenant, success/failed, message, finished time). When worker beans
+  are absent or reads fail, the API returns `queue.available=false` with zero counts
+  and `null` runs rather than failing `/monitoring`; the UI shows "Queue telemetry
+  unavailable.", "No worker run recorded yet." and "No queued job has run yet."
+- **Demo-request triage** remains read-only for `SUPPORT` and editable only for
+  `OPERATIONS+`.
+
+### Mail deployment configuration
+
+Outbound mail is configured exclusively through deployment environment variables:
+`workzenhr.mail.enabled`, `workzenhr.mail.from`, `workzenhr.mail.from-name`,
+`workzenhr.mail.smtp.host`, `workzenhr.mail.smtp.port`, `workzenhr.mail.smtp.username`,
+`workzenhr.mail.smtp.password`, `workzenhr.mail.smtp.auth`,
+`workzenhr.mail.smtp.start-tls` (with `spring.mail.host` / `spring.mail.port` /
+`spring.mail.username` as fallbacks for non-`workzenhr.mail.smtp.*` setups). Secrets
+(SMTP password, provider keys) belong only in environment variables / Secrets Manager
+and are never committed or editable from platform settings. The effective adapter is
+`SMTP` only when mail is enabled, a sender exists, and a `From` address resolves;
+otherwise `LOG_ONLY` is selected and every send honestly returns `NOT_CONFIGURED`.
+The in-memory `MailDiagnosticsRecorder` ring buffer keeps the latest 20 attempts plus
+effective config for the status endpoint.
+
+### Billing and settlement semantics
+
+- Signup remains free-plan only. Paid purchase/checkout belongs to the tenant-facing
+  Billing page (Phase 2); the operator console never presents a manual plan change as
+  a paid invoice.
+- Operator plan changes through `ManageSubscriptionDialog` are **manual/comped**
+  assignments: they update the subscription record directly and show a prominent
+  "Manual/comped assignment — not a paid invoice" notice. Existing paid tenants are
+  grandfathered as-is, and there are no auto-charge mandates; renewals are
+  customer-initiated with reminders.
+- Renewal orders: `POST /api/v1/platform/subscriptions/{id}/renew/order` prices the
+  renewal server-side from the plan row, creates a gateway order and records a
+  `PENDING` invoice. Nothing is marked paid at order creation.
+  `POST .../renew/confirm` (and the Razorpay webhook) verifies the gateway
+  signature/payment and settles the `PENDING` invoice at most once (status-guarded
+  update + unique gateway payment id), extending the subscription period only after
+  confirmation. The direct `POST .../renew` path fails closed when no verified renewal
+  invoice exists, and failed gateway payments mark the `PENDING` invoice `FAILED`.
+  The console's tenant-detail payment row retries by creating a fresh renewal order
+  rather than fabricating a `PAID` payment.
+- `SubscriptionsPage` hides Manage/Renew/Reprice for roles below `OPERATIONS` and
+  disables confirmation buttons accordingly; `PlansPage` edits are gated to
+  `SUPER_ADMIN`.
+
+### Monitoring telemetry shape
+
+`MonitoringDto` extends the health/tenant-usage/error/demo-request payload with
+optional worker telemetry populated from `JobQueueExecution` / `JobQueuePort` and
+`WorkerScheduler` via optional setters (keeping the 4-argument service constructor):
+
+- `queue`: `{available, pending, processing, dead, deadLetters[]}` — depths read from
+  the queue map keys `pending`/`processing`/`dead` (missing keys are 0), dead letters
+  capped at 5.
+- `lastWorkerRun`: `{jobName, success, message, finishedAt, startedAt, trigger}` from
+  `WorkerScheduler.getLastRun()`.
+- `lastQueuedRun`: `{jobName, trigger, tenantId, success, message, finishedAt}` from
+  `JobQueueExecution.getLastRun()`.
+
+### Known gaps
+
+- **No platform-admin session list or revoke API.** Monitoring exposes only the count
+  of active sessions. Sessions are revoked indirectly through tenant
+  suspend/delete/reset-admin and platform-user disable/reset-password flows; there is
+  no console endpoint or UI to list individual sessions or revoke a specific one.
+- Tenant-facing Billing purchase/checkout UI is Phase 2; Razorpay production keys and
+  webhook registration are pending, and SES production access is still in sandbox
+  (only verified recipients receive mail).
