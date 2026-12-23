@@ -13,7 +13,7 @@ import {
   LayoutDashboard, Users, Network, Clock, CalendarDays, Wallet, UserPlus, Target,
   Megaphone, FolderLock, BarChart3, Settings, UserRound, ClipboardCheck, Receipt,
   Laptop, FileText, LifeBuoy, Vote, ListChecks, Bell, Plug, Inbox, ClipboardList,
-  MessageSquare, Palette, IdCard,
+  MessageSquare, Palette, IdCard, CreditCard,
 } from "lucide-react";
 import { hasPerm } from "@/shared/permissions/permissions";
 
@@ -193,6 +193,12 @@ export const NAV: NavGroup[] = [
   {
     group: "Admin",
     items: [
+      {
+        label: "Billing",
+        to: "/app/billing",
+        icon: CreditCard,
+        perm: "billing:manage",
+      },
       {
         label: "Integrations",
         to: "/app/integrations",

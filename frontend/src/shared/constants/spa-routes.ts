@@ -63,6 +63,7 @@ export const TENANT_SEGMENTS = [
   "approvals",
   "reports",
   "settings",
+  "billing",
   "account",
   "integrations",
   "ui-kit",

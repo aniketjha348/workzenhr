@@ -66,3 +66,70 @@ export interface PaymentDTO {
   seats?: number;
   planName?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Tenant self-serve billing (Phase 2) - mirrors the backend records in
+// com.workzenhr.modules.billing.application.
+// ---------------------------------------------------------------------------
+
+export interface TenantBillingSummaryDTO {
+  subscriptionId: string;
+  planId: string | null;
+  planKey: string | null;
+  planName: string | null;
+  status: string;
+  billingCycle: string;
+  seats: number;
+  startedAt: string | null;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  cancelledAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  scheduledPlanKey: string | null;
+  scheduledSeats: number | null;
+  scheduledBillingCycle: string | null;
+  graceEndsAt: string | null;
+  activeEmployees: number;
+  seatLimit: number | null;
+  remainingSeats: number | null;
+  gatewayConfigured: boolean;
+  /** null = self-serve/legacy; MANUAL or COMPED = operator assignment, never a paid invoice. */
+  assignmentSource: string | null;
+}
+
+export interface TenantBillingQuoteDTO {
+  planKey: string;
+  planName: string;
+  billingCycle: string;
+  seats: number;
+  listAmountPaise: number;
+  creditPaise: number;
+  duePaise: number;
+  currency: string;
+  downgrade: boolean;
+  blockedReason: string | null;
+}
+
+export interface TenantBillingPlanDTO {
+  plan: PlanDTO;
+  quote: TenantBillingQuoteDTO;
+}
+
+export interface TenantBillingChangeResultDTO {
+  mode: "APPLIED" | "SCHEDULED" | "PAYMENT_REQUIRED";
+  summary: TenantBillingSummaryDTO;
+  orderId: string | null;
+  checkoutUrl: string | null;
+  paymentId: string | null;
+  invoiceNumber: string | null;
+  amountPaise: number;
+  message: string;
+}
+
+export interface TenantBillingConfirmRequest {
+  paymentLinkId: string;
+  paymentLinkReferenceId: string;
+  paymentLinkStatus: string;
+  paymentId: string;
+  signature: string;
+}
