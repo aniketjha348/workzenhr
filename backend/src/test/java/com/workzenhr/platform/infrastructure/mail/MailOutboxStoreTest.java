@@ -98,4 +98,28 @@ class MailOutboxStoreTest {
         verify(repository).findTop50ByStatusAndNextAttemptAtBeforeOrderByCreatedAtAsc(status.capture(), any());
         assertThat(status.getValue()).isEqualTo("PENDING");
     }
+
+    @Test
+    void claimLeasesOnlyADuePendingRowAndRejectsInvalidEntries() {
+        MailOutboxEntry entry = store.enqueue(request(), "first");
+        when(repository.claim(entry.getId(), "PENDING", NOW,
+                NOW.plus(MailOutboxStore.CLAIM_LEASE))).thenReturn(1);
+
+        assertThat(store.claim(entry, NOW)).isTrue();
+
+        when(repository.claim(entry.getId(), "PENDING", NOW,
+                NOW.plus(MailOutboxStore.CLAIM_LEASE))).thenReturn(0);
+        assertThat(store.claim(entry, NOW)).isFalse();
+
+        MailOutboxEntry blankId = entry(" ");
+        assertThat(store.claim(null, NOW)).isFalse();
+        assertThat(store.claim(blankId, NOW)).isFalse();
+        verify(repository, org.mockito.Mockito.times(2)).claim(any(), any(), any(), any());
+    }
+
+    private static MailOutboxEntry entry(String id) {
+        MailOutboxEntry entry = new MailOutboxEntry();
+        entry.setId(id);
+        return entry;
+    }
 }

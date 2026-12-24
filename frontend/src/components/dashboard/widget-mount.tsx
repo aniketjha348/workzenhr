@@ -74,7 +74,11 @@ import {
 import type { AIInsightFeedback } from "./widgets/ai-insight-widget";
 import type { InsightRequest, InsightResult } from "@/lib/ai/neon-gateway";
 
-const INSIGHT_ENDPOINT = "/api/v1/ai/insights";
+// Outside /api/* on purpose: the ALB and next.config /api/* rewrites forward
+// to the Java backend, so an /api/v1/... route here was shadowed (backend
+// 404). The Next route validates the session cookie server-side and owns the
+// gateway key.
+const INSIGHT_ENDPOINT = "/ai/insights";
 
 /**
  * Production gateway for AI insights: POST the rendered prompt pair to the
@@ -83,6 +87,11 @@ const INSIGHT_ENDPOINT = "/api/v1/ai/insights";
  * { status: "error" } so the panel shows its retry posture, and an
  * unconfigured gateway surfaces as { status: "unavailable" } (the route's
  * own contract) so the UI never fabricates an answer.
+ *
+ * Only the route's typed contract ({status: ok|unavailable|error, reason}) is
+ * consumed. A raw backend envelope ({success:false, error:"..."}) from any
+ * proxy/misconfiguration is shown as the generic retry message, never echoed
+ * to the user.
  */
 export async function serverInsightGateway(req: InsightRequest): Promise<InsightResult> {
   try {
@@ -101,18 +110,13 @@ export async function serverInsightGateway(req: InsightRequest): Promise<Insight
         model: typeof record.model === "string" ? record.model : "",
       };
     }
-    if (record.status === "unavailable") {
-      return { status: "unavailable", reason: typeof record.reason === "string" ? record.reason : "" };
+    if (response.ok && record.status === "unavailable" && typeof record.reason === "string") {
+      return { status: "unavailable", reason: record.reason };
     }
-    return {
-      status: "error",
-      reason:
-        typeof record.error === "string" && record.error.trim() !== ""
-          ? record.error
-          : typeof record.reason === "string" && record.reason.trim() !== ""
-            ? record.reason
-            : "Could not generate insight. Please try again.",
-    };
+    if (record.status === "error" && typeof record.reason === "string" && record.reason.trim() !== "") {
+      return { status: "error", reason: record.reason };
+    }
+    return { status: "error", reason: "Could not generate insight. Please try again." };
   } catch {
     return { status: "error", reason: "Could not reach the AI service. Check your connection and try again." };
   }
