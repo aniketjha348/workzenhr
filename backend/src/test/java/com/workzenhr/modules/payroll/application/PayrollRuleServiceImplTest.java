@@ -7,8 +7,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.payroll.domain.PayrollRule;
 import com.workzenhr.modules.payroll.infrastructure.PayrollRuleRepository;
@@ -33,7 +34,7 @@ class PayrollRuleServiceImplTest {
     private static final String CONFIG_JSON = "{\"pf\":{\"enabled\":true,\"employeeRate\":0.12}}";
 
     private final PayrollRuleRepository repository = mock(PayrollRuleRepository.class);
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final PayrollRuleServiceImpl service = new PayrollRuleServiceImpl(repository, objectMapper);
     private final List<PayrollRule> store = new ArrayList<>();
 
@@ -136,7 +137,7 @@ class PayrollRuleServiceImplTest {
         String payload = "{\"name\":\"FY2026-27\",\"config\":{\"pf\":{\"enabled\":true}},"
                 + "\"effectiveFrom\":\"2026-04-01\"}";
         assertThatThrownBy(() -> objectMapper.readValue(payload, PayrollRuleCreateRequest.class))
-                .isInstanceOf(JsonProcessingException.class);
+                .isInstanceOf(JacksonException.class);
     }
 
     @Test

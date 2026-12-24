@@ -1,6 +1,6 @@
 package com.workzenhr.modules.auth.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.auth.application.LoginRateLimiter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

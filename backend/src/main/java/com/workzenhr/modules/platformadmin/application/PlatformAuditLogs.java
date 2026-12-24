@@ -1,7 +1,7 @@
 package com.workzenhr.modules.platformadmin.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.platformadmin.domain.PlatformAuditLog;
 import com.workzenhr.modules.platformadmin.infrastructure.PlatformAuditLogRepository;
 import java.time.Instant;
@@ -50,7 +50,7 @@ final class PlatformAuditLogs {
         }
         try {
             return MAPPER.writeValueAsString(new LinkedHashMap<>(entries));
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             return null;
         }
     }

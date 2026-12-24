@@ -1,8 +1,8 @@
 package com.workzenhr.modules.employees.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.employees.domain.CustomFieldDef;
@@ -1219,7 +1219,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
         }
         try {
             return MAPPER.writeValueAsString(options);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw validation("Select options are invalid.");
         }
     }
@@ -1243,7 +1243,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
                 out.add(item.asText());
             }
             return List.copyOf(out);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new BusinessException(ErrorCodes.INTERNAL_ERROR, 500,
                     "Stored custom field options are invalid.");
         }

@@ -2,8 +2,8 @@ package com.workzenhr.modules.payroll.calculators;
 
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -215,7 +215,7 @@ class PayrollGoldenFileTest {
         }
         if (tp.has("declarations") && tp.get("declarations").isObject()) {
             java.util.Map<String, BigDecimal> decls = new java.util.LinkedHashMap<>();
-            tp.get("declarations").fields().forEachRemaining(e ->
+            tp.get("declarations").properties().forEach(e ->
                     decls.put(e.getKey(), new BigDecimal(e.getValue().asText())));
             profile = profile.withDeclarations(decls);
         }

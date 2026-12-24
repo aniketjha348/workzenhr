@@ -1,6 +1,6 @@
 package com.workzenhr.modules.attendance.biometric.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.ApiResponse;
 import com.workzenhr.modules.attendance.biometric.application.BiometricConnectorService;
 import com.workzenhr.modules.attendance.biometric.application.ConnectorTokenService;

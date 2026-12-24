@@ -1,7 +1,7 @@
 package com.workzenhr.modules.attendance.biometric.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.attendance.application.AttendanceShiftCalculator;
@@ -577,7 +577,7 @@ public class BiometricEventServiceImpl implements BiometricEventService {
         }
         try {
             return objectMapper.writeValueAsString(event);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             return "{\"deviceEmployeeCode\":\"" + escape(event.deviceEmployeeCode()) + "\"}";
         }
     }

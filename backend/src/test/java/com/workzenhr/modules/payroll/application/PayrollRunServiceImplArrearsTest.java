@@ -11,7 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.workzenhr.common.BusinessException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.payroll.calculators.ComputePayslipInput;
 import com.workzenhr.modules.payroll.calculators.PayrollEngine;
 import com.workzenhr.modules.payroll.calculators.PayrollEngineConfig;

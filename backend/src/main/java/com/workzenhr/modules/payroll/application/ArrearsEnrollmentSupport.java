@@ -1,7 +1,7 @@
 package com.workzenhr.modules.payroll.application;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.payroll.calculators.ArrearsCalculator;
 import com.workzenhr.modules.payroll.calculators.ArrearsPeriodInput;
 import com.workzenhr.modules.payroll.calculators.ArrearsResult;
@@ -308,12 +308,12 @@ class ArrearsEnrollmentSupport {
             return java.util.Set.of();
         }
         try {
-            com.fasterxml.jackson.databind.JsonNode root = MAPPER.readTree(snapshot);
+            tools.jackson.databind.JsonNode root = MAPPER.readTree(snapshot);
             if (root == null || !root.isArray()) {
                 return java.util.Set.of();
             }
             java.util.Set<String> keys = new java.util.HashSet<>();
-            for (com.fasterxml.jackson.databind.JsonNode node : root) {
+            for (tools.jackson.databind.JsonNode node : root) {
                 if (node.has("fbp")) {
                     String key = node.path("key").asText(null);
                     if (key != null) {

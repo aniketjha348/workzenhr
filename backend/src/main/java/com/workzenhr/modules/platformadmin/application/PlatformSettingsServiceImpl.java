@@ -1,9 +1,9 @@
 package com.workzenhr.modules.platformadmin.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.platformadmin.domain.PlatformSetting;
@@ -42,8 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PlatformSettingsServiceImpl implements PlatformSettingsService {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
     private static final PlatformSettingsDto DEFAULTS = new PlatformSettingsDto(
             "WorkZen HR",
@@ -217,7 +216,7 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
         if (node == null) {
             return features;
         }
-        node.fields().forEachRemaining(entry -> {
+        node.properties().forEach(entry -> {
             if (entry.getValue() != null && entry.getValue().isBoolean()) {
                 features.put(entry.getKey(), entry.getValue().booleanValue());
             }
@@ -260,7 +259,7 @@ public class PlatformSettingsServiceImpl implements PlatformSettingsService {
     private static String toJson(Object value) {
         try {
             return MAPPER.writeValueAsString(value);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new BusinessException(ErrorCodes.VALIDATION_FAILED, 400,
                     "Settings slice could not be serialized.");
         }

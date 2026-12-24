@@ -11,8 +11,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.platformadmin.domain.PlatformSetting;
 import com.workzenhr.modules.platformadmin.infrastructure.PlatformAuditLogRepository;
@@ -189,8 +190,7 @@ class PlatformSettingsServiceImplTest {
 
     @Test
     void patchWithOnlyRemovedSlicesIsRejected() throws Exception {
-        ObjectMapper lenient = new ObjectMapper()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        ObjectMapper lenient = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         PlatformSettingsPatchDto legacy = lenient.readValue(
                 "{\"email\":{\"driver\":\"smtp\",\"from\":\"a@b.test\"},"
                         + "\"notifications\":{\"leaveEmails\":false}}",

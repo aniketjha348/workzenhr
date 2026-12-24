@@ -208,7 +208,7 @@ class PayrollEngineConfigTest {
     void arrearsTdsModeParsesFromPublishedPackJson() throws Exception {
         // Tenant pack JSON shape: processing.arrearsTdsMode (Jackson record
         // component), absent in pre-T5 packs (null -> PAST_PERIOD at normalize).
-        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        tools.jackson.databind.ObjectMapper mapper = new tools.jackson.databind.ObjectMapper();
         PayrollRuleConfig pack = mapper.readValue(
                 "{\"processing\":{\"lopDivisorMode\":\"ACTUAL\",\"arrearsTdsMode\":\"PAYOUT_MONTH\"}}",
                 PayrollRuleConfig.class);

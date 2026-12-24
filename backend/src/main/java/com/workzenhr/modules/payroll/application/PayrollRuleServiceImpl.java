@@ -1,6 +1,6 @@
 package com.workzenhr.modules.payroll.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.payroll.domain.PayrollRule;
 import com.workzenhr.modules.payroll.infrastructure.PayrollRuleRepository;
 import org.springframework.stereotype.Service;

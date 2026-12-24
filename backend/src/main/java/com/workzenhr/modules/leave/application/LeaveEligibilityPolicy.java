@@ -1,8 +1,8 @@
 package com.workzenhr.modules.leave.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 
 import java.time.LocalDate;
@@ -77,7 +77,7 @@ public record LeaveEligibilityPolicy(
         JsonNode root;
         try {
             root = MAPPER.readTree(json);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw invalid("eligibilityJson is not valid JSON");
         }
         if (root == null || root.isNull()) {
@@ -86,7 +86,7 @@ public record LeaveEligibilityPolicy(
         if (!root.isObject()) {
             throw invalid("eligibilityJson must be a JSON object");
         }
-        Iterator<String> fieldNames = root.fieldNames();
+        Iterator<String> fieldNames = root.propertyNames().iterator();
         while (fieldNames.hasNext()) {
             String field = fieldNames.next();
             if (!KNOWN_FIELDS.contains(field)) {
@@ -159,7 +159,7 @@ public record LeaveEligibilityPolicy(
         }
         try {
             return MAPPER.writeValueAsString(map);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             // Unreachable for the value types above; never store garbage.
             throw invalid("eligibilityJson could not be serialised");
         }

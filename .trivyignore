@@ -1,11 +1,3 @@
 # Suppressed Trivy findings — each entry needs a tracked remediation.
 # Format: CVE id, then a comment explaining why it is suppressed and when
 # it must be removed.
-
-# Spring Framework 6.2.x (Boot 3.5 line) is end-of-life for these two CVEs;
-# the only fixed release is Spring Framework 7.0.9 (Boot 4 line). Installed
-# spring-webmvc is 6.2.19, the last 6.2.x release. Suppressed until the
-# Boot 4 / Framework 7 migration lands — remove both entries then and
-# re-scan to confirm they clear.
-CVE-2026-47884
-CVE-2026-47890
