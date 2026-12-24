@@ -1,7 +1,7 @@
 package com.workzenhr.modules.employees.application;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.modules.employees.domain.Employee;
 import com.workzenhr.modules.employees.domain.EmployeeEvent;
@@ -291,7 +291,7 @@ public class ProfileChangeRequestServiceImpl implements ProfileChangeRequestServ
     private static String writeChanges(Map<String, String> changes) {
         try {
             return MAPPER.writeValueAsString(changes);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+        } catch (tools.jackson.core.JacksonException ex) {
             throw new BusinessException("Could not store the requested changes.");
         }
     }
@@ -303,7 +303,7 @@ public class ProfileChangeRequestServiceImpl implements ProfileChangeRequestServ
         try {
             Map<String, String> parsed = MAPPER.readValue(json, CHANGES_TYPE);
             return parsed == null ? Map.of() : parsed;
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+        } catch (tools.jackson.core.JacksonException ex) {
             // A corrupt row must not block the decision: nothing is applied.
             return Map.of();
         }

@@ -11,7 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.notifications.application.NotificationDeliveryService;
 import com.workzenhr.modules.notifications.infrastructure.DirectUserNotificationSender;
 import com.workzenhr.modules.notifications.workflow.domain.WorkflowExecution;

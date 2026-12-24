@@ -1,8 +1,8 @@
 package com.workzenhr.modules.platformadmin.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -32,7 +32,7 @@ public final class TenantFeatureOverridesJson {
         try {
             parsed = MAPPER.readValue(json, new TypeReference<LinkedHashMap<String, Boolean>>() {
             });
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             return Map.of();
         }
         if (parsed == null || parsed.isEmpty()) {
@@ -65,7 +65,7 @@ public final class TenantFeatureOverridesJson {
         }
         try {
             return MAPPER.writeValueAsString(clean);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalStateException("Cannot serialize feature overrides.", ex);
         }
     }

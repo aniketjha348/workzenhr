@@ -1,6 +1,6 @@
 package com.workzenhr.modules.auth.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.ApiResponse;
 import com.workzenhr.modules.auth.application.CurrentUser;
 import com.workzenhr.modules.auth.application.SessionContextHolder;

@@ -1,6 +1,6 @@
 package com.workzenhr.modules.payroll.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.payroll.calculators.ArrearsResult;
 import com.workzenhr.modules.payroll.calculators.ComputePayslipInput;
 import com.workzenhr.modules.payroll.calculators.PayrollComponentLine;

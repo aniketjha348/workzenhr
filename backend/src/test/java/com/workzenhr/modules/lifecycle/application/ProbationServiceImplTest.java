@@ -1,6 +1,6 @@
 package com.workzenhr.modules.lifecycle.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.platform.tenant.EmployeeNotification;

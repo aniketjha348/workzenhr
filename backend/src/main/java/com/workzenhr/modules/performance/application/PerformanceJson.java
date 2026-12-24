@@ -1,9 +1,9 @@
 package com.workzenhr.modules.performance.application;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -52,7 +52,7 @@ final class PerformanceJson {
         try {
             JsonNode node = MAPPER.readTree(json);
             if (node != null && node.isObject()) {
-                node.fields().forEachRemaining(entry -> {
+                node.properties().forEach(entry -> {
                     if (entry.getValue() != null && entry.getValue().isNumber()) {
                         out.put(entry.getKey(), entry.getValue().intValue());
                     }

@@ -1,6 +1,6 @@
 package com.workzenhr.modules.notifications.workflow.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.common.BusinessException;
 import com.workzenhr.common.ErrorCodes;
 import com.workzenhr.modules.notifications.workflow.domain.WorkflowExecution;
@@ -224,7 +224,7 @@ public class WorkflowRuleServiceImpl implements WorkflowRuleService {
             conditionsJson = request.conditionsJson().trim();
         }
 
-        List<com.fasterxml.jackson.databind.JsonNode> actions;
+        List<tools.jackson.databind.JsonNode> actions;
         try {
             actions = WorkflowJsonSupport.parseActions(objectMapper, request.actionsJson());
         } catch (WorkflowJsonSupport.MalformedRuleException e) {
@@ -233,7 +233,7 @@ public class WorkflowRuleServiceImpl implements WorkflowRuleService {
         if (actions.isEmpty()) {
             throw validation("actionsJson must configure at least one action.");
         }
-        for (com.fasterxml.jackson.databind.JsonNode action : actions) {
+        for (tools.jackson.databind.JsonNode action : actions) {
             String type = WorkflowJsonSupport.actionType(action);
             if (!WorkflowJsonSupport.ACTION_TYPES.contains(type)) {
                 throw validation("unknown action type '" + type

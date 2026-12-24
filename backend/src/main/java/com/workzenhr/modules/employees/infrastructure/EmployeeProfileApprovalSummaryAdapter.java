@@ -1,7 +1,7 @@
 package com.workzenhr.modules.employees.infrastructure;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.employees.domain.Employee;
 import com.workzenhr.modules.employees.domain.EmployeeProfileChangeRequest;
 import com.workzenhr.platform.tenant.EmployeeProfileApprovalSummaryPort;
@@ -69,7 +69,7 @@ public class EmployeeProfileApprovalSummaryAdapter implements EmployeeProfileApp
             }
             return changes.keySet().stream().map(EmployeeProfileApprovalSummaryAdapter::label)
                     .collect(java.util.stream.Collectors.joining(", "));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+        } catch (tools.jackson.core.JacksonException ex) {
             return "Profile details";
         }
     }

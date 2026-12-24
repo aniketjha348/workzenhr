@@ -1,8 +1,8 @@
 package com.workzenhr.modules.notifications.workflow.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -92,7 +92,7 @@ final class WorkflowJsonSupport {
             out.add(parsePredicate(root, null));
             return List.copyOf(out);
         }
-        Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
+        Iterator<Map.Entry<String, JsonNode>> fields = root.properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> entry = fields.next();
             JsonNode node = entry.getValue();
@@ -369,7 +369,7 @@ final class WorkflowJsonSupport {
                 throw new MalformedRuleException(label + " is not valid JSON.");
             }
             return root;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new MalformedRuleException(label + " is not valid JSON: " + e.getOriginalMessage());
         }
     }

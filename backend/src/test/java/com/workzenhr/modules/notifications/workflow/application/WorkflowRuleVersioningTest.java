@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.workzenhr.modules.notifications.workflow.domain.WorkflowExecution;
 import com.workzenhr.modules.notifications.workflow.domain.WorkflowExecutionStatus;
 import com.workzenhr.modules.notifications.workflow.domain.WorkflowRule;
