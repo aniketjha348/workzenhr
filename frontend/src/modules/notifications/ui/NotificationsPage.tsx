@@ -4,7 +4,7 @@
 // list with unread filtering + pagination, per-item mark-read, mark-all,
 // and per-kind in-app preferences. Realtime pushes arrive over SSE and
 // invalidate the ["notifications"] query prefix shared with the bell.
-import { useCallback, useMemo } from "react";
+import { useCallback, useId, useMemo } from "react";
 import { Bell, CheckCheck, MailOpen } from "lucide-react";
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -36,6 +36,7 @@ import { cn } from "@/shared/utils/cn";
 const PAGE_SIZE = NOTIFICATIONS_PAGE_SIZE;
 
 export default function NotificationsPage() {
+  const tabsId = useId();
   // URL-backed (Phase 1 Batch 0 proof): ?unreadOnly=1 deep-links straight
   // to the filtered inbox; toggling pushes history so Back untoggles.
   const [unreadOnly, setUnreadOnly] = useUrlBool("unreadOnly", false);
@@ -103,9 +104,23 @@ export default function NotificationsPage() {
       />
 
       {tabs.length > 1 && (
-        <SegmentedTabs tabs={tabs} active={effectiveTab} onChange={(k) => setTabParam(k)} />
+        <SegmentedTabs
+          tabs={tabs}
+          active={effectiveTab}
+          onChange={(k) => setTabParam(k)}
+          idPrefix={tabsId}
+          panelMode="active"
+          aria-label="Notification administration sections"
+        />
       )}
 
+      <div
+        className={tabs.length > 1 ? "mt-4" : undefined}
+        id={tabs.length > 1 ? `${tabsId}-panel-${effectiveTab}` : undefined}
+        role={tabs.length > 1 ? "tabpanel" : undefined}
+        aria-labelledby={tabs.length > 1 ? `${tabsId}-tab-${effectiveTab}` : undefined}
+        tabIndex={tabs.length > 1 ? 0 : undefined}
+      >
       {effectiveTab === "workflows" && <WorkflowRulesSection canManage={canManageWorkflows} />}
       {effectiveTab === "executions" && <WorkflowExecutionsSection canManage={canManageWorkflows} />}
       {effectiveTab === "webhooks" && <WebhooksSection canManage={canManageWebhooks} />}
@@ -175,6 +190,7 @@ export default function NotificationsPage() {
       <NotificationPreferencesCard />
         </>
       )}
+      </div>
     </>
   );
 }
