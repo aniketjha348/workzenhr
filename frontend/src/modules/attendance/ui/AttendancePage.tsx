@@ -4,12 +4,13 @@
 // and org-wide Records; everyone gets My attendance + Corrections; shift and
 // holiday administration appear for managers of those areas.
 
+import { useId } from "react";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { CalendarCheck } from "lucide-react";
 import { usePermissions, useTenantSession } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { TodayTab } from "./AttendanceToday";
 import { RecordsTab } from "./AttendanceRecords";
@@ -23,6 +24,7 @@ import { HolidaysTab } from "./AttendanceHolidays";
 import { BiometricTab } from "./BiometricTab";
 
 export default function AttendancePage() {
+  const tabsId = useId();
   const permissions = usePermissions();
   const session = useTenantSession();
 
@@ -85,8 +87,15 @@ export default function AttendancePage() {
         title="Attendance"
         description={readAll ? "Live board, records, corrections, shifts and the holiday calendar." : "Your punches, month summary and correction requests."}
       />
-      <SegmentedTabs tabs={tabs} active={tab} onChange={(v) => setTabParam(v)} />
-      <div role="tabpanel" className="mt-4">
+      <SegmentedTabs
+        tabs={tabs}
+        active={tab}
+        onChange={(v) => setTabParam(v)}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="Attendance sections"
+      />
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4">
         {tab === "today" && readAll && <TodayTab />}
         {tab === "records" && <RecordsTab />}
         {tab === "me" && <MyAttendanceTab />}
@@ -97,7 +106,7 @@ export default function AttendancePage() {
         {tab === "shifts" && manageShifts && <ShiftsTab />}
         {tab === "holidays" && manageHolidays && <HolidaysTab />}
         {tab === "biometric" && manageDevices && <BiometricTab />}
-      </div>
+      </SegmentedTabPanel>
     </>
   );
 }
