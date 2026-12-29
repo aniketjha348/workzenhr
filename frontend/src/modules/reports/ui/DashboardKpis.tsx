@@ -92,7 +92,6 @@ function Tile({
 }
 
 export function DashboardKpis({
-export function DashboardKpis({
   data,
   canViewRecruitment,
   canViewLeave,
