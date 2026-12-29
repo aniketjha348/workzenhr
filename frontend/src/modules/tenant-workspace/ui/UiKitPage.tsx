@@ -5,7 +5,7 @@
 // controls at the top switch theme, palette, typography, density, radius and
 // sidebar style for the whole workspace.
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { AppearanceControls } from "@/components/shared/AppearanceControls";
-import { Segmented, SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { Segmented, SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { MetricCard } from "@/components/shared/MetricCard";
 import { StatsCard } from "@/components/shared/StatsCard";
 import { StatProgressCard } from "@/components/shared/StatProgressCard";
@@ -75,6 +75,7 @@ const TIMETABLE_SLOTS = [
 ];
 
 export default function UiKitPage({ initialTab = "overview" }: { initialTab?: (typeof TABS)[number]["key"] } = {}) {
+  const tabsId = useId();
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>(initialTab);
   const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [density, setDensity] = useState("comfortable");
@@ -87,9 +88,16 @@ export default function UiKitPage({ initialTab = "overview" }: { initialTab?: (t
         description="ERP-style component library and appearance controls — every WorkZen component family in one place."
       />
 
-      <SegmentedTabs tabs={[...TABS]} active={tab} onChange={(key) => setTab(key as typeof tab)} />
+      <SegmentedTabs
+        tabs={[...TABS]}
+        active={tab}
+        onChange={(key) => setTab(key as typeof tab)}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="UI kit sections"
+      />
 
-      <div className="mt-4 space-y-6" role="tabpanel">
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4 space-y-6">
         {tab === "overview" && (
           <>
             <Card>
@@ -340,7 +348,7 @@ export default function UiKitPage({ initialTab = "overview" }: { initialTab?: (t
             </Card>
           </div>
         )}
-      </div>
+      </SegmentedTabPanel>
     </>
   );
 }
