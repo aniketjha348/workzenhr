@@ -11,7 +11,7 @@
 // mark-all endpoints as the bell and notifications page. Workflow-builder
 // configuration stays on the Approvals page behind approvals:manage.
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
 import { Bell, CheckCheck, Inbox, ListChecks, MailOpen, TimerReset, UserCheck } from "lucide-react";
 import { Link, navigate } from "@/components/layout/router.client";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
@@ -140,6 +140,7 @@ function UpdatesList({
 }
 
 export default function InboxPage() {
+  const tabsId = useId();
   const permissions = usePermissions();
   const canApprove = useMemo(() => canApproveAny(permissions), [permissions]);
   const canSeeApprovals = hasPerm(permissions, "approvals:manage") || canApprove;
@@ -286,9 +287,16 @@ export default function InboxPage() {
         </p>
       )}
 
-      <SegmentedTabs tabs={tabs} active={tab} onChange={(key) => setTabParam(key)} />
+      <SegmentedTabs
+        tabs={tabs}
+        active={tab}
+        onChange={(key) => setTabParam(key)}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="Inbox sections"
+      />
 
-      <div role="tabpanel" className="mt-4">
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4">
         {tab === "needs-action" && canSeeApprovals && (
           <>
             {inboxQ.isLoading ? (
@@ -341,7 +349,7 @@ export default function InboxPage() {
             </p>
           </>
         )}
-      </div>
+      </SegmentedTabPanel>
     </>
   );
 }
