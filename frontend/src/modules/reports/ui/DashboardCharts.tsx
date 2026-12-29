@@ -64,7 +64,7 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
         subtitle="Active employees per department"
         icon={PieChart}
         iconClassName="text-info"
-        className="h-full rounded-lg md:col-span-2 lg:col-span-1"
+        className="h-full rounded-xl md:col-span-2 lg:col-span-1"
         height={deptFooter ? 200 : 260}
         footer={deptFooter}
         aria-label="Donut chart showing active employee count per department"
