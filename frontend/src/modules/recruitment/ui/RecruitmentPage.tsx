@@ -5,7 +5,7 @@
 // Tabs and dialogs live in sibling files (PipelineTab, OpeningsTab,
 // InterviewsTab, AnalyticsTab, CandidateDialog, JobDialog); the
 // page-level queries stay here.
-import { startTransition, useCallback, useDeferredValue, useState } from "react";
+import { startTransition, useCallback, useDeferredValue, useId, useState } from "react";
 import { Briefcase } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "@/shared/middleware/client-api.client";
@@ -15,7 +15,7 @@ import type { ListResponse } from "@/shared/types/common.types";
 import type { CandidateDTO, InterviewDTO, JobOpeningDTO, RecruitmentAnalytics } from "@/modules/recruitment/types";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString, useWriteUrlParams } from "@/shared/utils/use-url-state.client";
 import { useOffers } from "./offer-trail";
 import { PipelineTab, type PipelineView } from "./PipelineTab";
@@ -35,6 +35,7 @@ import {
 type TabKey = "pipeline" | "openings" | "requisitions" | "interviews" | "analytics";
 
 export default function RecruitmentPage() {
+  const tabsId = useId();
   const session = useTenantSession();
   const planModules = session?.planModules ?? [];
 
@@ -165,8 +166,12 @@ function RecruitmentModule() {
         ]}
         active={tab}
         onChange={(k) => startTransition(() => setTabParam(k))}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="Recruitment sections"
       />
 
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4">
       {tab === "pipeline" && (
         <PipelineTab
           loading={candidatesQ.isLoading}
@@ -237,6 +242,7 @@ function RecruitmentModule() {
           onRetry={() => void analyticsQ.refetch()}
         />
       )}
+      </SegmentedTabPanel>
 
       {selectedCandidate && (
         <CandidateDialog
