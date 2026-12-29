@@ -45,7 +45,7 @@ export function PageHeader({
 }) {
   const hasTrail = Array.isArray(breadcrumbs) && breadcrumbs.length > 0;
   const header = (
-    <header className={cn("flex flex-col gap-3.5 border-b border-border pb-4", className)}>
+    <header className={cn("flex flex-col gap-4 border-b border-border/70 pb-5 sm:pb-6", className)}>
       {hasTrail ? (
         <Breadcrumbs items={breadcrumbs} />
       ) : (
@@ -65,19 +65,19 @@ export function PageHeader({
             <span
               aria-hidden="true"
               className={cn(
-                "flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06]",
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 via-primary/10 to-chart-5/10 text-primary-strong shadow-xs ring-1 ring-inset ring-primary/10",
                 iconClassName,
               )}
             >
-              <Icon className="h-4.5 w-4.5" />
+              <Icon className="h-5 w-5" />
             </span>
           )}
           <div className="min-w-0 space-y-1">
-            <h1 className="text-xl leading-7 text-balance font-bold tracking-tight break-words">{title}</h1>
-            {description && <p className="max-w-3xl text-pretty text-compact leading-5 text-muted-foreground">{description}</p>}
+            <h1 className="text-2xl leading-tight text-balance font-semibold tracking-[-0.035em] break-words sm:text-[1.75rem]">{title}</h1>
+            {description && <p className="max-w-3xl text-pretty text-sm leading-6 text-muted-foreground">{description}</p>}
           </div>
         </div>
-        {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
+        {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end sm:pt-0.5">{actions}</div>}
       </div>
     </header>
   );
