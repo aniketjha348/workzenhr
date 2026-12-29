@@ -231,10 +231,10 @@ function PlacementShell({
       aria-label={title}
       style={{ ...layout.style, ...sortableStyle }}
       className={cn(
-        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-lg",
-        !bare && "border border-border bg-card text-card-foreground shadow-card",
+        "group relative flex min-w-0 flex-col overflow-x-hidden rounded-xl",
+        !bare && "border border-border/80 bg-card text-card-foreground shadow-card transition-[border-color,box-shadow] duration-(--motion-duration-standard)",
         layout.className,
-        isDragging && "z-10 opacity-90",
+        isDragging && "z-10 opacity-90 shadow-pop ring-2 ring-primary/20",
       )}
     >
       {editable && (
