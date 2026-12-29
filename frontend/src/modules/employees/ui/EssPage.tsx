@@ -8,13 +8,13 @@
 // announcements/holidays, and manager-only widgets (team attendance snapshot
 // + approvals waiting on me) that never render for plain employees.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useId, useMemo } from "react";
 import { UserCircle } from "lucide-react";
 import { Link } from "@/components/layout/router.client";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { ApiClientError } from "@/shared/middleware/client-api.client";
@@ -48,6 +48,7 @@ const EMPTY_FEATURES: Record<string, boolean> = {};
 const EMPTY_MODULES: string[] = [];
 
 export default function EssPage() {
+  const tabsId = useId();
   const session = useTenantSession();
   const { t, formatDate } = useI18n();
   const essTabs: { key: EssTab; label: string }[] = [
@@ -145,9 +146,12 @@ export default function EssPage() {
         tabs={essTabs}
         active={section}
         onChange={(k) => setSectionParam(k)}
+        idPrefix={tabsId}
+        panelMode="active"
         aria-label="Employee self-service sections"
       />
 
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={section} activeKey={section} className="mt-4">
       {section === "overview" && (
         <div className="space-y-4">
           {/* 1. Primary workday card: today's shift + punch state/action. */}
@@ -229,6 +233,7 @@ export default function EssPage() {
           <MfaCard />
         </div>
       )}
+      </SegmentedTabPanel>
     </>
   );
 }
