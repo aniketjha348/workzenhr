@@ -32,7 +32,7 @@ export function DashboardCharts({ data }: { data: OverviewDTO }) {
         subtitle="Last 14 days · present / absent / on leave"
         icon={TrendingUp}
         iconClassName="text-primary"
-        className="h-full rounded-lg md:col-span-2"
+        className="h-full rounded-xl md:col-span-2"
         aria-label="Stacked area chart showing present, on leave, and absent counts over the last 14 days"
       >
         {data.attendanceTrend.length === 0 ? (
