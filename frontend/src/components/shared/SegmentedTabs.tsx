@@ -1,10 +1,10 @@
 "use client";
 
-// WorkZen HR — shared tab / segmented navigation primitives (plan §5.8/§6:
-// `tenant/growth/growth-tabs.tsx` → `components/shared/SegmentedTabs.tsx`).
-// SegmentedTabs: underline-style tab bar (Recruitment / Performance / Reports / Settings).
-// Segmented: compact pill control (review scope, goal scope).
-import { useId, useRef } from "react";
+// Shared workspace tabs. These are URL-backed section tabs, distinct from
+// Radix Tabs used for local in-page tab groups. When a page exposes a tabpanel,
+// it must link the selected tab to a real, labelled panel (and never point
+// aria-controls at a panel that is not mounted).
+import { useId, useRef, type ReactNode } from "react";
 import { cn } from "@/shared/utils/cn";
 import {
   TAB_BAR_CLASS,
@@ -13,32 +13,38 @@ import {
   TAB_TRIGGER_INACTIVE_CLASS,
 } from "./tab-styles";
 
+export type SegmentedTabsPanelMode = "none" | "active" | "all";
+
 export function SegmentedTabs({
   tabs,
   active,
   onChange,
-  panelIdPrefix,
+  idPrefix,
+  panelMode = "none",
   "aria-label": ariaLabel,
 }: {
   tabs: { key: string; label: string }[];
   active: string;
   onChange: (key: string) => void;
-  /** When set, links each tab to `${panelIdPrefix}-panel-${key}` via aria-controls. */
-  panelIdPrefix?: string;
-  "aria-label"?: string;
+  /** Shared ID prefix used by the paired SegmentedTabPanel instances. */
+  idPrefix?: string;
+  /**
+   * "active" links only the selected tab to its mounted panel.
+   * "all" is for pages that keep every panel mounted (and hide inactive ones).
+   * "none" is for navigation-like segmented controls without tabpanel content.
+   */
+  panelMode?: SegmentedTabsPanelMode;
+  "aria-label": string;
 }) {
   const autoId = useId();
-  const idPrefix = panelIdPrefix ?? autoId;
+  const resolvedIdPrefix = idPrefix ?? autoId;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // ARIA tabs pattern: one tabbable tab (the active one), Arrow/Home/End
   // move focus with automatic activation, matching click behaviour.
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (tabs.length === 0) return;
-    const current = Math.max(
-      0,
-      tabs.findIndex((t) => t.key === active),
-    );
+    const current = Math.max(0, tabs.findIndex((t) => t.key === active));
     let next: number | null = null;
     if (e.key === "ArrowRight") next = (current + 1) % tabs.length;
     else if (e.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
@@ -60,10 +66,12 @@ export function SegmentedTabs({
     >
       {tabs.map((t, i) => {
         const isActive = t.key === active;
+        const hasPanel =
+          panelMode === "all" || (panelMode === "active" && isActive);
         return (
           <button
             key={t.key}
-            id={`${idPrefix}-tab-${t.key}`}
+            id={`${resolvedIdPrefix}-tab-${t.key}`}
             ref={(el) => {
               tabRefs.current[i] = el;
             }}
@@ -71,7 +79,7 @@ export function SegmentedTabs({
             role="tab"
             data-no-press=""
             aria-selected={isActive}
-            aria-controls={panelIdPrefix ? `${panelIdPrefix}-panel-${t.key}` : undefined}
+            aria-controls={hasPanel ? `${resolvedIdPrefix}-panel-${t.key}` : undefined}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(t.key)}
             className={cn(
@@ -84,6 +92,44 @@ export function SegmentedTabs({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Matching tabpanel for SegmentedTabs. In active mode, inactive content is
+ * unmounted so expensive module queries/components remain lazy. In all mode,
+ * keepMounted preserves page state while the hidden attribute removes inactive
+ * panels from the accessibility tree and keyboard tab order.
+ */
+export function SegmentedTabPanel({
+  idPrefix,
+  tabKey,
+  activeKey,
+  keepMounted = false,
+  className,
+  children,
+}: {
+  idPrefix: string;
+  tabKey: string;
+  activeKey: string;
+  keepMounted?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const isActive = tabKey === activeKey;
+  if (!isActive && !keepMounted) return null;
+
+  return (
+    <section
+      id={`${idPrefix}-panel-${tabKey}`}
+      role="tabpanel"
+      aria-labelledby={`${idPrefix}-tab-${tabKey}`}
+      tabIndex={0}
+      hidden={!isActive}
+      className={cn(className, !isActive && "hidden")}
+    >
+      {children}
+    </section>
   );
 }
 
