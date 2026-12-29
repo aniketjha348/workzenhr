@@ -35,7 +35,6 @@ import {
 type TabKey = "pipeline" | "openings" | "requisitions" | "interviews" | "analytics";
 
 export default function RecruitmentPage() {
-  const tabsId = useId();
   const session = useTenantSession();
   const planModules = session?.planModules ?? [];
 
@@ -52,6 +51,7 @@ export default function RecruitmentPage() {
 }
 
 function RecruitmentModule() {
+  const tabsId = useId();
   const permissions = usePermissions();
   const canWrite = hasPerm(permissions, "recruitment:write");
   const canManageOffers = hasPerm(permissions, "lifecycle:manage");
