@@ -50,6 +50,14 @@ describe("mobileTabsFor (issue #60)", () => {
     expect(tabs[0].key).toBe("dashboard");
   });
 
+  test("does not duplicate Inbox when it is the first permitted destination", () => {
+    // With no module permissions/entitlements, Inbox and Me are the only
+    // destinations. Inbox is both the first allowed tab and a trailing tab.
+    const tabs = mobileTabsFor([], {}, []);
+    expect(tabs.map((tab) => tab.key)).toEqual(["notifications", "account"]);
+    expect(new Set(tabs.map((tab) => tab.key)).size).toBe(tabs.length);
+  });
+
   test("feature-disabled or unentitled modules disappear", () => {
     const tabs = mobileTabsFor(["employees:read"], { leave: false }, ["attendance"]);
     expect(tabs.some((t) => t.key === "leave")).toBe(false);

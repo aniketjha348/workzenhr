@@ -5,11 +5,12 @@
 // Tabs and dialogs live in sibling files (ReviewsTab, GoalsTab,
 // CyclesTab, ReviewDialog, CreateReviewDialog, CreateGoalDialog,
 // UpdateGoalDialog).
+import { useId } from "react";
 import { useTenantSession } from "@/modules/auth/services/session-store.client";
 import { Target } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { ReviewsTab } from "./ReviewsTab";
 import { GoalsTab } from "./GoalsTab";
@@ -19,6 +20,7 @@ import { PipsTab } from "./PipsTab";
 type TabKey = "reviews" | "goals" | "cycles" | "pips";
 
 export default function PerformancePage() {
+  const tabsId = useId();
   const session = useTenantSession();
   // URL Batch 3: page tab only (tab param; "reviews" stripped). ReviewsTab
   // filters are URL-backed inside that tab (Batch 4); the other tabs stay local.
@@ -52,11 +54,16 @@ export default function PerformancePage() {
         ]}
         active={tab}
         onChange={(k) => setTabParam(k)}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="Performance sections"
       />
-      {tab === "reviews" && <ReviewsTab />}
-      {tab === "goals" && <GoalsTab />}
-      {tab === "cycles" && <CyclesTab />}
-      {tab === "pips" && <PipsTab />}
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4">
+        {tab === "reviews" && <ReviewsTab />}
+        {tab === "goals" && <GoalsTab />}
+        {tab === "cycles" && <CyclesTab />}
+        {tab === "pips" && <PipsTab />}
+      </SegmentedTabPanel>
     </>
   );
 }

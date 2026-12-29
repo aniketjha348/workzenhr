@@ -123,13 +123,13 @@ export function mobileTabsFor(
       (!t.feature || (features[t.feature] !== false && planModules.includes(t.feature))) &&
       (t.key !== "approvals" || canSeeApprovals),
   );
-  // Keep the first allowed destination (the user's home), always keep the
-  // unified Inbox (#63) and Me/Profile hub (#62) at the trailing edge, and
-  // fill the middle with the next priority entries.
+  // Keep the first allowed destination (the user's home). Keep the
+  // unified Inbox (#63) and Me/Profile hub (#62) at the trailing edge unless
+  // one is itself the first permitted destination (a minimal-role edge case).
   const first = allowed[0];
   if (!first) return [];
   const trailing = allowed.filter(
-    (t) => t.key === "notifications" || t.key === "account",
+    (t) => t !== first && (t.key === "notifications" || t.key === "account"),
   );
   const middleCandidates = allowed.filter(
     (t) => t !== first && !trailing.includes(t),

@@ -2,13 +2,13 @@
 
 // WorkZen HR — Workspace settings: organization profile & branding,
 // members + custom roles permission matrix, and the tenant audit log.
-import { Activity, useMemo } from "react";
+import { Activity, useId, useMemo } from "react";
 import { Settings } from "lucide-react";
 import { hasPerm } from "@/shared/permissions/permissions";
 import { usePermissions } from "@/modules/auth/services/session-store.client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { AuditTab } from "./sections/AuditTab";
 import { OrganizationTab } from "./sections/OrganizationTab";
@@ -17,6 +17,7 @@ import { RolesTab } from "./sections/RolesTab";
 type TabKey = "organization" | "roles" | "audit";
 
 export default function SettingsPage() {
+  const tabsId = useId();
   const permissions = usePermissions();
   const canManageSettings = hasPerm(permissions, "settings:manage");
   const canManageRoles = hasPerm(permissions, "roles:manage");
@@ -50,21 +51,34 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader icon={Settings} title="Settings" description="Organization profile, access control and activity history." />
-      <SegmentedTabs tabs={tabs} active={effectiveTab} onChange={(k) => setTabParam(k)} />
+      <SegmentedTabs
+        tabs={tabs}
+        active={effectiveTab}
+        onChange={(k) => setTabParam(k)}
+        idPrefix={tabsId}
+        panelMode="all"
+        aria-label="Settings sections"
+      />
       {tabs.some((t) => t.key === "organization") && (
-        <Activity mode={effectiveTab === "organization" ? "visible" : "hidden"}>
-          <OrganizationTab />
-        </Activity>
+        <SegmentedTabPanel idPrefix={tabsId} tabKey="organization" activeKey={effectiveTab} keepMounted>
+          <Activity mode={effectiveTab === "organization" ? "visible" : "hidden"}>
+            <OrganizationTab />
+          </Activity>
+        </SegmentedTabPanel>
       )}
       {tabs.some((t) => t.key === "roles") && (
-        <Activity mode={effectiveTab === "roles" ? "visible" : "hidden"}>
-          <RolesTab />
-        </Activity>
+        <SegmentedTabPanel idPrefix={tabsId} tabKey="roles" activeKey={effectiveTab} keepMounted>
+          <Activity mode={effectiveTab === "roles" ? "visible" : "hidden"}>
+            <RolesTab />
+          </Activity>
+        </SegmentedTabPanel>
       )}
       {tabs.some((t) => t.key === "audit") && (
-        <Activity mode={effectiveTab === "audit" ? "visible" : "hidden"}>
-          <AuditTab />
-        </Activity>
+        <SegmentedTabPanel idPrefix={tabsId} tabKey="audit" activeKey={effectiveTab} keepMounted>
+          <Activity mode={effectiveTab === "audit" ? "visible" : "hidden"}>
+            <AuditTab />
+          </Activity>
+        </SegmentedTabPanel>
       )}
     </>
   );

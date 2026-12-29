@@ -12,7 +12,7 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, Sparkles, UserRound, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, CalendarDays, Check, LayoutGrid, Move, RefreshCw, Sparkles, UserRound, Zap } from "lucide-react";
 import { ChartCard } from "@/components/shared/ChartCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FadeIn } from "@/components/shared/Motion";
@@ -126,25 +126,33 @@ function DashboardQuickActions({
       ? "grid-cols-1"
       : actions.length === 2
         ? "grid-cols-1 sm:grid-cols-2"
-        : "grid-cols-1 sm:grid-cols-3";
+        : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3";
   return (
     <FadeIn className="h-full">
-      <section className="flex h-full flex-col rounded-lg border border-border bg-card p-5 shadow-xs">
-        <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-foreground">
-          <Zap className="h-5 w-5 text-warning" aria-hidden="true" />
-          Quick actions
-        </h3>
-        <div className={`grid flex-1 content-start gap-4 ${colsClass}`}>
+      <section className="flex h-full flex-col rounded-xl border border-border/80 bg-card p-5 shadow-card sm:p-6">
+        <div className="mb-4 flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-warning/20 bg-warning-subtle text-warning-foreground dark:text-warning">
+            <Zap className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight text-foreground">Quick actions</h3>
+            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">Shortcuts based on your access.</p>
+          </div>
+        </div>
+        <div className={`grid flex-1 content-start gap-2.5 ${colsClass}`}>
           {actions.map(({ id, label, to }) => {
             const Icon = QUICK_ACTION_ICONS[id];
             return (
               <Link
                 key={id}
                 to={to}
-                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-muted p-4 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="group flex min-h-14 items-center gap-3 rounded-xl border border-border/70 bg-muted/25 p-3 text-left text-sm font-medium text-foreground outline-none transition-[transform,border-color,background-color,box-shadow] duration-(--motion-duration-standard) hover:-translate-y-0.5 hover:border-primary/30 hover:bg-card hover:shadow-pop focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
-                <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                {label}
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-primary/10 transition-transform duration-(--motion-duration-fast) group-hover:scale-105">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 leading-5">{label}</span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-60 transition-[opacity,transform,color] duration-(--motion-duration-fast) group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary-strong group-hover:opacity-100" aria-hidden="true" />
               </Link>
             );
           })}

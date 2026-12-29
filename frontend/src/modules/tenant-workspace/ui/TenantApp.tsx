@@ -190,7 +190,7 @@ export default function TenantApp() {
       <aside
         data-sidebar=""
         className={cn(
-          "no-print sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs transition-[width] duration-200 lg:flex",
+          "no-print sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border/80 bg-sidebar text-sidebar-foreground shadow-pop transition-[width] duration-(--motion-duration-standard) lg:flex",
           collapsed ? "w-[64px]" : "w-[244px]"
         )}
       >
@@ -213,7 +213,7 @@ export default function TenantApp() {
               tab the inset is 0 and nothing changes. */}
           <header
             data-topbar=""
-            className="no-print sticky top-0 z-(--layer-sticky) flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1.5 border-b border-border/80 bg-card/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:gap-2.5 sm:px-5 lg:px-6"
+            className="no-print sticky top-0 z-(--layer-sticky) flex h-[calc(3.75rem+env(safe-area-inset-top))] items-center gap-1.5 border-b border-border/70 bg-card/95 px-4 pt-[env(safe-area-inset-top)] shadow-xs backdrop-blur-xl sm:gap-2.5 sm:px-5 lg:px-6"
           >
             <SheetTrigger asChild>
               <button
@@ -556,27 +556,27 @@ function SidebarContent({
       {/* Compact ERP portal header */}
       <div
         className={cn(
-          "flex border-b border-sidebar-border",
+          "flex border-b border-sidebar-border/80 bg-gradient-to-r from-sidebar via-sidebar to-sidebar-accent/25",
           collapsed
-              ? "h-14 flex-col items-center justify-center gap-0.5 px-0 py-0"
-              : cn("h-14 items-center gap-2.5 px-3", onToggle ? "justify-between" : "pr-12"),
+              ? "h-16 flex-col items-center justify-center gap-0.5 px-0 py-0"
+              : cn("h-16 items-center gap-3 px-3.5", onToggle ? "justify-between" : "pr-12"),
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
           <div
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary-strong",
-              collapsed ? "h-6 w-6" : "h-7 w-7",
+              "flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-strong text-xs font-bold tracking-tight text-primary-foreground shadow-pop ring-1 ring-inset ring-white/15",
+              collapsed ? "h-7 w-7" : "h-9 w-9",
             )}
           >
             {(tenant?.logoText || tenant?.name?.[0] || "W").slice(0, 2)}
           </div>
           {!collapsed && (
             <div className="min-w-0 overflow-hidden">
-              <p className="truncate text-xs font-semibold leading-tight text-sidebar-foreground">
+              <p className="truncate text-sm font-semibold leading-tight tracking-tight text-sidebar-foreground">
                 {tenant?.name ?? "Workspace"}
               </p>
-              <p className="flex items-center gap-1 truncate text-2xs text-sidebar-foreground/80">
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-sidebar-foreground/70">
                 <span
                   className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", isTrial ? "bg-warning" : "bg-success")}
                   aria-hidden="true"
@@ -595,7 +595,7 @@ function SidebarContent({
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             data-collapsed={collapsed}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[collapsed=true]:h-6 data-[collapsed=true]:w-6"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/55 outline-none transition-[background-color,color,box-shadow] duration-(--motion-duration-fast) hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[collapsed=true]:h-7 data-[collapsed=true]:w-7"
           >
             <ChevronRight
               className={cn("h-3.5 w-3.5 transition-transform duration-200", !collapsed && "rotate-180")}
@@ -607,29 +607,29 @@ function SidebarContent({
 
       <TooltipProvider delayDuration={150}>
         {!collapsed && (
-          <div className="border-b border-sidebar-border px-2.5 py-2">
-            <div className="flex items-center gap-1.5 rounded-lg bg-sidebar-accent/60 px-2 py-1.5">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
+          <div className="border-b border-sidebar-border/80 px-3 py-3">
+            <div className="flex items-center gap-2.5 rounded-xl border border-sidebar-border/80 bg-sidebar-accent/55 px-2.5 py-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong ring-1 ring-inset ring-primary/10">
                 <Shield className="h-3.5 w-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-2xs font-medium uppercase leading-none tracking-wider text-sidebar-foreground/80">Role</p>
-                <p className="mt-0.5 truncate text-xs font-semibold leading-none text-sidebar-foreground">{roleLabel}</p>
+                <p className="text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-sidebar-foreground/55">Workspace role</p>
+                <p className="mt-1 truncate text-[13px] font-semibold leading-tight text-sidebar-foreground">{roleLabel}</p>
               </div>
             </div>
           </div>
         )}
-        <nav className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2 py-2" aria-label="Workspace navigation">
+        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-3" aria-label="Workspace navigation">
           {nav.map((group, groupIndex) => (
             <div key={group.group}>
               {!collapsed ? (
-                <p className="px-2 pb-1 text-2xs font-medium uppercase tracking-[0.12em] text-sidebar-foreground/75">
+                <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/55">
                   {group.group}
                 </p>
               ) : groupIndex > 0 ? (
-                <div className="mx-1.5 mb-1.5 h-px bg-sidebar-border" aria-hidden="true" />
+                <div className="mx-2 mb-2 h-px bg-sidebar-border/80" aria-hidden="true" />
               ) : null}
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const hasChildren = Boolean(item.children && item.children.length > 0);
@@ -640,15 +640,15 @@ function SidebarContent({
                   const isOpen = hasChildren && !collapsed && (openGroups[item.to] ?? (activeParentTo === item.to));
 
                   const mainClass = cn(
-                    "relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-compact font-medium outline-none transition-colors duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                    "relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-compact font-medium outline-none transition-[background-color,color,box-shadow,transform] duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                     active || childActive
                       ? hasChildren && !collapsed
-                        ? "bg-primary/[0.05] font-semibold text-sidebar-foreground"
+                        ? "bg-primary/[0.07] font-semibold text-sidebar-foreground ring-1 ring-inset ring-primary/10"
                         : cn(
-                            "bg-primary/10 font-semibold text-primary-strong ring-1 ring-inset ring-primary/15",
+                            "bg-primary/10 font-semibold text-primary-strong shadow-xs ring-1 ring-inset ring-primary/20",
                             !collapsed && "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-primary",
                           )
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/75 hover:text-sidebar-foreground",
                     collapsed && "justify-center px-0"
                   );
 
@@ -667,7 +667,7 @@ function SidebarContent({
                             <Icon
                               aria-hidden="true"
                               className={cn(
-                                "h-4 w-4 shrink-0 transition-colors",
+                                "h-[18px] w-[18px] shrink-0 transition-colors",
                                 active || childActive ? "text-primary-strong" : "text-sidebar-foreground/55",
                               )}
                             />
@@ -679,7 +679,7 @@ function SidebarContent({
                           />
                         </button>
                         {isOpen && (
-                          <div className="ml-3.5 space-y-0.5 border-l border-sidebar-border pl-2">
+                          <div className="ml-4 space-y-1 border-l border-sidebar-border/80 pl-2.5">
                             {item.children!.map((child) => {
                               const cActive = isTargetActive(child.to, effectivePath, query);
                               return (
@@ -691,7 +691,7 @@ function SidebarContent({
                                   onFocus={() => preloadPage(child.to.split("?")[0])}
                                   aria-current={cActive ? "page" : undefined}
                                   className={cn(
-                                    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                                    "flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[12px] font-medium outline-none transition-[background-color,color] duration-(--motion-duration-fast) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
                                     cActive
                                       ? "bg-primary/10 font-semibold text-primary-strong"
                                       : "text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
@@ -721,7 +721,7 @@ function SidebarContent({
                         <Icon
                           aria-hidden="true"
                           className={cn(
-                            "h-4 w-4 shrink-0 transition-colors",
+                            "h-[18px] w-[18px] shrink-0 transition-colors",
                             active ? "text-primary-strong" : "text-sidebar-foreground/55",
                           )}
                         />
@@ -743,13 +743,13 @@ function SidebarContent({
             </div>
           ))}
         </nav>
-        <div className="mt-auto shrink-0 border-t border-sidebar-border p-2">
+        <div className="mt-auto shrink-0 border-t border-sidebar-border/80 bg-sidebar/80 p-2.5">
           <button
             type="button"
             onClick={onLogout}
             title={collapsed ? "Logout" : undefined}
             className={cn(
-              "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-danger/85 outline-none transition-colors hover:bg-danger-subtle hover:text-danger focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+              "flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-danger/85 outline-none transition-colors hover:bg-danger-subtle hover:text-danger focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
               collapsed && "justify-center px-0"
             )}
           >
