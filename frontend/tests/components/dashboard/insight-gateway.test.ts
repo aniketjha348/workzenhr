@@ -3,8 +3,9 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { serverInsightGateway } from "@/components/dashboard/widget-mount";
 import type { InsightRequest } from "@/lib/ai/neon-gateway";
 
-// serverInsightGateway is the browser-side seam to POST /api/v1/ai/insights
-// (the server route owns NEON_AI_API_KEY). Contract under test: never throw,
+// serverInsightGateway is the browser-side seam to POST /ai/insights
+// (deliberately outside /api/* so the ALB/rewrite proxy does not shadow it;
+// the server route owns NEON_AI_API_KEY). Contract under test: never throw,
 // map every response shape to the panel's InsightResult discriminant, and
 // surface transport failures as { status: "error" } so the UI shows retry.
 
@@ -40,7 +41,8 @@ describe("serverInsightGateway", () => {
     expect(result).toEqual({ status: "ok", text: "Attendance looks stable.", model: "gpt-4o-mini" });
     expect(calls.length).toBe(1);
     expect(calls[0].method).toBe("POST");
-    expect(calls[0].url).toContain("/api/v1/ai/insights");
+    expect(calls[0].url).toContain("/ai/insights");
+    expect(calls[0].url).not.toContain("/api/v1/ai/insights");
     // Body was sent as init.body on the fetch call.
     expect(calls[0].body).not.toBeNull();
     const body = JSON.parse(String(calls[0].body));
@@ -82,5 +84,52 @@ describe("serverInsightGateway", () => {
     const result = await serverInsightGateway(REQ);
     expect(result.status).toBe("error");
     expect((result as { reason: string }).reason).not.toContain("html");
+  });
+
+  test("a raw backend error envelope is never surfaced to the user", async () => {
+    mockFetch(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: false,
+            data: null,
+            error: "Resource not found.",
+            errorCode: "NOT_FOUND",
+          }),
+          { status: 404, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const result = await serverInsightGateway(REQ);
+    expect(result.status).toBe("error");
+    expect((result as { reason: string }).reason).not.toContain("Resource not found");
+    expect((result as { reason: string }).reason).toContain("Could not generate insight");
+  });
+
+  test("legacy { error } bodies on a 400 are ignored in favour of the generic message", async () => {
+    mockFetch(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: "Internal backend detail" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const result = await serverInsightGateway(REQ);
+    expect(result.status).toBe("error");
+    expect((result as { reason: string }).reason).not.toContain("Internal backend detail");
+  });
+
+  test("maps a typed 401 error response reason for the sign-in gate", async () => {
+    mockFetch(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ status: "error", reason: "Sign in to use AI insights." }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const result = await serverInsightGateway(REQ);
+    expect(result).toEqual({ status: "error", reason: "Sign in to use AI insights." });
   });
 });

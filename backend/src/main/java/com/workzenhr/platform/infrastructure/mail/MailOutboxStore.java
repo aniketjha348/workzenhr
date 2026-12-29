@@ -2,10 +2,12 @@ package com.workzenhr.platform.infrastructure.mail;
 
 import com.workzenhr.platform.tenant.MailPort;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -15,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class MailOutboxStore {
+
+    /** How long a claimed row stays invisible to other concurrent workers. */
+    public static final Duration CLAIM_LEASE = Duration.ofMinutes(15);
 
     private static final int MAX_ERROR_LENGTH = 1000;
     private static final String PENDING = "PENDING";
@@ -53,6 +58,22 @@ public class MailOutboxStore {
     public List<MailOutboxEntry> due(Instant now) {
         return repository.findTop50ByStatusAndNextAttemptAtBeforeOrderByCreatedAtAsc(
                 PENDING, now == null ? Instant.now(clock) : now);
+    }
+
+    /**
+     * Atomically leases one due PENDING row to this worker before the
+     * transport call. Runs in its own transaction so the lease is committed
+     * before the send starts (same pattern as the webhook delivery claimer).
+     * Returns false when the row is missing, no longer due, or another worker
+     * already claimed it.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean claim(MailOutboxEntry entry, Instant now) {
+        if (entry == null || entry.getId() == null || entry.getId().isBlank()) {
+            return false;
+        }
+        Instant at = now == null ? Instant.now(clock) : now;
+        return repository.claim(entry.getId(), PENDING, at, at.plus(CLAIM_LEASE)) == 1;
     }
 
     /** The delivery succeeded: terminal success mark. */

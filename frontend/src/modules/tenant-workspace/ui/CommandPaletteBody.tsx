@@ -12,7 +12,8 @@
 //   Search        — deferred (useDeferredValue) global search via /api/v1/tenant/search;
 //                   the API already filters each section by permissions.
 //   Ask AI        — typing "?" opens a real AI answer dialog backed by
-//                   /api/v1/ai/insights (server-side gateway). When that
+//                   /ai/insights (server-side gateway; outside /api/* so
+//                   the ALB backend route does not shadow it). When that
 //                   route is not configured the dialog says so honestly;
 //                   it never fabricates an answer.
 import { useDeferredValue, useMemo, useState } from "react";

@@ -29,6 +29,7 @@ class MailOutboxWorkerJobTest {
     void setUp() {
         store = mock(MailOutboxStore.class);
         transport = mock(MailPort.class);
+        when(store.claim(any(), any())).thenReturn(true);
         job = new MailOutboxWorkerJob(store, transport, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -98,5 +99,36 @@ class MailOutboxWorkerJobTest {
 
         assertThat(result.success()).isTrue();
         assertThat(result.message()).isEqualTo("no queued mail");
+    }
+
+    @Test
+    void skipsRowsAnotherWorkerAlreadyClaimed() {
+        MailOutboxEntry taken = entry("taken@corp.test", 1);
+        when(store.due(NOW)).thenReturn(List.of(taken));
+        when(store.claim(taken, NOW)).thenReturn(false);
+
+        WorkerJobResult result = job.run(WorkerJobContext.scheduled(NOW));
+
+        assertThat(result.success()).isTrue();
+        assertThat(result.message()).contains("0 sent").contains("1 skipped (claimed elsewhere)");
+        verify(transport, org.mockito.Mockito.never()).send(any());
+        verify(store, org.mockito.Mockito.never()).markSent(any(), any());
+    }
+
+    @Test
+    void aClaimFailureSkipsTheRowWithoutSendingAndContinuesTheBatch() {
+        MailOutboxEntry broken = entry("broken@corp.test", 1);
+        MailOutboxEntry healthy = entry("healthy@corp.test", 1);
+        when(store.due(NOW)).thenReturn(List.of(broken, healthy));
+        when(store.claim(broken, NOW)).thenThrow(new IllegalStateException("db hiccup"));
+        when(store.claim(healthy, NOW)).thenReturn(true);
+        when(transport.send(any())).thenReturn(MailPort.MailResult.sent());
+
+        WorkerJobResult result = job.run(WorkerJobContext.scheduled(NOW));
+
+        assertThat(result.success()).isTrue();
+        assertThat(result.message()).contains("1 sent").contains("1 skipped (claimed elsewhere)");
+        verify(transport, org.mockito.Mockito.times(1)).send(any());
+        verify(store).markSent(healthy, NOW);
     }
 }

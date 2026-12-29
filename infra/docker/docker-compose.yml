@@ -21,6 +21,10 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       NODE_ENV: production
+      # Runtime (not just build-arg) so server-side routes such as
+      # /ai/insights call the backend container over the compose network
+      # instead of the production default when verifying the session.
+      BACKEND_URL: http://backend:8080
     restart: unless-stopped
     logging: *default-logging
     healthcheck:

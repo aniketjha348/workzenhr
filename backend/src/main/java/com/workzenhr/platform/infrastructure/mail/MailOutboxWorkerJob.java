@@ -17,6 +17,11 @@ import org.springframework.stereotype.Component;
  * the raw transport (never through the outbox decorator, so a failure cannot
  * re-enqueue itself), backs off failures and gives up at
  * {@link MailRetryBackoff#MAX_ATTEMPTS}.
+ *
+ * <p>Each due row is claimed atomically before the transport call, so
+ * overlapping triggers (a queued {@code mail-outbox} job, an admin run, or a
+ * second app replica) cannot double-send the same row. A crashed worker's
+ * claim lease expires and the row becomes due again (at-least-once delivery).
  */
 @Component
 public class MailOutboxWorkerJob implements WorkerJobPort {
@@ -55,7 +60,28 @@ public class MailOutboxWorkerJob implements WorkerJobPort {
         int sent = 0;
         int retried = 0;
         int failed = 0;
+        int skipped = 0;
         for (MailOutboxEntry entry : due) {
+            // A batch can run for a while (slow SMTP); claim with the actual
+            // attempt time so the lease and backoff are never computed from a
+            // stale batch-start timestamp.
+            Instant attemptAt = Instant.now(clock);
+            boolean claimed;
+            try {
+                claimed = store.claim(entry, attemptAt);
+            } catch (RuntimeException ex) {
+                // A claim failure must not fail the rest of the batch and
+                // must never reach the transport (it could double-send).
+                log.warn("mail-outbox: claim failed id={} (attemptAt={}) ({})",
+                        entry == null ? null : entry.getId(), attemptAt,
+                        ex.getClass().getSimpleName());
+                skipped++;
+                continue;
+            }
+            if (!claimed) {
+                skipped++;
+                continue;
+            }
             boolean terminal = entry.getAttempts() >= MailRetryBackoff.MAX_ATTEMPTS;
             try {
                 MailPort.MailResult result = transport.send(new MailPort.MailRequest(
@@ -66,10 +92,10 @@ public class MailOutboxWorkerJob implements WorkerJobPort {
                         entry.getTextBody(),
                         entry.getCategory()));
                 if (result != null && result.isSent()) {
-                    store.markSent(entry, now);
+                    store.markSent(entry, attemptAt);
                     sent++;
                 } else {
-                    finishFailure(entry, detail(result), now, terminal);
+                    finishFailure(entry, detail(result), attemptAt, terminal);
                     if (terminal) {
                         failed++;
                     } else {
@@ -77,7 +103,7 @@ public class MailOutboxWorkerJob implements WorkerJobPort {
                     }
                 }
             } catch (RuntimeException ex) {
-                finishFailure(entry, message(ex), now, terminal);
+                finishFailure(entry, message(ex), attemptAt, terminal);
                 if (terminal) {
                     failed++;
                 } else {
@@ -86,7 +112,8 @@ public class MailOutboxWorkerJob implements WorkerJobPort {
             }
         }
         String summary = "processed " + due.size() + " queued mail(s): "
-                + sent + " sent, " + retried + " retried, " + failed + " failed";
+                + sent + " sent, " + retried + " retried, " + failed + " failed"
+                + (skipped > 0 ? ", " + skipped + " skipped (claimed elsewhere)" : "");
         log.info("mail-outbox: {}", summary);
         return WorkerJobResult.ok(JOB_NAME, summary, now);
     }

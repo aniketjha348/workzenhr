@@ -285,7 +285,11 @@ service-side, as in TS.
   `OutboxMailPort` wrapping the real `mailTransport` (SMTP or log-only). Only a
   transport `FAILED` result for non-credential mail is persisted to
   `mail_outbox` (V81) and retried by the `mail-outbox` worker with exponential
-  backoff (5m doubling to a 6h cap, 8 attempts total). Email-verification and
+  backoff (5m doubling to a 6h cap, 8 attempts total). Each due row is claimed
+  atomically (a 15-minute lease on `next_attempt_at`, same pattern as the
+  webhook delivery outbox) before the SMTP call, so overlapping triggers or
+  app replicas cannot double-send; a crashed worker's lease expires and the
+  row is retried (at-least-once delivery). Email-verification and
   password-reset mail are never queued: their callers set delivery-aware flags
   only on a real `SENT`, and a bounce never sets them.
 - `NOT_CONFIGURED`/`INVALID` sends are not retried (nothing to deliver until the

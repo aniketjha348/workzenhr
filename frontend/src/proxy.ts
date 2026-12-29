@@ -51,6 +51,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Every document/file path except API proxies and immutable build assets.
-  matcher: ["/((?!api/|_next/static|_next/image).*)"],
+  // Every document/file path except API proxies, the AI insight route handler
+  // (a JSON POST endpoint with its own server-side auth gate; no document CSP
+  // or root rewrite applies) and immutable build assets.
+  matcher: ["/((?!api/|ai/insights|_next/static|_next/image).*)"],
 };
