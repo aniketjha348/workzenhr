@@ -163,8 +163,6 @@ function DashboardQuickActions({
 }
 
 /**
- * The widget grid + customize dialog.
-/**
  * The widget grid + customize dialog. Keyed by the storage role from the
  * caller so a different signed-in user never inherits the previous state.
  */
