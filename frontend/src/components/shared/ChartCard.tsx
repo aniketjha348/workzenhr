@@ -56,16 +56,20 @@ export function ChartCard({
       role="region"
       aria-label={resolvedLabel}
       className={cn(
-        "gap-0 rounded-lg p-5",
+        "gap-0 rounded-xl border-border/75 p-5 shadow-card sm:p-6",
         isEmbedded && "border-0 bg-transparent p-0 shadow-none",
         className,
       )}
     >
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 px-0 pb-4">
         <div className="min-w-0">
-          <Heading className="flex items-center gap-2 break-words text-base font-semibold leading-tight tracking-tight">
-            {Icon ? <Icon className={cn("h-5 w-5 shrink-0", iconClassName)} aria-hidden="true" /> : null}
-            {title}
+          <Heading className="flex items-center gap-3 break-words text-base font-semibold leading-tight tracking-tight">
+            {Icon ? (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/60 shadow-xs">
+                <Icon className={cn("h-4 w-4", iconClassName)} aria-hidden="true" />
+              </span>
+            ) : null}
+            <span className="min-w-0">{title}</span>
           </Heading>
           {subtitle && <p className="mt-1 break-words text-sm text-muted-foreground">{subtitle}</p>}
         </div>
@@ -77,7 +81,7 @@ export function ChartCard({
         )}
       </CardHeader>
       <CardContent className="px-0">
-        <div style={{ height }} className="mt-1">
+        <div style={{ height }} className="mt-2">
           {children}
         </div>
         {footer && <div className="mt-3">{footer}</div>}
