@@ -11,9 +11,10 @@
 // Reachable from the mobile "Me" bottom-nav destination, the account menu
 // and the ESS header avatar; state lives in ?tab= like every other page.
 
+import { useId } from "react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { UserRound } from "lucide-react";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { useUrlString } from "@/shared/utils/use-url-state.client";
 import { AccountProfileSection } from "./AccountProfileSection";
 import { AccountSecuritySection } from "./AccountSecuritySection";
@@ -30,6 +31,7 @@ const TABS = [
 export type AccountTabKey = (typeof TABS)[number]["key"];
 
 export default function AccountPage() {
+  const tabsId = useId();
   const [tabParam, setTabParam] = useUrlString("tab", "profile");
   const tab: AccountTabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as AccountTabKey) : "profile";
 
@@ -39,13 +41,20 @@ export default function AccountPage() {
         title="My account"
         description="Your personal profile, sign-in security and preferences. Workspace configuration lives in Settings."
       />
-      <SegmentedTabs tabs={[...TABS]} active={tab} onChange={(key) => setTabParam(key)} />
-      <div className="mt-4" role="tabpanel">
+      <SegmentedTabs
+        tabs={[...TABS]}
+        active={tab}
+        onChange={(key) => setTabParam(key)}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="My account sections"
+      />
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4">
         {tab === "profile" && <AccountProfileSection onOpenTab={(next) => setTabParam(next)} />}
         {tab === "security" && <AccountSecuritySection />}
         {tab === "preferences" && <AccountPreferencesSection />}
         {tab === "notifications" && <AccountNotificationsSection />}
-      </div>
+      </SegmentedTabPanel>
     </>
   );
 }
