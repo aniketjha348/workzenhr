@@ -38,45 +38,42 @@ function Tile({
   hint: string;
   footer?: ReactNode;
   onClick?: () => void;
-  /** ERP school stat-card icon tint. */
   icon?: LucideIcon;
   accent?: "primary" | "success" | "danger" | "warning" | "info";
 }) {
-  const iconStyle: Record<NonNullable<typeof accent>, { chip: string; icon: string }> = {
-    primary: { chip: "bg-primary/10", icon: "text-primary-strong" },
-    success: { chip: "bg-success-subtle", icon: "text-success" },
-    danger: { chip: "bg-danger-subtle", icon: "text-danger" },
-    warning: { chip: "bg-warning-subtle", icon: "text-warning-foreground dark:text-warning" },
-    info: { chip: "bg-info-subtle", icon: "text-info" },
+  const iconStyle: Record<NonNullable<typeof accent>, { chip: string; icon: string; line: string }> = {
+    primary: { chip: "bg-primary/10", icon: "text-primary-strong", line: "from-primary/75 via-primary/25 to-transparent" },
+    success: { chip: "bg-success-subtle", icon: "text-success", line: "from-success/75 via-success/25 to-transparent" },
+    danger: { chip: "bg-danger-subtle", icon: "text-danger", line: "from-danger/75 via-danger/25 to-transparent" },
+    warning: { chip: "bg-warning-subtle", icon: "text-warning-foreground dark:text-warning", line: "from-warning/75 via-warning/25 to-transparent" },
+    info: { chip: "bg-info-subtle", icon: "text-info", line: "from-info/75 via-info/25 to-transparent" },
   };
   const formattedValue = typeof value === "number" ? formatNumber(value) : value;
   const mutedValue = value === "—";
   const body = (
     <span
       className={cn(
-        "relative flex h-full min-h-[104px] flex-col rounded-lg border border-border bg-card p-3 text-left shadow-xs sm:p-4",
-        "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-fast) ease-(--motion-ease-standard)",
-        onClick &&
-          "cursor-pointer hover:-translate-y-0.5 hover:border-primary/35 hover:bg-muted/30 hover:shadow-pop",
+        "relative flex h-full min-h-[132px] flex-col overflow-hidden rounded-xl border border-border/80 bg-card p-3.5 text-left shadow-card sm:p-4",
+        "transition-[transform,box-shadow,border-color,background-color] duration-(--motion-duration-standard) ease-(--motion-ease-standard)",
+        onClick && "cursor-pointer hover:-translate-y-0.5 hover:border-primary/30 hover:bg-card hover:shadow-pop",
       )}
     >
-      <span className="flex items-start justify-between gap-2 sm:items-center">
-        <span className="min-w-0">
-          <span title={label} className="block line-clamp-2 text-compact font-medium leading-snug text-muted-foreground sm:truncate">
-            {label}
-          </span>
-          <span className={cn("mt-1 block text-xl font-bold tabular-nums tracking-tight", mutedValue ? "text-muted-foreground" : "text-foreground")}>
-            {formattedValue}
-          </span>
+      <span aria-hidden="true" className={cn("absolute inset-x-4 top-0 h-[2px] rounded-full bg-gradient-to-r", iconStyle[accent].line)} />
+      <span className="flex items-start justify-between gap-2">
+        <span title={label} className="min-w-0 pt-1 text-[12px] font-medium leading-5 tracking-[0.01em] text-muted-foreground sm:text-[13px]">
+          {label}
         </span>
         {Icon && (
-          <span className={cn("flex shrink-0 items-center justify-center rounded-lg p-1.5 sm:p-2", iconStyle[accent].chip)}>
-            <Icon aria-hidden="true" className={cn("h-4 w-4 sm:h-5 sm:w-5", iconStyle[accent].icon)} />
+          <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/50 shadow-xs sm:h-10 sm:w-10", iconStyle[accent].chip)}>
+            <Icon aria-hidden="true" className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", iconStyle[accent].icon)} />
           </span>
         )}
       </span>
-      <span className="mt-1.5 block text-2xs leading-tight text-muted-foreground">{hint}</span>
-      {footer ? <span className="mt-auto flex min-h-6 items-center pt-1.5">{footer}</span> : null}
+      <span className={cn("mt-3 block text-[1.65rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[1.85rem]", mutedValue ? "text-muted-foreground" : "text-foreground")}>
+        {formattedValue}
+      </span>
+      <span className="mt-2 block text-[11px] leading-4 text-muted-foreground">{hint}</span>
+      {footer ? <span className="mt-auto flex min-h-6 items-center pt-2">{footer}</span> : null}
     </span>
   );
 
@@ -84,7 +81,7 @@ function Tile({
     <button
       type="button"
       data-no-press=""
-      className="group block h-full w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group block h-full w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onClick={onClick}
     >
       {body}
@@ -94,6 +91,7 @@ function Tile({
   );
 }
 
+export function DashboardKpis({
 export function DashboardKpis({
   data,
   canViewRecruitment,
