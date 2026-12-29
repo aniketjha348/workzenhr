@@ -7,7 +7,7 @@
 // Every fixed report shares one catalog-driven parameter bar and export
 // contract, so a report can never show a filter its backend ignores.
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { BarChart3 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
@@ -16,7 +16,7 @@ import { usePermissions, useTenantSession } from "@/modules/auth/services/sessio
 import { todayStr } from "@/shared/utils/format";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { RestrictedState } from "@/components/shared/RestrictedState";
-import { SegmentedTabs } from "@/components/shared/SegmentedTabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/SegmentedTabs";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { InlineErrorMessage } from "@/components/shared/InlineErrorMessage";
 import { api } from "@/shared/middleware/client-api.client";
@@ -78,6 +78,7 @@ function FixedReport({
 }
 
 export default function ReportsPage() {
+  const tabsId = useId();
   const session = useTenantSession();
   const permissions = usePermissions();
   // Payroll tab requires either payroll:read_all or employees:read_salary (server double-gate).
@@ -186,8 +187,12 @@ export default function ReportsPage() {
           setTabParam(key);
           if (key !== "library") setReportParam("");
         }}
+        idPrefix={tabsId}
+        panelMode="active"
+        aria-label="Reports sections"
       />
 
+      <SegmentedTabPanel idPrefix={tabsId} tabKey={tab} activeKey={tab} className="mt-4">
       {tab === "library" && (
         catalogQ.error ? (
           <InlineErrorMessage
@@ -228,6 +233,7 @@ export default function ReportsPage() {
       {tab === "saved" && <SavedReports focusId={savedId} />}
 
       {tab === "audit" && canAudit && <ExportAuditPanel />}
+      </SegmentedTabPanel>
     </>
   );
 }
