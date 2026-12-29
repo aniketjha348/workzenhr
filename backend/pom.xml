@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.4</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -23,7 +23,7 @@
              already shipped with mojibake from a mismatched encoding. -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <aws.sdk.version>2.61.3</aws.sdk.version>
+        <aws.sdk.version>2.61.7</aws.sdk.version>
         <!-- Boot 4.1.4 manages patched Spring Framework 7.0.12, Tomcat 11.0.30,
              httpclient5 5.6.5 and Jackson 3.1.9 / Jackson 2.21.9. -->
     </properties>
