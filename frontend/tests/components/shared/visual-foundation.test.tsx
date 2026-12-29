@@ -21,7 +21,7 @@ describe("shared visual foundation", () => {
     expect(screen.getByRole("heading", { level: 1, name: "People" })).not.toBeNull();
     expect(screen.getByText("Manage your employee directory.")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Add employee" })).not.toBeNull();
-    expect(container.querySelector("header svg[aria-hidden='true']")).not.toBeNull();
+    expect(container.querySelector("header [aria-hidden='true'] svg")).not.toBeNull();
   });
 
   test("Card primitives keep the shared rounded surface and heading hierarchy", () => {
